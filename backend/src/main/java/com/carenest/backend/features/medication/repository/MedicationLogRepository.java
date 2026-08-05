@@ -1,0 +1,57 @@
+package com.carenest.backend.features.medication.repository;
+
+import com.carenest.backend.features.medication.entity.MedicationLog;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.Instant;
+import java.util.List;
+
+@Repository
+public interface MedicationLogRepository extends JpaRepository<MedicationLog, Long> {
+    List<MedicationLog> findAllByMedicationId(Long medicationId);
+    List<MedicationLog> findAllByMedicationIdAndScheduledTimeBetween(Long medicationId, Instant start, Instant end);
+    boolean existsByMedicationIdAndScheduledTime(Long medicationId, Instant scheduledTime);
+    @Query("""
+            SELECT log
+            FROM MedicationLog log
+            JOIN log.medication medication
+            JOIN medication.healthProfile profile
+            WHERE log.status = :status
+              AND log.isNotified = false
+              AND log.scheduledTime BETWEEN :start AND :end
+              AND profile.deletedAt IS NULL
+            """)
+    List<MedicationLog> findUpcomingUnnotifiedActiveProfileLogs(
+            @Param("status") com.carenest.backend.features.medication.enums.MedicationLogStatus status,
+            @Param("start") Instant start,
+            @Param("end") Instant end);
+
+    @Query("SELECT m FROM MedicationLog m " +
+           "JOIN FETCH m.medication med " +
+           "JOIN FETCH med.healthProfile hp " +
+           "WHERE hp.family.id = :familyId " +
+           "AND m.status = :status " +
+           "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
+           "ORDER BY m.scheduledTime ASC")
+    List<MedicationLog> findPendingTasksForFamilyToday(
+            @Param("familyId") Long familyId,
+            @Param("status") com.carenest.backend.features.medication.enums.MedicationLogStatus status,
+            @Param("startOfDay") Instant startOfDay,
+            @Param("endOfDay") Instant endOfDay);
+
+    @Query("SELECT m FROM MedicationLog m " +
+           "JOIN FETCH m.medication med " +
+           "JOIN FETCH med.healthProfile hp " +
+           "WHERE hp.id = :profileId " +
+           "AND m.status = :status " +
+           "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
+           "ORDER BY m.scheduledTime ASC")
+    List<MedicationLog> findPendingTasksForProfileToday(
+            @Param("profileId") Long profileId,
+            @Param("status") com.carenest.backend.features.medication.enums.MedicationLogStatus status,
+            @Param("startOfDay") Instant startOfDay,
+            @Param("endOfDay") Instant endOfDay);
+}

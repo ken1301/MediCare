@@ -1,0 +1,2 @@
+ALTER TABLE public.group_posts
+    ADD COLUMN IF NOT EXISTS status varchar(32) NOT NULL DEFAULT 'PENDING_APPROVAL';

@@ -1,0 +1,286 @@
+package com.carenest.backend.features.doctorverification.service.impl;
+
+import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.core.exception.ResourceNotFoundException;
+import com.carenest.backend.features.auth.entity.User;
+import com.carenest.backend.features.auth.enums.Role;
+import com.carenest.backend.features.auth.repository.UserRepository;
+import com.carenest.backend.features.community.entity.ChatGroup;
+import com.carenest.backend.features.community.entity.UserGroupMembership;
+import com.carenest.backend.features.community.enums.GroupRole;
+import com.carenest.backend.features.community.repository.ChatGroupRepository;
+import com.carenest.backend.features.community.repository.GroupPostRepository;
+import com.carenest.backend.features.community.repository.UserGroupMembershipRepository;
+import com.carenest.backend.features.community.repository.SocialGroupRepository;
+import com.carenest.backend.features.community.entity.SocialGroup;
+import com.carenest.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
+import com.carenest.backend.features.doctorverification.dto.request.SubmitDoctorVerificationRequest;
+import com.carenest.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
+import com.carenest.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
+import com.carenest.backend.features.doctorverification.entity.DoctorVerification;
+import com.carenest.backend.features.doctorverification.enums.VerificationStatus;
+import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.carenest.backend.features.doctorverification.service.DoctorVerificationService;
+import com.carenest.backend.features.family.util.FamilySecurityUtil;
+import com.carenest.backend.features.notification.enums.NotificationType;
+import com.carenest.backend.features.notification.service.NotificationService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class DoctorVerificationServiceImpl implements DoctorVerificationService {
+
+    private final DoctorVerificationRepository doctorVerificationRepository;
+    private final UserRepository userRepository;
+    private final FamilySecurityUtil familySecurityUtil;
+    private final ChatGroupRepository chatGroupRepository;
+    private final GroupPostRepository groupPostRepository;
+    private final UserGroupMembershipRepository membershipRepository;
+    private final SocialGroupRepository socialGroupRepository;
+    private final NotificationService notificationService;
+
+    @Override
+    @Transactional
+    public DoctorVerificationResponse submitRequest(SubmitDoctorVerificationRequest request) {
+        User currentUser = familySecurityUtil.getCurrentUser();
+
+        if (currentUser.getRole() == Role.DOCTOR) {
+            throw new BadRequestException("Tài khoản đã được xác thực là bác sĩ");
+        }
+
+        if (doctorVerificationRepository.existsByUserIdAndStatus(currentUser.getId(), VerificationStatus.PENDING)) {
+            throw new BadRequestException("Bạn đã có hồ sơ xác thực bác sĩ đang chờ duyệt");
+        }
+
+        DoctorVerification verification = doctorVerificationRepository.findByUserId(currentUser.getId())
+                .orElseGet(() -> DoctorVerification.builder()
+                        .user(currentUser)
+                        .build());
+
+        if (verification.getStatus() == VerificationStatus.APPROVED) {
+            throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
+        }
+
+        verification.setCertificationNumber(request.getCertificationNumber().trim());
+        verification.setSpecialty(request.getSpecialty().trim());
+        verification.setHospitalName(request.getHospitalName().trim());
+        verification.setDocumentUrl(request.getDocumentUrl().trim());
+        verification.setStatus(VerificationStatus.PENDING);
+        verification.setRejectionReason(null);
+
+        return toResponse(doctorVerificationRepository.save(verification));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DoctorVerificationResponse getMyRequest() {
+        User currentUser = familySecurityUtil.getCurrentUser();
+        DoctorVerification verification = doctorVerificationRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", "userId", currentUser.getId().toString()));
+        return toResponse(verification);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DoctorVerificationResponse> getPendingRequests() {
+        return doctorVerificationRepository.findAllByStatusOrderByCreatedAtAsc(VerificationStatus.PENDING)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public DoctorVerificationResponse approveRequest(Long requestId) {
+        DoctorVerification verification = doctorVerificationRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+
+        if (verification.getStatus() == VerificationStatus.APPROVED) {
+            throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
+        }
+
+        User user = verification.getUser();
+        if (user == null) {
+            throw new ResourceNotFoundException("Không tìm thấy người dùng của hồ sơ xác thực bác sĩ");
+        }
+
+        verification.setStatus(VerificationStatus.APPROVED);
+        verification.setRejectionReason(null);
+        user.setRole(Role.DOCTOR);
+        userRepository.save(user);
+
+        createCommunityChannelsForDoctor(verification, user);
+
+        DoctorVerification saved = doctorVerificationRepository.save(verification);
+        notifyDoctorVerificationUser(
+                saved,
+                "Hồ sơ bác sĩ đã được duyệt",
+                "Bạn đã được cấp quyền bác sĩ trên CareNest."
+        );
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public DoctorVerificationResponse rejectRequest(Long requestId, RejectDoctorVerificationRequest request) {
+        DoctorVerification verification = doctorVerificationRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+
+        if (verification.getStatus() == VerificationStatus.APPROVED) {
+            throw new BadRequestException("Không thể từ chối hồ sơ bác sĩ đã được phê duyệt");
+        }
+
+        verification.setStatus(VerificationStatus.REJECTED);
+        verification.setRejectionReason(request.getRejectionReason().trim());
+
+        DoctorVerification saved = doctorVerificationRepository.save(verification);
+        notifyDoctorVerificationUser(
+                saved,
+                "Hồ sơ bác sĩ bị từ chối",
+                "Hồ sơ xác thực bác sĩ của bạn bị từ chối: " + saved.getRejectionReason()
+        );
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DoctorSummaryResponse> getAllDoctors() {
+        return userRepository.findAllByRoleOrderByCreatedAtDesc(Role.DOCTOR).stream()
+                .map(user -> {
+                    var verification = doctorVerificationRepository.findByUserId(user.getId()).orElse(null);
+                    return DoctorSummaryResponse.builder()
+                            .id(user.getId())
+                            .email(user.getEmail())
+                            .fullName(user.getFullName())
+                            .avatarUrl(user.getAvatarUrl())
+                            .certificationNumber(verification != null ? verification.getCertificationNumber() : null)
+                            .specialty(verification != null ? verification.getSpecialty() : null)
+                            .hospitalName(verification != null ? verification.getHospitalName() : null)
+                            .documentUrl(verification != null ? verification.getDocumentUrl() : null)
+                            .approvedAt(verification != null ? verification.getUpdatedAt() : null)
+                            .build();
+                })
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void revokeDoctorRights(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+
+        if (user.getRole() != Role.DOCTOR) {
+            throw new BadRequestException("Tài khoản này không phải bác sĩ");
+        }
+
+        user.setRole(Role.USER);
+        userRepository.save(user);
+
+        doctorVerificationRepository.findByUserId(userId).ifPresent(verification -> {
+            verification.setStatus(VerificationStatus.REJECTED);
+            verification.setRejectionReason("Quyền bác sĩ đã bị thu hồi bởi Admin");
+            DoctorVerification saved = doctorVerificationRepository.save(verification);
+            notifyDoctorVerificationUser(
+                    saved,
+                    "Quyền bác sĩ đã bị thu hồi",
+                    "Quyền bác sĩ của bạn đã bị thu hồi bởi quản trị viên."
+            );
+        });
+
+        chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(userId).ifPresent(privateGroup -> {
+            groupPostRepository.clearRepliesByChatGroupId(privateGroup.getId());
+            groupPostRepository.deleteAllByChatGroupId(privateGroup.getId());
+            membershipRepository.deleteAllByGroupId(privateGroup.getId());
+            chatGroupRepository.delete(privateGroup);
+        });
+    }
+
+    private void createCommunityChannelsForDoctor(DoctorVerification verification, User user) {
+        String specialty = normalizeSpecialty(verification.getSpecialty());
+
+        ChatGroup publicGroup = chatGroupRepository.findFirstByCategoryIgnoreCaseAndIsPrivateFalse(specialty)
+                .orElseGet(() -> chatGroupRepository.save(ChatGroup.builder()
+                        .name("Cộng đồng " + specialty)
+                        .description("Không gian trao đổi kiến thức và kinh nghiệm chăm sóc sức khỏe về " + specialty + ".")
+                        .category(specialty)
+                        .tags(specialty)
+                        .isPrivate(false)
+                        .build()));
+        ensureHostMembership(publicGroup, user);
+
+        if (chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(user.getId()).isEmpty()) {
+            ChatGroup privateGroup = chatGroupRepository.save(ChatGroup.builder()
+                    .name("Phòng tư vấn - BS. " + resolveDoctorDisplayName(user))
+                    .description("Phòng tư vấn riêng của bác sĩ " + resolveDoctorDisplayName(user) + ".")
+                    .category(specialty)
+                    .tags(specialty + ", tư vấn bác sĩ")
+                    .isPrivate(true)
+                    .leadDoctor(user)
+                    .build());
+            ensureHostMembership(privateGroup, user);
+        }
+
+        socialGroupRepository.findFirstByCategoryIgnoreCase(specialty)
+                .orElseGet(() -> socialGroupRepository.save(SocialGroup.builder()
+                        .name("Cộng đồng " + specialty)
+                        .description("Không gian mạng xã hội về " + specialty + ".")
+                        .category(specialty)
+                        .build()));
+    }
+
+    private void ensureHostMembership(ChatGroup group, User user) {
+        membershipRepository.findByGroupIdAndUserId(group.getId(), user.getId())
+                .orElseGet(() -> membershipRepository.save(UserGroupMembership.builder()
+                        .group(group)
+                        .user(user)
+                        .groupRole(GroupRole.HOST)
+                        .build()));
+    }
+
+    private void notifyDoctorVerificationUser(DoctorVerification verification, String title, String message) {
+        notificationService.createNotificationForUser(
+                verification.getUser(),
+                title,
+                message,
+                NotificationType.SYSTEM,
+                "DOCTOR_VERIFICATION",
+                verification.getId()
+        );
+    }
+
+    private String normalizeSpecialty(String specialty) {
+        if (specialty == null || specialty.trim().isEmpty()) {
+            throw new BadRequestException("Chuyên khoa của hồ sơ bác sĩ không hợp lệ");
+        }
+        return specialty.trim();
+    }
+
+    private String resolveDoctorDisplayName(User user) {
+        if (user.getFullName() != null && !user.getFullName().trim().isEmpty()) {
+            return user.getFullName().trim();
+        }
+        return user.getEmail();
+    }
+
+    private DoctorVerificationResponse toResponse(DoctorVerification verification) {
+        User user = verification.getUser();
+        return DoctorVerificationResponse.builder()
+                .id(verification.getId())
+                .userId(user != null ? user.getId() : null)
+                .userEmail(user != null ? user.getEmail() : null)
+                .userFullName(user != null ? user.getFullName() : null)
+                .certificationNumber(verification.getCertificationNumber())
+                .specialty(verification.getSpecialty())
+                .hospitalName(verification.getHospitalName())
+                .documentUrl(verification.getDocumentUrl())
+                .status(verification.getStatus())
+                .rejectionReason(verification.getRejectionReason())
+                .createdAt(verification.getCreatedAt())
+                .updatedAt(verification.getUpdatedAt())
+                .build();
+    }
+}

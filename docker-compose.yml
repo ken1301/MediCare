@@ -1,0 +1,155 @@
+# ═══════════════════════════════════════════════════════════════
+# CareNest - Docker Compose (Staging / Production)
+# ═══════════════════════════════════════════════════════════════
+# Usage:
+#   Local   : docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml up -d
+#   Staging : docker compose --env-file .env.staging -f docker-compose.yml up -d
+#   Prod    : docker compose --env-file .env.prod -f docker-compose.yml up -d
+# ═══════════════════════════════════════════════════════════════
+
+services:
+
+  # ─────────────────────────────────────────────────────────────
+  # SERVICE 1: PostgreSQL 16 Database
+  # ─────────────────────────────────────────────────────────────
+  carenest-db:
+    image: postgres:16-alpine
+    container_name: carenest-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-carenest_db}
+      POSTGRES_USER: ${POSTGRES_USER:-carenest_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      # Named volume: data persists across container restarts/upgrades
+      - postgres_data:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    networks:
+      - carenest-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carenest_user} -d ${POSTGRES_DB:-carenest_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─────────────────────────────────────────────────────────────
+  # SERVICE 2: Redis Cache
+  # ─────────────────────────────────────────────────────────────
+  carenest-redis:
+    image: redis:7-alpine
+    container_name: carenest-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    expose:
+      - "6379"
+    networks:
+      - carenest-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────────────────────────
+  # SERVICE 3: CareNest Spring Boot Backend
+  # ─────────────────────────────────────────────────────────────
+  carenest-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: carenest-backend
+    restart: unless-stopped
+    depends_on:
+      carenest-db:
+        condition: service_healthy   # Wait for DB health check to pass
+      carenest-redis:
+        condition: service_healthy   # Wait for Redis health check to pass
+    environment:
+      # ── Spring Profile ──────────────────────────────────────
+      TZ: Asia/Ho_Chi_Minh
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+
+      # ── Database ────────────────────────────────────────────
+      # Point to Docker service name "carenest-db" by default, or override with Neon URL
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://carenest-db:5432/${POSTGRES_DB:-carenest_db}}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-${POSTGRES_USER:-carenest_user}}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-${POSTGRES_PASSWORD}}
+
+      # ── QA Demo Seeding ──────────────────────────────────────
+      APP_SEED_QA_DEMO_ENABLED: ${APP_SEED_QA_DEMO_ENABLED:-false}
+      # No built-in seed password. Provide it explicitly only when QA seeding is enabled.
+      APP_SEED_QA_DEMO_DEFAULT_PASSWORD: ${APP_SEED_QA_DEMO_DEFAULT_PASSWORD:-}
+
+      # ── Redis ────────────────────────────────────────────────
+      # Point to Docker service name "carenest-redis", NOT localhost
+      SPRING_DATA_REDIS_HOST: carenest-redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+      # ── JWT Security ─────────────────────────────────────────
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
+
+      # ── AI Provider API ──────────────────────────────────────
+      # ⚠️ QUAN TRỌNG: Giá trị này PHẢI được set trong file .env, KHÔNG bao giờ hardcode!
+      AI_API_KEY: ${AI_API_KEY}
+      AI_SERVICE_BASE_URL: http://carenest-ai:8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
+      APP_FEATURE_AI_CHAT_ENABLED: ${APP_FEATURE_AI_CHAT_ENABLED:-false}
+      APP_FEATURE_OCR_ENABLED: ${APP_FEATURE_OCR_ENABLED:-false}
+
+      # ── Mail SMTP ────────────────────────────────────────────
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD}
+
+      # ── JVM Memory (phù hợp cho server 1-2GB RAM) ────────────
+      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m"
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    networks:
+      - carenest-network
+
+  carenest-ai:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    container_name: carenest-ai
+    restart: unless-stopped
+    environment:
+      AI_ENABLED: ${AI_ENABLED:-false}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_API_KEY: ${AI_API_KEY}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
+      AI_BASE_URL: ${AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/models}
+      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-gemini-2.5-flash}
+      AI_MODEL_OCR: ${AI_MODEL_OCR:-gemini-2.5-flash}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+    networks:
+      - carenest-network
+
+# ─────────────────────────────────────────────────────────────
+# NAMED VOLUMES (data persists across `docker compose down`)
+# ─────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ─────────────────────────────────────────────────────────────
+# INTERNAL NETWORK (services talk to each other by name)
+# ─────────────────────────────────────────────────────────────
+networks:
+  carenest-network:
+    driver: bridge

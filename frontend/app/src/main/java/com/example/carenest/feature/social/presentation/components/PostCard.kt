@@ -1,0 +1,240 @@
+package com.example.carenest.feature.social.presentation.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.carenest.core.presentation.theme.CardBackground
+import com.example.carenest.core.presentation.theme.CareNestTextStyles
+import com.example.carenest.core.presentation.theme.Error as ThemeError
+import com.example.carenest.core.presentation.theme.OutlineVariant
+import com.example.carenest.core.presentation.theme.PrimaryBlue
+import com.example.carenest.core.presentation.theme.TextPrimary
+import com.example.carenest.core.presentation.theme.TextSecondary
+import com.example.carenest.feature.social.domain.model.AuthorRole
+import com.example.carenest.feature.social.domain.model.Post
+
+@Composable
+fun PostCard(
+    post: Post,
+    onLikeClick: (Post) -> Unit,
+    onCommentClick: (Post) -> Unit,
+    modifier: Modifier = Modifier,
+    isLiked: Boolean = false
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!post.authorAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = post.authorAvatarUrl,
+                        contentDescription = "Avatar of ${post.authorName}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(OutlineVariant)
+                    )
+                } else {
+                    val initials = post.authorName.take(1).uppercase()
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryBlue.copy(alpha = 0.1f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = initials,
+                            style = CareNestTextStyles.labelLg,
+                            color = PrimaryBlue
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = post.authorName,
+                            style = CareNestTextStyles.labelLg,
+                            color = TextPrimary,
+                            maxLines = 1
+                        )
+                        if (post.authorRole == AuthorRole.DOCTOR) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Verified,
+                                contentDescription = "Verified Doctor",
+                                tint = PrimaryBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = formatCreatedAt(post.createdAt),
+                        style = CareNestTextStyles.bodySm,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = post.content,
+                style = CareNestTextStyles.bodyMd,
+                color = TextPrimary
+            )
+
+            if (post.imageUrls.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                if (post.imageUrls.size == 1) {
+                    AsyncImage(
+                        model = post.imageUrls[0],
+                        contentDescription = "Post Image",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(post.imageUrls) { imageUrl ->
+                            AsyncImage(
+                                model = imageUrl,
+                                contentDescription = "Post Image",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .width(180.dp)
+                                    .height(130.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = OutlineVariant.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onLikeClick(post) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Like Button",
+                        tint = if (isLiked) ThemeError else TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (post.likeCount > 0) "${post.likeCount}" else "Thích",
+                        style = CareNestTextStyles.labelMd,
+                        color = if (isLiked) ThemeError else TextSecondary
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onCommentClick(post) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ChatBubbleOutline,
+                        contentDescription = "Comment Button",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (post.commentCount > 0) "${post.commentCount}" else "Bình luận",
+                        style = CareNestTextStyles.labelMd,
+                        color = TextSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatCreatedAt(createdAt: String?): String {
+    if (createdAt.isNullOrBlank()) return ""
+    return try {
+        if (createdAt.contains("T")) {
+            val datePart = createdAt.substringBefore("T")
+            val timePart = createdAt.substringAfter("T").substringBefore(".")
+            "${timePart.substring(0, 5)} $datePart"
+        } else {
+            createdAt
+        }
+    } catch (_: Exception) {
+        createdAt
+    }
+}

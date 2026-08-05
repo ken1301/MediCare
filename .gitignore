@@ -1,0 +1,78 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.suo
+*.user
+
+# Gradle / Maven build outputs
+.gradle/
+build/
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Logs
+*.log
+*.log.*
+logcat*.txt
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+.next/
+out/
+
+# Docker and local runtime data
+docker-volumes/
+backend/pgdata/
+
+# Local dev configs
+local.properties
+
+# Git patch leftovers
+*.rej
+*.orig
+stash_diff*.txt
+
+# Python bytecode / debug scripts
+__pycache__/
+*.pyc
+*.pyo
+fix*.py
+restore_files.py
+
+# Local investigation and secondary-repo coordination artifacts
+scratch/
+BATCH_REPORT_*.md
+SUBAGENT_*.md
+TEST_ACCOUNTS_AND_SCENARIOS.md
+EPIC_PROGRESS_TRACKER.md
+docs/qa/
+
+# Local-only engineering notes and agent workflow
+/AGENTS.md
+/ANTIGRAVITY_WORKFLOW.md
+/AUDIT_REMEDIATION_STATUS.md
+/CORE_LOGIC_DATA_INTEGRITY_AUDIT.md
+/FOLDER_REFACTOR_PLAN.md
+/PRODUCTION_READINESS_AUDIT.md
+/resources/docs/QA_TEST_SCENARIOS.md
+/scripts/agy-subagent.ps1
+/resources/
+
+# Generated diagnostics and local data
+logcat*.txt
+crash*.txt
+*.dumpstream
+/resources/scripts/dump.sql
+/resources/legacy/
