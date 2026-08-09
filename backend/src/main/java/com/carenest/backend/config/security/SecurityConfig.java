@@ -60,7 +60,13 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(req -> req
                 .requestMatchers(
-                    "/auth/**",
+                    "/auth/register",
+                    "/auth/login",
+                    "/auth/google",
+                    "/auth/refresh",
+                    "/auth/logout",
+                    "/auth/forgot-password",
+                    "/auth/reset-password",
                     "/ws",
                     "/ws/**",
                     "/ws-sockjs",

@@ -58,7 +58,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public HealthProfileResponse createDependentProfile(Long userId, com.carenest.backend.features.healthprofile.dto.request.CreateDependentRequest request) {
         familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
 
-        FamilyMember requester = familyMemberRepository.findByFamilyIdAndUserId(userId, request.getFamilyId())
+        FamilyMember requester = familyMemberRepository.findByFamilyIdAndUserId(request.getFamilyId(), userId)
                 .orElseThrow(() -> new AccessDeniedException("User is not a member of this family"));
         if (requester.getRole() != FamilyRole.OWNER && requester.getRole() != FamilyRole.ADMIN) {
             throw new AccessDeniedException("Only family owners and admins can create dependent profiles");

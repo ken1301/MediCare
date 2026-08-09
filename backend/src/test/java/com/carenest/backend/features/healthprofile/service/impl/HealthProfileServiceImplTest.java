@@ -144,7 +144,7 @@ class HealthProfileServiceImplTest {
                 .build();
 
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
-        when(familyMemberRepository.findByFamilyIdAndUserId(1L, 10L)).thenReturn(java.util.Optional.of(member));
+        when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(member));
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> healthProfileService.createDependentProfile(1L, request));
@@ -169,7 +169,7 @@ class HealthProfileServiceImplTest {
                 .build();
 
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
-        when(familyMemberRepository.findByFamilyIdAndUserId(1L, 10L)).thenReturn(java.util.Optional.of(owner));
+        when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(owner));
         when(familyRepository.findById(10L)).thenReturn(java.util.Optional.of(family));
         when(healthProfileRepository.save(org.mockito.ArgumentMatchers.any())).thenReturn(saved);
 
@@ -190,7 +190,7 @@ class HealthProfileServiceImplTest {
                 .build();
 
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
-        when(familyMemberRepository.findByFamilyIdAndUserId(1L, 10L)).thenReturn(java.util.Optional.of(owner));
+        when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(owner));
 
         assertThrows(BadRequestException.class,
                 () -> healthProfileService.createDependentProfile(1L, request));
