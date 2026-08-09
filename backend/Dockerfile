@@ -30,6 +30,9 @@ WORKDIR /app
 # Create a non-root user for security best practices
 RUN addgroup -S carenest && adduser -S carenest -G carenest
 
+# Apply the latest security updates available in the Alpine repository.
+RUN apk upgrade --no-cache
+
 # Copy ONLY the compiled .jar from the builder stage
 COPY --from=builder /build/target/*.jar app.jar
 
