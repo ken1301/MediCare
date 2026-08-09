@@ -19,7 +19,7 @@ public class QaDemoSeedProperties {
     private String doctorPediatricEmail = "bacsinhikhoa@gmail.com";
     private String doctorGeneralEmail = "bacsidakhoa@gmail.com";
     private String moderatorEmail = "qa.moderator@gmail.com";
-    private String adminFullName = "CareNest Admin";
+    private String adminFullName = "MediCare Admin";
     private String patientPrimaryFullName = "Khoa Vu";
     private String patientSecondaryFullName = "Tuan Kiet";
     private String doctorPediatricFullName = "Bác sĩ Nhi Khoa";

@@ -154,7 +154,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         DoctorVerification verification = new DoctorVerification();
         verification.setUser(doctor);
         verification.setSpecialty(specialty);
-        verification.setHospitalName("Benh vien CareNest");
+        verification.setHospitalName("Benh vien MediCare");
         verification.setCertificationNumber(certificationNumber);
         verification.setDocumentUrl("https://example.com/document.jpg");
         verification.setStatus(VerificationStatus.APPROVED);
@@ -164,7 +164,7 @@ public class DatabaseSeeder implements CommandLineRunner {
 
     private void seedGroupsAndMemberships(User patient1, User patient2, User doctor1, User qaModerator) {
         ChatGroup group1 = getOrCreateGroup(
-            "Me va Be CareNest",
+            "Me va Be MediCare",
             "Hoi nhom chia se kinh nghiem nuoi day va cham soc tre nho.",
             "Me va Be",
             "tre-nho,dinh-duong,cham-con"
@@ -586,7 +586,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             patient1, doctor1, profileP1, BookingRequestType.OFFLINE_CLINIC, BookingStatus.APPROVED,
             "Kham lam sang tai mui hong truc tiep", null, null, Instant.now().plus(3, ChronoUnit.DAYS),
             null, "Ma dat lich CN-OF-9912. Vui long den truoc 10 phut.", null, null,
-            "Phong kham CareNest - Tang 1, Toa nha Y te Xanh, Cau Giay, Ha Noi"
+            "Phong kham MediCare - Tang 1, Toa nha Y te Xanh, Cau Giay, Ha Noi"
         );
 
         log.info("QA booking and consultation seed ensured.");
@@ -634,8 +634,8 @@ public class DatabaseSeeder implements CommandLineRunner {
             .orElseGet(() -> appointmentRepository.save(Appointment.builder()
                 .healthProfile(profile)
                 .doctorName(doctor.getFullName())
-                .hospitalName("Benh vien CareNest")
-                .address("Tu van truc tuyen qua CareNest App")
+                .hospitalName("Benh vien MediCare")
+                .address("Tu van truc tuyen qua MediCare App")
                 .appointmentDate(Instant.now().minus(5, ChronoUnit.DAYS))
                 .status(AppointmentStatus.COMPLETED)
                 .notes("Tu van trao nguoc da day truc tuyen.")

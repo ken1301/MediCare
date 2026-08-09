@@ -41,7 +41,7 @@ data class ProfileState(
     val medReminder: Boolean = true,
     val apptReminder: Boolean = true,
     val role: String = "USER",
-    val memberRole: String = "Thành viên CareNest",
+    val memberRole: String = "Thành viên MediCare",
     val error: String? = null,
     val successMessage: String? = null
 )
@@ -169,7 +169,7 @@ class ProfileViewModel(
             withContext(Dispatchers.IO) {
                 authApi.updateCurrentUser(
                     UpdateCurrentUserRequest(
-                        fullName = current.fullName.ifBlank { "Người dùng CareNest" },
+                        fullName = current.fullName.ifBlank { "Người dùng MediCare" },
                         phone = current.phone.ifBlank { null },
                         dateOfBirth = current.birthday.toApiDateOrNull(),
                         gender = current.gender.takeIf { it.isNotBlank() },

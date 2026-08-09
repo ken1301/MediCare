@@ -12,13 +12,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 @OpenAPIDefinition(
         info = @Info(
-                title = "CareNest RESTful API",
+                title = "MediCare RESTful API",
                 version = "1.0",
-                description = "Tài liệu API cho ứng dụng quản lý sức khỏe gia đình CareNest.",
+                description = "Tài liệu API cho ứng dụng quản lý sức khỏe gia đình MediCare.",
                 contact = @Contact(
-                        name = "Tuấn Kiệt & Anh Khoa",
-                        email = "contact@carenest.com",
-                        url = "https://github.com/khoakhongwibuuu/SE114-PROJECT"
+                        name = "MediCare Team",
+                        url = "https://github.com/ken1301/MediCare"
                 )
         ),
         security = {

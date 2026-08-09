@@ -193,7 +193,7 @@ private fun EmptyNotificationState(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = error ?: "CareNest sẽ cập nhật tại đây khi có lịch hẹn, lời mời gia đình hoặc nhắc nhở mới.",
+            text = error ?: "MediCare sẽ cập nhật tại đây khi có lịch hẹn, lời mời gia đình hoặc nhắc nhở mới.",
             fontSize = 14.sp,
             color = Color(0xFF94A3B8),
             textAlign = TextAlign.Center

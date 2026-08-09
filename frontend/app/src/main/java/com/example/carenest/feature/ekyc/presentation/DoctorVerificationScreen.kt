@@ -193,7 +193,7 @@ private fun Header(onBack: () -> Unit) {
             )
         }
         Text(
-            text = "Nộp chứng chỉ hành nghề để mở quyền đăng bài chuyên môn và phòng tư vấn riêng trong cộng đồng CareNest.",
+            text = "Nộp chứng chỉ hành nghề để mở quyền đăng bài chuyên môn và phòng tư vấn riêng trong cộng đồng MediCare.",
             color = TextSecondary,
             fontSize = 14.sp,
             modifier = Modifier.padding(start = 12.dp),

@@ -207,7 +207,7 @@ fun CommunityWikiScreen(
                             Text("Cẩm nang sức khỏe", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Bài viết chuyên môn từ bác sĩ và cộng đồng CareNest.",
+                                "Bài viết chuyên môn từ bác sĩ và cộng đồng MediCare.",
                                 fontSize = 14.sp,
                                 color = Color(0xFF64748B),
                                 lineHeight = 20.sp,
@@ -576,7 +576,7 @@ private fun ArticleFeedCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(article.authorName ?: "CareNest Doctor", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                        Text(article.authorName ?: "MediCare Doctor", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                         if (article.authorRole == "DOCTOR") {
                             Spacer(modifier = Modifier.width(5.dp))
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF0EA5E9), modifier = Modifier.size(15.dp))
@@ -741,7 +741,7 @@ private fun CommentRow(comment: ArticleComment, onDoctorClick: (Long) -> Unit) {
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(comment.authorName ?: "Người dùng CareNest", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                Text(comment.authorName ?: "Người dùng MediCare", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                 if (comment.authorRole == "DOCTOR") {
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF0EA5E9), modifier = Modifier.size(13.dp))

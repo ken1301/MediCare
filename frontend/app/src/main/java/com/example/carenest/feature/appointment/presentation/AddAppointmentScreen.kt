@@ -268,7 +268,7 @@ private fun ColumnScope.ScrollViewContent(
                 modifier = Modifier.padding(top = 8.dp)
             )
             Text(
-                "Sắp xếp các buổi khám của gia đình với dữ liệu thật từ hệ thống CareNest.",
+                "Sắp xếp các buổi khám của gia đình với dữ liệu thật từ hệ thống MediCare.",
                 fontSize = 13.sp,
                 color = Color(0xFF64748B),
                 modifier = Modifier.padding(top = 8.dp)

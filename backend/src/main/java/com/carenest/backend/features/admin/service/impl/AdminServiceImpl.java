@@ -156,8 +156,8 @@ public class AdminServiceImpl implements AdminService {
                 user,
                 isActive ? "Tài khoản đã được mở lại" : "Tài khoản đã bị khóa",
                 isActive
-                        ? "Tài khoản CareNest của bạn đã được quản trị viên mở lại. Lý do: " + normalizedReason
-                        : "Tài khoản CareNest của bạn đã bị quản trị viên khóa. Lý do: " + normalizedReason,
+                        ? "Tài khoản MediCare của bạn đã được quản trị viên mở lại. Lý do: " + normalizedReason
+                        : "Tài khoản MediCare của bạn đã bị quản trị viên khóa. Lý do: " + normalizedReason,
                 NotificationType.SYSTEM,
                 "ADMIN_USER_STATUS",
                 user.getId()
@@ -207,8 +207,8 @@ public class AdminServiceImpl implements AdminService {
                 user,
                 targetRole == Role.ADMIN ? "Bạn đã được cấp quyền admin" : "Quyền admin đã được gỡ",
                 targetRole == Role.ADMIN
-                        ? "Bạn đã được cấp quyền truy cập khu vực quản trị CareNest. Lý do: " + normalizedReason
-                        : "Quyền truy cập khu vực quản trị CareNest của bạn đã được gỡ. Lý do: " + normalizedReason,
+                        ? "Bạn đã được cấp quyền truy cập khu vực quản trị MediCare. Lý do: " + normalizedReason
+                        : "Quyền truy cập khu vực quản trị MediCare của bạn đã được gỡ. Lý do: " + normalizedReason,
                 NotificationType.SYSTEM,
                 "ADMIN_USER_ROLE",
                 user.getId()

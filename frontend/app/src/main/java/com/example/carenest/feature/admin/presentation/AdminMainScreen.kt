@@ -89,10 +89,10 @@ fun AdminMainScreen(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.carenest_logo_house),
-                            contentDescription = "CareNest Logo",
+                            contentDescription = "MediCare Logo",
                             modifier = Modifier.size(32.dp)
                         )
-                        Text("CareNest Admin", fontWeight = FontWeight.Black)
+                        Text("MediCare Admin", fontWeight = FontWeight.Black)
                     }
                 },
                 actions = {

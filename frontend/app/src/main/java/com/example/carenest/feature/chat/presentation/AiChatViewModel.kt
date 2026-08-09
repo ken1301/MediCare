@@ -23,7 +23,7 @@ class AiChatViewModel(
     private val _messages = MutableStateFlow(
         listOf(
             AiMessage(
-                text = "Xin chào! Tôi là CareNest AI, trợ lý sức khỏe gia đình.\n\n" +
+                text = "Xin chào! Tôi là MediCare AI, trợ lý sức khỏe gia đình.\n\n" +
                     "Tôi có thể giúp bạn tóm tắt thông tin sức khỏe, gợi ý câu hỏi cần hỏi bác sĩ và nhắc kiểm tra thông tin thuốc.\n\n" +
                     "Lưu ý: AI chỉ hỗ trợ tham khảo, không thay thế chẩn đoán hoặc tư vấn y tế trực tiếp.",
                 isUser = false

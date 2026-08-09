@@ -1,4 +1,4 @@
-name: CareNest CI
+name: MediCare CI
 
 on:
   push:

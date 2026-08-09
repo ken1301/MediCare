@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════
-# CareNest Backend - Cấu hình môi trường PRODUCTION
+# MediCare Backend - Cấu hình môi trường PRODUCTION
 # ═══════════════════════════════════════════════════════
 # Kích hoạt bằng: --spring.profiles.active=prod
 # Trong Docker: SPRING_PROFILES_ACTIVE=prod

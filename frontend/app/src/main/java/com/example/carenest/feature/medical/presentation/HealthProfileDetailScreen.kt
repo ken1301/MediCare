@@ -42,7 +42,7 @@ fun HealthProfileDetailScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("CareNest", fontWeight = FontWeight.ExtraBold, color = Color(0xFF0369A1)) },
+                title = { Text("MediCare", fontWeight = FontWeight.ExtraBold, color = Color(0xFF0369A1)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")

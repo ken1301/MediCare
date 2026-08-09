@@ -238,9 +238,9 @@ fun ConsultationThreadCard(
 ) {
     val isPatient = thread.patientId == currentUserId
     val counterpartName = if (isPatient) {
-        thread.doctorFullName.ifBlank { "Bác sĩ CareNest" }.let { "BS. $it" }
+        thread.doctorFullName.ifBlank { "Bác sĩ MediCare" }.let { "BS. $it" }
     } else {
-        thread.patientFullName.ifBlank { "Bệnh nhân CareNest" }
+        thread.patientFullName.ifBlank { "Bệnh nhân MediCare" }
     }
 
     val counterpartSeed = if (isPatient) {

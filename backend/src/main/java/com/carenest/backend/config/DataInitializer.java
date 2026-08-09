@@ -31,7 +31,7 @@ public class DataInitializer implements CommandLineRunner {
 
         String email = requiredSeedProperty("app.seed.default-admin.email");
         String password = requiredSeedProperty("app.seed.default-admin.password");
-        String fullName = environment.getProperty("app.seed.default-admin.full-name", "CareNest Admin");
+        String fullName = environment.getProperty("app.seed.default-admin.full-name", "MediCare Admin");
 
         if (userRepository.findByEmail(email).isEmpty()) {
             User admin = User.builder()

@@ -272,9 +272,9 @@ fun AdminUserManagementScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isUnlocking) {
-                            "Người dùng sẽ có thể đăng nhập và sử dụng CareNest trở lại ngay sau khi xác nhận."
+                            "Người dùng sẽ có thể đăng nhập và sử dụng MediCare trở lại ngay sau khi xác nhận."
                         } else {
-                            "Người dùng sẽ không thể đăng nhập hoặc sử dụng CareNest cho đến khi tài khoản được mở lại."
+                            "Người dùng sẽ không thể đăng nhập hoặc sử dụng MediCare cho đến khi tài khoản được mở lại."
                         },
                         color = Color(0xFF475569)
                     )
@@ -512,7 +512,7 @@ private fun AdminUserRow(
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user.fullName?.takeIf { it.isNotBlank() } ?: "Người dùng CareNest",
+                    text = user.fullName?.takeIf { it.isNotBlank() } ?: "Người dùng MediCare",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF0F172A),

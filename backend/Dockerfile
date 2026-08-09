@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# CareNest Backend - Multi-stage Dockerfile
+# MediCare Backend - Multi-stage Dockerfile
 # ═══════════════════════════════════════════════════════════════
 # Stage 1 (builder) : Maven + JDK 17  → build .jar
 # Stage 2 (runtime) : Distroless Java 17 Debian 13 → run .jar

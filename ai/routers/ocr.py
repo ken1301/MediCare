@@ -64,7 +64,7 @@ OCR_MEDICINE_JSON_SCHEMA = {
 
 
 OCR_MEDICINE_INSTRUCTIONS = """
-Extract medicine information from OCR text for CareNest.
+Extract medicine information from OCR text for MediCare.
 Extract ALL medication entries found in the text. Ensure NO medicines are skipped or omitted.
 Return only JSON matching the supplied schema.
 Strictly ignore clinic names, doctor names, patient names, addresses, phone numbers, and any other non-medication text. Focus ONLY on the actual prescribed medicines to avoid returning junk data.

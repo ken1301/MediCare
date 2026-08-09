@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════
-# CareNest Backend - Cấu hình môi trường DEV
+# MediCare Backend - Cấu hình môi trường DEV
 # ═══════════════════════════════════════════════════════
 # Kích hoạt bằng: --spring.profiles.active=dev
 # Hoặc đặt trong application.yml (mặc định)

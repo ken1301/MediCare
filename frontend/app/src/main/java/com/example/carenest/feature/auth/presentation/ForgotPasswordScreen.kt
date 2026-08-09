@@ -295,7 +295,7 @@ fun ForgotPasswordScreen(
                                 color = LegacyOnSurface
                             )
                             Text(
-                                text = "Nhập email của bạn và CareNest sẽ gửi OTP khôi phục qua email.",
+                                text = "Nhập email của bạn và MediCare sẽ gửi OTP khôi phục qua email.",
                                 fontSize = 14.sp,
                                 color = LegacyOnSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 16.dp)

@@ -87,7 +87,7 @@ fun AiChatPane() {
             if (isTyping) {
                 item {
                     AiMessageBubble(
-                        message = AiMessage("CareNest AI đang trả lời...", isUser = false, isLoading = true)
+                        message = AiMessage("MediCare AI đang trả lời...", isUser = false, isLoading = true)
                     )
                 }
             }
@@ -142,7 +142,7 @@ private fun AiMessageBubble(message: AiMessage) {
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
-                    text = if (message.isUser) "Bạn" else "CareNest AI",
+                    text = if (message.isUser) "Bạn" else "MediCare AI",
                     style = CareNestTextStyles.labelSm,
                     color = if (message.isUser) Color.White.copy(alpha = 0.85f) else TextSecondary,
                     fontWeight = FontWeight.Bold

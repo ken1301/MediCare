@@ -1,4 +1,4 @@
-# 🏠 CareNest - Family Health Management System
+# 🏠 MediCare - Family Health Management System
 
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.5-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Latest-4285F4?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -11,7 +11,7 @@
 ---
 
 ## 🌟 Tổng quan dự án (Overview)
-**CareNest** là ứng dụng quản lý sức khỏe gia đình đa người dùng, kết hợp Spring Boot backend với Android app Jetpack Compose, cùng với một vi dịch vụ (microservice) AI viết bằng Python FastAPI. Hệ thống hỗ trợ đầy đủ các luồng dữ liệu cho 3 role `patient`, `doctor`, `admin`.
+**MediCare** là ứng dụng quản lý sức khỏe gia đình đa người dùng, kết hợp Spring Boot backend với Android app Jetpack Compose, cùng với một vi dịch vụ (microservice) AI viết bằng Python FastAPI. Hệ thống hỗ trợ đầy đủ các luồng dữ liệu cho 3 role `patient`, `doctor`, `admin`.
 
 Các tính năng nổi bật:
 *   **Auth & Profile:** Đăng ký, đăng nhập an toàn, refresh token, tự động cấp phát hồ sơ y tế (auto-provisioning) cho mọi vai trò, quản lý hồ sơ cá nhân và sức khỏe.
@@ -81,8 +81,8 @@ Hệ thống đã được tối ưu hóa và đóng gói hoàn chỉnh bằng D
 **Bước 1: Lấy mã nguồn và Cấu hình**
 1. Clone dự án:
    ```bash
-   git clone https://github.com/khoakhongwibuuu/SE114-PROJECT.git
-   cd SE114-PROJECT
+   git clone https://github.com/ken1301/MediCare.git
+   cd MediCare
    ```
 2. **CỰC KỲ QUAN TRỌNG:** Liên hệ với Quản trị viên (người setup chính) để xin file `.env` chuẩn của dự án. (File này chứa các chuỗi kết nối Database Neon, khoá bảo mật JWT, và Google Gemini API Key - không được đưa lên Github).
 3. Đặt file `.env` vừa nhận được vào ngay thư mục gốc của dự án (ngang hàng với file `docker-compose.yml`).
@@ -170,4 +170,4 @@ Sau khi Backend khởi động thành công, bạn có thể truy cập tài li�
 📍 **OpenAPI/Swagger UI:** [http://localhost:8080/api/v1/swagger-ui/index.html](http://localhost:8080/api/v1/swagger-ui/index.html)
 
 ---
-> **CareNest** - *Hệ sinh thái chăm sóc sức khỏe toàn diện cho gia đình.*
+> **MediCare** - *Hệ sinh thái chăm sóc sức khỏe toàn diện cho gia đình.*

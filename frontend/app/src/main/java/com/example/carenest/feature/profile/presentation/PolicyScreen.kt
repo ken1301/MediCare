@@ -77,7 +77,7 @@ fun PolicyScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
                         Text(
-                            "Cam kết bảo mật của CareNest",
+                            "Cam kết bảo mật của MediCare",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1E40AF)
@@ -95,7 +95,7 @@ fun PolicyScreen(
             // Section 1: Thu thập thông tin
             PolicySectionCard(
                 title = "1. Thu thập thông tin cá nhân",
-                content = "CareNest chỉ thu thập các thông tin cá nhân cần thiết để cung cấp và cải thiện dịch vụ của chúng tôi:\n" +
+                content = "MediCare chỉ thu thập các thông tin cá nhân cần thiết để cung cấp và cải thiện dịch vụ của chúng tôi:\n" +
                         "• Thông tin đăng ký tài khoản (họ tên, email, số điện thoại, ngày sinh, giới tính).\n" +
                         "• Thông tin sức khỏe cá nhân và gia đình (nhóm máu, chiều cao, cân nặng, tiền sử dị ứng, hồ sơ khám bệnh, lịch trình thuốc uống) do bạn tự nguyện chia sẻ.\n" +
                         "• Thông tin ảnh đính kèm (ảnh đại diện, ảnh chụp giấy tờ xác minh chứng chỉ bác sĩ)."
@@ -114,7 +114,7 @@ fun PolicyScreen(
             // Section 3: Bảo mật thông tin
             PolicySectionCard(
                 title = "3. Bảo mật và Lưu trữ dữ liệu",
-                content = "CareNest áp dụng các biện pháp bảo vệ dữ liệu tiên tiến để giảm thiểu rủi ro bị mất mát, lạm dụng hoặc truy cập trái phép:\n" +
+                content = "MediCare áp dụng các biện pháp bảo vệ dữ liệu tiên tiến để giảm thiểu rủi ro bị mất mát, lạm dụng hoặc truy cập trái phép:\n" +
                         "• Mã hóa dữ liệu truyền tải sử dụng giao thức HTTPS bảo mật.\n" +
                         "• Lưu trữ mã xác thực (Token) và thông tin phiên làm việc một cách an toàn trên thiết bị thông qua hệ thống lưu trữ bảo mật (Encrypted Shared Preferences/DataStore).\n" +
                         "• Dữ liệu y tế của bạn được coi là thông tin mật tuyệt đối và không chia sẻ cho bên thứ ba khi chưa có sự đồng ý rõ ràng."
@@ -123,25 +123,25 @@ fun PolicyScreen(
             // Section 4: Quyền lợi người dùng
             PolicySectionCard(
                 title = "4. Quyền của bạn đối với dữ liệu",
-                content = "Bạn có toàn quyền kiểm soát thông tin của mình trên CareNest:\n" +
+                content = "Bạn có toàn quyền kiểm soát thông tin của mình trên MediCare:\n" +
                         "• Xem, chỉnh sửa hoặc cập nhật hồ sơ y tế của bạn bất cứ lúc nào.\n" +
                         "• Rút lại sự đồng ý hoặc gửi yêu cầu xóa tài khoản cùng toàn bộ thông tin đi kèm ra khỏi hệ thống.\n" +
-                        "• Báo cáo sự cố hoặc khiếu nại thông qua Trung tâm hỗ trợ của CareNest."
+                        "• Báo cáo sự cố hoặc khiếu nại thông qua Trung tâm hỗ trợ của MediCare."
             )
 
             // Section 5: Điều khoản sử dụng
             PolicySectionCard(
                 title = "5. Điều khoản sử dụng & Trách nhiệm",
-                content = "Bằng cách sử dụng CareNest, bạn đồng ý:\n" +
+                content = "Bằng cách sử dụng MediCare, bạn đồng ý:\n" +
                         "• Cung cấp thông tin chính xác, trung thực khi cập nhật hồ sơ sức khỏe và xác minh chứng chỉ bác sĩ.\n" +
                         "• Tự chịu trách nhiệm bảo mật thông tin đăng nhập tài khoản của mình.\n" +
-                        "• CareNest là công cụ hỗ trợ theo dõi sức khỏe và lịch trình y tế, không thể thay thế hoàn toàn cho chẩn đoán hoặc điều trị trực tiếp từ các bác sĩ chuyên khoa có chuyên môn cao."
+                        "• MediCare là công cụ hỗ trợ theo dõi sức khỏe và lịch trình y tế, không thể thay thế hoàn toàn cho chẩn đoán hoặc điều trị trực tiếp từ các bác sĩ chuyên khoa có chuyên môn cao."
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Mọi thắc mắc về chính sách bảo mật, xin liên hệ email: support@carenest.vn",
+                text = "Mọi thắc mắc về chính sách bảo mật, xin liên hệ qua github.com/ken1301/MediCare",
                 fontSize = 12.sp,
                 color = Color(0xFF64748B),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),

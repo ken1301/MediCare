@@ -200,7 +200,7 @@ private fun ReportCard(
                 Spacer(modifier = Modifier.size(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = report.reporterName?.takeIf { it.isNotBlank() } ?: "Người dùng CareNest",
+                        text = report.reporterName?.takeIf { it.isNotBlank() } ?: "Người dùng MediCare",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF0F172A),

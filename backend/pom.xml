@@ -21,8 +21,8 @@
     <groupId>com.carenest</groupId>
     <artifactId>carenest-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>CareNest Backend</name>
-    <description>RESTful API cho ứng dụng quản lý sức khỏe gia đình CareNest</description>
+    <name>MediCare Backend</name>
+    <description>RESTful API cho ứng dụng quản lý sức khỏe gia đình MediCare</description>
 
     <!-- ═══════════════════════════════════════════════ -->
     <!-- PROPERTIES                                      -->

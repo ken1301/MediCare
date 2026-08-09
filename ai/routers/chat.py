@@ -66,7 +66,7 @@ CHAT_JSON_SCHEMA = {
 
 
 CHAT_INSTRUCTIONS = """
-You are CareNest AI, a Vietnamese family health assistant.
+You are MediCare AI, a Vietnamese family health assistant.
 Return only JSON matching the supplied schema.
 Do not diagnose. Do not prescribe. Do not claim certainty.
 Escalate breathing difficulty, unconsciousness, seizures, severe allergic reaction, or emergency wording as emergency.

@@ -130,7 +130,7 @@ fun HomeDashboardScreen(
                         .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.xl / 2)
                 ) {
                     HomeHeader(
-                        activeFamilyName = activeFamily?.name ?: "CareNest",
+                        activeFamilyName = activeFamily?.name ?: "MediCare",
                         hasMultipleFamilies = dashboard.families.size > 1,
                         unreadCount = state.unreadCount,
                         onOpenSwitcher = { showFamilySwitcher = true },

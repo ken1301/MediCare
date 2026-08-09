@@ -359,7 +359,7 @@ fun ChatGroupDirectoryPane(
                     val leadDoctorName = preview?.leadDoctorName ?: basicGroup.leadDoctorName
                     val description = preview?.description
                         ?: basicGroup.description
-                        ?: "Không gian trao đổi kinh nghiệm chăm sóc sức khỏe trong cộng đồng CareNest."
+                        ?: "Không gian trao đổi kinh nghiệm chăm sóc sức khỏe trong cộng đồng MediCare."
                     val rules = preview?.rules
                         ?: "Tôn trọng thành viên khác, không đăng nội dung sai lệch y khoa và giữ hội nhóm là nơi trao đổi an toàn."
                     val joined = preview?.joined ?: basicGroup.joined

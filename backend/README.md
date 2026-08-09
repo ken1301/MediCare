@@ -1,6 +1,6 @@
-# 🏥 CareNest Backend
+# 🏥 MediCare Backend
 
-Dự án Backend RESTful API cho ứng dụng sổ tay sức khỏe gia đình CareNest, xây dựng bằng Spring Boot 3 và PostgreSQL.
+Dự án Backend RESTful API cho ứng dụng sổ tay sức khỏe gia đình MediCare, xây dựng bằng Spring Boot 3 và PostgreSQL.
 Backend hiện ưu tiên các luồng MVP thật: auth, family, health core, digital clinic, community, notification. AI Chatbot và OCR vẫn có contract cấu hình nhưng đang được tắt mặc định trong MVP.
 
 ## 🛠 Công nghệ sử dụng

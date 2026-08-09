@@ -263,7 +263,7 @@ fun ProfileScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = state.fullName.ifBlank { "Người dùng CareNest" },
+                    text = state.fullName.ifBlank { "Người dùng MediCare" },
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF1E293B)

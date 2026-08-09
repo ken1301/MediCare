@@ -6,7 +6,7 @@ from auth import require_service_token
 from config import settings
 from routers import chat, ocr, voice
 
-app = FastAPI(title="CareNest AI Service")
+app = FastAPI(title="MediCare AI Service")
 
 MAX_REQUEST_BYTES = 256 * 1024
 

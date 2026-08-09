@@ -91,7 +91,7 @@ app:
       doctor-general-email: ${APP_SEED_QA_DEMO_DOCTOR_GENERAL_EMAIL:bacsidakhoa@gmail.com}
       moderator-email: ${APP_SEED_QA_DEMO_MODERATOR_EMAIL:qa.moderator@gmail.com}
 
-      admin-full-name: ${APP_SEED_QA_DEMO_ADMIN_FULL_NAME:CareNest Admin}
+      admin-full-name: ${APP_SEED_QA_DEMO_ADMIN_FULL_NAME:MediCare Admin}
       patient-primary-full-name: ${APP_SEED_QA_DEMO_PATIENT_PRIMARY_FULL_NAME:Khoa Vu}
       patient-secondary-full-name: ${APP_SEED_QA_DEMO_PATIENT_SECONDARY_FULL_NAME:Tuan Kiet}
       doctor-pediatric-full-name: ${APP_SEED_QA_DEMO_DOCTOR_PEDIATRIC_FULL_NAME:Bác sĩ Nhi Khoa}

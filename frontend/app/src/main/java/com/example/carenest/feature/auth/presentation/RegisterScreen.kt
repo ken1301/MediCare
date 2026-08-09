@@ -118,7 +118,7 @@ fun RegisterScreen(
 
             Image(
                 painter = painterResource(R.drawable.carenest_logo_full),
-                contentDescription = "CareNest",
+                contentDescription = "MediCare",
                 modifier = Modifier.size(132.dp),
                 contentScale = ContentScale.Fit,
             )

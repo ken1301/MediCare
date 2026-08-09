@@ -119,7 +119,7 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         notifyDoctorVerificationUser(
                 saved,
                 "Hồ sơ bác sĩ đã được duyệt",
-                "Bạn đã được cấp quyền bác sĩ trên CareNest."
+                "Bạn đã được cấp quyền bác sĩ trên MediCare."
         );
         return toResponse(saved);
     }

@@ -150,7 +150,7 @@ fun LoginScreen(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.carenest_logo_full),
-                        contentDescription = "CareNest",
+                        contentDescription = "MediCare",
                         modifier = Modifier.size(172.dp),
                         contentScale = ContentScale.Fit,
                     )

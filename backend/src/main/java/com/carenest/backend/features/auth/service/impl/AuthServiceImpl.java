@@ -283,7 +283,7 @@ public class AuthServiceImpl implements AuthService {
 
             user = User.builder()
                     .email(email)
-                    .fullName(name != null && !name.isBlank() ? name : "Người dùng CareNest")
+                    .fullName(name != null && !name.isBlank() ? name : "Người dùng MediCare")
                     .avatarUrl(pictureUrl)
                     .authProvider(AuthProvider.GOOGLE)
                     .role(Role.USER)
@@ -323,13 +323,13 @@ public class AuthServiceImpl implements AuthService {
     private void sendOtpEmail(String email, String otp) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setTo(email);
-        message.setSubject("[CareNest] Mã OTP xác nhận đặt lại mật khẩu");
+        message.setSubject("[MediCare] Mã OTP xác nhận đặt lại mật khẩu");
         message.setText("Chào bạn,\n\n" +
-                "Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản CareNest.\n" +
+                "Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản MediCare.\n" +
                 "Mã OTP của bạn là: " + otp + "\n" +
                 "Mã này có hiệu lực trong vòng 5 phút. Vui lòng không chia sẻ mã này với bất kỳ ai.\n\n" +
                 "Thân mến,\n" +
-                "Đội ngũ CareNest");
+                "Đội ngũ MediCare");
         mailSender.send(message);
     }
 

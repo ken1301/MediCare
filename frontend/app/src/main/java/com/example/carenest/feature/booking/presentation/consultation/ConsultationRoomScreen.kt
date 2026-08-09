@@ -326,9 +326,9 @@ private fun ConsultationRoomTopBarTitle(
                 thread.patientFullName.ifBlank { "patient-${thread.patientId}" }
             }
             val counterpartName = if (isPatient) {
-                "BS. ${thread.doctorFullName.ifBlank { "CareNest" }}"
+                "BS. ${thread.doctorFullName.ifBlank { "MediCare" }}"
             } else {
-                thread.patientFullName.ifBlank { "Bệnh nhân CareNest" }
+                thread.patientFullName.ifBlank { "Bệnh nhân MediCare" }
             }
             val counterpartAvatar = if (isPatient) {
                 thread.doctorAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=$counterpartSeed"

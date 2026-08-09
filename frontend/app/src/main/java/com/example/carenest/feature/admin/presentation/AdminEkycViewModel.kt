@@ -167,7 +167,7 @@ class AdminEkycViewModel(
         return DoctorSummary(
             id = userId ?: id,
             email = userEmail.orEmpty(),
-            fullName = userFullName?.takeIf { it.isNotBlank() } ?: "Bác sĩ CareNest",
+            fullName = userFullName?.takeIf { it.isNotBlank() } ?: "Bác sĩ MediCare",
             avatarUrl = null,
             certificationNumber = certificationNumber,
             specialty = specialty,

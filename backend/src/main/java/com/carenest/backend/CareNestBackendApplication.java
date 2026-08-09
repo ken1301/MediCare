@@ -6,7 +6,7 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * CareNest Backend - Entry Point
+ * MediCare Backend - Entry Point
  *
  * Ứng dụng quản lý sức khỏe gia đình.
  * - @SpringBootApplication: Bật auto-config, component scan, configuration
