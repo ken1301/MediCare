@@ -1,125 +1,138 @@
-# 🏥 MediCare Backend
+# MediCare Backend
 
-Dự án Backend RESTful API cho ứng dụng sổ tay sức khỏe gia đình MediCare, xây dựng bằng Spring Boot 3 và PostgreSQL.
-Backend hiện ưu tiên các luồng MVP thật: auth, family, health core, digital clinic, community, notification. AI Chatbot và OCR vẫn có contract cấu hình nhưng đang được tắt mặc định trong MVP.
+Backend REST API của MediCare được xây dựng bằng Java 17 và Spring Boot 3.5.16. Entrypoint kỹ thuật hiện tại là `CareNestBackendApplication`; package và artifact `carenest-*` được giữ để tương thích với code, database và hạ tầng hiện có.
 
-## 🛠 Công nghệ sử dụng
-- **Ngôn ngữ:** Java 17
-- **Framework:** Spring Boot 3.4.5
-- **Cơ sở dữ liệu:** PostgreSQL 16
-- **Bộ nhớ đệm (Cache):** Redis 7
-- **Bảo mật:** Spring Security + JWT Authentication
-- **Object Mapper:** MapStruct, Lombok
-- **Tài liệu API:** Swagger UI (OpenAPI 3)
-- **AI/OCR (phase cuối):** feature-flagged, disabled mặc định
+## Công nghệ
 
----
+- Java 17 và Spring Boot 3.5.16.
+- Maven Wrapper.
+- Spring Security và JWT.
+- Spring Data JPA, Hibernate và Flyway.
+- PostgreSQL 16 và Redis 7.
+- WebSocket/STOMP.
+- Springdoc OpenAPI.
 
-## 🚀 Hướng dẫn khởi chạy dự án
+## Hai chế độ chạy
 
-Bạn có thể chạy backend theo hai cách:
-1. dùng `docker compose` ở root repo để dựng PostgreSQL + Redis + backend container;
-2. chạy source Spring Boot tại thư mục `backend`, miễn là PostgreSQL và Redis đã sẵn sàng.
+### Full stack bằng Docker
 
-### Bước 1: Thiết lập biến môi trường
-Từ thư mục root của repo, copy `.env.example` thành `.env` rồi điền tối thiểu:
-- `POSTGRES_PASSWORD`
-- `REDIS_PASSWORD`
-- `JWT_SECRET`
+Đây là cách khuyến nghị để chạy toàn bộ PostgreSQL, Redis, backend và AI service. Làm theo hướng dẫn tại [README root](../README.md).
 
-Giữ `APP_FEATURE_AI_CHAT_ENABLED=false` và `APP_FEATURE_OCR_ENABLED=false` nếu bạn chỉ chạy MVP hiện tại.
+### Backend từ source
 
-### Bước 2: Khởi động bằng Docker Compose (khuyến nghị)
-Bật **Docker Desktop**, mở terminal ở **root repo** và chạy:
+Chế độ này chạy PostgreSQL và Redis bằng Docker, còn Spring Boot chạy bằng Maven Wrapper hoặc IDE.
+
+#### 1. Tạo cấu hình local
+
+Từ repository root, sao chép `.env.example` thành `.env`, thay toàn bộ giá trị `change-me-*` bằng secret local và không commit file này.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux/macOS:
 
 ```bash
-docker compose up -d
+cp .env.example .env
 ```
-Lệnh này sẽ dựng PostgreSQL, Redis và backend container theo `docker-compose.yml` ở root repo.
 
-### Bước 3: Chạy Core Backend từ source (nếu không dùng container backend)
-Nếu bạn muốn chạy backend từ source:
-- PostgreSQL mặc định phải ở `localhost:5433`
-- Redis mặc định phải ở `localhost:6379`
-- các giá trị này được đọc từ `backend/src/main/resources/application.yml`
+#### 2. Khởi động PostgreSQL và Redis
 
-Có 2 cách để chạy ứng dụng:
-- **Ngay trên IDE (IntelliJ / Eclipse):** Tìm file `CareNestBackendApplication.java` và ấn nút Run/Play.
-- **Dùng Command Line (Maven Wrapper):** Nằm ở thư mục `backend`, gõ lệnh:
+Chạy từ repository root:
 
-*Trên Windows (PowerShell):*
+```bash
+docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml up -d carenest-db carenest-redis
+```
+
+PostgreSQL được mở tại `localhost:5433`; Redis được mở tại `localhost:6379`.
+
+#### 3. Export biến môi trường cho Maven/IDE
+
+Maven Wrapper và IDE không tự động đọc `.env` ở repository root. Các giá trị dưới đây phải khớp với secret local trong `.env`.
+
+Windows PowerShell:
+
+```powershell
+$env:SPRING_DATASOURCE_PASSWORD="<POSTGRES_PASSWORD local>"
+$env:SPRING_DATA_REDIS_PASSWORD="<REDIS_PASSWORD local>"
+$env:JWT_SECRET="<JWT_SECRET local dài ít nhất 32 byte>"
+$env:APP_FEATURE_AI_CHAT_ENABLED="false"
+$env:APP_FEATURE_OCR_ENABLED="false"
+$env:AI_ENABLED="false"
+$env:OCR_ENABLED="false"
+```
+
+Linux/macOS:
+
+```bash
+export SPRING_DATASOURCE_PASSWORD="<POSTGRES_PASSWORD local>"
+export SPRING_DATA_REDIS_PASSWORD="<REDIS_PASSWORD local>"
+export JWT_SECRET="<JWT_SECRET local dài ít nhất 32 byte>"
+export APP_FEATURE_AI_CHAT_ENABLED=false
+export APP_FEATURE_OCR_ENABLED=false
+export AI_ENABLED=false
+export OCR_ENABLED=false
+```
+
+Có thể đặt các biến tương tự trong IDE Run Configuration. Không lưu secret vào source hoặc file được Git theo dõi.
+
+#### 4. Chạy backend
+
+Từ thư mục `backend`:
+
+Windows PowerShell:
+
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-*Lưu ý: profile mặc định đang là `dev`. Nếu chạy container backend, profile sẽ được inject qua env theo `docker-compose.yml`.*
+Linux/macOS:
 
-### Bước 4: Truy cập tài liệu API (Swagger UI)
-Khi backend đã chạy thành công (hiện chữ `Started CareNestBackendApplication` trên terminal), mở trình duyệt và truy cập vào đường dẫn sau:
-
-👉 **[http://localhost:8080/api/v1/swagger-ui/index.html](http://localhost:8080/api/v1/swagger-ui/index.html)**
-
-Tại đây, giao diện đồ hoạ Swagger sẽ liệt kê toàn bộ mọi API của ứng dụng, chuẩn hoá cấu trúc `Request/Response`, giúp bạn dễ dàng Test API mà không cần dùng Postman!
-
----
-
-## 📋 Chuẩn hoá API Response
-
-Tất cả các API trong hệ thống đều sử dụng một cấu trúc phản hồi (Envelope) duy nhất để đảm bảo tính đồng bộ cho Frontend:
-
-**Success Response (HTTP 200/201):**
-```json
-{
-  "success": true,
-  "message": "Thông báo thành công",
-  "data": { ... },
-  "timestamp": "2024-04-29T..."
-}
+```bash
+./mvnw spring-boot:run
 ```
 
-**Error Response (HTTP 4xx/5xx):**
-```json
-{
-  "success": false,
-  "message": "Thông báo lỗi chi tiết",
-  "errors": { ... },
-  "timestamp": "2024-04-29T..."
-}
+## Kiểm thử
+
+Từ thư mục `backend`:
+
+Windows PowerShell:
+
+```powershell
+.\mvnw.cmd test
 ```
 
----
+Linux/macOS:
 
-## 📦 Danh sách Module & Endpoint chính
+```bash
+./mvnw test
+```
 
-Các module đang là trọng tâm của MVP:
+## Kiểm tra runtime
 
-### 1. Authentication (`/api/v1/auth`)
-- `POST /register`: Đăng ký tài khoản mới.
-  - Payload: `{ email, password, fullName }`
-- `POST /login`: Đăng nhập hệ thống.
-  - Response: `{ accessToken, refreshToken, user: { id, email, fullName, ... } }`
-- `GET /me`: Lấy thông tin người dùng hiện tại đang đăng nhập.
+- Health: [http://localhost:8080/api/v1/actuator/health](http://localhost:8080/api/v1/actuator/health)
+- Swagger UI: [http://localhost:8080/api/v1/swagger-ui/index.html](http://localhost:8080/api/v1/swagger-ui/index.html)
 
-### 2. Family & Health Profile (`/api/v1/families`)
-- `POST /families`: Tạo tổ ấm mới.
-- `GET /families/{id}`: Chi tiết tổ ấm và danh sách thành viên.
-- `GET /health-profiles/{id}`: Chi tiết hồ sơ sức khỏe.
+PowerShell health check:
 
-### AI/OCR hiện tại
-- `app.features.ai-chat-enabled=false` và `app.features.ocr-enabled=false` theo mặc định.
-- Khi các cờ này đang tắt, backend sẽ trả lỗi có chủ đích cho AI Chat/OCR thay vì chạy mock trong luồng thật.
-- Chỉ bật lại khi đã có provider thật, model thật và contract xác nhận dữ liệu đầu ra rõ ràng.
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/api/v1/actuator/health"
+```
 
----
+Linux/macOS health check:
 
-## 👨‍💻 Workflow cho thành viên phát triển
+```bash
+curl -fsS http://localhost:8080/api/v1/actuator/health
+```
 
-Trong giai đoạn Code chức năng (Phase 3+), xin hãy tuân thủ nguyên tắc Git đã đề ra:
+## Dừng dependency containers
 
-1. Đội hình Code luôn chụm lại ở nhánh **`develop`**. Đừng code trực tiếp lên `main`!
-2. Mỗi tính năng phải có nhánh riêng. Ví dụ Anh Khoa làm tính năng tạo tủ thuốc: `git checkout -b feature/cabinet-create`.
-3. Tuân theo kết cấu mẫu của **Module Auth** (Lớp `Controller` -> `Service` -> `Repository`).
-4. Sử dụng `ApiResponse` và không ném Exception vô tội vạ.
-5. Push nhánh lên và tạo Pull Request!
+Từ repository root:
 
-Chúc bạn code mượt mà và không lỗi! ❤️
+```bash
+docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml down
+```
+
+Named volumes được giữ lại. Không dùng tùy chọn xóa volume nếu bạn cần giữ dữ liệu local.
