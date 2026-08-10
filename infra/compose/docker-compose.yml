@@ -65,7 +65,7 @@ services:
   # ─────────────────────────────────────────────────────────────
   carenest-backend:
     build:
-      context: ../../backend
+      context: ../../apps/backend
       dockerfile: Dockerfile
     container_name: carenest-backend
     restart: unless-stopped

@@ -3,7 +3,7 @@
 # PostgreSQL 16 + Redis 7
 # ═══════════════════════════════════════════════════════
 # Cách dùng:
-#   cd backend
+#   cd apps/backend
 #   docker compose up -d          ← Khởi động PostgreSQL + Redis
 #   docker compose down           ← Dừng tất cả
 #   docker compose logs -f        ← Xem log realtime

@@ -16,7 +16,7 @@ Backend REST API của MediCare được xây dựng bằng Java 17 và Spring B
 
 ### Full stack bằng Docker
 
-Đây là cách khuyến nghị để chạy toàn bộ PostgreSQL, Redis, backend và AI service. Làm theo hướng dẫn tại [README root](../README.md).
+Đây là cách khuyến nghị để chạy toàn bộ PostgreSQL, Redis, backend và AI service. Làm theo hướng dẫn tại [README root](../../README.md).
 
 ### Backend từ source
 
@@ -80,7 +80,7 @@ Có thể đặt các biến tương tự trong IDE Run Configuration. Không l�
 
 #### 4. Chạy backend
 
-Từ thư mục `backend`:
+Từ thư mục `apps/backend`:
 
 Windows PowerShell:
 
@@ -96,7 +96,7 @@ Linux/macOS:
 
 ## Kiểm thử
 
-Từ thư mục `backend`:
+Từ thư mục `apps/backend`:
 
 Windows PowerShell:
 

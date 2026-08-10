@@ -47,7 +47,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: backend
+        working-directory: apps/backend
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -119,8 +119,8 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - context: backend
-            file: backend/Dockerfile
+          - context: apps/backend
+            file: apps/backend/Dockerfile
             image: carenest-backend:local
           - context: ai
             file: ai/Dockerfile

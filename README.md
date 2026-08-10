@@ -20,7 +20,8 @@ MediCare là ứng dụng quản lý sức khỏe gia đình đa người dùng.
 
 ```text
 MediCare/
-|-- backend/                  Spring Boot REST API
+|-- apps/
+|   `-- backend/              Spring Boot REST API
 |-- frontend/                 Android app; đây là Gradle root
 |-- ai/                       FastAPI AI/OCR service
 |-- infra/
@@ -149,10 +150,10 @@ Chạy từng nhóm lệnh từ repository root.
 Windows PowerShell:
 
 ```powershell
-cd backend
+cd apps\backend
 .\mvnw.cmd test
 
-cd ..\ai
+cd ..\..\ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 
@@ -163,10 +164,10 @@ cd ..\frontend
 Linux/macOS:
 
 ```bash
-cd backend
+cd apps/backend
 ./mvnw test
 
-cd ../ai
+cd ../../ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 
@@ -191,4 +192,4 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 - Không bật QA seed hoặc AI/OCR trong production nếu chưa cung cấp đầy đủ credential và kiểm soát truy cập.
 - Android release build yêu cầu `RELEASE_BACKEND_URL` dùng HTTPS; không dùng endpoint HTTP local cho bản release.
 
-Hướng dẫn chạy backend trực tiếp từ source nằm tại [backend/README.md](backend/README.md).
+Hướng dẫn chạy backend trực tiếp từ source nằm tại [apps/backend/README.md](apps/backend/README.md).
