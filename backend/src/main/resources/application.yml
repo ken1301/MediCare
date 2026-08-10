@@ -66,15 +66,9 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://10.0.2.2:8081,http://localhost:8081,http://127.0.0.1:8081}
   ai:
-    enabled: ${AI_ENABLED:true}
-    provider: ${AI_PROVIDER:gemini}
-    api-key: ${AI_API_KEY:}
     service-base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
     service-token: ${AI_SERVICE_TOKEN:}
-    chat-model: ${AI_MODEL_CHAT:gemini-2.5-flash}
-    ocr-model: ${AI_MODEL_OCR:gemini-2.5-flash}
-    timeout-ms: ${AI_TIMEOUT_MS:15000}
-    max-retries: ${AI_MAX_RETRIES:2}
+    timeout-ms: ${AI_SERVICE_TIMEOUT_MS:${AI_TIMEOUT_MS:15000}}
   ocr:
     enabled: ${OCR_ENABLED:true}
   media:

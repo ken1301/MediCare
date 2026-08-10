@@ -27,6 +27,9 @@ class Settings:
     ai_model_ocr: str
     ai_timeout_ms: int
     ai_max_retries: int
+    ai_provider_attempt_timeout_ms: int
+    ai_provider_total_timeout_ms: int
+    ai_provider_max_retries: int
 
     @property
     def has_api_key(self) -> bool:
@@ -34,6 +37,16 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    attempt_timeout = _as_int(
+        os.getenv("AI_PROVIDER_ATTEMPT_TIMEOUT_MS"),
+        _as_int(os.getenv("AI_TIMEOUT_MS"), 4000),
+    )
+    total_timeout = _as_int(os.getenv("AI_PROVIDER_TOTAL_TIMEOUT_MS"), 13000)
+    max_retries = _as_int(
+        os.getenv("AI_PROVIDER_MAX_RETRIES"),
+        _as_int(os.getenv("AI_MAX_RETRIES"), 2),
+    )
+
     return Settings(
         ai_enabled=_as_bool(os.getenv("AI_ENABLED"), True),
         ocr_enabled=_as_bool(os.getenv("OCR_ENABLED"), True),
@@ -46,6 +59,9 @@ def load_settings() -> Settings:
         ai_model_ocr=os.getenv("AI_MODEL_OCR", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
         ai_timeout_ms=_as_int(os.getenv("AI_TIMEOUT_MS"), 15000),
         ai_max_retries=_as_int(os.getenv("AI_MAX_RETRIES"), 2),
+        ai_provider_attempt_timeout_ms=attempt_timeout,
+        ai_provider_total_timeout_ms=total_timeout,
+        ai_provider_max_retries=max_retries,
     )
 
 

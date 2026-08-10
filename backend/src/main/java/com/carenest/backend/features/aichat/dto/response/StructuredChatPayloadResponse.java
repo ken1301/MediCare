@@ -13,6 +13,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class StructuredChatPayloadResponse {
+    @JsonAlias("schema_version")
+    private String schemaVersion;
     private String intent;
     private String summary;
     private List<String> advice;

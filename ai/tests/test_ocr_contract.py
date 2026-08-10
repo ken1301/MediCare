@@ -1,0 +1,77 @@
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from pydantic import ValidationError
+
+from routers.ocr import RawTextRequest, parse_medicine_text
+from schemas.ocr_schemas import OcrMedicationItem
+
+
+class OcrContractTest(unittest.TestCase):
+    def test_positive_total_quantity_retained_in_model_dump(self):
+        item = OcrMedicationItem(
+            name="Amoxicillin",
+            form="tablet",
+            route="oral",
+            total_quantity=10,
+        )
+        dumped = item.model_dump()
+        self.assertEqual(dumped["total_quantity"], 10)
+
+    def test_zero_total_quantity_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            OcrMedicationItem(
+                name="Amoxicillin",
+                form="tablet",
+                route="oral",
+                total_quantity=0,
+            )
+
+    def test_provider_backed_parse_medicine_text_retains_total_quantity(self):
+        mock_payload = {
+            "schema_version": "ocr.medication.v1",
+            "document_type": "prescription",
+            "confidence": 0.95,
+            "medications": [
+                {
+                    "name": "Paracetamol",
+                    "strength": "500mg",
+                    "form": "tablet",
+                    "dose_instruction": "1 tablet",
+                    "frequency": "2 times daily",
+                    "duration_days": 5,
+                    "total_quantity": 10,
+                    "route": "oral",
+                    "confidence": 0.98,
+                    "warnings": [],
+                }
+            ],
+            "warnings": [],
+            "raw_text": "Paracetamol 500mg, 10 tablets",
+            "safety": {
+                "requires_confirmation": True,
+                "can_save_directly": False,
+                "disclaimer": "Verify details",
+            },
+        }
+
+        mock_settings = SimpleNamespace(
+            ocr_enabled=True,
+            has_api_key=True,
+            ai_model_ocr="test-ocr-model",
+        )
+
+        with patch("routers.ocr.settings", mock_settings), patch(
+            "routers.ocr.call_structured_response", return_value=mock_payload
+        ) as mock_call:
+            request = RawTextRequest(raw_text="Paracetamol 500mg, 10 tablets")
+            result = asyncio.run(parse_medicine_text(request))
+            mock_call.assert_called_once()
+            self.assertEqual(result.medications[0].total_quantity, 10)
+            self.assertEqual(result.model_dump()["medications"][0]["total_quantity"], 10)
+
+
+if __name__ == "__main__":
+    unittest.main()

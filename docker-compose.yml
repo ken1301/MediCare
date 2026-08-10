@@ -99,11 +99,10 @@ services:
       JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
 
-      # ── AI Provider API ──────────────────────────────────────
-      # ⚠️ QUAN TRỌNG: Giá trị này PHẢI được set trong file .env, KHÔNG bao giờ hardcode!
-      AI_API_KEY: ${AI_API_KEY}
+      # Backend authenticates to the AI service but never receives provider credentials.
       AI_SERVICE_BASE_URL: http://carenest-ai:8000
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
+      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-15000}
       APP_FEATURE_AI_CHAT_ENABLED: ${APP_FEATURE_AI_CHAT_ENABLED:-false}
       APP_FEATURE_OCR_ENABLED: ${APP_FEATURE_OCR_ENABLED:-false}
 
@@ -135,6 +134,9 @@ services:
       AI_MODEL_OCR: ${AI_MODEL_OCR:-gemini-2.5-flash}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_PROVIDER_ATTEMPT_TIMEOUT_MS: ${AI_PROVIDER_ATTEMPT_TIMEOUT_MS:-${AI_TIMEOUT_MS:-4000}}
+      AI_PROVIDER_TOTAL_TIMEOUT_MS: ${AI_PROVIDER_TOTAL_TIMEOUT_MS:-13000}
+      AI_PROVIDER_MAX_RETRIES: ${AI_PROVIDER_MAX_RETRIES:-${AI_MAX_RETRIES:-2}}
     networks:
       - carenest-network
 

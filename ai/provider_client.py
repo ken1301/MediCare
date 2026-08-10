@@ -11,6 +11,10 @@ class AiProviderError(RuntimeError):
     pass
 
 
+class NonRetryableAiProviderError(AiProviderError):
+    pass
+
+
 def _strip_unsupported_schema_keys(schema: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(schema, dict):
         return schema
@@ -66,24 +70,57 @@ def call_structured_response(
         raise AiProviderError(f"Unsupported AI_PROVIDER: {settings.ai_provider}")
 
     last_error: Exception | None = None
-    attempts = max(1, settings.ai_max_retries + 1)
+    max_retries = getattr(settings, "ai_provider_max_retries", getattr(settings, "ai_max_retries", 2))
+    attempts = max(1, max_retries + 1)
+    per_attempt_ms = getattr(
+        settings,
+        "ai_provider_attempt_timeout_ms",
+        getattr(settings, "ai_timeout_ms", 4000),
+    )
+    total_ms = getattr(settings, "ai_provider_total_timeout_ms", 13000)
+    per_attempt_seconds = max(0.001, per_attempt_ms / 1000.0)
+    deadline = time.monotonic() + max(0.001, total_ms / 1000.0)
+
     for attempt in range(attempts):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        timeout_for_attempt = min(per_attempt_seconds, remaining)
+
         try:
             if settings.ai_provider == "gemini":
-                return _post_gemini(payload, model)
+                return _post_gemini(payload, model, timeout=timeout_for_attempt)
             else:
-                return _post_json(payload)
+                return _post_json(payload, timeout=timeout_for_attempt)
+        except NonRetryableAiProviderError:
+            raise
         except AiProviderError as error:
             last_error = error
             if attempt < attempts - 1:
-                time.sleep(0.4 * (attempt + 1))
+                remaining = deadline - time.monotonic()
+                delay = 0.4 * (attempt + 1)
+                if remaining <= delay:
+                    break
+                time.sleep(delay)
 
-    raise AiProviderError(str(last_error) if last_error else "AI provider request failed.")
+    if last_error:
+        raise last_error
+    raise AiProviderError("AI provider request deadline exceeded.")
 
 
-def _post_gemini(payload: dict[str, Any], model: str) -> dict[str, Any]:
+def _post_gemini(
+    payload: dict[str, Any],
+    model: str,
+    timeout: float | None = None,
+) -> dict[str, Any]:
     base_url = settings.ai_base_url.rstrip("/")
     url = f"{base_url}/{model}:generateContent"
+    if timeout is None:
+        timeout = getattr(
+            settings,
+            "ai_provider_attempt_timeout_ms",
+            getattr(settings, "ai_timeout_ms", 4000),
+        ) / 1000.0
     
     request = urllib.request.Request(
         url,
@@ -96,11 +133,12 @@ def _post_gemini(payload: dict[str, Any], model: str) -> dict[str, Any]:
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=settings.ai_timeout_ms / 1000) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")
-        raise AiProviderError(f"Gemini API HTTP {error.code}: {detail[:500]}") from error
+        if 400 <= error.code < 500 and error.code not in (408, 429):
+            raise NonRetryableAiProviderError(f"Gemini API HTTP {error.code}") from error
+        raise AiProviderError(f"Gemini API HTTP {error.code}") from error
     except urllib.error.URLError as error:
         raise AiProviderError(f"Gemini API connection failed: {error.reason}") from error
     except TimeoutError as error:
@@ -109,27 +147,34 @@ def _post_gemini(payload: dict[str, Any], model: str) -> dict[str, Any]:
     try:
         data = json.loads(body)
     except json.JSONDecodeError as error:
-        raise AiProviderError("Gemini API returned invalid JSON.") from error
+        raise NonRetryableAiProviderError("Gemini API returned invalid JSON.") from error
 
     try:
         output_text = data.get("candidates", [])[0].get("content", {}).get("parts", [])[0].get("text", "")
-    except IndexError:
-        raise AiProviderError("Gemini API response did not include valid output text.")
+    except (IndexError, AttributeError, TypeError):
+        raise NonRetryableAiProviderError("Gemini API response did not include valid output text.")
 
-    if not output_text.strip():
-        raise AiProviderError("Gemini API response output text was empty.")
+    if not isinstance(output_text, str) or not output_text.strip():
+        raise NonRetryableAiProviderError("Gemini API response output text was empty.")
 
     try:
         parsed = json.loads(output_text)
     except json.JSONDecodeError as error:
-        raise AiProviderError("Gemini API output did not match JSON contract.") from error
+        raise NonRetryableAiProviderError("Gemini API output did not match JSON contract.") from error
 
     if not isinstance(parsed, dict):
-        raise AiProviderError("Gemini API output root must be a JSON object.")
+        raise NonRetryableAiProviderError("Gemini API output root must be a JSON object.")
     return parsed
 
 
-def _post_json(payload: dict[str, Any]) -> dict[str, Any]:
+def _post_json(payload: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
+    if timeout is None:
+        timeout = getattr(
+            settings,
+            "ai_provider_attempt_timeout_ms",
+            getattr(settings, "ai_timeout_ms", 4000),
+        ) / 1000.0
+
     request = urllib.request.Request(
         settings.ai_base_url,
         data=json.dumps(payload).encode("utf-8"),
@@ -141,11 +186,12 @@ def _post_json(payload: dict[str, Any]) -> dict[str, Any]:
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=settings.ai_timeout_ms / 1000) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")
-        raise AiProviderError(f"AI provider HTTP {error.code}: {detail[:500]}") from error
+        if 400 <= error.code < 500 and error.code not in (408, 429):
+            raise NonRetryableAiProviderError(f"AI provider HTTP {error.code}") from error
+        raise AiProviderError(f"AI provider HTTP {error.code}") from error
     except urllib.error.URLError as error:
         raise AiProviderError(f"AI provider connection failed: {error.reason}") from error
     except TimeoutError as error:
@@ -154,16 +200,16 @@ def _post_json(payload: dict[str, Any]) -> dict[str, Any]:
     try:
         data = json.loads(body)
     except json.JSONDecodeError as error:
-        raise AiProviderError("AI provider returned invalid JSON.") from error
+        raise NonRetryableAiProviderError("AI provider returned invalid JSON.") from error
 
     output_text = _extract_output_text(data)
     try:
         parsed = json.loads(output_text)
     except json.JSONDecodeError as error:
-        raise AiProviderError("AI provider output did not match JSON contract.") from error
+        raise NonRetryableAiProviderError("AI provider output did not match JSON contract.") from error
 
     if not isinstance(parsed, dict):
-        raise AiProviderError("AI provider output root must be a JSON object.")
+        raise NonRetryableAiProviderError("AI provider output root must be a JSON object.")
     return parsed
 
 
@@ -182,4 +228,4 @@ def _extract_output_text(data: dict[str, Any]) -> str:
             if isinstance(text, str) and text.strip():
                 return text
 
-    raise AiProviderError("AI provider response did not include output text.")
+    raise NonRetryableAiProviderError("AI provider response did not include output text.")

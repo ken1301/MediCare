@@ -21,6 +21,7 @@ class StructuredChatSafety(BaseModel):
 
 
 class StructuredChatPayload(BaseModel):
+    schema_version: Literal["chat.v1"] = "chat.v1"
     intent: Literal["medication_guidance", "symptom_triage", "general_health", "unsupported"]
     summary: str
     advice: list[str] = Field(default_factory=list)

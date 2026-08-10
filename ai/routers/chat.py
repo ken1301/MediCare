@@ -19,6 +19,7 @@ CHAT_JSON_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": [
+        "schema_version",
         "intent",
         "summary",
         "advice",
@@ -28,6 +29,7 @@ CHAT_JSON_SCHEMA = {
         "safety",
     ],
     "properties": {
+        "schema_version": {"type": "string", "enum": ["chat.v1"]},
         "intent": {
             "type": "string",
             "enum": ["medication_guidance", "symptom_triage", "general_health", "unsupported"],
@@ -178,6 +180,8 @@ async def chat_with_ai(request: ChatRequest):
                 schema_name="carenest_chat_v1",
                 schema=CHAT_JSON_SCHEMA,
             )
+            if provider_payload.get("schema_version") != "chat.v1":
+                raise AiProviderError("AI provider returned an unsupported chat schema version.")
             payload = StructuredChatPayload(**provider_payload)
         except AiProviderError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
