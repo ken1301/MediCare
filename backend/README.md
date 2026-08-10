@@ -43,7 +43,7 @@ cp .env.example .env
 Chạy từ repository root:
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml up -d carenest-db carenest-redis
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml up -d carenest-db carenest-redis
 ```
 
 PostgreSQL được mở tại `localhost:5433`; Redis được mở tại `localhost:6379`.
@@ -132,7 +132,7 @@ curl -fsS http://localhost:8080/api/v1/actuator/health
 Từ repository root:
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml down
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml down
 ```
 
 Named volumes được giữ lại. Không dùng tùy chọn xóa volume nếu bạn cần giữ dữ liệu local.

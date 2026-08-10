@@ -23,8 +23,10 @@ MediCare/
 |-- backend/                  Spring Boot REST API
 |-- frontend/                 Android app; đây là Gradle root
 |-- ai/                       FastAPI AI/OCR service
-|-- docker-compose.yml        Base stack
-|-- docker-compose.local.yml  Local host-port overrides
+|-- infra/
+|   `-- compose/
+|       |-- docker-compose.yml        Base stack
+|       `-- docker-compose.local.yml  Local host-port overrides
 |-- .env.example              Mẫu biến môi trường không chứa secret thật
 `-- .github/workflows/ci.yml  CI, secret scan và image scan
 ```
@@ -81,7 +83,7 @@ Không commit, gửi cho người khác hoặc dùng chung file `.env`. Giữ `A
 ### 3. Khởi động stack
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml up -d --build
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml up -d --build
 ```
 
 Local override công khai các cổng sau:
@@ -96,8 +98,8 @@ Local override công khai các cổng sau:
 ### 4. Kiểm tra trạng thái
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml ps
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml logs -f carenest-backend
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml ps
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml logs -f carenest-backend
 ```
 
 - Health: [http://localhost:8080/api/v1/actuator/health](http://localhost:8080/api/v1/actuator/health)
@@ -177,7 +179,7 @@ CI trên GitHub chạy backend tests, AI tests, Android build, Gitleaks, depende
 ## Dừng stack
 
 ```bash
-docker compose --env-file .env -f docker-compose.yml -f docker-compose.local.yml down
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml down
 ```
 
 Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume khi bạn chủ động muốn xóa toàn bộ dữ liệu local.
