@@ -3,7 +3,6 @@ package com.carenest.backend.features.ai;
 import com.carenest.backend.core.exception.UpstreamServiceException;
 import com.carenest.backend.features.aichat.dto.response.ChatResponse;
 import com.carenest.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,6 +53,10 @@ public class AiGatewayClient {
     }
 
     private <T> T post(String path, Object payload, Class<T> responseType) {
+        if (serviceToken == null || serviceToken.isBlank()) {
+            throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
+        }
+
         try {
             Duration timeout = Duration.ofMillis(Math.max(timeoutMs, 1000));
             HttpRequest request = HttpRequest.newBuilder()
@@ -66,7 +69,7 @@ public class AiGatewayClient {
 
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new UpstreamServiceException(extractError(response.body(), response.statusCode()));
+                throw new UpstreamServiceException(upstreamError(response.statusCode()));
             }
             return objectMapper.readValue(response.body(), responseType);
         } catch (UpstreamServiceException ex) {
@@ -87,23 +90,7 @@ public class AiGatewayClient {
                 : serviceBaseUrl;
     }
 
-    private String extractError(String body, int statusCode) {
-        if (body == null || body.isBlank()) {
-            return "Dịch vụ AI trả lỗi " + statusCode + ".";
-        }
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            JsonNode detail = root.get("detail");
-            if (detail != null && !detail.asText().isBlank()) {
-                return detail.asText();
-            }
-            JsonNode message = root.get("message");
-            if (message != null && !message.asText().isBlank()) {
-                return message.asText();
-            }
-        } catch (Exception ignored) {
-            // Fall through to compact raw body below.
-        }
-        return body.length() > 300 ? body.substring(0, 300) : body;
+    private String upstreamError(int statusCode) {
+        return "Dịch vụ AI tạm thời không khả dụng (HTTP " + statusCode + ").";
     }
 }
