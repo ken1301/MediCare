@@ -23,7 +23,7 @@ MediCare/
 |-- apps/
 |   `-- backend/              Spring Boot REST API
 |-- frontend/                 Android app; đây là Gradle root
-|-- ai/                       FastAPI AI/OCR service
+|-- apps/ai/                  FastAPI AI/OCR service
 |-- infra/
 |   `-- compose/
 |       |-- docker-compose.yml        Base stack
@@ -153,7 +153,7 @@ Windows PowerShell:
 cd apps\backend
 .\mvnw.cmd test
 
-cd ..\..\ai
+cd ..\..\apps\ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 
@@ -167,7 +167,7 @@ Linux/macOS:
 cd apps/backend
 ./mvnw test
 
-cd ../../ai
+cd ../../apps/ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 

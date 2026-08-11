@@ -121,7 +121,7 @@ services:
 
   carenest-ai:
     build:
-      context: ../../ai
+      context: ../../apps/ai
       dockerfile: Dockerfile
     container_name: carenest-ai
     restart: unless-stopped
