@@ -3,6 +3,8 @@ package com.carenest.backend.features.medication.job;
 import com.carenest.backend.features.medication.entity.MedicationLog;
 import com.carenest.backend.features.medication.enums.MedicationLogStatus;
 import com.carenest.backend.features.medication.repository.MedicationLogRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,28 +21,52 @@ public class MedicationReminderJob {
 
     private final MedicationLogRepository medicationLogRepository;
     private final MedicationReminderProcessor reminderProcessor;
+    private final MeterRegistry meterRegistry;
 
     @Scheduled(cron = "0 0/5 * * * *")
     public void scanAndRemindMedications() {
-        log.info("Bắt đầu Cronjob: Quét lịch uống thuốc sắp tới...");
-        Instant now = Instant.now();
-        Instant next15Mins = now.plus(15, ChronoUnit.MINUTES);
-        List<MedicationLog> upcomingLogs = medicationLogRepository
-                .findUpcomingUnnotifiedActiveProfileLogs(
-                        MedicationLogStatus.PENDING, now, next15Mins);
+        Timer.Sample sample = Timer.start(meterRegistry);
+        String outcome = "failure";
+        try {
+            log.info("Bắt đầu Cronjob: Quét lịch uống thuốc sắp tới...");
+            Instant now = Instant.now();
+            Instant next15Mins = now.plus(15, ChronoUnit.MINUTES);
+            List<MedicationLog> upcomingLogs = medicationLogRepository
+                    .findUpcomingUnnotifiedActiveProfileLogs(
+                            MedicationLogStatus.PENDING, now, next15Mins);
 
-        for (MedicationLog logItem : upcomingLogs) {
-            try {
-                reminderProcessor.process(logItem.getId());
-            } catch (RuntimeException ex) {
-                log.warn("Không thể gửi nhắc thuốc cho log ID {}", logItem.getId(), ex);
+            meterRegistry.summary("carenest.scheduler.batch.size", "job", "medication_reminder")
+                    .record(upcomingLogs.size());
+
+            for (MedicationLog logItem : upcomingLogs) {
+                try {
+                    reminderProcessor.process(logItem.getId());
+                    meterRegistry.counter(
+                                    "carenest.scheduler.items",
+                                    "job", "medication_reminder",
+                                    "outcome", "completed")
+                            .increment();
+                } catch (RuntimeException ex) {
+                    meterRegistry.counter(
+                                    "carenest.scheduler.items",
+                                    "job", "medication_reminder",
+                                    "outcome", "failed")
+                            .increment();
+                    log.warn("Không thể gửi nhắc thuốc cho log ID {}", logItem.getId(), ex);
+                }
             }
-        }
 
-        if (upcomingLogs.isEmpty()) {
-            log.info("Cronjob hoàn tất: Không có lịch uống thuốc mới nào.");
-        } else {
-            log.info("Cronjob đã xử lý {} cữ thuốc.", upcomingLogs.size());
+            if (upcomingLogs.isEmpty()) {
+                log.info("Cronjob hoàn tất: Không có lịch uống thuốc mới nào.");
+            } else {
+                log.info("Cronjob đã xử lý {} cữ thuốc.", upcomingLogs.size());
+            }
+            outcome = "success";
+        } finally {
+            sample.stop(meterRegistry.timer(
+                    "carenest.scheduler.job.execution",
+                    "job", "medication_reminder",
+                    "outcome", outcome));
         }
     }
 }
