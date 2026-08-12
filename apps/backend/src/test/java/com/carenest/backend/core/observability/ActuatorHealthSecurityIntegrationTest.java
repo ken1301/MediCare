@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.Health;
 import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -28,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
 })
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 class ActuatorHealthSecurityIntegrationTest {
 
     @Autowired
@@ -73,6 +75,39 @@ class ActuatorHealthSecurityIntegrationTest {
     void sensitiveEnvEndpointShouldBeUnauthorized() throws Exception {
         mockMvc.perform(get("/actuator/env"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Sensitive actuator beans endpoint should be unauthorized / protected")
+    void sensitiveBeansEndpointShouldBeUnauthorized() throws Exception {
+        mockMvc.perform(get("/actuator/beans"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Sensitive actuator configprops endpoint should be unauthorized / protected")
+    void sensitiveConfigPropsEndpointShouldBeUnauthorized() throws Exception {
+        mockMvc.perform(get("/actuator/configprops"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Unauthenticated actuator prometheus endpoint should be unauthorized")
+    void unauthenticatedPrometheusEndpointShouldBeUnauthorized() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Authenticated actuator prometheus endpoint should return Prometheus metrics format")
+    @org.springframework.security.test.context.support.WithMockUser
+    void authenticatedPrometheusEndpointShouldReturnMetrics() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/plain")))
+                .andExpect(header().exists("X-Request-Id"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes")));
     }
 
     @Test

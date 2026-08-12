@@ -105,7 +105,9 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include:
+          - health
+          - prometheus
   endpoint:
     health:
       show-details: never
@@ -116,6 +118,12 @@ management:
           include: livenessState
         readiness:
           include: readinessState,db,redis
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 500ms,1s,1500ms,2500ms,3s,15s,20s
   health:
     mail:
       enabled: false
