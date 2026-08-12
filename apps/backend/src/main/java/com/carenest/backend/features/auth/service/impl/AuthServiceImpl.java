@@ -17,9 +17,13 @@ import com.carenest.backend.features.auth.service.AuthService;
 import com.carenest.backend.features.auth.service.RefreshTokenSessionService;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
+import io.jsonwebtoken.JwtException;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,7 +49,16 @@ import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthServiceImpl implements AuthService {
+
+    private static final String METRIC_PASSWORD_LOGIN = "carenest.auth.password.login";
+    private static final String METRIC_TOKEN_REFRESH = "carenest.auth.token.refresh";
+    private static final String METRIC_TOKEN_LOGOUT = "carenest.auth.token.logout";
+    private static final String TAG_OUTCOME = "outcome";
+    private static final String OUTCOME_SUCCESS = "success";
+    private static final String OUTCOME_REJECTED = "rejected";
+    private static final String OUTCOME_ERROR = "error";
 
     private final UserRepository userRepository;
     private final HealthProfileRepository healthProfileRepository;
@@ -56,6 +69,7 @@ public class AuthServiceImpl implements AuthService {
     private final JavaMailSender mailSender;
     private final RedisTemplate<String, Object> redisTemplate;
     private final RefreshTokenSessionService refreshTokenSessionService;
+    private final MeterRegistry meterRegistry;
 
     @Value("${app.google.client-id}")
     private String googleClientId;
@@ -93,22 +107,31 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse login(LoginRequest request) {
-        String email = request.getEmail() != null ? request.getEmail().trim() : null;
+        try {
+            String email = request.getEmail() != null ? request.getEmail().trim() : null;
 
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        email,
-                        request.getPassword()
-                )
-        );
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            email,
+                            request.getPassword()
+                    )
+            );
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
-        var jwtToken = jwtService.generateToken(user);
-        var refreshToken = refreshTokenSessionService.issue(user);
-
-        return buildAuthResponse(user, jwtToken, refreshToken, null);
+            var jwtToken = jwtService.generateToken(user);
+            var refreshToken = refreshTokenSessionService.issue(user);
+            AuthResponse response = buildAuthResponse(user, jwtToken, refreshToken, null);
+            recordMetric(METRIC_PASSWORD_LOGIN, OUTCOME_SUCCESS);
+            return response;
+        } catch (AuthenticationException ex) {
+            recordMetric(METRIC_PASSWORD_LOGIN, OUTCOME_REJECTED);
+            throw ex;
+        } catch (RuntimeException ex) {
+            recordMetric(METRIC_PASSWORD_LOGIN, OUTCOME_ERROR);
+            throw ex;
+        }
     }
 
     @Override
@@ -121,36 +144,64 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse refreshToken(String refreshToken) {
-        String userEmail = jwtService.extractUsername(refreshToken);
-        if (userEmail != null) {
-            User user = userRepository.findByEmail(userEmail)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
-            if (jwtService.isTokenValid(refreshToken, user)) {
-                if (!refreshTokenSessionService.consume(user, refreshToken)) {
-                    throw new BadRequestException("Refresh token khong hop le");
+        try {
+            String userEmail = jwtService.extractUsername(refreshToken);
+            if (userEmail != null) {
+                User user = userRepository.findByEmail(userEmail)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+                if (jwtService.isTokenValid(refreshToken, user)) {
+                    if (!refreshTokenSessionService.consume(user, refreshToken)) {
+                        throw new BadRequestException("Refresh token khong hop le");
+                    }
+                    var accessToken = jwtService.generateToken(user);
+                    var rotatedRefreshToken = refreshTokenSessionService.issue(user);
+                    AuthResponse response = buildAuthResponse(user, accessToken, rotatedRefreshToken, null);
+                    recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_SUCCESS);
+                    return response;
                 }
-                var accessToken = jwtService.generateToken(user);
-                var rotatedRefreshToken = refreshTokenSessionService.issue(user);
-                return buildAuthResponse(user, accessToken, rotatedRefreshToken, null);
             }
+            throw new BadRequestException("Refresh token khong hop le");
+        } catch (BadRequestException | ResourceNotFoundException | JwtException | IllegalArgumentException ex) {
+            recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_REJECTED);
+            throw ex;
+        } catch (RuntimeException ex) {
+            recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_ERROR);
+            throw ex;
         }
-        throw new BadRequestException("Refresh token khong hop le");
     }
 
     @Override
     public void logout(String refreshToken) {
-        final String userEmail;
         try {
-            userEmail = jwtService.extractUsername(refreshToken);
-        } catch (RuntimeException ex) {
-            throw new BadRequestException("Refresh token khong hop le");
-        }
+            final String userEmail;
+            try {
+                userEmail = jwtService.extractUsername(refreshToken);
+            } catch (RuntimeException ex) {
+                throw new BadRequestException("Refresh token khong hop le");
+            }
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new BadRequestException("Refresh token khong hop le"));
-        if (!jwtService.isTokenValid(refreshToken, user)
-                || !refreshTokenSessionService.consume(user, refreshToken)) {
-            throw new BadRequestException("Refresh token khong hop le");
+            User user = userRepository.findByEmail(userEmail)
+                    .orElseThrow(() -> new BadRequestException("Refresh token khong hop le"));
+            if (!jwtService.isTokenValid(refreshToken, user)
+                    || !refreshTokenSessionService.consume(user, refreshToken)) {
+                throw new BadRequestException("Refresh token khong hop le");
+            }
+
+            recordMetric(METRIC_TOKEN_LOGOUT, OUTCOME_SUCCESS);
+        } catch (BadRequestException ex) {
+            recordMetric(METRIC_TOKEN_LOGOUT, OUTCOME_REJECTED);
+            throw ex;
+        } catch (RuntimeException ex) {
+            recordMetric(METRIC_TOKEN_LOGOUT, OUTCOME_ERROR);
+            throw ex;
+        }
+    }
+
+    private void recordMetric(String metricName, String outcome) {
+        try {
+            meterRegistry.counter(metricName, TAG_OUTCOME, outcome).increment();
+        } catch (RuntimeException metricException) {
+            log.debug("Failed to record auth metric");
         }
     }
 

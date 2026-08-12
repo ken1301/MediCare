@@ -2,6 +2,7 @@ package com.carenest.backend.features.auth.service.impl;
 
 import com.carenest.backend.config.security.JwtService;
 import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.features.auth.dto.request.LoginRequest;
 import com.carenest.backend.features.auth.dto.request.UpdateUserRequest;
 import com.carenest.backend.features.auth.dto.request.RegisterRequest;
 import com.carenest.backend.features.auth.dto.response.UserInfoResponse;
@@ -14,12 +15,16 @@ import com.carenest.backend.features.auth.repository.UserRepository;
 import com.carenest.backend.features.auth.service.RefreshTokenSessionService;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
+import io.jsonwebtoken.JwtException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -28,6 +33,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,7 +47,9 @@ import com.carenest.backend.features.auth.dto.request.ForgotPasswordRequest;
 import com.carenest.backend.features.auth.dto.request.ResetPasswordRequest;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -66,6 +74,8 @@ class AuthServiceImplTest {
     private ValueOperations<String, Object> valueOperations;
     @Mock
     private RefreshTokenSessionService refreshTokenSessionService;
+    @Spy
+    private SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     @InjectMocks
     private AuthServiceImpl authService;
@@ -258,6 +268,7 @@ class AuthServiceImplTest {
         assertEquals("new-refresh", response.getRefreshToken());
         verify(refreshTokenSessionService).consume(user, "old-refresh");
         verify(refreshTokenSessionService).issue(user);
+        assertOnlyOutcome("carenest.auth.token.refresh", "success");
     }
 
     @Test
@@ -270,6 +281,7 @@ class AuthServiceImplTest {
 
         assertThrows(BadRequestException.class, () -> authService.refreshToken("old-refresh"));
         verify(refreshTokenSessionService, never()).issue(user);
+        assertOnlyOutcome("carenest.auth.token.refresh", "rejected");
     }
 
     @Test
@@ -283,5 +295,146 @@ class AuthServiceImplTest {
         authService.logout("refresh-token");
 
         verify(refreshTokenSessionService).consume(user, "refresh-token");
+        assertOnlyOutcome("carenest.auth.token.logout", "success");
+    }
+
+    @Test
+    void login_success_recordsSuccessMetric() {
+        LoginRequest request = loginRequest("password123");
+        User user = user("patient@example.com");
+        user.setId(42L);
+        HealthProfile profile = HealthProfile.builder().user(user).fullName("Patient User").build();
+        profile.setId(100L);
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("access-token");
+        when(refreshTokenSessionService.issue(user)).thenReturn("refresh-token");
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(42L))
+                .thenReturn(Optional.of(profile));
+        when(userMapper.toUserInfoResponse(user)).thenReturn(new UserInfoResponse());
+
+        AuthResponse response = authService.login(request);
+
+        assertEquals("access-token", response.getAccessToken());
+        assertEquals("refresh-token", response.getRefreshToken());
+        assertOnlyOutcome("carenest.auth.password.login", "success");
+    }
+
+    @Test
+    void login_authenticationException_recordsRejectedAndRethrowsSameInstance() {
+        LoginRequest request = loginRequest("wrong-password");
+        BadCredentialsException failure = new BadCredentialsException("Bad credentials");
+        when(authenticationManager.authenticate(any())).thenThrow(failure);
+
+        assertSame(failure, assertThrows(BadCredentialsException.class, () -> authService.login(request)));
+
+        assertOnlyOutcome("carenest.auth.password.login", "rejected");
+    }
+
+    @Test
+    void login_runtimeException_recordsErrorAndRethrowsSameInstance() {
+        LoginRequest request = loginRequest("password123");
+        IllegalStateException failure = new IllegalStateException("Authentication service unavailable");
+        when(authenticationManager.authenticate(any())).thenThrow(failure);
+
+        assertSame(failure, assertThrows(IllegalStateException.class, () -> authService.login(request)));
+
+        assertOnlyOutcome("carenest.auth.password.login", "error");
+    }
+
+    @Test
+    void refreshToken_infrastructureFailure_recordsErrorAndRethrowsSameInstance() {
+        User user = user("patient@example.com");
+        IllegalStateException failure = new IllegalStateException("Refresh session store unavailable");
+        when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isTokenValid("old-refresh", user)).thenReturn(true);
+        when(refreshTokenSessionService.consume(user, "old-refresh")).thenThrow(failure);
+
+        assertSame(failure, assertThrows(IllegalStateException.class,
+                () -> authService.refreshToken("old-refresh")));
+
+        assertOnlyOutcome("carenest.auth.token.refresh", "error");
+    }
+
+    @Test
+    void refreshToken_malformedToken_recordsRejectedAndRethrowsSameInstance() {
+        JwtException failure = new JwtException("malformed token");
+        when(jwtService.extractUsername("malformed-refresh")).thenThrow(failure);
+
+        assertSame(failure, assertThrows(JwtException.class,
+                () -> authService.refreshToken("malformed-refresh")));
+
+        assertOnlyOutcome("carenest.auth.token.refresh", "rejected");
+    }
+
+    @Test
+    void logout_invalidToken_recordsRejected() {
+        when(jwtService.extractUsername("malformed-token"))
+                .thenThrow(new IllegalArgumentException("token detail"));
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> authService.logout("malformed-token"));
+
+        assertEquals("Refresh token khong hop le", failure.getMessage());
+        assertOnlyOutcome("carenest.auth.token.logout", "rejected");
+    }
+
+    @Test
+    void logout_infrastructureFailure_recordsErrorAndRethrowsSameInstance() {
+        User user = user("patient@example.com");
+        IllegalStateException failure = new IllegalStateException("Refresh session store unavailable");
+        when(jwtService.extractUsername("refresh-token")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isTokenValid("refresh-token", user)).thenReturn(true);
+        when(refreshTokenSessionService.consume(user, "refresh-token")).thenThrow(failure);
+
+        assertSame(failure, assertThrows(IllegalStateException.class,
+                () -> authService.logout("refresh-token")));
+
+        assertOnlyOutcome("carenest.auth.token.logout", "error");
+    }
+
+    @Test
+    void login_metricFailure_doesNotChangeSuccessfulResponse() {
+        LoginRequest request = loginRequest("password123");
+        User user = user("patient@example.com");
+        user.setId(42L);
+        HealthProfile profile = HealthProfile.builder().user(user).fullName("Patient User").build();
+        profile.setId(100L);
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("access-token");
+        when(refreshTokenSessionService.issue(user)).thenReturn("refresh-token");
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(42L))
+                .thenReturn(Optional.of(profile));
+        when(userMapper.toUserInfoResponse(user)).thenReturn(new UserInfoResponse());
+        doThrow(new IllegalStateException("registry unavailable"))
+                .when(meterRegistry).counter(anyString(), any(String[].class));
+
+        AuthResponse response = authService.login(request);
+
+        assertEquals("access-token", response.getAccessToken());
+        assertEquals("refresh-token", response.getRefreshToken());
+    }
+
+    private LoginRequest loginRequest(String password) {
+        LoginRequest request = new LoginRequest();
+        request.setEmail("patient@example.com");
+        request.setPassword(password);
+        return request;
+    }
+
+    private void assertOnlyOutcome(String metricName, String expectedOutcome) {
+        assertEquals(1.0, countMetric(metricName, expectedOutcome));
+        for (String outcome : new String[]{"success", "rejected", "error"}) {
+            if (!outcome.equals(expectedOutcome)) {
+                assertEquals(0.0, countMetric(metricName, outcome));
+            }
+        }
+    }
+
+    private double countMetric(String metricName, String outcome) {
+        var counter = meterRegistry.find(metricName).tag("outcome", outcome).counter();
+        return counter == null ? 0.0 : counter.count();
     }
 }
