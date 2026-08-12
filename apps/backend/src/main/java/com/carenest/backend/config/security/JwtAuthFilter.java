@@ -1,5 +1,6 @@
 package com.carenest.backend.config.security;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final MeterRegistry meterRegistry;
 
     @Override
     protected void doFilterInternal(
@@ -39,10 +41,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (SecurityContextHolder.getContext().getAuthentication() != null) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         jwt = authHeader.substring(7);
+        boolean authenticated = false;
         try {
             userEmail = jwtService.extractUsername(jwt);
-            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (userEmail != null) {
                 UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
 
                 if (jwtService.isTokenValid(jwt, userDetails) && isAccountAllowed(userDetails)) {
@@ -53,14 +61,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     );
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
+                    authenticated = true;
                 }
             }
+
+            recordMetric(authenticated ? "success" : "rejected");
         } catch (Exception e) {
-            // Log error or ignore to let SecurityFilterChain handle unauthorized request
-            logger.warn("JWT validation failed: " + e.getMessage());
+            logger.warn("JWT validation failed");
+            recordMetric("rejected");
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private void recordMetric(String outcome) {
+        try {
+            meterRegistry.counter("carenest.auth.jwt.validation", "outcome", outcome).increment();
+        } catch (RuntimeException metricException) {
+            logger.debug("Failed to record JWT validation metric");
+        }
     }
 
     private boolean isAccountAllowed(UserDetails userDetails) {
