@@ -21,9 +21,9 @@ MediCare là ứng dụng quản lý sức khỏe gia đình đa người dùng.
 ```text
 MediCare/
 |-- apps/
+|   |-- ai/                  FastAPI AI/OCR service
+|   |-- android-legacy/       Android app; đây là Gradle root
 |   `-- backend/              Spring Boot REST API
-|-- frontend/                 Android app; đây là Gradle root
-|-- apps/ai/                  FastAPI AI/OCR service
 |-- infra/
 |   `-- compose/
 |       |-- docker-compose.yml        Base stack
@@ -108,7 +108,7 @@ docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/comp
 
 ## Chạy ứng dụng Android
 
-Android Studio dùng thư mục `frontend` làm Gradle root. Cấu hình máy local nằm trong `frontend/local.properties`; file này bị Git ignore.
+Android Studio dùng thư mục `apps/android-legacy` làm Gradle root. Cấu hình máy local nằm trong `apps/android-legacy/local.properties`; file này bị Git ignore.
 
 ### Android Emulator
 
@@ -141,7 +141,7 @@ AI_CHAT_ENABLED=false
 
 Thay IP ví dụ bằng IPv4 của máy chạy backend và cho phép cổng `8080` qua firewall local. Chỉ bật `AI_CHAT_ENABLED=true` khi backend, AI service, provider và các feature flag tương ứng đều đã được cấu hình.
 
-Mở `frontend` bằng Android Studio và chạy cấu hình `app`, hoặc build debug bằng Gradle Wrapper.
+Mở `apps/android-legacy` bằng Android Studio và chạy cấu hình `app`, hoặc build debug bằng Gradle Wrapper.
 
 ## Kiểm thử local
 
@@ -157,7 +157,7 @@ cd ..\..\apps\ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 
-cd ..\frontend
+cd ..\android-legacy
 .\gradlew.bat testDebugUnitTest assembleDebug
 ```
 
@@ -171,7 +171,7 @@ cd ../../apps/ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
 
-cd ../frontend
+cd ../android-legacy
 ./gradlew testDebugUnitTest assembleDebug
 ```
 

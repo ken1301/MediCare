@@ -70,7 +70,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: frontend
+        working-directory: apps/android-legacy
     steps:
       - name: Checkout
         uses: actions/checkout@v4
