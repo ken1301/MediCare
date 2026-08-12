@@ -2,6 +2,11 @@ spring:
   application:
     name: carenest-backend
 
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.actuate.autoconfigure.data.redis.RedisReactiveHealthContributorAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+
   servlet:
     multipart:
       max-file-size: 6MB
@@ -92,10 +97,31 @@ app:
       doctor-general-full-name: ${APP_SEED_QA_DEMO_DOCTOR_GENERAL_FULL_NAME:Bác sĩ Đa Khoa}
       moderator-full-name: ${APP_SEED_QA_DEMO_MODERATOR_FULL_NAME:QA Moderator}
 
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} requestId=%X{requestId} - %msg%n"
+
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis
   health:
     mail:
       enabled: false
+    redis:
+      reactive:
+        enabled: false
 
 server:
   port: 8080

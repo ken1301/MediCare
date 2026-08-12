@@ -1,6 +1,7 @@
 package com.carenest.backend.config.security;
 
 import com.carenest.backend.core.api.ApiResponse;
+import com.carenest.backend.core.observability.RequestCorrelationFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    private final RequestCorrelationFilter requestCorrelationFilter;
     private final JwtAuthFilter jwtAuthFilter;
     private final UserDetailsService userDetailsService;
     private final ObjectMapper objectMapper;
@@ -82,7 +84,7 @@ public class SecurityConfig {
                     "/webjars/**",
                     "/swagger-ui.html",
                     "/actuator/health",
-                    "/actuator/info"
+                    "/actuator/health/**"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/articles").permitAll()
                 .requestMatchers(HttpMethod.GET, "/media/files/articles/**").permitAll()
@@ -90,6 +92,7 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authenticationProvider())
+            .addFilterBefore(requestCorrelationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
