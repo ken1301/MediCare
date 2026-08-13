@@ -2,12 +2,14 @@ package com.carenest.backend.features.auth.service.impl;
 
 import com.carenest.backend.config.security.JwtService;
 import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.features.auth.dto.request.GoogleLoginRequest;
 import com.carenest.backend.features.auth.dto.request.LoginRequest;
 import com.carenest.backend.features.auth.dto.request.UpdateUserRequest;
 import com.carenest.backend.features.auth.dto.request.RegisterRequest;
 import com.carenest.backend.features.auth.dto.response.UserInfoResponse;
 import com.carenest.backend.features.auth.dto.response.AuthResponse;
 import com.carenest.backend.features.auth.entity.User;
+import com.carenest.backend.features.auth.enums.AuthProvider;
 import com.carenest.backend.features.auth.enums.Gender;
 import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.mapper.UserMapper;
@@ -17,6 +19,7 @@ import com.carenest.backend.features.healthprofile.repository.HealthProfileRepos
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import io.jsonwebtoken.JwtException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +33,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +55,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -417,11 +425,121 @@ class AuthServiceImplTest {
         assertEquals("refresh-token", response.getRefreshToken());
     }
 
+    @Test
+    void loginWithGoogle_existingUser_recordsSuccess() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("valid-token");
+        GoogleIdToken idToken = googleIdToken("google@example.com");
+        AuthServiceImpl service = spy(authService);
+        doReturn(idToken).when(service).verifyGoogleIdToken("valid-token");
+
+        User user = user("google@example.com");
+        user.setId(42L);
+        user.setAuthProvider(AuthProvider.GOOGLE);
+        HealthProfile profile = HealthProfile.builder().user(user).fullName("Google User").build();
+        profile.setId(100L);
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("google-access-token");
+        when(refreshTokenSessionService.issue(user)).thenReturn("google-refresh-token");
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(42L))
+                .thenReturn(Optional.of(profile));
+        when(userMapper.toUserInfoResponse(user)).thenReturn(new UserInfoResponse());
+
+        AuthResponse response = service.loginWithGoogle(request);
+
+        assertEquals("google-access-token", response.getAccessToken());
+        assertEquals("google-refresh-token", response.getRefreshToken());
+        assertOnlyOutcome("carenest.auth.google.login", "success");
+    }
+
+    @Test
+    void loginWithGoogle_signatureFailure_isSanitizedAndRejected() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("invalid-token");
+        AuthServiceImpl service = spy(authService);
+        doThrow(new GeneralSecurityException("sensitive verifier detail"))
+                .when(service).verifyGoogleIdToken("invalid-token");
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> service.loginWithGoogle(request));
+
+        assertEquals("Không thể xác thực ID Token từ Google", failure.getMessage());
+        assertOnlyOutcome("carenest.auth.google.login", "rejected");
+    }
+
+    @Test
+    void loginWithGoogle_ioFailure_isSanitizedAndRecordsError() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("unavailable-token");
+        AuthServiceImpl service = spy(authService);
+        doThrow(new IOException("sensitive connection detail"))
+                .when(service).verifyGoogleIdToken("unavailable-token");
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> service.loginWithGoogle(request));
+
+        assertEquals("Không thể xác thực ID Token từ Google", failure.getMessage());
+        assertOnlyOutcome("carenest.auth.google.login", "error");
+    }
+
+    @Test
+    void loginWithGoogle_nullToken_recordsRejected() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("null-token");
+        AuthServiceImpl service = spy(authService);
+        doReturn(null).when(service).verifyGoogleIdToken("null-token");
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> service.loginWithGoogle(request));
+
+        assertEquals("ID Token từ Google không hợp lệ", failure.getMessage());
+        assertOnlyOutcome("carenest.auth.google.login", "rejected");
+    }
+
+    @Test
+    void loginWithGoogle_nullEmail_recordsRejected() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("no-email-token");
+        GoogleIdToken idToken = googleIdToken(null);
+        AuthServiceImpl service = spy(authService);
+        doReturn(idToken).when(service).verifyGoogleIdToken("no-email-token");
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> service.loginWithGoogle(request));
+
+        assertEquals("ID Token không chứa thông tin email", failure.getMessage());
+        assertOnlyOutcome("carenest.auth.google.login", "rejected");
+    }
+
+    @Test
+    void loginWithGoogle_repositoryFailure_recordsErrorAndRethrowsSameInstance() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("valid-token");
+        GoogleIdToken idToken = googleIdToken("google@example.com");
+        AuthServiceImpl service = spy(authService);
+        doReturn(idToken).when(service).verifyGoogleIdToken("valid-token");
+        IllegalStateException failure = new IllegalStateException("repository unavailable");
+        when(userRepository.findByEmail("google@example.com")).thenThrow(failure);
+
+        assertSame(failure, assertThrows(IllegalStateException.class,
+                () -> service.loginWithGoogle(request)));
+
+        assertOnlyOutcome("carenest.auth.google.login", "error");
+    }
+
     private LoginRequest loginRequest(String password) {
         LoginRequest request = new LoginRequest();
         request.setEmail("patient@example.com");
         request.setPassword(password);
         return request;
+    }
+
+    private GoogleLoginRequest googleLoginRequest(String idToken) {
+        GoogleLoginRequest request = new GoogleLoginRequest();
+        request.setIdToken(idToken);
+        return request;
+    }
+
+    private GoogleIdToken googleIdToken(String email) {
+        GoogleIdToken idToken = mock(GoogleIdToken.class);
+        GoogleIdToken.Payload payload = new GoogleIdToken.Payload();
+        payload.setEmail(email);
+        when(idToken.getPayload()).thenReturn(payload);
+        return idToken;
     }
 
     private void assertOnlyOutcome(String metricName, String expectedOutcome) {

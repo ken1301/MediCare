@@ -42,6 +42,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Collections;
@@ -55,6 +57,7 @@ public class AuthServiceImpl implements AuthService {
     private static final String METRIC_PASSWORD_LOGIN = "carenest.auth.password.login";
     private static final String METRIC_TOKEN_REFRESH = "carenest.auth.token.refresh";
     private static final String METRIC_TOKEN_LOGOUT = "carenest.auth.token.logout";
+    private static final String METRIC_GOOGLE_LOGIN = "carenest.auth.google.login";
     private static final String TAG_OUTCOME = "outcome";
     private static final String OUTCOME_SUCCESS = "success";
     private static final String OUTCOME_REJECTED = "rejected";
@@ -305,64 +308,85 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
-        GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), new GsonFactory())
-                .setAudience(Collections.singletonList(googleClientId))
-                .build();
-
         GoogleIdToken idToken;
         try {
-            idToken = verifier.verify(request.getIdToken());
-        } catch (Exception e) {
-            throw new BadRequestException("Không thể xác thực ID Token từ Google: " + e.getMessage());
+            idToken = verifyGoogleIdToken(request.getIdToken());
+        } catch (GeneralSecurityException ex) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_REJECTED);
+            throw new BadRequestException("Không thể xác thực ID Token từ Google");
+        } catch (IOException | RuntimeException ex) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_ERROR);
+            throw new BadRequestException("Không thể xác thực ID Token từ Google");
         }
 
         if (idToken == null) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_REJECTED);
             throw new BadRequestException("ID Token từ Google không hợp lệ");
         }
 
-        GoogleIdToken.Payload payload = idToken.getPayload();
-        String email = payload.getEmail();
+        GoogleIdToken.Payload payload;
+        String email;
+        try {
+            payload = idToken.getPayload();
+            email = payload.getEmail();
+        } catch (RuntimeException ex) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_ERROR);
+            throw ex;
+        }
         if (email == null) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_REJECTED);
             throw new BadRequestException("ID Token không chứa thông tin email");
         }
 
-        HealthProfile stubToReturn = null;
-        User user = userRepository.findByEmail(email).orElse(null);
-        if (user == null) {
-            String name = (String) payload.get("name");
-            String pictureUrl = (String) payload.get("picture");
+        try {
+            HealthProfile stubToReturn = null;
+            User user = userRepository.findByEmail(email).orElse(null);
+            if (user == null) {
+                String name = (String) payload.get("name");
+                String pictureUrl = (String) payload.get("picture");
 
-            user = User.builder()
-                    .email(email)
-                    .fullName(name != null && !name.isBlank() ? name : "Người dùng MediCare")
-                    .avatarUrl(pictureUrl)
-                    .authProvider(AuthProvider.GOOGLE)
-                    .role(Role.USER)
-                    .isActive(true)
-                    .isVerified(true)
-                    .build();
-            user = userRepository.save(user);
-            
-            HealthProfile stub = HealthProfile.builder()
-                    .user(user)
-                    .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
-                    .gender(null)
-                    .dateOfBirth(null)
-                    .isChild(false)
-                    .build();
-            stub = healthProfileRepository.save(stub);
-            stubToReturn = stub;
-        } else {
-            if (user.getAuthProvider() == null || user.getAuthProvider() == AuthProvider.LOCAL) {
+                user = User.builder()
+                        .email(email)
+                        .fullName(name != null && !name.isBlank() ? name : "Người dùng MediCare")
+                        .avatarUrl(pictureUrl)
+                        .authProvider(AuthProvider.GOOGLE)
+                        .role(Role.USER)
+                        .isActive(true)
+                        .isVerified(true)
+                        .build();
+                user = userRepository.save(user);
+
+                HealthProfile stub = HealthProfile.builder()
+                        .user(user)
+                        .fullName(user.getFullName() != null ? user.getFullName() : user.getEmail())
+                        .gender(null)
+                        .dateOfBirth(null)
+                        .isChild(false)
+                        .build();
+                stub = healthProfileRepository.save(stub);
+                stubToReturn = stub;
+            } else if (user.getAuthProvider() == null || user.getAuthProvider() == AuthProvider.LOCAL) {
                 user.setAuthProvider(AuthProvider.GOOGLE);
                 user = userRepository.save(user);
             }
+
+            var jwtToken = jwtService.generateToken(user);
+            var refreshToken = refreshTokenSessionService.issue(user);
+
+            AuthResponse response = buildAuthResponse(user, jwtToken, refreshToken, stubToReturn);
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_SUCCESS);
+            return response;
+        } catch (RuntimeException ex) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_ERROR);
+            throw ex;
         }
+    }
 
-        var jwtToken = jwtService.generateToken(user);
-        var refreshToken = refreshTokenSessionService.issue(user);
-
-        return buildAuthResponse(user, jwtToken, refreshToken, stubToReturn);
+    GoogleIdToken verifyGoogleIdToken(String rawIdToken) throws GeneralSecurityException, IOException {
+        GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), new GsonFactory())
+                .setAudience(Collections.singletonList(googleClientId))
+                .build();
+        return verifier.verify(rawIdToken);
     }
 
     private String generateOtp() {
