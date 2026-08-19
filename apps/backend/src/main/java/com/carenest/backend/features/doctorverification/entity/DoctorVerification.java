@@ -3,6 +3,7 @@ package com.carenest.backend.features.doctorverification.entity;
 import com.carenest.backend.core.entity.BaseEntity;
 import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.doctorverification.enums.VerificationStatus;
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,8 +50,11 @@ public class DoctorVerification extends BaseEntity {
     @Column(name = "hospital_name", nullable = false, length = 200)
     private String hospitalName;
 
-    @Column(name = "document_url", nullable = false, length = 1000)
+    @Column(name = "document_url", length = 1000)
     private String documentUrl;
+
+    @Column(name = "document_purged_at")
+    private Instant documentPurgedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

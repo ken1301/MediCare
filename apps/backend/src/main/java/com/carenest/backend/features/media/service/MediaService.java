@@ -9,5 +9,5 @@ public interface MediaService {
 
     Resource loadAuthorizedFile(String relativePath);
 
-    String canonicalizeVerificationDocumentUrl(String documentUrl, Long ownerId);
+    String bindVerificationDocumentUrl(String documentUrl, Long ownerId, String priorDocumentUrl);
 }

@@ -58,7 +58,11 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public DoctorVerificationResponse submitRequest(SubmitDoctorVerificationRequest request) {
-        User currentUser = familySecurityUtil.getCurrentUser();
+        User authenticatedUser = familySecurityUtil.getCurrentUser();
+        User currentUser = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(authenticatedUser.getId()))
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("User", authenticatedUser.getId()));
 
         if (currentUser.getRole() == Role.DOCTOR) {
             throw new BadRequestException("Tài khoản đã được xác thực là bác sĩ");
@@ -77,15 +81,17 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
             throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
         }
 
-        String canonicalDocumentUrl = mediaService.canonicalizeVerificationDocumentUrl(
+        String canonicalDocumentUrl = mediaService.bindVerificationDocumentUrl(
                 request.getDocumentUrl(),
-                currentUser.getId()
+                currentUser.getId(),
+                verification.getDocumentUrl()
         );
 
         verification.setCertificationNumber(request.getCertificationNumber().trim());
         verification.setSpecialty(request.getSpecialty().trim());
         verification.setHospitalName(request.getHospitalName().trim());
         verification.setDocumentUrl(canonicalDocumentUrl);
+        verification.setDocumentPurgedAt(null);
         verification.setStatus(VerificationStatus.PENDING);
         verification.setRejectionReason(null);
 

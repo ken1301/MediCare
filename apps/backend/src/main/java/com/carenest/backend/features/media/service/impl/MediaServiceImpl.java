@@ -7,10 +7,14 @@ import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.doctorverification.entity.DoctorVerification;
 import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.carenest.backend.features.media.dto.response.MediaUploadResponse;
+import com.carenest.backend.features.media.entity.MediaFile;
+import com.carenest.backend.features.media.enums.MediaFileStatus;
+import com.carenest.backend.features.media.repository.MediaFileRepository;
 import com.carenest.backend.features.media.service.MediaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -24,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Set;
@@ -36,6 +41,7 @@ public class MediaServiceImpl implements MediaService {
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final MediaFileRepository mediaFileRepository;
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "image/jpeg",
@@ -54,6 +60,7 @@ public class MediaServiceImpl implements MediaService {
     );
 
     @Override
+    @Transactional
     public MediaUploadResponse uploadImage(MultipartFile file, String category) {
         validateImage(file);
 
@@ -97,6 +104,28 @@ public class MediaServiceImpl implements MediaService {
             Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new BadRequestException("Không thể lưu tệp đã tải lên");
+        }
+
+        if ("doctor-verifications".equals(safeCategory)) {
+            User currentUser = currentUser();
+            String normalizedRelativePath = relativePath.toString().replace('\\', '/');
+            MediaFile mediaFile = MediaFile.builder()
+                    .owner(currentUser)
+                    .category(safeCategory)
+                    .relativePath(normalizedRelativePath)
+                    .contentType(file.getContentType())
+                    .sizeBytes(file.getSize())
+                    .status(MediaFileStatus.STAGED)
+                    .build();
+            try {
+                mediaFileRepository.saveAndFlush(mediaFile);
+            } catch (Exception ex) {
+                try {
+                    Files.deleteIfExists(target);
+                } catch (Exception ignored) {
+                }
+                throw ex;
+            }
         }
 
         String url = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -224,7 +253,8 @@ public class MediaServiceImpl implements MediaService {
     }
 
     @Override
-    public String canonicalizeVerificationDocumentUrl(String documentUrl, Long ownerId) {
+    @Transactional
+    public String bindVerificationDocumentUrl(String documentUrl, Long ownerId, String priorDocumentUrl) {
         if (documentUrl == null || documentUrl.isBlank() || ownerId == null) {
             throw new BadRequestException("Tài liệu xác thực không hợp lệ");
         }
@@ -288,10 +318,57 @@ public class MediaServiceImpl implements MediaService {
         Path safeRelativePath = validateRelativePath(relativePath);
         loadFile(safeRelativePath, relativePath);
 
+        MediaFile newAsset = mediaFileRepository.findByRelativePathForUpdate(relativePath)
+                .orElseThrow(() -> new BadRequestException("Tài liệu xác thực không tồn tại trong hệ thống"));
+
+        if (newAsset.getOwner() == null || !ownerId.equals(newAsset.getOwner().getId())) {
+            throw new BadRequestException("Tài liệu xác thực không thuộc về người dùng hiện tại");
+        }
+
+        if (!"doctor-verifications".equals(newAsset.getCategory())) {
+            throw new BadRequestException("Danh mục tài liệu không hợp lệ");
+        }
+
+        if (newAsset.getStatus() != MediaFileStatus.STAGED && newAsset.getStatus() != MediaFileStatus.COMMITTED) {
+            throw new BadRequestException("Trạng thái tài liệu xác thực không hợp lệ");
+        }
+
+        newAsset.setStatus(MediaFileStatus.COMMITTED);
+        mediaFileRepository.save(newAsset);
+
+        if (priorDocumentUrl != null && !priorDocumentUrl.isBlank()) {
+            String priorRelativePath = extractRelativePathSafely(priorDocumentUrl);
+            if (priorRelativePath != null && !priorRelativePath.equals(relativePath)) {
+                mediaFileRepository.findByRelativePathForUpdate(priorRelativePath).ifPresent(oldAsset -> {
+                    if (oldAsset.getOwner() != null
+                            && ownerId.equals(oldAsset.getOwner().getId())
+                            && "doctor-verifications".equals(oldAsset.getCategory())
+                            && oldAsset.getStatus() == MediaFileStatus.COMMITTED) {
+                        oldAsset.setStatus(MediaFileStatus.PENDING_DELETE);
+                        oldAsset.setPurgeReason("Replaced doctor verification document");
+                        oldAsset.setPurgeRequestedAt(Instant.now());
+                        mediaFileRepository.save(oldAsset);
+                    }
+                });
+            }
+        }
+
         return ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/media/files/")
                 .path(relativePath)
                 .toUriString();
+    }
+
+    private String extractRelativePathSafely(String urlOrPath) {
+        if (urlOrPath == null || urlOrPath.isBlank()) {
+            return null;
+        }
+        String marker = "/media/files/";
+        int index = urlOrPath.indexOf(marker);
+        if (index != -1) {
+            return urlOrPath.substring(index + marker.length()).replace('\\', '/').trim();
+        }
+        return urlOrPath.replace('\\', '/').trim();
     }
 
     private boolean canPublishArticleMedia() {
