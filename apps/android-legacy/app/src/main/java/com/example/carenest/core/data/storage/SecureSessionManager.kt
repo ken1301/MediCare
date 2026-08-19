@@ -3,9 +3,16 @@ package com.example.carenest.core.data.storage
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import java.util.concurrent.atomic.AtomicLong
+
+sealed interface SessionEvent {
+    data object Expired : SessionEvent
+}
 
 internal class SessionGeneration {
     private val lock = Any()
@@ -25,6 +32,15 @@ internal class SessionGeneration {
     fun <T> invalidate(action: () -> T): T = synchronized(lock) {
         value.incrementAndGet()
         action()
+    }
+
+    fun <T> invalidateIfCurrent(expected: Long, action: () -> T): T? = synchronized(lock) {
+        if (value.get() != expected) {
+            null
+        } else {
+            value.incrementAndGet()
+            action()
+        }
     }
 }
 
@@ -70,6 +86,9 @@ class SecureSessionManager(private val context: Context) {
 
     private val _refreshTokenFlow = MutableStateFlow(encryptedPrefs.getString(REFRESH_TOKEN_KEY, null))
     val refreshTokenFlow: StateFlow<String?> = _refreshTokenFlow
+
+    private val _sessionEvents = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 1)
+    val sessionEvents: SharedFlow<SessionEvent> = _sessionEvents.asSharedFlow()
 
     private val _familyIdFlow = MutableStateFlow(encryptedPrefs.getString(FAMILY_ID_KEY, null))
     val familyIdFlow: StateFlow<String?> = _familyIdFlow
@@ -231,35 +250,45 @@ class SecureSessionManager(private val context: Context) {
     }
 
     suspend fun clearAll() {
-        sessionGeneration.invalidate {
-            var onboardingDone: String? = null
-            try {
-                onboardingDone = encryptedPrefs.getString(ONBOARDING_DONE_KEY, null)
-            } catch (e: Exception) {
-                android.util.Log.e("SecureSessionManager", "Failed to get onboarding state during clearAll", e)
-            }
+        sessionGeneration.invalidate(::clearStoredSession)
+    }
 
-            try {
-                encryptedPrefs.edit().clear().apply()
-            } catch (e: Exception) {
-                android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed", e)
-            }
-
-            try {
-                if (onboardingDone != null) {
-                    encryptedPrefs.edit().putString(ONBOARDING_DONE_KEY, onboardingDone).apply()
-                }
-            } catch (e: Exception) {
-                // Ignore
-            }
-            _tokenFlow.value = null
-            _refreshTokenFlow.value = null
-            _familyIdFlow.value = null
-            _activeProfileIdFlow.value = null
-            _userRoleFlow.value = null
-            _userEmailFlow.value = null
-            _userNameFlow.value = null
-            _userAvatarFlow.value = null
+    fun expireSession(expectedGeneration: Long): Boolean {
+        val expired = sessionGeneration.invalidateIfCurrent(expectedGeneration) {
+            clearStoredSession()
+            true
+        } ?: false
+        if (expired) {
+            _sessionEvents.tryEmit(SessionEvent.Expired)
         }
+        return expired
+    }
+
+    private fun clearStoredSession() {
+        val onboardingDone = runCatching {
+            encryptedPrefs.getString(ONBOARDING_DONE_KEY, null)
+        }.onFailure {
+            android.util.Log.e("SecureSessionManager", "Failed to get onboarding state during clearAll", it)
+        }.getOrNull()
+
+        runCatching {
+            encryptedPrefs.edit().clear().apply()
+        }.onFailure {
+            android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed", it)
+        }
+
+        if (onboardingDone != null) {
+            runCatching {
+                encryptedPrefs.edit().putString(ONBOARDING_DONE_KEY, onboardingDone).apply()
+            }
+        }
+        _tokenFlow.value = null
+        _refreshTokenFlow.value = null
+        _familyIdFlow.value = null
+        _activeProfileIdFlow.value = null
+        _userRoleFlow.value = null
+        _userEmailFlow.value = null
+        _userNameFlow.value = null
+        _userAvatarFlow.value = null
     }
 }

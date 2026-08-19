@@ -4,15 +4,23 @@ import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.DuplicateResourceException;
 import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.auth.repository.UserRepository;
+import com.carenest.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.carenest.backend.features.family.dto.request.UpdateRoleRequest;
+import com.carenest.backend.features.family.dto.request.UpdateInvitationRequest;
 import com.carenest.backend.features.family.context.FamilyRequestContext;
 import com.carenest.backend.features.family.entity.Family;
+import com.carenest.backend.features.family.entity.FamilyInvitation;
+import com.carenest.backend.features.family.entity.FamilyLifecycleAuditLog;
 import com.carenest.backend.features.family.entity.FamilyMember;
+import com.carenest.backend.features.family.enums.FamilyLifecycleAction;
 import com.carenest.backend.features.family.enums.FamilyRole;
+import com.carenest.backend.features.family.enums.InvitationStatus;
 import com.carenest.backend.features.family.mapper.FamilyMapper;
 import com.carenest.backend.features.family.repository.FamilyInvitationRepository;
+import com.carenest.backend.features.family.repository.FamilyLifecycleAuditLogRepository;
 import com.carenest.backend.features.family.repository.FamilyMemberRepository;
 import com.carenest.backend.features.family.repository.FamilyRepository;
+import com.carenest.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
@@ -29,12 +37,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class FamilyServiceRoleContractTest {
@@ -55,6 +67,10 @@ class FamilyServiceRoleContractTest {
     private FamilyMapper familyMapper;
     @Mock
     private HealthProfileRepository healthProfileRepository;
+    @Mock
+    private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    @Mock
+    private FamilyLifecycleAuditLogRepository familyLifecycleAuditLogRepository;
     @Mock
     private NotificationService notificationService;
 
@@ -78,6 +94,7 @@ class FamilyServiceRoleContractTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(REQUESTER_EMAIL, "n/a"));
         when(userRepository.findByEmail(REQUESTER_EMAIL)).thenReturn(Optional.of(requester));
+        lenient().when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
     }
 
     @AfterEach
@@ -121,6 +138,26 @@ class FamilyServiceRoleContractTest {
                 () -> familyService.updateMemberRole(FAMILY_ID, TARGET_MEMBER_ID, request));
 
         verify(familyMemberRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMemberRole_rejectsAdminDemotingAnotherAdmin() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.ADMIN);
+        FamilyMember targetMember = member(TARGET_MEMBER_ID, targetUser, FamilyRole.ADMIN);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMember));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMember));
+
+        UpdateRoleRequest request = UpdateRoleRequest.builder()
+                .role(FamilyRole.MEMBER)
+                .build();
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.updateMemberRole(FAMILY_ID, TARGET_MEMBER_ID, request));
+
+        verify(familyMemberRepository, never()).save(any());
+        verify(familyLifecycleAuditLogRepository, never()).save(any());
     }
 
     @Test
@@ -194,6 +231,231 @@ class FamilyServiceRoleContractTest {
                         .role(FamilyRole.MEMBER)
                         .build()
         ));
+    }
+
+    @Test
+    void leaveFamily_rejectsOwnerBeforeRevokingAccess() {
+        FamilyMember ownerMembership = member(1L, requester, FamilyRole.OWNER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+
+        assertThrows(BadRequestException.class, () -> familyService.leaveFamily(FAMILY_ID));
+
+        verify(profilePrivacyGrantRepository, never()).revokePersonalProfileGrants(any(), any(), any());
+        verify(familyMemberRepository, never()).delete(any());
+        verify(familyLifecycleAuditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void leaveFamily_revokesOnlyCurrentFamilyVisibilityAndAudits() {
+        family.setOwner(user(3L, "actual-owner@example.com"));
+        FamilyMember membership = member(1L, requester, FamilyRole.MEMBER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(membership));
+
+        familyService.leaveFamily(FAMILY_ID);
+
+        verify(profilePrivacyGrantRepository)
+                .revokePersonalProfileGrants(eq(FAMILY_ID), eq(requester.getId()), any());
+        verify(familyMemberRepository).delete(membership);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.MEMBER_LEFT, audit.getAction());
+        assertEquals(FAMILY_ID, audit.getFamily().getId());
+        assertEquals(requester.getId(), audit.getTargetUser().getId());
+        assertEquals(FamilyRole.MEMBER, audit.getPreviousRole());
+    }
+
+    @Test
+    void removeMember_rejectsMemberRequesterBeforeLoadingTarget() {
+        family.setOwner(user(3L, "actual-owner@example.com"));
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.MEMBER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID));
+
+        verify(familyMemberRepository, never()).findById(any());
+        verify(profilePrivacyGrantRepository, never()).revokePersonalProfileGrants(any(), any(), any());
+    }
+
+    @Test
+    void removeMember_rejectsAdminRemovingAnotherAdmin() {
+        family.setOwner(user(3L, "actual-owner@example.com"));
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.ADMIN);
+        FamilyMember targetMembership = member(TARGET_MEMBER_ID, targetUser, FamilyRole.ADMIN);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMembership));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID));
+
+        verify(familyMemberRepository, never()).delete(any());
+        verify(familyLifecycleAuditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void removeMember_ownerRevokesFamilyVisibilityDeletesAndAudits() {
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember targetMembership = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMembership));
+
+        familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID);
+
+        verify(profilePrivacyGrantRepository)
+                .revokePersonalProfileGrants(eq(FAMILY_ID), eq(targetUser.getId()), any());
+        verify(familyMemberRepository).delete(targetMembership);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.MEMBER_REMOVED, audit.getAction());
+        assertEquals(targetUser.getId(), audit.getTargetUser().getId());
+        assertEquals(FamilyRole.MEMBER, audit.getPreviousRole());
+    }
+
+    @Test
+    void transferOwnership_updatesBothRolesAndFamilyOwner() {
+        FamilyMember currentOwner = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember nextOwner = member(TARGET_MEMBER_ID, targetUser, FamilyRole.ADMIN);
+        TransferOwnershipRequest request = new TransferOwnershipRequest();
+        request.setTargetMemberId(TARGET_MEMBER_ID);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(currentOwner));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(nextOwner));
+
+        familyService.transferOwnership(FAMILY_ID, request);
+
+        assertEquals(FamilyRole.ADMIN, currentOwner.getRole());
+        assertEquals(FamilyRole.OWNER, nextOwner.getRole());
+        assertEquals(targetUser.getId(), family.getOwner().getId());
+        verify(familyMemberRepository).save(currentOwner);
+        verify(familyMemberRepository).save(nextOwner);
+        verify(familyRepository).save(family);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.OWNERSHIP_TRANSFERRED, audit.getAction());
+        assertEquals(FamilyRole.ADMIN, audit.getPreviousRole());
+        assertEquals(FamilyRole.OWNER, audit.getNewRole());
+    }
+
+    @Test
+    void transferOwnership_rejectsNonOwner() {
+        family.setOwner(user(3L, "actual-owner@example.com"));
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.ADMIN);
+        TransferOwnershipRequest request = new TransferOwnershipRequest();
+        request.setTargetMemberId(TARGET_MEMBER_ID);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.transferOwnership(FAMILY_ID, request));
+
+        verify(familyMemberRepository, never()).findById(any());
+        verify(familyRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelInvitation_senderCanCancelPendingInvitation() {
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.MEMBER);
+        FamilyInvitation invitation = invitation(501L, requester, InvitationStatus.PENDING);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyInvitationRepository.findByIdForUpdate(invitation.getId()))
+                .thenReturn(Optional.of(invitation));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+
+        familyService.cancelInvitation(FAMILY_ID, invitation.getId());
+
+        assertEquals(InvitationStatus.CANCELLED, invitation.getStatus());
+        verify(familyInvitationRepository).save(invitation);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.INVITATION_CANCELLED, audit.getAction());
+        assertEquals(invitation.getId(), audit.getInvitationId());
+    }
+
+    @Test
+    void cancelInvitation_rejectsAlreadyHandledInvitation() {
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyInvitation invitation = invitation(501L, requester, InvitationStatus.ACCEPTED);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyInvitationRepository.findByIdForUpdate(invitation.getId()))
+                .thenReturn(Optional.of(invitation));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> familyService.cancelInvitation(FAMILY_ID, invitation.getId()));
+
+        verify(familyInvitationRepository, never()).save(any());
+        verify(familyLifecycleAuditLogRepository, never()).save(any());
+    }
+
+    @Test
+    void handleInvitation_rejectsCancelledAsRecipientAction() {
+        FamilyInvitation invitation = invitation(501L, targetUser, InvitationStatus.PENDING);
+        invitation.setRecipient(requester);
+        UpdateInvitationRequest request = UpdateInvitationRequest.builder()
+                .status(InvitationStatus.CANCELLED)
+                .build();
+        when(familyInvitationRepository.findById(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyInvitationRepository.findByIdForUpdate(invitation.getId())).thenReturn(Optional.of(invitation));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> familyService.handleInvitation(invitation.getId(), request));
+
+        verify(familyInvitationRepository, never()).save(any());
+    }
+
+    @Test
+    void handleInvitation_acceptsExistingMemberWithoutDuplicateMembership() {
+        FamilyInvitation invitation = invitation(501L, targetUser, InvitationStatus.PENDING);
+        invitation.setRecipient(requester);
+        UpdateInvitationRequest request = UpdateInvitationRequest.builder()
+                .status(InvitationStatus.ACCEPTED)
+                .build();
+        when(familyInvitationRepository.findById(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(familyInvitationRepository.findByIdForUpdate(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
+        when(familyInvitationRepository.save(invitation)).thenReturn(invitation);
+
+        familyService.handleInvitation(invitation.getId(), request);
+
+        assertEquals(InvitationStatus.ACCEPTED, invitation.getStatus());
+        verify(familyMemberRepository, never()).saveAndFlush(any());
+        verify(familyInvitationRepository).save(invitation);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.INVITATION_ACCEPTED, audit.getAction());
+    }
+
+    private FamilyLifecycleAuditLog captureAudit() {
+        ArgumentCaptor<FamilyLifecycleAuditLog> captor = ArgumentCaptor.forClass(FamilyLifecycleAuditLog.class);
+        verify(familyLifecycleAuditLogRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private FamilyInvitation invitation(Long id, User sender, InvitationStatus status) {
+        FamilyInvitation invitation = FamilyInvitation.builder()
+                .family(family)
+                .sender(sender)
+                .recipientEmail("recipient@example.com")
+                .role(FamilyRole.MEMBER)
+                .status(status)
+                .build();
+        invitation.setId(id);
+        return invitation;
     }
 
     private User user(Long id, String email) {

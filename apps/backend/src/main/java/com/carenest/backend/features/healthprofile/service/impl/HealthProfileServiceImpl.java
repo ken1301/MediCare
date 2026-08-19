@@ -167,9 +167,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         healthProfile.setNotes(request.getNotes());
         healthProfile.setAvatarUrl(request.getAvatarUrl());
 
-        if (request.getIsChild() != null) {
-            healthProfile.setIsChild(request.getIsChild());
-        }
+        // Profile ownership/type changes require a dedicated business workflow.
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());
@@ -268,12 +266,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 if (lastWeight == null) lastWeight = latest.getWeightKg();
             }
 
-            // Set defaults if still null to avoid validation errors
-            if (lastHeight == null) lastHeight = new java.math.BigDecimal("160.0");
-            if (lastWeight == null) lastWeight = new java.math.BigDecimal("55.0");
-
             java.math.BigDecimal bmi = null;
-            if (lastHeight.compareTo(java.math.BigDecimal.ZERO) > 0) {
+            if (lastHeight != null && lastWeight != null
+                    && lastHeight.compareTo(java.math.BigDecimal.ZERO) > 0) {
                 java.math.BigDecimal heightM = lastHeight.divide(new java.math.BigDecimal("100"), 4, java.math.RoundingMode.HALF_UP);
                 bmi = lastWeight.divide(heightM.multiply(heightM), 1, java.math.RoundingMode.HALF_UP);
             }

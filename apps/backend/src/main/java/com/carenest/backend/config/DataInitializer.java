@@ -11,6 +11,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import static com.carenest.backend.features.auth.support.EmailCanonicalizer.canonicalize;
+
 @Component
 @Profile("dev")
 @RequiredArgsConstructor
@@ -29,7 +31,7 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        String email = requiredSeedProperty("app.seed.default-admin.email");
+        String email = canonicalize(requiredSeedProperty("app.seed.default-admin.email"));
         String password = requiredSeedProperty("app.seed.default-admin.password");
         String fullName = environment.getProperty("app.seed.default-admin.full-name", "MediCare Admin");
 

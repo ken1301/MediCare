@@ -5,6 +5,7 @@ import com.carenest.backend.features.family.dto.request.InviteMemberRequest;
 import com.carenest.backend.features.family.dto.request.JoinFamilyByCodeRequest;
 import com.carenest.backend.features.family.dto.request.UpdateInvitationRequest;
 import com.carenest.backend.features.family.dto.request.UpdateRoleRequest;
+import com.carenest.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.carenest.backend.features.family.dto.response.FamilyDetailResponse;
 import com.carenest.backend.features.family.dto.response.FamilyInvitationResponse;
 import com.carenest.backend.features.family.dto.response.FamilyJoinCodeResponse;
@@ -43,4 +44,12 @@ public interface FamilyService {
     FamilyDetailResponse joinByQr(MultipartFile image, FamilyRole role);
 
     void updateMemberRole(Long familyId, Long memberId, UpdateRoleRequest request);
+
+    void leaveFamily(Long familyId);
+
+    void removeMember(Long familyId, Long memberId);
+
+    void transferOwnership(Long familyId, TransferOwnershipRequest request);
+
+    void cancelInvitation(Long familyId, Long invitationId);
 }

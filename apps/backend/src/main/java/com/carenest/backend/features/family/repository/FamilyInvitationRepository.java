@@ -3,15 +3,22 @@ package com.carenest.backend.features.family.repository;
 import com.carenest.backend.features.family.entity.FamilyInvitation;
 import com.carenest.backend.features.family.enums.InvitationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface FamilyInvitationRepository extends JpaRepository<FamilyInvitation, Long> {
     List<FamilyInvitation> findAllBySender_IdOrderByCreatedAtDesc(Long senderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select invitation from FamilyInvitation invitation where invitation.id = :invitationId")
+    Optional<FamilyInvitation> findByIdForUpdate(@Param("invitationId") Long invitationId);
 
     boolean existsByFamily_IdAndRecipientEmailIgnoreCaseAndStatus(
             Long familyId,

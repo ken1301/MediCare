@@ -65,6 +65,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.carenest.backend.features.auth.support.EmailCanonicalizer.canonicalize;
+
 @Slf4j
 @Component
 @Profile({"dev", "qa"})
@@ -125,9 +127,10 @@ public class DatabaseSeeder implements CommandLineRunner {
     }
 
     private User seedUser(String email, String password, String fullName, Role role) {
-        return userRepository.findByEmail(email).orElseGet(() -> {
+        String canonicalEmail = canonicalize(email);
+        return userRepository.findByEmail(canonicalEmail).orElseGet(() -> {
             User newUser = new User();
-            newUser.setEmail(email);
+            newUser.setEmail(canonicalEmail);
             newUser.setPasswordHash(passwordEncoder.encode(password));
             newUser.setFullName(fullName);
             newUser.setRole(role);
@@ -141,7 +144,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             stub.setIsChild(false);
             healthProfileRepository.save(stub);
             
-            log.info("Seeded account and profile stub: {} ({})", email, role.name());
+            log.info("Seeded account and profile stub: {} ({})", canonicalEmail, role.name());
             return saved;
         });
     }

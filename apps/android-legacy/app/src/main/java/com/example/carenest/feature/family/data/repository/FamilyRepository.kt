@@ -22,6 +22,9 @@ import java.time.ZoneId
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
+internal fun Long?.requireValidProfileId(message: String): Long =
+    this?.takeIf { it > 0L } ?: throw IllegalStateException(message)
+
 class FamilyRepository(
     private val familyApi: FamilyApi,
     private val dataStoreManager: SecureSessionManager
@@ -46,6 +49,7 @@ class FamilyRepository(
 
     override suspend fun getFamilyProfile(profileId: Long): Result<HealthProfile> {
         return try {
+            profileId.requireValidProfileId("Profile id must be positive")
             val response = familyApi.getFamilyProfile(profileId)
             val raw = response.requireData("Không thể tải hồ sơ sức khỏe")
             val bmiValue = if (raw.weight != null && raw.height != null && raw.height > 0) {
@@ -69,8 +73,7 @@ class FamilyRepository(
             // Calculate Age
             val calcAge = calculateAge(raw.dateOfBirth)
             
-            val profileId = raw.id
-                ?: return Result.failure(Exception("Profile response is missing id"))
+            val profileId = raw.id.requireValidProfileId("Profile response is missing a valid id")
 
             val profile = HealthProfile(
                 id = profileId,
@@ -124,7 +127,7 @@ class FamilyRepository(
 
             val calcAge = calculateAge(raw.dateOfBirth)
             
-            val profileId = raw.id ?: return Result.failure(Exception("Profile response is missing id"))
+            val profileId = raw.id.requireValidProfileId("Profile response is missing a valid id")
 
             val profile = HealthProfile(
                 id = profileId,
@@ -185,8 +188,11 @@ class FamilyRepository(
                 conditionsList.add(MedicalCondition("Bệnh mãn tính", raw.chronicDiseases))
             }
 
+            val profileId = raw.id.requireValidProfileId(
+                "Dependent profile response is missing a valid id"
+            )
             val profile = HealthProfile(
-                id = raw.id ?: 0L,
+                id = profileId,
                 name = raw.fullName,
                 role = raw.relationship ?: "Thành viên",
                 age = raw.dateOfBirth?.let { calculateAge(it) },
@@ -325,7 +331,7 @@ class FamilyRepository(
                     dateOfBirth = birthday,
                     gender = gender,
                     relationship = relationship,
-                    isChild = false,
+                    isChild = null,
                     height = height,
                     weight = weight
                 )

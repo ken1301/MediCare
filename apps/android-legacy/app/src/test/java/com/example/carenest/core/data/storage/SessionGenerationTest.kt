@@ -45,4 +45,18 @@ class SessionGenerationTest {
         assertTrue(fresh > old)
         assertFalse(generation.executeIfCurrent(old) { true } ?: false)
     }
+
+    @Test
+    fun onlyCurrentGenerationCanExpireSession() {
+        val generation = SessionGeneration()
+        val stale = generation.startSession { generation.current() }
+        val current = generation.startSession { generation.current() }
+        var expirations = 0
+
+        assertNull(generation.invalidateIfCurrent(stale) { expirations += 1 })
+        assertEquals(0, expirations)
+        assertEquals(Unit, generation.invalidateIfCurrent(current) { expirations += 1 })
+        assertEquals(1, expirations)
+        assertTrue(generation.current() > current)
+    }
 }

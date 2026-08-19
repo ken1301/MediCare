@@ -15,6 +15,7 @@ import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.mapper.UserMapper;
 import com.carenest.backend.features.auth.repository.UserRepository;
 import com.carenest.backend.features.auth.service.RefreshTokenSessionService;
+import com.carenest.backend.features.auth.service.PasswordResetMailService;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import io.jsonwebtoken.JwtException;
@@ -38,16 +39,15 @@ import java.security.GeneralSecurityException;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
-import org.springframework.mail.SimpleMailMessage;
 import com.carenest.backend.features.auth.dto.request.ForgotPasswordRequest;
 import com.carenest.backend.features.auth.dto.request.ResetPasswordRequest;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
@@ -62,6 +62,11 @@ import static org.mockito.Mockito.spy;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
 
+    private static final String TEST_EMAIL_HASH =
+            "973dfe463ec85785f5f95af5ba3906eedb2d931c24e69824a89ea65dba4e813b";
+    private static final String OTP_KEY = "auth:password-reset:otp:" + TEST_EMAIL_HASH;
+    private static final String OTP_ATTEMPTS_KEY = "auth:password-reset:attempts:" + TEST_EMAIL_HASH;
+
     @Mock
     private UserRepository userRepository;
     @Mock
@@ -75,7 +80,7 @@ class AuthServiceImplTest {
     @Mock
     private UserMapper userMapper;
     @Mock
-    private JavaMailSender mailSender;
+    private PasswordResetMailService passwordResetMailService;
     @Mock
     private RedisTemplate<String, Object> redisTemplate;
     @Mock
@@ -109,12 +114,12 @@ class AuthServiceImplTest {
     @Test
     void register_persistsIncompleteProfileForProfileSetup() {
         RegisterRequest request = new RegisterRequest();
-        request.setEmail("new@example.com");
+        request.setEmail(" New@Example.COM ");
         request.setPassword("password123");
         request.setFullName("New User");
 
         User savedUser = user("new@example.com");
-        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
+        when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
         when(userMapper.toEntity(request)).thenReturn(savedUser);
         when(passwordEncoder.encode(request.getPassword())).thenReturn("encoded");
         when(userRepository.save(savedUser)).thenReturn(savedUser);
@@ -126,6 +131,8 @@ class AuthServiceImplTest {
         AuthResponse response = authService.register(request);
 
         assertEquals("access-token", response.getAccessToken());
+        assertEquals("new@example.com", savedUser.getEmail());
+        verify(userRepository).existsByEmail("new@example.com");
         var profileCaptor = org.mockito.ArgumentCaptor.forClass(HealthProfile.class);
         verify(healthProfileRepository).save(profileCaptor.capture());
         assertEquals(null, profileCaptor.getValue().getDateOfBirth());
@@ -178,26 +185,74 @@ class AuthServiceImplTest {
     @Test
     void forgotPassword_success() {
         ForgotPasswordRequest request = new ForgotPasswordRequest();
-        request.setEmail("test@example.com");
+        request.setEmail(" Test@Example.COM ");
 
         when(userRepository.existsByEmail("test@example.com")).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
+        when(valueOperations.increment(anyString())).thenReturn(1L);
+        when(passwordEncoder.encode(anyString())).thenReturn("otp-hash");
 
         authService.forgotPassword(request);
 
-        verify(valueOperations).set(eq("otp:test@example.com"), any(String.class), any());
-        verify(mailSender).send(any(SimpleMailMessage.class));
+        verify(valueOperations).set(eq(OTP_KEY), eq("otp-hash"), any());
+        verify(passwordResetMailService).sendOtp(eq("test@example.com"), anyString());
     }
 
     @Test
-    void forgotPassword_userNotFound() {
+    void forgotPassword_unknownEmailReturnsWithoutRevealingAccountExistence() {
         ForgotPasswordRequest request = new ForgotPasswordRequest();
         request.setEmail("notfound@example.com");
 
         when(userRepository.existsByEmail("notfound@example.com")).thenReturn(false);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
+        when(valueOperations.increment(anyString())).thenReturn(1L);
 
-        assertThrows(ResourceNotFoundException.class, () -> authService.forgotPassword(request));
-        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+        assertDoesNotThrow(() -> authService.forgotPassword(request));
+        verify(passwordResetMailService, never()).sendOtp(anyString(), anyString());
+    }
+
+    @Test
+    void forgotPassword_enforcesPerEmailCooldown() {
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmail("test@example.com");
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(false);
+
+        assertThrows(com.carenest.backend.core.exception.RateLimitExceededException.class,
+                () -> authService.forgotPassword(request));
+        verify(userRepository, never()).existsByEmail(anyString());
+    }
+
+    @Test
+    void forgotPassword_enforcesHourlyPerEmailQuota() {
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmail("test@example.com");
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
+        when(valueOperations.increment(anyString())).thenReturn(6L);
+
+        assertThrows(com.carenest.backend.core.exception.RateLimitExceededException.class,
+                () -> authService.forgotPassword(request));
+        verify(userRepository, never()).existsByEmail(anyString());
+    }
+
+    @Test
+    void forgotPassword_queueFailureRemovesIssuedChallengeWithoutChangingResponseContract() {
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmail("test@example.com");
+        when(userRepository.existsByEmail("test@example.com")).thenReturn(true);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
+        when(valueOperations.increment(anyString())).thenReturn(1L);
+        when(passwordEncoder.encode(anyString())).thenReturn("otp-hash");
+        doThrow(new org.springframework.core.task.TaskRejectedException("queue full"))
+                .when(passwordResetMailService).sendOtp(eq("test@example.com"), anyString());
+
+        assertDoesNotThrow(() -> authService.forgotPassword(request));
+
+        verify(redisTemplate).delete(java.util.List.of(OTP_KEY, OTP_ATTEMPTS_KEY));
     }
 
     @Test
@@ -211,7 +266,9 @@ class AuthServiceImplTest {
         User user = user("test@example.com");
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("otp:test@example.com")).thenReturn("123456");
+        when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
+        when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(true);
+        when(redisTemplate.delete(OTP_KEY)).thenReturn(true);
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.encode("newpassword123")).thenReturn("new_hash");
 
@@ -219,7 +276,8 @@ class AuthServiceImplTest {
 
         assertEquals("new_hash", user.getPasswordHash());
         verify(userRepository).save(user);
-        verify(redisTemplate).delete("otp:test@example.com");
+        verify(redisTemplate).delete(OTP_KEY);
+        verify(redisTemplate).delete(OTP_ATTEMPTS_KEY);
     }
 
     @Test
@@ -231,7 +289,7 @@ class AuthServiceImplTest {
         request.setConfirmPassword("newpassword123");
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("otp:test@example.com")).thenReturn(null);
+        when(valueOperations.get(OTP_KEY)).thenReturn(null);
 
         assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
         verify(userRepository, never()).save(any());
@@ -246,9 +304,30 @@ class AuthServiceImplTest {
         request.setConfirmPassword("newpassword123");
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("otp:test@example.com")).thenReturn("654321");
+        when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
+        when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(false);
+        when(valueOperations.increment(OTP_ATTEMPTS_KEY)).thenReturn(1L);
 
         assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void resetPassword_fifthInvalidOtpLocksAndDeletesChallenge() {
+        ResetPasswordRequest request = new ResetPasswordRequest();
+        request.setEmail("test@example.com");
+        request.setOtp("123456");
+        request.setNewPassword("newpassword123");
+        request.setConfirmPassword("newpassword123");
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
+        when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(false);
+        when(valueOperations.increment(OTP_ATTEMPTS_KEY)).thenReturn(5L);
+
+        assertThrows(com.carenest.backend.core.exception.RateLimitExceededException.class,
+                () -> authService.resetPassword(request));
+        verify(redisTemplate).delete(java.util.List.of(OTP_KEY, OTP_ATTEMPTS_KEY));
         verify(userRepository, never()).save(any());
     }
 
@@ -307,8 +386,9 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void login_success_recordsSuccessMetric() {
+    void login_canonicalizesEmailAndAllowsUnverifiedAccountPerV1Policy() {
         LoginRequest request = loginRequest("password123");
+        request.setEmail(" Patient@Example.COM ");
         User user = user("patient@example.com");
         user.setId(42L);
         HealthProfile profile = HealthProfile.builder().user(user).fullName("Patient User").build();
@@ -325,6 +405,12 @@ class AuthServiceImplTest {
 
         assertEquals("access-token", response.getAccessToken());
         assertEquals("refresh-token", response.getRefreshToken());
+        var authenticationCaptor = org.mockito.ArgumentCaptor.forClass(
+                UsernamePasswordAuthenticationToken.class
+        );
+        verify(authenticationManager).authenticate(authenticationCaptor.capture());
+        assertEquals("patient@example.com", authenticationCaptor.getValue().getPrincipal());
+        assertEquals(false, user.getIsVerified());
         assertOnlyOutcome("carenest.auth.password.login", "success");
     }
 
@@ -426,9 +512,9 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void loginWithGoogle_existingUser_recordsSuccess() throws Exception {
+    void loginWithGoogle_canonicalizesExistingUserEmail() throws Exception {
         GoogleLoginRequest request = googleLoginRequest("valid-token");
-        GoogleIdToken idToken = googleIdToken("google@example.com");
+        GoogleIdToken idToken = googleIdToken(" Google@Example.COM ");
         AuthServiceImpl service = spy(authService);
         doReturn(idToken).when(service).verifyGoogleIdToken("valid-token");
 

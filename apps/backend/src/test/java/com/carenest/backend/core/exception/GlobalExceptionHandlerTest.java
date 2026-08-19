@@ -36,4 +36,16 @@ class GlobalExceptionHandlerTest {
         assertFalse(response.getBody().isSuccess());
         assertEquals("Dữ liệu đã bị thay đổi bởi người dùng khác. Vui lòng tải lại trang và thử lại.", response.getBody().getMessage());
     }
+
+    @Test
+    void handleRateLimitExceeded_returnsTooManyRequests() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleRateLimitExceeded(
+                new RateLimitExceededException("Try later")
+        );
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Try later", response.getBody().getMessage());
+    }
 }

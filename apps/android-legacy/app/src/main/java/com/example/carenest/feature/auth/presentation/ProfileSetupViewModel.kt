@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.carenest.core.data.network.errorMessage
+import com.example.carenest.core.data.network.requireData
 import com.example.carenest.core.data.network.requireSuccess
 import com.example.carenest.core.data.storage.SecureSessionManager
+import com.example.carenest.core.presentation.navigation.MISSING_HEALTH_PROFILE_MESSAGE
+import com.example.carenest.core.presentation.navigation.validHealthProfileIdOrNull
 import com.example.carenest.feature.family.data.remote.FamilyApi
 import com.example.carenest.feature.family.domain.model.UpdateProfileDetailsRequest
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +28,7 @@ sealed class ProfileSetupState {
 class ProfileSetupViewModel(
     private val familyApi: FamilyApi,
     private val secureSessionManager: SecureSessionManager,
-    private val profileId: Long
+    private val profileId: Long?
 ) : ViewModel() {
 
     private val _setupState = MutableStateFlow<ProfileSetupState>(ProfileSetupState.Idle)
@@ -45,8 +48,9 @@ class ProfileSetupViewModel(
                     weight = null
                 )
 
+                val resolvedProfileId = resolveProfileId()
                 val response = withContext(Dispatchers.IO) {
-                    familyApi.updateProfileDetails(profileId, request)
+                    familyApi.updateProfileDetails(resolvedProfileId, request)
                 }
 
                 if (response.isSuccessful) {
@@ -69,12 +73,34 @@ class ProfileSetupViewModel(
             }
         }
     }
+
+    private suspend fun resolveProfileId(): Long {
+        profileId.validHealthProfileIdOrNull()?.let { return it }
+
+        val response = withContext(Dispatchers.IO) {
+            familyApi.getMyHealthProfile()
+        }
+        if (!response.isSuccessful) {
+            throw IllegalStateException(response.errorMessage(MISSING_HEALTH_PROFILE_MESSAGE))
+        }
+
+        val resolvedId = response
+            .requireData(MISSING_HEALTH_PROFILE_MESSAGE)
+            .id
+            .validHealthProfileIdOrNull()
+            ?: throw IllegalStateException(MISSING_HEALTH_PROFILE_MESSAGE)
+
+        withContext(Dispatchers.IO) {
+            secureSessionManager.saveProfileIdSync(resolvedId)
+        }
+        return resolvedId
+    }
 }
 
 class ProfileSetupViewModelFactory(
     private val familyApi: FamilyApi,
     private val secureSessionManager: SecureSessionManager,
-    private val profileId: Long
+    private val profileId: Long?
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

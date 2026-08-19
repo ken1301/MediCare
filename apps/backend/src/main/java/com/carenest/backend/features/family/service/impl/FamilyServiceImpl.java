@@ -11,6 +11,7 @@ import com.carenest.backend.features.family.dto.request.InviteMemberRequest;
 import com.carenest.backend.features.family.dto.request.JoinFamilyByCodeRequest;
 import com.carenest.backend.features.family.dto.request.UpdateInvitationRequest;
 import com.carenest.backend.features.family.dto.request.UpdateRoleRequest;
+import com.carenest.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.carenest.backend.features.family.dto.response.FamilyDetailResponse;
 import com.carenest.backend.features.family.dto.response.FamilyInvitationResponse;
 import com.carenest.backend.features.family.dto.response.FamilyJoinCodeResponse;
@@ -20,11 +21,14 @@ import com.carenest.backend.features.family.dto.response.FamilySummaryResponse;
 import com.carenest.backend.features.family.context.FamilyRequestContext;
 import com.carenest.backend.features.family.entity.Family;
 import com.carenest.backend.features.family.entity.FamilyInvitation;
+import com.carenest.backend.features.family.entity.FamilyLifecycleAuditLog;
 import com.carenest.backend.features.family.entity.FamilyMember;
+import com.carenest.backend.features.family.enums.FamilyLifecycleAction;
 import com.carenest.backend.features.family.enums.FamilyRole;
 import com.carenest.backend.features.family.enums.InvitationStatus;
 import com.carenest.backend.features.family.mapper.FamilyMapper;
 import com.carenest.backend.features.family.repository.FamilyInvitationRepository;
+import com.carenest.backend.features.family.repository.FamilyLifecycleAuditLogRepository;
 import com.carenest.backend.features.family.repository.FamilyMemberRepository;
 import com.carenest.backend.features.family.repository.FamilyRepository;
 import com.carenest.backend.features.family.service.FamilyService;
@@ -83,6 +87,7 @@ public class FamilyServiceImpl implements FamilyService {
     private final FamilyMapper familyMapper;
     private final HealthProfileRepository healthProfileRepository;
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    private final FamilyLifecycleAuditLogRepository familyLifecycleAuditLogRepository;
     private final NotificationService notificationService;
 
     private User getCurrentUser() {
@@ -271,7 +276,10 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void handleInvitation(Long invitationId, UpdateInvitationRequest request) {
         User currentUser = getCurrentUser();
-        FamilyInvitation invitation = familyInvitationRepository.findById(invitationId)
+        FamilyInvitation initialInvitation = familyInvitationRepository.findById(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation", invitationId));
+        Family family = lockFamily(initialInvitation.getFamily().getId());
+        FamilyInvitation invitation = familyInvitationRepository.findByIdForUpdate(invitationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitation", invitationId));
 
         boolean belongsToCurrentUser = invitation.getRecipient() != null
@@ -287,23 +295,35 @@ public class FamilyServiceImpl implements FamilyService {
             throw new BadRequestException("Lời mời này đã được xử lý");
         }
 
-        if (request.getStatus() == InvitationStatus.PENDING) {
+        if (request.getStatus() != InvitationStatus.ACCEPTED
+                && request.getStatus() != InvitationStatus.REJECTED) {
             throw new BadRequestException("Trạng thái xử lý lời mời không hợp lệ");
         }
 
-        invitation.setStatus(request.getStatus());
-
         if (request.getStatus() == InvitationStatus.ACCEPTED) {
-            if (familyMemberRepository.existsByFamilyIdAndUserId(invitation.getFamily().getId(), currentUser.getId())) {
-                throw new DuplicateResourceException("Thành viên đã tồn tại trong gia đình này");
+            boolean alreadyMember = familyMemberRepository.existsByFamilyIdAndUserId(family.getId(), currentUser.getId());
+            if (!alreadyMember) {
+                addMemberIfMissing(family, currentUser, invitation.getRole());
             }
-            addMemberIfMissing(invitation.getFamily(), currentUser, invitation.getRole());
             if (invitation.getRecipient() == null) {
                 invitation.setRecipient(currentUser);
             }
         }
 
+        FamilyLifecycleAction action = request.getStatus() == InvitationStatus.ACCEPTED
+                ? FamilyLifecycleAction.INVITATION_ACCEPTED
+                : FamilyLifecycleAction.INVITATION_REJECTED;
+        invitation.setStatus(request.getStatus());
         FamilyInvitation savedInvitation = familyInvitationRepository.save(invitation);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                invitation.getRecipient() != null ? invitation.getRecipient() : currentUser,
+                action,
+                invitation.getRole(),
+                request.getStatus() == InvitationStatus.ACCEPTED ? invitation.getRole() : null,
+                invitation.getId()
+        );
         notifyInvitationHandled(savedInvitation, currentUser);
     }
 
@@ -371,6 +391,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void updateMemberRole(Long familyId, Long memberId, UpdateRoleRequest request) {
         User currentUser = getCurrentUser();
+        Family family = lockFamily(familyId);
 
         FamilyMember requester = familyMemberRepository.findByFamilyIdAndUserId(familyId, currentUser.getId())
                 .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
@@ -394,8 +415,162 @@ public class FamilyServiceImpl implements FamilyService {
             throw new BadRequestException("Không thể thay đổi vai trò chủ gia đình bằng chức năng này");
         }
 
+        if (requester.getRole() == FamilyRole.ADMIN && targetMember.getRole() != FamilyRole.MEMBER) {
+            throw new AccessDeniedException("Quản trị viên chỉ có thể cập nhật vai trò thành viên thường");
+        }
+
+        FamilyRole previousRole = targetMember.getRole();
         targetMember.setRole(request.getRole());
         familyMemberRepository.save(targetMember);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                targetMember.getUser(),
+                FamilyLifecycleAction.ROLE_CHANGED,
+                previousRole,
+                targetMember.getRole(),
+                null
+        );
+    }
+
+    @Override
+    @Transactional
+    public void leaveFamily(Long familyId) {
+        User currentUser = getCurrentUser();
+        Family family = lockFamily(familyId);
+        FamilyMember membership = familyMemberRepository
+                .findByFamilyIdAndUserId(familyId, currentUser.getId())
+                .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
+
+        if (membership.getRole() == FamilyRole.OWNER
+                || family.getOwner().getId().equals(currentUser.getId())) {
+            throw new BadRequestException("Chủ gia đình phải chuyển quyền sở hữu trước khi rời gia đình");
+        }
+
+        revokeFamilyProfileVisibility(familyId, currentUser.getId());
+        familyMemberRepository.delete(membership);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                currentUser,
+                FamilyLifecycleAction.MEMBER_LEFT,
+                membership.getRole(),
+                null,
+                null
+        );
+    }
+
+    @Override
+    @Transactional
+    public void removeMember(Long familyId, Long memberId) {
+        User currentUser = getCurrentUser();
+        Family family = lockFamily(familyId);
+        FamilyMember requester = requireMembership(familyId, currentUser.getId());
+
+        if (requester.getRole() != FamilyRole.OWNER && requester.getRole() != FamilyRole.ADMIN) {
+            throw new AccessDeniedException("Bạn không có quyền xóa thành viên");
+        }
+
+        FamilyMember target = familyMemberRepository.findById(memberId)
+                .orElseThrow(() -> new ResourceNotFoundException("FamilyMember", memberId));
+
+        if (!target.getFamily().getId().equals(familyId)) {
+            throw new BadRequestException("Thành viên không thuộc gia đình này");
+        }
+        if (target.getUser().getId().equals(currentUser.getId())) {
+            throw new BadRequestException("Hãy sử dụng chức năng rời gia đình cho tài khoản của bạn");
+        }
+        if (target.getRole() == FamilyRole.OWNER
+                || family.getOwner().getId().equals(target.getUser().getId())) {
+            throw new BadRequestException("Không thể xóa chủ gia đình");
+        }
+        if (requester.getRole() == FamilyRole.ADMIN && target.getRole() != FamilyRole.MEMBER) {
+            throw new AccessDeniedException("Quản trị viên chỉ có thể xóa thành viên thường");
+        }
+        revokeFamilyProfileVisibility(familyId, target.getUser().getId());
+        familyMemberRepository.delete(target);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                target.getUser(),
+                FamilyLifecycleAction.MEMBER_REMOVED,
+                target.getRole(),
+                null,
+                null
+        );
+    }
+
+    @Override
+    @Transactional
+    public void transferOwnership(Long familyId, TransferOwnershipRequest request) {
+        User currentUser = getCurrentUser();
+        Family family = lockFamily(familyId);
+        FamilyMember currentOwner = requireMembership(familyId, currentUser.getId());
+
+        if (!family.getOwner().getId().equals(currentUser.getId())
+                || currentOwner.getRole() != FamilyRole.OWNER) {
+            throw new AccessDeniedException("Chỉ chủ gia đình hiện tại mới có thể chuyển quyền sở hữu");
+        }
+
+        FamilyMember nextOwner = familyMemberRepository.findById(request.getTargetMemberId())
+                .orElseThrow(() -> new ResourceNotFoundException("FamilyMember", request.getTargetMemberId()));
+        if (!nextOwner.getFamily().getId().equals(familyId)) {
+            throw new BadRequestException("Thành viên nhận quyền không thuộc gia đình này");
+        }
+        if (nextOwner.getUser().getId().equals(currentUser.getId())) {
+            throw new BadRequestException("Tài khoản này đã là chủ gia đình");
+        }
+
+        FamilyRole previousRole = nextOwner.getRole();
+        currentOwner.setRole(FamilyRole.ADMIN);
+        nextOwner.setRole(FamilyRole.OWNER);
+        family.setOwner(nextOwner.getUser());
+        familyMemberRepository.save(currentOwner);
+        familyMemberRepository.save(nextOwner);
+        familyRepository.save(family);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                nextOwner.getUser(),
+                FamilyLifecycleAction.OWNERSHIP_TRANSFERRED,
+                previousRole,
+                FamilyRole.OWNER,
+                null
+        );
+    }
+
+    @Override
+    @Transactional
+    public void cancelInvitation(Long familyId, Long invitationId) {
+        User currentUser = getCurrentUser();
+        Family family = lockFamily(familyId);
+        FamilyInvitation invitation = familyInvitationRepository.findByIdForUpdate(invitationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation", invitationId));
+
+        if (!invitation.getFamily().getId().equals(familyId)) {
+            throw new BadRequestException("Lời mời không thuộc gia đình này");
+        }
+        FamilyMember requester = requireMembership(familyId, currentUser.getId());
+        boolean isSender = invitation.getSender().getId().equals(currentUser.getId());
+        boolean isManager = requester.getRole() == FamilyRole.OWNER || requester.getRole() == FamilyRole.ADMIN;
+        if (!isSender && !isManager) {
+            throw new AccessDeniedException("Bạn không có quyền hủy lời mời này");
+        }
+        if (invitation.getStatus() != InvitationStatus.PENDING) {
+            throw new BadRequestException("Chỉ có thể hủy lời mời đang chờ xử lý");
+        }
+
+        invitation.setStatus(InvitationStatus.CANCELLED);
+        familyInvitationRepository.save(invitation);
+        recordLifecycleAudit(
+                family,
+                currentUser,
+                invitation.getRecipient(),
+                FamilyLifecycleAction.INVITATION_CANCELLED,
+                invitation.getRole(),
+                null,
+                invitation.getId()
+        );
     }
 
     private FamilyMember getCurrentFamilyMember(User currentUser) {
@@ -430,6 +605,40 @@ public class FamilyServiceImpl implements FamilyService {
         if (member.getRole() != FamilyRole.OWNER && member.getRole() != FamilyRole.ADMIN) {
             throw new AccessDeniedException("Chỉ chủ gia đình và quản trị viên mới có quyền quản lý lời mời");
         }
+    }
+
+    private Family lockFamily(Long familyId) {
+        return familyRepository.findByIdForUpdate(familyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Family", familyId));
+    }
+
+    private FamilyMember requireMembership(Long familyId, Long userId) {
+        return familyMemberRepository.findByFamilyIdAndUserId(familyId, userId)
+                .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
+    }
+
+    private void revokeFamilyProfileVisibility(Long familyId, Long userId) {
+        profilePrivacyGrantRepository.revokePersonalProfileGrants(familyId, userId, Instant.now());
+    }
+
+    private void recordLifecycleAudit(
+            Family family,
+            User actor,
+            User targetUser,
+            FamilyLifecycleAction action,
+            FamilyRole previousRole,
+            FamilyRole newRole,
+            Long invitationId
+    ) {
+        familyLifecycleAuditLogRepository.save(FamilyLifecycleAuditLog.builder()
+                .family(family)
+                .actor(actor)
+                .targetUser(targetUser)
+                .invitationId(invitationId)
+                .action(action)
+                .previousRole(previousRole)
+                .newRole(newRole)
+                .build());
     }
 
     private void addMemberIfMissing(Family family, User user, FamilyRole role) {

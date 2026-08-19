@@ -2,6 +2,9 @@ package com.carenest.backend.features.healthprofile.repository;
 
 import com.carenest.backend.features.healthprofile.entity.ProfilePrivacyGrant;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -14,4 +17,19 @@ public interface ProfilePrivacyGrantRepository extends JpaRepository<ProfilePriv
     boolean existsByProfileIdAndFamilyIdAndRevokedAtIsNull(Long profileId, Long familyId);
     List<ProfilePrivacyGrant> findByFamilyIdAndRevokedAtIsNull(Long familyId);
     List<ProfilePrivacyGrant> findByProfileIdAndRevokedAtIsNull(Long profileId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update ProfilePrivacyGrant grant
+               set grant.revokedAt = :revokedAt
+             where grant.family.id = :familyId
+               and grant.profile.user.id = :userId
+               and grant.profile.family is null
+               and grant.revokedAt is null
+            """)
+    int revokePersonalProfileGrants(
+            @Param("familyId") Long familyId,
+            @Param("userId") Long userId,
+            @Param("revokedAt") java.time.Instant revokedAt
+    );
 }

@@ -21,31 +21,38 @@ class TokenAuthenticator(
 ) : Authenticator {
     private val gson = Gson()
     private val refreshClient = OkHttpClient.Builder().build()
+    private val refreshCoordinator = TokenRefreshCoordinator(
+        getAccessToken = secureSessionManager::getAccessToken,
+        getRefreshToken = secureSessionManager::getRefreshToken,
+        getSessionGeneration = secureSessionManager::getSessionGeneration,
+        refresh = ::refreshAccessToken,
+        saveSession = { auth, expectedGeneration ->
+            runBlocking {
+                secureSessionManager.saveSession(
+                    auth.accessToken,
+                    auth.refreshToken,
+                    expectedGeneration = expectedGeneration,
+                )
+            }
+        },
+        expireSession = secureSessionManager::expireSession,
+    )
 
     override fun authenticate(route: Route?, response: Response): Request? {
+        val rejectedAccessToken = response.request.bearerToken()
         if (responseCount(response) >= 2) {
+            refreshCoordinator.expireAfterRejectedRetry(rejectedAccessToken)
             return null
         }
 
-        val expectedGeneration = secureSessionManager.getSessionGeneration()
-        val refreshToken = secureSessionManager.getRefreshToken() ?: return null
-        val refreshResponse = refreshAccessToken(refreshToken) ?: return null
-
-        val saved = runBlocking {
-            secureSessionManager.saveSession(
-                refreshResponse.accessToken,
-                refreshResponse.refreshToken,
-                expectedGeneration = expectedGeneration
-            )
-        }
-        if (!saved) return null
+        val accessToken = refreshCoordinator.refreshAfterUnauthorized(rejectedAccessToken) ?: return null
 
         return response.request.newBuilder()
-            .header("Authorization", "Bearer ${refreshResponse.accessToken}")
+            .header("Authorization", "Bearer $accessToken")
             .build()
     }
 
-    private fun refreshAccessToken(refreshToken: String): AuthResponse? {
+    private fun refreshAccessToken(refreshToken: String): RefreshAttempt {
         val body = gson.toJson(RefreshTokenRequest(refreshToken))
             .toRequestBody("application/json; charset=utf-8".toMediaType())
         val request = Request.Builder()
@@ -55,15 +62,28 @@ class TokenAuthenticator(
 
         return try {
             refreshClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
+                if (!response.isSuccessful) {
+                    return classifyRefreshFailure(response.code)
+                }
                 val type = object : TypeToken<ApiResponse<AuthResponse>>() {}.type
                 val envelope: ApiResponse<AuthResponse> = gson.fromJson(response.body?.string(), type)
-                envelope.data
+                val auth = envelope.data
+                if (envelope.success && auth != null) {
+                    RefreshAttempt.Success(auth)
+                } else {
+                    RefreshAttempt.Rejected
+                }
             }
         } catch (_: Exception) {
-            null
+            RefreshAttempt.RetryableFailure
         }
     }
+
+    private fun Request.bearerToken(): String? = header("Authorization")
+        ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+        ?.substringAfter(' ')
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
 
     private fun responseCount(response: Response): Int {
         var count = 1
@@ -75,3 +95,10 @@ class TokenAuthenticator(
         return count
     }
 }
+
+internal fun classifyRefreshFailure(statusCode: Int): RefreshAttempt =
+    if (statusCode == 400 || statusCode == 401 || statusCode == 403) {
+        RefreshAttempt.Rejected
+    } else {
+        RefreshAttempt.RetryableFailure
+    }

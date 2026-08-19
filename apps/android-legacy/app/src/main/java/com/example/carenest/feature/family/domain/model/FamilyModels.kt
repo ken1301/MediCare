@@ -86,7 +86,7 @@ data class UpdateProfileDetailsRequest(
     val dateOfBirth: String?,
     val gender: String?,
     val relationship: String,
-    val isChild: Boolean,
+    val isChild: Boolean? = null,
     val height: Double?,
     val weight: Double?
 )

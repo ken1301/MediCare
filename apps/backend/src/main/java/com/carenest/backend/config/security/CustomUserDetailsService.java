@@ -7,6 +7,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import static com.carenest.backend.features.auth.support.EmailCanonicalizer.canonicalize;
+
 @Service
 @RequiredArgsConstructor
 public class CustomUserDetailsService implements UserDetailsService {
@@ -15,7 +17,8 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        return userRepository.findByEmail(email)
+        String canonicalEmail = canonicalize(email);
+        return userRepository.findByEmail(canonicalEmail)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
     }
 }

@@ -36,7 +36,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
@@ -275,5 +277,66 @@ class HealthProfileServiceImplTest {
                 forClass(com.carenest.backend.features.growth.entity.GrowthRecord.class);
         verify(growthRecordRepository).save(captor.capture());
         assertEquals(expectedDate, captor.getValue().getRecordDate());
+    }
+
+    @Test
+    void updateHealthProfile_preservesDependentFlagWhenRequestAttemptsToChangeIt() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Kid")
+                .dateOfBirth(LocalDate.of(2020, 1, 1))
+                .gender(Gender.OTHER)
+                .isChild(true)
+                .build();
+        profile.setId(101L);
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(101L);
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Kid updated")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .isChild(false)
+                .build();
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(101L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(101L)).thenReturn(List.of());
+
+        healthProfileService.updateHealthProfile(101L, request);
+
+        assertTrue(profile.getIsChild());
+    }
+
+    @Test
+    void updateHealthProfile_doesNotInventMissingMeasurement() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(102L);
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(102L);
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Parent")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .height(new java.math.BigDecimal("170.0"))
+                .weight(null)
+                .build();
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(102L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(102L)).thenReturn(List.of());
+
+        healthProfileService.updateHealthProfile(102L, request);
+
+        org.mockito.ArgumentCaptor<com.carenest.backend.features.growth.entity.GrowthRecord> captor =
+                forClass(com.carenest.backend.features.growth.entity.GrowthRecord.class);
+        verify(growthRecordRepository).save(captor.capture());
+        assertEquals(new java.math.BigDecimal("170.0"), captor.getValue().getHeightCm());
+        assertNull(captor.getValue().getWeightKg());
+        assertNull(captor.getValue().getBmi());
     }
 }

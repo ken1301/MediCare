@@ -35,7 +35,9 @@ import com.example.carenest.CareNestApplication
 import com.example.carenest.core.presentation.components.CareNestIcon
 import com.example.carenest.core.presentation.navigation.ChatRoom
 import com.example.carenest.core.presentation.navigation.GroupPostDetail
+import com.example.carenest.core.presentation.navigation.MISSING_HEALTH_PROFILE_MESSAGE
 import com.example.carenest.core.presentation.navigation.isValidHealthProfileId
+import com.example.carenest.core.presentation.navigation.resolveHealthProfileId
 import com.example.carenest.core.presentation.theme.AppRadius
 import com.example.carenest.core.presentation.theme.CareNestTextStyles
 import com.example.carenest.core.presentation.theme.Outline
@@ -172,6 +174,15 @@ fun MainScreen(
         }
     }
 
+    fun navigateWithProfile(profileId: Long?, navigate: (Long) -> Unit) {
+        val validProfileId = profileId?.takeIf { it.isValidHealthProfileId() }
+        if (validProfileId == null) {
+            Toast.makeText(context, MISSING_HEALTH_PROFILE_MESSAGE, Toast.LENGTH_SHORT).show()
+            return
+        }
+        navigate(validProfileId)
+    }
+
     // When user is on a non-home tab and presses Android system back, return to Home tab
     // instead of propagating to NavDisplay (which would pop MainDashboard off the stack).
     BackHandler(enabled = selectedTab != TAB_HOME) {
@@ -241,22 +252,26 @@ fun MainScreen(
                     refreshTrigger = homeRefreshTrigger,
                     onNavigateToMedicine = onNavigateToMedicineSchedule,
                     onNavigateToAppointment = {
-                        onNavigateToAppointments(currentProfileId ?: -1L)
+                        navigateWithProfile(currentProfileId, onNavigateToAppointments)
                     },
                     onNavigateToVaccine = {
-                        onNavigateToVaccinations(currentProfileId ?: -1L)
+                        navigateWithProfile(currentProfileId, onNavigateToVaccinations)
                     },
                     onNavigateToNotifications = onNavigateToNotifications,
                     onNavigateToTask = { task ->
                         when (task.type?.uppercase()) {
                             "MEDICATION" -> onNavigateToMedicineSchedule()
                             "VACCINATION" -> {
-                                val profileId = task.profileId?.takeIf { it > 0L } ?: currentProfileId ?: -1L
-                                onNavigateToVaccinations(profileId)
+                                navigateWithProfile(
+                                    resolveHealthProfileId(task.profileId, currentProfileId),
+                                    onNavigateToVaccinations,
+                                )
                             }
                             "APPOINTMENT" -> {
-                                val profileId = task.profileId?.takeIf { it > 0L } ?: currentProfileId ?: -1L
-                                onNavigateToAppointments(profileId)
+                                navigateWithProfile(
+                                    resolveHealthProfileId(task.profileId, currentProfileId),
+                                    onNavigateToAppointments,
+                                )
                             }
                         }
                     }
@@ -296,7 +311,7 @@ fun MainScreen(
 
                     onLogout = onLogout,
                     onNavigateToMedicalRecord = {
-                        onNavigateToMedicalRecord(currentProfileId ?: -1L)
+                        navigateWithProfile(currentProfileId, onNavigateToMedicalRecord)
                     },
                     onNavigateToFamilySetup = {
                         selectedTab = TAB_FAMILY

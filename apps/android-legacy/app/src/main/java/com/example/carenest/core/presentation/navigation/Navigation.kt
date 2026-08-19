@@ -16,6 +16,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.example.carenest.CareNestApplication
+import com.example.carenest.core.data.storage.SessionEvent
 import com.example.carenest.feature.admin.presentation.AdminMainScreen
 import com.example.carenest.feature.auth.domain.model.AppRole
 import com.example.carenest.feature.auth.presentation.LoginScreen
@@ -64,8 +65,7 @@ fun MainNavigation() {
       if (application.secureSessionManager.getAccessToken()?.isNotBlank() == true) {
         val isComplete = application.secureSessionManager.isProfileComplete()
         if (!isComplete && storedRole != AppRole.ADMIN && storedRole != AppRole.DOCTOR) {
-           val profileId = application.secureSessionManager.getProfileId() ?: -1L
-           ProfileSetup(profileId)
+           ProfileSetup(application.secureSessionManager.getProfileId())
         } else {
            authenticatedRootFor(storedRole)
         }
@@ -79,6 +79,23 @@ fun MainNavigation() {
   val backStack = rememberNavBackStack(startDestination)
   val scope = rememberCoroutineScope()
   var mainTabTarget by remember { mutableStateOf<MainTabTarget?>(null) }
+
+  LaunchedEffect(application.secureSessionManager) {
+    application.secureSessionManager.sessionEvents.collect { event ->
+      when (event) {
+        SessionEvent.Expired -> {
+          mainTabTarget = null
+          backStack.clear()
+          backStack.add(Login)
+          Toast.makeText(
+            context,
+            "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+            Toast.LENGTH_LONG,
+          ).show()
+        }
+      }
+    }
+  }
 
   // Setup ViewModels using Context
   val authViewModel: AuthViewModel = viewModel(
@@ -218,8 +235,7 @@ fun MainNavigation() {
                 backStack.clear()
                 val isComplete = application.secureSessionManager.isProfileComplete()
                 if (!isComplete && authViewModel.currentUserRole.value != AppRole.ADMIN) {
-                    val profileId = application.secureSessionManager.getProfileId() ?: -1L
-                    backStack.add(ProfileSetup(profileId))
+                    backStack.add(ProfileSetup(application.secureSessionManager.getProfileId()))
                 } else {
                     backStack.add(authenticatedRootFor(authViewModel.currentUserRole.value)) 
                 }
@@ -566,7 +582,16 @@ private fun GuardedProfileRoute(
   onInvalid: () -> Unit,
   content: @Composable (Long) -> Unit
 ) {
-  content(profileId)
+  val context = LocalContext.current
+  val validProfileId = profileId.validHealthProfileIdOrNull()
+  if (validProfileId != null) {
+    content(validProfileId)
+  } else {
+    LaunchedEffect(profileId) {
+      Toast.makeText(context, MISSING_HEALTH_PROFILE_MESSAGE, Toast.LENGTH_SHORT).show()
+      onInvalid()
+    }
+  }
 }
 
 private fun String?.toAppRole(): AppRole? {

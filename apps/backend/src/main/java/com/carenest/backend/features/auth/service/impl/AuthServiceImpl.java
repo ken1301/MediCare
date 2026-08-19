@@ -3,6 +3,7 @@ package com.carenest.backend.features.auth.service.impl;
 import com.carenest.backend.config.security.JwtService;
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.DuplicateResourceException;
+import com.carenest.backend.core.exception.RateLimitExceededException;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
 import com.carenest.backend.features.auth.dto.request.LoginRequest;
 import com.carenest.backend.features.auth.dto.request.RegisterRequest;
@@ -14,6 +15,7 @@ import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.mapper.UserMapper;
 import com.carenest.backend.features.auth.repository.UserRepository;
 import com.carenest.backend.features.auth.service.AuthService;
+import com.carenest.backend.features.auth.service.PasswordResetMailService;
 import com.carenest.backend.features.auth.service.RefreshTokenSessionService;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
@@ -39,15 +41,19 @@ import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Collections;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
+
+import static com.carenest.backend.features.auth.support.EmailCanonicalizer.canonicalize;
 
 @Service
 @RequiredArgsConstructor
@@ -62,6 +68,11 @@ public class AuthServiceImpl implements AuthService {
     private static final String OUTCOME_SUCCESS = "success";
     private static final String OUTCOME_REJECTED = "rejected";
     private static final String OUTCOME_ERROR = "error";
+    private static final Duration OTP_TTL = Duration.ofMinutes(5);
+    private static final Duration OTP_REQUEST_COOLDOWN = Duration.ofMinutes(1);
+    private static final Duration OTP_REQUEST_WINDOW = Duration.ofHours(1);
+    private static final int MAX_OTP_REQUESTS_PER_WINDOW = 5;
+    private static final int MAX_OTP_ATTEMPTS = 5;
 
     private final UserRepository userRepository;
     private final HealthProfileRepository healthProfileRepository;
@@ -69,7 +80,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final UserMapper userMapper;
-    private final JavaMailSender mailSender;
+    private final PasswordResetMailService passwordResetMailService;
     private final RedisTemplate<String, Object> redisTemplate;
     private final RefreshTokenSessionService refreshTokenSessionService;
     private final MeterRegistry meterRegistry;
@@ -80,11 +91,13 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("Account", "email", request.getEmail());
+        String email = canonicalize(request.getEmail());
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateResourceException("Account", "email", email);
         }
 
         User user = userMapper.toEntity(request);
+        user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.USER);
         user.setIsActive(true);
@@ -111,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(LoginRequest request) {
         try {
-            String email = request.getEmail() != null ? request.getEmail().trim() : null;
+            String email = canonicalize(request.getEmail());
 
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -122,6 +135,8 @@ public class AuthServiceImpl implements AuthService {
 
             User user = userRepository.findByEmail(email)
                     .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+            // V1 policy: email verification is informational and does not gate login.
 
             var jwtToken = jwtService.generateToken(user);
             var refreshToken = refreshTokenSessionService.issue(user);
@@ -139,7 +154,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserInfoResponse getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = canonicalize(SecurityContextHolder.getContext().getAuthentication().getName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         return userMapper.toUserInfoResponse(user);
@@ -148,7 +163,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse refreshToken(String refreshToken) {
         try {
-            String userEmail = jwtService.extractUsername(refreshToken);
+            String userEmail = canonicalize(jwtService.extractUsername(refreshToken));
             if (userEmail != null) {
                 User user = userRepository.findByEmail(userEmail)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
@@ -178,7 +193,7 @@ public class AuthServiceImpl implements AuthService {
         try {
             final String userEmail;
             try {
-                userEmail = jwtService.extractUsername(refreshToken);
+                userEmail = canonicalize(jwtService.extractUsername(refreshToken));
             } catch (RuntimeException ex) {
                 throw new BadRequestException("Refresh token khong hop le");
             }
@@ -212,7 +227,7 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public UserInfoResponse updateCurrentUser(
             com.carenest.backend.features.auth.dto.request.UpdateUserRequest request) {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = canonicalize(SecurityContextHolder.getContext().getAuthentication().getName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 
@@ -255,30 +270,35 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void forgotPassword(ForgotPasswordRequest request) {
-        String email = request.getEmail() != null ? request.getEmail().trim() : null;
-        if (email == null) {
+        String email = canonicalize(request.getEmail());
+        if (email == null || email.isBlank()) {
             throw new BadRequestException("Email không được để trống");
         }
 
+        enforceOtpRequestLimit(email);
         if (!userRepository.existsByEmail(email)) {
-            throw new ResourceNotFoundException("Không tìm thấy tài khoản với email này");
+            return;
         }
 
         String otp = generateOtp();
-        redisTemplate.opsForValue().set("otp:" + email, otp, Duration.ofMinutes(5));
+        String otpKey = otpKeyFor(email);
+        String attemptsKey = otpAttemptsKeyFor(email);
+        redisTemplate.opsForValue().set(otpKey, passwordEncoder.encode(otp), OTP_TTL);
+        redisTemplate.delete(attemptsKey);
 
         try {
-            sendOtpEmail(email, otp);
+            passwordResetMailService.sendOtp(email, otp);
         } catch (Exception e) {
-            throw new BadRequestException("Không thể gửi email OTP. Vui lòng thử lại sau.");
+            redisTemplate.delete(List.of(otpKey, attemptsKey));
+            log.warn("Password reset OTP could not be queued");
         }
     }
 
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
-        String email = request.getEmail() != null ? request.getEmail().trim() : null;
-        if (email == null) {
+        String email = canonicalize(request.getEmail());
+        if (email == null || email.isBlank()) {
             throw new BadRequestException("Email không được để trống");
         }
 
@@ -286,14 +306,22 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Mật khẩu xác nhận không khớp");
         }
 
-        String cachedOtp = (String) redisTemplate.opsForValue().get("otp:" + email);
-        if (cachedOtp == null) {
+        String otpKey = otpKeyFor(email);
+        String attemptsKey = otpAttemptsKeyFor(email);
+        Object cachedOtp = redisTemplate.opsForValue().get(otpKey);
+        if (!(cachedOtp instanceof String encodedOtp)) {
             throw new BadRequestException("Mã OTP đã hết hạn hoặc không tồn tại. Vui lòng yêu cầu mã mới.");
         }
 
-        if (!cachedOtp.equals(request.getOtp().trim())) {
+        if (!passwordEncoder.matches(request.getOtp().trim(), encodedOtp)) {
+            registerFailedOtpAttempt(otpKey, attemptsKey);
             throw new BadRequestException("Mã OTP không chính xác");
         }
+
+        if (!Boolean.TRUE.equals(redisTemplate.delete(otpKey))) {
+            throw new BadRequestException("Mã OTP đã hết hạn hoặc đã được sử dụng.");
+        }
+        redisTemplate.delete(attemptsKey);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
@@ -301,8 +329,6 @@ public class AuthServiceImpl implements AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         refreshTokenSessionService.revokeAll(user);
-
-        redisTemplate.delete("otp:" + email);
     }
 
     @Override
@@ -328,7 +354,7 @@ public class AuthServiceImpl implements AuthService {
         String email;
         try {
             payload = idToken.getPayload();
-            email = payload.getEmail();
+            email = canonicalize(payload.getEmail());
         } catch (RuntimeException ex) {
             recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_ERROR);
             throw ex;
@@ -395,17 +421,59 @@ public class AuthServiceImpl implements AuthService {
         return String.valueOf(num);
     }
 
-    private void sendOtpEmail(String email, String otp) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setTo(email);
-        message.setSubject("[MediCare] Mã OTP xác nhận đặt lại mật khẩu");
-        message.setText("Chào bạn,\n\n" +
-                "Bạn đã yêu cầu đặt lại mật khẩu cho tài khoản MediCare.\n" +
-                "Mã OTP của bạn là: " + otp + "\n" +
-                "Mã này có hiệu lực trong vòng 5 phút. Vui lòng không chia sẻ mã này với bất kỳ ai.\n\n" +
-                "Thân mến,\n" +
-                "Đội ngũ MediCare");
-        mailSender.send(message);
+    private void enforceOtpRequestLimit(String email) {
+        Boolean cooldownStarted = redisTemplate.opsForValue().setIfAbsent(
+                otpCooldownKeyFor(email),
+                "1",
+                OTP_REQUEST_COOLDOWN
+        );
+        if (!Boolean.TRUE.equals(cooldownStarted)) {
+            throw new RateLimitExceededException("Vui lòng chờ trước khi yêu cầu mã OTP mới.");
+        }
+
+        Long requestCount = redisTemplate.opsForValue().increment(otpRequestCountKeyFor(email));
+        if (requestCount != null && requestCount == 1L) {
+            redisTemplate.expire(otpRequestCountKeyFor(email), OTP_REQUEST_WINDOW);
+        }
+        if (requestCount != null && requestCount > MAX_OTP_REQUESTS_PER_WINDOW) {
+            throw new RateLimitExceededException("Bạn đã yêu cầu quá nhiều mã OTP. Vui lòng thử lại sau.");
+        }
+    }
+
+    private void registerFailedOtpAttempt(String otpKey, String attemptsKey) {
+        Long failedAttempts = redisTemplate.opsForValue().increment(attemptsKey);
+        if (failedAttempts != null && failedAttempts == 1L) {
+            redisTemplate.expire(attemptsKey, OTP_TTL);
+        }
+        if (failedAttempts != null && failedAttempts >= MAX_OTP_ATTEMPTS) {
+            redisTemplate.delete(List.of(otpKey, attemptsKey));
+            throw new RateLimitExceededException("Mã OTP đã bị khóa do nhập sai quá nhiều lần.");
+        }
+    }
+
+    private String otpKeyFor(String email) {
+        return "auth:password-reset:otp:" + hashIdentifier(email);
+    }
+
+    private String otpAttemptsKeyFor(String email) {
+        return "auth:password-reset:attempts:" + hashIdentifier(email);
+    }
+
+    private String otpCooldownKeyFor(String email) {
+        return "auth:password-reset:cooldown:" + hashIdentifier(email);
+    }
+
+    private String otpRequestCountKeyFor(String email) {
+        return "auth:password-reset:requests:" + hashIdentifier(email);
+    }
+
+    private String hashIdentifier(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
     }
 
     private AuthResponse buildAuthResponse(User user, String jwtToken, String refreshToken, HealthProfile stub) {

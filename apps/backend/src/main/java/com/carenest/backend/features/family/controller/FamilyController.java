@@ -5,6 +5,7 @@ import com.carenest.backend.features.family.dto.request.CreateFamilyRequest;
 import com.carenest.backend.features.family.dto.request.InviteMemberRequest;
 import com.carenest.backend.features.family.dto.request.JoinFamilyByCodeRequest;
 import com.carenest.backend.features.family.dto.request.UpdateRoleRequest;
+import com.carenest.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.carenest.backend.features.family.dto.response.FamilyDetailResponse;
 import com.carenest.backend.features.family.dto.response.FamilyJoinCodeResponse;
 import com.carenest.backend.features.family.dto.response.FamilyResponse;
@@ -75,6 +76,40 @@ public class FamilyController {
             @Valid @RequestBody UpdateRoleRequest request) {
         familyService.updateMemberRole(id, memberId, request);
         return ApiResponse.success("Cập nhật vai trò thành viên thành công", null);
+    }
+
+    @DeleteMapping("/{id}/members/me")
+    @Operation(summary = "Leave a family")
+    public ApiResponse<Void> leaveFamily(@PathVariable("id") Long id) {
+        familyService.leaveFamily(id);
+        return ApiResponse.success("Đã rời gia đình", null);
+    }
+
+    @DeleteMapping("/{id}/members/{memberId}")
+    @Operation(summary = "Remove a family member")
+    public ApiResponse<Void> removeMember(
+            @PathVariable("id") Long id,
+            @PathVariable("memberId") Long memberId) {
+        familyService.removeMember(id, memberId);
+        return ApiResponse.success("Đã xóa thành viên khỏi gia đình", null);
+    }
+
+    @PostMapping("/{id}/ownership/transfer")
+    @Operation(summary = "Transfer family ownership")
+    public ApiResponse<Void> transferOwnership(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody TransferOwnershipRequest request) {
+        familyService.transferOwnership(id, request);
+        return ApiResponse.success("Đã chuyển quyền chủ gia đình", null);
+    }
+
+    @DeleteMapping("/{id}/invitations/{invitationId}")
+    @Operation(summary = "Cancel a pending family invitation")
+    public ApiResponse<Void> cancelInvitation(
+            @PathVariable("id") Long id,
+            @PathVariable("invitationId") Long invitationId) {
+        familyService.cancelInvitation(id, invitationId);
+        return ApiResponse.success("Đã hủy lời mời gia đình", null);
     }
 
     @GetMapping("/join-code")

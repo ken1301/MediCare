@@ -114,7 +114,9 @@ public class AuthController {
                     .body(ApiResponse.error("Quá nhiều yêu cầu. Vui lòng thử lại sau."));
         }
         authService.forgotPassword(request);
-        return ResponseEntity.ok(ApiResponse.success("Mã OTP đã được gửi đến email của bạn."));
+        return ResponseEntity.ok(ApiResponse.success(
+                "Nếu email tồn tại, mã OTP sẽ được gửi đến địa chỉ đó."
+        ));
     }
 
     @PostMapping("/reset-password")
