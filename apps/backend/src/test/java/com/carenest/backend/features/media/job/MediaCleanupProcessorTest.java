@@ -370,10 +370,11 @@ class MediaCleanupProcessorTest {
         void processPendingDeleteMedia_existingFile_deletesAndSetsPurged() throws IOException {
             MediaFile media = new MediaFile();
             ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
             ReflectionTestUtils.setField(media, "status", MediaFileStatus.PENDING_DELETE);
             ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/1/2026/08/test.jpg");
 
-            when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
+            stubPendingDeleteLookup(media);
             when(mediaStorage.deleteIfExists("doctor-verifications/1/2026/08/test.jpg")).thenReturn(true);
 
             processor.processPendingDeleteMedia(300L);
@@ -387,10 +388,11 @@ class MediaCleanupProcessorTest {
         void processPendingDeleteMedia_missingFile_succeedsAndSetsPurged() throws IOException {
             MediaFile media = new MediaFile();
             ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
             ReflectionTestUtils.setField(media, "status", MediaFileStatus.PENDING_DELETE);
             ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/1/2026/08/missing.jpg");
 
-            when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
+            stubPendingDeleteLookup(media);
             when(mediaStorage.deleteIfExists("doctor-verifications/1/2026/08/missing.jpg")).thenReturn(false);
 
             processor.processPendingDeleteMedia(300L);
@@ -404,10 +406,11 @@ class MediaCleanupProcessorTest {
         void processPendingDeleteMedia_storageThrowsIOException_throwsRuntimeExceptionForRollback() throws IOException {
             MediaFile media = new MediaFile();
             ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
             ReflectionTestUtils.setField(media, "status", MediaFileStatus.PENDING_DELETE);
             ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/1/2026/08/test.jpg");
 
-            when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
+            stubPendingDeleteLookup(media);
             when(mediaStorage.deleteIfExists("doctor-verifications/1/2026/08/test.jpg"))
                     .thenThrow(new IOException("Disk I/O error"));
 
@@ -424,10 +427,11 @@ class MediaCleanupProcessorTest {
         void processPendingDeleteMedia_pathRejection_throwsRuntimeExceptionForRollback() throws IOException {
             MediaFile media = new MediaFile();
             ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
             ReflectionTestUtils.setField(media, "status", MediaFileStatus.PENDING_DELETE);
             ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/../bad.jpg");
 
-            when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
+            stubPendingDeleteLookup(media);
             when(mediaStorage.deleteIfExists("doctor-verifications/../bad.jpg"))
                     .thenThrow(new SecurityException("Path escape"));
 
@@ -443,15 +447,53 @@ class MediaCleanupProcessorTest {
         void processPendingDeleteMedia_notPendingDelete_doesNothing() throws IOException {
             MediaFile media = new MediaFile();
             ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
             ReflectionTestUtils.setField(media, "status", MediaFileStatus.COMMITTED);
             ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/1/2026/08/test.jpg");
 
+            stubPendingDeleteLookup(media);
+
+            processor.processPendingDeleteMedia(300L);
+
+            verify(mediaStorage, never()).deleteIfExists(any());
+            verify(mediaFileRepository, never()).save(any());
+        }
+
+        @Test
+        void processPendingDeleteMedia_linkedPendingVerification_doesNotDelete() throws IOException {
+            MediaFile media = new MediaFile();
+            ReflectionTestUtils.setField(media, "id", 300L);
+            ReflectionTestUtils.setField(media, "owner", user);
+            ReflectionTestUtils.setField(media, "status", MediaFileStatus.PENDING_DELETE);
+            ReflectionTestUtils.setField(media, "relativePath", "doctor-verifications/1/2026/08/test.jpg");
+
+            DoctorVerification verification = DoctorVerification.builder()
+                    .user(user)
+                    .documentUrl("http://localhost:8080/media/files/doctor-verifications/1/2026/08/test.jpg")
+                    .status(VerificationStatus.PENDING)
+                    .build();
+            ReflectionTestUtils.setField(verification, "id", 50L);
+
+            when(mediaFileRepository.findById(300L)).thenReturn(Optional.of(media));
+            when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(1L))).thenReturn(List.of(user));
+            when(doctorVerificationRepository.findFirstByDocumentUrlEndingWith(
+                    "/media/files/doctor-verifications/1/2026/08/test.jpg"))
+                    .thenReturn(Optional.of(verification));
+            when(doctorVerificationRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(verification));
             when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
 
             processor.processPendingDeleteMedia(300L);
 
             verify(mediaStorage, never()).deleteIfExists(any());
             verify(mediaFileRepository, never()).save(any());
+        }
+
+        private void stubPendingDeleteLookup(MediaFile media) {
+            String suffix = "/media/files/" + media.getRelativePath();
+            when(mediaFileRepository.findById(300L)).thenReturn(Optional.of(media));
+            when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(1L))).thenReturn(List.of(user));
+            when(doctorVerificationRepository.findFirstByDocumentUrlEndingWith(suffix)).thenReturn(Optional.empty());
+            when(mediaFileRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(media));
         }
     }
 }

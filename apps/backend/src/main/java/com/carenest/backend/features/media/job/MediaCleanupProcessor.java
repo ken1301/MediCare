@@ -162,6 +162,24 @@ public class MediaCleanupProcessor {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void processPendingDeleteMedia(Long mediaId) {
+        Optional<MediaFile> snapshotOpt = mediaFileRepository.findById(mediaId);
+        if (snapshotOpt.isEmpty() || snapshotOpt.get().getOwner() == null
+                || snapshotOpt.get().getOwner().getId() == null) {
+            return;
+        }
+
+        MediaFile snapshot = snapshotOpt.get();
+        Long ownerId = snapshot.getOwner().getId();
+        if (userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(ownerId)).isEmpty()) {
+            return;
+        }
+
+        String expectedSuffix = "/media/files/" + snapshot.getRelativePath();
+        DoctorVerification linkedVerification = doctorVerificationRepository
+                .findFirstByDocumentUrlEndingWith(expectedSuffix)
+                .flatMap(candidate -> doctorVerificationRepository.findByIdForUpdate(candidate.getId()))
+                .orElse(null);
+
         Optional<MediaFile> mediaOpt = mediaFileRepository.findByIdForUpdate(mediaId);
         if (mediaOpt.isEmpty()) {
             return;
@@ -170,6 +188,23 @@ public class MediaCleanupProcessor {
 
         if (media.getStatus() != MediaFileStatus.PENDING_DELETE) {
             return;
+        }
+        if (media.getOwner() == null || !ownerId.equals(media.getOwner().getId())
+                || !Objects.equals(snapshot.getRelativePath(), media.getRelativePath())) {
+            return;
+        }
+
+        if (linkedVerification != null) {
+            if (linkedVerification.getUser() == null
+                    || !ownerId.equals(linkedVerification.getUser().getId())
+                    || linkedVerification.getDocumentUrl() == null
+                    || !linkedVerification.getDocumentUrl().endsWith(expectedSuffix)) {
+                return;
+            }
+            if (linkedVerification.getStatus() == VerificationStatus.PENDING
+                    || linkedVerification.getStatus() == VerificationStatus.APPROVED) {
+                return;
+            }
         }
 
         try {
