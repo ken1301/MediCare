@@ -18,6 +18,7 @@ public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose
            "JOIN FETCH v.vaccinationRecord r " +
            "JOIN FETCH r.healthProfile hp " +
            "WHERE hp.family.id = :familyId " +
+           "AND hp.deletedAt IS NULL " +
            "AND v.status = :status " +
            "ORDER BY v.scheduledDate ASC")
     List<VaccinationDose> findUpcomingDosesForFamily(
@@ -28,6 +29,7 @@ public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose
            "JOIN FETCH v.vaccinationRecord r " +
            "JOIN FETCH r.healthProfile hp " +
            "WHERE hp.family.id = :familyId " +
+           "AND hp.deletedAt IS NULL " +
            "AND v.status = :status " +
            "AND v.scheduledDate BETWEEN :startDate AND :endDate " +
            "ORDER BY v.scheduledDate ASC")
@@ -41,6 +43,7 @@ public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose
            "JOIN FETCH v.vaccinationRecord r " +
            "JOIN FETCH r.healthProfile hp " +
            "WHERE hp.id = :profileId " +
+           "AND hp.deletedAt IS NULL " +
            "AND v.status = :status " +
            "AND v.scheduledDate BETWEEN :startDate AND :endDate " +
            "ORDER BY v.scheduledDate ASC")

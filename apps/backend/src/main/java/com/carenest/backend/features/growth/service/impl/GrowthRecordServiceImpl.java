@@ -29,6 +29,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -67,17 +68,29 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
             throw new BadRequestException("Ngày ghi nhận không được trước ngày sinh");
         }
 
-        GrowthRecord record = growthRecordRepository
-                .findByHealthProfileIdAndRecordDate(profileId, request.getRecordDate())
-                .orElseGet(() -> GrowthRecord.builder()
-                        .healthProfile(profile)
-                        .recordDate(request.getRecordDate())
-                        .build());
+        Optional<GrowthRecord> existingOpt = growthRecordRepository
+                .findByHealthProfileIdAndRecordDate(profileId, request.getRecordDate());
+        boolean isNew = existingOpt.isEmpty();
+
+        GrowthRecord record = existingOpt.orElseGet(() -> GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(request.getRecordDate())
+                .build());
+
+        BigDecimal prevWeight = isNew ? null : record.getWeightKg();
+        BigDecimal prevHeight = isNew ? null : record.getHeightCm();
+        BigDecimal prevHeadCircumference = isNew ? null : record.getHeadCircumferenceCm();
 
         if (request.getWeightKg() != null) record.setWeightKg(request.getWeightKg());
         if (request.getHeightCm() != null) record.setHeightCm(request.getHeightCm());
         if (request.getHeadCircumferenceCm() != null) record.setHeadCircumferenceCm(request.getHeadCircumferenceCm());
         if (request.getNotes() != null) record.setNotes(request.getNotes());
+
+        boolean measurementsChanged = !isNew && (
+                hasChanged(prevWeight, record.getWeightKg())
+                || hasChanged(prevHeight, record.getHeightCm())
+                || hasChanged(prevHeadCircumference, record.getHeadCircumferenceCm())
+        );
 
         if (record.getWeightKg() != null && record.getHeightCm() != null
                 && record.getHeightCm().compareTo(BigDecimal.ZERO) > 0) {
@@ -91,7 +104,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         GrowthRecordResponse response = enrichWithPercentilesAndAnomalies(savedRecord, profile);
 
-        if (Boolean.TRUE.equals(response.getIsAnomalous())) {
+        if ((isNew || measurementsChanged) && Boolean.TRUE.equals(response.getIsAnomalous())) {
             sendAnomalyNotification(profile, savedRecord.getId(), response);
         }
 
@@ -213,5 +226,11 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
         } else if (profile.getUser() != null) {
             notificationService.createNotificationForUser(profile.getUser(), title, message.toString(), NotificationType.GROWTH, "GROWTH_RECORD", recordId);
         }
+    }
+
+    private boolean hasChanged(BigDecimal prev, BigDecimal current) {
+        if (prev == null && current == null) return false;
+        if (prev == null || current == null) return true;
+        return prev.compareTo(current) != 0;
     }
 }

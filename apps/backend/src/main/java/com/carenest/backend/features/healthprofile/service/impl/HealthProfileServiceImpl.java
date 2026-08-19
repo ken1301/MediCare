@@ -12,28 +12,40 @@ import com.carenest.backend.features.family.enums.FamilyRole;
 import com.carenest.backend.features.family.repository.FamilyRepository;
 import com.carenest.backend.features.family.repository.FamilyMemberRepository;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
+import com.carenest.backend.features.appointment.entity.Appointment;
+import com.carenest.backend.features.appointment.enums.AppointmentStatus;
+import com.carenest.backend.features.appointment.repository.AppointmentRepository;
+import com.carenest.backend.features.booking.entity.BookingRequest;
+import com.carenest.backend.features.booking.enums.BookingStatus;
+import com.carenest.backend.features.booking.repository.BookingRequestRepository;
+import com.carenest.backend.features.growth.entity.GrowthRecord;
+import com.carenest.backend.features.growth.repository.GrowthRecordRepository;
 import com.carenest.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.carenest.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
 import com.carenest.backend.features.healthprofile.dto.request.MedicalInfoUpdateRequest;
 import com.carenest.backend.features.healthprofile.dto.response.HealthProfileResponse;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
+import com.carenest.backend.features.healthprofile.entity.ProfilePrivacyGrant;
+import com.carenest.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import com.carenest.backend.features.healthprofile.mapper.HealthProfileMapper;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
-import com.carenest.backend.features.healthprofile.entity.ProfilePrivacyGrant;
-import com.carenest.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import com.carenest.backend.features.healthprofile.service.HealthProfileService;
-import com.carenest.backend.features.growth.repository.GrowthRecordRepository;
-import com.carenest.backend.features.growth.entity.GrowthRecord;
+import com.carenest.backend.features.medication.entity.Medication;
+import com.carenest.backend.features.medication.enums.MedicationStatus;
+import com.carenest.backend.features.medication.repository.MedicationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -52,6 +64,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     private final FamilySecurityUtil familySecurityUtil;
     private final FamilyMemberRepository familyMemberRepository;
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final BookingRequestRepository bookingRequestRepository;
+    private final MedicationRepository medicationRepository;
+    private final CacheManager cacheManager;
 
     @Override
     @Transactional
@@ -191,9 +207,63 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
-        healthProfile.setDeletedAt(Instant.now());
-        profilePrivacyGrantRepository.revokeActiveGrantsForProfile(id, Instant.now());
+        Instant now = Instant.now();
+        List<Long> familyIds = familySecurityUtil.getFamilyIdsForProfile(healthProfile);
+
+        healthProfile.setDeletedAt(now);
+        profilePrivacyGrantRepository.revokeActiveGrantsForProfile(id, now);
         healthProfileRepository.save(healthProfile);
+
+        // Cancel only nonterminal operational dependencies
+        List<Appointment> appointments = appointmentRepository.findAllByHealthProfileId(id);
+        List<Appointment> changedAppointments = new ArrayList<>();
+        for (Appointment appointment : appointments) {
+            if (appointment.getStatus() == AppointmentStatus.SCHEDULED) {
+                appointment.setStatus(AppointmentStatus.CANCELLED);
+                changedAppointments.add(appointment);
+            }
+        }
+        if (!changedAppointments.isEmpty()) {
+            appointmentRepository.saveAll(changedAppointments);
+        }
+
+        List<BookingRequest> bookingRequests = bookingRequestRepository.findAllByHealthProfileId(id);
+        List<BookingRequest> changedBookings = new ArrayList<>();
+        for (BookingRequest booking : bookingRequests) {
+            BookingStatus status = booking.getStatus();
+            if (status == BookingStatus.PENDING || status == BookingStatus.APPROVED ||
+                status == BookingStatus.ACTIVE || status == BookingStatus.RESTRICTED) {
+                booking.setStatus(BookingStatus.CANCELLED);
+                booking.setCancellationReason("Hồ sơ sức khỏe đã bị xóa");
+                changedBookings.add(booking);
+            }
+        }
+        if (!changedBookings.isEmpty()) {
+            bookingRequestRepository.saveAll(changedBookings);
+        }
+
+        List<Medication> medications = medicationRepository.findAllByHealthProfileId(id);
+        List<Medication> changedMedications = new ArrayList<>();
+        for (Medication medication : medications) {
+            if (medication.getStatus() == MedicationStatus.ACTIVE) {
+                medication.setStatus(MedicationStatus.CANCELLED);
+                changedMedications.add(medication);
+            }
+        }
+        if (!changedMedications.isEmpty()) {
+            medicationRepository.saveAll(changedMedications);
+        }
+
+        if (cacheManager != null) {
+            Cache cache = cacheManager.getCache("dashboard");
+            if (cache != null && familyIds != null) {
+                for (Long familyId : familyIds) {
+                    if (familyId != null) {
+                        cache.evict(familyId);
+                    }
+                }
+            }
+        }
     }
 
     @Override
@@ -225,12 +295,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
     private HealthProfileResponse enrichWithHeightAndWeight(HealthProfileResponse response) {
         if (response == null) return null;
-        List<GrowthRecord> growthRecords = growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(response.getId());
-        if (!growthRecords.isEmpty()) {
-            GrowthRecord latest = growthRecords.get(0);
-            response.setHeight(latest.getHeightCm());
-            response.setWeight(latest.getWeightKg());
-        }
+        growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(response.getId())
+                .ifPresent(record -> response.setHeight(record.getHeightCm()));
+        growthRecordRepository.findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(response.getId())
+                .ifPresent(record -> response.setWeight(record.getWeightKg()));
         return response;
     }
 
@@ -255,39 +323,22 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (height == null && weight == null) return;
 
         java.time.LocalDate today = java.time.LocalDate.now(BUSINESS_ZONE);
-        List<GrowthRecord> records = growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profile.getId());
-
-        GrowthRecord record = null;
-        // Check if there is already a record for today
-        for (GrowthRecord r : records) {
-            if (r.getRecordDate().equals(today)) {
-                record = r;
-                break;
-            }
-        }
+        GrowthRecord record = growthRecordRepository
+                .findByHealthProfileIdAndRecordDate(profile.getId(), today)
+                .orElse(null);
 
         if (record == null) {
-            // Find latest values to fill missing fields if only one is updated
-            java.math.BigDecimal lastHeight = height;
-            java.math.BigDecimal lastWeight = weight;
-            if (!records.isEmpty()) {
-                GrowthRecord latest = records.get(0);
-                if (lastHeight == null) lastHeight = latest.getHeightCm();
-                if (lastWeight == null) lastWeight = latest.getWeightKg();
-            }
-
             java.math.BigDecimal bmi = null;
-            if (lastHeight != null && lastWeight != null
-                    && lastHeight.compareTo(java.math.BigDecimal.ZERO) > 0) {
-                java.math.BigDecimal heightM = lastHeight.divide(new java.math.BigDecimal("100"), 4, java.math.RoundingMode.HALF_UP);
-                bmi = lastWeight.divide(heightM.multiply(heightM), 1, java.math.RoundingMode.HALF_UP);
+            if (height != null && weight != null && height.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                java.math.BigDecimal heightM = height.divide(new java.math.BigDecimal("100"), 4, java.math.RoundingMode.HALF_UP);
+                bmi = weight.divide(heightM.multiply(heightM), 1, java.math.RoundingMode.HALF_UP);
             }
 
             record = GrowthRecord.builder()
                     .healthProfile(profile)
                     .recordDate(today)
-                    .heightCm(lastHeight)
-                    .weightKg(lastWeight)
+                    .heightCm(height)
+                    .weightKg(weight)
                     .bmi(bmi)
                     .notes("Cập nhật từ hồ sơ")
                     .build();
@@ -300,6 +351,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
             if (currentHeight != null && currentWeight != null && currentHeight.compareTo(java.math.BigDecimal.ZERO) > 0) {
                 java.math.BigDecimal heightM = currentHeight.divide(new java.math.BigDecimal("100"), 4, java.math.RoundingMode.HALF_UP);
                 record.setBmi(currentWeight.divide(heightM.multiply(heightM), 1, java.math.RoundingMode.HALF_UP));
+            } else {
+                record.setBmi(null);
             }
         }
 

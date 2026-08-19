@@ -21,13 +21,27 @@ import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.mapper.HealthProfileMapper;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import com.carenest.backend.features.appointment.entity.Appointment;
+import com.carenest.backend.features.appointment.enums.AppointmentStatus;
+import com.carenest.backend.features.appointment.repository.AppointmentRepository;
+import com.carenest.backend.features.booking.entity.BookingRequest;
+import com.carenest.backend.features.booking.enums.BookingRequestType;
+import com.carenest.backend.features.booking.enums.BookingStatus;
+import com.carenest.backend.features.booking.repository.BookingRequestRepository;
+import com.carenest.backend.features.medication.entity.Medication;
+import com.carenest.backend.features.medication.enums.MedicationFrequency;
+import com.carenest.backend.features.medication.enums.MedicationStatus;
+import com.carenest.backend.features.medication.repository.MedicationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 
 import java.time.LocalDate;
 import java.time.Instant;
@@ -37,10 +51,13 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -60,6 +77,11 @@ class HealthProfileServiceImplTest {
     @Mock private GrowthRecordRepository growthRecordRepository;
     @Mock private FamilySecurityUtil familySecurityUtil;
     @Mock private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    @Mock private AppointmentRepository appointmentRepository;
+    @Mock private BookingRequestRepository bookingRequestRepository;
+    @Mock private MedicationRepository medicationRepository;
+    @Mock private CacheManager cacheManager;
+    @Mock private Cache dashboardCache;
 
     @InjectMocks
     private HealthProfileServiceImpl healthProfileService;
@@ -267,7 +289,6 @@ class HealthProfileServiceImplTest {
 
         when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(100L)).thenReturn(List.of());
 
         HealthProfileResponse response = healthProfileService.getMyHealthProfile(1L);
 
@@ -297,7 +318,6 @@ class HealthProfileServiceImplTest {
         when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(100L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(100L)).thenReturn(List.of());
 
         TimeZone originalTimeZone = TimeZone.getDefault();
         try {
@@ -334,7 +354,6 @@ class HealthProfileServiceImplTest {
         when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(101L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(101L)).thenReturn(List.of());
 
         healthProfileService.updateHealthProfile(101L, request);
 
@@ -362,7 +381,6 @@ class HealthProfileServiceImplTest {
         when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(102L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(102L)).thenReturn(List.of());
 
         healthProfileService.updateHealthProfile(102L, request);
 
@@ -375,7 +393,132 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
-    void deleteHealthProfile_softDeletesAndRevokesActivePrivacyGrants() {
+    void updateHealthProfile_partialUpdateOnNewDay_noHistoricalImputationOrCrossDateBmi() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Adult")
+                .dateOfBirth(LocalDate.of(1990, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(201L);
+
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(201L);
+
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Adult")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .height(new java.math.BigDecimal("175.0"))
+                .weight(null)
+                .build();
+
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(201L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(201L, today)).thenReturn(Optional.empty());
+
+        healthProfileService.updateHealthProfile(201L, request);
+
+        org.mockito.ArgumentCaptor<com.carenest.backend.features.growth.entity.GrowthRecord> captor =
+                forClass(com.carenest.backend.features.growth.entity.GrowthRecord.class);
+        verify(growthRecordRepository).save(captor.capture());
+        com.carenest.backend.features.growth.entity.GrowthRecord saved = captor.getValue();
+        assertEquals(new java.math.BigDecimal("175.0"), saved.getHeightCm());
+        assertNull(saved.getWeightKg());
+        assertNull(saved.getBmi());
+        assertEquals(today, saved.getRecordDate());
+        verify(growthRecordRepository, never()).findByHealthProfileIdOrderByRecordDateDesc(org.mockito.ArgumentMatchers.anyLong());
+    }
+
+    @Test
+    void updateHealthProfile_sameDayPatch_computesBmiWhenBothFieldsOnSameRecord() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Adult")
+                .dateOfBirth(LocalDate.of(1990, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(202L);
+
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        com.carenest.backend.features.growth.entity.GrowthRecord existingTodayRecord =
+                com.carenest.backend.features.growth.entity.GrowthRecord.builder()
+                        .healthProfile(profile)
+                        .recordDate(today)
+                        .heightCm(new java.math.BigDecimal("160.0"))
+                        .weightKg(null)
+                        .bmi(null)
+                        .build();
+
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(202L);
+
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Adult")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .height(null)
+                .weight(new java.math.BigDecimal("64.0"))
+                .build();
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(202L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(202L, today)).thenReturn(Optional.of(existingTodayRecord));
+        when(growthRecordRepository.save(existingTodayRecord)).thenReturn(existingTodayRecord);
+
+        healthProfileService.updateHealthProfile(202L, request);
+
+        verify(growthRecordRepository).save(existingTodayRecord);
+        assertEquals(new java.math.BigDecimal("160.0"), existingTodayRecord.getHeightCm());
+        assertEquals(new java.math.BigDecimal("64.0"), existingTodayRecord.getWeightKg());
+        assertEquals(new java.math.BigDecimal("25.0"), existingTodayRecord.getBmi());
+    }
+
+    @Test
+    void enrichWithHeightAndWeight_independentLatestMetricEnrichment() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Child")
+                .dateOfBirth(LocalDate.of(2020, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(203L);
+
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(203L);
+
+        com.carenest.backend.features.growth.entity.GrowthRecord latestHeightRecord =
+                com.carenest.backend.features.growth.entity.GrowthRecord.builder()
+                        .healthProfile(profile)
+                        .recordDate(LocalDate.of(2024, 1, 10))
+                        .heightCm(new java.math.BigDecimal("115.0"))
+                        .weightKg(null)
+                        .build();
+
+        com.carenest.backend.features.growth.entity.GrowthRecord latestWeightRecord =
+                com.carenest.backend.features.growth.entity.GrowthRecord.builder()
+                        .healthProfile(profile)
+                        .recordDate(LocalDate.of(2024, 2, 1))
+                        .heightCm(null)
+                        .weightKg(new java.math.BigDecimal("22.5"))
+                        .build();
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(203L)).thenReturn(Optional.of(profile));
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(203L))
+                .thenReturn(Optional.of(latestHeightRecord));
+        when(growthRecordRepository.findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(203L))
+                .thenReturn(Optional.of(latestWeightRecord));
+
+        HealthProfileResponse response = healthProfileService.getHealthProfileById(203L);
+
+        assertEquals(new java.math.BigDecimal("115.0"), response.getHeight());
+        assertEquals(new java.math.BigDecimal("22.5"), response.getWeight());
+    }
+
+    @Test
+    void deleteHealthProfile_cancelsNonterminalDependencies_andPreservesTerminalAndHistoricalData() {
         HealthProfile profile = HealthProfile.builder()
                 .user(user)
                 .fullName("Parent")
@@ -384,13 +527,146 @@ class HealthProfileServiceImplTest {
                 .build();
         profile.setId(103L);
 
+        // Appointments: 1 nonterminal (SCHEDULED), 2 terminal (COMPLETED, CANCELLED)
+        Appointment scheduledApp = Appointment.builder().healthProfile(profile).status(AppointmentStatus.SCHEDULED).build();
+        Appointment completedApp = Appointment.builder().healthProfile(profile).status(AppointmentStatus.COMPLETED).build();
+        Appointment cancelledApp = Appointment.builder().healthProfile(profile).status(AppointmentStatus.CANCELLED).build();
+
+        // BookingRequests: 4 nonterminal (PENDING, APPROVED, ACTIVE, RESTRICTED), 3 terminal (COMPLETED, REJECTED, CANCELLED)
+        BookingRequest pendingBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.PENDING).build();
+        BookingRequest approvedBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.APPROVED).build();
+        BookingRequest activeBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.ACTIVE).build();
+        BookingRequest restrictedBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.RESTRICTED).build();
+        BookingRequest completedBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.COMPLETED).build();
+        BookingRequest rejectedBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.REJECTED).build();
+        BookingRequest cancelledBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.CANCELLED).build();
+
+        // Medications: 1 nonterminal (ACTIVE), 2 terminal (COMPLETED, CANCELLED)
+        Medication activeMed = Medication.builder().healthProfile(profile).status(MedicationStatus.ACTIVE).frequency(MedicationFrequency.DAILY).startDate(LocalDate.of(2024, 1, 1)).medicineName("Med A").build();
+        Medication completedMed = Medication.builder().healthProfile(profile).status(MedicationStatus.COMPLETED).frequency(MedicationFrequency.DAILY).startDate(LocalDate.of(2024, 1, 1)).medicineName("Med B").build();
+        Medication cancelledMed = Medication.builder().healthProfile(profile).status(MedicationStatus.CANCELLED).frequency(MedicationFrequency.DAILY).startDate(LocalDate.of(2024, 1, 1)).medicineName("Med C").build();
+
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(103L);
         when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(103L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.getFamilyIdsForProfile(profile)).thenReturn(List.of(10L, 20L));
+        when(appointmentRepository.findAllByHealthProfileId(103L)).thenReturn(List.of(scheduledApp, completedApp, cancelledApp));
+        when(bookingRequestRepository.findAllByHealthProfileId(103L)).thenReturn(
+                List.of(pendingBooking, approvedBooking, activeBooking, restrictedBooking, completedBooking, rejectedBooking, cancelledBooking));
+        when(medicationRepository.findAllByHealthProfileId(103L)).thenReturn(List.of(activeMed, completedMed, cancelledMed));
+        when(cacheManager.getCache("dashboard")).thenReturn(dashboardCache);
 
         healthProfileService.deleteHealthProfile(103L);
 
-        verify(profilePrivacyGrantRepository).revokeActiveGrantsForProfile(org.mockito.ArgumentMatchers.eq(103L), org.mockito.ArgumentMatchers.any());
+        // 1. Same timestamp for profile deletedAt and grant revocation
+        ArgumentCaptor<Instant> grantTimestampCaptor = ArgumentCaptor.forClass(Instant.class);
+        verify(profilePrivacyGrantRepository).revokeActiveGrantsForProfile(eq(103L), grantTimestampCaptor.capture());
+        assertNotNull(profile.getDeletedAt());
+        assertEquals(profile.getDeletedAt(), grantTimestampCaptor.getValue());
         verify(healthProfileRepository).save(profile);
-        assertTrue(profile.getDeletedAt() != null);
+
+        // 2. Appointment transitions: only SCHEDULED -> CANCELLED
+        assertEquals(AppointmentStatus.CANCELLED, scheduledApp.getStatus());
+        assertEquals(AppointmentStatus.COMPLETED, completedApp.getStatus());
+        assertEquals(AppointmentStatus.CANCELLED, cancelledApp.getStatus());
+        ArgumentCaptor<List<Appointment>> appCaptor = ArgumentCaptor.forClass(List.class);
+        verify(appointmentRepository).saveAll(appCaptor.capture());
+        assertEquals(1, appCaptor.getValue().size());
+        assertTrue(appCaptor.getValue().contains(scheduledApp));
+
+        // 3. Booking transitions: PENDING/APPROVED/ACTIVE/RESTRICTED -> CANCELLED + reason
+        String expectedReason = "Hồ sơ sức khỏe đã bị xóa";
+        assertEquals(BookingStatus.CANCELLED, pendingBooking.getStatus());
+        assertEquals(expectedReason, pendingBooking.getCancellationReason());
+        assertEquals(BookingStatus.CANCELLED, approvedBooking.getStatus());
+        assertEquals(expectedReason, approvedBooking.getCancellationReason());
+        assertEquals(BookingStatus.CANCELLED, activeBooking.getStatus());
+        assertEquals(expectedReason, activeBooking.getCancellationReason());
+        assertEquals(BookingStatus.CANCELLED, restrictedBooking.getStatus());
+        assertEquals(expectedReason, restrictedBooking.getCancellationReason());
+        assertEquals(BookingStatus.COMPLETED, completedBooking.getStatus());
+        assertNull(completedBooking.getCancellationReason());
+        assertEquals(BookingStatus.REJECTED, rejectedBooking.getStatus());
+        assertNull(rejectedBooking.getCancellationReason());
+        assertEquals(BookingStatus.CANCELLED, cancelledBooking.getStatus());
+        assertNull(cancelledBooking.getCancellationReason());
+
+        ArgumentCaptor<List<BookingRequest>> bookingCaptor = ArgumentCaptor.forClass(List.class);
+        verify(bookingRequestRepository).saveAll(bookingCaptor.capture());
+        assertEquals(4, bookingCaptor.getValue().size());
+        assertTrue(bookingCaptor.getValue().contains(pendingBooking));
+        assertTrue(bookingCaptor.getValue().contains(approvedBooking));
+        assertTrue(bookingCaptor.getValue().contains(activeBooking));
+        assertTrue(bookingCaptor.getValue().contains(restrictedBooking));
+
+        // 4. Medication transitions: only ACTIVE -> CANCELLED
+        assertEquals(MedicationStatus.CANCELLED, activeMed.getStatus());
+        assertEquals(MedicationStatus.COMPLETED, completedMed.getStatus());
+        assertEquals(MedicationStatus.CANCELLED, cancelledMed.getStatus());
+        ArgumentCaptor<List<Medication>> medCaptor = ArgumentCaptor.forClass(List.class);
+        verify(medicationRepository).saveAll(medCaptor.capture());
+        assertEquals(1, medCaptor.getValue().size());
+        assertTrue(medCaptor.getValue().contains(activeMed));
+
+        // 5. Preserves growth historical records (never deleted)
+        verify(growthRecordRepository, never()).delete(any());
+        verify(growthRecordRepository, never()).deleteAll(any());
+
+        // 6. Cache eviction for all family IDs
+        verify(dashboardCache).evict(10L);
+        verify(dashboardCache).evict(20L);
+    }
+
+    @Test
+    void deleteHealthProfile_whenNoDependenciesToCancel_doesNotCallSaveAll() {
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(104L);
+
+        Appointment completedApp = Appointment.builder().healthProfile(profile).status(AppointmentStatus.COMPLETED).build();
+        BookingRequest completedBooking = BookingRequest.builder().healthProfile(profile).status(BookingStatus.COMPLETED).build();
+        Medication completedMed = Medication.builder().healthProfile(profile).status(MedicationStatus.COMPLETED).frequency(MedicationFrequency.DAILY).startDate(LocalDate.of(2024, 1, 1)).medicineName("Med").build();
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(104L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(104L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.getFamilyIdsForProfile(profile)).thenReturn(List.of(10L));
+        when(appointmentRepository.findAllByHealthProfileId(104L)).thenReturn(List.of(completedApp));
+        when(bookingRequestRepository.findAllByHealthProfileId(104L)).thenReturn(List.of(completedBooking));
+        when(medicationRepository.findAllByHealthProfileId(104L)).thenReturn(List.of(completedMed));
+        when(cacheManager.getCache("dashboard")).thenReturn(dashboardCache);
+
+        healthProfileService.deleteHealthProfile(104L);
+
+        verify(appointmentRepository, never()).saveAll(any());
+        verify(bookingRequestRepository, never()).saveAll(any());
+        verify(medicationRepository, never()).saveAll(any());
+        verify(dashboardCache).evict(10L);
+    }
+
+    @Test
+    void deleteHealthProfile_handlesNullCacheGracefully() {
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(105L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(105L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(105L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.getFamilyIdsForProfile(profile)).thenReturn(List.of(10L));
+        when(appointmentRepository.findAllByHealthProfileId(105L)).thenReturn(List.of());
+        when(bookingRequestRepository.findAllByHealthProfileId(105L)).thenReturn(List.of());
+        when(medicationRepository.findAllByHealthProfileId(105L)).thenReturn(List.of());
+        when(cacheManager.getCache("dashboard")).thenReturn(null);
+
+        healthProfileService.deleteHealthProfile(105L);
+
+        assertNotNull(profile.getDeletedAt());
+        verify(healthProfileRepository).save(profile);
     }
 }

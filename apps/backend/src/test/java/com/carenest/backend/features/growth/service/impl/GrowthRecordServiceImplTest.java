@@ -1,6 +1,7 @@
 package com.carenest.backend.features.growth.service.impl;
 
 import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.family.repository.FamilyMemberRepository;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
 import com.carenest.backend.features.growth.dto.request.GrowthRecordCreateRequest;
@@ -11,6 +12,7 @@ import com.carenest.backend.features.growth.repository.GrowthRecordRepository;
 import com.carenest.backend.features.growth.service.WhoGrowthCalculatorService;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.carenest.backend.features.notification.enums.NotificationType;
 import com.carenest.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -181,5 +183,203 @@ class GrowthRecordServiceImplTest {
 
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(
                 () -> growthRecordService.getGrowthChartData(1L));
+    }
+
+    @Test
+    void addRecord_exactReplayOfAnomalousRecord_doesNotEmitDuplicateNotification() {
+        LocalDate businessToday = LocalDate.now(BUSINESS_ZONE);
+        User user = User.builder().fullName("Parent").build();
+        user.setId(10L);
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Baby")
+                .dateOfBirth(LocalDate.of(2023, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord existing = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .headCircumferenceCm(new java.math.BigDecimal("40.0"))
+                .build();
+        existing.setId(44L);
+
+        GrowthRecordCreateRequest request = GrowthRecordCreateRequest.builder()
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .headCircumferenceCm(new java.math.BigDecimal("40.0"))
+                .build();
+
+        GrowthRecordResponse mapped = GrowthRecordResponse.builder()
+                .id(44L)
+                .build();
+
+        WhoGrowthCalculatorService.LmsParameter param = new WhoGrowthCalculatorService.LmsParameter(0, 1.0, 10.0, 0.1);
+        when(whoGrowthCalculatorService.getWfaParameter(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any())).thenReturn(param);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.eq(param))).thenReturn(-3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(-3.0)).thenReturn(1.0);
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(1L, businessToday)).thenReturn(Optional.of(existing));
+        when(growthRecordRepository.save(existing)).thenReturn(existing);
+        when(growthMapper.toResponse(existing)).thenReturn(mapped);
+
+        growthRecordService.addRecord(1L, request);
+
+        verify(growthRecordRepository).save(existing);
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void addRecord_changedAnomalousMeasurement_emitsNotification() {
+        LocalDate businessToday = LocalDate.now(BUSINESS_ZONE);
+        User user = User.builder().fullName("Parent").build();
+        user.setId(10L);
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Baby")
+                .dateOfBirth(LocalDate.of(2023, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord existing = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("6.0"))
+                .build();
+        existing.setId(44L);
+
+        GrowthRecordCreateRequest request = GrowthRecordCreateRequest.builder()
+                .recordDate(businessToday)
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .build();
+
+        GrowthRecordResponse mapped = GrowthRecordResponse.builder()
+                .id(44L)
+                .build();
+
+        WhoGrowthCalculatorService.LmsParameter param = new WhoGrowthCalculatorService.LmsParameter(0, 1.0, 10.0, 0.1);
+        when(whoGrowthCalculatorService.getWfaParameter(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any())).thenReturn(param);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.eq(param))).thenReturn(-3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(-3.0)).thenReturn(1.0);
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(1L, businessToday)).thenReturn(Optional.of(existing));
+        when(growthRecordRepository.save(existing)).thenReturn(existing);
+        when(growthMapper.toResponse(existing)).thenReturn(mapped);
+
+        growthRecordService.addRecord(1L, request);
+
+        verify(growthRecordRepository).save(existing);
+        verify(notificationService).createNotificationForUser(
+                org.mockito.ArgumentMatchers.eq(user),
+                org.mockito.ArgumentMatchers.eq("Cảnh báo chỉ số tăng trưởng"),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(NotificationType.GROWTH),
+                org.mockito.ArgumentMatchers.eq("GROWTH_RECORD"),
+                org.mockito.ArgumentMatchers.eq(44L));
+    }
+
+    @Test
+    void addRecord_notesOnlyUpdateOnAnomalousRecord_doesNotEmitNotification() {
+        LocalDate businessToday = LocalDate.now(BUSINESS_ZONE);
+        User user = User.builder().fullName("Parent").build();
+        user.setId(10L);
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Baby")
+                .dateOfBirth(LocalDate.of(2023, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord existing = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .notes("Old notes")
+                .build();
+        existing.setId(44L);
+
+        GrowthRecordCreateRequest request = GrowthRecordCreateRequest.builder()
+                .recordDate(businessToday)
+                .notes("Updated notes only")
+                .build();
+
+        GrowthRecordResponse mapped = GrowthRecordResponse.builder()
+                .id(44L)
+                .build();
+
+        WhoGrowthCalculatorService.LmsParameter param = new WhoGrowthCalculatorService.LmsParameter(0, 1.0, 10.0, 0.1);
+        when(whoGrowthCalculatorService.getWfaParameter(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any())).thenReturn(param);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.eq(param))).thenReturn(-3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(-3.0)).thenReturn(1.0);
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(1L, businessToday)).thenReturn(Optional.of(existing));
+        when(growthRecordRepository.save(existing)).thenReturn(existing);
+        when(growthMapper.toResponse(existing)).thenReturn(mapped);
+
+        growthRecordService.addRecord(1L, request);
+
+        verify(growthRecordRepository).save(existing);
+        org.junit.jupiter.api.Assertions.assertEquals("Updated notes only", existing.getNotes());
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void addRecord_newAnomalousRecord_emitsNotification() {
+        LocalDate businessToday = LocalDate.now(BUSINESS_ZONE);
+        User user = User.builder().fullName("Parent").build();
+        user.setId(10L);
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Baby")
+                .dateOfBirth(LocalDate.of(2023, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord savedRecord = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .build();
+        savedRecord.setId(55L);
+
+        GrowthRecordCreateRequest request = GrowthRecordCreateRequest.builder()
+                .recordDate(businessToday)
+                .heightCm(new java.math.BigDecimal("70.0"))
+                .weightKg(new java.math.BigDecimal("5.0"))
+                .build();
+
+        GrowthRecordResponse mapped = GrowthRecordResponse.builder()
+                .id(55L)
+                .build();
+
+        WhoGrowthCalculatorService.LmsParameter param = new WhoGrowthCalculatorService.LmsParameter(0, 1.0, 10.0, 0.1);
+        when(whoGrowthCalculatorService.getWfaParameter(org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any())).thenReturn(param);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.eq(param))).thenReturn(-3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(-3.0)).thenReturn(1.0);
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(1L, businessToday)).thenReturn(Optional.empty());
+        when(growthRecordRepository.save(any(GrowthRecord.class))).thenReturn(savedRecord);
+        when(growthMapper.toResponse(savedRecord)).thenReturn(mapped);
+
+        growthRecordService.addRecord(1L, request);
+
+        verify(growthRecordRepository).save(any(GrowthRecord.class));
+        verify(notificationService).createNotificationForUser(
+                org.mockito.ArgumentMatchers.eq(user),
+                org.mockito.ArgumentMatchers.eq("Cảnh báo chỉ số tăng trưởng"),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(NotificationType.GROWTH),
+                org.mockito.ArgumentMatchers.eq("GROWTH_RECORD"),
+                org.mockito.ArgumentMatchers.eq(55L));
     }
 }

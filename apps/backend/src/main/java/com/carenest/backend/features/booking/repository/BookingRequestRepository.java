@@ -22,6 +22,8 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByPatientIdOrderByCreatedAtDesc(Long patientId);
 
+    List<BookingRequest> findAllByHealthProfileId(Long healthProfileId);
+
     java.util.Optional<BookingRequest> findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
         Long patientId, Long doctorId, BookingRequestType requestType, List<BookingStatus> statuses
     );

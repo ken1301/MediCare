@@ -14,6 +14,8 @@ import java.util.List;
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
     List<Appointment> findByHealthProfileIdOrderByAppointmentDateDesc(Long healthProfileId);
 
+    List<Appointment> findAllByHealthProfileId(Long healthProfileId);
+
     List<Appointment> findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(Long healthProfileId, Instant date);
 
     @Query("""
@@ -33,6 +35,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("SELECT a FROM Appointment a " +
            "JOIN FETCH a.healthProfile hp " +
            "WHERE hp.family.id = :familyId " +
+           "AND hp.deletedAt IS NULL " +
            "AND a.status = :status " +
            "AND a.appointmentDate BETWEEN :startOfDay AND :endOfDay " +
            "ORDER BY a.appointmentDate ASC")
@@ -45,6 +48,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("SELECT a FROM Appointment a " +
            "JOIN FETCH a.healthProfile hp " +
            "WHERE hp.id = :profileId " +
+           "AND hp.deletedAt IS NULL " +
            "AND a.status = :status " +
            "AND a.appointmentDate BETWEEN :startOfDay AND :endOfDay " +
            "ORDER BY a.appointmentDate ASC")

@@ -15,4 +15,8 @@ public interface GrowthRecordRepository extends JpaRepository<GrowthRecord, Long
     List<GrowthRecord> findByHealthProfileIdOrderByRecordDateAsc(Long healthProfileId);
 
     Optional<GrowthRecord> findByHealthProfileIdAndRecordDate(Long healthProfileId, java.time.LocalDate recordDate);
+
+    Optional<GrowthRecord> findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(Long healthProfileId);
+
+    Optional<GrowthRecord> findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(Long healthProfileId);
 }

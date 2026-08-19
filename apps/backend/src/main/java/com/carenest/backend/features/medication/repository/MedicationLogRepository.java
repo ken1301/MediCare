@@ -40,6 +40,7 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
            "JOIN FETCH m.medication med " +
            "JOIN FETCH med.healthProfile hp " +
            "WHERE hp.family.id = :familyId " +
+           "AND hp.deletedAt IS NULL " +
            "AND m.status = :status " +
            "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
            "ORDER BY m.scheduledTime ASC")
@@ -53,6 +54,7 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
            "JOIN FETCH m.medication med " +
            "JOIN FETCH med.healthProfile hp " +
            "WHERE hp.id = :profileId " +
+           "AND hp.deletedAt IS NULL " +
            "AND m.status = :status " +
            "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
            "ORDER BY m.scheduledTime ASC")
