@@ -74,6 +74,7 @@ fun FamilyPickerScreen(
     val scope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val loadError = uiState.error ?: uiState.invitationError
 
     LaunchedEffect(Unit) {
         viewModel.loadFamilies()
@@ -123,16 +124,20 @@ fun FamilyPickerScreen(
                 .padding(padding),
         ) {
             when {
-                uiState.isLoading -> {
+                uiState.isLoading || (
+                    uiState.isInvitationsLoading &&
+                        uiState.myFamilies.isEmpty() &&
+                        uiState.receivedInvitations.isEmpty()
+                    ) -> {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
                         color = PrimaryBlue,
                     )
                 }
 
-                !uiState.error.isNullOrBlank() && uiState.myFamilies.isEmpty() && uiState.receivedInvitations.isEmpty() -> {
+                !loadError.isNullOrBlank() && uiState.myFamilies.isEmpty() && uiState.receivedInvitations.isEmpty() -> {
                     FamilyPickerErrorState(
-                        message = uiState.error.orEmpty(),
+                        message = loadError.orEmpty(),
                         onRetry = {
                             viewModel.loadFamilies()
                             viewModel.loadInvitations()
@@ -150,10 +155,10 @@ fun FamilyPickerScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = AppSpacing.lg, vertical = AppSpacing.xl),
                     ) {
-                        if (!uiState.error.isNullOrBlank()) {
+                        if (!loadError.isNullOrBlank()) {
                             item {
                                 InlineFamilyErrorCard(
-                                    message = uiState.error.orEmpty(),
+                                    message = loadError.orEmpty(),
                                     onRetry = {
                                         viewModel.loadFamilies()
                                         viewModel.loadInvitations()

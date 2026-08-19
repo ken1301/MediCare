@@ -95,6 +95,30 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun loadInvitations_exposesFailureInsteadOfShowingFalseEmptyState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(
+                receivedInvitationsResult = Result.failure(IllegalStateException("invitations unavailable")),
+                sentInvitationsResult = Result.success(emptyList())
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.loadInvitations()
+            advanceUntilIdle()
+
+            assertEquals("invitations unavailable", viewModel.uiState.value.invitationError)
+            assertEquals(false, viewModel.uiState.value.isInvitationsLoading)
+            assertTrue(viewModel.uiState.value.myFamilies.isEmpty())
+            assertTrue(viewModel.uiState.value.receivedInvitations.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -124,6 +148,8 @@ private class FakeFamilyDataSource(
     private val activeFamilyId: String? = null,
     private val activeFamilyDetail: FamilyDetailResponse? = null,
     private val joinFamilyResult: Result<FamilyDetailResponse> = Result.failure(IllegalStateException("join not configured")),
+    private val receivedInvitationsResult: Result<List<FamilyInvitationItem>> = Result.success(emptyList()),
+    private val sentInvitationsResult: Result<List<FamilyInvitationItem>> = Result.success(emptyList()),
 ) : FamilyDataSource {
     val createFamilyCalls = mutableListOf<String>()
     val inviteCalls = mutableListOf<Triple<Long, String, String>>()
@@ -147,8 +173,8 @@ private class FakeFamilyDataSource(
         inviteCalls += Triple(familyId, email, role)
         return Result.success(Unit)
     }
-    override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> = Result.success(emptyList())
-    override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> = Result.success(emptyList())
+    override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> = receivedInvitationsResult
+    override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> = sentInvitationsResult
     override suspend fun acceptInvitation(inviteId: Long): Result<Unit> = Result.success(Unit)
     override suspend fun rejectInvitation(inviteId: Long): Result<Unit> = Result.success(Unit)
     override suspend fun getFamilyJoinCode(): Result<FamilyJoinCodeResponse> =

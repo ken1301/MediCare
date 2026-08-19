@@ -21,12 +21,14 @@ import kotlinx.coroutines.withContext
 
 data class FamilyUiState(
     val isLoading: Boolean = false,
+    val isInvitationsLoading: Boolean = false,
     val isBusy: Boolean = false,
     val myFamilies: List<FamilySummary> = emptyList(),
     val activeFamilyId: Long? = null,
     val activeFamily: FamilyDetailResponse? = null,
     val receivedInvitations: List<FamilyInvitationItem> = emptyList(),
     val sentInvitations: List<FamilyInvitationItem> = emptyList(),
+    val invitationError: String? = null,
     val joinCodeInfo: FamilyJoinCodeResponse? = null,
     val error: String? = null,
     val message: String? = null
@@ -116,15 +118,25 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
 
     fun loadInvitations() {
         viewModelScope.launch {
+            _uiState.update { it.copy(isInvitationsLoading = true, invitationError = null) }
             val receivedRes = repository.getReceivedInvitations()
-            receivedRes.onSuccess { list ->
-                val pending = list.filter { it.status == "PENDING" }
-                _uiState.update { it.copy(receivedInvitations = pending) }
-            }
-
             val sentRes = repository.getSentInvitations()
-            sentRes.onSuccess { list ->
-                _uiState.update { it.copy(sentInvitations = list) }
+
+            val received = receivedRes.getOrNull()?.filter { it.status == "PENDING" }
+            val sent = sentRes.getOrNull()
+            val errors = listOfNotNull(
+                receivedRes.exceptionOrNull()?.localizedMessage
+                    ?: receivedRes.exceptionOrNull()?.let { "Không thể tải lời mời gia đình" },
+                sentRes.exceptionOrNull()?.localizedMessage
+                    ?: sentRes.exceptionOrNull()?.let { "Không thể tải lời mời gia đình" },
+            )
+            _uiState.update {
+                it.copy(
+                    isInvitationsLoading = false,
+                    receivedInvitations = received ?: it.receivedInvitations,
+                    sentInvitations = sent ?: it.sentInvitations,
+                    invitationError = errors.firstOrNull(),
+                )
             }
         }
     }
