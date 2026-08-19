@@ -1,26 +1,15 @@
-from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI
 import uvicorn
 
 from auth import require_service_token
 from config import settings
+from request_limits import RequestLimitMiddleware
 from routers import chat, ocr, voice
 
 app = FastAPI(title="MediCare AI Service")
+app.add_middleware(RequestLimitMiddleware, max_request_bytes=settings.ai_max_request_bytes)
 
-MAX_REQUEST_BYTES = 256 * 1024
-
-
-@app.middleware("http")
-async def reject_oversized_requests(request: Request, call_next):
-    content_length = request.headers.get("content-length")
-    if content_length is not None:
-        try:
-            if int(content_length) > MAX_REQUEST_BYTES:
-                return JSONResponse(status_code=413, content={"detail": "Request body is too large."})
-        except ValueError:
-            return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
-    return await call_next(request)
+MAX_REQUEST_BYTES = settings.ai_max_request_bytes
 
 app.include_router(chat.router, prefix="/ai", tags=["Chat"], dependencies=[Depends(require_service_token)])
 app.include_router(ocr.router, prefix="/ai/ocr", tags=["OCR"], dependencies=[Depends(require_service_token)])

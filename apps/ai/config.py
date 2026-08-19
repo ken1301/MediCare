@@ -2,6 +2,10 @@ import os
 from dataclasses import dataclass
 
 
+DEFAULT_MAX_REQUEST_BYTES = 262144
+MAX_CONFIG_REQUEST_BYTES = 2 * 1024 * 1024
+
+
 def _as_bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
@@ -11,6 +15,22 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
 def _as_int(value: str | None, default: int) -> int:
     try:
         return int(value) if value is not None and value.strip() else default
+    except ValueError:
+        return default
+
+
+def _as_request_limit(
+    value: str | None,
+    default: int = DEFAULT_MAX_REQUEST_BYTES,
+    max_bound: int = MAX_CONFIG_REQUEST_BYTES,
+) -> int:
+    try:
+        if value is None or not value.strip():
+            return default
+        val = int(value)
+        if val <= 0 or val > max_bound:
+            return default
+        return val
     except ValueError:
         return default
 
@@ -30,6 +50,7 @@ class Settings:
     ai_provider_attempt_timeout_ms: int
     ai_provider_total_timeout_ms: int
     ai_provider_max_retries: int
+    ai_max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES
 
     @property
     def has_api_key(self) -> bool:
@@ -46,6 +67,7 @@ def load_settings() -> Settings:
         os.getenv("AI_PROVIDER_MAX_RETRIES"),
         _as_int(os.getenv("AI_MAX_RETRIES"), 2),
     )
+    max_request_bytes = _as_request_limit(os.getenv("AI_MAX_REQUEST_BYTES"), DEFAULT_MAX_REQUEST_BYTES)
 
     return Settings(
         ai_enabled=_as_bool(os.getenv("AI_ENABLED"), True),
@@ -62,6 +84,7 @@ def load_settings() -> Settings:
         ai_provider_attempt_timeout_ms=attempt_timeout,
         ai_provider_total_timeout_ms=total_timeout,
         ai_provider_max_retries=max_retries,
+        ai_max_request_bytes=max_request_bytes,
     )
 
 
