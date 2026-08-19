@@ -2,7 +2,6 @@ package com.carenest.backend.features.medication.service;
 
 import com.carenest.backend.core.api.PageResponse;
 import com.carenest.backend.features.medication.dto.request.CheckInMedicationRequest;
-import com.carenest.backend.features.medication.dto.request.BatchCreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.UpdateMedicationRequest;
 import com.carenest.backend.features.medication.dto.response.MedicationLogResponse;
@@ -23,8 +22,6 @@ public interface MedicationService {
     List<MedicationLogResponse> getMedicationsForToday(Long profileId);
 
     void checkInMedicationLog(Long logId, CheckInMedicationRequest request);
-
-    void createBatchFromOcr(BatchCreateMedicationRequest request);
 
     void deleteMedication(Long id);
 }

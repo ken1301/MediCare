@@ -349,9 +349,9 @@ fun OcrScannerScreen(
                                 Button(
                                     onClick = {
                                         parsedMedications = listOf(
-                                            ParsedMedicationDto(medicineName = "Paracetamol 500mg", totalQuantity = 10, unit = "viên", dosage = "Uống 1 viên mỗi lần", notes = "ngày 2 lần sau ăn"),
-                                            ParsedMedicationDto(medicineName = "Amoxicillin 500mg", totalQuantity = 21, unit = "viên", dosage = "Uống 1 viên mỗi lần", notes = "ngày 3 lần"),
-                                            ParsedMedicationDto(medicineName = "Decolgen", totalQuantity = 4, unit = "viên", dosage = "Uống khi nhức đầu", notes = "")
+                                            ParsedMedicationDto(medicineName = "Paracetamol 500mg", totalQuantity = 10, unit = "viên", dosage = "Uống 1 viên mỗi lần", frequency = "TWICE_DAILY", frequencySource = "ngày 2 lần", frequencyRequiresReview = false, timesPerDay = 2, notes = "ngày 2 lần sau ăn"),
+                                            ParsedMedicationDto(medicineName = "Amoxicillin 500mg", totalQuantity = 21, unit = "viên", dosage = "Uống 1 viên mỗi lần", frequency = "THREE_TIMES_DAILY", frequencySource = "ngày 3 lần", frequencyRequiresReview = false, timesPerDay = 3, notes = "ngày 3 lần"),
+                                            ParsedMedicationDto(medicineName = "Decolgen", totalQuantity = 4, unit = "viên", dosage = "Uống khi nhức đầu", frequency = "AS_NEEDED", frequencySource = "khi nhức đầu", frequencyRequiresReview = false, notes = "")
                                         )
                                         errorMessage = null
                                         step = 1
@@ -379,7 +379,7 @@ fun OcrScannerScreen(
                     ) {
                         item {
                             Text(
-                                "Vui lòng kiểm tra và sửa đổi thông tin chính xác trước khi lưu vào tủ thuốc của bạn.",
+                                "Kiểm tra lại kết quả OCR trước khi lưu. Thuốc chỉ được thêm vào tủ; ứng dụng không tự tạo lịch nhắc từ dữ liệu này.",
                                 fontSize = 13.sp,
                                 color = Color(0xFF475569),
                                 fontWeight = FontWeight.Medium
@@ -482,6 +482,47 @@ fun OcrScannerScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true
                                     )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    val frequencyText = med.frequencySource
+                                        ?: med.frequency
+                                        ?: "Không nhận diện được"
+                                    val frequencyDetail = med.timesPerDay?.let { " • $it lần/ngày" }.orEmpty()
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Icon(
+                                            imageVector = if (med.frequencyRequiresReview) {
+                                                Icons.Default.ReportProblem
+                                            } else {
+                                                Icons.Default.Schedule
+                                            },
+                                            contentDescription = null,
+                                            tint = if (med.frequencyRequiresReview) {
+                                                Color(0xFFB45309)
+                                            } else {
+                                                Color(0xFF047857)
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (med.frequencyRequiresReview) {
+                                                "Tần suất cần xác nhận: $frequencyText"
+                                            } else {
+                                                "Tần suất OCR: $frequencyText$frequencyDetail"
+                                            },
+                                            color = if (med.frequencyRequiresReview) {
+                                                Color(0xFF92400E)
+                                            } else {
+                                                Color(0xFF065F46)
+                                            },
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.sp
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -537,12 +578,22 @@ fun OcrScannerScreen(
 
                                     isSaving = true
                                     var savedCount = 0
+                                    val failedItems = mutableListOf<ParsedMedicationDto>()
 
                                     fun saveNext(idx: Int) {
                                         if (idx >= parsedMedications.size) {
                                             isSaving = false
-                                            Toast.makeText(context, "Đã lưu thành công $savedCount thuốc vào tủ thuốc!", Toast.LENGTH_LONG).show()
-                                            onBack()
+                                            if (failedItems.isEmpty()) {
+                                                Toast.makeText(context, "Đã lưu thành công $savedCount thuốc vào tủ thuốc!", Toast.LENGTH_LONG).show()
+                                                onBack()
+                                            } else {
+                                                parsedMedications = failedItems.toList()
+                                                Toast.makeText(
+                                                    context,
+                                                    "Đã lưu $savedCount thuốc; ${failedItems.size} thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                             return
                                         }
                                         val med = parsedMedications[idx]
@@ -555,9 +606,9 @@ fun OcrScannerScreen(
                                                 savedCount++
                                                 saveNext(idx + 1)
                                             },
-                                            onError = { err ->
-                                                isSaving = false
-                                                Toast.makeText(context, "Lỗi khi lưu ${med.medicineName}: $err", Toast.LENGTH_LONG).show()
+                                            onError = {
+                                                failedItems += med
+                                                saveNext(idx + 1)
                                             }
                                         )
                                     }

@@ -28,12 +28,16 @@ public class ProviderOcrServiceImpl implements OcrService {
     }
 
     private ParsedMedicationDto toParsedMedication(StructuredOcrMedicationItemDto item) {
+        FrequencyMapping frequency = mapFrequency(item.getFrequency());
         return ParsedMedicationDto.builder()
                 .medicineName(joinName(item.getName(), item.getStrength()))
                 .unit(translateForm(item.getForm()))
                 .dosage(item.getDoseInstruction())
                 .totalQuantity(item.getTotalQuantity())
-                .frequency(toFrequency(item.getFrequency()))
+                .frequency(frequency.frequency())
+                .frequencySource(normalizeFrequencySource(item.getFrequency()))
+                .frequencyRequiresReview(frequency.requiresReview())
+                .timesPerDay(frequency.timesPerDay())
                 .durationDays(item.getDurationDays())
                 .notes(buildNotes(item))
                 .build();
@@ -57,23 +61,34 @@ public class ProviderOcrServiceImpl implements OcrService {
         return name + " " + strength;
     }
 
-    private MedicationFrequency toFrequency(String frequency) {
+    private FrequencyMapping mapFrequency(String frequency) {
         if (frequency == null || frequency.isBlank()) {
-            return MedicationFrequency.CUSTOM;
+            return new FrequencyMapping(MedicationFrequency.CUSTOM, null, true);
         }
         String normalized = frequency.trim().toUpperCase(Locale.ROOT)
                 .replace('-', '_')
                 .replace(' ', '_');
         return switch (normalized) {
-            case "ONCE_DAILY", "ONCE_A_DAY", "1_TIME_DAILY", "1X_DAILY" -> MedicationFrequency.ONCE_DAILY;
-            case "TWICE_DAILY", "TWO_TIMES_DAILY", "2_TIMES_DAILY", "2X_DAILY" -> MedicationFrequency.TWICE_DAILY;
-            case "THREE_TIMES_DAILY", "3_TIMES_DAILY", "3X_DAILY" -> MedicationFrequency.THREE_TIMES_DAILY;
-            case "DAILY", "EVERY_DAY" -> MedicationFrequency.DAILY;
-            case "WEEKLY" -> MedicationFrequency.WEEKLY;
-            case "EVERY_OTHER_DAY" -> MedicationFrequency.EVERY_OTHER_DAY;
-            case "AS_NEEDED", "PRN" -> MedicationFrequency.AS_NEEDED;
-            default -> MedicationFrequency.CUSTOM;
+            case "ONCE_DAILY", "ONCE_A_DAY", "1_TIME_DAILY", "1X_DAILY" ->
+                    new FrequencyMapping(MedicationFrequency.ONCE_DAILY, 1, false);
+            case "TWICE_DAILY", "TWO_TIMES_DAILY", "2_TIMES_DAILY", "2X_DAILY" ->
+                    new FrequencyMapping(MedicationFrequency.TWICE_DAILY, 2, false);
+            case "THREE_TIMES_DAILY", "3_TIMES_DAILY", "3X_DAILY" ->
+                    new FrequencyMapping(MedicationFrequency.THREE_TIMES_DAILY, 3, false);
+            case "DAILY", "EVERY_DAY" ->
+                    new FrequencyMapping(MedicationFrequency.DAILY, 1, false);
+            case "WEEKLY" ->
+                    new FrequencyMapping(MedicationFrequency.WEEKLY, 1, false);
+            case "EVERY_OTHER_DAY" ->
+                    new FrequencyMapping(MedicationFrequency.EVERY_OTHER_DAY, 1, false);
+            case "AS_NEEDED", "PRN" ->
+                    new FrequencyMapping(MedicationFrequency.AS_NEEDED, null, false);
+            default -> new FrequencyMapping(MedicationFrequency.CUSTOM, null, true);
         };
+    }
+
+    private String normalizeFrequencySource(String frequency) {
+        return frequency == null || frequency.isBlank() ? null : frequency.trim();
     }
 
     private String buildNotes(StructuredOcrMedicationItemDto item) {
@@ -94,5 +109,12 @@ public class ProviderOcrServiceImpl implements OcrService {
             notes.append("Cần kiểm tra: ").append(String.join("; ", item.getWarnings()));
         }
         return notes.isEmpty() ? null : notes.toString();
+    }
+
+    private record FrequencyMapping(
+            MedicationFrequency frequency,
+            Integer timesPerDay,
+            boolean requiresReview
+    ) {
     }
 }

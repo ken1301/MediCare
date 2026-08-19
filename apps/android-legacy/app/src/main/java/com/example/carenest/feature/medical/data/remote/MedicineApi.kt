@@ -174,6 +174,8 @@ data class ParsedMedicationDto(
     val unit: String? = null,
     val dosage: String? = null,
     val frequency: String? = null,
+    val frequencySource: String? = null,
+    val frequencyRequiresReview: Boolean = true,
     val timesPerDay: Int? = null,
     val durationDays: Int? = null,
     val notes: String? = null

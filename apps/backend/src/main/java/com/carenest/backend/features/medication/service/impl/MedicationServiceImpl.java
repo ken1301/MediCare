@@ -3,14 +3,11 @@ package com.carenest.backend.features.medication.service.impl;
 import com.carenest.backend.core.api.PageResponse;
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
-import com.carenest.backend.features.cabinet.entity.CabinetMedicine;
-import com.carenest.backend.features.cabinet.entity.MedicineCabinet;
 import com.carenest.backend.features.cabinet.repository.CabinetMedicineRepository;
 import com.carenest.backend.features.cabinet.repository.MedicineCabinetRepository;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
-import com.carenest.backend.features.medication.dto.request.BatchCreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CheckInMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.UpdateMedicationRequest;
@@ -25,7 +22,6 @@ import com.carenest.backend.features.medication.mapper.MedicationMapper;
 import com.carenest.backend.features.medication.repository.MedicationLogRepository;
 import com.carenest.backend.features.medication.repository.MedicationRepository;
 import com.carenest.backend.features.medication.service.MedicationService;
-import com.carenest.backend.features.ocr.dto.response.ParsedMedicationDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -453,65 +449,6 @@ public class MedicationServiceImpl implements MedicationService {
             throw new BadRequestException("CUSTOM requires an explicit scheduling contract");
         }
     }
-    @Override
-    @Transactional
-    public void createBatchFromOcr(BatchCreateMedicationRequest request) {
-        // [QUY TẮC 3]: Xác nhận bảo mật sở hữu HealthProfile và Family
-        familySecurityUtil.checkHealthProfileBelongsToFamily(request.getHealthProfileId(), request.getFamilyId());
-
-        HealthProfile profile = healthProfileRepository.findById(request.getHealthProfileId())
-                .orElseThrow(() -> new ResourceNotFoundException("Hồ sơ sức khỏe", request.getHealthProfileId()));
-
-        // Tủ thuốc (Module 9)
-        // Validate the complete batch before creating any cabinet or medication rows.
-        request.getMedications().forEach(dto -> validateSupportedFrequency(dto.getFrequency()));
-
-        MedicineCabinet cabinet = medicineCabinetRepository.findByFamilyId(request.getFamilyId())
-                .orElseGet(() -> {
-                    MedicineCabinet newCabinet = MedicineCabinet.builder()
-                            .family(profile.getFamily())
-                            .name("Tủ thuốc gia đình")
-                            .build();
-                    return medicineCabinetRepository.save(newCabinet);
-                });
-
-        // Vòng lặp Transactional lưu hàng loạt
-        for (ParsedMedicationDto dto : request.getMedications()) {
-            // 1. Đồng bộ Tủ thuốc
-            CabinetMedicine cabMed = cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(cabinet.getId(), dto.getMedicineName())
-                    .orElse(CabinetMedicine.builder()
-                            .cabinet(cabinet)
-                            .medicineName(dto.getMedicineName())
-                            .unit(dto.getUnit() != null ? dto.getUnit() : "Viên")
-                            .quantity(0)
-                            .build());
-
-            cabMed.setQuantity(cabMed.getQuantity() + (dto.getTotalQuantity() != null ? dto.getTotalQuantity() : 0));
-            cabinetMedicineRepository.save(cabMed);
-
-            // 2. Tạo Kế hoạch uống thuốc (Medication Plan)
-            Medication medication = Medication.builder()
-                    .healthProfile(profile)
-                    .medicineName(dto.getMedicineName())
-                    .dosage(dto.getDosage())
-                    .frequency(dto.getFrequency() != null ? dto.getFrequency() : MedicationFrequency.DAILY)
-                    .timesPerDay(dto.getTimesPerDay() != null ? dto.getTimesPerDay() : 1)
-                    .startDate(LocalDate.now(BUSINESS_ZONE))
-                    .endDate(LocalDate.now(BUSINESS_ZONE).plusDays(dto.getDurationDays() != null ? dto.getDurationDays() : 7))
-                    .status(MedicationStatus.ACTIVE)
-                    .notes(dto.getNotes())
-                    // LLM might not know exact timeslots, we put a default one or leave empty and let User edit later
-                    .timeSlots("08:00") // Default morning
-                    .build();
-            medication = medicationRepository.save(medication);
-
-            // 3. Sinh Kế hoạch nhắc nhở (MedicationLog)
-            generateLogsForMedication(medication);
-        }
-
-        evictDashboardCache(request.getFamilyId());
-    }
-
     @Override
     @Transactional
     public void deleteMedication(Long medicationId) {

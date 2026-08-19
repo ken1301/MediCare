@@ -27,6 +27,12 @@ public class ParsedMedicationDto {
     @Schema(description = "Tần suất uống", example = "DAILY")
     private MedicationFrequency frequency;
 
+    @Schema(description = "Tần suất nguyên văn do OCR/AI trích xuất", example = "2 times daily")
+    private String frequencySource;
+
+    @Schema(description = "True khi tần suất không thể ánh xạ an toàn và cần người dùng xác nhận")
+    private boolean frequencyRequiresReview;
+
     @Schema(description = "Số lần uống trong ngày", example = "2")
     private Integer timesPerDay;
 

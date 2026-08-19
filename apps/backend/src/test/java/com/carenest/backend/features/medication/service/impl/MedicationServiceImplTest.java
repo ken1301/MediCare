@@ -6,7 +6,6 @@ import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.cabinet.repository.CabinetMedicineRepository;
 import com.carenest.backend.features.cabinet.repository.MedicineCabinetRepository;
-import com.carenest.backend.features.medication.dto.request.BatchCreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CheckInMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.UpdateMedicationRequest;
@@ -19,7 +18,6 @@ import com.carenest.backend.features.medication.enums.MedicationStatus;
 import com.carenest.backend.features.medication.mapper.MedicationMapper;
 import com.carenest.backend.features.medication.repository.MedicationLogRepository;
 import com.carenest.backend.features.medication.repository.MedicationRepository;
-import com.carenest.backend.features.ocr.dto.response.ParsedMedicationDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -454,41 +452,6 @@ public class MedicationServiceImplTest {
                 () -> medicationService.updateMedication(1L, request));
 
         verify(medicationRepository, never()).save(any());
-    }
-
-    @Test
-    void createBatchFromOcr_deniesMismatchedFamilyAndProfileBeforeMutation() {
-        BatchCreateMedicationRequest request = new BatchCreateMedicationRequest();
-        request.setFamilyId(10L);
-        request.setHealthProfileId(99L);
-
-        doThrow(new AccessDeniedException("denied"))
-                .when(familySecurityUtil).checkHealthProfileBelongsToFamily(99L, 10L);
-
-        assertThrows(AccessDeniedException.class, () -> medicationService.createBatchFromOcr(request));
-
-        verifyNoInteractions(medicineCabinetRepository, cabinetMedicineRepository);
-        verify(medicationRepository, never()).save(any());
-    }
-
-    @Test
-    void createBatchFromOcr_rejectsUnsupportedFrequencyBeforeMutation() {
-        BatchCreateMedicationRequest request = new BatchCreateMedicationRequest();
-        request.setFamilyId(10L);
-        request.setHealthProfileId(1L);
-        request.setMedications(List.of(ParsedMedicationDto.builder()
-                .medicineName("Test medicine")
-                .frequency(MedicationFrequency.SPECIFIC_DAYS)
-                .build()));
-
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
-
-        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
-                () -> medicationService.createBatchFromOcr(request));
-
-        verifyNoInteractions(medicineCabinetRepository, cabinetMedicineRepository);
-        verify(medicationRepository, never()).save(any());
-        verifyNoInteractions(medicationLogRepository);
     }
 
     @Test

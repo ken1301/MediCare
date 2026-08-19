@@ -2,7 +2,6 @@ package com.carenest.backend.features.medication.controller;
 
 import com.carenest.backend.core.api.ApiResponse;
 import com.carenest.backend.core.api.PageResponse;
-import com.carenest.backend.features.medication.dto.request.BatchCreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.CreateMedicationRequest;
 import com.carenest.backend.features.medication.dto.request.UpdateMedicationRequest;
 import com.carenest.backend.features.medication.dto.response.MedicationLogResponse;
