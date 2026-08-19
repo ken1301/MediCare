@@ -78,6 +78,8 @@ public class FamilyServiceImpl implements FamilyService {
     private static final String JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int JOIN_CODE_LENGTH = 6;
     private static final int JOIN_CODE_TTL_DAYS = 7;
+    private static final int MAX_JOIN_CODE_GENERATION_ATTEMPTS = 32;
+    private static final long JOIN_CODE_ADVISORY_LOCK_KEY = 0x4D45444943415245L;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final FamilyRepository familyRepository;
@@ -332,9 +334,8 @@ public class FamilyServiceImpl implements FamilyService {
     public FamilyJoinCodeResponse getJoinCode() {
         User currentUser = getCurrentUser();
         FamilyMember member = getActiveFamilyMember(currentUser);
-        assertCanManageFamily(member.getFamily().getId(), currentUser.getId());
-
-        Family family = member.getFamily();
+        Family family = lockFamily(member.getFamily().getId());
+        assertCanManageFamily(family.getId(), currentUser.getId());
         ensureJoinCode(family);
         family = familyRepository.save(family);
         return toJoinCodeResponse(family);
@@ -345,9 +346,8 @@ public class FamilyServiceImpl implements FamilyService {
     public FamilyJoinCodeResponse rotateJoinCode() {
         User currentUser = getCurrentUser();
         FamilyMember member = getActiveFamilyMember(currentUser);
-        assertCanManageFamily(member.getFamily().getId(), currentUser.getId());
-
-        Family family = member.getFamily();
+        Family family = lockFamily(member.getFamily().getId());
+        assertCanManageFamily(family.getId(), currentUser.getId());
         family.setJoinCode(generateUniqueJoinCode());
         family.setJoinCodeExpiresAt(Instant.now().plus(JOIN_CODE_TTL_DAYS, ChronoUnit.DAYS));
         family = familyRepository.save(family);
@@ -707,15 +707,18 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private String generateUniqueJoinCode() {
-        String code;
-        do {
+        familyRepository.acquireJoinCodeAllocationLock(JOIN_CODE_ADVISORY_LOCK_KEY);
+        for (int attempt = 0; attempt < MAX_JOIN_CODE_GENERATION_ATTEMPTS; attempt++) {
             StringBuilder builder = new StringBuilder(JOIN_CODE_LENGTH);
             for (int i = 0; i < JOIN_CODE_LENGTH; i++) {
                 builder.append(JOIN_CODE_ALPHABET.charAt(RANDOM.nextInt(JOIN_CODE_ALPHABET.length())));
             }
-            code = builder.toString();
-        } while (familyRepository.existsByJoinCode(code));
-        return code;
+            String code = builder.toString();
+            if (!familyRepository.existsByJoinCode(code)) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("Không thể cấp mã gia đình duy nhất. Vui lòng thử lại.");
     }
 
     private FamilyJoinCodeResponse toJoinCodeResponse(Family family) {

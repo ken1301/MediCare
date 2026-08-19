@@ -43,10 +43,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 @ExtendWith(MockitoExtension.class)
 class FamilyServiceRoleContractTest {
@@ -195,6 +198,70 @@ class FamilyServiceRoleContractTest {
                 .thenReturn(java.util.List.of(firstMembership, secondMembership));
 
         assertThrows(BadRequestException.class, () -> familyService.getJoinCode());
+    }
+
+    @Test
+    void rotateJoinCodeLocksFamilyAndAllocatorBeforePersisting() {
+        FamilyMember ownerMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+        when(familyRepository.existsByJoinCode(anyString())).thenReturn(false);
+        when(familyRepository.save(family)).thenReturn(family);
+
+        familyService.rotateJoinCode();
+
+        InOrder order = inOrder(familyRepository);
+        order.verify(familyRepository).findByIdForUpdate(FAMILY_ID);
+        order.verify(familyRepository).acquireJoinCodeAllocationLock(any(Long.class));
+        order.verify(familyRepository).existsByJoinCode(anyString());
+        order.verify(familyRepository).save(family);
+    }
+
+    @Test
+    void rotateJoinCodeRetriesCollisionWhileHoldingAllocatorLock() {
+        FamilyMember ownerMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+        when(familyRepository.existsByJoinCode(anyString())).thenReturn(true, false);
+        when(familyRepository.save(family)).thenReturn(family);
+
+        familyService.rotateJoinCode();
+
+        verify(familyRepository).acquireJoinCodeAllocationLock(any(Long.class));
+        verify(familyRepository, times(2)).existsByJoinCode(anyString());
+        verify(familyRepository).save(family);
+    }
+
+    @Test
+    void rotateJoinCodeStopsAfterBoundedCollisionAttempts() {
+        FamilyMember ownerMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+        when(familyRepository.existsByJoinCode(anyString())).thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> familyService.rotateJoinCode());
+
+        verify(familyRepository).acquireJoinCodeAllocationLock(any(Long.class));
+        verify(familyRepository, times(32)).existsByJoinCode(anyString());
+        verify(familyRepository, never()).save(any());
+    }
+
+    @Test
+    void rotateJoinCodeRechecksManagerRoleAfterFamilyLock() {
+        FamilyMember ownerBeforeLock = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember memberAfterLock = member(1L, requester, FamilyRole.MEMBER);
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerBeforeLock), Optional.of(memberAfterLock));
+
+        assertThrows(AccessDeniedException.class, () -> familyService.rotateJoinCode());
+
+        verify(familyRepository).findByIdForUpdate(FAMILY_ID);
+        verify(familyRepository, never()).acquireJoinCodeAllocationLock(any(Long.class));
+        verify(familyRepository, never()).save(any());
     }
 
     @Test

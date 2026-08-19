@@ -15,6 +15,9 @@ public interface FamilyRepository extends JpaRepository<Family, Long> {
     Optional<Family> findByJoinCode(String joinCode);
     boolean existsByJoinCode(String joinCode);
 
+    @Query(value = "select cast(pg_advisory_xact_lock(:lockKey) as text)", nativeQuery = true)
+    String acquireJoinCodeAllocationLock(@Param("lockKey") long lockKey);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select family from Family family where family.id = :familyId")
     Optional<Family> findByIdForUpdate(@Param("familyId") Long familyId);
