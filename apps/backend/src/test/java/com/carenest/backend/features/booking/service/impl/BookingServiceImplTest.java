@@ -1,12 +1,15 @@
 package com.carenest.backend.features.booking.service.impl;
 
 import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.core.exception.DuplicateActiveConsultationException;
 import com.carenest.backend.features.appointment.repository.AppointmentRepository;
 import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.repository.UserRepository;
-import com.carenest.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.carenest.backend.features.booking.dto.request.CancelBookingRequest;
+import com.carenest.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
+import com.carenest.backend.features.booking.dto.request.CreateBookingRequest;
+import com.carenest.backend.features.booking.dto.response.BookingResponse;
 import com.carenest.backend.features.booking.entity.BookingRequest;
 import com.carenest.backend.features.booking.enums.BookingRequestType;
 import com.carenest.backend.features.booking.enums.BookingStatus;
@@ -17,12 +20,14 @@ import com.carenest.backend.features.doctorverification.entity.DoctorVerificatio
 import com.carenest.backend.features.doctorverification.enums.VerificationStatus;
 import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
+import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.carenest.backend.features.notification.enums.NotificationType;
 import com.carenest.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,10 +40,13 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -255,6 +263,116 @@ class BookingServiceImplTest {
 
         verify(bookingRequestRepository, never()).save(any());
         verifyNoInteractions(appointmentRepository, notificationService);
+    }
+
+    @Test
+    void createBookingRequest_acquiresUserLocksInAscendingOrderBeforeDuplicateCheckAndFlushesSave() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+        );
+
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need online consultation");
+
+        HealthProfile profile = HealthProfile.builder().fullName("Child Profile").build();
+        profile.setId(50L);
+
+        when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        )).thenReturn(Optional.empty());
+        when(consultationThreadRepository.findByPatientAndDoctor(patient, doctor)).thenReturn(Optional.empty());
+        when(consultationThreadRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(bookingRequestRepository.saveAndFlush(any(BookingRequest.class))).thenAnswer(invocation -> {
+            BookingRequest b = invocation.getArgument(0);
+            b.setId(100L);
+            return b;
+        });
+
+        BookingResponse response = bookingService.createBookingRequest(request);
+
+        assertNotNull(response);
+        assertEquals(100L, response.getId());
+
+        InOrder inOrder = inOrder(userRepository, doctorVerificationRepository, bookingRequestRepository, notificationService);
+        inOrder.verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L));
+        inOrder.verify(doctorVerificationRepository).existsByUserIdAndStatus(10L, VerificationStatus.APPROVED);
+        inOrder.verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        );
+        inOrder.verify(bookingRequestRepository).saveAndFlush(any(BookingRequest.class));
+        inOrder.verify(notificationService).createNotificationForUser(
+                eq(doctor),
+                anyString(),
+                contains("Child Profile"),
+                eq(NotificationType.APPOINTMENT),
+                eq("BOOKING_REQUEST"),
+                eq(100L)
+        );
+    }
+
+    @Test
+    void createBookingRequest_whenDuplicateActiveOnlineConsultationExists_throwsStructuredExceptionWithoutSaveOrNotification() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(5L); // patient ID < doctor ID -> ordered [5L, 10L]
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+        );
+
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need another consultation");
+
+        HealthProfile profile = HealthProfile.builder().fullName("Child Profile").build();
+        profile.setId(50L);
+
+        BookingRequest activeBooking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        activeBooking.setId(88L);
+        activeBooking.setStatus(BookingStatus.ACTIVE);
+
+        when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(5L, 10L))).thenReturn(List.of(patient, doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                eq(5L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        )).thenReturn(Optional.of(activeBooking));
+
+        DuplicateActiveConsultationException ex = assertThrows(
+                DuplicateActiveConsultationException.class,
+                () -> bookingService.createBookingRequest(request)
+        );
+
+        assertEquals(88L, ex.getExistingBookingId());
+        assertEquals(BookingStatus.ACTIVE, ex.getStatus());
+
+        verify(bookingRequestRepository, never()).save(any());
+        verify(bookingRequestRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(notificationService);
     }
 
     @Test

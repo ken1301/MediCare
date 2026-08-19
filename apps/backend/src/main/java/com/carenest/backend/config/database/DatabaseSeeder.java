@@ -574,8 +574,9 @@ public class DatabaseSeeder implements CommandLineRunner {
             "Can tu van che do dinh duong tang de khang", "Buoi toi 19:00 - 21:00", null, null, null, null, null, null
         );
         ensureBooking(
-            patient1, doctor1, profileP1, BookingRequestType.ONLINE_CHAT, BookingStatus.APPROVED,
-            "Tu van tiem chung vac-xin cho be 2 tuoi", null, null, Instant.now().plus(2, ChronoUnit.DAYS), null, null, thread1, null
+            patient1, doctor1, profileP1, BookingRequestType.ONLINE_CHAT, BookingStatus.CANCELLED,
+            "Tu van tiem chung vac-xin cho be 2 tuoi", null, null, Instant.now().plus(2, ChronoUnit.DAYS),
+            "Da duoc tu van tiem chung truc tiep tai trung tam tiem chung.", null, thread1, null
         );
         ensureBooking(
             patient1, doctor1, profileP1, BookingRequestType.ONLINE_CHAT, BookingStatus.REJECTED,

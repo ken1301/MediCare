@@ -70,10 +70,10 @@ public class BookingServiceImpl implements BookingService {
     public BookingResponse createBookingRequest(CreateBookingRequest request) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         
-        User patient = userRepository.findByEmail(email)
+        User patientLookup = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
-        if (patient.getId().equals(request.getDoctorId())) {
+        if (patientLookup.getId().equals(request.getDoctorId())) {
             throw new BadRequestException("Bệnh nhân không được phép đặt lịch với chính mình.");
         }
 
@@ -82,11 +82,42 @@ public class BookingServiceImpl implements BookingService {
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", request.getHealthProfileId().toString()));
 
-        // Check for active consultations if ONLINE_CHAT
+        // Deterministic ordered lock for patient + doctor
+        List<Long> orderedUserIds = java.util.stream.Stream.of(patientLookup.getId(), request.getDoctorId())
+                .distinct()
+                .sorted()
+                .toList();
+
+        List<User> lockedUsers = userRepository.findAllByIdInOrderByIdAscForUpdate(orderedUserIds);
+
+        User patient = lockedUsers.stream()
+                .filter(u -> u.getId().equals(patientLookup.getId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", patientLookup.getId().toString()));
+
+        User doctor = lockedUsers.stream()
+                .filter(u -> u.getId().equals(request.getDoctorId()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getDoctorId().toString()));
+
+        if (doctor.getRole() != Role.DOCTOR) {
+            throw new BadRequestException("Tài khoản không phải là bác sĩ.");
+        }
+
+        if (!Boolean.TRUE.equals(doctor.getIsActive())) {
+            throw new BadRequestException("Bác sĩ hiện không hoạt động.");
+        }
+
+        boolean isVerified = doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED);
+        if (!isVerified) {
+            throw new BadRequestException("Bác sĩ chưa được phê duyệt hồ sơ xác thực.");
+        }
+
+        // Check for active consultations if ONLINE_CHAT while locks are held
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
             bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
                 patient.getId(),
-                request.getDoctorId(),
+                doctor.getId(),
                 BookingRequestType.ONLINE_CHAT,
                 List.of(BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)
             ).ifPresent(activeBooking -> {
@@ -96,22 +127,6 @@ public class BookingServiceImpl implements BookingService {
                     activeBooking.getStatus()
                 );
             });
-        }
-
-        User doctor = userRepository.findById(request.getDoctorId())
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getDoctorId().toString()));
-
-        if (doctor.getRole() != Role.DOCTOR) {
-            throw new BadRequestException("Tài khoản không phải là bác sĩ.");
-        }
-
-        if (!doctor.getIsActive()) {
-            throw new BadRequestException("Bác sĩ hiện không hoạt động.");
-        }
-
-        boolean isVerified = doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED);
-        if (!isVerified) {
-            throw new BadRequestException("Bác sĩ chưa được phê duyệt hồ sơ xác thực.");
         }
 
         ConsultationThread thread = null;
@@ -137,7 +152,7 @@ public class BookingServiceImpl implements BookingService {
                 .thread(thread)
                 .build();
 
-        BookingRequest saved = bookingRequestRepository.save(bookingRequest);
+        BookingRequest saved = bookingRequestRepository.saveAndFlush(bookingRequest);
         notifyBookingCreated(saved);
         return mapToResponse(saved);
     }

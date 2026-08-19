@@ -2,9 +2,15 @@ package com.carenest.backend.features.doctorverification.service.impl;
 
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
+import com.carenest.backend.features.appointment.entity.Appointment;
+import com.carenest.backend.features.appointment.enums.AppointmentStatus;
+import com.carenest.backend.features.appointment.repository.AppointmentRepository;
 import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.repository.UserRepository;
+import com.carenest.backend.features.booking.entity.BookingRequest;
+import com.carenest.backend.features.booking.enums.BookingStatus;
+import com.carenest.backend.features.booking.repository.BookingRequestRepository;
 import com.carenest.backend.features.community.entity.ChatGroup;
 import com.carenest.backend.features.community.entity.UserGroupMembership;
 import com.carenest.backend.features.community.enums.GroupRole;
@@ -28,7 +34,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +50,8 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     private final UserGroupMembershipRepository membershipRepository;
     private final SocialGroupRepository socialGroupRepository;
     private final NotificationService notificationService;
+    private final BookingRequestRepository bookingRequestRepository;
+    private final AppointmentRepository appointmentRepository;
 
     @Override
     @Transactional
@@ -170,11 +180,51 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public void revokeDoctorRights(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(userId)).stream()
+                .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
 
         if (user.getRole() != Role.DOCTOR) {
             throw new BadRequestException("Tài khoản này không phải bác sĩ");
+        }
+
+        List<BookingStatus> nonTerminalStatuses = List.of(
+                BookingStatus.PENDING,
+                BookingStatus.APPROVED,
+                BookingStatus.ACTIVE,
+                BookingStatus.RESTRICTED
+        );
+
+        List<BookingRequest> openBookings = bookingRequestRepository.findAllByDoctorIdAndStatusInOrderByIdAsc(
+                userId,
+                nonTerminalStatuses
+        );
+
+        Set<Long> notifiedPatientIds = new HashSet<>();
+        for (BookingRequest booking : openBookings) {
+            booking.setStatus(BookingStatus.CANCELLED);
+            booking.setCancellationReason("Doctor privileges revoked by administrator");
+
+            if (booking.getAppointment() != null) {
+                Appointment appointment = booking.getAppointment();
+                if (appointment.getStatus() == AppointmentStatus.SCHEDULED) {
+                    appointment.setStatus(AppointmentStatus.CANCELLED);
+                    appointmentRepository.save(appointment);
+                }
+            }
+
+            bookingRequestRepository.save(booking);
+
+            if (booking.getPatient() != null && notifiedPatientIds.add(booking.getPatient().getId())) {
+                notificationService.createNotificationForUser(
+                        booking.getPatient(),
+                        "Lịch hẹn/tư vấn đã bị hủy",
+                        "Lịch hẹn hoặc yêu cầu tư vấn của bạn đã bị hủy do quyền bác sĩ bị thu hồi bởi quản trị viên.",
+                        NotificationType.APPOINTMENT,
+                        "BOOKING_REQUEST",
+                        booking.getId()
+                );
+            }
         }
 
         user.setRole(Role.USER);

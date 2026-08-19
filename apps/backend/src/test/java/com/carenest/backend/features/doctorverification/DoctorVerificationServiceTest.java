@@ -2,9 +2,15 @@ package com.carenest.backend.features.doctorverification;
 
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
+import com.carenest.backend.features.appointment.entity.Appointment;
+import com.carenest.backend.features.appointment.enums.AppointmentStatus;
+import com.carenest.backend.features.appointment.repository.AppointmentRepository;
 import com.carenest.backend.features.auth.entity.User;
 import com.carenest.backend.features.auth.enums.Role;
 import com.carenest.backend.features.auth.repository.UserRepository;
+import com.carenest.backend.features.booking.entity.BookingRequest;
+import com.carenest.backend.features.booking.enums.BookingStatus;
+import com.carenest.backend.features.booking.repository.BookingRequestRepository;
 import com.carenest.backend.features.community.entity.ChatGroup;
 import com.carenest.backend.features.community.entity.SocialGroup;
 import com.carenest.backend.features.community.repository.ChatGroupRepository;
@@ -62,6 +68,12 @@ class DoctorVerificationServiceTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private BookingRequestRepository bookingRequestRepository;
+
+    @Mock
+    private AppointmentRepository appointmentRepository;
 
     @InjectMocks
     private DoctorVerificationServiceImpl doctorVerificationService;
@@ -229,7 +241,8 @@ class DoctorVerificationServiceTest {
                 .build();
         approvedVerification.setId(11L);
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(1L))).thenReturn(List.of(testUser));
+        when(bookingRequestRepository.findAllByDoctorIdAndStatusInOrderByIdAsc(eq(1L), any())).thenReturn(List.of());
         when(userRepository.save(any(User.class))).thenReturn(testUser);
         when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(approvedVerification));
         when(doctorVerificationRepository.save(approvedVerification)).thenReturn(approvedVerification);
@@ -252,6 +265,116 @@ class DoctorVerificationServiceTest {
                 eq(NotificationType.SYSTEM),
                 eq("DOCTOR_VERIFICATION"),
                 eq(approvedVerification.getId())
+        );
+    }
+
+    @Test
+    void revokeDoctorRights_cancelsAllFourOpenStatusesOnlyScheduledAppointmentsAndNotifiesAffectedPatients() {
+        testUser.setRole(Role.DOCTOR);
+        Long doctorId = 1L;
+
+        User patientA = User.builder().email("patientA@example.com").fullName("Patient A").role(Role.USER).build();
+        patientA.setId(100L);
+        User patientB = User.builder().email("patientB@example.com").fullName("Patient B").role(Role.USER).build();
+        patientB.setId(200L);
+
+        Appointment scheduledAppt = Appointment.builder().status(AppointmentStatus.SCHEDULED).build();
+        scheduledAppt.setId(501L);
+        Appointment completedAppt = Appointment.builder().status(AppointmentStatus.COMPLETED).build();
+        completedAppt.setId(502L);
+        Appointment cancelledAppt = Appointment.builder().status(AppointmentStatus.CANCELLED).build();
+        cancelledAppt.setId(503L);
+
+        BookingRequest bookingPending = BookingRequest.builder()
+                .patient(patientA)
+                .doctor(testUser)
+                .status(BookingStatus.PENDING)
+                .build();
+        bookingPending.setId(1001L);
+
+        BookingRequest bookingApproved = BookingRequest.builder()
+                .patient(patientA)
+                .doctor(testUser)
+                .status(BookingStatus.APPROVED)
+                .appointment(scheduledAppt)
+                .build();
+        bookingApproved.setId(1002L);
+
+        BookingRequest bookingActive = BookingRequest.builder()
+                .patient(patientB)
+                .doctor(testUser)
+                .status(BookingStatus.ACTIVE)
+                .appointment(completedAppt)
+                .build();
+        bookingActive.setId(1003L);
+
+        BookingRequest bookingRestricted = BookingRequest.builder()
+                .patient(patientB)
+                .doctor(testUser)
+                .status(BookingStatus.RESTRICTED)
+                .appointment(cancelledAppt)
+                .build();
+        bookingRestricted.setId(1004L);
+
+        List<BookingRequest> openBookings = List.of(bookingPending, bookingApproved, bookingActive, bookingRestricted);
+
+        List<BookingStatus> expectedNonTerminalStatuses = List.of(
+                BookingStatus.PENDING,
+                BookingStatus.APPROVED,
+                BookingStatus.ACTIVE,
+                BookingStatus.RESTRICTED
+        );
+
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(doctorId))).thenReturn(List.of(testUser));
+        when(bookingRequestRepository.findAllByDoctorIdAndStatusInOrderByIdAsc(doctorId, expectedNonTerminalStatuses))
+                .thenReturn(openBookings);
+        when(userRepository.save(any(User.class))).thenReturn(testUser);
+        when(doctorVerificationRepository.findByUserId(doctorId)).thenReturn(Optional.empty());
+        when(chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(doctorId)).thenReturn(Optional.empty());
+
+        doctorVerificationService.revokeDoctorRights(doctorId);
+
+        // 1. All 4 open bookings are CANCELLED with exact cancellation reason
+        for (BookingRequest booking : openBookings) {
+            assertEquals(BookingStatus.CANCELLED, booking.getStatus());
+            assertEquals("Doctor privileges revoked by administrator", booking.getCancellationReason());
+            verify(bookingRequestRepository).save(booking);
+        }
+
+        // 2. Only SCHEDULED linked appointments are CANCELLED; COMPLETED/CANCELLED are preserved
+        assertEquals(AppointmentStatus.CANCELLED, scheduledAppt.getStatus());
+        verify(appointmentRepository).save(scheduledAppt);
+
+        assertEquals(AppointmentStatus.COMPLETED, completedAppt.getStatus());
+        verify(appointmentRepository, never()).save(completedAppt);
+
+        assertEquals(AppointmentStatus.CANCELLED, cancelledAppt.getStatus());
+        verify(appointmentRepository, never()).save(cancelledAppt);
+
+        // 3. Patients are notified exactly once per affected patient
+        verify(notificationService, times(1)).createNotificationForUser(
+                eq(patientA),
+                anyString(),
+                anyString(),
+                eq(NotificationType.APPOINTMENT),
+                eq("BOOKING_REQUEST"),
+                anyLong()
+        );
+        verify(notificationService, times(1)).createNotificationForUser(
+                eq(patientB),
+                anyString(),
+                anyString(),
+                eq(NotificationType.APPOINTMENT),
+                eq("BOOKING_REQUEST"),
+                anyLong()
+        );
+        verify(notificationService, times(2)).createNotificationForUser(
+                any(User.class),
+                anyString(),
+                anyString(),
+                eq(NotificationType.APPOINTMENT),
+                eq("BOOKING_REQUEST"),
+                anyLong()
         );
     }
 

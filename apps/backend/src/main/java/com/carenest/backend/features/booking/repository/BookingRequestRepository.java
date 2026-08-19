@@ -2,8 +2,10 @@ package com.carenest.backend.features.booking.repository;
 
 import com.carenest.backend.features.booking.entity.BookingRequest;
 import com.carenest.backend.features.appointment.entity.Appointment;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -11,13 +13,21 @@ import org.springframework.stereotype.Repository;
 import com.carenest.backend.features.booking.enums.BookingRequestType;
 import com.carenest.backend.features.booking.enums.BookingStatus;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface BookingRequestRepository extends JpaRepository<BookingRequest, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM BookingRequest b WHERE b.doctor.id = :doctorId AND b.status IN :statuses ORDER BY b.id ASC")
+    List<BookingRequest> findAllByDoctorIdAndStatusInOrderByIdAsc(
+        @Param("doctorId") Long doctorId,
+        @Param("statuses") Collection<BookingStatus> statuses
+    );
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByDoctorIdOrderByCreatedAtDesc(Long doctorId);
+
 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByPatientIdOrderByCreatedAtDesc(Long patientId);
