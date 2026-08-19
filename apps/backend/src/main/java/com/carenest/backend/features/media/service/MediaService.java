@@ -8,4 +8,6 @@ public interface MediaService {
     MediaUploadResponse uploadImage(MultipartFile file, String category);
 
     Resource loadAuthorizedFile(String relativePath);
+
+    String canonicalizeVerificationDocumentUrl(String documentUrl, Long ownerId);
 }

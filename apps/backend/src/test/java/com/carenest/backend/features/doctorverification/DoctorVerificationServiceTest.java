@@ -25,6 +25,7 @@ import com.carenest.backend.features.doctorverification.enums.VerificationStatus
 import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.carenest.backend.features.doctorverification.service.impl.DoctorVerificationServiceImpl;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
+import com.carenest.backend.features.media.service.MediaService;
 import com.carenest.backend.features.notification.enums.NotificationType;
 import com.carenest.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +76,9 @@ class DoctorVerificationServiceTest {
     @Mock
     private AppointmentRepository appointmentRepository;
 
+    @Mock
+    private MediaService mediaService;
+
     @InjectMocks
     private DoctorVerificationServiceImpl doctorVerificationService;
 
@@ -99,16 +103,19 @@ class DoctorVerificationServiceTest {
 
     @Test
     void submitRequest_shouldCreateNewRequest_whenNoneExists() {
+        String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
         when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
         when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        when(mediaService.canonicalizeVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L))
+                .thenReturn(canonicalUrl);
 
         DoctorVerification savedVerification = DoctorVerification.builder()
                 .user(testUser)
                 .certificationNumber(submitRequest.getCertificationNumber())
                 .specialty(submitRequest.getSpecialty())
                 .hospitalName(submitRequest.getHospitalName())
-                .documentUrl(submitRequest.getDocumentUrl())
+                .documentUrl(canonicalUrl)
                 .status(VerificationStatus.PENDING)
                 .build();
         savedVerification.setId(10L);
@@ -122,7 +129,9 @@ class DoctorVerificationServiceTest {
         assertEquals(1L, response.getUserId());
         assertEquals("doctor.test@carenest.com", response.getUserEmail());
         assertEquals(VerificationStatus.PENDING, response.getStatus());
+        assertEquals(canonicalUrl, response.getDocumentUrl());
 
+        verify(mediaService).canonicalizeVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L);
         verify(doctorVerificationRepository).save(any(DoctorVerification.class));
     }
 
@@ -133,6 +142,7 @@ class DoctorVerificationServiceTest {
 
         assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
         verifyNoInteractions(doctorVerificationRepository);
+        verifyNoInteractions(mediaService);
     }
 
     @Test
@@ -142,12 +152,16 @@ class DoctorVerificationServiceTest {
 
         assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
         verify(doctorVerificationRepository, never()).save(any());
+        verifyNoInteractions(mediaService);
     }
 
     @Test
     void submitRequest_shouldUpdateExistingRequest_whenStatusIsRejected() {
+        String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
         when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
+        when(mediaService.canonicalizeVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L))
+                .thenReturn(canonicalUrl);
 
         DoctorVerification existingRejected = DoctorVerification.builder()
                 .user(testUser)
@@ -169,8 +183,61 @@ class DoctorVerificationServiceTest {
         assertEquals(VerificationStatus.PENDING, response.getStatus());
         assertNull(response.getRejectionReason());
         assertEquals("CERT-12345", response.getCertificationNumber());
+        assertEquals(canonicalUrl, response.getDocumentUrl());
 
+        verify(mediaService).canonicalizeVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L);
         verify(doctorVerificationRepository).save(existingRejected);
+    }
+
+    @Test
+    void submitRequest_usesCanonicalValidatedUrlBeforeMutation() {
+        String inputUrl = "https://evil-host.com/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        submitRequest.setDocumentUrl(inputUrl);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.empty());
+        when(mediaService.canonicalizeVerificationDocumentUrl(inputUrl, 1L)).thenReturn(canonicalUrl);
+        when(doctorVerificationRepository.save(any(DoctorVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        DoctorVerificationResponse response = doctorVerificationService.submitRequest(submitRequest);
+
+        assertNotNull(response);
+        assertEquals(canonicalUrl, response.getDocumentUrl());
+        verify(mediaService).canonicalizeVerificationDocumentUrl(inputUrl, 1L);
+        verify(doctorVerificationRepository).save(argThat(v -> canonicalUrl.equals(v.getDocumentUrl())));
+    }
+
+    @Test
+    void submitRequest_propagatesValidationFailureWithoutRepositorySave() {
+        String invalidUrl = "https://evil-host.com/media/files/articles/1/2026/08/file.png";
+        submitRequest.setDocumentUrl(invalidUrl);
+
+        DoctorVerification existingRejected = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("OLD-CERT")
+                .specialty("General")
+                .hospitalName("Old Hospital")
+                .documentUrl("http://old.pdf")
+                .status(VerificationStatus.REJECTED)
+                .rejectionReason("Incomplete paperwork")
+                .build();
+        existingRejected.setId(10L);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(existingRejected));
+        when(mediaService.canonicalizeVerificationDocumentUrl(invalidUrl, 1L))
+                .thenThrow(new BadRequestException("Cấu trúc đường dẫn tài liệu xác thực không hợp lệ"));
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
+
+        // Ensure entity was not modified and repository.save was never called
+        assertEquals("OLD-CERT", existingRejected.getCertificationNumber());
+        assertEquals("http://old.pdf", existingRejected.getDocumentUrl());
+        assertEquals(VerificationStatus.REJECTED, existingRejected.getStatus());
+        verify(doctorVerificationRepository, never()).save(any());
     }
 
     @Test

@@ -49,6 +49,10 @@ public class MediaServiceImpl implements MediaService {
     @Value("${app.media.max-image-size-bytes:5242880}")
     private long maxImageSizeBytes;
 
+    private static final java.util.regex.Pattern VERIFICATION_DOC_PATTERN = java.util.regex.Pattern.compile(
+            "^doctor-verifications/(\\d+)/(\\d{4})/(0[1-9]|1[0-2])/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.(jpg|jpeg|png|webp)$"
+    );
+
     @Override
     public MediaUploadResponse uploadImage(MultipartFile file, String category) {
         validateImage(file);
@@ -66,9 +70,6 @@ public class MediaServiceImpl implements MediaService {
         Path relativePath;
         if ("doctor-verifications".equals(safeCategory)) {
             User currentUser = currentUser();
-            if (currentUser.getRole() != Role.DOCTOR && currentUser.getRole() != Role.ADMIN) {
-                throw new AccessDeniedException("Only doctors and admins can upload verification media");
-            }
             relativePath = Path.of(
                     safeCategory,
                     String.valueOf(currentUser.getId()),
@@ -220,6 +221,77 @@ public class MediaServiceImpl implements MediaService {
     private String sanitizePathSegment(String value) {
         String sanitized = value.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "-");
         return sanitized.isBlank() ? "general" : sanitized;
+    }
+
+    @Override
+    public String canonicalizeVerificationDocumentUrl(String documentUrl, Long ownerId) {
+        if (documentUrl == null || documentUrl.isBlank() || ownerId == null) {
+            throw new BadRequestException("Tài liệu xác thực không hợp lệ");
+        }
+
+        String trimmedUrl = documentUrl.trim();
+        String lowerUrl = trimmedUrl.toLowerCase(Locale.ROOT);
+        if (trimmedUrl.contains("\\") || trimmedUrl.contains("..")
+                || lowerUrl.contains("%5c") || lowerUrl.contains("%2e") || lowerUrl.contains("%2f")) {
+            throw new BadRequestException("Đường dẫn tài liệu không hợp lệ");
+        }
+
+        java.net.URI uri;
+        try {
+            uri = java.net.URI.create(trimmedUrl);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("URL tài liệu không hợp lệ");
+        }
+
+        String scheme = uri.getScheme();
+        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            throw new BadRequestException("Giao thức URL tài liệu không hợp lệ");
+        }
+
+        if (uri.getHost() == null || uri.getHost().isBlank()) {
+            throw new BadRequestException("Host URL tài liệu không hợp lệ");
+        }
+
+        if (uri.getRawQuery() != null || uri.getRawFragment() != null || uri.getRawUserInfo() != null) {
+            throw new BadRequestException("URL tài liệu không được chứa query, fragment hoặc user info");
+        }
+
+        String path = uri.getPath();
+        if (path == null) {
+            throw new BadRequestException("Đường dẫn URL tài liệu không hợp lệ");
+        }
+
+        String marker = "/media/files/";
+        int firstIndex = path.indexOf(marker);
+        int lastIndex = path.lastIndexOf(marker);
+        if (firstIndex == -1 || firstIndex != lastIndex) {
+            throw new BadRequestException("Cấu trúc URL tài liệu không hợp lệ");
+        }
+
+        String relativePath = path.substring(firstIndex + marker.length());
+        var matcher = VERIFICATION_DOC_PATTERN.matcher(relativePath);
+        if (!matcher.matches()) {
+            throw new BadRequestException("Cấu trúc đường dẫn tài liệu xác thực không hợp lệ");
+        }
+
+        Long pathOwnerId;
+        try {
+            pathOwnerId = Long.valueOf(matcher.group(1));
+        } catch (NumberFormatException e) {
+            throw new BadRequestException("ID người sở hữu trong URL tài liệu không hợp lệ");
+        }
+
+        if (!ownerId.equals(pathOwnerId)) {
+            throw new BadRequestException("Tài liệu xác thực không thuộc về người dùng hiện tại");
+        }
+
+        Path safeRelativePath = validateRelativePath(relativePath);
+        loadFile(safeRelativePath, relativePath);
+
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/media/files/")
+                .path(relativePath)
+                .toUriString();
     }
 
     private boolean canPublishArticleMedia() {

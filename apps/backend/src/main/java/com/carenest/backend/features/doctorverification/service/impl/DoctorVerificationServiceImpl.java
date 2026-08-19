@@ -28,6 +28,7 @@ import com.carenest.backend.features.doctorverification.enums.VerificationStatus
 import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.carenest.backend.features.doctorverification.service.DoctorVerificationService;
 import com.carenest.backend.features.family.util.FamilySecurityUtil;
+import com.carenest.backend.features.media.service.MediaService;
 import com.carenest.backend.features.notification.enums.NotificationType;
 import com.carenest.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +53,7 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     private final NotificationService notificationService;
     private final BookingRequestRepository bookingRequestRepository;
     private final AppointmentRepository appointmentRepository;
+    private final MediaService mediaService;
 
     @Override
     @Transactional
@@ -75,10 +77,15 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
             throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
         }
 
+        String canonicalDocumentUrl = mediaService.canonicalizeVerificationDocumentUrl(
+                request.getDocumentUrl(),
+                currentUser.getId()
+        );
+
         verification.setCertificationNumber(request.getCertificationNumber().trim());
         verification.setSpecialty(request.getSpecialty().trim());
         verification.setHospitalName(request.getHospitalName().trim());
-        verification.setDocumentUrl(request.getDocumentUrl().trim());
+        verification.setDocumentUrl(canonicalDocumentUrl);
         verification.setStatus(VerificationStatus.PENDING);
         verification.setRejectionReason(null);
 

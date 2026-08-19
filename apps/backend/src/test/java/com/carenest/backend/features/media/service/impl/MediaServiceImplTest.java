@@ -7,6 +7,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.core.exception.ResourceNotFoundException;
 import com.carenest.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.carenest.backend.features.doctorverification.entity.DoctorVerification;
 import com.carenest.backend.features.media.dto.response.MediaUploadResponse;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.TimeZone;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -175,6 +178,121 @@ class MediaServiceImplTest {
         assertThrows(AccessDeniedException.class,
                 () -> mediaService.loadAuthorizedFile("doctor-verifications/42/../../secret.png"));
     }
+
+    @Test
+    void userCanUploadDoctorVerificationMedia_usingOwnerScopedPath() {
+        User applicant = user(101L, Role.USER);
+        authenticate(applicant);
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+        ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.setServerName("localhost");
+        request.setServerPort(8080);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        MediaUploadResponse response = mediaService.uploadImage(image(), "doctor-verifications");
+
+        assertTrue(response.getUrl().contains("/doctor-verifications/101/"));
+    }
+
+    @Test
+    void canonicalizeVerificationDocumentUrl_canonicalizesExternalHost() throws Exception {
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+        Path file = uploadDir.resolve("doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.write(file, new byte[]{1, 2, 3});
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.setServerName("localhost");
+        request.setServerPort(8080);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        String externalUrl = "https://attacker.evil.com/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        String canonical = mediaService.canonicalizeVerificationDocumentUrl(externalUrl, 42L);
+
+        assertEquals("http://localhost:8080/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png", canonical);
+    }
+
+    @Test
+    void canonicalizeVerificationDocumentUrl_crossOwnerUrlRejected() throws Exception {
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+        Path file = uploadDir.resolve("doctor-verifications/99/2026/08/550e8400-e29b-41d4-a716-446655440000.png");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.write(file, new byte[]{1, 2, 3});
+
+        String url = "http://localhost:8080/media/files/doctor-verifications/99/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(url, 42L));
+    }
+
+    @Test
+    void canonicalizeVerificationDocumentUrl_malformedUrlRejected() {
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+
+        // Category not doctor-verifications
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/articles/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png", 42L));
+
+        // Invalid month (13)
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/2026/13/550e8400-e29b-41d4-a716-446655440000.png", 42L));
+
+        // Invalid month (00)
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/2026/00/550e8400-e29b-41d4-a716-446655440000.png", 42L));
+
+        // Non-UUID / invalid extension
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/2026/08/not-a-uuid.pdf", 42L));
+
+        // Legacy layout without ownerId
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/2026/08/550e8400-e29b-41d4-a716-446655440000.png", 42L));
+
+        // Query parameter present
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png?token=secret", 42L));
+
+        // Fragment present
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png#hash", 42L));
+
+        // User info present
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://user:pass@localhost:8080/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png", 42L));
+    }
+
+    @Test
+    void canonicalizeVerificationDocumentUrl_traversalOrBackslashRejected() {
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/../../secret.png", 42L));
+
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications\\42\\2026\\08\\550e8400-e29b-41d4-a716-446655440000.png", 42L));
+
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications/42/%2e%2e/secret.png", 42L));
+
+        assertThrows(BadRequestException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(
+                "http://localhost:8080/media/files/doctor-verifications%5c42%5c2026%5c08%5c550e8400-e29b-41d4-a716-446655440000.png", 42L));
+    }
+
+    @Test
+    void canonicalizeVerificationDocumentUrl_missingFileThrowsNotFound() {
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("http");
+        request.setServerName("localhost");
+        request.setServerPort(8080);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        String url = "http://localhost:8080/media/files/doctor-verifications/42/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        assertThrows(ResourceNotFoundException.class, () -> mediaService.canonicalizeVerificationDocumentUrl(url, 42L));
+    }
+
 
     private void authenticate(String authority) {
         RequestContextHolder.resetRequestAttributes();
