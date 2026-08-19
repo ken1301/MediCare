@@ -20,6 +20,7 @@ import com.carenest.backend.features.healthprofile.dto.response.HealthProfileRes
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
 import com.carenest.backend.features.healthprofile.mapper.HealthProfileMapper;
 import com.carenest.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.carenest.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,6 +59,7 @@ class HealthProfileServiceImplTest {
     @Mock private HealthProfileMapper healthProfileMapper;
     @Mock private GrowthRecordRepository growthRecordRepository;
     @Mock private FamilySecurityUtil familySecurityUtil;
+    @Mock private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
 
     @InjectMocks
     private HealthProfileServiceImpl healthProfileService;
@@ -118,6 +121,37 @@ class HealthProfileServiceImplTest {
         assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, request));
         verify(familyRepository, never()).findById(org.mockito.ArgumentMatchers.any());
         verify(healthProfileRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createHealthProfile_rejectsGenericDependentCreation() {
+        HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()
+                .fullName("Kid")
+                .dateOfBirth(LocalDate.of(2020, 1, 1))
+                .gender(Gender.OTHER)
+                .isChild(true)
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, request));
+        verify(familyRepository, never()).findById(org.mockito.ArgumentMatchers.any());
+        verify(healthProfileRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void createHealthProfile_mapsConcurrentPersonalProfileInsertToConflict() {
+        HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("unique personal profile"))
+                .when(healthProfileRepository).save(org.mockito.ArgumentMatchers.any(HealthProfile.class));
+
+        assertThrows(DuplicateResourceException.class, () -> healthProfileService.createHealthProfile(1L, request));
     }
 
     @Test
@@ -260,7 +294,7 @@ class HealthProfileServiceImplTest {
                 .build();
         LocalDate expectedDate = Instant.now().atZone(BUSINESS_ZONE).toLocalDate();
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(100L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(100L)).thenReturn(List.of());
@@ -297,7 +331,7 @@ class HealthProfileServiceImplTest {
                 .isChild(false)
                 .build();
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(101L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(101L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(101L)).thenReturn(List.of());
@@ -325,7 +359,7 @@ class HealthProfileServiceImplTest {
                 .weight(null)
                 .build();
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(102L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(102L)).thenReturn(Optional.of(profile));
         when(healthProfileRepository.save(profile)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(102L)).thenReturn(List.of());
@@ -338,5 +372,25 @@ class HealthProfileServiceImplTest {
         assertEquals(new java.math.BigDecimal("170.0"), captor.getValue().getHeightCm());
         assertNull(captor.getValue().getWeightKg());
         assertNull(captor.getValue().getBmi());
+    }
+
+    @Test
+    void deleteHealthProfile_softDeletesAndRevokesActivePrivacyGrants() {
+        HealthProfile profile = HealthProfile.builder()
+                .user(user)
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(103L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(103L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(103L)).thenReturn(Optional.of(profile));
+
+        healthProfileService.deleteHealthProfile(103L);
+
+        verify(profilePrivacyGrantRepository).revokeActiveGrantsForProfile(org.mockito.ArgumentMatchers.eq(103L), org.mockito.ArgumentMatchers.any());
+        verify(healthProfileRepository).save(profile);
+        assertTrue(profile.getDeletedAt() != null);
     }
 }

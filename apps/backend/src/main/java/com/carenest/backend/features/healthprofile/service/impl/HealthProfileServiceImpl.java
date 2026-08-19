@@ -91,6 +91,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));
         validateDateOfBirth(request.getDateOfBirth());
 
+        if (Boolean.TRUE.equals(request.getIsChild())) {
+            throw new BadRequestException("Vui lòng sử dụng luồng tạo hồ sơ người phụ thuộc");
+        }
+
         Family family = null;
         if (request.getFamilyId() != null) {
             familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
@@ -118,7 +122,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .isChild(request.getIsChild() != null ? request.getIsChild() : false)
                 .build();
 
-        HealthProfile savedProfile = healthProfileRepository.save(healthProfile);
+        HealthProfile savedProfile;
+        try {
+            savedProfile = healthProfileRepository.save(healthProfile);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new DuplicateResourceException("HealthProfile", "userId", userId.toString());
+        }
         if (family == null && !Boolean.TRUE.equals(savedProfile.getIsChild())) {
             provisionViewGrants(savedProfile, user);
         }
@@ -157,7 +166,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
-        HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(id)
+        HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
         healthProfile.setFullName(request.getFullName());
@@ -179,10 +188,11 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public void deleteHealthProfile(Long id) {
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
-        HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(id)
+        HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
         healthProfile.setDeletedAt(Instant.now());
+        profilePrivacyGrantRepository.revokeActiveGrantsForProfile(id, Instant.now());
         healthProfileRepository.save(healthProfile);
     }
 
@@ -191,7 +201,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public HealthProfileResponse updateMedicalInfo(Long id, MedicalInfoUpdateRequest request) {
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
-        HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(id)
+        HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
         healthProfile.setBloodType(request.getBloodType());

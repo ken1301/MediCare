@@ -51,11 +51,14 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     public GrowthRecordResponse addRecord(Long profileId, GrowthRecordCreateRequest request) {
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
-        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
+        HealthProfile profile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
 
         if (request.getRecordDate() == null) {
             throw new BadRequestException("Vui lòng nhập ngày ghi nhận");
+        }
+        if (profile.getDateOfBirth() == null) {
+            throw new BadRequestException("Vui lòng cập nhật ngày sinh trong hồ sơ trước khi ghi nhận chỉ số tăng trưởng");
         }
         if (request.getRecordDate().isAfter(LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Ngày ghi nhận không được ở tương lai");
@@ -64,22 +67,25 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
             throw new BadRequestException("Ngày ghi nhận không được trước ngày sinh");
         }
 
-        // Calculate BMI
-        BigDecimal bmi = null;
-        if (request.getWeightKg() != null && request.getHeightCm() != null && request.getHeightCm().compareTo(BigDecimal.ZERO) > 0) {
-            BigDecimal heightM = request.getHeightCm().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
-            bmi = request.getWeightKg().divide(heightM.multiply(heightM), 1, RoundingMode.HALF_UP);
-        }
+        GrowthRecord record = growthRecordRepository
+                .findByHealthProfileIdAndRecordDate(profileId, request.getRecordDate())
+                .orElseGet(() -> GrowthRecord.builder()
+                        .healthProfile(profile)
+                        .recordDate(request.getRecordDate())
+                        .build());
 
-        GrowthRecord record = GrowthRecord.builder()
-                .healthProfile(profile)
-                .recordDate(request.getRecordDate())
-                .weightKg(request.getWeightKg())
-                .heightCm(request.getHeightCm())
-                .headCircumferenceCm(request.getHeadCircumferenceCm())
-                .bmi(bmi)
-                .notes(request.getNotes())
-                .build();
+        if (request.getWeightKg() != null) record.setWeightKg(request.getWeightKg());
+        if (request.getHeightCm() != null) record.setHeightCm(request.getHeightCm());
+        if (request.getHeadCircumferenceCm() != null) record.setHeadCircumferenceCm(request.getHeadCircumferenceCm());
+        if (request.getNotes() != null) record.setNotes(request.getNotes());
+
+        if (record.getWeightKg() != null && record.getHeightCm() != null
+                && record.getHeightCm().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal heightM = record.getHeightCm().divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+            record.setBmi(record.getWeightKg().divide(heightM.multiply(heightM), 1, RoundingMode.HALF_UP));
+        } else {
+            record.setBmi(null);
+        }
 
         GrowthRecord savedRecord = growthRecordRepository.save(record);
 
@@ -133,10 +139,15 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     private GrowthRecordResponse enrichWithPercentilesAndAnomalies(GrowthRecord record, HealthProfile profile) {
         GrowthRecordResponse response = growthMapper.toResponse(record);
 
-        int ageMonths = Period.between(profile.getDateOfBirth(), record.getRecordDate()).getYears() * 12 +
-                        Period.between(profile.getDateOfBirth(), record.getRecordDate()).getMonths();
-
         boolean isAnomalous = false;
+
+        if (profile.getDateOfBirth() == null) {
+            response.setIsAnomalous(false);
+            return response;
+        }
+
+        Period age = Period.between(profile.getDateOfBirth(), record.getRecordDate());
+        int ageMonths = age.getYears() * 12 + age.getMonths();
 
         if (ageMonths <= 60) {
             // Weight Percentile (0-5 years)

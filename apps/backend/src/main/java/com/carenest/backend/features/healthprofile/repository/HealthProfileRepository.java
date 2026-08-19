@@ -1,7 +1,9 @@
 package com.carenest.backend.features.healthprofile.repository;
 
 import com.carenest.backend.features.healthprofile.entity.HealthProfile;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,6 +28,11 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     List<HealthProfile> findByUserIdAndDeletedAtIsNull(Long userId);
     List<HealthProfile> findByFamilyId(Long familyId);
     Optional<HealthProfile> findByIdAndDeletedAtIsNull(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select hp from HealthProfile hp where hp.id = :id and hp.deletedAt is null")
+    Optional<HealthProfile> findByIdForUpdateAndDeletedAtIsNull(@Param("id") Long id);
+
     Optional<HealthProfile> findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(Long familyId, Long userId);
     boolean existsByUserIdAndFamilyIdAndDeletedAtIsNull(Long userId, Long familyId);
     boolean existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(Long userId);

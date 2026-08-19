@@ -32,4 +32,16 @@ public interface ProfilePrivacyGrantRepository extends JpaRepository<ProfilePriv
             @Param("userId") Long userId,
             @Param("revokedAt") java.time.Instant revokedAt
     );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update ProfilePrivacyGrant grant
+               set grant.revokedAt = :revokedAt
+             where grant.profile.id = :profileId
+               and grant.revokedAt is null
+            """)
+    int revokeActiveGrantsForProfile(
+            @Param("profileId") Long profileId,
+            @Param("revokedAt") java.time.Instant revokedAt
+    );
 }
