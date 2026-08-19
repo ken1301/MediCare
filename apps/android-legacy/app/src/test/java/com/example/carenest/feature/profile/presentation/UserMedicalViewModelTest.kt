@@ -156,6 +156,25 @@ class UserMedicalViewModelTest {
     }
 
     @Test
+    fun loadProfile_exposesRetryableProfileLoadErrorWithoutFakeProfileData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource()
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("profile not configured", viewModel.uiState.value.profileLoadError)
+            assertNull(viewModel.uiState.value.profileData)
+            assertEquals(1, repository.getFamilyProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun saveMedicalProfile_updatesSuccessStateWhenRepositorySucceeds() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

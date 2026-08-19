@@ -148,6 +148,42 @@ fun UserMedicalScreen(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = PrimaryBlue)
             }
+        } else if (state.profileData == null && state.profileLoadError != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = Color(0xFFB91C1C),
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Text(
+                        "Không thể tải hồ sơ sức khỏe",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1E293B),
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        state.profileLoadError.orEmpty(),
+                        fontSize = 14.sp,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center
+                    )
+                    OutlinedButton(onClick = { viewModel.loadProfile(profileId) }) {
+                        Text("Thử lại")
+                    }
+                }
+            }
         } else {
             Column(
                 modifier = Modifier

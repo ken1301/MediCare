@@ -47,6 +47,7 @@ data class UserMedicalUiState(
     val chronicDiseases: String = "",
     val emergencyName: String = "",
     val emergencyPhone: String = "",
+    val profileLoadError: String? = null,
     val error: String? = null,
     val successMessage: String? = null
 )
@@ -64,6 +65,7 @@ class UserMedicalViewModel(
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    profileLoadError = null,
                     error = null,
                     successMessage = if (clearSuccessMessage) null else it.successMessage
                 )
@@ -74,6 +76,7 @@ class UserMedicalViewModel(
                     it.copy(
                         isLoading = false,
                         profileData = profile,
+                        profileLoadError = null,
                         fullName = profile.name,
                         relationship = profile.role,
                         birthday = profile.dateOfBirth,
@@ -91,6 +94,7 @@ class UserMedicalViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        profileLoadError = e.localizedMessage ?: "Không thể tải hồ sơ sức khỏe",
                         error = e.localizedMessage ?: "Không thể tải hồ sơ sức khỏe"
                     )
                 }
