@@ -2,6 +2,7 @@ package com.carenest.backend.features.auth.service.impl;
 
 import com.carenest.backend.config.security.JwtService;
 import com.carenest.backend.core.exception.BadRequestException;
+import com.carenest.backend.core.ratelimit.RedisAtomicCounter;
 import com.carenest.backend.features.auth.dto.request.GoogleLoginRequest;
 import com.carenest.backend.features.auth.dto.request.LoginRequest;
 import com.carenest.backend.features.auth.dto.request.UpdateUserRequest;
@@ -83,6 +84,8 @@ class AuthServiceImplTest {
     private PasswordResetMailService passwordResetMailService;
     @Mock
     private RedisTemplate<String, Object> redisTemplate;
+    @Mock
+    private RedisAtomicCounter redisAtomicCounter;
     @Mock
     private ValueOperations<String, Object> valueOperations;
     @Mock
@@ -190,7 +193,7 @@ class AuthServiceImplTest {
         when(userRepository.existsByEmail("test@example.com")).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
-        when(valueOperations.increment(anyString())).thenReturn(1L);
+        when(redisAtomicCounter.increment(anyString(), any())).thenReturn(1L);
         when(passwordEncoder.encode(anyString())).thenReturn("otp-hash");
 
         authService.forgotPassword(request);
@@ -207,7 +210,7 @@ class AuthServiceImplTest {
         when(userRepository.existsByEmail("notfound@example.com")).thenReturn(false);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
-        when(valueOperations.increment(anyString())).thenReturn(1L);
+        when(redisAtomicCounter.increment(anyString(), any())).thenReturn(1L);
 
         assertDoesNotThrow(() -> authService.forgotPassword(request));
         verify(passwordResetMailService, never()).sendOtp(anyString(), anyString());
@@ -231,7 +234,7 @@ class AuthServiceImplTest {
         request.setEmail("test@example.com");
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
-        when(valueOperations.increment(anyString())).thenReturn(6L);
+        when(redisAtomicCounter.increment(anyString(), any())).thenReturn(6L);
 
         assertThrows(com.carenest.backend.core.exception.RateLimitExceededException.class,
                 () -> authService.forgotPassword(request));
@@ -245,7 +248,7 @@ class AuthServiceImplTest {
         when(userRepository.existsByEmail("test@example.com")).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.setIfAbsent(anyString(), eq("1"), any())).thenReturn(true);
-        when(valueOperations.increment(anyString())).thenReturn(1L);
+        when(redisAtomicCounter.increment(anyString(), any())).thenReturn(1L);
         when(passwordEncoder.encode(anyString())).thenReturn("otp-hash");
         doThrow(new org.springframework.core.task.TaskRejectedException("queue full"))
                 .when(passwordResetMailService).sendOtp(eq("test@example.com"), anyString());
@@ -306,7 +309,7 @@ class AuthServiceImplTest {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
         when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(false);
-        when(valueOperations.increment(OTP_ATTEMPTS_KEY)).thenReturn(1L);
+        when(redisAtomicCounter.increment(eq(OTP_ATTEMPTS_KEY), any())).thenReturn(1L);
 
         assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
         verify(userRepository, never()).save(any());
@@ -323,7 +326,7 @@ class AuthServiceImplTest {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
         when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(false);
-        when(valueOperations.increment(OTP_ATTEMPTS_KEY)).thenReturn(5L);
+        when(redisAtomicCounter.increment(eq(OTP_ATTEMPTS_KEY), any())).thenReturn(5L);
 
         assertThrows(com.carenest.backend.core.exception.RateLimitExceededException.class,
                 () -> authService.resetPassword(request));

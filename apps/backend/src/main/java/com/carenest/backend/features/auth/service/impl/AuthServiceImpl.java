@@ -5,6 +5,7 @@ import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.core.exception.DuplicateResourceException;
 import com.carenest.backend.core.exception.RateLimitExceededException;
 import com.carenest.backend.core.exception.ResourceNotFoundException;
+import com.carenest.backend.core.ratelimit.RedisAtomicCounter;
 import com.carenest.backend.features.auth.dto.request.LoginRequest;
 import com.carenest.backend.features.auth.dto.request.RegisterRequest;
 import com.carenest.backend.features.auth.dto.response.AuthResponse;
@@ -82,6 +83,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserMapper userMapper;
     private final PasswordResetMailService passwordResetMailService;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final RedisAtomicCounter redisAtomicCounter;
     private final RefreshTokenSessionService refreshTokenSessionService;
     private final MeterRegistry meterRegistry;
 
@@ -431,21 +433,15 @@ public class AuthServiceImpl implements AuthService {
             throw new RateLimitExceededException("Vui lòng chờ trước khi yêu cầu mã OTP mới.");
         }
 
-        Long requestCount = redisTemplate.opsForValue().increment(otpRequestCountKeyFor(email));
-        if (requestCount != null && requestCount == 1L) {
-            redisTemplate.expire(otpRequestCountKeyFor(email), OTP_REQUEST_WINDOW);
-        }
-        if (requestCount != null && requestCount > MAX_OTP_REQUESTS_PER_WINDOW) {
+        long requestCount = redisAtomicCounter.increment(otpRequestCountKeyFor(email), OTP_REQUEST_WINDOW);
+        if (requestCount > MAX_OTP_REQUESTS_PER_WINDOW) {
             throw new RateLimitExceededException("Bạn đã yêu cầu quá nhiều mã OTP. Vui lòng thử lại sau.");
         }
     }
 
     private void registerFailedOtpAttempt(String otpKey, String attemptsKey) {
-        Long failedAttempts = redisTemplate.opsForValue().increment(attemptsKey);
-        if (failedAttempts != null && failedAttempts == 1L) {
-            redisTemplate.expire(attemptsKey, OTP_TTL);
-        }
-        if (failedAttempts != null && failedAttempts >= MAX_OTP_ATTEMPTS) {
+        long failedAttempts = redisAtomicCounter.increment(attemptsKey, OTP_TTL);
+        if (failedAttempts >= MAX_OTP_ATTEMPTS) {
             redisTemplate.delete(List.of(otpKey, attemptsKey));
             throw new RateLimitExceededException("Mã OTP đã bị khóa do nhập sai quá nhiều lần.");
         }

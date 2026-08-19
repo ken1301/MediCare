@@ -207,13 +207,6 @@
         </dependency>
 -->
 
-        <!-- Bucket4j for Rate Limiting -->
-        <dependency>
-            <groupId>com.bucket4j</groupId>
-            <artifactId>bucket4j-core</artifactId>
-            <version>8.1.0</version>
-        </dependency>
-
         <!-- WebSocket + STOMP: Family Chat Box real-time -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
