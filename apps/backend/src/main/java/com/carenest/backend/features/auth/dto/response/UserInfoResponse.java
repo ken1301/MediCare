@@ -14,5 +14,4 @@ public class UserInfoResponse {
     private LocalDate dateOfBirth;
     private String gender;
     private String role;
-    private Boolean isVerified;
 }

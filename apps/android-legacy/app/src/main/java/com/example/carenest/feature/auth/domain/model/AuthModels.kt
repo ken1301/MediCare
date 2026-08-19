@@ -39,8 +39,7 @@ data class UserInfo(
     val avatarUrl: String? = null,
     val dateOfBirth: String? = null,
     val gender: String? = null,
-    val role: String = "USER",
-    val isVerified: Boolean? = null
+    val role: String = "USER"
 )
 
 data class UpdateCurrentUserRequest(
@@ -65,4 +64,3 @@ data class ResetPasswordRequest(
 data class GoogleLoginRequest(
     val idToken: String
 )
-
