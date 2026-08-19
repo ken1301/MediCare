@@ -10,6 +10,26 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+enum class MedicineUnit {
+    TABLET,
+    CAPSULE,
+    ML,
+    MG,
+    G,
+    DROP,
+    PUFF,
+    SACHET,
+    PIECE,
+    VIAL,
+    AMPOULE,
+    TUBE,
+    SPRAY,
+    PATCH,
+    BOTTLE,
+    DOSE,
+    OTHER
+}
+
 data class CabinetResponse(
     val id: Long = 0,
     val familyId: Long? = null,
@@ -22,7 +42,8 @@ data class CabinetResponse(
 data class CabinetMedicineResponse(
     val id: Long = 0,
     val medicineName: String = "",
-    val quantity: Int = 0,
+    val quantity: Double = 0.0,
+    val inventoryUnit: MedicineUnit? = null,
     val unit: String = "vien",
     val expiryDate: String? = null,
     val addedDate: String? = null,
@@ -39,16 +60,18 @@ data class CreateCabinetRequest(
 
 data class CreateCabinetMedicineRequest(
     val medicineName: String,
-    val quantity: Int,
+    val quantity: Double,
     val unit: String,
+    val inventoryUnit: MedicineUnit? = null,
     val expiryDate: String? = null,
     val notes: String? = null
 )
 
 data class UpdateCabinetMedicineRequest(
     val medicineName: String? = null,
-    val quantity: Int? = null,
+    val quantity: Double? = null,
     val unit: String? = null,
+    val inventoryUnit: MedicineUnit? = null,
     val expiryDate: String? = null,
     val notes: String? = null
 )
@@ -74,6 +97,8 @@ data class MedicationScheduleResponse(
     val healthProfileId: Long? = null,
     val medicineName: String = "",
     val dosage: String = "",
+    val doseQuantity: Double? = null,
+    val doseUnit: MedicineUnit? = null,
     val frequency: String = "DAILY",
     val timesPerDay: Int = 1,
     val timeSlots: List<String> = emptyList(),
@@ -86,6 +111,8 @@ data class MedicationScheduleResponse(
 data class CreateMedicationScheduleRequest(
     val medicineName: String,
     val dosage: String,
+    val doseQuantity: Double? = null,
+    val doseUnit: MedicineUnit? = null,
     val frequency: String = "DAILY",
     val timesPerDay: Int,
     val timeSlots: List<String>,

@@ -1,19 +1,26 @@
 package com.carenest.backend.features.medication.repository;
 
 import com.carenest.backend.features.medication.entity.MedicationLog;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface MedicationLogRepository extends JpaRepository<MedicationLog, Long> {
     List<MedicationLog> findAllByMedicationId(Long medicationId);
     List<MedicationLog> findAllByMedicationIdAndScheduledTimeBetween(Long medicationId, Instant start, Instant end);
     boolean existsByMedicationIdAndScheduledTime(Long medicationId, Instant scheduledTime);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT log FROM MedicationLog log WHERE log.id = :id")
+    Optional<MedicationLog> findByIdForUpdate(@Param("id") Long id);
     @Query("""
             SELECT log
             FROM MedicationLog log

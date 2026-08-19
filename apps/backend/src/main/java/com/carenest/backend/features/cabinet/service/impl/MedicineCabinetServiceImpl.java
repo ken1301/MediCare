@@ -21,6 +21,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carenest.backend.features.medication.enums.MedicineUnit;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +35,7 @@ import java.util.stream.Collectors;
 public class MedicineCabinetServiceImpl implements MedicineCabinetService {
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
 
     private final MedicineCabinetRepository cabinetRepository;
     private final CabinetMedicineRepository medicineRepository;
@@ -92,6 +96,16 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         if (request.getMedicineName() == null || request.getMedicineName().trim().isEmpty()) {
             throw new BadRequestException("Tên thuốc không được để trống");
         }
+        if (request.getQuantity() == null || request.getQuantity().compareTo(new BigDecimal("0.001")) < 0) {
+            throw new BadRequestException("Số lượng phải lớn hơn hoặc bằng 0.001");
+        }
+        if (request.getQuantity().stripTrailingZeros().scale() > 3) {
+            throw new BadRequestException("Số lượng không được vượt quá 3 chữ số thập phân");
+        }
+        if (request.getQuantity().compareTo(MAX_QUANTITY) > 0) {
+            throw new BadRequestException("Số lượng không được vượt quá 999999999.999");
+        }
+
         String normalizedName = request.getMedicineName().trim();
 
         Optional<CabinetMedicine> existing = medicineRepository
@@ -100,7 +114,19 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         CabinetMedicine medicine;
         if (existing.isPresent()) {
             medicine = existing.get();
-            medicine.setQuantity(medicine.getQuantity() + request.getQuantity());
+
+            MedicineUnit existingUnit = medicine.getInventoryUnit();
+            MedicineUnit requestUnit = request.getInventoryUnit();
+            if (existingUnit != null && requestUnit != null && !existingUnit.equals(requestUnit)) {
+                throw new BadRequestException("Không thể gộp thuốc có đơn vị chuẩn hóa khác nhau ("
+                        + existingUnit + " vs " + requestUnit + ")");
+            }
+            if (existingUnit == null && requestUnit != null) {
+                medicine.setInventoryUnit(requestUnit);
+            }
+
+            BigDecimal currentQty = medicine.getQuantity() != null ? medicine.getQuantity() : BigDecimal.ZERO;
+            medicine.setQuantity(currentQty.add(request.getQuantity()));
             if (request.getUnit() != null) medicine.setUnit(request.getUnit());
             if (request.getExpiryDate() != null) medicine.setExpiryDate(request.getExpiryDate());
             if (request.getNotes() != null) medicine.setNotes(request.getNotes());
@@ -110,6 +136,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
                     .medicineName(normalizedName)
                     .quantity(request.getQuantity())
                     .unit(request.getUnit())
+                    .inventoryUnit(request.getInventoryUnit())
                     .expiryDate(request.getExpiryDate())
                     .notes(request.getNotes())
                     .build();
@@ -148,7 +175,32 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
             }
             medicine.setMedicineName(normalizedName);
         }
-        if (request.getQuantity() != null) medicine.setQuantity(request.getQuantity());
+
+        if (request.getQuantity() != null) {
+            if (request.getQuantity().compareTo(BigDecimal.ZERO) < 0) {
+                throw new BadRequestException("Số lượng không được âm");
+            }
+            if (request.getQuantity().stripTrailingZeros().scale() > 3) {
+                throw new BadRequestException("Số lượng không được vượt quá 3 chữ số thập phân");
+            }
+            if (request.getQuantity().compareTo(MAX_QUANTITY) > 0) {
+                throw new BadRequestException("Số lượng không được vượt quá 999999999.999");
+            }
+            medicine.setQuantity(request.getQuantity());
+        }
+
+        if (request.getInventoryUnit() != null) {
+            MedicineUnit currentUnit = medicine.getInventoryUnit();
+            MedicineUnit newUnit = request.getInventoryUnit();
+            if (currentUnit != null && !currentUnit.equals(newUnit)) {
+                BigDecimal currentQty = medicine.getQuantity() != null ? medicine.getQuantity() : BigDecimal.ZERO;
+                if (currentQty.compareTo(BigDecimal.ZERO) > 0) {
+                    throw new BadRequestException("Không thể đổi đơn vị chuẩn hóa khi số lượng thuốc trong kho lớn hơn 0");
+                }
+            }
+            medicine.setInventoryUnit(newUnit);
+        }
+
         if (request.getUnit() != null) medicine.setUnit(request.getUnit());
         if (request.getExpiryDate() != null) medicine.setExpiryDate(request.getExpiryDate());
         if (request.getNotes() != null) medicine.setNotes(request.getNotes());
@@ -182,7 +234,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         if ("expired".equalsIgnoreCase(status)) {
             medicines = medicineRepository.findByCabinetIdAndExpiryDateBefore(cabinetId, LocalDate.now(BUSINESS_ZONE));
         } else if ("low-stock".equalsIgnoreCase(status)) {
-            medicines = medicineRepository.findByCabinetIdAndQuantityLessThanEqual(cabinetId, 5);
+            medicines = medicineRepository.findByCabinetIdAndQuantityLessThanEqual(cabinetId, new BigDecimal("5"));
         } else {
             medicines = medicineRepository.findByCabinetId(cabinetId);
         }

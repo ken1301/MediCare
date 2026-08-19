@@ -16,6 +16,7 @@ import com.example.carenest.feature.medical.data.remote.CreateMedicationSchedule
 import com.example.carenest.feature.medical.data.remote.MedicationLogResponse
 import com.example.carenest.feature.medical.data.remote.MedicationScheduleResponse
 import com.example.carenest.feature.medical.data.remote.MedicineApi
+import com.example.carenest.feature.medical.data.remote.MedicineUnit
 import com.example.carenest.feature.medical.data.remote.UpdateCabinetMedicineRequest
 import com.example.carenest.feature.medical.data.remote.ParseOcrRequest
 import com.example.carenest.feature.medical.data.remote.ParsedMedicationDto
@@ -127,8 +128,9 @@ class MedicineViewModel(
 
     fun addMedicine(
         name: String,
-        quantity: Int,
+        quantity: Double,
         unit: String,
+        inventoryUnit: MedicineUnit? = null,
         expiryDate: String?,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
@@ -173,6 +175,7 @@ class MedicineViewModel(
                         medicineName = name,
                         quantity = quantity,
                         unit = unit,
+                        inventoryUnit = inventoryUnit,
                         expiryDate = expiryDate?.ifBlank { null }
                     )
                 )
@@ -199,7 +202,26 @@ class MedicineViewModel(
         }
     }
 
-    fun updateMedicineQuantity(medicineId: Long, newQuantity: Int) {
+    fun addMedicine(
+        name: String,
+        quantity: Int,
+        unit: String,
+        expiryDate: String?,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        addMedicine(
+            name = name,
+            quantity = quantity.toDouble(),
+            unit = unit,
+            inventoryUnit = null,
+            expiryDate = expiryDate,
+            onSuccess = onSuccess,
+            onError = onError
+        )
+    }
+
+    fun updateMedicineQuantity(medicineId: Long, newQuantity: Double) {
         viewModelScope.launch(Dispatchers.IO) {
             _isActionLoading.value = true
             try {
@@ -217,6 +239,10 @@ class MedicineViewModel(
                 _isActionLoading.value = false
             }
         }
+    }
+
+    fun updateMedicineQuantity(medicineId: Long, newQuantity: Int) {
+        updateMedicineQuantity(medicineId, newQuantity.toDouble())
     }
 
     fun deleteMedicine(medicineId: Long) {
@@ -254,7 +280,7 @@ class MedicineViewModel(
         }
         result = when (_selectedFilter.value) {
             "Sắp hết hạn" -> result.filter { it.isExpiring }
-            "Hết hàng" -> result.filter { it.quantity <= 0 }
+            "Hết hàng" -> result.filter { it.quantity <= 0.0 }
             "Hết hạn" -> result.filter { it.isExpired }
             else -> result
         }
@@ -371,6 +397,8 @@ class MedicineViewModel(
         profileId: Long,
         medicineName: String,
         dosage: String,
+        doseQuantity: Double? = null,
+        doseUnit: MedicineUnit? = null,
         timesPerDay: Int,
         startDate: String,
         endDate: String,
@@ -391,6 +419,8 @@ class MedicineViewModel(
                     CreateMedicationScheduleRequest(
                         medicineName = medicineName,
                         dosage = dosage,
+                        doseQuantity = doseQuantity,
+                        doseUnit = doseUnit,
                         timesPerDay = timesPerDay,
                         timeSlots = timeSlots,
                         startDate = startDate,

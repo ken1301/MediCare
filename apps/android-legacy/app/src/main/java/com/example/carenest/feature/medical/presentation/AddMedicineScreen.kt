@@ -56,6 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.carenest.core.presentation.theme.PrimaryBlue
+import com.example.carenest.feature.medical.PRACTICAL_MEDICINE_UNITS
+import com.example.carenest.feature.medical.hasValidDecimalScale
+import com.example.carenest.feature.medical.sanitizeDecimalInput
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -72,16 +75,19 @@ fun AddMedicineScreen(
     val isActionLoading by viewModel.isActionLoading.collectAsState()
     var name by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("") }
-    var unit by remember { mutableStateOf("viên") }
+    val practicalUnits = PRACTICAL_MEDICINE_UNITS
+    var selectedUnitOption by remember { mutableStateOf(practicalUnits.first()) }
     var expiryDate by remember { mutableStateOf("") }
     var selectedExpiryDate by remember { mutableStateOf<LocalDate?>(null) }
-    val quantityValue = quantity.toIntOrNull()
+    val quantityValue = quantity.toDoubleOrNull()
+    val isQuantityValid = quantityValue != null &&
+        quantityValue.isFinite() &&
+        quantityValue > 0.0 &&
+        hasValidDecimalScale(quantityValue, 3)
     val canSubmit = name.isNotBlank() &&
-        quantityValue != null &&
-        quantityValue >= 1 &&
+        isQuantityValid &&
         selectedExpiryDate != null &&
         !isActionLoading
-    val units = listOf("viên", "gói", "chai", "tuýp", "hộp")
     val context = LocalContext.current
     val dateFormatter = remember { DateTimeFormatter.ISO_LOCAL_DATE }
     val datePickerDialog = remember(selectedExpiryDate) {
@@ -205,16 +211,16 @@ fun AddMedicineScreen(
                     )
                     OutlinedTextField(
                         value = quantity,
-                        onValueChange = { quantity = it.filter(Char::isDigit) },
+                        onValueChange = { quantity = sanitizeDecimalInput(it) },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Số lượng *") },
                         placeholder = { Text("1") },
                         leadingIcon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null) },
                         singleLine = true,
-                        isError = quantity.isNotBlank() && (quantityValue == null || quantityValue < 1),
+                        isError = quantity.isNotBlank() && !isQuantityValid,
                         supportingText = {
-                            if (quantity.isNotBlank() && (quantityValue == null || quantityValue < 1)) {
-                                Text("Số lượng phải lớn hơn hoặc bằng 1")
+                            if (quantity.isNotBlank() && !isQuantityValid) {
+                                Text("Số lượng phải lớn hơn 0 và tối đa 3 chữ số thập phân")
                             }
                         },
                     )
@@ -224,17 +230,17 @@ fun AddMedicineScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            units.forEach { item ->
-                                val selected = item == unit
+                            practicalUnits.forEach { item ->
+                                val selected = item == selectedUnitOption
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) PrimaryBlue else Color(0xFFE5E8EC))
-                                        .clickable { unit = item }
+                                        .clickable { selectedUnitOption = item }
                                         .padding(horizontal = 14.dp, vertical = 8.dp),
                                 ) {
                                     Text(
-                                        text = item,
+                                        text = item.label,
                                         color = if (selected) Color.White else Color(0xFF181C1F),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -280,9 +286,10 @@ fun AddMedicineScreen(
             Button(
                 onClick = {
                     viewModel.addMedicine(
-                        name = name,
-                        quantity = quantityValue ?: 0,
-                        unit = unit,
+                        name = name.trim(),
+                        quantity = quantityValue ?: 0.0,
+                        unit = selectedUnitOption.label,
+                        inventoryUnit = selectedUnitOption.unit,
                         expiryDate = expiryDate,
                         onSuccess = {
                             Toast.makeText(context, "Đã thêm thuốc thành công", Toast.LENGTH_SHORT).show()

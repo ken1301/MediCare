@@ -22,6 +22,12 @@ public class CreateMedicationRequest {
 
     private String dosage;
 
+    @jakarta.validation.constraints.DecimalMin(value = "0.001", message = "Liều lượng phải lớn hơn hoặc bằng 0.001")
+    @jakarta.validation.constraints.Digits(integer = 9, fraction = 3, message = "Liều lượng chỉ hỗ trợ tối đa 9 chữ số nguyên và 3 chữ số thập phân")
+    private java.math.BigDecimal doseQuantity;
+
+    private com.carenest.backend.features.medication.enums.MedicineUnit doseUnit;
+
     @NotNull(message = "Tần suất uống thuốc không được để trống")
     private MedicationFrequency frequency;
 

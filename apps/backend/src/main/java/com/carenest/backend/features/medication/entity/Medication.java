@@ -35,6 +35,13 @@ public class Medication extends BaseEntity {
     @Column(length = 100)
     private String dosage;
 
+    @Column(name = "dose_quantity", precision = 12, scale = 3)
+    private java.math.BigDecimal doseQuantity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dose_unit", length = 30)
+    private com.carenest.backend.features.medication.enums.MedicineUnit doseUnit;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private MedicationFrequency frequency;

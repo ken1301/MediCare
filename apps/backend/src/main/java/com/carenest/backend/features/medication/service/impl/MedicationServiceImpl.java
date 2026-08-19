@@ -29,6 +29,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.cache.CacheManager;
 
+import com.carenest.backend.features.cabinet.entity.CabinetMedicine;
+import com.carenest.backend.features.cabinet.entity.MedicineCabinet;
+import com.carenest.backend.features.medication.enums.MedicineUnit;
+
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -37,6 +42,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,6 +51,7 @@ public class MedicationServiceImpl implements MedicationService {
 
     private static final int OPEN_ENDED_SCHEDULE_HORIZON_DAYS = 90;
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final BigDecimal MAX_TYPED_QUANTITY = new BigDecimal("999999999.999");
 
     private final MedicationRepository medicationRepository;
     private final MedicationLogRepository medicationLogRepository;
@@ -80,6 +87,7 @@ public class MedicationServiceImpl implements MedicationService {
         validateDates(request.getStartDate(), request.getEndDate());
         validateTimeSlots(request.getTimeSlots());
         validateSupportedFrequency(request.getFrequency());
+        validateDose(request.getDoseQuantity(), request.getDoseUnit());
 
         Medication medication = medicationMapper.toEntity(request);
         medication.setHealthProfile(profile);
@@ -114,6 +122,14 @@ public class MedicationServiceImpl implements MedicationService {
         if (request.getMedicineName() != null) medication.setMedicineName(request.getMedicineName());
         if (request.getDosage() != null) medication.setDosage(request.getDosage());
         if (request.getNotes() != null) medication.setNotes(request.getNotes());
+
+        if (request.getDoseQuantity() != null || request.getDoseUnit() != null) {
+            BigDecimal targetQty = request.getDoseQuantity() != null ? request.getDoseQuantity() : medication.getDoseQuantity();
+            MedicineUnit targetUnit = request.getDoseUnit() != null ? request.getDoseUnit() : medication.getDoseUnit();
+            validateDose(targetQty, targetUnit);
+            medication.setDoseQuantity(targetQty);
+            medication.setDoseUnit(targetUnit);
+        }
 
         if (!terminal && request.getFrequency() != null && request.getFrequency() != medication.getFrequency()) {
             validateSupportedFrequency(request.getFrequency());
@@ -241,7 +257,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void checkInMedicationLog(Long logId, CheckInMedicationRequest request) {
-        MedicationLog log = medicationLogRepository.findById(logId)
+        MedicationLog log = medicationLogRepository.findByIdForUpdate(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicationLog", logId));
 
         familySecurityUtil.checkCanWriteHealthProfile(log.getMedication().getHealthProfile().getId());
@@ -263,46 +279,69 @@ public class MedicationServiceImpl implements MedicationService {
         }
 
         log.setStatus(newStatus);
+        if (request.getNotes() != null) {
+            log.setNotes(request.getNotes());
+        }
+
         if (newStatus == MedicationLogStatus.TAKEN) {
             log.setTakenTime(Instant.now());
 
-            // Tự động trừ thuốc trong tủ của gia đình khi đánh dấu đã uống thuốc
-            HealthProfile profile = log.getMedication().getHealthProfile();
-            if (profile.getFamily() != null) {
-                Long familyId = profile.getFamily().getId();
-                medicineCabinetRepository.findByFamilyId(familyId).ifPresent(cabinet -> {
-                    String medicineName = log.getMedication().getMedicineName();
-                    cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(cabinet.getId(), medicineName)
-                            .ifPresent(cabMed -> {
-                                int doseQty = parseDosageQuantity(log.getMedication().getDosage());
-                                cabMed.setQuantity(Math.max(0, cabMed.getQuantity() - doseQty));
-                                cabinetMedicineRepository.save(cabMed);
-                            });
-                });
+            Medication med = log.getMedication();
+            if (med.getDoseQuantity() != null && med.getDoseUnit() != null) {
+                HealthProfile profile = med.getHealthProfile();
+                if (profile != null && profile.getFamily() != null) {
+                    Long familyId = profile.getFamily().getId();
+                    Optional<MedicineCabinet> cabinetOpt = medicineCabinetRepository.findByFamilyId(familyId);
+                    if (cabinetOpt.isPresent()) {
+                        MedicineCabinet cabinet = cabinetOpt.get();
+                        Optional<CabinetMedicine> cabMedOpt = cabinetMedicineRepository
+                                .findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(cabinet.getId(), med.getMedicineName());
+                        if (cabMedOpt.isPresent()) {
+                            CabinetMedicine cabMed = cabMedOpt.get();
+                            if (cabMed.getInventoryUnit() != null && cabMed.getInventoryUnit() == med.getDoseUnit()) {
+                                BigDecimal currentQty = cabMed.getQuantity() != null ? cabMed.getQuantity() : BigDecimal.ZERO;
+                                BigDecimal requiredQty = med.getDoseQuantity();
+                                if (currentQty.compareTo(requiredQty) >= 0) {
+                                    cabMed.setQuantity(currentQty.subtract(requiredQty));
+                                    cabinetMedicineRepository.save(cabMed);
+
+                                    log.setStockCabinetMedicineId(cabMed.getId());
+                                    log.setStockDeductedQuantity(requiredQty);
+                                    log.setStockDeductedUnit(med.getDoseUnit());
+                                }
+                            }
+                        }
+                    }
+                }
             }
         } else {
             log.setTakenTime(null);
 
-            // Tự động cộng trả lại thuốc vào tủ gia đình nếu trước đó đã đánh dấu TAKEN
             if (oldStatus == MedicationLogStatus.TAKEN) {
-                HealthProfile profile = log.getMedication().getHealthProfile();
-                if (profile.getFamily() != null) {
-                    Long familyId = profile.getFamily().getId();
-                    medicineCabinetRepository.findByFamilyId(familyId).ifPresent(cabinet -> {
-                        String medicineName = log.getMedication().getMedicineName();
-                        cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(cabinet.getId(), medicineName)
-                                .ifPresent(cabMed -> {
-                                    int doseQty = parseDosageQuantity(log.getMedication().getDosage());
-                                    cabMed.setQuantity(cabMed.getQuantity() + doseQty);
-                                    cabinetMedicineRepository.save(cabMed);
-                                });
-                    });
+                if (log.getStockCabinetMedicineId() != null
+                        && log.getStockDeductedQuantity() != null
+                        && log.getStockDeductedUnit() != null) {
+
+                    Long cabMedId = log.getStockCabinetMedicineId();
+                    CabinetMedicine cabMed = cabinetMedicineRepository.findByIdForUpdate(cabMedId)
+                            .orElseThrow(() -> new BadRequestException(
+                                    "Không thể hoàn trả thuốc vào tủ: bản ghi thuốc trong kho (ID " + cabMedId + ") không còn tồn tại"));
+
+                    if (cabMed.getInventoryUnit() == null || cabMed.getInventoryUnit() != log.getStockDeductedUnit()) {
+                        throw new BadRequestException(
+                                "Không thể hoàn trả thuốc vào tủ: đơn vị trong kho (" + cabMed.getInventoryUnit()
+                                        + ") không khớp với đơn vị đã trừ (" + log.getStockDeductedUnit() + ")");
+                    }
+
+                    BigDecimal currentQty = cabMed.getQuantity() != null ? cabMed.getQuantity() : BigDecimal.ZERO;
+                    cabMed.setQuantity(currentQty.add(log.getStockDeductedQuantity()));
+                    cabinetMedicineRepository.save(cabMed);
+
+                    log.setStockCabinetMedicineId(null);
+                    log.setStockDeductedQuantity(null);
+                    log.setStockDeductedUnit(null);
                 }
             }
-        }
-
-        if (request.getNotes() != null) {
-            log.setNotes(request.getNotes());
         }
 
         medicationLogRepository.save(log);
@@ -310,38 +349,22 @@ public class MedicationServiceImpl implements MedicationService {
         evictDashboardCache(log.getMedication().getHealthProfile());
     }
 
-    private int parseDosageQuantity(String dosage) {
-        if (dosage == null || dosage.trim().isEmpty()) {
-            return 1; // Mặc định 1 nếu trống
+    private void validateDose(BigDecimal doseQuantity, MedicineUnit doseUnit) {
+        if (doseQuantity == null && doseUnit == null) {
+            return;
         }
-
-        String clean = dosage.trim().replaceAll(",", ".");
-
-        // Khớp số hoặc phân số ở đầu chuỗi (ví dụ: "1", "2.5", "1/2", "0.5")
-        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile("^(\\d+(?:\\.\\d+)?|\\d+/\\d+)");
-        java.util.regex.Matcher matcher = pattern.matcher(clean);
-
-        if (matcher.find()) {
-            String val = matcher.group(1);
-            if (val.contains("/")) {
-                String[] parts = val.split("/");
-                try {
-                    double num = Double.parseDouble(parts[0]);
-                    double den = Double.parseDouble(parts[1]);
-                    return (int) Math.max(1, Math.round(num / den));
-                } catch (Exception e) {
-                    return 1;
-                }
-            } else {
-                try {
-                    double valDouble = Double.parseDouble(val);
-                    return (int) Math.max(1, Math.round(valDouble));
-                } catch (Exception e) {
-                    return 1;
-                }
-            }
+        if (doseQuantity == null || doseUnit == null) {
+            throw new BadRequestException("doseQuantity và doseUnit phải cùng được cung cấp hoặc cùng để trống");
         }
-        return 1; // Fallback mặc định là 1 nếu không tìm thấy số
+        if (doseQuantity.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BadRequestException("doseQuantity phải lớn hơn 0");
+        }
+        if (doseQuantity.stripTrailingZeros().scale() > 3) {
+            throw new BadRequestException("doseQuantity không được vượt quá 3 chữ số thập phân");
+        }
+        if (doseQuantity.compareTo(MAX_TYPED_QUANTITY) > 0) {
+            throw new BadRequestException("doseQuantity không được vượt quá 999999999.999");
+        }
     }
 
     private void generateLogsForMedication(Medication medication) {

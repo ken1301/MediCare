@@ -7,7 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -59,6 +62,13 @@ import androidx.compose.ui.unit.sp
 import com.example.carenest.core.presentation.theme.PrimaryBlue
 import com.example.carenest.feature.dashboard.presentation.DashboardState
 import com.example.carenest.feature.dashboard.presentation.DashboardViewModel
+import com.example.carenest.feature.medical.PRACTICAL_MEDICINE_UNITS
+import com.example.carenest.feature.medical.data.remote.MedicineUnit
+import com.example.carenest.feature.medical.formatQuantity
+import com.example.carenest.feature.medical.getDisplayName
+import com.example.carenest.feature.medical.hasValidDecimalScale
+import com.example.carenest.feature.medical.parseMedicineUnit
+import com.example.carenest.feature.medical.sanitizeDecimalInput
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -83,18 +93,26 @@ fun AddMedicineScheduleScreen(
 
     var selectedMemberId by remember(members) { mutableStateOf(members.firstOrNull()?.memberId?.toString() ?: "") }
     var selectedMedicineId by remember(medicines) { mutableStateOf(medicines.firstOrNull()?.id ?: -1L) }
+    var doseQuantity by remember { mutableStateOf("1") }
+    var selectedDoseUnit by remember(medicines) {
+        val initialMed = medicines.firstOrNull()
+        mutableStateOf(initialMed?.inventoryUnit ?: parseMedicineUnit(initialMed?.unit) ?: MedicineUnit.TABLET)
+    }
     var dosage by remember { mutableStateOf("") }
     var frequency by remember { mutableStateOf("2") }
     var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var endDate by remember { mutableStateOf(LocalDate.now().plusDays(6).toString()) }
     var notes by remember { mutableStateOf("") }
 
+    val parsedDoseQuantity = doseQuantity.toDoubleOrNull()
     val parsedFrequency = frequency.toIntOrNull()
     val parsedStartDate = remember(startDate) { runCatching { LocalDate.parse(startDate) }.getOrNull() }
     val parsedEndDate = remember(endDate) { runCatching { LocalDate.parse(endDate) }.getOrNull() }
     val validationError = validateMedicationScheduleInput(
         selectedMemberId = selectedMemberId,
         selectedMedicineId = selectedMedicineId,
+        doseQuantity = parsedDoseQuantity,
+        doseUnit = selectedDoseUnit,
         dosage = dosage,
         frequencyValue = parsedFrequency,
         startDate = parsedStartDate,
@@ -240,7 +258,13 @@ fun AddMedicineScheduleScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Color(0xFFEFF6FF) else Color.Transparent)
-                                        .clickable { selectedMedicineId = safeMedId }
+                                        .clickable {
+                                            selectedMedicineId = safeMedId
+                                            val unit = medicine.inventoryUnit ?: parseMedicineUnit(medicine.unit)
+                                            if (unit != null) {
+                                                selectedDoseUnit = unit
+                                            }
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -265,8 +289,10 @@ fun AddMedicineScheduleScreen(
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
+                                        val formattedQty = formatQuantity(medicine.quantity)
+                                        val displayUnit = medicine.inventoryUnit?.getDisplayName() ?: medicine.unit
                                         Text(
-                                            "${medicine.quantity} ${medicine.unit}",
+                                            "$formattedQty $displayUnit",
                                             color = Color(0xFF64748B),
                                             fontSize = 12.sp,
                                         )
@@ -284,10 +310,42 @@ fun AddMedicineScheduleScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ScheduleInput(
-                        label = "LIỀU DÙNG",
+                        label = "LIỀU LƯỢNG MỖI LẦN *",
+                        value = doseQuantity,
+                        onValueChange = { doseQuantity = sanitizeDecimalInput(it) },
+                        placeholder = "VD: 1 hoặc 0.5",
+                        leadingIcon = Icons.Default.Medication,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ĐƠN VỊ LIỀU DÙNG *", color = PrimaryBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PRACTICAL_MEDICINE_UNITS.forEach { item ->
+                                val selected = item.unit == selectedDoseUnit
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selected) PrimaryBlue else Color(0xFFEDF2F7))
+                                        .clickable { selectedDoseUnit = item.unit }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = item.label,
+                                        color = if (selected) Color.White else Color(0xFF0F172A),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ScheduleInput(
+                        label = "HƯỚNG DẪN LIỀU DÙNG *",
                         value = dosage,
                         onValueChange = { dosage = it },
-                        placeholder = "VD: 1 viên sau ăn",
+                        placeholder = "VD: Uống sau ăn",
                     )
                     ScheduleInput(
                         label = "SỐ LẦN / NGÀY",
@@ -358,6 +416,8 @@ fun AddMedicineScheduleScreen(
                     profileId = chosenMemberId,
                     medicineName = chosenMedicine.medicineName,
                     dosage = dosage.ifBlank { "1 viên" },
+                    doseQuantity = parsedDoseQuantity,
+                    doseUnit = selectedDoseUnit,
                     timesPerDay = parsedFrequency ?: 1,
                     startDate = startDate,
                     endDate = endDate,
@@ -392,6 +452,8 @@ fun AddMedicineScheduleScreen(
 internal fun validateMedicationScheduleInput(
     selectedMemberId: String,
     selectedMedicineId: Long,
+    doseQuantity: Double?,
+    doseUnit: MedicineUnit?,
     dosage: String,
     frequencyValue: Int?,
     startDate: LocalDate?,
@@ -403,6 +465,15 @@ internal fun validateMedicationScheduleInput(
     }
     if (selectedMedicineId <= 0L) {
         return "Vui lòng chọn thuốc từ tủ thuốc."
+    }
+    if (doseQuantity == null || !doseQuantity.isFinite() || doseQuantity <= 0.0) {
+        return "Liều lượng phải lớn hơn 0."
+    }
+    if (!hasValidDecimalScale(doseQuantity, 3)) {
+        return "Liều lượng chỉ cho phép tối đa 3 chữ số thập phân."
+    }
+    if (doseUnit == null) {
+        return "Vui lòng chọn đơn vị liều dùng."
     }
     if (dosage.isBlank()) {
         return "Vui lòng nhập liều dùng."

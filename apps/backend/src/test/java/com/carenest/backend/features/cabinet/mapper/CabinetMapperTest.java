@@ -21,7 +21,7 @@ class CabinetMapperTest {
         LocalDate businessToday = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         CabinetMedicine medicine = CabinetMedicine.builder()
                 .medicineName("Test medicine")
-                .quantity(3)
+                .quantity(new java.math.BigDecimal("3"))
                 .expiryDate(businessToday.minusDays(1))
                 .build();
 

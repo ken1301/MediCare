@@ -68,6 +68,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.carenest.core.presentation.theme.PrimaryBlue
 import com.example.carenest.feature.medical.data.remote.CabinetMedicineResponse
+import com.example.carenest.feature.medical.formatQuantity
+import com.example.carenest.feature.medical.getDisplayName
+import com.example.carenest.feature.medical.sanitizeDecimalInput
 
 private enum class CabinetFilter(val label: String) {
     ALL("Tất cả"),
@@ -115,8 +118,8 @@ fun MedicineScreen(
             CabinetFilter.ALL -> all
             CabinetFilter.EXPIRED -> all.filter { it.isExpired }
             CabinetFilter.EXPIRING -> all.filter { it.isExpiring }
-            CabinetFilter.OUT_OF_STOCK -> all.filter { it.quantity <= 0 }
-            CabinetFilter.LOW_STOCK -> all.filter { !it.isExpired && it.quantity in 1..3 }
+            CabinetFilter.OUT_OF_STOCK -> all.filter { it.quantity <= 0.0 }
+            CabinetFilter.LOW_STOCK -> all.filter { !it.isExpired && (it.isLowStock || (it.quantity > 0.0 && it.quantity <= 3.0)) }
         }
     }
 
@@ -324,7 +327,7 @@ fun MedicineScreen(
                                 medicine = medicine,
                                 onClick = {
                                     selectedMedicine = medicine
-                                    quantityDraft = medicine.quantity.toString()
+                                    quantityDraft = formatQuantity(medicine.quantity)
                                     isEditingQuantity = false
                                     sheetVisible = true
                                 },
@@ -359,6 +362,8 @@ fun MedicineScreen(
             containerColor = Color.White,
         ) {
             val medicine = selectedMedicine ?: return@ModalBottomSheet
+            val displayUnit = medicine.inventoryUnit?.getDisplayName() ?: medicine.unit
+            val formattedQty = formatQuantity(medicine.quantity)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -375,7 +380,7 @@ fun MedicineScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Đơn vị: ${medicine.unit} • Số lượng: ${medicine.quantity}",
+                    text = "Đơn vị: $displayUnit • Số lượng: $formattedQty",
                     color = Color(0xFF404751),
                     fontSize = 13.sp,
                 )
@@ -384,9 +389,11 @@ fun MedicineScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SheetActionRow(
                             icon = Icons.Default.LocalHospital,
-                            text = "Dùng nhanh 1 ${medicine.unit}",
+                            text = "Dùng nhanh 1 $displayUnit",
                             onClick = {
-                                viewModel.updateMedicineQuantity(medicine.id, (medicine.quantity - 1).coerceAtLeast(0))
+                                val newQty = (medicine.quantity - 1.0).coerceAtLeast(0.0)
+                                val rounded = java.math.BigDecimal.valueOf(newQty).setScale(3, java.math.RoundingMode.HALF_UP).toDouble()
+                                viewModel.updateMedicineQuantity(medicine.id, rounded)
                                 sheetVisible = false
                             },
                         )
@@ -417,7 +424,7 @@ fun MedicineScreen(
                         )
                         OutlinedTextField(
                             value = quantityDraft,
-                            onValueChange = { quantityDraft = it.filter(Char::isDigit) },
+                            onValueChange = { quantityDraft = sanitizeDecimalInput(it) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Số lượng") },
@@ -438,8 +445,10 @@ fun MedicineScreen(
                             }
                             Button(
                                 onClick = {
-                                    val qty = quantityDraft.toIntOrNull() ?: 0
-                                    viewModel.updateMedicineQuantity(medicine.id, qty)
+                                    val qty = quantityDraft.toDoubleOrNull() ?: 0.0
+                                    val clamped = qty.coerceAtLeast(0.0)
+                                    val rounded = java.math.BigDecimal.valueOf(clamped).setScale(3, java.math.RoundingMode.HALF_UP).toDouble()
+                                    viewModel.updateMedicineQuantity(medicine.id, rounded)
                                     sheetVisible = false
                                 },
                                 modifier = Modifier
@@ -542,6 +551,8 @@ private fun MedicineCabinetRow(
     onClick: () -> Unit,
 ) {
     val config = remember(medicine) { cabinetStatusConfig(medicine) }
+    val displayUnit = medicine.inventoryUnit?.getDisplayName() ?: medicine.unit
+    val formattedQty = formatQuantity(medicine.quantity)
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -568,7 +579,7 @@ private fun MedicineCabinetRow(
                 Text(text = medicine.medicineName, color = Color(0xFF181C1F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 val expiry = medicine.expiryDate?.let { " • HSD: $it" } ?: ""
                 Text(
-                    text = "${medicine.quantity} ${medicine.unit}$expiry",
+                    text = "$formattedQty $displayUnit$expiry",
                     color = Color(0xFF404751),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp),
@@ -592,8 +603,8 @@ private fun cabinetStatusConfig(medicine: CabinetMedicineResponse): CabinetStatu
     return when {
         medicine.isExpired -> CabinetStatusConfig("Hết hạn", Color(0xFFFFDAD6), Color(0xFF93000A))
         medicine.isExpiring -> CabinetStatusConfig("Sắp hết hạn", Color(0xFFFFF3E0), Color(0xFFE65100))
-        medicine.quantity <= 0 -> CabinetStatusConfig("Hết hàng", Color(0xFFECEFF1), Color(0xFF546E7A))
-        medicine.quantity in 1..3 -> CabinetStatusConfig("Sắp hết hàng", Color(0xFFFFF3E0), Color(0xFFE65100))
+        medicine.quantity <= 0.0 -> CabinetStatusConfig("Hết hàng", Color(0xFFECEFF1), Color(0xFF546E7A))
+        medicine.isLowStock || (medicine.quantity > 0.0 && medicine.quantity <= 3.0) -> CabinetStatusConfig("Sắp hết hàng", Color(0xFFFFF3E0), Color(0xFFE65100))
         else -> CabinetStatusConfig("Ổn định", Color(0xFFE8F5E9), Color(0xFF2E7D32))
     }
 }

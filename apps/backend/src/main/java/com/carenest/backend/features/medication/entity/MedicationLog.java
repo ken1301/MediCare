@@ -46,6 +46,16 @@ public class MedicationLog extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    @Column(name = "stock_cabinet_medicine_id")
+    private Long stockCabinetMedicineId;
+
+    @Column(name = "stock_deducted_quantity", precision = 12, scale = 3)
+    private java.math.BigDecimal stockDeductedQuantity;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "stock_deducted_unit", length = 30)
+    private com.carenest.backend.features.medication.enums.MedicineUnit stockDeductedUnit;
+
     @Version
     @Column(nullable = false)
     @Builder.Default

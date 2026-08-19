@@ -477,7 +477,7 @@ public class MedicationServiceImplTest {
     }
 
     @Test
-    void checkInMedicationLog_takenToSkippedRestoresCabinetStock() {
+    void checkInMedicationLog_takenToSkippedRestoresCabinetStockFromSnapshot() {
         Family family = Family.builder().build();
         family.setId(9L);
         profile.setFamily(family);
@@ -485,31 +485,497 @@ public class MedicationServiceImplTest {
                 .healthProfile(profile)
                 .medicineName("Paracetamol")
                 .dosage("2 viên")
+                .doseQuantity(new java.math.BigDecimal("2.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
                 .build();
         MedicationLog log = MedicationLog.builder()
                 .medication(medication)
                 .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .stockCabinetMedicineId(42L)
+                .stockDeductedQuantity(new java.math.BigDecimal("2.000"))
+                .stockDeductedUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
                 .build();
         MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
         CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
                 .cabinet(cabinet)
                 .medicineName("Paracetamol")
-                .quantity(3)
+                .quantity(new java.math.BigDecimal("3.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
                 .build();
+        cabinetMedicine.setId(42L);
+
         CheckInMedicationRequest request = CheckInMedicationRequest.builder()
                 .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
                 .build();
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(log));
-        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
-        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(any(), eq("Paracetamol")))
-                .thenReturn(Optional.of(cabinetMedicine));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(cabinetMedicineRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(cabinetMedicine));
 
         medicationService.checkInMedicationLog(1L, request);
 
-        assertEquals(5, cabinetMedicine.getQuantity());
+        assertEquals(new java.math.BigDecimal("5.000"), cabinetMedicine.getQuantity());
         assertEquals(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED, log.getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockDeductedQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockDeductedUnit());
         verify(cabinetMedicineRepository).save(cabinetMedicine);
         verify(medicationLogRepository).save(log);
+    }
+
+    @Test
+    void checkInMedicationLog_halfTabletExactDeductionAndReversal() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Aspirin")
+                .doseQuantity(new java.math.BigDecimal("0.5"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+        log.setId(101L);
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(201L);
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Aspirin")
+                .quantity(new java.math.BigDecimal("10.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        cabinetMedicine.setId(301L);
+
+        when(medicationLogRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(log));
+        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
+        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(201L, "Aspirin"))
+                .thenReturn(Optional.of(cabinetMedicine));
+
+        // 1. Check in TAKEN -> Deduct 0.5 TABLET
+        medicationService.checkInMedicationLog(101L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("9.500"), cabinetMedicine.getQuantity());
+        assertEquals(301L, log.getStockCabinetMedicineId());
+        assertEquals(new java.math.BigDecimal("0.5"), log.getStockDeductedQuantity());
+        assertEquals(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET, log.getStockDeductedUnit());
+
+        // 2. Check in SKIPPED -> Reversal restores 0.5 TABLET
+        when(cabinetMedicineRepository.findByIdForUpdate(301L)).thenReturn(Optional.of(cabinetMedicine));
+        medicationService.checkInMedicationLog(101L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("10.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockDeductedQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockDeductedUnit());
+    }
+
+    @Test
+    void checkInMedicationLog_twoPointFiveMlExactDeductionAndReversal() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Cough Syrup")
+                .doseQuantity(new java.math.BigDecimal("2.500"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.ML)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+        log.setId(102L);
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(202L);
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Cough Syrup")
+                .quantity(new java.math.BigDecimal("100.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.ML)
+                .build();
+        cabinetMedicine.setId(302L);
+
+        when(medicationLogRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(log));
+        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
+        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(202L, "Cough Syrup"))
+                .thenReturn(Optional.of(cabinetMedicine));
+
+        // Deduct 2.5 ML
+        medicationService.checkInMedicationLog(102L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("97.500"), cabinetMedicine.getQuantity());
+        assertEquals(302L, log.getStockCabinetMedicineId());
+        assertEquals(new java.math.BigDecimal("2.500"), log.getStockDeductedQuantity());
+        assertEquals(com.carenest.backend.features.medication.enums.MedicineUnit.ML, log.getStockDeductedUnit());
+
+        // Reverse to PENDING
+        when(cabinetMedicineRepository.findByIdForUpdate(302L)).thenReturn(Optional.of(cabinetMedicine));
+        medicationService.checkInMedicationLog(102L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("100.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+    }
+
+    @Test
+    void checkInMedicationLog_puffExactDeductionAndReversal() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Ventolin")
+                .doseQuantity(new java.math.BigDecimal("2.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.PUFF)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+        log.setId(103L);
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(203L);
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Ventolin")
+                .quantity(new java.math.BigDecimal("200.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.PUFF)
+                .build();
+        cabinetMedicine.setId(303L);
+
+        when(medicationLogRepository.findByIdForUpdate(103L)).thenReturn(Optional.of(log));
+        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
+        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(203L, "Ventolin"))
+                .thenReturn(Optional.of(cabinetMedicine));
+
+        // Deduct 2 PUFF
+        medicationService.checkInMedicationLog(103L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("198.000"), cabinetMedicine.getQuantity());
+        assertEquals(303L, log.getStockCabinetMedicineId());
+
+        // Reversal
+        when(cabinetMedicineRepository.findByIdForUpdate(303L)).thenReturn(Optional.of(cabinetMedicine));
+        medicationService.checkInMedicationLog(103L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.MISSED)
+                .build());
+
+        assertEquals(new java.math.BigDecimal("200.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+    }
+
+    @Test
+    void checkInMedicationLog_unitMismatchMarksTakenWithoutStockMutation() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .doseQuantity(new java.math.BigDecimal("1.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(204L);
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Paracetamol")
+                .quantity(new java.math.BigDecimal("10.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.ML) // Mismatch
+                .build();
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
+        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(204L, "Paracetamol"))
+                .thenReturn(Optional.of(cabinetMedicine));
+
+        medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN, log.getStatus());
+        assertEquals(new java.math.BigDecimal("10.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        verify(cabinetMedicineRepository, never()).save(cabinetMedicine);
+    }
+
+    @Test
+    void checkInMedicationLog_missingTypedLegacy500mgMarksTakenWithoutStockMutation() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .dosage("500mg")
+                .doseQuantity(null)
+                .doseUnit(null)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+
+        medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN, log.getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        verifyNoInteractions(medicineCabinetRepository, cabinetMedicineRepository);
+    }
+
+    @Test
+    void checkInMedicationLog_insufficientStockMarksTakenWithoutStockMutation() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Amoxicillin")
+                .doseQuantity(new java.math.BigDecimal("2.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.CAPSULE)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(205L);
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Amoxicillin")
+                .quantity(new java.math.BigDecimal("1.000")) // Less than 2
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.CAPSULE)
+                .build();
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(medicineCabinetRepository.findByFamilyId(9L)).thenReturn(Optional.of(cabinet));
+        when(cabinetMedicineRepository.findByCabinetIdAndMedicineNameIgnoreCaseForUpdate(205L, "Amoxicillin"))
+                .thenReturn(Optional.of(cabinetMedicine));
+
+        medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        assertEquals(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN, log.getStatus());
+        assertEquals(new java.math.BigDecimal("1.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        verify(cabinetMedicineRepository, never()).save(cabinetMedicine);
+    }
+
+    @Test
+    void checkInMedicationLog_duplicateTakenIsIdempotent() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .doseQuantity(new java.math.BigDecimal("1.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .stockCabinetMedicineId(42L)
+                .stockDeductedQuantity(new java.math.BigDecimal("1.000"))
+                .stockDeductedUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+
+        medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build());
+
+        verify(medicationLogRepository, never()).save(any());
+        verifyNoInteractions(medicineCabinetRepository, cabinetMedicineRepository);
+    }
+
+    @Test
+    void checkInMedicationLog_snapshotReversalRestoresOriginalQuantityEvenIfMedicationDoseChanged() {
+        Family family = Family.builder().build();
+        family.setId(9L);
+        profile.setFamily(family);
+        // Medication dose changed to 5.000 TABLET after log was taken
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .doseQuantity(new java.math.BigDecimal("5.000"))
+                .doseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .stockCabinetMedicineId(99L)
+                .stockDeductedQuantity(new java.math.BigDecimal("1.000")) // snapshot was 1
+                .stockDeductedUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Paracetamol")
+                .quantity(new java.math.BigDecimal("9.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+        cabinetMedicine.setId(99L);
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(cabinetMedicineRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(cabinetMedicine));
+
+        medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
+                .build());
+
+        // Restores snapshot 1.000, so 9 + 1 = 10 (NOT 9 + 5 = 14)
+        assertEquals(new java.math.BigDecimal("10.000"), cabinetMedicine.getQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(log.getStockCabinetMedicineId());
+        verify(cabinetMedicineRepository).save(cabinetMedicine);
+    }
+
+    @Test
+    void checkInMedicationLog_reversalFailsClosedWhenCabinetMedicineDeleted() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .stockCabinetMedicineId(999L)
+                .stockDeductedQuantity(new java.math.BigDecimal("1.000"))
+                .stockDeductedUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(cabinetMedicineRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                        .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
+                        .build()));
+
+        verify(medicationLogRepository, never()).save(any());
+    }
+
+    @Test
+    void checkInMedicationLog_reversalFailsClosedWhenCabinetMedicineUnitMismatchesSnapshot() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .medicineName("Paracetamol")
+                .build();
+        MedicationLog log = MedicationLog.builder()
+                .medication(medication)
+                .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .stockCabinetMedicineId(999L)
+                .stockDeductedQuantity(new java.math.BigDecimal("1.000"))
+                .stockDeductedUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET)
+                .build();
+
+        CabinetMedicine cabinetMedicine = CabinetMedicine.builder()
+                .medicineName("Paracetamol")
+                .quantity(new java.math.BigDecimal("5.000"))
+                .inventoryUnit(com.carenest.backend.features.medication.enums.MedicineUnit.ML) // mismatched
+                .build();
+        cabinetMedicine.setId(999L);
+
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
+        when(cabinetMedicineRepository.findByIdForUpdate(999L)).thenReturn(Optional.of(cabinetMedicine));
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
+                        .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
+                        .build()));
+
+        verify(cabinetMedicineRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsUnpairedDoseQuantity() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setDoseQuantity(new java.math.BigDecimal("1.0"));
+        request.setDoseUnit(null); // unpaired
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsNegativeDoseQuantity() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setDoseQuantity(new java.math.BigDecimal("-1.0"));
+        request.setDoseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsDoseQuantityWithMoreThanThreeDecimals() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setDoseQuantity(new java.math.BigDecimal("1.2345"));
+        request.setDoseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsDoseQuantityAboveDatabasePrecision() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setDoseQuantity(new java.math.BigDecimal("1000000000.000"));
+        request.setDoseUnit(com.carenest.backend.features.medication.enums.MedicineUnit.TABLET);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
     }
 
     @Test
@@ -525,7 +991,7 @@ public class MedicationServiceImplTest {
         CheckInMedicationRequest request = CheckInMedicationRequest.builder()
                 .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.TAKEN)
                 .build();
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(log));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
 
         assertThrows(com.carenest.backend.core.exception.BadRequestException.class,
                 () -> medicationService.checkInMedicationLog(1L, request));
@@ -548,7 +1014,7 @@ public class MedicationServiceImplTest {
                 .status(com.carenest.backend.features.medication.enums.MedicationLogStatus.PENDING)
                 .notes("Bổ sung ghi chú lịch sử")
                 .build();
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(log));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
 
         medicationService.checkInMedicationLog(1L, request);
 

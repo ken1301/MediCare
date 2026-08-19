@@ -19,6 +19,8 @@ public class MedicationResponse {
     private Long healthProfileId;
     private String medicineName;
     private String dosage;
+    private java.math.BigDecimal doseQuantity;
+    private com.carenest.backend.features.medication.enums.MedicineUnit doseUnit;
     private MedicationFrequency frequency;
     private Integer timesPerDay;
     private List<String> timeSlots;

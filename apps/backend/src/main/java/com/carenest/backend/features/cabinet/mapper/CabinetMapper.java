@@ -21,6 +21,6 @@ public interface CabinetMapper {
 
     @Mapping(target = "isExpired", expression = "java(medicine.getExpiryDate() != null && medicine.getExpiryDate().isBefore(java.time.LocalDate.now(BUSINESS_ZONE)))")
     @Mapping(target = "isExpiring", expression = "java(medicine.getExpiryDate() != null && !medicine.getExpiryDate().isBefore(java.time.LocalDate.now(BUSINESS_ZONE)) && medicine.getExpiryDate().isBefore(java.time.LocalDate.now(BUSINESS_ZONE).plusDays(30)))")
-    @Mapping(target = "isLowStock", expression = "java(medicine.getQuantity() != null && medicine.getQuantity() <= 5)")
+    @Mapping(target = "isLowStock", expression = "java(medicine.getQuantity() != null && medicine.getQuantity().compareTo(new java.math.BigDecimal(\"5\")) <= 0)")
     CabinetMedicineResponse toMedicineResponse(CabinetMedicine medicine);
 }

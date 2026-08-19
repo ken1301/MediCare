@@ -15,7 +15,8 @@ public class CabinetMedicineResponse {
 
     private Long id;
     private String medicineName;
-    private Integer quantity;
+    private java.math.BigDecimal quantity;
+    private com.carenest.backend.features.medication.enums.MedicineUnit inventoryUnit;
     private String unit;
     private LocalDate expiryDate;
     private LocalDate addedDate;

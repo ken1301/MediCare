@@ -26,12 +26,16 @@ public class CabinetMedicine extends BaseEntity {
     @Column(name = "medicine_name", nullable = false, length = 200)
     private String medicineName;
 
-    @Column(nullable = false)
+    @Column(nullable = false, precision = 12, scale = 3)
     @Builder.Default
-    private Integer quantity = 0;
+    private java.math.BigDecimal quantity = java.math.BigDecimal.ZERO;
 
     @Column(length = 50)
     private String unit;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "inventory_unit", length = 30)
+    private com.carenest.backend.features.medication.enums.MedicineUnit inventoryUnit;
 
     @Column(name = "expiry_date")
     private LocalDate expiryDate;
