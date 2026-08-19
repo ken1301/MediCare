@@ -119,17 +119,14 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public DoctorVerificationResponse approveRequest(Long requestId) {
-        DoctorVerification verification = doctorVerificationRepository.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+        LockedVerification locked = lockVerificationAndUser(requestId);
+        DoctorVerification verification = locked.verification();
 
         if (verification.getStatus() == VerificationStatus.APPROVED) {
             throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
         }
 
-        User user = verification.getUser();
-        if (user == null) {
-            throw new ResourceNotFoundException("Không tìm thấy người dùng của hồ sơ xác thực bác sĩ");
-        }
+        User user = locked.user();
 
         verification.setStatus(VerificationStatus.APPROVED);
         verification.setRejectionReason(null);
@@ -150,8 +147,7 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public DoctorVerificationResponse rejectRequest(Long requestId, RejectDoctorVerificationRequest request) {
-        DoctorVerification verification = doctorVerificationRepository.findById(requestId)
-                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+        DoctorVerification verification = lockVerificationAndUser(requestId).verification();
 
         if (verification.getStatus() == VerificationStatus.APPROVED) {
             throw new BadRequestException("Không thể từ chối hồ sơ bác sĩ đã được phê duyệt");
@@ -167,6 +163,29 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 "Hồ sơ xác thực bác sĩ của bạn bị từ chối: " + saved.getRejectionReason()
         );
         return toResponse(saved);
+    }
+
+    private LockedVerification lockVerificationAndUser(Long requestId) {
+        DoctorVerification snapshot = doctorVerificationRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+        if (snapshot.getUser() == null || snapshot.getUser().getId() == null) {
+            throw new ResourceNotFoundException("Không tìm thấy người dùng của hồ sơ xác thực bác sĩ");
+        }
+
+        Long userId = snapshot.getUser().getId();
+        User user = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(userId)).stream()
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        DoctorVerification verification = doctorVerificationRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", requestId));
+
+        if (verification.getUser() == null || !userId.equals(verification.getUser().getId())) {
+            throw new BadRequestException("Chủ sở hữu hồ sơ xác thực bác sĩ đã thay đổi");
+        }
+        return new LockedVerification(verification, user);
+    }
+
+    private record LockedVerification(DoctorVerification verification, User user) {
     }
 
     @Override

@@ -2,10 +2,16 @@ package com.carenest.backend.features.doctorverification.repository;
 
 import com.carenest.backend.features.doctorverification.entity.DoctorVerification;
 import com.carenest.backend.features.doctorverification.enums.VerificationStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,4 +32,15 @@ public interface DoctorVerificationRepository extends JpaRepository<DoctorVerifi
     List<DoctorVerification> findAllByStatusOrderByUpdatedAtDesc(VerificationStatus status);
 
     long countByStatus(VerificationStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM DoctorVerification v WHERE v.id = :id")
+    Optional<DoctorVerification> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT v.id FROM DoctorVerification v WHERE v.status = :status AND v.documentUrl IS NOT NULL AND v.updatedAt < :cutoff ORDER BY v.updatedAt ASC, v.id ASC")
+    List<Long> findExpiredRejectedIds(
+            @Param("status") VerificationStatus status,
+            @Param("cutoff") Instant cutoff,
+            Pageable pageable
+    );
 }

@@ -32,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -255,6 +256,7 @@ class DoctorVerificationServiceTest {
         pendingVerification.setId(10L);
 
         when(doctorVerificationRepository.findById(10L)).thenReturn(Optional.of(pendingVerification));
+        when(doctorVerificationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(pendingVerification));
         when(userRepository.save(any(User.class))).thenReturn(testUser);
         when(chatGroupRepository.findFirstByCategoryIgnoreCaseAndIsPrivateFalse("Nhi khoa")).thenReturn(Optional.empty());
         when(chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(1L)).thenReturn(Optional.empty());
@@ -277,6 +279,11 @@ class DoctorVerificationServiceTest {
         when(doctorVerificationRepository.save(any(DoctorVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         DoctorVerificationResponse response = doctorVerificationService.approveRequest(10L);
+
+        InOrder lockOrder = inOrder(doctorVerificationRepository, userRepository);
+        lockOrder.verify(doctorVerificationRepository).findById(10L);
+        lockOrder.verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(1L));
+        lockOrder.verify(doctorVerificationRepository).findByIdForUpdate(10L);
 
         assertNotNull(response);
         assertEquals(VerificationStatus.APPROVED, response.getStatus());
@@ -462,6 +469,7 @@ class DoctorVerificationServiceTest {
         rejectRequest.setRejectionReason("Document is unreadable.");
 
         when(doctorVerificationRepository.findById(10L)).thenReturn(Optional.of(pendingVerification));
+        when(doctorVerificationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(pendingVerification));
         when(doctorVerificationRepository.save(any(DoctorVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         DoctorVerificationResponse response = doctorVerificationService.rejectRequest(10L, rejectRequest);
@@ -472,7 +480,7 @@ class DoctorVerificationServiceTest {
         assertEquals(Role.USER, testUser.getRole()); // Role unchanged
 
         verify(doctorVerificationRepository).save(pendingVerification);
-        verifyNoInteractions(userRepository);
+        verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(1L));
         verify(notificationService).createNotificationForUser(
                 eq(testUser),
                 contains("từ chối"),
