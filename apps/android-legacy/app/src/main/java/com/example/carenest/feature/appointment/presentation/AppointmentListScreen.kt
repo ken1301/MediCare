@@ -37,6 +37,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,6 +90,8 @@ fun AppointmentListScreen(
     )
 
     val state by vm.appointmentState.collectAsState()
+    val actionError by vm.actionError.collectAsState()
+    val isActionLoading by vm.isActionLoading.collectAsState()
     var selectedFilter by remember { mutableStateOf(FilterKey.ALL) }
     val resolvedProfileId = remember(profileId) { profileId.takeIf { it > 0L } }
     val hasProfile = resolvedProfileId != null && resolvedProfileId > 0L
@@ -153,6 +156,32 @@ fun AppointmentListScreen(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+                    }
+                }
+            }
+
+            actionError?.let { message ->
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFFFF1F2))
+                            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = message,
+                            color = Color(0xFFBE123C),
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { resolvedProfileId?.let(vm::fetchAppointments) },
+                        ) {
+                            Text("Tải lại", color = PrimaryBlue, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -264,7 +293,7 @@ fun AppointmentListScreen(
                                         androidx.compose.material3.TextButton(onClick = {
                                             showCompleteDialog = false
                                             vm.completeAppointment(item.id, resolvedProfileId)
-                                        }) {
+                                        }, enabled = !isActionLoading) {
                                             Text("Đồng ý", color = PrimaryBlue)
                                         }
                                     },
@@ -285,7 +314,7 @@ fun AppointmentListScreen(
                                         androidx.compose.material3.TextButton(onClick = {
                                             showCancelDialog = false
                                             vm.cancelAppointment(item.id, resolvedProfileId)
-                                        }) {
+                                        }, enabled = !isActionLoading) {
                                             Text("Đồng ý", color = Color(0xFFC62828))
                                         }
                                     },
@@ -424,6 +453,7 @@ fun AppointmentListScreen(
                                         ) {
                                             IconButton(
                                                 onClick = { showCancelDialog = true },
+                                                enabled = !isActionLoading,
                                                 modifier = Modifier
                                                     .size(36.dp)
                                                     .background(Color(0xFFFEE2E2), RoundedCornerShape(8.dp))
@@ -438,6 +468,7 @@ fun AppointmentListScreen(
                                             Spacer(modifier = Modifier.width(12.dp))
                                             IconButton(
                                                 onClick = { showCompleteDialog = true },
+                                                enabled = !isActionLoading,
                                                 modifier = Modifier
                                                     .size(36.dp)
                                                     .background(Color(0xFFDCFCE7), RoundedCornerShape(8.dp))

@@ -74,8 +74,12 @@ class AppointmentViewModel(
     private val _isActionLoading = MutableStateFlow(false)
     val isActionLoading: StateFlow<Boolean> = _isActionLoading.asStateFlow()
 
+    private val _actionError = MutableStateFlow<String?>(null)
+    val actionError: StateFlow<String?> = _actionError.asStateFlow()
+
     fun fetchAppointments(profileId: Long) {
         viewModelScope.launch(ioDispatcher) {
+            _actionError.value = null
             if (profileId <= 0L) {
                 _appointmentState.value = AppointmentState.Error(INVALID_PROFILE_MESSAGE)
                 return@launch
@@ -160,6 +164,7 @@ class AppointmentViewModel(
             }
 
             _isActionLoading.value = true
+            _actionError.value = null
             try {
                 api.createAppointment(
                     CreateAppointmentRequest(
@@ -192,11 +197,12 @@ class AppointmentViewModel(
             }
 
             _isActionLoading.value = true
+            _actionError.value = null
             try {
                 api.cancelAppointment(appointmentId).requireData(CANCEL_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
-                // Ignore error in state to not break the list, could use an error event flow
+                _actionError.value = e.message ?: CANCEL_APPOINTMENT_ERROR
             } finally {
                 _isActionLoading.value = false
             }
@@ -210,11 +216,12 @@ class AppointmentViewModel(
             }
 
             _isActionLoading.value = true
+            _actionError.value = null
             try {
                 api.completeAppointment(appointmentId).requireData(COMPLETE_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
-                // Ignore error in state
+                _actionError.value = e.message ?: COMPLETE_APPOINTMENT_ERROR
             } finally {
                 _isActionLoading.value = false
             }
