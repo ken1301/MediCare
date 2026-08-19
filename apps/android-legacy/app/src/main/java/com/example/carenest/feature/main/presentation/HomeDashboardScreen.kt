@@ -57,6 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.example.carenest.core.presentation.components.CareNestIcon
 import com.example.carenest.core.presentation.theme.AppElevation
 import com.example.carenest.core.presentation.theme.AppRadius
@@ -242,6 +245,7 @@ fun HomeDashboardScreen(
                                             viewModel.switchFamily(family)
                                             showFamilySwitcher = false
                                         }
+                                        .semantics { role = Role.Button }
                                         .padding(horizontal = AppSpacing.lg, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -285,7 +289,9 @@ fun HomeHeader(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clickable { if (hasMultipleFamilies) onOpenSwitcher() }
+            modifier = Modifier
+                .clickable { if (hasMultipleFamilies) onOpenSwitcher() }
+                .semantics { role = Role.Button }
         ) {
             Icon(Icons.Default.Home, contentDescription = null, tint = PrimaryBlue, modifier = Modifier.size(24.dp))
             Spacer(modifier = Modifier.width(AppSpacing.sm))
@@ -309,6 +315,7 @@ fun HomeHeader(
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable { onNavigateToNotifications() }
+                    .semantics { role = Role.Button }
             ) {
                 Icon(
                     Icons.Default.Notifications,
@@ -369,6 +376,7 @@ fun MemberPill(name: String, isActive: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(AppRadius.full))
             .background(if (isActive) PrimaryBlue else Color(0xFFF1F5F9))
             .clickable { onClick() }
+            .semantics { role = Role.Button }
             .padding(horizontal = AppSpacing.xl, vertical = 10.dp)
     ) {
         Text(
@@ -390,7 +398,10 @@ fun ShortcutGrid(onMed: () -> Unit, onAppt: () -> Unit, onVac: () -> Unit) {
 @Composable
 fun ShortcutCard(label: String, iconName: String, iconColor: Long, bgColor: Long, modifier: Modifier, onClick: () -> Unit) {
     Surface(
-        modifier = modifier.height(100.dp).clickable { onClick() },
+        modifier = modifier
+            .height(100.dp)
+            .clickable { onClick() }
+            .semantics { role = Role.Button },
         shape = RoundedCornerShape(AppRadius.x2),
         color = CardBackground,
         shadowElevation = AppElevation.sm,
@@ -486,7 +497,11 @@ fun TasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask) -> Uni
         } else {
             tasks.forEach { task ->
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.md).clickable { onTaskClick(task) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = AppSpacing.md)
+                        .clickable { onTaskClick(task) }
+                        .semantics { role = Role.Button },
                     shape = RoundedCornerShape(AppRadius.x2),
                     color = CardBackground,
                     shadowElevation = AppElevation.sm,
@@ -533,7 +548,11 @@ fun TomorrowTasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask
 
         tasks.forEach { task ->
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.md).clickable { onTaskClick(task) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = AppSpacing.md)
+                    .clickable { onTaskClick(task) }
+                    .semantics { role = Role.Button },
                 shape = RoundedCornerShape(AppRadius.x2),
                 color = CardBackground,
                 shadowElevation = AppElevation.sm,

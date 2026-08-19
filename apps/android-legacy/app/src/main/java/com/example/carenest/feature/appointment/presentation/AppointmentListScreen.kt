@@ -52,6 +52,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -142,17 +146,21 @@ fun AppointmentListScreen(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 ) {
                     items(FilterKey.entries, key = { it.name }) { filter ->
-                        val selected = selectedFilter == filter
+                        val isSelected = selectedFilter == filter
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (selected) PrimaryBlue else Color(0xFFE2E8F0))
+                                .background(if (isSelected) PrimaryBlue else Color(0xFFE2E8F0))
                                 .clickable { selectedFilter = filter }
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = filter.label,
-                                color = if (selected) Color.White else Color(0xFF0F172A),
+                                color = if (isSelected) Color.White else Color(0xFF0F172A),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
