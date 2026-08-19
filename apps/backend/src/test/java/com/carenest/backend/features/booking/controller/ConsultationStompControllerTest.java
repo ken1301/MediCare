@@ -3,6 +3,7 @@ package com.carenest.backend.features.booking.controller;
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.features.booking.dto.request.SendConsultationMessageRequest;
 import com.carenest.backend.features.booking.dto.response.ConsultationMessageResponse;
+import com.carenest.backend.features.booking.dto.response.ConsultationSocketErrorResponse;
 import com.carenest.backend.features.booking.service.ConsultationMessageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,10 +15,12 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ConsultationStompControllerTest {
@@ -37,7 +40,7 @@ class ConsultationStompControllerTest {
     }
 
     @Test
-    void rejectedSendDoesNotBroadcastErrorToThreadTopic() {
+    void rejectedSendSendsExplicitErrorOnlyToSenderQueue() {
         SendConsultationMessageRequest request = new SendConsultationMessageRequest();
         doThrow(new BadRequestException("denied"))
                 .when(consultationMessageService).sendMessage(99L, request);
@@ -47,7 +50,18 @@ class ConsultationStompControllerTest {
 
         controller.sendConsultationMessage(99L, request, principal);
 
-        verifyNoInteractions(messagingTemplate);
+        org.mockito.ArgumentCaptor<ConsultationSocketErrorResponse> errorCaptor =
+                org.mockito.ArgumentCaptor.forClass(ConsultationSocketErrorResponse.class);
+        verify(messagingTemplate).convertAndSendToUser(
+                eq("outsider@example.com"),
+                eq("/queue/consultation-errors"),
+                errorCaptor.capture()
+        );
+        ConsultationSocketErrorResponse error = errorCaptor.getValue();
+        assertEquals(99L, error.threadId());
+        assertEquals("CONSULTATION_MESSAGE_REJECTED", error.code());
+        assertFalse(error.retryable());
+        verifyNoInteractionsExceptPrivateQueue();
     }
 
     @Test
@@ -61,11 +75,17 @@ class ConsultationStompControllerTest {
 
         controller.sendConsultationMessage(99L, request, principal);
 
+        org.mockito.ArgumentCaptor<ConsultationSocketErrorResponse> errorCaptor =
+                org.mockito.ArgumentCaptor.forClass(ConsultationSocketErrorResponse.class);
         verify(messagingTemplate).convertAndSendToUser(
                 eq("sender@example.com"),
                 eq("/queue/consultation-errors"),
-                org.mockito.ArgumentMatchers.any(ConsultationMessageResponse.class)
+                errorCaptor.capture()
         );
+        ConsultationSocketErrorResponse error = errorCaptor.getValue();
+        assertEquals(99L, error.threadId());
+        assertEquals("CONSULTATION_INTERNAL_ERROR", error.code());
+        assertTrue(error.retryable());
         verifyNoInteractionsExceptPrivateQueue();
     }
 

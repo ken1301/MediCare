@@ -3,6 +3,7 @@ package com.example.carenest.feature.booking.data.remote
 import android.util.Log
 import com.example.carenest.core.data.storage.SecureSessionManager
 import io.reactivex.disposables.CompositeDisposable
+import org.json.JSONObject
 import ua.naiksoftware.stomp.Stomp
 import ua.naiksoftware.stomp.StompClient
 import ua.naiksoftware.stomp.dto.LifecycleEvent
@@ -13,6 +14,12 @@ sealed interface ConsultationSocketEvent {
     data object Connected : ConsultationSocketEvent
     data class Disconnected(val message: String) : ConsultationSocketEvent
     data class MessageReceived(val payload: String) : ConsultationSocketEvent
+    data class ErrorReceived(
+        val threadId: Long,
+        val code: String,
+        val message: String,
+        val retryable: Boolean,
+    ) : ConsultationSocketEvent
 }
 
 class ConsultationWebSocketClient(
@@ -93,6 +100,30 @@ class ConsultationWebSocketClient(
                 onEvent(ConsultationSocketEvent.Disconnected(error.localizedMessage ?: "Không thể kết nối phòng tư vấn"))
             })
         )
+        disposables.add(
+            client.topic("/user/queue/consultation-errors").subscribe({ message ->
+                parseError(message.payload, threadId)?.let(onEvent)
+            }, { error ->
+                Log.e("ConsultationChat", "Error queue subscription failed", error)
+            })
+        )
+    }
+
+    private fun parseError(payload: String, activeThreadId: Long): ConsultationSocketEvent.ErrorReceived? {
+        return runCatching {
+            val json = JSONObject(payload)
+            val threadId = json.optLong("threadId", -1L)
+            val code = json.optString("code").takeIf { it.isNotBlank() } ?: return@runCatching null
+            val message = json.optString("message").takeIf { it.isNotBlank() }
+                ?: "Không thể gửi tin nhắn. Vui lòng thử lại sau."
+            if (threadId != activeThreadId) return@runCatching null
+            ConsultationSocketEvent.ErrorReceived(
+                threadId = threadId,
+                code = code,
+                message = message,
+                retryable = json.optBoolean("retryable", false),
+            )
+        }.getOrNull()
     }
 
     private fun headers(): List<StompHeader> {

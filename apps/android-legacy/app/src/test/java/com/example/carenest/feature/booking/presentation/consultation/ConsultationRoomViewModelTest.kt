@@ -86,6 +86,75 @@ class ConsultationRoomViewModelTest {
     }
 
     @Test
+    fun errorReceived_updatesErrorWithoutMutatingMessagesOrConnection() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val thread = thread(status = BookingStatus.ACTIVE)
+            val existingMessage = message(id = 11L, content = "existing")
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread),
+                messagesResult = Result.success(listOf(existingMessage))
+            )
+            val socket = FakeConsultationSocketGateway()
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+            viewModel.loadRoom(bookingId = 701L)
+            advanceUntilIdle()
+            socket.emit(ConsultationSocketEvent.Connected)
+            advanceUntilIdle()
+
+            socket.emit(
+                ConsultationSocketEvent.ErrorReceived(
+                    threadId = thread.id,
+                    code = "CONSULTATION_MESSAGE_REJECTED",
+                    message = "Phiên tư vấn đang bị hạn chế.",
+                    retryable = false,
+                )
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals("Phiên tư vấn đang bị hạn chế.", state.error)
+            assertEquals(listOf(11L), state.messages.map { it.id })
+            assertTrue(state.isConnected)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun errorReceivedForAnotherThreadIsIgnored() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val thread = thread(status = BookingStatus.ACTIVE)
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread),
+                messagesResult = Result.success(emptyList())
+            )
+            val socket = FakeConsultationSocketGateway()
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+            viewModel.loadRoom(bookingId = 701L)
+            advanceUntilIdle()
+            socket.emit(ConsultationSocketEvent.Connected)
+            socket.emit(
+                ConsultationSocketEvent.ErrorReceived(
+                    threadId = thread.id + 1,
+                    code = "CONSULTATION_INTERNAL_ERROR",
+                    message = "wrong room",
+                    retryable = true,
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.state.value.error)
+            assertTrue(viewModel.state.value.isConnected)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun completeConsultation_updatesThreadStatusAndSuccessMessage() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

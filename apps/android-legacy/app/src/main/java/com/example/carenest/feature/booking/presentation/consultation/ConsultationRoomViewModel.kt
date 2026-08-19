@@ -115,15 +115,15 @@ class ConsultationRoomViewModel(
                     scheduleReconnect(threadId)
                 }
 
+                is ConsultationSocketEvent.ErrorReceived -> {
+                    if (event.threadId == threadId) {
+                        _state.update { it.copy(error = event.message) }
+                    }
+                }
+
                 is ConsultationSocketEvent.MessageReceived -> {
                     try {
                         val newMessage = gson.fromJson(event.payload, ConsultationMessage::class.java)
-                        if (newMessage.id <= 0L) {
-                            _state.update {
-                                it.copy(error = newMessage.content.removePrefix("ERROR:").trim())
-                            }
-                            return@connect
-                        }
                         _state.update {
                             val newList = it.messages.toMutableList()
                             if (newList.none { msg -> msg.id == newMessage.id }) {

@@ -4,6 +4,7 @@ import com.carenest.backend.core.exception.ResourceNotFoundException;
 import com.carenest.backend.core.exception.BadRequestException;
 import com.carenest.backend.features.booking.dto.request.SendConsultationMessageRequest;
 import com.carenest.backend.features.booking.dto.response.ConsultationMessageResponse;
+import com.carenest.backend.features.booking.dto.response.ConsultationSocketErrorResponse;
 import com.carenest.backend.features.booking.service.ConsultationMessageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,10 +18,14 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 
+import java.security.Principal;
+
 @Slf4j
 @Controller
 @RequiredArgsConstructor
 public class ConsultationStompController {
+
+    private static final String ERROR_DESTINATION = "/queue/consultation-errors";
 
     private final SimpMessagingTemplate messagingTemplate;
     private final ConsultationMessageService consultationMessageService;
@@ -43,24 +48,33 @@ public class ConsultationStompController {
             ConsultationMessageResponse saved = consultationMessageService.sendMessage(threadId, request);
             messagingTemplate.convertAndSend("/topic/consultation/thread/" + threadId, saved);
             log.info("[ConsultationChat] Broadcast successful: thread={}, sender={}", threadId, principal.getName());
-        } catch (AccessDeniedException | ResourceNotFoundException | BadRequestException e) {
+        } catch (AccessDeniedException e) {
             log.warn("[ConsultationChat] Rejected message for thread={}, sender={}: {}",
                     threadId, principal.getName(), e.getMessage());
+            sendError(principal, threadId, "CONSULTATION_ACCESS_DENIED",
+                    "Bạn không có quyền tham gia hoặc gửi tin nhắn trong phiên tư vấn này.", false);
+        } catch (ResourceNotFoundException e) {
+            log.warn("[ConsultationChat] Thread unavailable for thread={}, sender={}: {}",
+                    threadId, principal.getName(), e.getMessage());
+            sendError(principal, threadId, "CONSULTATION_THREAD_NOT_FOUND",
+                    "Phiên tư vấn không tồn tại hoặc đã kết thúc.", false);
+        } catch (BadRequestException e) {
+            log.warn("[ConsultationChat] Message rejected for thread={}, sender={}: {}",
+                    threadId, principal.getName(), e.getMessage());
+            sendError(principal, threadId, "CONSULTATION_MESSAGE_REJECTED",
+                    "Không thể gửi tin nhắn trong phiên tư vấn hiện tại.", false);
         } catch (Exception e) {
             log.error("[ConsultationChat] Failed to send message for thread={}, sender={}. Error: {}", threadId, principal.getName(), e.getMessage());
-            ConsultationMessageResponse errorResponse = ConsultationMessageResponse.builder()
-                .id(-1L)
-                .threadId(threadId)
-                .senderId(-1L)
-                .senderName("System")
-                .content("Không thể gửi tin nhắn. Phiên tư vấn có thể đã kết thúc, bị hạn chế hoặc bạn không có quyền thao tác.")
-                .createdAt(java.time.Instant.now())
-                .build();
-            messagingTemplate.convertAndSendToUser(
-                    principal.getName(),
-                    "/queue/consultation-errors",
-                    errorResponse
-            );
+            sendError(principal, threadId, "CONSULTATION_INTERNAL_ERROR",
+                    "Không thể gửi tin nhắn do lỗi hệ thống. Vui lòng thử lại sau.", true);
         }
+    }
+
+    private void sendError(Principal principal, Long threadId, String code, String message, boolean retryable) {
+        messagingTemplate.convertAndSendToUser(
+                principal.getName(),
+                ERROR_DESTINATION,
+                new ConsultationSocketErrorResponse(threadId, code, message, retryable)
+        );
     }
 }
