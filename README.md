@@ -7,6 +7,67 @@
 
 MediCare là ứng dụng quản lý sức khỏe gia đình đa người dùng. Hệ thống gồm ứng dụng Android, REST API Spring Boot và dịch vụ AI/OCR độc lập; dữ liệu giữa các gia đình được kiểm soát theo quyền thành viên và quyền chia sẻ hồ sơ.
 
+## MediCare là gì?
+
+MediCare giúp một cá nhân và các thành viên trong gia đình cùng tổ chức thông tin chăm sóc sức khỏe trong một không gian có kiểm soát. Thay vì lưu rời rạc lịch uống thuốc, lịch tiêm, hồ sơ khám và ghi chú sức khỏe, người dùng có thể quản lý chúng theo từng hồ sơ và từng gia đình, đồng thời theo dõi các hoạt động cần thực hiện trong ngày.
+
+Sản phẩm được xây dựng xoay quanh ba nhu cầu nghiệp vụ:
+
+1. **Quản lý sức khỏe gia đình:** lưu hồ sơ sức khỏe, thuốc, lịch uống thuốc, lịch sử dùng thuốc, tiêm chủng, chỉ số tăng trưởng và lịch khám.
+2. **Phối hợp chăm sóc:** nhiều người dùng có thể cùng tham gia một gia đình; một tài khoản cũng có thể tham gia nhiều gia đình và chuyển đổi gia đình đang làm việc.
+3. **Kết nối và hỗ trợ:** trao đổi trong gia đình, tham gia nhóm cộng đồng, đặt lịch tư vấn với bác sĩ và sử dụng AI/OCR như công cụ hỗ trợ khi các tính năng này được bật và cấu hình đầy đủ.
+
+MediCare là công cụ hỗ trợ quản lý và phối hợp chăm sóc sức khỏe, không thay thế chẩn đoán, chỉ định hoặc quyết định điều trị của nhân viên y tế.
+
+## Người dùng và quyền nghiệp vụ
+
+- **Người dùng cá nhân (`USER`):** quản lý tài khoản, hồ sơ của mình, tham gia gia đình và sử dụng các chức năng được cấp quyền.
+- **Bác sĩ (`DOCTOR`):** sử dụng các luồng dành cho bác sĩ; hồ sơ bác sĩ có thể đi qua quy trình gửi và xét duyệt xác minh trước khi được sử dụng cho các nghiệp vụ liên quan.
+- **Quản trị viên (`ADMIN`):** quản lý người dùng, kiểm duyệt nội dung và xử lý các nghiệp vụ quản trị hoặc xác minh theo quyền hệ thống.
+- **Thành viên gia đình:** mỗi thành viên có vai trò trong từng gia đình, gồm chủ gia đình, quản trị viên, thành viên và các vai trò quan hệ như cha, mẹ, anh/chị hoặc em. Quyền đọc và ghi dữ liệu sức khỏe được kiểm tra theo gia đình, hồ sơ và quyền chia sẻ tương ứng.
+- **Thành viên nhóm cộng đồng:** có thể giữ vai trò thành viên, điều phối viên hoặc chủ nhóm; các vai trò này được dùng để kiểm soát hoạt động trong nhóm và xử lý nội dung bị báo cáo.
+
+Một tài khoản không bị gắn cứng với duy nhất một gia đình. Khi thực hiện thao tác liên quan đến dữ liệu gia đình, hệ thống phải xác định đúng gia đình đang hoạt động và kiểm tra quyền của người dùng trong chính phạm vi đó.
+
+## Các luồng sử dụng chính
+
+### 1. Thiết lập tài khoản và gia đình
+
+Người dùng đăng ký hoặc đăng nhập, hoàn thiện hồ sơ cá nhân, tạo gia đình hoặc tham gia gia đình bằng lời mời, mã tham gia hoặc QR. Chủ gia đình có thể mời thành viên, phân quyền, thay đổi mã tham gia, chuyển quyền sở hữu và quản lý việc rời hoặc xóa thành viên.
+
+### 2. Quản lý hồ sơ sức khỏe
+
+Mỗi hồ sơ sức khỏe thuộc về một đối tượng cụ thể và có thể được các thành viên được cấp quyền cùng theo dõi. Các dữ liệu liên quan như thông tin cơ bản, thuốc, lịch dùng thuốc, tiêm chủng, tăng trưởng và lịch khám được tổ chức theo hồ sơ thay vì theo tài khoản đăng nhập, giúp một gia đình chăm sóc nhiều đối tượng mà không trộn dữ liệu.
+
+### 3. Theo dõi thuốc, tiêm chủng và lịch khám
+
+Người dùng có thể lập kế hoạch dùng thuốc, ghi nhận trạng thái từng lần dùng, theo dõi các mũi tiêm và quản lý lịch khám. Hệ thống hỗ trợ nhắc lịch và bảo vệ các thao tác cập nhật đồng thời để tránh tạo bản ghi trùng hoặc ghi đè sai dữ liệu.
+
+### 4. Tư vấn và trao đổi
+
+Người dùng có thể gửi yêu cầu đặt lịch, theo dõi trạng thái tư vấn và trao đổi trong phiên tư vấn khi được chấp thuận. Chat gia đình và thông báo thời gian thực hỗ trợ phối hợp giữa các thành viên trong quá trình chăm sóc.
+
+### 5. Cộng đồng và nội dung sức khỏe
+
+Người dùng có thể tham gia nhóm, xem và tương tác với bài viết, bình luận hoặc báo cáo nội dung vi phạm. Các luồng quản trị và kiểm duyệt được tách khỏi quyền thành viên thông thường để hạn chế việc thao tác vượt phạm vi.
+
+### 6. AI và OCR có kiểm soát
+
+AI chat và OCR là các dịch vụ hỗ trợ độc lập, được gọi qua backend và xác thực bằng token nội bộ giữa các service. Tính năng được tắt mặc định trong môi trường local nếu chưa cấu hình provider. Dữ liệu gửi tới AI cần được tối thiểu hóa, tuân thủ quyền truy cập và không được xem là nguồn chẩn đoán y khoa duy nhất.
+
+## Nguyên tắc dữ liệu và an toàn nghiệp vụ
+
+- Dữ liệu sức khỏe được phân quyền theo ngữ cảnh gia đình và hồ sơ; không suy ra quyền truy cập chỉ từ việc người dùng đã đăng nhập.
+- Một người có thể tham gia nhiều gia đình, nhưng thành viên của gia đình này không mặc nhiên có quyền xem dữ liệu thuộc gia đình khác.
+- Các thao tác nhạy cảm như cập nhật hồ sơ, ghi nhận thuốc, cập nhật tiêm chủng, đặt lịch và xử lý nội dung đều phải đi qua kiểm tra quyền ở backend.
+- Dữ liệu có tính cạnh tranh được bảo vệ bằng ràng buộc cơ sở dữ liệu, phiên bản bản ghi hoặc khóa nghiệp vụ phù hợp để hạn chế trùng lặp và cập nhật mất mát.
+- Token, mật khẩu, khóa API, file `.env`, dữ liệu upload và dữ liệu production không thuộc source tree công khai.
+- Các tính năng AI/OCR và QA seed phải được bật có chủ đích theo môi trường; mặc định không mở rộng quyền hoặc tự động bật provider thật.
+
+## Phạm vi hiện tại
+
+MediCare hiện cung cấp client Android, backend REST Spring Boot, kết nối WebSocket/STOMP cho các luồng thời gian thực và AI/OCR service độc lập. Repository đang được hoàn thiện theo hướng sản phẩm có thể vận hành thật: ưu tiên tính đúng đắn của dữ liệu, phân quyền, khả năng phục hồi, kiểm thử và bảo mật trước khi mở rộng thêm nền tảng client hoặc tính năng mới.
+
 ## Chức năng chính
 
 - Đăng ký, đăng nhập, refresh token và quản lý hồ sơ cá nhân.
