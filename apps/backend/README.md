@@ -1,6 +1,6 @@
 # MediCare Backend
 
-Backend REST API của MediCare được xây dựng bằng Java 17 và Spring Boot 3.5.16. Entrypoint kỹ thuật hiện tại là `CareNestBackendApplication`; package và artifact `carenest-*` được giữ để tương thích với code, database và hạ tầng hiện có.
+Backend REST API của MediCare được xây dựng bằng Java 17 và Spring Boot 3.5.16. Entrypoint kỹ thuật hiện tại là `MediCareBackendApplication`; package và artifact `medicare-*` được giữ để tương thích với code, database và hạ tầng hiện có.
 
 ## Công nghệ
 
@@ -43,7 +43,7 @@ cp .env.example .env
 Chạy từ repository root:
 
 ```bash
-docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml up -d carenest-db carenest-redis
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml up -d medicare-db medicare-redis
 ```
 
 PostgreSQL được mở tại `localhost:5433`; Redis được mở tại `localhost:6379`.

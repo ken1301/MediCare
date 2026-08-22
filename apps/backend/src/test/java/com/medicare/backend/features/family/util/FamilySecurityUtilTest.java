@@ -1,0 +1,238 @@
+package com.medicare.backend.features.family.util;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.family.entity.Family;
+import com.medicare.backend.features.family.entity.FamilyMember;
+import com.medicare.backend.features.family.enums.FamilyRole;
+import com.medicare.backend.features.family.context.FamilyRequestContext;
+import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+@ExtendWith(MockitoExtension.class)
+class FamilySecurityUtilTest {
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private FamilyMemberRepository familyMemberRepository;
+
+    @Mock
+    private HealthProfileRepository healthProfileRepository;
+
+    @Mock
+    private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+
+    @InjectMocks
+    private FamilySecurityUtil familySecurityUtil;
+
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+        FamilyRequestContext.clear();
+    }
+
+    @Test
+    void checkCanReadHealthProfile_rejectsDeletedProfile() {
+        User currentUser = User.builder()
+                .email("user@example.com")
+                .passwordHash("hash")
+                .fullName("User")
+                .build();
+        currentUser.setId(1L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user@example.com", "token"));
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(currentUser));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(55L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> familySecurityUtil.checkCanReadHealthProfile(55L));
+
+        verifyNoInteractions(familyMemberRepository);
+    }
+
+    @Test
+    void checkCanReadHealthProfile_ownerAllowed_withoutGrantLookup() {
+        User owner = user(1L, "owner@example.com");
+        HealthProfile profile = personalProfile(owner);
+        authenticate(owner.getEmail());
+        when(userRepository.findByEmail(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(10L));
+
+        verifyNoInteractions(profilePrivacyGrantRepository);
+    }
+
+    @Test
+    void checkCanReadHealthProfile_nonOwnerWithoutActiveGrant_denied() {
+        User viewer = user(1L, "viewer@example.com");
+        User owner = user(2L, "owner@example.com");
+        Family family = family(100L);
+        HealthProfile profile = personalProfile(owner);
+        authenticate(viewer.getEmail());
+        when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+                .thenReturn(java.util.List.of(membership(family, viewer)));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L))
+                .thenReturn(false);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(10L));
+    }
+
+    @Test
+    void checkCanReadHealthProfile_nonOwnerWithActiveGrant_allowed() {
+        User viewer = user(1L, "viewer@example.com");
+        User owner = user(2L, "owner@example.com");
+        Family family = family(100L);
+        HealthProfile profile = personalProfile(owner);
+        authenticate(viewer.getEmail());
+        when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+                .thenReturn(java.util.List.of(membership(family, viewer)));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L))
+                .thenReturn(true);
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(10L));
+        verify(profilePrivacyGrantRepository)
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L);
+    }
+
+    @Test
+    void checkCanWriteHealthProfile_personalOwner_allowed() {
+        User owner = user(1L, "owner@example.com");
+        authenticate(owner.getEmail());
+        when(userRepository.findByEmail(owner.getEmail())).thenReturn(Optional.of(owner));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(personalProfile(owner)));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanWriteHealthProfile(10L));
+    }
+
+    @Test
+    void checkCanWriteHealthProfile_dependentOwner_allowed() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        authenticate(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(dependentProfile(family)));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L))
+                .thenReturn(Optional.of(membership(family, user, FamilyRole.OWNER)));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanWriteHealthProfile(10L));
+    }
+
+    @Test
+    void checkCanWriteHealthProfile_dependentAdmin_allowed() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        authenticate(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(dependentProfile(family)));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L))
+                .thenReturn(Optional.of(membership(family, user, FamilyRole.ADMIN)));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanWriteHealthProfile(10L));
+    }
+
+    @Test
+    void checkCanWriteHealthProfile_dependentMember_denied() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        authenticate(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(dependentProfile(family)));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L))
+                .thenReturn(Optional.of(membership(family, user, FamilyRole.MEMBER)));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanWriteHealthProfile(10L));
+    }
+
+    @Test
+    void checkCanWriteHealthProfile_dependentActiveFamilyMismatch_denied() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        authenticate(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(dependentProfile(family)));
+        FamilyRequestContext.set(200L, FamilyRole.OWNER);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanWriteHealthProfile(10L));
+        verifyNoInteractions(familyMemberRepository);
+    }
+
+    private static User user(Long id, String email) {
+        User user = User.builder()
+                .email(email)
+                .passwordHash("hash")
+                .fullName("User")
+                .build();
+        user.setId(id);
+        return user;
+    }
+
+    private static HealthProfile personalProfile(User owner) {
+        HealthProfile profile = new HealthProfile();
+        profile.setUser(owner);
+        profile.setFamily(null);
+        return profile;
+    }
+
+    private static HealthProfile dependentProfile(Family family) {
+        HealthProfile profile = new HealthProfile();
+        profile.setUser(null);
+        profile.setFamily(family);
+        return profile;
+    }
+
+    private static Family family(Long id) {
+        Family family = new Family();
+        family.setId(id);
+        return family;
+    }
+
+    private static FamilyMember membership(Family family, User user) {
+        return membership(family, user, null);
+    }
+
+    private static FamilyMember membership(Family family, User user, FamilyRole role) {
+        FamilyMember membership = new FamilyMember();
+        membership.setFamily(family);
+        membership.setUser(user);
+        membership.setRole(role);
+        return membership;
+    }
+
+    private void authenticate(String email) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(email, "token"));
+    }
+}

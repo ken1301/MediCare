@@ -177,7 +177,7 @@ async def chat_with_ai(request: ChatRequest):
                 model=settings.ai_model_chat,
                 instructions=CHAT_INSTRUCTIONS,
                 user_input=request.message,
-                schema_name="carenest_chat_v1",
+                schema_name="medicare_chat_v1",
                 schema=CHAT_JSON_SCHEMA,
             )
             if provider_payload.get("schema_version") != "chat.v1":

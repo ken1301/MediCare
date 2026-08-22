@@ -1,6 +1,6 @@
 spring:
   application:
-    name: carenest-backend
+    name: medicare-backend
 
   autoconfigure:
     exclude:
@@ -22,8 +22,8 @@ spring:
           enabled: false
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/carenest_db}
-    username: ${SPRING_DATASOURCE_USERNAME:carenest_user}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/medicare_db}
+    username: ${SPRING_DATASOURCE_USERNAME:medicare_user}
     password: ${SPRING_DATASOURCE_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
@@ -89,7 +89,7 @@ app:
     qa-demo:
       enabled: ${APP_SEED_QA_DEMO_ENABLED:false}
       default-password: ${APP_SEED_QA_DEMO_DEFAULT_PASSWORD:}
-      admin-email: ${APP_SEED_QA_DEMO_ADMIN_EMAIL:admin@carenest.com}
+      admin-email: ${APP_SEED_QA_DEMO_ADMIN_EMAIL:admin@medicare.com}
       patient-primary-email: ${APP_SEED_QA_DEMO_PATIENT_PRIMARY_EMAIL:anhkhoa.vv@gmail.com}
       patient-secondary-email: ${APP_SEED_QA_DEMO_PATIENT_SECONDARY_EMAIL:doletuankiet06@gmail.com}
       doctor-pediatric-email: ${APP_SEED_QA_DEMO_DOCTOR_PEDIATRIC_EMAIL:bacsinhikhoa@gmail.com}

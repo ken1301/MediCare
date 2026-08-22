@@ -87,7 +87,7 @@ async def parse_medicine_text(request: RawTextRequest):
                 model=settings.ai_model_ocr,
                 instructions=OCR_MEDICINE_INSTRUCTIONS,
                 user_input=request.raw_text,
-                schema_name="carenest_ocr_medication_v1",
+                schema_name="medicare_ocr_medication_v1",
                 schema=OCR_MEDICINE_JSON_SCHEMA,
             )
             payload = OcrMedicationPayload(**provider_payload)

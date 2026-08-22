@@ -14,18 +14,18 @@ services:
   # ── PostgreSQL 16 ─────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: carenest-postgres
+    container_name: medicare-postgres
     restart: unless-stopped
     ports:
       - "5433:5432"
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-carenest_db}
-      POSTGRES_USER: ${POSTGRES_USER:-carenest_user}
+      POSTGRES_DB: ${POSTGRES_DB:-medicare_db}
+      POSTGRES_USER: ${POSTGRES_USER:-medicare_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres-password}
     volumes:
-      - carenest_pgdata:/var/lib/postgresql/data
+      - medicare_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carenest_user} -d ${POSTGRES_DB:-carenest_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medicare_user} -d ${POSTGRES_DB:-medicare_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,13 +33,13 @@ services:
   # ── Redis 7 ───────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: carenest-redis
+    container_name: medicare-redis
     restart: unless-stopped
     ports:
       - "6379:6379"
     command: redis-server --appendonly yes
     volumes:
-      - carenest_redisdata:/data
+      - medicare_redisdata:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -48,7 +48,7 @@ services:
 
 # ── Persistent Volumes ────────────────────────────
 volumes:
-  carenest_pgdata:
+  medicare_pgdata:
     driver: local
-  carenest_redisdata:
+  medicare_redisdata:
     driver: local

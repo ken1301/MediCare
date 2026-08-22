@@ -11,10 +11,10 @@ plugins {
 }
 
 android {
-    namespace = "com.example.carenest"
+    namespace = "com.example.medicare"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.example.carenest"
+        applicationId = "com.example.medicare"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

@@ -18,8 +18,8 @@
     <!-- ═══════════════════════════════════════════════ -->
     <!-- PROJECT METADATA                                -->
     <!-- ═══════════════════════════════════════════════ -->
-    <groupId>com.carenest</groupId>
-    <artifactId>carenest-backend</artifactId>
+    <groupId>com.medicare</groupId>
+    <artifactId>medicare-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>MediCare Backend</name>
     <description>RESTful API cho ứng dụng quản lý sức khỏe gia đình MediCare</description>

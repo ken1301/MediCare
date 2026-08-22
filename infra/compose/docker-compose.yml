@@ -7,20 +7,20 @@
 #   Prod    : docker compose --env-file .env.prod -f infra/compose/docker-compose.yml up -d
 # ═══════════════════════════════════════════════════════════════
 
-name: carenest
+name: medicare
 
 services:
 
   # ─────────────────────────────────────────────────────────────
   # SERVICE 1: PostgreSQL 16 Database
   # ─────────────────────────────────────────────────────────────
-  carenest-db:
+  medicare-db:
     image: postgres:16-alpine
-    container_name: carenest-db
+    container_name: medicare-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-carenest_db}
-      POSTGRES_USER: ${POSTGRES_USER:-carenest_user}
+      POSTGRES_DB: ${POSTGRES_DB:-medicare_db}
+      POSTGRES_USER: ${POSTGRES_USER:-medicare_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       # Named volume: data persists across container restarts/upgrades
@@ -28,9 +28,9 @@ services:
     expose:
       - "5432"
     networks:
-      - carenest-network
+      - medicare-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-carenest_user} -d ${POSTGRES_DB:-carenest_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medicare_user} -d ${POSTGRES_DB:-medicare_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,9 +39,9 @@ services:
   # ─────────────────────────────────────────────────────────────
   # SERVICE 2: Redis Cache
   # ─────────────────────────────────────────────────────────────
-  carenest-redis:
+  medicare-redis:
     image: redis:7-alpine
-    container_name: carenest-redis
+    container_name: medicare-redis
     restart: unless-stopped
     command: >
       redis-server
@@ -53,7 +53,7 @@ services:
     expose:
       - "6379"
     networks:
-      - carenest-network
+      - medicare-network
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
@@ -63,16 +63,16 @@ services:
   # ─────────────────────────────────────────────────────────────
   # SERVICE 3: MediCare Spring Boot Backend
   # ─────────────────────────────────────────────────────────────
-  carenest-backend:
+  medicare-backend:
     build:
       context: ../../apps/backend
       dockerfile: Dockerfile
-    container_name: carenest-backend
+    container_name: medicare-backend
     restart: unless-stopped
     depends_on:
-      carenest-db:
+      medicare-db:
         condition: service_healthy   # Wait for DB health check to pass
-      carenest-redis:
+      medicare-redis:
         condition: service_healthy   # Wait for Redis health check to pass
     environment:
       # ── Spring Profile ──────────────────────────────────────
@@ -80,9 +80,9 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
 
       # ── Database ────────────────────────────────────────────
-      # Point to Docker service name "carenest-db" by default, or override with Neon URL
-      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://carenest-db:5432/${POSTGRES_DB:-carenest_db}}
-      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-${POSTGRES_USER:-carenest_user}}
+      # Point to Docker service name "medicare-db" by default, or override with Neon URL
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://medicare-db:5432/${POSTGRES_DB:-medicare_db}}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-${POSTGRES_USER:-medicare_user}}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-${POSTGRES_PASSWORD}}
 
       # ── QA Demo Seeding ──────────────────────────────────────
@@ -91,8 +91,8 @@ services:
       APP_SEED_QA_DEMO_DEFAULT_PASSWORD: ${APP_SEED_QA_DEMO_DEFAULT_PASSWORD:-}
 
       # ── Redis ────────────────────────────────────────────────
-      # Point to Docker service name "carenest-redis", NOT localhost
-      SPRING_DATA_REDIS_HOST: carenest-redis
+      # Point to Docker service name "medicare-redis", NOT localhost
+      SPRING_DATA_REDIS_HOST: medicare-redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
 
@@ -102,7 +102,7 @@ services:
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
 
       # Backend authenticates to the AI service but never receives provider credentials.
-      AI_SERVICE_BASE_URL: http://carenest-ai:8000
+      AI_SERVICE_BASE_URL: http://medicare-ai:8000
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
       AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-15000}
       APP_FEATURE_AI_CHAT_ENABLED: ${APP_FEATURE_AI_CHAT_ENABLED:-false}
@@ -117,13 +117,13 @@ services:
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     networks:
-      - carenest-network
+      - medicare-network
 
-  carenest-ai:
+  medicare-ai:
     build:
       context: ../../apps/ai
       dockerfile: Dockerfile
-    container_name: carenest-ai
+    container_name: medicare-ai
     restart: unless-stopped
     environment:
       AI_ENABLED: ${AI_ENABLED:-false}
@@ -141,20 +141,25 @@ services:
       AI_PROVIDER_MAX_RETRIES: ${AI_PROVIDER_MAX_RETRIES:-${AI_MAX_RETRIES:-2}}
       AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-262144}
     networks:
-      - carenest-network
+      - medicare-network
 
 # ─────────────────────────────────────────────────────────────
 # NAMED VOLUMES (data persists across `docker compose down`)
 # ─────────────────────────────────────────────────────────────
 volumes:
   postgres_data:
+    # Keep the legacy physical volume by default so a technical rename does
+    # not silently start the application against an empty database.
+    name: ${POSTGRES_VOLUME_NAME:-carenest_postgres_data}
     driver: local
   redis_data:
+    # Redis data is also retained across the CareNest -> MediCare rename.
+    name: ${REDIS_VOLUME_NAME:-carenest_redis_data}
     driver: local
 
 # ─────────────────────────────────────────────────────────────
 # INTERNAL NETWORK (services talk to each other by name)
 # ─────────────────────────────────────────────────────────────
 networks:
-  carenest-network:
+  medicare-network:
     driver: bridge

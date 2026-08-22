@@ -1,0 +1,250 @@
+package com.medicare.backend.features.ai;
+
+import com.medicare.backend.core.exception.UpstreamServiceException;
+import com.medicare.backend.features.aichat.dto.response.ChatResponse;
+import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class AiGatewayClientContractTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final AtomicReference<CapturedRequest> capturedRequest = new AtomicReference<>();
+    private final AtomicInteger requestCount = new AtomicInteger();
+    private HttpServer server;
+
+    @BeforeEach
+    void startServer() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.start();
+    }
+
+    @AfterEach
+    void stopServer() {
+        server.stop(0);
+    }
+
+    @Test
+    void chatSendsAuthenticatedV1RequestAndDeserializesSnakeCaseResponse() throws Exception {
+        respond(
+                "/ai/chat",
+                200,
+                """
+                        {
+                          "reply": "Health summary",
+                          "id": 11,
+                          "message_id": 12,
+                          "conversation_id": 77,
+                          "structured": {
+                            "schema_version": "chat.v1",
+                            "intent": "general_health",
+                            "summary": "Health summary",
+                            "advice": ["Stay hydrated"],
+                            "risk_level": "low",
+                            "follow_up_questions": [],
+                            "recommended_actions": [],
+                            "safety": {
+                              "needs_doctor": false,
+                              "needs_emergency": false,
+                              "disclaimer": "Test disclaimer"
+                            }
+                          }
+                        }
+                        """
+        );
+
+        ChatResponse response = client("service-secret").chat("hello", 77L);
+
+        CapturedRequest request = capturedRequest.get();
+        JsonNode body = objectMapper.readTree(request.body());
+        assertThat(request.method()).isEqualTo("POST");
+        assertThat(request.authorization()).isEqualTo("Bearer service-secret");
+        assertThat(request.contentType()).startsWith("application/json");
+        assertThat(body.get("message").asText()).isEqualTo("hello");
+        assertThat(body.get("conversationId").asLong()).isEqualTo(77L);
+        assertThat(response.getMessageId()).isEqualTo(12L);
+        assertThat(response.getConversationId()).isEqualTo(77L);
+        assertThat(response.getStructured().getSchemaVersion()).isEqualTo("chat.v1");
+        assertThat(response.getStructured().getRiskLevel()).isEqualTo("low");
+    }
+
+    @Test
+    void ocrUsesCanonicalPathAndPreservesTotalQuantity() throws Exception {
+        respond(
+                "/ai/ocr/medicine/parse",
+                200,
+                """
+                        {
+                          "schema_version": "ocr.medication.v1",
+                          "document_type": "prescription",
+                          "confidence": 0.95,
+                          "medications": [{
+                            "name": "Paracetamol",
+                            "strength": "500mg",
+                            "form": "tablet",
+                            "dose_instruction": "1 tablet",
+                            "frequency": "twice daily",
+                            "duration_days": 5,
+                            "total_quantity": 10,
+                            "route": "oral",
+                            "confidence": 0.98,
+                            "warnings": []
+                          }],
+                          "warnings": [],
+                          "raw_text": "Paracetamol 500mg",
+                          "safety": {
+                            "requires_confirmation": true,
+                            "can_save_directly": false,
+                            "disclaimer": "Verify details"
+                          }
+                        }
+                        """
+        );
+
+        StructuredOcrMedicationPayloadDto response =
+                client("service-secret").parseMedicine("Paracetamol 500mg");
+
+        JsonNode body = objectMapper.readTree(capturedRequest.get().body());
+        assertThat(body.get("raw_text").asText()).isEqualTo("Paracetamol 500mg");
+        assertThat(response.getSchemaVersion()).isEqualTo("ocr.medication.v1");
+        assertThat(response.getMedications()).singleElement()
+                .satisfies(item -> assertThat(item.getTotalQuantity()).isEqualTo(10));
+    }
+
+    @Test
+    void missingServiceTokenFailsClosedBeforeSendingRequest() {
+        respond("/ai/chat", 200, "{}");
+
+        assertThatThrownBy(() -> client("  ").chat("hello", null))
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasMessage("Dịch vụ AI chưa được cấu hình.");
+        assertThat(requestCount).hasValue(0);
+    }
+
+    @Test
+    void upstreamResponseBodyIsNotReflectedInGatewayError() {
+        respond("/ai/chat", 502, "{\"detail\":\"sensitive-upstream-body\"}");
+
+        assertThatThrownBy(() -> client("service-secret").chat("hello", null))
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasMessage("Dịch vụ AI tạm thời không khả dụng (HTTP 502).")
+                .hasMessageNotContaining("sensitive-upstream-body");
+    }
+
+    @Test
+    void additiveFieldsRemainCompatibleWithLegacyAiResponses() {
+        respond(
+                "/ai/chat",
+                200,
+                """
+                        {
+                          "reply": "Legacy response",
+                          "id": 1,
+                          "structured": {
+                            "intent": "unsupported",
+                            "summary": "Legacy response",
+                            "advice": [],
+                            "risk_level": "low",
+                            "follow_up_questions": [],
+                            "recommended_actions": [],
+                            "safety": {
+                              "needs_doctor": false,
+                              "needs_emergency": false,
+                              "disclaimer": "Legacy disclaimer"
+                            }
+                          }
+                        }
+                        """
+        );
+        respond(
+                "/ai/ocr/medicine/parse",
+                200,
+                """
+                        {
+                          "schema_version": "ocr.medication.v1",
+                          "document_type": "prescription",
+                          "confidence": 0.8,
+                          "medications": [{
+                            "name": "Legacy medicine",
+                            "form": "tablet",
+                            "route": "oral",
+                            "confidence": 0.8,
+                            "warnings": []
+                          }],
+                          "warnings": [],
+                          "raw_text": "Legacy medicine",
+                          "safety": {
+                            "requires_confirmation": true,
+                            "can_save_directly": false,
+                            "disclaimer": "Legacy disclaimer"
+                          }
+                        }
+                        """
+        );
+
+        AiGatewayClient client = client("service-secret");
+        ChatResponse response = client.chat("hello", null);
+        StructuredOcrMedicationPayloadDto ocrResponse = client.parseMedicine("Legacy medicine");
+
+        assertThat(response.getReply()).isEqualTo("Legacy response");
+        assertThat(response.getStructured().getSchemaVersion()).isNull();
+        assertThat(ocrResponse.getMedications()).singleElement()
+                .satisfies(item -> assertThat(item.getTotalQuantity()).isNull());
+    }
+
+    private AiGatewayClient client(String serviceToken) {
+        AiGatewayClient client = new AiGatewayClient(objectMapper);
+        ReflectionTestUtils.setField(client, "serviceBaseUrl", baseUrl() + "/");
+        ReflectionTestUtils.setField(client, "timeoutMs", 3000);
+        ReflectionTestUtils.setField(client, "serviceToken", serviceToken);
+        return client;
+    }
+
+    private String baseUrl() {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private void respond(String path, int status, String responseBody) {
+        server.createContext(path, exchange -> handle(exchange, status, responseBody));
+    }
+
+    private void handle(HttpExchange exchange, int status, String responseBody) throws IOException {
+        requestCount.incrementAndGet();
+        byte[] requestBody = exchange.getRequestBody().readAllBytes();
+        capturedRequest.set(new CapturedRequest(
+                exchange.getRequestMethod(),
+                exchange.getRequestHeaders().getFirst("Authorization"),
+                exchange.getRequestHeaders().getFirst("Content-Type"),
+                new String(requestBody, StandardCharsets.UTF_8)
+        ));
+
+        byte[] response = responseBody.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, response.length);
+        exchange.getResponseBody().write(response);
+        exchange.close();
+    }
+
+    private record CapturedRequest(
+            String method,
+            String authorization,
+            String contentType,
+            String body
+    ) {
+    }
+}

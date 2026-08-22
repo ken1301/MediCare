@@ -30,7 +30,7 @@ spring:
 logging:
   level:
     root: WARN
-    com.carenest.backend: INFO
+    com.medicare.backend: INFO
     org.springframework.security: WARN
 
 app:

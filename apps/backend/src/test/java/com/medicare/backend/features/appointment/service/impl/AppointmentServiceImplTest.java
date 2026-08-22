@@ -1,0 +1,258 @@
+package com.medicare.backend.features.appointment.service.impl;
+
+import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.features.appointment.dto.request.AppointmentCreateRequest;
+import com.medicare.backend.features.appointment.dto.request.AppointmentNotesRequest;
+import com.medicare.backend.features.appointment.dto.request.AppointmentUpdateRequest;
+import com.medicare.backend.features.appointment.entity.Appointment;
+import com.medicare.backend.features.appointment.enums.AppointmentStatus;
+import com.medicare.backend.features.appointment.mapper.AppointmentMapper;
+import com.medicare.backend.features.appointment.repository.AppointmentRepository;
+import com.medicare.backend.features.booking.enums.BookingStatus;
+import com.medicare.backend.features.booking.entity.BookingRequest;
+import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AppointmentServiceImplTest {
+
+    @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
+    private HealthProfileRepository healthProfileRepository;
+    @Mock
+    private AppointmentMapper appointmentMapper;
+    @Mock
+    private FamilySecurityUtil familySecurityUtil;
+    @Mock
+    private BookingRequestRepository bookingRequestRepository;
+
+    @InjectMocks
+    private AppointmentServiceImpl appointmentService;
+
+    @Test
+    void createAppointment_rejectsMissingDateBeforeSecurityOrPersistence() {
+        AppointmentCreateRequest request = AppointmentCreateRequest.builder()
+                .healthProfileId(7L)
+                .appointmentDate(null)
+                .build();
+
+        assertThrows(BadRequestException.class, () -> appointmentService.createAppointment(request));
+
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
+        verifyNoInteractions(healthProfileRepository, appointmentRepository);
+    }
+
+    @Test
+    void createAppointment_rejectsPastDateBeforeSecurityOrPersistence() {
+        AppointmentCreateRequest request = AppointmentCreateRequest.builder()
+                .healthProfileId(7L)
+                .appointmentDate(Instant.now().minusSeconds(60))
+                .build();
+
+        assertThrows(BadRequestException.class, () -> appointmentService.createAppointment(request));
+
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
+        verifyNoInteractions(healthProfileRepository, appointmentRepository);
+    }
+
+    @Test
+    void updateAppointment_rejectsChangedPastDateBeforeBookingMutation() {
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .build();
+        appointment.setId(11L);
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .appointmentDate(Instant.now().minusSeconds(60))
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
+
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void updateAppointment_allowsResubmittingExistingPastDate() {
+        Instant existingDate = Instant.now().minusSeconds(3600);
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(existingDate)
+                .build();
+        appointment.setId(11L);
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .appointmentDate(existingDate)
+                .notes("Đã khám")
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
+
+        appointmentService.updateAppointment(11L, request);
+
+        verify(appointmentRepository).save(appointment);
+        verify(bookingRequestRepository).findByAppointment(appointment);
+    }
+
+    @Test
+    void updateAppointment_whenCompletedAndCoreFieldChanges_rejectsWithoutMutation() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .address("Địa chỉ mới")
+                .build();
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
+
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void updateAppointment_whenCancelledAndPayloadIsIdentical_isIdempotent() {
+        Appointment appointment = appointment(AppointmentStatus.CANCELLED);
+        appointment.setAddress("Phòng khám A");
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .address("Phòng khám A")
+                .build();
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        appointmentService.updateAppointment(11L, request);
+
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void cancelAppointment_whenAlreadyCancelled_isIdempotent() {
+        Appointment appointment = appointment(AppointmentStatus.CANCELLED);
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        appointmentService.cancelAppointment(11L);
+
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void cancelAppointment_whenCompleted_rejectsTerminalTransition() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.cancelAppointment(11L));
+
+        assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void completeAppointment_whenAlreadyCompleted_isIdempotent() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        appointmentService.completeAppointment(11L);
+
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void completeAppointment_whenCancelled_rejectsTerminalTransition() {
+        Appointment appointment = appointment(AppointmentStatus.CANCELLED);
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.completeAppointment(11L));
+
+        assertEquals(AppointmentStatus.CANCELLED, appointment.getStatus());
+        verify(appointmentRepository, never()).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void updateNotes_whenCancelled_updatesNotesWithoutResurrectingAppointment() {
+        Appointment appointment = appointment(AppointmentStatus.CANCELLED);
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Lý do hủy").build();
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+
+        appointmentService.updateNotes(11L, request);
+
+        assertEquals(AppointmentStatus.CANCELLED, appointment.getStatus());
+        assertEquals("Lý do hủy", appointment.getResultNotes());
+        verify(appointmentRepository).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void updateNotes_whenCompleted_updatesNotesWithoutChangingBooking() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bổ sung").build();
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+
+        appointmentService.updateNotes(11L, request);
+
+        assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
+        verify(appointmentRepository).save(appointment);
+        verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void updateNotes_whenScheduled_completesAppointmentAndLinkedBooking() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        BookingRequest booking = BookingRequest.builder().status(BookingStatus.APPROVED).build();
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Đã khám").build();
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+
+        appointmentService.updateNotes(11L, request);
+
+        assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
+        assertEquals(BookingStatus.COMPLETED, booking.getStatus());
+        verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void newAppointment_defaultsVersionToZeroForOptimisticLocking() {
+        assertEquals(0L, appointment(AppointmentStatus.SCHEDULED).getVersion());
+    }
+
+    private Appointment appointment(AppointmentStatus status) {
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .status(status)
+                .build();
+        appointment.setId(11L);
+        return appointment;
+    }
+}

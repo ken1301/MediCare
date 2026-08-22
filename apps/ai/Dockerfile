@@ -2,16 +2,16 @@ FROM python:3.12-alpine3.24
 
 WORKDIR /app
 
-RUN addgroup -S carenest && adduser -S -D -H -G carenest carenest
+RUN addgroup -S medicare && adduser -S -D -H -G medicare medicare
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN chown -R carenest:carenest /app
+RUN chown -R medicare:medicare /app
 
-USER carenest
+USER medicare
 
 EXPOSE 8000
 

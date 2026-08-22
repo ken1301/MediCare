@@ -17,7 +17,7 @@ spring:
 # ── Logging ─────────────────────────────────────────
 logging:
   level:
-    com.carenest.backend: DEBUG
+    com.medicare.backend: DEBUG
     org.springframework.security: DEBUG
     org.hibernate.SQL: DEBUG
     org.hibernate.type.descriptor.sql.BasicBinder: TRACE
@@ -29,4 +29,4 @@ management:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:carenest-256-bit-secret-key-for-dev-environment-only-change-in-prod}
+    secret: ${JWT_SECRET:medicare-256-bit-secret-key-for-dev-environment-only-change-in-prod}

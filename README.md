@@ -161,7 +161,7 @@ Local override công khai các cổng sau:
 
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml ps
-docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml logs -f carenest-backend
+docker compose --env-file .env -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml logs -f medicare-backend
 ```
 
 - Health: [http://localhost:8080/api/v1/actuator/health](http://localhost:8080/api/v1/actuator/health)

@@ -9,7 +9,7 @@
         android:required="false" />
 
     <application
-        android:name=".CareNestApplication"
+        android:name=".MediCareApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -17,7 +17,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CareNest"
+        android:theme="@style/Theme.MediCare"
         android:usesCleartextTraffic="false"
         tools:targetApi="31">
         <activity

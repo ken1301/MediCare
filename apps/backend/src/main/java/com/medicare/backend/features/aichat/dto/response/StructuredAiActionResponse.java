@@ -1,0 +1,15 @@
+package com.medicare.backend.features.aichat.dto.response;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class StructuredAiActionResponse {
+    private String type;
+    private String label;
+}

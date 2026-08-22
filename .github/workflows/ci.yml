@@ -121,10 +121,10 @@ jobs:
         include:
           - context: apps/backend
             file: apps/backend/Dockerfile
-            image: carenest-backend:local
+            image: medicare-backend:local
           - context: apps/ai
             file: apps/ai/Dockerfile
-            image: carenest-ai:local
+            image: medicare-ai:local
     steps:
       - name: Checkout
         uses: actions/checkout@v4
