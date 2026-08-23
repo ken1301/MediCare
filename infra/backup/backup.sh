@@ -54,6 +54,11 @@ docker run --rm --network none --volume "$MEDIA_VOLUME_NAME:/source:ro" alpine:3
   tar -C /source -cf - . \
   | age -R "$AGE_RECIPIENT_FILE" -o "$media_archive"
 
+[[ -s "$db_archive" && -s "$media_archive" ]] || {
+  echo "Backup archive generation produced an empty archive" >&2
+  exit 1
+}
+
 (cd "$staging_dir" && sha256sum postgres.dump.age media.tar.age > SHA256SUMS)
 (cd "$staging_dir" && sha256sum --check SHA256SUMS)
 chmod 600 "$db_archive" "$media_archive" "$staging_dir/SHA256SUMS"
