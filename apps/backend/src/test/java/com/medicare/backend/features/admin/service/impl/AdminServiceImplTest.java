@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,6 +47,15 @@ class AdminServiceImplTest {
 
     @InjectMocks
     private AdminServiceImpl adminService;
+
+    @Test
+    void getUsers_rejectsUnsafePageBoundsBeforeQuerying() {
+        assertThrows(BadRequestException.class, () -> adminService.getUsers(-1, 20, null));
+        assertThrows(BadRequestException.class, () -> adminService.getUsers(0, 0, null));
+        assertThrows(BadRequestException.class, () -> adminService.getUsers(0, 101, null));
+
+        verifyNoInteractions(userRepository);
+    }
 
     @Test
     void updateUserStatus_rejectsSelfBan() {
@@ -172,6 +182,7 @@ class AdminServiceImplTest {
                 eq("ADMIN_USER_ROLE"),
                 eq(3L)
         );
+        verify(refreshTokenSessionService).revokeAll(user);
     }
 
     private static User admin(Long id) {

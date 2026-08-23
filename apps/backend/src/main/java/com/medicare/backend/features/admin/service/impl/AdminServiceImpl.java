@@ -38,6 +38,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AdminServiceImpl implements AdminService {
 
+    private static final int MAX_USER_PAGE_SIZE = 100;
+
     private final UserRepository userRepository;
     private final DoctorVerificationRepository verificationRepository;
     private final ReportTicketRepository reportRepository;
@@ -75,6 +77,9 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<AdminUserSummaryResponse> getUsers(int page, int size, String search) {
+        if (page < 0 || size < 1 || size > MAX_USER_PAGE_SIZE) {
+            throw new BadRequestException("Tham số phân trang không hợp lệ");
+        }
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<User> userPage;
         if (search == null || search.isBlank()) {
@@ -193,6 +198,7 @@ public class AdminServiceImpl implements AdminService {
 
         user.setRole(targetRole);
         userRepository.save(user);
+        refreshTokenSessionService.revokeAll(user);
         saveUserAuditLog(
                 currentAdmin,
                 user,
