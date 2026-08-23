@@ -97,6 +97,8 @@ app:
       batch-size: ${APP_MEDIA_CLEANUP_BATCH_SIZE:100}
       staged-retention-hours: ${APP_MEDIA_CLEANUP_STAGED_RETENTION_HOURS:24}
       rejected-verification-retention-days: ${APP_MEDIA_CLEANUP_REJECTED_VERIFICATION_RETENTION_DAYS:30}
+      max-cleanup-attempts: ${APP_MEDIA_CLEANUP_MAX_ATTEMPTS:5}
+      retry-delay-minutes: ${APP_MEDIA_CLEANUP_RETRY_DELAY_MINUTES:15}
   seed:
     qa-demo:
       enabled: ${APP_SEED_QA_DEMO_ENABLED:false}

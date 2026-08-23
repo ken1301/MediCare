@@ -37,10 +37,16 @@ public interface DoctorVerificationRepository extends JpaRepository<DoctorVerifi
     @Query("SELECT v FROM DoctorVerification v WHERE v.id = :id")
     Optional<DoctorVerification> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("SELECT v.id FROM DoctorVerification v WHERE v.status = :status AND v.documentUrl IS NOT NULL AND v.updatedAt < :cutoff ORDER BY v.updatedAt ASC, v.id ASC")
+    @Query("SELECT v.id FROM DoctorVerification v " +
+            "WHERE v.status = :status AND v.documentUrl IS NOT NULL AND v.updatedAt < :cutoff " +
+            "AND v.cleanupAttempts < :maxAttempts " +
+            "AND (v.cleanupLastAttemptAt IS NULL OR v.cleanupLastAttemptAt < :retryBefore) " +
+            "ORDER BY v.updatedAt ASC, v.id ASC")
     List<Long> findExpiredRejectedIds(
             @Param("status") VerificationStatus status,
             @Param("cutoff") Instant cutoff,
+            @Param("maxAttempts") int maxAttempts,
+            @Param("retryBefore") Instant retryBefore,
             Pageable pageable
     );
 }

@@ -22,6 +22,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -53,13 +54,13 @@ class MediaCleanupJobTest {
     void runCleanup_executesPhasesInOrderWithExactBatchBounds() {
         Pageable expectedPageable = PageRequest.of(0, 50);
 
-        when(mediaFileRepository.findExpiredStagedIds(eq("doctor-verifications"), eq(MediaFileStatus.STAGED), any(Instant.class), eq(expectedPageable)))
+        when(mediaFileRepository.findExpiredStagedIds(eq("doctor-verifications"), eq(MediaFileStatus.STAGED), any(Instant.class), eq(5), any(Instant.class), eq(expectedPageable)))
                 .thenReturn(List.of(1L, 2L));
 
-        when(doctorVerificationRepository.findExpiredRejectedIds(eq(VerificationStatus.REJECTED), any(Instant.class), eq(expectedPageable)))
+        when(doctorVerificationRepository.findExpiredRejectedIds(eq(VerificationStatus.REJECTED), any(Instant.class), eq(5), any(Instant.class), eq(expectedPageable)))
                 .thenReturn(List.of(10L, 20L));
 
-        when(mediaFileRepository.findPendingDeleteIds(eq(MediaFileStatus.PENDING_DELETE), eq(expectedPageable)))
+        when(mediaFileRepository.findPendingDeleteIds(eq(MediaFileStatus.PENDING_DELETE), eq(5), any(Instant.class), eq(expectedPageable)))
                 .thenReturn(List.of(100L, 200L));
 
         job.runCleanup();
@@ -67,17 +68,17 @@ class MediaCleanupJobTest {
         InOrder inOrder = inOrder(mediaFileRepository, doctorVerificationRepository, processor);
 
         // Phase 1
-        inOrder.verify(mediaFileRepository).findExpiredStagedIds(eq("doctor-verifications"), eq(MediaFileStatus.STAGED), any(Instant.class), eq(expectedPageable));
+        inOrder.verify(mediaFileRepository).findExpiredStagedIds(eq("doctor-verifications"), eq(MediaFileStatus.STAGED), any(Instant.class), eq(5), any(Instant.class), eq(expectedPageable));
         inOrder.verify(processor).processExpiredStaged(eq(1L), any(Instant.class));
         inOrder.verify(processor).processExpiredStaged(eq(2L), any(Instant.class));
 
         // Phase 2
-        inOrder.verify(doctorVerificationRepository).findExpiredRejectedIds(eq(VerificationStatus.REJECTED), any(Instant.class), eq(expectedPageable));
+        inOrder.verify(doctorVerificationRepository).findExpiredRejectedIds(eq(VerificationStatus.REJECTED), any(Instant.class), eq(5), any(Instant.class), eq(expectedPageable));
         inOrder.verify(processor).processExpiredRejectedVerification(eq(10L), any(Instant.class));
         inOrder.verify(processor).processExpiredRejectedVerification(eq(20L), any(Instant.class));
 
         // Phase 3
-        inOrder.verify(mediaFileRepository).findPendingDeleteIds(eq(MediaFileStatus.PENDING_DELETE), eq(expectedPageable));
+        inOrder.verify(mediaFileRepository).findPendingDeleteIds(eq(MediaFileStatus.PENDING_DELETE), eq(5), any(Instant.class), eq(expectedPageable));
         inOrder.verify(processor).processPendingDeleteMedia(100L);
         inOrder.verify(processor).processPendingDeleteMedia(200L);
 
@@ -90,11 +91,11 @@ class MediaCleanupJobTest {
     void runCleanup_oneItemFailureIsolationInPhase1_doesNotAbortRemainingItems() {
         Pageable pageable = PageRequest.of(0, 50);
 
-        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), eq(pageable)))
+        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of(1L, 2L, 3L));
-        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), eq(pageable)))
+        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
-        when(mediaFileRepository.findPendingDeleteIds(any(), eq(pageable)))
+        when(mediaFileRepository.findPendingDeleteIds(any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
 
         doAnswer(inv -> {
@@ -119,11 +120,11 @@ class MediaCleanupJobTest {
     void runCleanup_oneItemFailureIsolationInPhase2_doesNotAbortRemainingItems() {
         Pageable pageable = PageRequest.of(0, 50);
 
-        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), eq(pageable)))
+        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
-        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), eq(pageable)))
+        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of(10L, 20L, 30L));
-        when(mediaFileRepository.findPendingDeleteIds(any(), eq(pageable)))
+        when(mediaFileRepository.findPendingDeleteIds(any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
 
         doAnswer(inv -> {
@@ -148,11 +149,11 @@ class MediaCleanupJobTest {
     void runCleanup_oneItemFailureIsolationInPhase3_doesNotAbortRemainingItems() {
         Pageable pageable = PageRequest.of(0, 50);
 
-        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), eq(pageable)))
+        when(mediaFileRepository.findExpiredStagedIds(anyString(), any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
-        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), eq(pageable)))
+        when(doctorVerificationRepository.findExpiredRejectedIds(any(), any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of());
-        when(mediaFileRepository.findPendingDeleteIds(any(), eq(pageable)))
+        when(mediaFileRepository.findPendingDeleteIds(any(), anyInt(), any(Instant.class), eq(pageable)))
                 .thenReturn(List.of(100L, 200L, 300L));
 
         doAnswer(inv -> {

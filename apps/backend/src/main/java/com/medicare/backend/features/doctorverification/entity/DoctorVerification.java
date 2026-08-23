@@ -64,4 +64,11 @@ public class DoctorVerification extends BaseEntity {
     @Lob
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
+
+    @Column(name = "cleanup_attempts", nullable = false)
+    @Builder.Default
+    private int cleanupAttempts = 0;
+
+    @Column(name = "cleanup_last_attempt_at")
+    private Instant cleanupLastAttemptAt;
 }

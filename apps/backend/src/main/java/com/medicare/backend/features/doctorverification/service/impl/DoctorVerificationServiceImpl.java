@@ -92,6 +92,8 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         verification.setHospitalName(request.getHospitalName().trim());
         verification.setDocumentUrl(canonicalDocumentUrl);
         verification.setDocumentPurgedAt(null);
+        verification.setCleanupAttempts(0);
+        verification.setCleanupLastAttemptAt(null);
         verification.setStatus(VerificationStatus.PENDING);
         verification.setRejectionReason(null);
 

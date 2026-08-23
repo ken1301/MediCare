@@ -29,6 +29,14 @@ public class MediaCleanupProperties {
     @Max(3650)
     private int rejectedVerificationRetentionDays = 30;
 
+    @Min(1)
+    @Max(20)
+    private int maxCleanupAttempts = 5;
+
+    @Min(1)
+    @Max(1440)
+    private int retryDelayMinutes = 15;
+
     public MediaCleanupProperties() {
     }
 
@@ -78,5 +86,21 @@ public class MediaCleanupProperties {
 
     public void setRejectedVerificationRetentionDays(int rejectedVerificationRetentionDays) {
         this.rejectedVerificationRetentionDays = rejectedVerificationRetentionDays;
+    }
+
+    public int getMaxCleanupAttempts() {
+        return maxCleanupAttempts;
+    }
+
+    public void setMaxCleanupAttempts(int maxCleanupAttempts) {
+        this.maxCleanupAttempts = maxCleanupAttempts;
+    }
+
+    public int getRetryDelayMinutes() {
+        return retryDelayMinutes;
+    }
+
+    public void setRetryDelayMinutes(int retryDelayMinutes) {
+        this.retryDelayMinutes = retryDelayMinutes;
     }
 }

@@ -65,4 +65,11 @@ public class MediaFile extends BaseEntity {
 
     @Column(name = "purged_at")
     private Instant purgedAt;
+
+    @Column(name = "cleanup_attempts", nullable = false)
+    @Builder.Default
+    private int cleanupAttempts = 0;
+
+    @Column(name = "cleanup_last_attempt_at")
+    private Instant cleanupLastAttemptAt;
 }
