@@ -21,6 +21,9 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +39,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class GrowthRecordServiceImpl implements GrowthRecordService {
+
+    public static final int MAX_PAGE_SIZE = 100;
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -120,6 +125,32 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
 
         return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId)
+                .stream()
+                .map(record -> enrichWithPercentilesAndAnomalies(record, profile))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GrowthRecordResponse> getGrowthRecords(Long profileId, int page, int size) {
+        familySecurityUtil.checkCanReadHealthProfile(profileId);
+
+        if (page < 0) {
+            throw new BadRequestException("Số trang không được âm");
+        }
+        if (size < 1) {
+            throw new BadRequestException("Kích thước trang phải lớn hơn 0");
+        }
+        if (size > MAX_PAGE_SIZE) {
+            throw new BadRequestException("Kích thước trang không được vượt quá " + MAX_PAGE_SIZE);
+        }
+
+        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "recordDate").and(Sort.by(Sort.Direction.DESC, "id")));
+
+        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId, pageable)
                 .stream()
                 .map(record -> enrichWithPercentilesAndAnomalies(record, profile))
                 .collect(Collectors.toList());

@@ -1,9 +1,11 @@
 package com.medicare.backend.features.growth.service.impl;
 
+import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.growth.controller.GrowthRecordController;
 import com.medicare.backend.features.growth.dto.request.GrowthRecordCreateRequest;
 import com.medicare.backend.features.growth.dto.response.GrowthRecordResponse;
 import com.medicare.backend.features.growth.entity.GrowthRecord;
@@ -381,5 +383,94 @@ class GrowthRecordServiceImplTest {
                 org.mockito.ArgumentMatchers.eq(NotificationType.GROWTH),
                 org.mockito.ArgumentMatchers.eq("GROWTH_RECORD"),
                 org.mockito.ArgumentMatchers.eq(55L));
+    }
+
+    @Test
+    void getGrowthRecords_unpaged_usesOriginalUnpagedRepositoryMethod() {
+        HealthProfile profile = HealthProfile.builder().build();
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.now(BUSINESS_ZONE))
+                .build();
+        record.setId(10L);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L))
+                .thenReturn(List.of(record));
+        when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(10L).build());
+
+        List<GrowthRecordResponse> result = growthRecordService.getGrowthRecords(1L);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, result.size());
+        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDesc(1L);
+    }
+
+    @Test
+    void getGrowthRecords_withCustomPageAndSize_usesGivenPageable() {
+        HealthProfile profile = HealthProfile.builder().build();
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.now(BUSINESS_ZONE))
+                .build();
+        record.setId(12L);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
+                org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(org.mockito.ArgumentMatchers.eq(1L), pageableCaptor.capture()))
+                .thenReturn(List.of(record));
+        when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(12L).build());
+
+        List<GrowthRecordResponse> result = growthRecordService.getGrowthRecords(1L, 2, 20);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, result.size());
+        org.springframework.data.domain.Pageable captured = pageableCaptor.getValue();
+        org.junit.jupiter.api.Assertions.assertEquals(2, captured.getPageNumber());
+        org.junit.jupiter.api.Assertions.assertEquals(20, captured.getPageSize());
+        org.junit.jupiter.api.Assertions.assertEquals("recordDate: DESC,id: DESC", captured.getSort().toString());
+    }
+
+    @Test
+    void getGrowthRecords_withNegativePage_throwsBadRequestException() {
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecords(1L, -1, 20));
+        verifyNoInteractions(growthRecordRepository);
+    }
+
+    @Test
+    void getGrowthRecords_withZeroOrNegativeSize_throwsBadRequestException() {
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecords(1L, 0, 0));
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecords(1L, 0, -5));
+        verifyNoInteractions(growthRecordRepository);
+    }
+
+    @Test
+    void getGrowthRecords_withSizeExceedingMax_throwsBadRequestException() {
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecords(1L, 0, 101));
+        verifyNoInteractions(growthRecordRepository);
+    }
+
+    @Test
+    void controller_getGrowthRecords_withoutQueryParams_callsUnpagedServicePath() {
+        GrowthRecordController controller = new GrowthRecordController(growthRecordService);
+        HealthProfile profile = HealthProfile.builder().build();
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of());
+
+        ApiResponse<List<GrowthRecordResponse>> response = controller.getGrowthRecords(1L, null, null);
+
+        org.junit.jupiter.api.Assertions.assertNotNull(response);
+        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDesc(1L);
+    }
+
+    @Test
+    void controller_getGrowthRecords_withOnlyPage_throwsBadRequestException() {
+        GrowthRecordController controller = new GrowthRecordController(growthRecordService);
+        assertThrows(BadRequestException.class, () -> controller.getGrowthRecords(1L, 0, null));
+    }
+
+    @Test
+    void controller_getGrowthRecords_withOnlySize_throwsBadRequestException() {
+        GrowthRecordController controller = new GrowthRecordController(growthRecordService);
+        assertThrows(BadRequestException.class, () -> controller.getGrowthRecords(1L, null, 10));
     }
 }

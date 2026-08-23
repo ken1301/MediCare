@@ -9,5 +9,6 @@ import java.util.List;
 public interface GrowthRecordService {
     GrowthRecordResponse addRecord(Long profileId, GrowthRecordCreateRequest request);
     List<GrowthRecordResponse> getGrowthRecords(Long profileId);
+    List<GrowthRecordResponse> getGrowthRecords(Long profileId, int page, int size);
     List<GrowthChartResponse> getGrowthChartData(Long profileId);
 }

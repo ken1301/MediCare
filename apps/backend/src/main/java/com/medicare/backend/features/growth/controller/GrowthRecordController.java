@@ -1,6 +1,7 @@
 package com.medicare.backend.features.growth.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.growth.dto.request.GrowthRecordCreateRequest;
 import com.medicare.backend.features.growth.dto.response.GrowthChartResponse;
 import com.medicare.backend.features.growth.dto.response.GrowthRecordResponse;
@@ -32,9 +33,20 @@ public class GrowthRecordController {
 
     @GetMapping("/growth-records")
     public ApiResponse<List<GrowthRecordResponse>> getGrowthRecords(
-            @PathVariable("id") Long id) {
+            @PathVariable("id") Long id,
+            @RequestParam(value = "page", required = false) Integer page,
+            @RequestParam(value = "size", required = false) Integer size) {
 
-        List<GrowthRecordResponse> response = growthRecordService.getGrowthRecords(id);
+        if (page == null && size == null) {
+            List<GrowthRecordResponse> response = growthRecordService.getGrowthRecords(id);
+            return ApiResponse.success("Lấy lịch sử tăng trưởng thành công", response);
+        }
+
+        if (page == null || size == null) {
+            throw new BadRequestException("Phải cung cấp cả page và size khi phân trang");
+        }
+
+        List<GrowthRecordResponse> response = growthRecordService.getGrowthRecords(id, page, size);
         return ApiResponse.success("Lấy lịch sử tăng trưởng thành công", response);
     }
 
