@@ -222,8 +222,38 @@ public class MediaServiceImpl implements MediaService {
             throw new BadRequestException("Chỉ hỗ trợ ảnh JPEG, PNG hoặc WEBP");
         }
 
+        String normalizedContentType = contentType.toLowerCase(Locale.ROOT);
+        if (!hasMatchingImageSignature(file, normalizedContentType)) {
+            throw new BadRequestException("Nội dung tệp tin không đúng định dạng ảnh cho phép");
+        }
+
         if (file.getSize() > maxImageSizeBytes) {
             throw new BadRequestException("Ảnh tải lên quá lớn");
+        }
+    }
+
+    private boolean hasMatchingImageSignature(MultipartFile file, String contentType) {
+        try (java.io.InputStream inputStream = file.getInputStream()) {
+            byte[] header = inputStream.readNBytes(12);
+            if ("image/jpeg".equals(contentType)) {
+                return header.length >= 3
+                        && (header[0] & 0xFF) == 0xFF
+                        && (header[1] & 0xFF) == 0xD8
+                        && (header[2] & 0xFF) == 0xFF;
+            }
+            if ("image/png".equals(contentType)) {
+                byte[] signature = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+                return header.length >= signature.length
+                        && java.util.Arrays.equals(java.util.Arrays.copyOf(header, signature.length), signature);
+            }
+            if ("image/webp".equals(contentType)) {
+                return header.length >= 12
+                        && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
+                        && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P';
+            }
+            return false;
+        } catch (IOException ex) {
+            return false;
         }
     }
 

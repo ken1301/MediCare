@@ -62,6 +62,17 @@ class MediaServiceImplTest {
     }
 
     @Test
+    void uploadRejectsContentTypeSpoofing() {
+        MockMultipartFile spoofedImage = new MockMultipartFile(
+                "file", "spoofed.png", "image/png", new byte[]{1, 2, 3}
+        );
+
+        assertThrows(BadRequestException.class,
+                () -> mediaService.uploadImage(spoofedImage, "articles"));
+        verifyNoInteractions(mediaFileRepository);
+    }
+
+    @Test
     void userCannotUploadPublicArticleMedia() {
         authenticate("ROLE_USER");
         ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
@@ -557,6 +568,11 @@ class MediaServiceImplTest {
     }
 
     private MockMultipartFile image() {
-        return new MockMultipartFile("file", "article.png", "image/png", new byte[]{1, 2, 3});
+        return new MockMultipartFile(
+                "file",
+                "article.png",
+                "image/png",
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+        );
     }
 }

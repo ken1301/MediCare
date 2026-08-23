@@ -27,6 +27,15 @@ class MediaControllerTest {
     private MediaController mediaController;
 
     @Test
+    void downloadPrivateMedia_duplicateMarkerThrowsBadRequestException() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/media/files/articles/2026/08/file.png/media/files/extra");
+
+        assertThrows(BadRequestException.class, () -> mediaController.downloadPrivateMedia(request));
+        verifyNoInteractions(mediaService);
+    }
+
+    @Test
     void purgeMediaFile_missingMarkerThrowsBadRequestException() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/media/invalid-marker/something.png");

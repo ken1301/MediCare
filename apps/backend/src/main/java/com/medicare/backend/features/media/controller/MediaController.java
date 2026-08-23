@@ -48,7 +48,7 @@ public class MediaController {
         String marker = "/media/files/";
         String uri = request.getRequestURI();
         int markerIndex = uri.indexOf(marker);
-        if (markerIndex < 0) {
+        if (markerIndex < 0 || markerIndex != uri.lastIndexOf(marker)) {
             throw new BadRequestException("Invalid media path");
         }
         Resource resource = mediaService.loadAuthorizedFile(uri.substring(markerIndex + marker.length()));
