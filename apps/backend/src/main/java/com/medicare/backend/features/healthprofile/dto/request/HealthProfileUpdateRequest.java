@@ -1,6 +1,8 @@
 package com.medicare.backend.features.healthprofile.dto.request;
 
 import com.medicare.backend.features.auth.enums.Gender;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
@@ -10,6 +12,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Data
@@ -39,6 +42,12 @@ public class HealthProfileUpdateRequest {
     private String avatarUrl;
 
     private Boolean isChild;
-    private java.math.BigDecimal height;
-    private java.math.BigDecimal weight;
+
+    @DecimalMin(value = "30.0", message = "Chiều cao phải tối thiểu 30.0 cm")
+    @DecimalMax(value = "250.0", message = "Chiều cao không được vượt quá 250.0 cm")
+    private BigDecimal height;
+
+    @DecimalMin(value = "1.0", message = "Cân nặng phải tối thiểu 1.0 kg")
+    @DecimalMax(value = "150.0", message = "Cân nặng không được vượt quá 150.0 kg")
+    private BigDecimal weight;
 }

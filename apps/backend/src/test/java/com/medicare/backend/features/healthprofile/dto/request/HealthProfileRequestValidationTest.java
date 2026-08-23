@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
 
@@ -186,6 +187,76 @@ class HealthProfileRequestValidationTest {
             Set<ConstraintViolation<HealthProfileUpdateRequest>> violations = validator.validate(request);
             assertFalse(violations.isEmpty());
             assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("notes")));
+        }
+
+        @Test
+        @DisplayName("Valid height and weight boundary values pass validation")
+        void validHeightAndWeightBoundary_passes() {
+            HealthProfileUpdateRequest minBoundary = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .height(new BigDecimal("30.0"))
+                    .weight(new BigDecimal("1.0"))
+                    .build();
+            assertTrue(validator.validate(minBoundary).isEmpty(), "Min boundary values (30.0 cm, 1.0 kg) should pass validation");
+
+            HealthProfileUpdateRequest maxBoundary = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .height(new BigDecimal("250.0"))
+                    .weight(new BigDecimal("150.0"))
+                    .build();
+            assertTrue(validator.validate(maxBoundary).isEmpty(), "Max boundary values (250.0 cm, 150.0 kg) should pass validation");
+        }
+
+        @Test
+        @DisplayName("Invalid height below min or above max fails validation")
+        void invalidHeight_fails() {
+            HealthProfileUpdateRequest tooSmall = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .height(new BigDecimal("29.9"))
+                    .build();
+            Set<ConstraintViolation<HealthProfileUpdateRequest>> violationsMin = validator.validate(tooSmall);
+            assertFalse(violationsMin.isEmpty());
+            assertTrue(violationsMin.stream().anyMatch(v -> v.getPropertyPath().toString().equals("height")));
+
+            HealthProfileUpdateRequest tooLarge = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .height(new BigDecimal("250.1"))
+                    .build();
+            Set<ConstraintViolation<HealthProfileUpdateRequest>> violationsMax = validator.validate(tooLarge);
+            assertFalse(violationsMax.isEmpty());
+            assertTrue(violationsMax.stream().anyMatch(v -> v.getPropertyPath().toString().equals("height")));
+        }
+
+        @Test
+        @DisplayName("Invalid weight below min or above max fails validation")
+        void invalidWeight_fails() {
+            HealthProfileUpdateRequest tooSmall = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .weight(new BigDecimal("0.9"))
+                    .build();
+            Set<ConstraintViolation<HealthProfileUpdateRequest>> violationsMin = validator.validate(tooSmall);
+            assertFalse(violationsMin.isEmpty());
+            assertTrue(violationsMin.stream().anyMatch(v -> v.getPropertyPath().toString().equals("weight")));
+
+            HealthProfileUpdateRequest tooLarge = HealthProfileUpdateRequest.builder()
+                    .fullName("Nguyễn Văn C")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .weight(new BigDecimal("150.1"))
+                    .build();
+            Set<ConstraintViolation<HealthProfileUpdateRequest>> violationsMax = validator.validate(tooLarge);
+            assertFalse(violationsMax.isEmpty());
+            assertTrue(violationsMax.stream().anyMatch(v -> v.getPropertyPath().toString().equals("weight")));
         }
     }
 
