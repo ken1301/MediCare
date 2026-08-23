@@ -177,6 +177,38 @@ class ConsultationMessageServiceImplTest {
         verifyNoInteractions(bookingRequestRepository, consultationMessageRepository, notificationService);
     }
 
+    @Test
+    void sendMessage_rejectsOversizedContentAtServiceBoundary() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        thread.setId(99L);
+        BookingRequest booking = BookingRequest.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .thread(thread)
+                .requestType(BookingRequestType.ONLINE_CHAT)
+                .status(BookingStatus.APPROVED)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+        when(bookingRequestRepository.findLatestThreadBookingForMessageGate(
+                eq(99L), eq(BookingRequestType.ONLINE_CHAT), any()))
+                .thenReturn(Optional.of(booking));
+
+        SendConsultationMessageRequest request = new SendConsultationMessageRequest();
+        request.setContent("m".repeat(4001));
+
+        assertThrows(BadRequestException.class, () -> consultationMessageService.sendMessage(99L, request));
+        verifyNoInteractions(consultationMessageRepository, notificationService);
+    }
+
     private static User user(Long id, String email, String fullName, Role role) {
         User user = User.builder()
                 .email(email)

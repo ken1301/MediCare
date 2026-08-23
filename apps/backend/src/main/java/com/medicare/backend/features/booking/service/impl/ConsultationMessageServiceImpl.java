@@ -41,6 +41,8 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
+    private static final int MAX_MESSAGE_LENGTH = 4000;
+
     @Override
     @Transactional(readOnly = true)
     public List<ConsultationMessageResponse> getMessages(Long threadId) {
@@ -152,6 +154,9 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     private String normalizeContent(String content) {
         if (content == null || content.isBlank()) {
             throw new BadRequestException("Nội dung tin nhắn không được để trống");
+        }
+        if (content.length() > MAX_MESSAGE_LENGTH) {
+            throw new BadRequestException("Nội dung tin nhắn không được vượt quá 4000 ký tự");
         }
         return content.trim();
     }
