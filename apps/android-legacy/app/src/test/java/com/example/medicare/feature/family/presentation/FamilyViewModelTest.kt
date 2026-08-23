@@ -25,6 +25,14 @@ import java.io.File
 class FamilyViewModelTest {
 
     @Test
+    fun onlyOwnerAndAdminCanManageFamily() {
+        assertTrue(isFamilyManagerRole("OWNER"))
+        assertTrue(isFamilyManagerRole("ADMIN"))
+        assertEquals(false, isFamilyManagerRole("MEMBER"))
+        assertEquals(false, isFamilyManagerRole(null))
+    }
+
+    @Test
     fun createFamily_rejectsShortNameBeforeCallingRepository() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

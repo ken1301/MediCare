@@ -100,15 +100,16 @@ val JOIN_ROLE_OPTIONS = listOf(
 fun FamilyManagementScreen(
     viewModel: FamilyViewModel,
     mode: String?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    canManageFamily: Boolean,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     var currentMode by remember { mutableStateOf(mode) }
 
-    LaunchedEffect(currentMode, uiState.activeFamilyId) {
+    LaunchedEffect(currentMode, uiState.activeFamilyId, canManageFamily) {
         viewModel.loadInvitations()
-        if (currentMode == null && uiState.activeFamilyId != null) {
+        if (currentMode == null && uiState.activeFamilyId != null && canManageFamily) {
             viewModel.loadJoinCode()
         }
     }
@@ -160,7 +161,7 @@ fun FamilyManagementScreen(
             when (currentMode) {
                 "create" -> CreateFamilyContent(viewModel, onDone = { currentMode = null })
                 "join" -> JoinFamilyContent(viewModel, onDone = { currentMode = null })
-                else -> ManagementContent(viewModel)
+                else -> ManagementContent(viewModel, canManageFamily)
             }
         }
     }
@@ -356,7 +357,7 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
 }
 
 @Composable
-fun ManagementContent(viewModel: FamilyViewModel) {
+fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val uiState by viewModel.uiState.collectAsState()
@@ -378,6 +379,16 @@ fun ManagementContent(viewModel: FamilyViewModel) {
         if (uiState.message == "Đã tạo hồ sơ người phụ thuộc") {
             showCreateDependentSheet = false
         }
+    }
+    if (!canManageFamily) {
+        Text(
+            text = "Bạn có thể xem thành viên. Chỉ chủ hộ hoặc quản trị viên mới có thể gửi lời mời, tạo người phụ thuộc và quản lý mã tham gia.",
+            style = MediCareTextStyles.bodyMd,
+            color = TextSecondary,
+            modifier = Modifier.padding(bottom = AppSpacing.lg),
+        )
+        uiState.activeFamily?.members?.forEach { member -> FamilyMemberRow(member) }
+        return
     }
 
     uiState.activeFamily?.let { familyDetail ->

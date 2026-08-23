@@ -46,6 +46,10 @@ private enum class FamilyTab(val label: String) {
     CHAT("Trò chuyện"),
 }
 
+internal fun isFamilyManagerRole(role: String?): Boolean {
+    return role == "OWNER" || role == "ADMIN"
+}
+
 @Composable
 fun FamilyFlowScreen(
     dashboardViewModel: DashboardViewModel,
@@ -90,6 +94,7 @@ fun FamilyFlowScreen(
 
     val activeFamilyId = familyUiState.activeFamily?.id ?: familyUiState.activeFamilyId
     val activeFamilySummary = familyUiState.myFamilies.firstOrNull { it.id == activeFamilyId }
+    val canManageFamily = isFamilyManagerRole(activeFamilySummary?.myRole)
 
     fun openTab(tab: FamilyTab) {
         val requiresFamily = tab == FamilyTab.MEDICINE || tab == FamilyTab.CHAT
@@ -160,6 +165,7 @@ fun FamilyFlowScreen(
                         "management" -> FamilyManagementScreen(
                             viewModel = familyViewModel,
                             mode = managementMode,
+                            canManageFamily = canManageFamily,
                             onBack = { currentScreen = "picker" },
                         )
                     }
