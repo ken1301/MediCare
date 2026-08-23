@@ -4,12 +4,15 @@ import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -21,12 +24,26 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AiGatewayClient {
 
+    private static final String METRIC_REQUEST = "medicare.ai.gateway.request";
+    private static final String METRIC_OUTCOME = "medicare.ai.gateway.outcome";
+    private static final String TAG_OPERATION = "operation";
+    private static final String TAG_OUTCOME = "outcome";
+    private static final String OPERATION_CHAT = "chat";
+    private static final String OPERATION_OCR = "ocr";
+    private static final String OUTCOME_SUCCESS = "success";
+    private static final String OUTCOME_CONFIGURATION_ERROR = "configuration_error";
+    private static final String OUTCOME_UPSTREAM_ERROR = "upstream_error";
+    private static final String OUTCOME_TIMEOUT = "timeout";
+    private static final String OUTCOME_INTERRUPTED = "interrupted";
+    private static final String OUTCOME_ERROR = "error";
+
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .build();
 
     private final ObjectMapper objectMapper;
+    private final MeterRegistry meterRegistry;
 
     @Value("${app.ai.service-base-url:http://localhost:8000}")
     private String serviceBaseUrl;
@@ -43,21 +60,24 @@ public class AiGatewayClient {
         if (conversationId != null) {
             payload.put("conversationId", conversationId);
         }
-        return post("/ai/chat", payload, ChatResponse.class);
+        return post(OPERATION_CHAT, "/ai/chat", payload, ChatResponse.class);
     }
 
     public StructuredOcrMedicationPayloadDto parseMedicine(String rawText) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("raw_text", rawText);
-        return post("/ai/ocr/medicine/parse", payload, StructuredOcrMedicationPayloadDto.class);
+        return post(OPERATION_OCR, "/ai/ocr/medicine/parse", payload, StructuredOcrMedicationPayloadDto.class);
     }
 
-    private <T> T post(String path, Object payload, Class<T> responseType) {
-        if (serviceToken == null || serviceToken.isBlank()) {
-            throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
-        }
-
+    private <T> T post(String operation, String path, Object payload, Class<T> responseType) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        String outcome = OUTCOME_ERROR;
         try {
+            if (serviceToken == null || serviceToken.isBlank()) {
+                outcome = OUTCOME_CONFIGURATION_ERROR;
+                throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
+            }
+
             Duration timeout = Duration.ofMillis(Math.max(timeoutMs, 1000));
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(normalizedBaseUrl() + path))
@@ -69,18 +89,36 @@ public class AiGatewayClient {
 
             HttpResponse<String> response = HTTP_CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                outcome = OUTCOME_UPSTREAM_ERROR;
                 throw new UpstreamServiceException(upstreamError(response.statusCode()));
             }
-            return objectMapper.readValue(response.body(), responseType);
+
+            T result = objectMapper.readValue(response.body(), responseType);
+            outcome = OUTCOME_SUCCESS;
+            return result;
         } catch (UpstreamServiceException ex) {
             throw ex;
         } catch (IOException ex) {
+            outcome = ex instanceof HttpTimeoutException ? OUTCOME_TIMEOUT : OUTCOME_ERROR;
             throw new UpstreamServiceException("Không thể đọc phản hồi từ dịch vụ AI.", ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            outcome = OUTCOME_INTERRUPTED;
             throw new UpstreamServiceException("Yêu cầu AI bị gián đoạn.", ex);
         } catch (IllegalArgumentException ex) {
+            outcome = OUTCOME_CONFIGURATION_ERROR;
             throw new UpstreamServiceException("Cấu hình AI service không hợp lệ.", ex);
+        } finally {
+            recordMetrics(sample, operation, outcome);
+        }
+    }
+
+    private void recordMetrics(Timer.Sample sample, String operation, String outcome) {
+        try {
+            meterRegistry.counter(METRIC_OUTCOME, TAG_OPERATION, operation, TAG_OUTCOME, outcome).increment();
+            sample.stop(meterRegistry.timer(METRIC_REQUEST, TAG_OPERATION, operation, TAG_OUTCOME, outcome));
+        } catch (RuntimeException metricException) {
+            // Observability must never change the AI boundary's business result.
         }
     }
 

@@ -5,6 +5,7 @@ import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -26,10 +27,12 @@ class AiGatewayClientContractTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final AtomicReference<CapturedRequest> capturedRequest = new AtomicReference<>();
     private final AtomicInteger requestCount = new AtomicInteger();
+    private SimpleMeterRegistry meterRegistry;
     private HttpServer server;
 
     @BeforeEach
     void startServer() throws IOException {
+        meterRegistry = new SimpleMeterRegistry();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
     }
@@ -81,6 +84,7 @@ class AiGatewayClientContractTest {
         assertThat(response.getConversationId()).isEqualTo(77L);
         assertThat(response.getStructured().getSchemaVersion()).isEqualTo("chat.v1");
         assertThat(response.getStructured().getRiskLevel()).isEqualTo("low");
+        assertMetric("chat", "success");
     }
 
     @Test
@@ -124,6 +128,7 @@ class AiGatewayClientContractTest {
         assertThat(response.getSchemaVersion()).isEqualTo("ocr.medication.v1");
         assertThat(response.getMedications()).singleElement()
                 .satisfies(item -> assertThat(item.getTotalQuantity()).isEqualTo(10));
+        assertMetric("ocr", "success");
     }
 
     @Test
@@ -134,6 +139,7 @@ class AiGatewayClientContractTest {
                 .isInstanceOf(UpstreamServiceException.class)
                 .hasMessage("Dịch vụ AI chưa được cấu hình.");
         assertThat(requestCount).hasValue(0);
+        assertMetric("chat", "configuration_error");
     }
 
     @Test
@@ -144,6 +150,7 @@ class AiGatewayClientContractTest {
                 .isInstanceOf(UpstreamServiceException.class)
                 .hasMessage("Dịch vụ AI tạm thời không khả dụng (HTTP 502).")
                 .hasMessageNotContaining("sensitive-upstream-body");
+        assertMetric("chat", "upstream_error");
     }
 
     @Test
@@ -207,12 +214,43 @@ class AiGatewayClientContractTest {
                 .satisfies(item -> assertThat(item.getTotalQuantity()).isNull());
     }
 
+    @Test
+    void metricsUseOnlyBoundedOperationAndOutcomeTags() {
+        respond("/ai/chat", 200, "{\"reply\":\"ok\"}");
+
+        client("service-secret").chat("private prompt", 991L);
+
+        assertThat(meterRegistry.get("medicare.ai.gateway.outcome")
+                .tag("operation", "chat").tag("outcome", "success").counter().getId().getTags())
+                .extracting(tag -> tag.getKey())
+                .containsExactlyInAnyOrder("operation", "outcome");
+        assertThat(meterRegistry.get("medicare.ai.gateway.request")
+                .tag("operation", "chat").tag("outcome", "success").timer().getId().getTags())
+                .extracting(tag -> tag.getKey())
+                .containsExactlyInAnyOrder("operation", "outcome");
+        assertThat(meterRegistry.get("medicare.ai.gateway.outcome")
+                .tag("operation", "chat").tag("outcome", "success").counter().count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.getMeters()).allSatisfy(meter ->
+                assertThat(meter.getId().getTags()).allMatch(tag ->
+                        tag.getKey().equals("operation") || tag.getKey().equals("outcome")));
+    }
+
     private AiGatewayClient client(String serviceToken) {
-        AiGatewayClient client = new AiGatewayClient(objectMapper);
+        AiGatewayClient client = new AiGatewayClient(objectMapper, meterRegistry);
         ReflectionTestUtils.setField(client, "serviceBaseUrl", baseUrl() + "/");
         ReflectionTestUtils.setField(client, "timeoutMs", 3000);
         ReflectionTestUtils.setField(client, "serviceToken", serviceToken);
         return client;
+    }
+
+    private void assertMetric(String operation, String outcome) {
+        assertThat(meterRegistry.get("medicare.ai.gateway.outcome")
+                .tag("operation", operation).tag("outcome", outcome).counter().count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.get("medicare.ai.gateway.request")
+                .tag("operation", operation).tag("outcome", outcome).timer().count())
+                .isEqualTo(1L);
     }
 
     private String baseUrl() {
