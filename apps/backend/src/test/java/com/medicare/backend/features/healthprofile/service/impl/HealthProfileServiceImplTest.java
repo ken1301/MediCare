@@ -61,6 +61,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -668,5 +669,86 @@ class HealthProfileServiceImplTest {
 
         assertNotNull(profile.getDeletedAt());
         verify(healthProfileRepository).save(profile);
+    }
+
+    @Test
+    void updateHealthProfile_repeatingSameMeasurementOnSameBusinessDay_updatesExistingRecordWithoutDuplicateWritesOrSemanticChange() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(100L);
+
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        com.medicare.backend.features.growth.entity.GrowthRecord existingRecord =
+                com.medicare.backend.features.growth.entity.GrowthRecord.builder()
+                        .healthProfile(profile)
+                        .recordDate(today)
+                        .heightCm(new java.math.BigDecimal("170.0"))
+                        .weightKg(new java.math.BigDecimal("65.0"))
+                        .bmi(new java.math.BigDecimal("22.5"))
+                        .notes("Cập nhật từ hồ sơ")
+                        .build();
+
+        HealthProfileResponse mapped = new HealthProfileResponse();
+        mapped.setId(100L);
+
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Parent")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .height(new java.math.BigDecimal("170.0"))
+                .weight(new java.math.BigDecimal("65.0"))
+                .build();
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(100L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(100L, today)).thenReturn(Optional.of(existingRecord));
+        when(growthRecordRepository.save(existingRecord)).thenReturn(existingRecord);
+
+        healthProfileService.updateHealthProfile(100L, request);
+        healthProfileService.updateHealthProfile(100L, request);
+
+        verify(growthRecordRepository, times(2)).save(existingRecord);
+        assertEquals(new java.math.BigDecimal("170.0"), existingRecord.getHeightCm());
+        assertEquals(new java.math.BigDecimal("65.0"), existingRecord.getWeightKg());
+        assertEquals(new java.math.BigDecimal("22.5"), existingRecord.getBmi());
+        assertEquals(today, existingRecord.getRecordDate());
+    }
+
+    @Test
+    void updateHealthProfile_isAnnotatedWithTransactionalBoundary() throws NoSuchMethodException {
+        java.lang.reflect.Method method = HealthProfileServiceImpl.class.getMethod("updateHealthProfile", Long.class, HealthProfileUpdateRequest.class);
+        org.springframework.transaction.annotation.Transactional transactional = method.getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+        assertNotNull(transactional, "updateHealthProfile must be annotated with @Transactional to enforce atomic transaction boundary");
+    }
+
+    @Test
+    void updateHealthProfile_whenGrowthRecordSaveFails_propagatesExceptionForTransactionRollback() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        profile.setId(100L);
+
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Parent Updated")
+                .dateOfBirth(profile.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .height(new java.math.BigDecimal("170.0"))
+                .weight(new java.math.BigDecimal("65.0"))
+                .build();
+
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(100L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(eq(100L), any(LocalDate.class))).thenReturn(Optional.empty());
+        doThrow(new org.springframework.dao.DataIntegrityViolationException("Growth record save failed"))
+                .when(growthRecordRepository).save(any());
+
+        assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
+                () -> healthProfileService.updateHealthProfile(100L, request));
     }
 }
