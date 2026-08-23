@@ -117,6 +117,8 @@ services:
       JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - media_data:/app/uploads/media
     networks:
       - medicare-network
 
@@ -148,6 +150,10 @@ services:
 # NAMED VOLUMES (data persists across `docker compose down`)
 # ─────────────────────────────────────────────────────────────
 volumes:
+  media_data:
+    # Uploaded user-owned files must survive backend container replacement.
+    name: ${MEDIA_VOLUME_NAME:-medicare_media_data}
+    driver: local
   postgres_data:
     # Keep the legacy physical volume by default so a technical rename does
     # not silently start the application against an empty database.
