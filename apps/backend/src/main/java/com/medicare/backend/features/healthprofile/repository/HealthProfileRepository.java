@@ -17,6 +17,8 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     @Query("""
             SELECT DISTINCT hp
             FROM HealthProfile hp
+            LEFT JOIN FETCH hp.user
+            LEFT JOIN FETCH hp.family
             LEFT JOIN ProfilePrivacyGrant grant
                 ON grant.profile = hp
                 AND grant.family.id = :familyId
