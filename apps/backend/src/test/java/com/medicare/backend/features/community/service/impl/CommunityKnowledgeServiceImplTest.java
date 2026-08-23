@@ -28,6 +28,8 @@ import com.medicare.backend.features.community.dto.request.CreateGroupCreationRe
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.notification.enums.NotificationType;
+import com.medicare.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,6 +69,7 @@ class CommunityKnowledgeServiceImplTest {
     @Mock private UserRepository userRepository;
     @Mock private DoctorVerificationRepository doctorVerificationRepository;
     @Mock private RedisAtomicCounter redisAtomicCounter;
+    @Mock private NotificationService notificationService;
 
     @AfterEach
     void tearDown() {
@@ -382,6 +385,76 @@ class CommunityKnowledgeServiceImplTest {
         verify(redisAtomicCounter, never()).increment(any(), any());
     }
 
+    @Test
+    void approveGroupPost_sendsNotificationToAuthor() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        User author = user(3L, "author@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, author);
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(group)
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+
+        service.approveGroupPost(99L);
+
+        assertThat(post.getStatus()).isEqualTo(PostStatus.APPROVED);
+        assertThat(post.getReviewer()).isEqualTo(moderator);
+        verify(groupPostRepository).save(post);
+        verify(notificationService).createNotificationForUser(
+                author,
+                "Bài viết đã được phê duyệt",
+                "Bài viết của bạn trong nhóm đã được phê duyệt",
+                NotificationType.SYSTEM,
+                "GROUP_POST",
+                99L
+        );
+    }
+
+    @Test
+    void rejectGroupPost_sendsNotificationToAuthorWithReason() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        User author = user(3L, "author@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, author);
+        String reason = "Nội dung không phù hợp quy định";
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(group)
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+
+        service.rejectGroupPost(99L, reason);
+
+        assertThat(post.getStatus()).isEqualTo(PostStatus.REJECTED);
+        assertThat(post.getRejectionReason()).isEqualTo(reason);
+        assertThat(post.getReviewer()).isEqualTo(moderator);
+        verify(groupPostRepository).save(post);
+        verify(notificationService).createNotificationForUser(
+                author,
+                "Bài viết bị từ chối",
+                "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
+                NotificationType.SYSTEM,
+                "GROUP_POST",
+                99L
+        );
+    }
+
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(
                 articleRepository,
@@ -398,7 +471,8 @@ class CommunityKnowledgeServiceImplTest {
                 reportTicketRepository,
                 userRepository,
                 doctorVerificationRepository,
-                redisAtomicCounter
+                redisAtomicCounter,
+                notificationService
         );
     }
 

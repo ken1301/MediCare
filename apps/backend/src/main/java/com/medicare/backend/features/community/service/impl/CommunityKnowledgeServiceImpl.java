@@ -60,6 +60,8 @@ import com.medicare.backend.features.community.service.CommunityKnowledgeService
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.notification.enums.NotificationType;
+import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -96,6 +98,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private final UserRepository userRepository;
     private final DoctorVerificationRepository doctorVerificationRepository;
     private final RedisAtomicCounter redisAtomicCounter;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional(readOnly = true)
@@ -432,6 +435,17 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         post.setStatus(PostStatus.APPROVED);
         post.setReviewer(currentUser);
         groupPostRepository.save(post);
+
+        if (post.getAuthor() != null) {
+            notificationService.createNotificationForUser(
+                    post.getAuthor(),
+                    "Bài viết đã được phê duyệt",
+                    "Bài viết của bạn trong nhóm đã được phê duyệt",
+                    NotificationType.SYSTEM,
+                    "GROUP_POST",
+                    post.getId()
+            );
+        }
     }
 
     @Override
@@ -450,6 +464,17 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         post.setRejectionReason(reason);
         post.setReviewer(currentUser);
         groupPostRepository.save(post);
+
+        if (post.getAuthor() != null) {
+            notificationService.createNotificationForUser(
+                    post.getAuthor(),
+                    "Bài viết bị từ chối",
+                    "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
+                    NotificationType.SYSTEM,
+                    "GROUP_POST",
+                    post.getId()
+            );
+        }
     }
 
     @Override
