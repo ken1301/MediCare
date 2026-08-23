@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -113,12 +114,12 @@ fun RegisterScreen(
                     .padding(bottom = 20.dp)
                     .size(40.dp),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = LegacyOnSurface)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.register_back_content_description), tint = LegacyOnSurface)
             }
 
             Image(
                 painter = painterResource(R.drawable.medicare_logo_full),
-                contentDescription = "MediCare",
+                contentDescription = stringResource(R.string.login_logo_content_description),
                 modifier = Modifier.size(132.dp),
                 contentScale = ContentScale.Fit,
             )
@@ -126,14 +127,14 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Tạo tài khoản mới",
+                text = stringResource(R.string.register_title),
                 fontSize = 26.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = LegacyOnSurface,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Bắt đầu hành trình chăm sóc sức khỏe gia đình",
+                text = stringResource(R.string.register_subtitle),
                 fontSize = 14.sp,
                 color = LegacyOnSurfaceVariant,
             )
@@ -151,39 +152,39 @@ fun RegisterScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     AuthField(
-                        label = "Họ và tên",
+                        label = stringResource(R.string.register_full_name_label),
                         value = fullName,
                         onValueChange = { fullName = it },
-                        placeholder = "Nguyễn Văn A",
+                        placeholder = stringResource(R.string.register_full_name_placeholder),
                         leadingIcon = {
                             Icon(Icons.Default.Person, contentDescription = null, tint = LegacyOutline, modifier = Modifier.size(20.dp))
                         },
                     )
                     AuthField(
-                        label = "Email",
+                        label = stringResource(R.string.login_email_label),
                         value = email,
                         onValueChange = { email = it },
-                        placeholder = "email@vi-du.com",
+                        placeholder = stringResource(R.string.login_email_placeholder),
                         leadingIcon = {
                             Icon(Icons.Default.Email, contentDescription = null, tint = LegacyOutline, modifier = Modifier.size(20.dp))
                         },
                         keyboardType = KeyboardType.Email,
                     )
                     AuthField(
-                        label = "Số điện thoại",
+                        label = stringResource(R.string.register_phone_number_label),
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it },
-                        placeholder = "0901234567",
+                        placeholder = stringResource(R.string.register_phone_number_placeholder),
                         leadingIcon = {
                             Icon(Icons.Default.Phone, contentDescription = null, tint = LegacyOutline, modifier = Modifier.size(20.dp))
                         },
                         keyboardType = KeyboardType.Phone,
                     )
                     AuthField(
-                        label = "Mật khẩu",
+                        label = stringResource(R.string.login_password_label),
                         value = password,
                         onValueChange = { password = it },
-                        placeholder = "Tối thiểu 8 ký tự",
+                        placeholder = stringResource(R.string.register_password_placeholder),
                         leadingIcon = {
                             Icon(Icons.Default.Lock, contentDescription = null, tint = LegacyOutline, modifier = Modifier.size(20.dp))
                         },
@@ -215,16 +216,16 @@ fun RegisterScreen(
                         )
                         Text(
                             text = buildAnnotatedString {
-                                append("Tôi đồng ý với ")
+                                append(stringResource(R.string.register_terms_agree_prefix))
                                 pushStringAnnotation(tag = "terms", annotation = "terms")
                                 withStyle(SpanStyle(color = LegacyPrimary, fontWeight = FontWeight.SemiBold)) {
-                                    append("Điều khoản dịch vụ")
+                                    append(stringResource(R.string.register_terms_of_service))
                                 }
                                 pop()
-                                append(" và ")
+                                append(stringResource(R.string.register_terms_and))
                                 pushStringAnnotation(tag = "policy", annotation = "policy")
                                 withStyle(SpanStyle(color = LegacyPrimary, fontWeight = FontWeight.SemiBold)) {
-                                    append("Chính sách bảo mật")
+                                    append(stringResource(R.string.register_privacy_policy))
                                 }
                                 pop()
                             },
@@ -239,7 +240,7 @@ fun RegisterScreen(
                     }
 
                     PrimaryPillButton(
-                        text = if (isLoading) "Đang đăng ký..." else "Đăng ký",
+                        text = if (isLoading) stringResource(R.string.register_button_loading) else stringResource(R.string.register_button),
                         loading = isLoading,
                         enabled = agreed && !isLoading,
                         onClick = { viewModel.register(email, password, fullName, phoneNumber) },
@@ -260,14 +261,14 @@ fun RegisterScreen(
                     DividerRow()
 
                     OutlinePillButton(
-                        text = "Đăng ký bằng Google",
+                        text = stringResource(R.string.register_google_button),
                         enabled = !isLoading,
                         onClick = {
                             googleSignInLauncher.launch(googleAuthClient.getSignInIntent())
                         },
                         leading = {
                             Text(
-                                text = "G",
+                                text = stringResource(R.string.login_google_icon_text),
                                 color = Color(0xFF4285F4),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
@@ -283,9 +284,9 @@ fun RegisterScreen(
                     .padding(top = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Đã có tài khoản?", fontSize = 14.sp, color = LegacyOnSurfaceVariant)
+                Text(stringResource(R.string.register_already_have_account_prompt), fontSize = 14.sp, color = LegacyOnSurfaceVariant)
                 Text(
-                    text = " Đăng nhập",
+                    text = stringResource(R.string.register_login_action),
                     fontSize = 14.sp,
                     color = LegacyPrimary,
                     fontWeight = FontWeight.Bold,

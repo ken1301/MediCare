@@ -14,4 +14,21 @@
     <string name="login_google_icon_text">G</string>
     <string name="login_no_account_prompt">Chưa có tài khoản?</string>
     <string name="login_register_action">" Đăng ký"</string>
+    <string name="register_back_content_description">Quay lại</string>
+    <string name="register_title">Tạo tài khoản mới</string>
+    <string name="register_subtitle">Bắt đầu hành trình chăm sóc sức khỏe gia đình</string>
+    <string name="register_full_name_label">Họ và tên</string>
+    <string name="register_full_name_placeholder">Nguyễn Văn A</string>
+    <string name="register_phone_number_label">Số điện thoại</string>
+    <string name="register_phone_number_placeholder">0901234567</string>
+    <string name="register_password_placeholder">Tối thiểu 8 ký tự</string>
+    <string name="register_terms_agree_prefix">"Tôi đồng ý với "</string>
+    <string name="register_terms_of_service">Điều khoản dịch vụ</string>
+    <string name="register_terms_and">" và "</string>
+    <string name="register_privacy_policy">Chính sách bảo mật</string>
+    <string name="register_button">Đăng ký</string>
+    <string name="register_button_loading">Đang đăng ký...</string>
+    <string name="register_google_button">Đăng ký bằng Google</string>
+    <string name="register_already_have_account_prompt">Đã có tài khoản?</string>
+    <string name="register_login_action">" Đăng nhập"</string>
 </resources>
