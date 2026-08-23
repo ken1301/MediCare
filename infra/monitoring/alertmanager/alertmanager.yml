@@ -10,3 +10,7 @@ route:
 
 receivers:
   - name: medicare-default
+    webhook_configs:
+      - url_file: /run/secrets/alertmanager_webhook_url
+        send_resolved: true
+        max_alerts: 10
