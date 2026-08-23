@@ -28,26 +28,35 @@ class GlobalExceptionHandlerDataIntegrityTest {
         assertNotNull(response.getBody());
         assertFalse(response.getBody().isSuccess());
         assertEquals("Du lieu da ton tai. Vui long kiem tra lai.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("ux_secret_name"));
     }
 
     @Test
     void nonUniqueIntegrityViolationRemainsGenericServerError() {
         DataIntegrityViolationException ex = new DataIntegrityViolationException(
-                "insert or update violates foreign key constraint",
+                "insert or update violates foreign key constraint fk_user_id",
                 new SQLException("foreign key violation", "23503"));
 
         ResponseEntity<ApiResponse<Void>> response = handler.handleDataIntegrityViolation(ex);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Đã có lỗi xảy ra. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("foreign key"));
+        assertFalse(response.getBody().getMessage().contains("fk_user_id"));
     }
 
     @Test
     void integrityViolationWithoutSqlStateDoesNotThrow() {
-        DataIntegrityViolationException ex = new DataIntegrityViolationException("database error");
+        DataIntegrityViolationException ex = new DataIntegrityViolationException("database connection leaked sensitive table secrets");
 
         ResponseEntity<ApiResponse<Void>> response = handler.handleDataIntegrityViolation(ex);
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Đã có lỗi xảy ra. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("secrets"));
     }
 }

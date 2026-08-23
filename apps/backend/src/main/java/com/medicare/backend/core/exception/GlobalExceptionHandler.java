@@ -30,15 +30,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNotFound(ResourceNotFoundException ex) {
-        log.warn("Resource not found: {}", ex.getMessage());
+        log.warn("Resource not found");
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Không tìm thấy tài nguyên yêu cầu."));
     }
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(BadRequestException ex) {
-        log.warn("Bad request: {}", ex.getMessage());
+        log.warn("Bad request");
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error(ex.getMessage()));
@@ -54,7 +54,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnauthorized(UnauthorizedException ex) {
-        log.warn("Unauthorized: {}", ex.getMessage());
+        log.warn("Unauthorized");
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.error(ex.getMessage()));
@@ -62,17 +62,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicate(DuplicateResourceException ex) {
-        log.warn("Duplicate resource: {}", ex.getMessage());
+        log.warn("Duplicate resource");
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Tài nguyên đã tồn tại."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
         Throwable cause = ex.getMostSpecificCause();
         if (cause instanceof SQLException sqlException && "23505".equals(sqlException.getSQLState())) {
-            log.warn("Unique constraint conflict: {}", sqlException.getMessage());
+            log.warn("Unique constraint conflict");
             return ResponseEntity
                     .status(HttpStatus.CONFLICT)
                     .body(ApiResponse.error("Du lieu da ton tai. Vui long kiem tra lai."));
@@ -82,15 +82,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UpstreamServiceException.class)
     public ResponseEntity<ApiResponse<Void>> handleUpstreamService(UpstreamServiceException ex) {
-        log.warn("Upstream service unavailable: {}", ex.getMessage());
+        log.warn("Upstream service unavailable");
         return ResponseEntity
                 .status(HttpStatus.BAD_GATEWAY)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau."));
     }
 
     @ExceptionHandler(DuplicateActiveConsultationException.class)
     public ResponseEntity<ApiResponse<ActiveConsultationDto>> handleDuplicateActiveConsultation(DuplicateActiveConsultationException ex) {
-        log.warn("Duplicate active consultation: {}", ex.getMessage());
+        log.warn("Duplicate active consultation");
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ApiResponse.<ActiveConsultationDto>builder()
@@ -106,7 +106,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex) {
-        log.warn("Bad credentials: {}", ex.getMessage());
+        log.warn("Bad credentials");
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.error("Email hoặc mật khẩu không đúng"));
@@ -114,7 +114,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(org.springframework.security.authentication.LockedException.class)
     public ResponseEntity<ApiResponse<Void>> handleLockedException(org.springframework.security.authentication.LockedException ex) {
-        log.warn("Account locked: {}", ex.getMessage());
+        log.warn("Account locked");
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(ApiResponse.error("Tài khoản của bạn đã bị khoá. Vui lòng liên hệ quản trị viên."));
@@ -122,7 +122,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
-        log.warn("Access denied: {}", ex.getMessage());
+        log.warn("Access denied");
         return ResponseEntity
                 .status(HttpStatus.FORBIDDEN)
                 .body(ApiResponse.error("Bạn không có quyền truy cập tài nguyên này"));
@@ -138,7 +138,7 @@ public class GlobalExceptionHandler {
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
             fieldErrors.put(error.getField(), error.getDefaultMessage());
         }
-        log.warn("Validation failed: {}", fieldErrors);
+        log.warn("Validation failed");
         return ResponseEntity
                 .status(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(ApiResponse.error("Dữ liệu không hợp lệ", fieldErrors));
@@ -150,7 +150,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ApiResponse<Void>> handleOptimisticLockingFailure(Exception ex) {
-        log.warn("Optimistic locking failure: {}", ex.getMessage());
+        log.warn("Optimistic locking failure");
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(ApiResponse.error("Dữ liệu đã bị thay đổi bởi người dùng khác. Vui lòng tải lại trang và thử lại."));
@@ -158,7 +158,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
-        log.error("Unexpected error", ex);
+        log.error("Unexpected error");
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Đã có lỗi xảy ra. Vui lòng thử lại sau."));

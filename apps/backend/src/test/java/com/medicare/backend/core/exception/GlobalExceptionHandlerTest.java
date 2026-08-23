@@ -48,4 +48,145 @@ class GlobalExceptionHandlerTest {
         assertFalse(response.getBody().isSuccess());
         assertEquals("Try later", response.getBody().getMessage());
     }
+
+    @Test
+    void handleUpstreamService_usesFixedSafeMessageAndMasksDetails() {
+        String sensitiveMessage = "Connection refused to http://internal-service.local:8080/v1/api?token=secret123";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleUpstreamService(
+                new UpstreamServiceException(sensitiveMessage)
+        );
+
+        assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("internal-service"));
+        assertFalse(response.getBody().getMessage().contains("secret123"));
+    }
+
+    @Test
+    void handleGeneral_masksExceptionDetailsAndReturnsGenericError() {
+        String sensitiveDetails = "Failed connecting to postgresql://admin:p@ssword@10.0.0.5:5432/medicare";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleGeneral(
+                new RuntimeException(sensitiveDetails)
+        );
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Đã có lỗi xảy ra. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("admin"));
+        assertFalse(response.getBody().getMessage().contains("10.0.0.5"));
+    }
+
+    @Test
+    void handleNotFound_usesFixedSafeMessageAndMasksDetails() {
+        String sensitiveMessage = "Resource User not found with id: 42, email: user@example.com, familyJoinCode: JOIN123, healthProfileId: HP99, path: /private/media/file.pdf";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleNotFound(
+                new ResourceNotFoundException(sensitiveMessage)
+        );
+
+        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Không tìm thấy tài nguyên yêu cầu.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("42"));
+        assertFalse(response.getBody().getMessage().contains("user@example.com"));
+        assertFalse(response.getBody().getMessage().contains("JOIN123"));
+        assertFalse(response.getBody().getMessage().contains("HP99"));
+        assertFalse(response.getBody().getMessage().contains("/private/media/file.pdf"));
+    }
+
+    @Test
+    void handleDuplicate_usesFixedSafeMessageAndMasksDetails() {
+        String sensitiveMessage = "User already exists with email: test@example.com, userId: 101, familyId: FAM202";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleDuplicate(
+                new DuplicateResourceException(sensitiveMessage)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Tài nguyên đã tồn tại.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("test@example.com"));
+        assertFalse(response.getBody().getMessage().contains("101"));
+        assertFalse(response.getBody().getMessage().contains("FAM202"));
+    }
+
+    @Test
+    void handleBadRequest_preservesUserFacingMessage() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleBadRequest(
+                new BadRequestException("Invalid format for email")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Invalid format for email", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleUnauthorized_preservesUserFacingMessage() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleUnauthorized(
+                new UnauthorizedException("Token expired")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Token expired", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleBadCredentials_returnsUnauthorizedStatus() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleBadCredentials(
+                new org.springframework.security.authentication.BadCredentialsException("Bad credentials")
+        );
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Email hoặc mật khẩu không đúng", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleLockedException_returnsForbiddenStatus() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleLockedException(
+                new org.springframework.security.authentication.LockedException("Account locked")
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Tài khoản của bạn đã bị khoá. Vui lòng liên hệ quản trị viên.", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleAccessDenied_returnsForbiddenStatus() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleAccessDenied(
+                new org.springframework.security.access.AccessDeniedException("Access denied")
+        );
+
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Bạn không có quyền truy cập tài nguyên này", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleDuplicateActiveConsultation_returnsConflictWithDto() {
+        ResponseEntity<ApiResponse<com.medicare.backend.features.booking.dto.response.ActiveConsultationDto>> response =
+                handler.handleDuplicateActiveConsultation(
+                        new DuplicateActiveConsultationException("Active booking exists", 99L, com.medicare.backend.features.booking.enums.BookingStatus.APPROVED)
+                );
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Active booking exists", response.getBody().getMessage());
+        assertNotNull(response.getBody().getData());
+        assertEquals("DUPLICATE_CONSULTATION", response.getBody().getData().getCode());
+        assertEquals(99L, response.getBody().getData().getExistingBookingId());
+        assertEquals("APPROVED", response.getBody().getData().getStatus());
+    }
 }
