@@ -74,6 +74,7 @@ fun PostDetailScreen(
     var localLikeCount by remember(post.id) { mutableStateOf(post.likeCount) }
     var localIsLiked by remember(post.id) { mutableStateOf(post.likedByMe) }
     var localCommentCount by remember(post.id) { mutableStateOf(post.commentCount) }
+    var isReacting by remember(post.id) { mutableStateOf(false) }
 
     val mutationState by viewModel.mutationState.collectAsState()
 
@@ -159,6 +160,8 @@ fun PostDetailScreen(
                         post = post.copy(likeCount = localLikeCount, commentCount = localCommentCount),
                         isLiked = localIsLiked,
                         onLikeClick = {
+                            if (isReacting) return@PostCard
+                            isReacting = true
                             scope.launch {
                                 val wasLiked = localIsLiked
                                 val originalLikeCount = localLikeCount
@@ -172,7 +175,14 @@ fun PostDetailScreen(
                                 }
 
                                 val result = viewModel.reactToPost()
-                                if (result.isFailure) {
+                                isReacting = false
+                                if (result.isSuccess) {
+                                    val reaction = result.getOrNull()
+                                    if (reaction != null) {
+                                        localIsLiked = reaction.likedByMe
+                                        localLikeCount = reaction.likeCount
+                                    }
+                                } else {
                                     localIsLiked = wasLiked
                                     localLikeCount = originalLikeCount
                                     Toast.makeText(

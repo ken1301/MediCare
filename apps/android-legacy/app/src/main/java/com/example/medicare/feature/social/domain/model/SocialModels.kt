@@ -61,8 +61,8 @@ data class Comment(
 
 data class Reaction(
     val postId: Long,
-    val userId: Long,
-    val reactionType: ReactionType
+    val likedByMe: Boolean = false,
+    val likeCount: Long = 0
 )
 
 data class PaginatedResponse<T>(

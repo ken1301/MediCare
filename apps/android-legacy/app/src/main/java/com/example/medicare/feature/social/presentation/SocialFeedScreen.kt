@@ -27,6 +27,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,9 @@ fun SocialFeedScreen(
     val posts = viewModel.postsFlow.collectAsLazyPagingItems()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+
+    val postOverrides = remember { mutableStateMapOf<Long, Pair<Boolean, Long>>() }
+    val pendingReactions = remember { mutableStateSetOf<Long>() }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -166,15 +172,42 @@ fun SocialFeedScreen(
                             items(count = posts.itemCount) { index ->
                                 val post = posts[index]
                                 if (post != null) {
+                                    val override = postOverrides[post.id]
+                                    val currentIsLiked = override?.first ?: post.likedByMe
+                                    val currentLikeCount = override?.second ?: post.likeCount
+
                                     PostCard(
-                                        post = post,
-                                        isLiked = post.likedByMe,
+                                        post = post.copy(likeCount = currentLikeCount),
+                                        isLiked = currentIsLiked,
                                         onLikeClick = { clickedPost ->
+                                            val postId = clickedPost.id
+                                            if (pendingReactions.contains(postId)) {
+                                                return@PostCard
+                                            }
+                                            pendingReactions.add(postId)
+
+                                            val wasLiked = currentIsLiked
+                                            val originalLikeCount = currentLikeCount
+
+                                            val optimisticIsLiked = !wasLiked
+                                            val optimisticLikeCount = if (wasLiked) {
+                                                (originalLikeCount - 1).coerceAtLeast(0)
+                                            } else {
+                                                originalLikeCount + 1
+                                            }
+
+                                            postOverrides[postId] = Pair(optimisticIsLiked, optimisticLikeCount)
+
                                             scope.launch {
-                                                val result = viewModel.reactToPost(clickedPost.id)
+                                                val result = viewModel.reactToPost(postId)
+                                                pendingReactions.remove(postId)
                                                 if (result.isSuccess) {
-                                                    posts.refresh()
+                                                    val reaction = result.getOrNull()
+                                                    if (reaction != null) {
+                                                        postOverrides[postId] = Pair(reaction.likedByMe, reaction.likeCount)
+                                                    }
                                                 } else {
+                                                    postOverrides[postId] = Pair(wasLiked, originalLikeCount)
                                                     Toast.makeText(
                                                         context,
                                                         "Không thể cập nhật lượt thích",
