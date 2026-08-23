@@ -4,7 +4,12 @@
 services:
   medicare-db:
     ports:
-      - "5433:5432"
+      - "${POSTGRES_HOST_PORT:-5434}:5432"
   medicare-redis:
     ports:
-      - "6379:6379"
+      - "${REDIS_HOST_PORT:-6380}:6379"
+  medicare-backend:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://medicare-db:5432/${POSTGRES_DB:-medicare_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-medicare_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
