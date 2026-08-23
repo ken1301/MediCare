@@ -33,10 +33,16 @@ public class AiChatController {
     private boolean aiChatEnabled;
 
     @PostMapping("/send")
-    public ResponseEntity<ApiResponse<ChatResponse>> sendMessage(@RequestBody @Valid ChatRequest request) {
+    public ResponseEntity<ApiResponse<ChatResponse>> sendMessage(
+            @org.springframework.web.bind.annotation.RequestHeader(name = "X-Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody @Valid ChatRequest request) {
         ensureAiChatEnabled();
-        ChatResponse response = aiChatService.sendMessage(request);
+        ChatResponse response = aiChatService.sendMessage(request, idempotencyKey);
         return ResponseEntity.ok(ApiResponse.success("Đã nhận phản hồi từ AI", response));
+    }
+
+    public ResponseEntity<ApiResponse<ChatResponse>> sendMessage(ChatRequest request) {
+        return sendMessage(null, request);
     }
 
     @GetMapping("/sessions/{sessionId}/messages")

@@ -1,13 +1,18 @@
 package com.medicare.backend.features.aichat.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.ai.AiQuotaService;
 import com.medicare.backend.features.aichat.dto.request.ChatRequest;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
+import com.medicare.backend.features.aichat.entity.AiChatIdempotencyRecord;
 import com.medicare.backend.features.aichat.entity.AiChatMessage;
 import com.medicare.backend.features.aichat.entity.AiChatSession;
+import com.medicare.backend.features.aichat.repository.AiChatIdempotencyRecordRepository;
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.auth.entity.User;
@@ -20,7 +25,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,16 +62,24 @@ class ProviderAiChatServiceImplTest {
     @Mock
     private AiQuotaService aiQuotaService;
 
+    @Mock
+    private AiChatIdempotencyRecordRepository idempotencyRecordRepository;
+
+    private ObjectMapper objectMapper;
+
     private ProviderAiChatServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        objectMapper = new ObjectMapper();
         service = new ProviderAiChatServiceImpl(
                 familySecurityUtil,
                 sessionRepository,
                 messageRepository,
                 aiGatewayClient,
-                aiQuotaService
+                aiQuotaService,
+                idempotencyRecordRepository,
+                objectMapper
         );
     }
 
@@ -103,7 +123,7 @@ class ProviderAiChatServiceImplTest {
         inOrder.verify(aiGatewayClient).chat(request.getMessage(), 77L);
 
         ArgumentCaptor<AiChatMessage> messageCaptor = ArgumentCaptor.forClass(AiChatMessage.class);
-        verify(messageRepository, org.mockito.Mockito.times(2)).save(messageCaptor.capture());
+        verify(messageRepository, times(2)).save(messageCaptor.capture());
         assertEquals("USER", messageCaptor.getAllValues().get(0).getRole());
         assertEquals("ASSISTANT", messageCaptor.getAllValues().get(1).getRole());
     }
@@ -154,5 +174,340 @@ class ProviderAiChatServiceImplTest {
         verifyNoInteractions(sessionRepository);
         verifyNoInteractions(messageRepository);
         verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void sendMessage_keyedFirstRequestAndCompletedReplay_verifiesQuotaAndGatewayOnceAndMessageSaveTwiceTotal() throws Exception {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Test message");
+
+        AiChatSession savedSession = AiChatSession.builder()
+                .user(user)
+                .title("Test message")
+                .status("ACTIVE")
+                .build();
+        savedSession.setId(88L);
+
+        ChatResponse initialChatResponse = ChatResponse.builder()
+                .reply("AI reply text")
+                .conversationId(88L)
+                .build();
+
+        String rawKey = "idempotency-key-123";
+        String keyHash = sha256(rawKey);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+
+        // First request: no existing record
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.empty());
+
+        ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
+        when(idempotencyRecordRepository.saveAndFlush(claimCaptor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.empty());
+        when(sessionRepository.save(any(AiChatSession.class))).thenReturn(savedSession);
+        when(aiGatewayClient.chat(request.getMessage(), 88L)).thenReturn(initialChatResponse);
+
+        // Execute first call
+        ChatResponse firstResponse = service.sendMessage(request, rawKey);
+
+        assertEquals("AI reply text", firstResponse.getReply());
+        assertEquals(88L, firstResponse.getConversationId());
+
+        AiChatIdempotencyRecord capturedClaim = claimCaptor.getValue();
+        assertEquals(keyHash, capturedClaim.getKeyHash());
+        org.junit.jupiter.api.Assertions.assertNotNull(capturedClaim.getRequestHash());
+
+        // Setup replay: findByUserIdAndKeyHash returns COMPLETED record with captured requestHash
+        AiChatIdempotencyRecord completedRecord = AiChatIdempotencyRecord.builder()
+                .user(user)
+                .keyHash(keyHash)
+                .requestHash(capturedClaim.getRequestHash())
+                .status("COMPLETED")
+                .responseJson(objectMapper.writeValueAsString(initialChatResponse))
+                .conversationId(88L)
+                .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                .build();
+
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.of(completedRecord));
+
+        // Execute second call (replay)
+        ChatResponse secondResponse = service.sendMessage(request, rawKey);
+
+        assertEquals("AI reply text", secondResponse.getReply());
+        assertEquals(88L, secondResponse.getConversationId());
+
+        // Verifications across both calls:
+        // Quota checked exactly once
+        verify(aiQuotaService, times(1)).checkQuota(10L, "chat");
+        // Gateway chat called exactly once
+        verify(aiGatewayClient, times(1)).chat(request.getMessage(), 88L);
+        // Message saved exactly twice total (USER message and ASSISTANT message from call 1)
+        verify(messageRepository, times(2)).save(any(AiChatMessage.class));
+    }
+
+    @Test
+    void sendMessage_keyedMismatchedPayload_throwsBadRequestWithNoSideEffects() throws Exception {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest originalRequest = new ChatRequest();
+        originalRequest.setMessage("Original message");
+
+        ChatRequest mismatchedRequest = new ChatRequest();
+        mismatchedRequest.setMessage("Mismatched message");
+
+        String rawKey = "idempotency-key-456";
+        String keyHash = sha256(rawKey);
+
+        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
+        canonicalPayload.put("message", originalRequest.getMessage());
+        canonicalPayload.put("conversationId", originalRequest.getConversationId());
+        String originalRequestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+
+        AiChatIdempotencyRecord completedRecord = AiChatIdempotencyRecord.builder()
+                .user(user)
+                .keyHash(keyHash)
+                .requestHash(originalRequestHash)
+                .status("COMPLETED")
+                .responseJson("{\"reply\":\"Original reply\",\"conversationId\":1}")
+                .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.of(completedRecord));
+
+        assertThrows(BadRequestException.class, () -> service.sendMessage(mismatchedRequest, rawKey));
+
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(sessionRepository);
+        verifyNoInteractions(messageRepository);
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void sendMessage_keyedInProgressRecordNotExpired_throwsDuplicateResourceException() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Message in progress");
+
+        String rawKey = "idempotency-key-789";
+        String keyHash = sha256(rawKey);
+
+        AiChatIdempotencyRecord inProgressRecord = AiChatIdempotencyRecord.builder()
+                .user(user)
+                .keyHash(keyHash)
+                .requestHash("dummy-hash")
+                .status("IN_PROGRESS")
+                .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.of(inProgressRecord));
+
+        assertThrows(DuplicateResourceException.class, () -> service.sendMessage(request, rawKey));
+
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(sessionRepository);
+        verifyNoInteractions(messageRepository);
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void sendMessage_missingOrOversizedKeyValidation_throwsBadRequestException() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Test message");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+
+        // Blank key
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request, ""));
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request, "   "));
+
+        // Key length > 128
+        String oversizedKey = "a".repeat(129);
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request, oversizedKey));
+
+        verifyNoInteractions(idempotencyRecordRepository);
+        verifyNoInteractions(aiQuotaService);
+    }
+
+    @Test
+    void sendMessage_providerOrQuotaFailure_deletesInProgressClaim() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Message that will fail");
+
+        String rawKey = "fail-key";
+        String keyHash = sha256(rawKey);
+
+        ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.empty());
+        when(idempotencyRecordRepository.saveAndFlush(claimCaptor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // Quota check fails
+        doThrow(new RateLimitExceededException("Quota exceeded"))
+                .when(aiQuotaService).checkQuota(10L, "chat");
+
+        assertThrows(RateLimitExceededException.class, () -> service.sendMessage(request, rawKey));
+
+        // Verify claim is deleted
+        verify(idempotencyRecordRepository).delete(claimCaptor.getValue());
+        verify(idempotencyRecordRepository).flush();
+    }
+
+    @Test
+    void sendMessage_keyedProviderFailure_deletesKeyedUserMessageAndIdempotencyClaim() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Provider failure message");
+
+        AiChatSession session = AiChatSession.builder()
+                .user(user)
+                .title("Provider failure message")
+                .status("ACTIVE")
+                .build();
+        session.setId(99L);
+
+        AiChatMessage userMessage = AiChatMessage.builder()
+                .session(session)
+                .role("USER")
+                .content("Provider failure message")
+                .build();
+        userMessage.setId(501L);
+
+        String rawKey = "provider-fail-key";
+        String keyHash = sha256(rawKey);
+
+        ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.empty());
+        when(idempotencyRecordRepository.saveAndFlush(claimCaptor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(session));
+        when(messageRepository.save(any(AiChatMessage.class))).thenReturn(userMessage);
+
+        doThrow(new UpstreamServiceException("AI service unavailable"))
+                .when(aiGatewayClient).chat(request.getMessage(), 99L);
+
+        assertThrows(UpstreamServiceException.class, () -> service.sendMessage(request, rawKey));
+
+        verify(messageRepository).delete(userMessage);
+        verify(messageRepository).flush();
+        verify(idempotencyRecordRepository).delete(claimCaptor.getValue());
+        verify(idempotencyRecordRepository).flush();
+    }
+
+    @Test
+    void sendMessage_keyedUniqueRace_replaysCompletedResponseWithoutSideEffects() throws Exception {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Race condition message");
+
+        String rawKey = "race-key-999";
+        String keyHash = sha256(rawKey);
+
+        ChatResponse cachedChatResponse = ChatResponse.builder()
+                .reply("Replayed response from unique race")
+                .conversationId(88L)
+                .build();
+
+        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
+        canonicalPayload.put("message", request.getMessage());
+        canonicalPayload.put("conversationId", request.getConversationId());
+        String requestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+
+        AiChatIdempotencyRecord racedCompletedRecord = AiChatIdempotencyRecord.builder()
+                .user(user)
+                .keyHash(keyHash)
+                .requestHash(requestHash)
+                .status("COMPLETED")
+                .responseJson(objectMapper.writeValueAsString(cachedChatResponse))
+                .conversationId(88L)
+                .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(racedCompletedRecord));
+        when(idempotencyRecordRepository.saveAndFlush(any(AiChatIdempotencyRecord.class)))
+                .thenThrow(new DataIntegrityViolationException("Unique key constraint violation"));
+
+        ChatResponse response = service.sendMessage(request, rawKey);
+
+        assertEquals("Replayed response from unique race", response.getReply());
+        assertEquals(88L, response.getConversationId());
+
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(sessionRepository);
+        verifyNoInteractions(messageRepository);
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    private String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : bytes) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 }

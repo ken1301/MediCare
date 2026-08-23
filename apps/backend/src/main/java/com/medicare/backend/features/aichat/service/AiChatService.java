@@ -10,7 +10,11 @@ public interface AiChatService {
     /**
      * Nhận tin nhắn từ user, tiêm bối cảnh y tế từ DB, gọi LLM và trả về phản hồi an toàn.
      */
-    ChatResponse sendMessage(ChatRequest request);
+    default ChatResponse sendMessage(ChatRequest request) {
+        return sendMessage(request, null);
+    }
+
+    ChatResponse sendMessage(ChatRequest request, String idempotencyKey);
 
     PageResponse<AiChatMessageResponse> getSessionMessages(Long sessionId, Pageable pageable);
 }
