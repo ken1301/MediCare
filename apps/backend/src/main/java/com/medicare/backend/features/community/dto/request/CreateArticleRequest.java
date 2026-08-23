@@ -12,6 +12,7 @@ public class CreateArticleRequest {
     private String title;
 
     @NotBlank(message = "Vui lòng nhập nội dung")
+    @Size(max = 20000, message = "Nội dung bài viết không được vượt quá 20000 ký tự")
     private String content;
 
     @Size(max = 500, message = "Thẻ không được vượt quá 500 ký tự")
