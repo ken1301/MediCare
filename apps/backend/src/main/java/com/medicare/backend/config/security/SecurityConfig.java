@@ -41,6 +41,7 @@ public class SecurityConfig {
 
     private final RequestCorrelationFilter requestCorrelationFilter;
     private final JwtAuthFilter jwtAuthFilter;
+    private final MetricsScrapeAuthenticationFilter metricsScrapeAuthenticationFilter;
     private final UserDetailsService userDetailsService;
     private final ObjectMapper objectMapper;
 
@@ -93,6 +94,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(authenticationProvider())
             .addFilterBefore(requestCorrelationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(metricsScrapeAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

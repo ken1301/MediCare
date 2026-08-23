@@ -98,6 +98,7 @@ services:
 
       # ── JWT Security ─────────────────────────────────────────
       JWT_SECRET: ${JWT_SECRET}
+      METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN:?METRICS_SCRAPE_TOKEN must be set}
       JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
       JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
 

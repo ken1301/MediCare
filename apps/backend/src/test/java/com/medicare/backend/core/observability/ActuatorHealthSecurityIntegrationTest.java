@@ -26,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.flyway.enabled=false",
         "spring.data.redis.repositories.enabled=false",
-        "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
+        "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing",
+        "app.metrics.scrape-token=test-metrics-scrape-token"
 })
 @AutoConfigureMockMvc
 @AutoConfigureObservability
@@ -99,6 +100,14 @@ class ActuatorHealthSecurityIntegrationTest {
     }
 
     @Test
+    @DisplayName("Invalid metrics bearer token should be unauthorized")
+    void invalidMetricsScrapeTokenShouldBeUnauthorized() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("Authorization", "Bearer invalid-metrics-scrape-token"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("Authenticated actuator prometheus endpoint should return Prometheus metrics format")
     @org.springframework.security.test.context.support.WithMockUser
     void authenticatedPrometheusEndpointShouldReturnMetrics() throws Exception {
@@ -108,6 +117,15 @@ class ActuatorHealthSecurityIntegrationTest {
                 .andExpect(header().exists("X-Request-Id"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes")));
+    }
+
+    @Test
+    @DisplayName("Internal metrics bearer token should authenticate Prometheus scrape")
+    void metricsScrapeTokenShouldAuthenticatePrometheusEndpoint() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header("Authorization", "Bearer test-metrics-scrape-token"))
+                .andExpect(status().isOk())
+                .andExpect(header().exists("X-Request-Id"));
     }
 
     @Test
