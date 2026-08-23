@@ -1,5 +1,7 @@
 package com.medicare.backend.features.community.service.impl;
 
+import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
@@ -9,6 +11,7 @@ import com.medicare.backend.features.community.entity.GroupPost;
 import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 import com.medicare.backend.features.community.enums.GroupRole;
+import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.ArticleLikeRepository;
 import com.medicare.backend.features.community.repository.ArticleRepository;
@@ -22,6 +25,7 @@ import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
+import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +38,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -61,6 +66,7 @@ class CommunityKnowledgeServiceImplTest {
     @Mock private ReportTicketRepository reportTicketRepository;
     @Mock private UserRepository userRepository;
     @Mock private DoctorVerificationRepository doctorVerificationRepository;
+    @Mock private RedisAtomicCounter redisAtomicCounter;
 
     @AfterEach
     void tearDown() {
@@ -300,6 +306,82 @@ class CommunityKnowledgeServiceImplTest {
         verify(groupCreationAuditLogRepository).save(any());
     }
 
+    @Test
+    void createGroupPost_allowsPostingWhenSlowModeCountIsOne() {
+        CommunityKnowledgeServiceImpl service = service();
+        User user = user(2L, "user@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5))).thenReturn(1L);
+        when(groupPostRepository.save(any(GroupPost.class))).thenAnswer(invocation -> {
+            GroupPost saved = invocation.getArgument(0);
+            saved.setId(100L);
+            return saved;
+        });
+
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("Post Title");
+        request.setContent("Post Content");
+
+        var response = service.createGroupPost(10L, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getTitle()).isEqualTo("Post Title");
+        verify(redisAtomicCounter).increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5));
+    }
+
+    @Test
+    void createGroupPost_blocksPostingWhenSlowModeCountGreaterThanOne() {
+        CommunityKnowledgeServiceImpl service = service();
+        User user = user(2L, "user@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5))).thenReturn(2L);
+
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("Post Title");
+        request.setContent("Post Content");
+
+        assertThatThrownBy(() -> service.createGroupPost(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Vui lòng đợi 5 giây");
+        verify(groupPostRepository, never()).save(any());
+    }
+
+    @Test
+    void createGroupPost_bypassesSlowModeForDoctorAndAdmin() {
+        CommunityKnowledgeServiceImpl service = service();
+        User doctor = user(6L, "doctor@example.com", Role.DOCTOR);
+        ChatGroup group = group(10L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(doctor.getEmail()));
+
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 6L)).thenReturn(true);
+        when(groupPostRepository.save(any(GroupPost.class))).thenAnswer(invocation -> {
+            GroupPost saved = invocation.getArgument(0);
+            saved.setId(101L);
+            return saved;
+        });
+
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("Doctor Post");
+        request.setContent("Medical advice");
+
+        var response = service.createGroupPost(10L, request);
+
+        assertThat(response).isNotNull();
+        verify(redisAtomicCounter, never()).increment(any(), any());
+    }
+
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(
                 articleRepository,
@@ -315,7 +397,8 @@ class CommunityKnowledgeServiceImplTest {
                 membershipRepository,
                 reportTicketRepository,
                 userRepository,
-                doctorVerificationRepository
+                doctorVerificationRepository,
+                redisAtomicCounter
         );
     }
 

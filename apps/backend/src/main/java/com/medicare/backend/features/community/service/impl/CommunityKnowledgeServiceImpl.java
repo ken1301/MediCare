@@ -4,6 +4,7 @@ import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.UnauthorizedException;
+import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
@@ -68,18 +69,17 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
 public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService {
 
-    private static final long USER_SLOW_MODE_SECONDS = 5L;
-    private final Map<String, Instant> lastUserPostAt = new ConcurrentHashMap<>();
+    private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
 
     private final ArticleRepository articleRepository;
     private final ArticleLikeRepository articleLikeRepository;
@@ -95,6 +95,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private final ReportTicketRepository reportTicketRepository;
     private final UserRepository userRepository;
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final RedisAtomicCounter redisAtomicCounter;
 
     @Override
     @Transactional(readOnly = true)
@@ -788,17 +789,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             return;
         }
 
-        String key = groupId + ":" + currentUser.getId();
-        Instant now = Instant.now();
-        Instant lastPostTime = lastUserPostAt.get(key);
-        if (lastPostTime != null) {
-            long secondsSinceLastPost = java.time.Duration.between(lastPostTime, now).getSeconds();
-            if (secondsSinceLastPost < USER_SLOW_MODE_SECONDS) {
-                long remaining = USER_SLOW_MODE_SECONDS - secondsSinceLastPost;
-                throw new BadRequestException("Vui lòng đợi " + remaining + " giây trước khi gửi bài viết tiếp theo");
-            }
+        String key = "community:slowmode:group:" + groupId + ":user:" + currentUser.getId();
+        long count = redisAtomicCounter.increment(key, SLOW_MODE_WINDOW);
+        if (count > 1) {
+            throw new BadRequestException("Vui lòng đợi 5 giây trước khi gửi bài viết tiếp theo");
         }
-        lastUserPostAt.put(key, now);
     }
 
     private ChatGroup getChatGroupOrThrow(Long groupId) {
