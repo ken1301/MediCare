@@ -32,6 +32,7 @@ public class HealthProfileUpdateRequest {
     @Size(max = 50, message = "Quan hệ không được vượt quá 50 ký tự")
     private String relationship;
 
+    @Size(max = 2000, message = "Ghi chú không được vượt quá 2000 ký tự")
     private String notes;
 
     @Size(max = 500, message = "Đường dẫn ảnh đại diện không được vượt quá 500 ký tự")

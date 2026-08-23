@@ -3,6 +3,8 @@ package com.medicare.backend.features.growth.dto.request;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 public class GrowthRecordCreateRequest {
 
     @NotNull(message = "Vui lòng nhập ngày ghi nhận")
+    @PastOrPresent(message = "Ngày ghi nhận không được nằm trong tương lai")
     private LocalDate recordDate;
 
     @NotNull(message = "Vui lòng nhập cân nặng")
@@ -34,5 +37,6 @@ public class GrowthRecordCreateRequest {
     @DecimalMax(value = "70.0", message = "Vòng đầu không được vượt quá 70.0 cm")
     private BigDecimal headCircumferenceCm;
 
+    @Size(max = 2000, message = "Ghi chú không được vượt quá 2000 ký tự")
     private String notes;
 }

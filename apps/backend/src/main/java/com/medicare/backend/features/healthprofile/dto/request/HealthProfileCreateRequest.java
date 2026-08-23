@@ -37,10 +37,13 @@ public class HealthProfileCreateRequest {
 
     private BloodType bloodType;
 
+    @Size(max = 2000, message = "Tiền sử dị ứng không được vượt quá 2000 ký tự")
     private String allergies;
 
+    @Size(max = 2000, message = "Bệnh mãn tính không được vượt quá 2000 ký tự")
     private String chronicDiseases;
 
+    @Size(max = 2000, message = "Ghi chú không được vượt quá 2000 ký tự")
     private String notes;
 
     @Size(max = 500, message = "Đường dẫn ảnh đại diện không được vượt quá 500 ký tự")
