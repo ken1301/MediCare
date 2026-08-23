@@ -1,26 +1,43 @@
 package com.medicare.backend.features.ocr.service.impl;
 
 import com.medicare.backend.features.ai.AiGatewayClient;
+import com.medicare.backend.features.ai.AiQuotaService;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
 import com.medicare.backend.features.ocr.dto.request.ParseOcrRequest;
 import com.medicare.backend.features.ocr.dto.response.ParsedMedicationDto;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationItemDto;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.medicare.backend.features.ocr.service.OcrService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
 
 @Service
-@RequiredArgsConstructor
 public class ProviderOcrServiceImpl implements OcrService {
 
     private final AiGatewayClient aiGatewayClient;
+    private final FamilySecurityUtil familySecurityUtil;
+    private final AiQuotaService aiQuotaService;
+
+    @Autowired
+    public ProviderOcrServiceImpl(
+            AiGatewayClient aiGatewayClient,
+            FamilySecurityUtil familySecurityUtil,
+            AiQuotaService aiQuotaService
+    ) {
+        this.aiGatewayClient = aiGatewayClient;
+        this.familySecurityUtil = familySecurityUtil;
+        this.aiQuotaService = aiQuotaService;
+    }
 
     @Override
     public List<ParsedMedicationDto> parseRawTextToMedications(ParseOcrRequest request) {
+        User currentUser = familySecurityUtil.getCurrentUser();
+        aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_OCR);
         StructuredOcrMedicationPayloadDto payload = aiGatewayClient.parseMedicine(request.getRawText());
         return payload.getMedications().stream()
                 .map(this::toParsedMedication)

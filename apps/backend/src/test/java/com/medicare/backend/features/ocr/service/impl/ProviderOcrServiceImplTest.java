@@ -1,24 +1,60 @@
 package com.medicare.backend.features.ocr.service.impl;
 
+import com.medicare.backend.core.exception.RateLimitExceededException;
+import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
+import com.medicare.backend.features.ai.AiQuotaService;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
 import com.medicare.backend.features.ocr.dto.request.ParseOcrRequest;
 import com.medicare.backend.features.ocr.dto.response.ParsedMedicationDto;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationItemDto;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.mock;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class ProviderOcrServiceImplTest {
+
+    @Mock
+    private AiGatewayClient aiGatewayClient;
+
+    @Mock
+    private FamilySecurityUtil familySecurityUtil;
+
+    @Mock
+    private AiQuotaService aiQuotaService;
+
+    private ProviderOcrServiceImpl service;
+    private User user;
+
+    @BeforeEach
+    void setUp() {
+        service = new ProviderOcrServiceImpl(aiGatewayClient, familySecurityUtil, aiQuotaService);
+        user = User.builder()
+                .email("user@example.test")
+                .fullName("User")
+                .build();
+        user.setId(42L);
+    }
 
     @Test
     void parseRawTextToMedications_mapsMedicineOnlyPayload() {
-        AiGatewayClient aiGatewayClient = mock(AiGatewayClient.class);
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Paracetamol 500mg, ngay 2 lan");
         StructuredOcrMedicationItemDto item = StructuredOcrMedicationItemDto.builder()
@@ -32,6 +68,8 @@ class ProviderOcrServiceImplTest {
                 .confidence(0.9)
                 .warnings(List.of("Kiểm tra lại liều theo cân nặng"))
                 .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(StructuredOcrMedicationPayloadDto.builder()
                 .schemaVersion("ocr.medication.v1")
                 .documentType("prescription")
@@ -41,7 +79,6 @@ class ProviderOcrServiceImplTest {
                 .rawText(request.getRawText())
                 .build());
 
-        ProviderOcrServiceImpl service = new ProviderOcrServiceImpl(aiGatewayClient);
         List<ParsedMedicationDto> result = service.parseRawTextToMedications(request);
 
         assertEquals(1, result.size());
@@ -51,11 +88,15 @@ class ProviderOcrServiceImplTest {
         assertEquals(2, result.get(0).getTimesPerDay());
         assertEquals(false, result.get(0).isFrequencyRequiresReview());
         assertEquals(3, result.get(0).getDurationDays());
+
+        InOrder inOrder = inOrder(familySecurityUtil, aiQuotaService, aiGatewayClient);
+        inOrder.verify(familySecurityUtil).getCurrentUser();
+        inOrder.verify(aiQuotaService).checkQuota(42L, "ocr");
+        inOrder.verify(aiGatewayClient).parseMedicine(request.getRawText());
     }
 
     @Test
     void parseRawTextToMedications_keepsAmbiguousItemForReview() {
-        AiGatewayClient aiGatewayClient = mock(AiGatewayClient.class);
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Medicine A when needed; Medicine B after meals");
         StructuredOcrMedicationItemDto known = StructuredOcrMedicationItemDto.builder()
@@ -66,13 +107,14 @@ class ProviderOcrServiceImplTest {
                 .name("Medicine B")
                 .frequency("after meals")
                 .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
                 StructuredOcrMedicationPayloadDto.builder()
                         .medications(List.of(known, ambiguous))
                         .build());
 
-        List<ParsedMedicationDto> result =
-                new ProviderOcrServiceImpl(aiGatewayClient).parseRawTextToMedications(request);
+        List<ParsedMedicationDto> result = service.parseRawTextToMedications(request);
 
         assertEquals(2, result.size());
         assertEquals(MedicationFrequency.AS_NEEDED, result.get(0).getFrequency());
@@ -81,5 +123,37 @@ class ProviderOcrServiceImplTest {
         assertEquals("after meals", result.get(1).getFrequencySource());
         assertEquals(true, result.get(1).isFrequencyRequiresReview());
         assertEquals(null, result.get(1).getTimesPerDay());
+    }
+
+    @Test
+    void parseRawTextToMedications_enforcesQuotaBeforeCallingAiGateway() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Medication X 10mg");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder()
+                        .medications(List.of())
+                        .build());
+
+        service.parseRawTextToMedications(request);
+
+        verify(aiQuotaService).checkQuota(42L, "ocr");
+        verify(aiGatewayClient).parseMedicine(request.getRawText());
+    }
+
+    @Test
+    void parseRawTextToMedications_quotaExceeded_throwsExceptionAndDoesNotCallGateway() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Medication X 10mg");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        doThrow(new RateLimitExceededException("Quota exceeded"))
+                .when(aiQuotaService).checkQuota(42L, "ocr");
+
+        assertThrows(RateLimitExceededException.class, () -> service.parseRawTextToMedications(request));
+
+        verify(aiQuotaService).checkQuota(42L, "ocr");
+        verifyNoInteractions(aiGatewayClient);
     }
 }

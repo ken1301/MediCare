@@ -13,23 +13,41 @@ import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatService;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import com.medicare.backend.features.ai.AiQuotaService;
 
 @Service
-@RequiredArgsConstructor
 public class ProviderAiChatServiceImpl implements AiChatService {
 
     private final FamilySecurityUtil familySecurityUtil;
     private final AiChatSessionRepository sessionRepository;
     private final AiChatMessageRepository messageRepository;
     private final AiGatewayClient aiGatewayClient;
+    private final AiQuotaService aiQuotaService;
+
+    @Autowired
+    public ProviderAiChatServiceImpl(
+            FamilySecurityUtil familySecurityUtil,
+            AiChatSessionRepository sessionRepository,
+            AiChatMessageRepository messageRepository,
+            AiGatewayClient aiGatewayClient,
+            AiQuotaService aiQuotaService
+    ) {
+        this.familySecurityUtil = familySecurityUtil;
+        this.sessionRepository = sessionRepository;
+        this.messageRepository = messageRepository;
+        this.aiGatewayClient = aiGatewayClient;
+        this.aiQuotaService = aiQuotaService;
+    }
 
     @Override
     public ChatResponse sendMessage(ChatRequest request) {
         User currentUser = familySecurityUtil.getCurrentUser();
+        aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
+
         AiChatSession session = sessionRepository
                 .findByUserIdAndStatus(currentUser.getId(), "ACTIVE")
                 .orElseGet(() -> sessionRepository.save(AiChatSession.builder()

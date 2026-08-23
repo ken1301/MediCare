@@ -76,6 +76,13 @@ app:
     service-base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
     service-token: ${AI_SERVICE_TOKEN:}
     timeout-ms: ${AI_SERVICE_TIMEOUT_MS:${AI_TIMEOUT_MS:15000}}
+    quota:
+      chat:
+        per-minute: ${AI_QUOTA_CHAT_PER_MINUTE:10}
+        per-day: ${AI_QUOTA_CHAT_PER_DAY:100}
+      ocr:
+        per-minute: ${AI_QUOTA_OCR_PER_MINUTE:5}
+        per-day: ${AI_QUOTA_OCR_PER_DAY:30}
   ocr:
     enabled: ${OCR_ENABLED:true}
   media:
