@@ -1,0 +1,10 @@
+apiVersion: 1
+
+datasources:
+  - name: MediCare Prometheus
+    uid: medicare-prometheus
+    type: prometheus
+    access: proxy
+    url: http://medicare-prometheus:9090
+    isDefault: true
+    editable: false

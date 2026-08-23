@@ -1,0 +1,89 @@
+# Optional internal monitoring stack.
+# Usage:
+#   docker compose --env-file .env --profile monitoring \
+#     -f infra/compose/docker-compose.yml \
+#     -f infra/compose/docker-compose.monitoring.yml up -d
+#
+# METRICS_SCRAPE_TOKEN_FILE and GRAFANA_ADMIN_PASSWORD_FILE must point to
+# local files outside version control. Prometheus and Alertmanager are not
+# published to the host; Grafana is bound to localhost only.
+
+services:
+  medicare-prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: medicare-prometheus
+    restart: unless-stopped
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    depends_on:
+      medicare-backend:
+        condition: service_started
+      medicare-alertmanager:
+        condition: service_started
+    volumes:
+      - ../monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    secrets:
+      - metrics_scrape_token
+    expose:
+      - "9090"
+    networks:
+      - medicare-network
+
+  medicare-alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: medicare-alertmanager
+    restart: unless-stopped
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ../monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    expose:
+      - "9093"
+    networks:
+      - medicare-network
+
+  medicare-grafana:
+    image: grafana/grafana:11.2.0
+    container_name: medicare-grafana
+    restart: unless-stopped
+    profiles: [monitoring]
+    depends_on:
+      medicare-prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    secrets:
+      - grafana_admin_password
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    networks:
+      - medicare-network
+
+volumes:
+  prometheus_data:
+    name: ${PROMETHEUS_VOLUME_NAME:-medicare_prometheus_data}
+  alertmanager_data:
+    name: ${ALERTMANAGER_VOLUME_NAME:-medicare_alertmanager_data}
+  grafana_data:
+    name: ${GRAFANA_VOLUME_NAME:-medicare_grafana_data}
+
+secrets:
+  metrics_scrape_token:
+    file: ${METRICS_SCRAPE_TOKEN_FILE:?METRICS_SCRAPE_TOKEN_FILE must point to a local secret file}
+  grafana_admin_password:
+    file: ${GRAFANA_ADMIN_PASSWORD_FILE:?GRAFANA_ADMIN_PASSWORD_FILE must point to a local secret file}

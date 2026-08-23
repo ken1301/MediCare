@@ -35,6 +35,8 @@ out/
 # Docker and local runtime data
 docker-volumes/
 apps/backend/pgdata/
+/.secrets/
+/.secrets/
 
 # Local dev configs
 local.properties

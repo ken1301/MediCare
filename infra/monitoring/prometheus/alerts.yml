@@ -1,0 +1,58 @@
+groups:
+  - name: medicare-backend
+    interval: 30s
+    rules:
+      - alert: MediCareBackendMetricsUnavailable
+        expr: up{job="medicare-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: medicare-backend
+        annotations:
+          summary: MediCare backend metrics are unavailable
+          description: Prometheus cannot scrape the protected backend metrics endpoint.
+
+      - alert: MediCareBackendHigh5xxRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="medicare-backend",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="medicare-backend"}[5m])), 1)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: medicare-backend
+        annotations:
+          summary: MediCare backend 5xx rate is above 5 percent
+          description: The backend is returning an elevated rate of server errors.
+
+      - alert: MediCareAiGatewayFailures
+        expr: |
+          sum(rate(medicare_ai_gateway_outcome_total{
+            job="medicare-backend",
+            outcome=~"upstream_error|timeout|error"
+          }[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: medicare-ai-gateway
+        annotations:
+          summary: MediCare AI gateway failures are elevated
+          description: AI gateway upstream, timeout, or unexpected error outcomes exceed the baseline.
+
+      - alert: MediCareAiGatewayLatencyHigh
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(medicare_ai_gateway_request_seconds_bucket{
+              job="medicare-backend"
+            }[5m]))
+          ) > 3
+        for: 5m
+        labels:
+          severity: warning
+          service: medicare-ai-gateway
+        annotations:
+          summary: MediCare AI gateway p95 latency is above 3 seconds
+          description: AI gateway request latency is elevated for at least five minutes.
