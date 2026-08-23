@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 # Creates encrypted PostgreSQL and media archives without writing plaintext
 # application data to the host. Run from the repository root.
@@ -23,13 +24,27 @@ for command_name in age sha256sum docker; do
 done
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-output_dir="$BACKUP_DIR/$timestamp"
-mkdir -p "$output_dir"
-chmod 700 "$output_dir"
+final_dir="$BACKUP_DIR/$timestamp"
+staging_dir="${final_dir}.tmp"
+
+if [[ -e "$final_dir" || -e "$staging_dir" ]]; then
+  echo "Backup destination already exists" >&2
+  exit 1
+fi
+
+mkdir -p "$staging_dir"
+chmod 700 "$staging_dir"
+
+cleanup() {
+  if [[ -d "$staging_dir" ]]; then
+    rm -rf "$staging_dir"
+  fi
+}
+trap cleanup EXIT
 
 compose=(docker compose --env-file "$ENV_FILE" -f infra/compose/docker-compose.yml)
-db_archive="$output_dir/postgres.dump.age"
-media_archive="$output_dir/media.tar.age"
+db_archive="$staging_dir/postgres.dump.age"
+media_archive="$staging_dir/media.tar.age"
 
 "${compose[@]}" exec -T medicare-db sh -c \
   'pg_dump --format=custom --no-owner --no-privileges --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' \
@@ -39,7 +54,10 @@ docker run --rm --network none --volume "$MEDIA_VOLUME_NAME:/source:ro" alpine:3
   tar -C /source -cf - . \
   | age -R "$AGE_RECIPIENT_FILE" -o "$media_archive"
 
-sha256sum "$db_archive" "$media_archive" > "$output_dir/SHA256SUMS"
-chmod 600 "$db_archive" "$media_archive" "$output_dir/SHA256SUMS"
+(cd "$staging_dir" && sha256sum postgres.dump.age media.tar.age > SHA256SUMS)
+(cd "$staging_dir" && sha256sum --check SHA256SUMS)
+chmod 600 "$db_archive" "$media_archive" "$staging_dir/SHA256SUMS"
 
-echo "Encrypted backup created: $output_dir"
+mv "$staging_dir" "$final_dir"
+
+echo "Encrypted backup created: $final_dir"

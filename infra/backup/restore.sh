@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+umask 077
 
 # Destructive restore for a previously verified backup. The explicit
 # confirmation prevents an accidental restore against the active database.
