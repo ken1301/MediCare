@@ -22,6 +22,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -111,7 +112,7 @@ class UserDataIsolationContractTest {
         when(familyMemberRepository.findAllByUserId(1L))
                 .thenReturn(java.util.List.of(member(family, currentUser)));
         when(profilePrivacyGrantRepository
-                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(99L, 10L))
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(99L, List.of(10L)))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(99L));
@@ -132,7 +133,7 @@ class UserDataIsolationContractTest {
         when(familyMemberRepository.findAllByUserId(1L))
                 .thenReturn(java.util.List.of(member(family, currentUser)));
         when(profilePrivacyGrantRepository
-                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(99L, 10L))
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(99L, List.of(10L)))
                 .thenReturn(false);
 
         assertThrows(AccessDeniedException.class,

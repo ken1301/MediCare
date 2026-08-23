@@ -2,6 +2,10 @@ package com.medicare.backend.features.family.util;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -17,6 +21,7 @@ import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -87,37 +92,67 @@ class FamilySecurityUtilTest {
     void checkCanReadHealthProfile_nonOwnerWithoutActiveGrant_denied() {
         User viewer = user(1L, "viewer@example.com");
         User owner = user(2L, "owner@example.com");
-        Family family = family(100L);
+        Family family1 = family(100L);
+        Family family2 = family(200L);
         HealthProfile profile = personalProfile(owner);
         authenticate(viewer.getEmail());
         when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
         when(familyMemberRepository.findAllByUserId(viewer.getId()))
-                .thenReturn(java.util.List.of(membership(family, viewer)));
-        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L))
+                .thenReturn(List.of(membership(family1, viewer), membership(family2, viewer)));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L)))
                 .thenReturn(false);
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> familySecurityUtil.checkCanReadHealthProfile(10L));
+
+        verify(profilePrivacyGrantRepository, times(1))
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L));
+        verify(profilePrivacyGrantRepository, never())
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(anyLong(), anyLong());
     }
 
     @Test
     void checkCanReadHealthProfile_nonOwnerWithActiveGrant_allowed() {
         User viewer = user(1L, "viewer@example.com");
         User owner = user(2L, "owner@example.com");
-        Family family = family(100L);
+        Family family1 = family(100L);
+        Family family2 = family(200L);
         HealthProfile profile = personalProfile(owner);
         authenticate(viewer.getEmail());
         when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
         when(familyMemberRepository.findAllByUserId(viewer.getId()))
-                .thenReturn(java.util.List.of(membership(family, viewer)));
-        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L))
+                .thenReturn(List.of(membership(family1, viewer), membership(family2, viewer)));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L)))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(10L));
-        verify(profilePrivacyGrantRepository)
-                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(10L, 100L);
+
+        verify(profilePrivacyGrantRepository, times(1))
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L));
+        verify(profilePrivacyGrantRepository, never())
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(anyLong(), anyLong());
+    }
+
+    @Test
+    void checkCanReadHealthProfile_nonOwnerNoFamilies_deniedWithoutQuery() {
+        User viewer = user(1L, "viewer@example.com");
+        User owner = user(2L, "owner@example.com");
+        HealthProfile profile = personalProfile(owner);
+        authenticate(viewer.getEmail());
+        when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+                .thenReturn(List.of());
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(10L));
+
+        verify(profilePrivacyGrantRepository, never())
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(anyLong(), anyCollection());
+        verify(profilePrivacyGrantRepository, never())
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(anyLong(), anyLong());
     }
 
     @Test

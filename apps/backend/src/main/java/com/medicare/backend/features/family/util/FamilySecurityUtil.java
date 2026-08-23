@@ -69,10 +69,14 @@ public class FamilySecurityUtil {
         }
 
         // Allow if currentUser and profile.getUser() share any family
-        boolean hasActiveGrant = familyMemberRepository.findAllByUserId(currentUser.getId()).stream()
+        List<Long> familyIds = familyMemberRepository.findAllByUserId(currentUser.getId()).stream()
                 .filter(fm -> fm.getFamily() != null && fm.getFamily().getId() != null)
-                .anyMatch(fm -> profilePrivacyGrantRepository
-                        .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profileId, fm.getFamily().getId()));
+                .map(fm -> fm.getFamily().getId())
+                .distinct()
+                .toList();
+
+        boolean hasActiveGrant = !familyIds.isEmpty() && profilePrivacyGrantRepository
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(profileId, familyIds);
 
         if (!hasActiveGrant) {
             throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe cá nhân này");

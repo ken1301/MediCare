@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +16,7 @@ public interface ProfilePrivacyGrantRepository extends JpaRepository<ProfilePriv
     Optional<ProfilePrivacyGrant> findByProfileIdAndFamilyId(Long profileId, Long familyId);
     Optional<ProfilePrivacyGrant> findByProfileIdAndFamilyIdAndRevokedAtIsNull(Long profileId, Long familyId);
     boolean existsByProfileIdAndFamilyIdAndRevokedAtIsNull(Long profileId, Long familyId);
+    boolean existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(Long profileId, Collection<Long> familyIds);
     List<ProfilePrivacyGrant> findByFamilyIdAndRevokedAtIsNull(Long familyId);
     List<ProfilePrivacyGrant> findByProfileIdAndRevokedAtIsNull(Long profileId);
 
