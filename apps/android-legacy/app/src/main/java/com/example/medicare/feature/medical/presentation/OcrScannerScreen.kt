@@ -53,19 +53,6 @@ fun OcrScannerScreen(
     var parsedMedications by remember { mutableStateOf<List<ParsedMedicationDto>>(emptyList()) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
-    val sampleRawText = """
-        TOA THUỐC ĐIỀU TRỊ
-        Bệnh nhân: Nguyễn Văn A
-        1. Paracetamol 500mg
-        Số lượng: 10 viên
-        Uống 1 viên mỗi lần, ngày 2 lần sau ăn.
-        2. Amoxicillin 500mg
-        Số lượng: 21 viên
-        Uống 1 viên mỗi lần, ngày 3 lần.
-        3. Decolgen
-        Số lượng: 4 viên
-        Uống khi nhức đầu.
-    """.trimIndent()
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -322,7 +309,7 @@ fun OcrScannerScreen(
                             }
                         }
 
-                        // Display Error & honest bypass
+                        // Display Error
                         AnimatedVisibility(visible = errorMessage != null) {
                             Column(
                                 modifier = Modifier
@@ -344,24 +331,6 @@ fun OcrScannerScreen(
                                     color = Color(0xFF991B1B),
                                     fontSize = 13.sp
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                // Honest bypass for testing when API is not configured
-                                Button(
-                                    onClick = {
-                                        parsedMedications = listOf(
-                                            ParsedMedicationDto(medicineName = "Paracetamol 500mg", totalQuantity = 10, unit = "viên", dosage = "Uống 1 viên mỗi lần", frequency = "TWICE_DAILY", frequencySource = "ngày 2 lần", frequencyRequiresReview = false, timesPerDay = 2, notes = "ngày 2 lần sau ăn"),
-                                            ParsedMedicationDto(medicineName = "Amoxicillin 500mg", totalQuantity = 21, unit = "viên", dosage = "Uống 1 viên mỗi lần", frequency = "THREE_TIMES_DAILY", frequencySource = "ngày 3 lần", frequencyRequiresReview = false, timesPerDay = 3, notes = "ngày 3 lần"),
-                                            ParsedMedicationDto(medicineName = "Decolgen", totalQuantity = 4, unit = "viên", dosage = "Uống khi nhức đầu", frequency = "AS_NEEDED", frequencySource = "khi nhức đầu", frequencyRequiresReview = false, notes = "")
-                                        )
-                                        errorMessage = null
-                                        step = 1
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text("Thử ngay với dữ liệu giả lập", fontWeight = FontWeight.SemiBold)
-                                }
                             }
                         }
                     }
