@@ -44,3 +44,9 @@ server:
   tomcat:
     remoteip:
       internal-proxies: ${SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES:127[.]0[.]0[.]1|::1}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}

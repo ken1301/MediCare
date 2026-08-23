@@ -67,6 +67,9 @@ app:
     refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
   google:
     client-id: ${GOOGLE_CLIENT_ID:18905220308-m8gqr5h99mq9jq14obv08gch3e6bqq1m.apps.googleusercontent.com}
+  auth:
+    retention:
+      cron: ${APP_AUTH_RETENTION_CRON:0 0 * * * *}
   features:
     ai-chat-enabled: ${APP_FEATURE_AI_CHAT_ENABLED:true}
     ocr-enabled: ${APP_FEATURE_OCR_ENABLED:true}
