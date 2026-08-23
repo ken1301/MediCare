@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -150,13 +151,13 @@ fun LoginScreen(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.medicare_logo_full),
-                        contentDescription = "MediCare",
+                        contentDescription = stringResource(R.string.login_logo_content_description),
                         modifier = Modifier.size(172.dp),
                         contentScale = ContentScale.Fit,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Chào mừng bạn quay trở lại",
+                        text = stringResource(R.string.login_welcome_back),
                         fontSize = 14.sp,
                         color = LegacyOnSurfaceVariant,
                     )
@@ -173,10 +174,10 @@ fun LoginScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         AuthField(
-                            label = "Email",
+                            label = stringResource(R.string.login_email_label),
                             value = email,
                             onValueChange = { email = it },
-                            placeholder = "email@vi-du.com",
+                            placeholder = stringResource(R.string.login_email_placeholder),
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Email,
@@ -188,10 +189,10 @@ fun LoginScreen(
                             keyboardType = KeyboardType.Email,
                         )
                         AuthField(
-                            label = "Mật khẩu",
+                            label = stringResource(R.string.login_password_label),
                             value = password,
                             onValueChange = { password = it },
-                            placeholder = "••••••••",
+                            placeholder = stringResource(R.string.login_password_placeholder),
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Lock,
@@ -219,7 +220,7 @@ fun LoginScreen(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = "Quên mật khẩu?",
+                                text = stringResource(R.string.login_forgot_password),
                                 color = LegacyPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -227,7 +228,7 @@ fun LoginScreen(
                         }
 
                         PrimaryPillButton(
-                            text = if (isLoading) "Đang đăng nhập..." else "Đăng nhập",
+                            text = if (isLoading) stringResource(R.string.login_button_loading) else stringResource(R.string.login_button),
                             loading = isLoading,
                             enabled = !isLoading,
                             onClick = { viewModel.login(email, password) },
@@ -253,14 +254,14 @@ fun LoginScreen(
                         DividerRow()
 
                         OutlinePillButton(
-                            text = "Đăng nhập bằng Google",
+                            text = stringResource(R.string.login_google_button),
                             enabled = !isLoading,
                             onClick = {
                                 googleSignInLauncher.launch(googleAuthClient.getSignInIntent())
                             },
                             leading = {
                                 Text(
-                                    text = "G",
+                                    text = stringResource(R.string.login_google_icon_text),
                                     color = Color(0xFF4285F4),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold,
@@ -274,9 +275,9 @@ fun LoginScreen(
                     modifier = Modifier.padding(top = 32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Chưa có tài khoản?", fontSize = 14.sp, color = LegacyOnSurfaceVariant)
+                    Text(stringResource(R.string.login_no_account_prompt), fontSize = 14.sp, color = LegacyOnSurfaceVariant)
                     Text(
-                        text = " Đăng ký",
+                        text = stringResource(R.string.login_register_action),
                         fontSize = 14.sp,
                         color = LegacyPrimary,
                         fontWeight = FontWeight.Bold,
@@ -389,7 +390,7 @@ internal fun DividerRow() {
                 .background(LegacyOutlineVariant.copy(alpha = 0.25f)),
         )
         Text(
-            text = "HOẶC",
+            text = stringResource(R.string.login_divider_or),
             fontSize = 11.sp,
             color = LegacyOutline,
             fontWeight = FontWeight.Bold,

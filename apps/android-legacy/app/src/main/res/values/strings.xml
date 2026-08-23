@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">MediCare</string>
+    <string name="login_logo_content_description">MediCare</string>
+    <string name="login_welcome_back">Chào mừng bạn quay trở lại</string>
+    <string name="login_email_label">Email</string>
+    <string name="login_email_placeholder">email@vi-du.com</string>
+    <string name="login_password_label">Mật khẩu</string>
+    <string name="login_password_placeholder">••••••••</string>
+    <string name="login_forgot_password">Quên mật khẩu?</string>
+    <string name="login_button">Đăng nhập</string>
+    <string name="login_button_loading">Đang đăng nhập...</string>
+    <string name="login_divider_or">HOẶC</string>
+    <string name="login_google_button">Đăng nhập bằng Google</string>
+    <string name="login_google_icon_text">G</string>
+    <string name="login_no_account_prompt">Chưa có tài khoản?</string>
+    <string name="login_register_action">" Đăng ký"</string>
 </resources>
