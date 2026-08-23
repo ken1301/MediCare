@@ -25,11 +25,13 @@ public class AppointmentCreateRequest {
     @Size(max = 200, message = "Tên bệnh viện không được vượt quá 200 ký tự")
     private String hospitalName;
 
+    @Size(max = 500, message = "Địa chỉ không được vượt quá 500 ký tự")
     private String address;
 
     @NotNull(message = "Vui lòng chọn ngày khám")
     @FutureOrPresent(message = "Ngày khám không được nằm trong quá khứ")
     private Instant appointmentDate;
 
+    @Size(max = 2000, message = "Ghi chú không được vượt quá 2000 ký tự")
     private String notes;
 }
