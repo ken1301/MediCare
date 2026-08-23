@@ -23,6 +23,7 @@ public class ApiResponse<T> {
     private boolean success;
     private T data;
     private String message;
+    private Object errors;
 
     public static <T> ApiResponse<T> success(T data) {
         return ApiResponse.<T>builder()
@@ -57,6 +58,7 @@ public class ApiResponse<T> {
         return ApiResponse.<T>builder()
                 .success(false)
                 .message(message + ": " + errors)
+                .errors(errors)
                 .build();
     }
 }

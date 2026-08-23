@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +63,18 @@ class GlobalExceptionHandlerTest {
         assertEquals("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.", response.getBody().getMessage());
         assertFalse(response.getBody().getMessage().contains("internal-service"));
         assertFalse(response.getBody().getMessage().contains("secret123"));
+    }
+
+    @Test
+    void handleClientPayloadError_returnsBadRequestWithoutInternalDetails() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleClientPayloadError(
+                new MissingServletRequestParameterException("page", "int")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Dữ liệu yêu cầu không đúng định dạng.", response.getBody().getMessage());
     }
 
     @Test

@@ -24,6 +24,9 @@ public class RedisAtomicCounter {
     private final StringRedisTemplate redisTemplate;
 
     public long increment(String key, Duration window) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("Rate-limit key must not be null or blank");
+        }
         if (window == null || window.isZero() || window.isNegative()) {
             throw new IllegalArgumentException("Rate-limit window must be positive");
         }
