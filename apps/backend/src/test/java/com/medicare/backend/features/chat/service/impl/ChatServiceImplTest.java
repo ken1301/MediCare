@@ -4,9 +4,11 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.chat.entity.ChatMessage;
+import com.medicare.backend.features.chat.entity.GroupChatMessage;
 import com.medicare.backend.features.chat.repository.ChatMessageRepository;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.entity.ChatGroup;
+import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
@@ -29,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -104,6 +107,44 @@ class ChatServiceImplTest {
 
         assertThatThrownBy(() -> chatService.saveGroupMessage(22L, 1L, "Xin chao"))
                 .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class);
+    }
+
+    @Test
+    void saveGroupMessage_notifiesOtherGroupMembers() {
+        User sender = user(1L, "sender@example.com", "Sender");
+        User recipient = user(2L, "recipient@example.com", "Recipient");
+        ChatGroup group = ChatGroup.builder()
+                .name("Pediatrics")
+                .isFrozen(false)
+                .build();
+        group.setId(22L);
+
+        when(chatGroupRepository.findById(22L)).thenReturn(Optional.of(group));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
+        when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
+        when(groupChatMessageRepository.save(org.mockito.ArgumentMatchers.any(GroupChatMessage.class))).thenAnswer(invocation -> {
+            GroupChatMessage message = invocation.getArgument(0);
+            message.setId(600L);
+            return message;
+        });
+
+        UserGroupMembership m1 = mock(UserGroupMembership.class);
+        UserGroupMembership m2 = mock(UserGroupMembership.class);
+        when(m1.getUser()).thenReturn(sender);
+        when(m2.getUser()).thenReturn(recipient);
+        when(userGroupMembershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(22L))
+                .thenReturn(List.of(m1, m2));
+
+        chatService.saveGroupMessage(22L, 1L, "Xin chào nhóm");
+
+        verify(notificationService).createNotificationForUsers(
+                argThat(users -> users.size() == 1 && users.get(0).getId().equals(2L)),
+                eq("Tin nhắn nhóm mới"),
+                contains("Sender: Xin chào nhóm"),
+                eq(NotificationType.CHAT),
+                eq("GROUP_CHAT"),
+                eq(22L)
+        );
     }
 
     private static User user(Long id, String email, String fullName) {

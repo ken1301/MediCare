@@ -13,6 +13,7 @@ import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.chat.service.ChatService;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.ReportTicket;
+import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
@@ -94,6 +95,7 @@ public class ChatServiceImpl implements ChatService {
                 .build();
 
         GroupChatMessage saved = groupChatMessageRepository.save(message);
+        notifyGroupMessage(saved);
         log.info("[GroupChat] Saved message: group={}, sender={}", groupId, senderId);
         return toResponse(saved);
     }
@@ -199,6 +201,23 @@ public class ChatServiceImpl implements ChatService {
                 NotificationType.CHAT,
                 "FAMILY_CHAT",
                 message.getFamily().getId()
+        );
+    }
+
+    private void notifyGroupMessage(GroupChatMessage message) {
+        List<User> recipients = userGroupMembershipRepository
+                .findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(message.getGroup().getId()).stream()
+                .map(UserGroupMembership::getUser)
+                .filter(user -> user != null && !user.getId().equals(message.getSender().getId()))
+                .toList();
+
+        notificationService.createNotificationForUsers(
+                recipients,
+                "Tin nhắn nhóm mới",
+                displayName(message.getSender()) + ": " + preview(message.getContent()),
+                NotificationType.CHAT,
+                "GROUP_CHAT",
+                message.getGroup().getId()
         );
     }
 
