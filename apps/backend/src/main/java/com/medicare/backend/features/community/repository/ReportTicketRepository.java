@@ -25,5 +25,6 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
     boolean existsByReporterIdAndReportedPostIdAndStatus(Long reporterId, Long reportedPostId, ReportStatus status);
     boolean existsByReporterIdAndReportedChatMessageIdAndStatus(Long reporterId, Long reportedChatMessageId, ReportStatus status);
     long countByStatus(ReportStatus status);
+    boolean existsByReportedPostIdAndStatus(Long reportedPostId, ReportStatus status);
     void deleteAllByReportedPostId(Long reportedPostId);
 }

@@ -537,6 +537,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         ensureCanDeletePost(post, currentUser);
+        if (post.getAuthor() != null
+                && post.getAuthor().getId().equals(currentUser.getId())
+                && reportTicketRepository.existsByReportedPostIdAndStatus(postId, ReportStatus.PENDING)) {
+            throw new BadRequestException("Bài viết đang có báo cáo chờ xử lý và chưa thể tự xóa");
+        }
         cleanupPostDependencies(postId, currentUser);
         groupPostRepository.delete(post);
     }

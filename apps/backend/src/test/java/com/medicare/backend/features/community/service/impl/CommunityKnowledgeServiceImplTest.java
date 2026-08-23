@@ -107,6 +107,25 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void deleteGroupPost_rejectsAuthorWhenPendingReportExists() {
+        CommunityKnowledgeServiceImpl service = service();
+        User author = user(3L, "author@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, author);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(author.getEmail()));
+
+        when(userRepository.findByEmail(author.getEmail())).thenReturn(Optional.of(author));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 3L)).thenReturn(true);
+        when(reportTicketRepository.existsByReportedPostIdAndStatus(99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
+                .thenReturn(true);
+
+        assertThatThrownBy(() -> service.deleteGroupPost(99L))
+                .isInstanceOf(BadRequestException.class);
+        verify(groupPostRepository, never()).delete(post);
+    }
+
+    @Test
     void deleteGroupPost_rejectsNonAuthorNonModerator() {
         CommunityKnowledgeServiceImpl service = service();
         User member = user(4L, "member@example.com", Role.USER);
