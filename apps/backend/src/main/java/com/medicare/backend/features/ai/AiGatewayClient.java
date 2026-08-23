@@ -70,9 +70,14 @@ public class AiGatewayClient {
     }
 
     private <T> T post(String operation, String path, Object payload, Class<T> responseType) {
-        Timer.Sample sample = Timer.start(meterRegistry);
+        Timer.Sample sample = null;
         String outcome = OUTCOME_ERROR;
         try {
+            try {
+                sample = Timer.start(meterRegistry);
+            } catch (RuntimeException ignored) {
+                // A broken metrics registry must not block the AI request.
+            }
             if (serviceToken == null || serviceToken.isBlank()) {
                 outcome = OUTCOME_CONFIGURATION_ERROR;
                 throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
@@ -116,7 +121,9 @@ public class AiGatewayClient {
     private void recordMetrics(Timer.Sample sample, String operation, String outcome) {
         try {
             meterRegistry.counter(METRIC_OUTCOME, TAG_OPERATION, operation, TAG_OUTCOME, outcome).increment();
-            sample.stop(meterRegistry.timer(METRIC_REQUEST, TAG_OPERATION, operation, TAG_OUTCOME, outcome));
+            if (sample != null) {
+                sample.stop(meterRegistry.timer(METRIC_REQUEST, TAG_OPERATION, operation, TAG_OUTCOME, outcome));
+            }
         } catch (RuntimeException metricException) {
             // Observability must never change the AI boundary's business result.
         }

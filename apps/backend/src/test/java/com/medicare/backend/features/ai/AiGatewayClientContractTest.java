@@ -236,6 +236,24 @@ class AiGatewayClientContractTest {
                         tag.getKey().equals("operation") || tag.getKey().equals("outcome")));
     }
 
+    @Test
+    void brokenMetricClockDoesNotBlockSuccessfulGatewayResponse() throws Exception {
+        respond("/ai/chat", 200, "{\"reply\":\"ok\"}");
+
+        io.micrometer.core.instrument.MeterRegistry brokenRegistry = org.mockito.Mockito.mock(io.micrometer.core.instrument.MeterRegistry.class);
+        io.micrometer.core.instrument.MeterRegistry.Config config = org.mockito.Mockito.mock(io.micrometer.core.instrument.MeterRegistry.Config.class);
+        org.mockito.Mockito.when(brokenRegistry.config()).thenReturn(config);
+        org.mockito.Mockito.when(config.clock()).thenThrow(new IllegalStateException("metrics unavailable"));
+
+        AiGatewayClient brokenMetricClient = new AiGatewayClient(objectMapper, brokenRegistry);
+        ReflectionTestUtils.setField(brokenMetricClient, "serviceBaseUrl", baseUrl());
+        ReflectionTestUtils.setField(brokenMetricClient, "timeoutMs", 3000);
+        ReflectionTestUtils.setField(brokenMetricClient, "serviceToken", "service-secret");
+
+        assertThat(brokenMetricClient.chat("private prompt", null).getReply()).isEqualTo("ok");
+        assertThat(requestCount).hasValue(1);
+    }
+
     private AiGatewayClient client(String serviceToken) {
         AiGatewayClient client = new AiGatewayClient(objectMapper, meterRegistry);
         ReflectionTestUtils.setField(client, "serviceBaseUrl", baseUrl() + "/");
