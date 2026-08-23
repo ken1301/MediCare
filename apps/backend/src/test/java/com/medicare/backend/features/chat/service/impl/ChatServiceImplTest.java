@@ -148,6 +148,31 @@ class ChatServiceImplTest {
     }
 
     @Test
+    void reportGroupMessage_persistsOnlyTheChatMessageTarget() {
+        User reporter = user(1L, "reporter@example.com", "Reporter");
+        ChatGroup group = ChatGroup.builder().name("Pediatrics").isFrozen(false).build();
+        group.setId(22L);
+        GroupChatMessage message = GroupChatMessage.builder()
+                .group(group)
+                .sender(user(2L, "sender@example.com", "Sender"))
+                .content("Nội dung cần kiểm duyệt")
+                .build();
+        message.setId(600L);
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(reporter));
+        when(groupChatMessageRepository.findById(600L)).thenReturn(Optional.of(message));
+        when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
+
+        chatService.reportGroupMessage(600L, 1L, "Nội dung không phù hợp");
+
+        verify(reportTicketRepository).save(argThat(report ->
+                report.getReportedPost() == null
+                        && report.getReportedChatMessage() == message
+                        && report.getReporter() == reporter
+                        && report.getReason().equals("Nội dung không phù hợp")));
+    }
+
+    @Test
     void saveMessage_rejectsOversizedContentAtServiceBoundary() {
         User sender = user(1L, "sender@example.com", "Sender");
         Family family = Family.builder().name("MediCare Home").owner(sender).build();
