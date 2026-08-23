@@ -142,6 +142,10 @@ public class ChatServiceImpl implements ChatService {
             throw new ResourceNotFoundException("ChatGroup", "messageId", messageId.toString());
         }
         ensureCanEnterGroup(group.getId(), reporter);
+        if (reportTicketRepository.existsByReporterIdAndReportedChatMessageIdAndStatus(
+                reporterId, messageId, com.medicare.backend.features.community.enums.ReportStatus.PENDING)) {
+            throw new BadRequestException("Bạn đã báo cáo tin nhắn này");
+        }
 
         String trimmedReason = normalizeContent(reason);
         reportTicketRepository.save(ReportTicket.builder()

@@ -518,6 +518,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         post.setContent(requireTrimmedContent(request));
         post.setTags(normalizeOptionalText(request.getTags()));
         post.setImageUrl(normalizeOptionalText(request.getImageUrl()));
+        if (postId.equals(request.getReplyToPostId())) {
+            throw new BadRequestException("Bài viết không thể trả lời chính nó");
+        }
         post.setReplyToPost(resolveReplyToPost(post.getChatGroup().getId(), request.getReplyToPostId()));
         post.setStatus(PostStatus.PENDING_APPROVAL);
         post.setRejectionReason(null);
@@ -549,6 +552,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new ResourceNotFoundException("ChatGroup", "postId", postId.toString());
         }
         ensureCanEnterGroup(group.getId(), currentUser);
+        if (reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
+                currentUser.getId(), postId, ReportStatus.PENDING)) {
+            throw new BadRequestException("Bạn đã báo cáo bài viết này");
+        }
 
         reportTicketRepository.save(ReportTicket.builder()
                 .reportedPost(post)

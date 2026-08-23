@@ -26,6 +26,7 @@ import com.medicare.backend.features.community.repository.ReportTicketRepository
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
+import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.notification.enums.NotificationType;
@@ -128,6 +129,49 @@ class CommunityKnowledgeServiceImplTest {
         assertThatThrownBy(() -> service.deleteGroupPost(99L))
                 .isInstanceOf(AccessDeniedException.class);
         verify(groupPostRepository, never()).delete(post);
+    }
+
+    @Test
+    void reportPost_rejectsDuplicatePendingReport() {
+        CommunityKnowledgeServiceImpl service = service();
+        User reporter = user(2L, "reporter@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
+
+        when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
+                2L, 99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
+                .thenReturn(true);
+        ReportPostRequest request = new ReportPostRequest();
+        request.setReason("Nội dung không phù hợp");
+
+        assertThatThrownBy(() -> service.reportPost(99L, request))
+                .isInstanceOf(BadRequestException.class);
+        verify(reportTicketRepository, never()).save(any());
+    }
+
+    @Test
+    void updateGroupPost_rejectsSelfReply() {
+        CommunityKnowledgeServiceImpl service = service();
+        User author = user(3L, "author@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, author);
+        post.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(author.getEmail()));
+
+        when(userRepository.findByEmail(author.getEmail())).thenReturn(Optional.of(author));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 3L)).thenReturn(true);
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("Updated title");
+        request.setContent("Updated content");
+        request.setReplyToPostId(99L);
+
+        assertThatThrownBy(() -> service.updateGroupPost(99L, request))
+                .isInstanceOf(BadRequestException.class);
+        verify(groupPostRepository, never()).save(any());
     }
 
     @Test

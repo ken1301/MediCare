@@ -22,6 +22,8 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
     Page<ReportTicket> findAllByStatusOrderByCreatedAtDesc(ReportStatus status, Pageable pageable);
     List<ReportTicket> findAllByReportedPostId(Long reportedPostId);
     List<ReportTicket> findAllByReportedChatMessageId(Long reportedChatMessageId);
+    boolean existsByReporterIdAndReportedPostIdAndStatus(Long reporterId, Long reportedPostId, ReportStatus status);
+    boolean existsByReporterIdAndReportedChatMessageIdAndStatus(Long reporterId, Long reportedChatMessageId, ReportStatus status);
     long countByStatus(ReportStatus status);
     void deleteAllByReportedPostId(Long reportedPostId);
 }
