@@ -26,6 +26,32 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
           GITLEAKS_ENABLE_SUMMARY: true
 
+  migration-history:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Reject edits to existing Flyway migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
+            base_sha="$(git rev-parse HEAD^)"
+          fi
+
+          changed="$(git diff --name-status "$base_sha" HEAD -- apps/backend/src/main/resources/db/migration || true)"
+          if printf '%s\n' "$changed" | grep -Eq '^(M|D|R)[[:space:]]'; then
+            echo "Existing Flyway migrations were modified, deleted, or renamed:" >&2
+            printf '%s\n' "$changed" | grep -E '^(M|D|R)[[:space:]]' >&2
+            exit 1
+          fi
+
   dependency-review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
