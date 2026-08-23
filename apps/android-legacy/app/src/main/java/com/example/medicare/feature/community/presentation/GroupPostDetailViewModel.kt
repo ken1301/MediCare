@@ -8,6 +8,7 @@ import com.example.medicare.feature.community.data.repository.CommunityRepositor
 import com.example.medicare.feature.community.domain.model.GroupMember
 import com.example.medicare.feature.community.domain.model.GroupPost
 import com.example.medicare.feature.community.domain.model.GroupPostComment
+import com.example.medicare.feature.community.domain.model.GroupPostInteractionResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,22 @@ data class GroupPostDetailState(
     val memberOperationUserId: Long? = null,
     val message: String? = null
 )
+internal fun applyGroupPostLikeResult(
+    posts: List<GroupPost>,
+    interaction: GroupPostInteractionResponse,
+): List<GroupPost> {
+    return posts.map { post ->
+        if (post.id == interaction.postId) {
+            post.copy(
+                likedByMe = interaction.likedByMe,
+                likeCount = interaction.likeCount,
+            )
+        } else {
+            post
+        }
+    }
+}
+
 
 class GroupPostDetailViewModel(
     private val groupId: Long,
@@ -317,7 +334,14 @@ class GroupPostDetailViewModel(
 
         viewModelScope.launch {
             val result = communityRepository.likeGroupPost(postId)
-            if (result.isFailure) {
+            result.onSuccess { interaction ->
+                _uiState.update { state ->
+                    state.copy(
+                        approvedPosts = applyGroupPostLikeResult(state.approvedPosts, interaction),
+                        myPosts = applyGroupPostLikeResult(state.myPosts, interaction),
+                    )
+                }
+            }.onFailure {
                 loadPosts()
             }
         }
