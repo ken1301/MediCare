@@ -147,6 +147,41 @@ class ChatServiceImplTest {
         );
     }
 
+    @Test
+    void saveMessage_rejectsOversizedContentAtServiceBoundary() {
+        User sender = user(1L, "sender@example.com", "Sender");
+        Family family = Family.builder().name("MediCare Home").owner(sender).build();
+        family.setId(100L);
+
+        when(familyRepository.findById(100L)).thenReturn(Optional.of(family));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
+        when(familyMemberRepository.existsByFamilyIdAndUserId(100L, 1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> chatService.saveMessage(100L, 1L, "m".repeat(2001)))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Nội dung tin nhắn không được vượt quá 2000 ký tự");
+        verify(chatMessageRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void saveGroupMessage_rejectsOversizedContentAtServiceBoundary() {
+        User sender = user(1L, "sender@example.com", "Sender");
+        ChatGroup group = ChatGroup.builder()
+                .name("Pediatrics")
+                .isFrozen(false)
+                .build();
+        group.setId(22L);
+
+        when(chatGroupRepository.findById(22L)).thenReturn(Optional.of(group));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
+        when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> chatService.saveGroupMessage(22L, 1L, "m".repeat(2001)))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Nội dung tin nhắn không được vượt quá 2000 ký tự");
+        verify(groupChatMessageRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
     private static User user(Long id, String email, String fullName) {
         User user = User.builder()
                 .email(email)

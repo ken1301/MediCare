@@ -47,6 +47,8 @@ public class ChatServiceImpl implements ChatService {
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
+    private static final int MAX_MESSAGE_LENGTH = 2000;
+
     @Override
     @Transactional
     public ChatMessageResponse saveMessage(Long familyId, Long senderId, String content) {
@@ -238,6 +240,9 @@ public class ChatServiceImpl implements ChatService {
     private String normalizeContent(String content) {
         if (content == null || content.isBlank()) {
             throw new BadRequestException("Nội dung tin nhắn không được để trống");
+        }
+        if (content.length() > MAX_MESSAGE_LENGTH) {
+            throw new BadRequestException("Nội dung tin nhắn không được vượt quá 2000 ký tự");
         }
         return content.trim();
     }
