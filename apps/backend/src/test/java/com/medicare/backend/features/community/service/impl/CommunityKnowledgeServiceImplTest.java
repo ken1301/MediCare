@@ -449,6 +449,96 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void approveGroupPost_rejectsAlreadyProcessedPost() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(post.getChatGroup())
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+
+        assertThatThrownBy(() -> service.approveGroupPost(99L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("chờ duyệt");
+        verify(groupPostRepository, never()).save(any());
+        verify(notificationService, never()).createNotificationForUser(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void approveGroupPost_clearsPreviousRejectionReason() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setRejectionReason("previous reason");
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(post.getChatGroup())
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+
+        service.approveGroupPost(99L);
+
+        assertThat(post.getStatus()).isEqualTo(PostStatus.APPROVED);
+        assertThat(post.getRejectionReason()).isNull();
+    }
+
+    @Test
+    void rejectGroupPost_rejectsAlreadyProcessedPost() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.REJECTED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(post.getChatGroup())
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+
+        assertThatThrownBy(() -> service.rejectGroupPost(99L, "reason"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("chờ duyệt");
+        verify(groupPostRepository, never()).save(any());
+        verify(notificationService, never()).createNotificationForUser(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void reportPost_rejectsMissingReasonWithoutServerError() {
+        CommunityKnowledgeServiceImpl service = service();
+        User reporter = user(2L, "reporter@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
+
+        when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
+                2L, 99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.reportPost(99L, null))
+                .isInstanceOf(BadRequestException.class);
+
+        verify(reportTicketRepository, never()).save(any());
+    }
+    @Test
     void approveGroupPost_sendsNotificationToAuthor() {
         CommunityKnowledgeServiceImpl service = service();
         User moderator = user(2L, "moderator@example.com", Role.USER);

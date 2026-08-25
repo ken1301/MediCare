@@ -431,8 +431,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         
         ensureCanModerate(post.getChatGroup(), currentUser);
+        ensurePendingGroupPost(post);
         
         post.setStatus(PostStatus.APPROVED);
+        post.setRejectionReason(null);
         post.setReviewer(currentUser);
         groupPostRepository.save(post);
 
@@ -459,6 +461,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         
         ensureCanModerate(post.getChatGroup(), currentUser);
+        ensurePendingGroupPost(post);
         
         post.setStatus(PostStatus.REJECTED);
         post.setRejectionReason(reason);
@@ -565,7 +568,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         reportTicketRepository.save(ReportTicket.builder()
                 .reportedPost(post)
                 .reporter(currentUser)
-                .reason(request.getReason().trim())
+                .reason(requireNormalizedText(request != null ? request.getReason() : null, "Lý do báo cáo không được để trống"))
                 .build());
     }
 
@@ -864,6 +867,12 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             return;
         }
         throw new AccessDeniedException("Nhóm riêng tư chỉ dành cho thành viên được mời");
+    }
+
+    private void ensurePendingGroupPost(GroupPost post) {
+        if (post.getStatus() != PostStatus.PENDING_APPROVAL) {
+            throw new BadRequestException("Bài viết không ở trạng thái chờ duyệt");
+        }
     }
 
     private void ensureGroupWritable(ChatGroup group, String actionLabel) {
