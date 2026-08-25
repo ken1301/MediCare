@@ -41,9 +41,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -412,6 +414,14 @@ public class MedicationServiceImpl implements MedicationService {
         List<String> timeSlots = medicationMapper.stringToList(medication.getTimeSlots());
         if (timeSlots == null || timeSlots.isEmpty()) return;
 
+        Instant existingLogsStart = currentGenDate.atStartOfDay(zone).toInstant();
+        Instant existingLogsEnd = calcEndDate.plusDays(1).atStartOfDay(zone).toInstant();
+        Set<Instant> existingScheduledTimes = new HashSet<>(medicationLogRepository
+                .findAllByMedicationIdAndScheduledTimeBetween(medication.getId(), existingLogsStart, existingLogsEnd)
+                .stream()
+                .map(MedicationLog::getScheduledTime)
+                .filter(Objects::nonNull)
+                .toList());
         List<MedicationLog> newLogs = new ArrayList<>();
 
         // Simple scheduling: jump by stepDays
@@ -426,8 +436,8 @@ public class MedicationServiceImpl implements MedicationService {
 
                      // Don't generate if time already passed today
                      if (scheduledTime.isAfter(Instant.now())) {
-                         // Check if log already exists to prevent duplicates on update
-                         if (!medicationLogRepository.existsByMedicationIdAndScheduledTime(medication.getId(), scheduledTime)) {
+                         // Check the preloaded schedule to avoid one query per generated slot.
+                         if (!existingScheduledTimes.contains(scheduledTime)) {
                              MedicationLog log = MedicationLog.builder()
                                      .medication(medication)
                                      .scheduledTime(scheduledTime)

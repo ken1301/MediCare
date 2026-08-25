@@ -111,6 +111,10 @@ public class MedicationServiceImplTest {
         medicationService.createMedication(1L, request);
 
         // Then
+        verify(medicationLogRepository).findAllByMedicationIdAndScheduledTimeBetween(
+                eq(1L), any(Instant.class), any(Instant.class));
+        verify(medicationLogRepository, never()).existsByMedicationIdAndScheduledTime(
+                anyLong(), any(Instant.class));
         verify(medicationLogRepository).saveAll(logsCaptor.capture());
         List<MedicationLog> generatedLogs = logsCaptor.getValue();
 
@@ -346,8 +350,6 @@ public class MedicationServiceImplTest {
         when(medicationMapper.toEntity(request)).thenReturn(medication);
         when(medicationRepository.save(medication)).thenReturn(medication);
         when(medicationMapper.stringToList("08:00")).thenReturn(List.of("08:00"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.createMedication(1L, request);
 
@@ -382,8 +384,6 @@ public class MedicationServiceImplTest {
         when(medicationMapper.toEntity(request)).thenReturn(medication);
         when(medicationRepository.save(medication)).thenReturn(medication);
         when(medicationMapper.stringToList("08:00")).thenReturn(List.of("08:00"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.createMedication(1L, request);
 
@@ -1055,8 +1055,6 @@ public class MedicationServiceImplTest {
         when(medicationMapper.toEntity(request)).thenReturn(medication);
         when(medicationRepository.save(medication)).thenReturn(medication);
         when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.createMedication(1L, request);
 
@@ -1095,8 +1093,6 @@ public class MedicationServiceImplTest {
         when(medicationMapper.toEntity(request)).thenReturn(medication);
         when(medicationRepository.save(medication)).thenReturn(medication);
         when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.createMedication(1L, request);
 
@@ -1135,8 +1131,6 @@ public class MedicationServiceImplTest {
         when(medicationMapper.toEntity(request)).thenReturn(medication);
         when(medicationRepository.save(medication)).thenReturn(medication);
         when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.createMedication(1L, request);
 
@@ -1195,8 +1189,6 @@ public class MedicationServiceImplTest {
         when(medicationRepository.findAllByStatusAndEndDateIsNull(MedicationStatus.ACTIVE))
                 .thenReturn(List.of(medication));
         when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
-        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(21L), any(Instant.class)))
-                .thenReturn(false);
 
         medicationService.maintainOpenEndedMedicationSchedules();
 
