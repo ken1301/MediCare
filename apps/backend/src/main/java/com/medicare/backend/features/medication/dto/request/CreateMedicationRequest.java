@@ -3,6 +3,7 @@ package com.medicare.backend.features.medication.dto.request;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,8 +19,10 @@ import java.util.List;
 public class CreateMedicationRequest {
 
     @NotBlank(message = "Tên thuốc không được để trống")
+    @Size(max = 200, message = "Medicine name must not exceed 200 characters")
     private String medicineName;
 
+    @Size(max = 100, message = "Dosage must not exceed 100 characters")
     private String dosage;
 
     @jakarta.validation.constraints.DecimalMin(value = "0.001", message = "Liều lượng phải lớn hơn hoặc bằng 0.001")
@@ -41,5 +44,6 @@ public class CreateMedicationRequest {
 
     private LocalDate endDate;
 
+    @Size(max = 2000, message = "Notes must not exceed 2000 characters")
     private String notes;
 }
