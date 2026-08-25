@@ -123,23 +123,30 @@ public class WhoGrowthCalculatorService {
     }
 
     public LmsParameter getWfaParameter(int ageMonths, Gender gender) {
-        if (gender == Gender.MALE) {
-            return wfaMale != null ? wfaMale.get(ageMonths) : null;
-        }
-        return wfaFemale != null ? wfaFemale.get(ageMonths) : null;
+        Map<Integer, LmsParameter> table = selectTable(gender, wfaMale, wfaFemale);
+        return table != null ? table.get(ageMonths) : null;
     }
 
     public LmsParameter getLhfaParameter(int ageMonths, Gender gender) {
-        if (gender == Gender.MALE) {
-            return lhfaMale != null ? lhfaMale.get(ageMonths) : null;
-        }
-        return lhfaFemale != null ? lhfaFemale.get(ageMonths) : null;
+        Map<Integer, LmsParameter> table = selectTable(gender, lhfaMale, lhfaFemale);
+        return table != null ? table.get(ageMonths) : null;
     }
 
     public LmsParameter getBmiParameter(int ageMonths, Gender gender) {
+        Map<Integer, LmsParameter> table = selectTable(gender, bmiMale5to19, bmiFemale5to19);
+        return table != null ? table.get(ageMonths) : null;
+    }
+
+    private Map<Integer, LmsParameter> selectTable(
+            Gender gender,
+            Map<Integer, LmsParameter> maleTable,
+            Map<Integer, LmsParameter> femaleTable) {
         if (gender == Gender.MALE) {
-            return bmiMale5to19 != null ? bmiMale5to19.get(ageMonths) : null;
+            return maleTable;
         }
-        return bmiFemale5to19 != null ? bmiFemale5to19.get(ageMonths) : null;
+        if (gender == Gender.FEMALE) {
+            return femaleTable;
+        }
+        return null;
     }
 }
