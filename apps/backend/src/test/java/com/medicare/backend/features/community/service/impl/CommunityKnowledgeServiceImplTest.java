@@ -608,6 +608,28 @@ class CommunityKnowledgeServiceImplTest {
         );
     }
 
+    @Test
+    void toggleGroupPostLike_usesPostRowLockBeforeChangingLike() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(2L, "member@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(groupPostLikeRepository.findByGroupPostIdAndUserId(99L, 2L)).thenReturn(Optional.empty());
+        when(groupPostLikeRepository.countByGroupPostId(99L)).thenReturn(1L);
+
+        var response = service.toggleGroupPostLike(99L);
+
+        assertThat(response.isLikedByMe()).isTrue();
+        assertThat(response.getLikeCount()).isEqualTo(1L);
+        verify(groupPostRepository).findByIdForUpdate(99L);
+        verify(groupPostRepository, never()).findById(99L);
+        verify(groupPostLikeRepository).save(any());
+    }
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(
                 articleRepository,

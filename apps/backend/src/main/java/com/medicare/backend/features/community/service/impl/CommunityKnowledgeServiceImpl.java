@@ -736,7 +736,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public GroupPostInteractionResponse toggleGroupPostLike(Long postId) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         
         if (post.getStatus() != PostStatus.APPROVED) {
