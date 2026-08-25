@@ -38,6 +38,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -204,27 +206,42 @@ public class BookingServiceImpl implements BookingService {
 
         List<ConsultationThread> threads = consultationThreadRepository.findAllByPatientIdOrDoctorId(user.getId(), user.getId());
         List<ConsultationThreadInboxResponse> inbox = new java.util.ArrayList<>();
-        
-        for (ConsultationThread thread : threads) {
-            bookingRequestRepository.findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
-                thread.getId(),
-                BookingRequestType.ONLINE_CHAT,
-                List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.COMPLETED, BookingStatus.RESTRICTED)
-            ).ifPresent(latestBooking -> {
-                inbox.add(ConsultationThreadInboxResponse.builder()
-                        .id(thread.getId())
-                        .latestBookingId(latestBooking.getId())
-                        .patientId(thread.getPatient().getId())
-                        .patientFullName(resolvePatientName(latestBooking))
-                        .patientAvatarUrl(thread.getPatient().getAvatarUrl())
-                        .doctorId(thread.getDoctor().getId())
-                        .doctorFullName(resolveDoctorName(thread.getDoctor()))
-                        .doctorAvatarUrl(thread.getDoctor().getAvatarUrl())
-                        .status(latestBooking.getStatus())
-                        .build());
-            });
+        List<Long> threadIds = threads.stream()
+                .map(ConsultationThread::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Map<Long, BookingRequest> latestBookingsByThreadId = new HashMap<>();
+        if (!threadIds.isEmpty()) {
+            for (BookingRequest booking : bookingRequestRepository
+                    .findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                            threadIds,
+                            BookingRequestType.ONLINE_CHAT,
+                            List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.COMPLETED, BookingStatus.RESTRICTED)
+                    )) {
+                if (booking.getThread() != null && booking.getThread().getId() != null) {
+                    latestBookingsByThreadId.putIfAbsent(booking.getThread().getId(), booking);
+                }
+            }
         }
-        
+
+        for (ConsultationThread thread : threads) {
+            BookingRequest latestBooking = latestBookingsByThreadId.get(thread.getId());
+            if (latestBooking == null) {
+                continue;
+            }
+            inbox.add(ConsultationThreadInboxResponse.builder()
+                    .id(thread.getId())
+                    .latestBookingId(latestBooking.getId())
+                    .patientId(thread.getPatient().getId())
+                    .patientFullName(resolvePatientName(latestBooking))
+                    .patientAvatarUrl(thread.getPatient().getAvatarUrl())
+                    .doctorId(thread.getDoctor().getId())
+                    .doctorFullName(resolveDoctorName(thread.getDoctor()))
+                    .doctorAvatarUrl(thread.getDoctor().getAvatarUrl())
+                    .status(latestBooking.getStatus())
+                    .build());
+        }
+
         return inbox;
     }
 

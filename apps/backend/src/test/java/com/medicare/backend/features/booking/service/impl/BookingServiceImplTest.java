@@ -10,7 +10,9 @@ import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
 import com.medicare.backend.features.booking.dto.response.BookingResponse;
+import com.medicare.backend.features.booking.dto.response.ConsultationThreadInboxResponse;
 import com.medicare.backend.features.booking.entity.BookingRequest;
+import com.medicare.backend.features.booking.entity.ConsultationThread;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
@@ -375,6 +377,63 @@ class BookingServiceImplTest {
         verifyNoInteractions(notificationService);
     }
 
+    @Test
+    void getConsultationInbox_batchesLatestBookingsPerThread() {
+        User doctor = doctor();
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+
+        ConsultationThread firstThread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        firstThread.setId(100L);
+        ConsultationThread secondThread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        secondThread.setId(101L);
+
+        BookingRequest latestFirst = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        latestFirst.setId(2L);
+        latestFirst.setStatus(BookingStatus.ACTIVE);
+        latestFirst.setThread(firstThread);
+        BookingRequest olderFirst = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        olderFirst.setId(1L);
+        olderFirst.setStatus(BookingStatus.APPROVED);
+        olderFirst.setThread(firstThread);
+        BookingRequest latestSecond = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        latestSecond.setId(3L);
+        latestSecond.setStatus(BookingStatus.COMPLETED);
+        latestSecond.setThread(secondThread);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+        );
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(consultationThreadRepository.findAllByPatientIdOrDoctorId(doctor.getId(), doctor.getId()))
+                .thenReturn(List.of(firstThread, secondThread));
+        when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                eq(List.of(100L, 101L)),
+                eq(BookingRequestType.ONLINE_CHAT),
+                any()
+        )).thenReturn(List.of(latestFirst, olderFirst, latestSecond));
+
+        List<ConsultationThreadInboxResponse> response = bookingService.getConsultationInbox();
+
+        assertEquals(2, response.size());
+        assertEquals(2L, response.get(0).getLatestBookingId());
+        assertEquals(BookingStatus.ACTIVE, response.get(0).getStatus());
+        assertEquals(3L, response.get(1).getLatestBookingId());
+        assertEquals(BookingStatus.COMPLETED, response.get(1).getStatus());
+        verify(bookingRequestRepository, never()).findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                any(), any(), any()
+        );
+    }
     @Test
     void newBookingRequest_defaultsVersionToZeroForOptimisticLocking() {
         assertEquals(0L, pendingBooking(doctor(), BookingRequestType.ONLINE_CHAT).getVersion());

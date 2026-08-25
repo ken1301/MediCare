@@ -42,6 +42,10 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
         Long threadId, BookingRequestType requestType, List<BookingStatus> statuses
     );
 
+    List<BookingRequest> findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        Collection<Long> threadIds, BookingRequestType requestType, Collection<BookingStatus> statuses
+    );
+
     @Query("SELECT b FROM BookingRequest b WHERE b.thread.id = :threadId AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.createdAt DESC")
     java.util.Optional<BookingRequest> findLatestThreadBookingForMessageGate(
         @Param("threadId") Long threadId,
