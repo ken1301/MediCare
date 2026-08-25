@@ -23,6 +23,7 @@ public class GrowthRecordResponse {
     private BigDecimal bmi;
     private Double weightPercentile;
     private Double heightPercentile;
+    private Double bmiPercentile;
     private Boolean isAnomalous;
     private String notes;
     private Instant createdAt;

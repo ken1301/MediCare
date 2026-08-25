@@ -175,6 +175,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
                             .bmi(record.getBmi())
                             .weightPercentile(enriched.getWeightPercentile())
                             .heightPercentile(enriched.getHeightPercentile())
+                            .bmiPercentile(enriched.getBmiPercentile())
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -222,10 +223,18 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
                 if (bmiParam != null) {
                     double z = whoGrowthCalculatorService.calculateZScore(record.getBmi().doubleValue(), bmiParam);
                     double pct = whoGrowthCalculatorService.calculatePercentile(z);
-                    // For older children, we might map this to weightPercentile in the response, or we could add bmiPercentile.
-                    // Since DTO has weightPercentile and heightPercentile, we'll map BMI to weightPercentile for chart consistency
-                    // OR better, we just use it for anomalies and pass it to weightPercentile so the frontend sees it.
-                    response.setWeightPercentile(Math.round(pct * 10.0) / 10.0);
+                    response.setBmiPercentile(Math.round(pct * 10.0) / 10.0);
+                    if (pct < 3.0 || pct > 97.0) isAnomalous = true;
+                }
+            }
+
+            // Height Percentile for 5-19 years
+            if (record.getHeightCm() != null) {
+                WhoGrowthCalculatorService.LmsParameter lhfaParam = whoGrowthCalculatorService.getLhfaParameter(ageMonths, profile.getGender());
+                if (lhfaParam != null) {
+                    double z = whoGrowthCalculatorService.calculateZScore(record.getHeightCm().doubleValue(), lhfaParam);
+                    double pct = whoGrowthCalculatorService.calculatePercentile(z);
+                    response.setHeightPercentile(Math.round(pct * 10.0) / 10.0);
                     if (pct < 3.0 || pct > 97.0) isAnomalous = true;
                 }
             }
@@ -240,8 +249,13 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
         StringBuilder message = new StringBuilder(String.format("Chỉ số tăng trưởng của %s cần lưu ý:", profile.getFullName()));
 
         if (response.getWeightPercentile() != null) {
-            if (response.getWeightPercentile() < 3.0) message.append(" Cân nặng/BMI quá thấp (<3%).");
-            else if (response.getWeightPercentile() > 97.0) message.append(" Cân nặng/BMI quá cao (>97%).");
+            if (response.getWeightPercentile() < 3.0) message.append(" Cân nặng quá thấp (<3%).");
+            else if (response.getWeightPercentile() > 97.0) message.append(" Cân nặng quá cao (>97%).");
+        }
+
+        if (response.getBmiPercentile() != null) {
+            if (response.getBmiPercentile() < 3.0) message.append(" BMI quá thấp (<3%).");
+            else if (response.getBmiPercentile() > 97.0) message.append(" BMI quá cao (>97%).");
         }
 
         if (response.getHeightPercentile() != null) {

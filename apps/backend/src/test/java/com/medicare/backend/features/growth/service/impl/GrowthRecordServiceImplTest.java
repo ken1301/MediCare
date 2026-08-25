@@ -473,4 +473,88 @@ class GrowthRecordServiceImplTest {
         GrowthRecordController controller = new GrowthRecordController(growthRecordService);
         assertThrows(BadRequestException.class, () -> controller.getGrowthRecords(1L, null, 10));
     }
+
+    @Test
+    void getGrowthRecords_olderChild_populatesBmiPercentileAndHeightPercentileAndTriggersAnomaly() {
+        HealthProfile profile = HealthProfile.builder()
+                .dateOfBirth(LocalDate.of(2010, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.of(2020, 1, 1))
+                .weightKg(new java.math.BigDecimal("40.0"))
+                .heightCm(new java.math.BigDecimal("140.0"))
+                .bmi(new java.math.BigDecimal("20.4"))
+                .build();
+        record.setId(100L);
+
+        WhoGrowthCalculatorService.LmsParameter bmiParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 15.0, 0.1);
+        WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of(record));
+        when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(100L).build());
+
+        when(whoGrowthCalculatorService.getBmiParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(bmiParam);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.eq(20.4), org.mockito.ArgumentMatchers.eq(bmiParam))).thenReturn(3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(3.0)).thenReturn(98.5);
+
+        when(whoGrowthCalculatorService.getLhfaParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(lhfaParam);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.eq(140.0), org.mockito.ArgumentMatchers.eq(lhfaParam))).thenReturn(0.0);
+        when(whoGrowthCalculatorService.calculatePercentile(0.0)).thenReturn(50.0);
+
+        List<GrowthRecordResponse> results = growthRecordService.getGrowthRecords(1L);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, results.size());
+        GrowthRecordResponse response = results.get(0);
+
+        org.junit.jupiter.api.Assertions.assertEquals(98.5, response.getBmiPercentile());
+        org.junit.jupiter.api.Assertions.assertNull(response.getWeightPercentile());
+        org.junit.jupiter.api.Assertions.assertEquals(50.0, response.getHeightPercentile());
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE, response.getIsAnomalous());
+    }
+
+    @Test
+    void getGrowthRecords_olderChild_triggersAnomalyWhenHeightIsOutlier() {
+        HealthProfile profile = HealthProfile.builder()
+                .dateOfBirth(LocalDate.of(2010, 1, 1))
+                .build();
+        profile.setId(1L);
+
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.of(2020, 1, 1))
+                .weightKg(new java.math.BigDecimal("30.0"))
+                .heightCm(new java.math.BigDecimal("110.0"))
+                .bmi(new java.math.BigDecimal("24.8"))
+                .build();
+        record.setId(101L);
+
+        WhoGrowthCalculatorService.LmsParameter bmiParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 15.0, 0.1);
+        WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of(record));
+        when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(101L).build());
+
+        when(whoGrowthCalculatorService.getBmiParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(bmiParam);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.eq(24.8), org.mockito.ArgumentMatchers.eq(bmiParam))).thenReturn(0.0);
+        when(whoGrowthCalculatorService.calculatePercentile(0.0)).thenReturn(50.0);
+
+        when(whoGrowthCalculatorService.getLhfaParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(lhfaParam);
+        when(whoGrowthCalculatorService.calculateZScore(org.mockito.ArgumentMatchers.eq(110.0), org.mockito.ArgumentMatchers.eq(lhfaParam))).thenReturn(-3.0);
+        when(whoGrowthCalculatorService.calculatePercentile(-3.0)).thenReturn(1.5);
+
+        List<GrowthRecordResponse> results = growthRecordService.getGrowthRecords(1L);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, results.size());
+        GrowthRecordResponse response = results.get(0);
+
+        org.junit.jupiter.api.Assertions.assertEquals(50.0, response.getBmiPercentile());
+        org.junit.jupiter.api.Assertions.assertNull(response.getWeightPercentile());
+        org.junit.jupiter.api.Assertions.assertEquals(1.5, response.getHeightPercentile());
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE, response.getIsAnomalous());
+    }
 }

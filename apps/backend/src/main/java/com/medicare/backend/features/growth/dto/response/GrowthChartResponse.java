@@ -20,4 +20,5 @@ public class GrowthChartResponse {
     private BigDecimal bmi;
     private Double weightPercentile;
     private Double heightPercentile;
+    private Double bmiPercentile;
 }
