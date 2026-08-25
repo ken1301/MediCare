@@ -204,7 +204,20 @@ class FamilyServiceRoleContractTest {
         when(familyMemberRepository.findAllByUserId(requester.getId()))
                 .thenReturn(java.util.List.of(firstMembership, secondMembership));
 
-        assertThrows(BadRequestException.class, () -> familyService.getJoinCode());
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> familyService.getJoinCode());
+        assertEquals("Vui lòng chọn gia đình đang hoạt động trước khi thực hiện thao tác này", exception.getMessage());
+    }
+
+    @Test
+    void getJoinCode_rejectsUserNotBelongingToActiveFamily() {
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.empty());
+
+        AccessDeniedException exception = assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.getJoinCode());
+        assertEquals("Bạn không thuộc gia đình này", exception.getMessage());
     }
 
     @Test
@@ -281,11 +294,12 @@ class FamilyServiceRoleContractTest {
 
     @Test
     void joinByCode_rejectsBlankJoinCodeBeforeRepositoryLookup() {
-        assertThrows(BadRequestException.class, () -> familyService.joinByCode(
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> familyService.joinByCode(
                 com.medicare.backend.features.family.dto.request.JoinFamilyByCodeRequest.builder()
                         .joinCode("   ")
                         .build()
         ));
+        assertEquals("Mã gia đình không được để trống", exception.getMessage());
 
         verify(familyRepository, never()).findByJoinCode(anyString());
     }
