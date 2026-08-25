@@ -30,6 +30,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -252,5 +253,57 @@ public class VaccinationServiceImplTest {
 
         assertEquals(60, record.getDoseIntervalDays());
         verify(vaccinationRecordRepository).save(record);
+    }
+
+    @Test
+    void createVaccinationPlan_rejectsOverwritingCompletedDose() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.of(2026, 5, 1))
+                .build();
+        dose1.setStatus(DoseStatus.COMPLETED);
+        dose1.setDateAdministered(LocalDate.of(2026, 1, 1));
+
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(record.getHealthProfile()));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
+                .thenReturn(Optional.of(record));
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(record.getId(), 1))
+                .thenReturn(Optional.of(dose1));
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.createVaccinationPlan(1L, request));
+        verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
+        assertEquals(LocalDate.of(2026, 1, 1), dose1.getDateAdministered());
+    }
+
+    @Test
+    void getVaccinationHistory_loadsDosesWithOneBatchQuery() {
+        VaccinationRecord secondRecord = VaccinationRecord.builder()
+                .healthProfile(record.getHealthProfile())
+                .vaccineName("Second Vaccine")
+                .totalDoses(1)
+                .build();
+        secondRecord.setId(2L);
+        VaccinationDose secondDose = VaccinationDose.builder()
+                .vaccinationRecord(secondRecord)
+                .doseNumber(1)
+                .status(DoseStatus.PENDING)
+                .build();
+
+        when(vaccinationRecordRepository.findAllByHealthProfileId(1L))
+                .thenReturn(List.of(record, secondRecord));
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(anyList()))
+                .thenReturn(List.of(dose1, secondDose));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(record.getHealthProfile());
+
+        vaccinationService.getVaccinationHistory(1L);
+
+        verify(vaccinationDoseRepository).findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(List.of(1L, 2L));
+        verify(vaccinationDoseRepository, never()).findAllByVaccinationRecordIdOrderByDoseNumberAsc(anyLong());
+        verify(vaccinationMapper).toRecordResponseWithDoses(record, List.of(dose1));
+        verify(vaccinationMapper).toRecordResponseWithDoses(secondRecord, List.of(secondDose));
     }
 }

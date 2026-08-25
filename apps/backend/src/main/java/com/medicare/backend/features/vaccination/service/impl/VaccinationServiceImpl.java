@@ -24,7 +24,9 @@ import org.springframework.cache.CacheManager;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -102,6 +104,10 @@ public class VaccinationServiceImpl implements VaccinationService {
                         .vaccinationRecord(record)
                         .doseNumber(request.getDoseNumber())
                         .build());
+
+        if (dose.getStatus() == DoseStatus.COMPLETED) {
+            throw new BadRequestException("Mũi tiêm đã hoàn thành và không thể ghi đè từ kế hoạch.");
+        }
 
         dose.setScheduledDate(scheduledDate);
         dose.setDateAdministered(dateAdministered);
@@ -190,9 +196,25 @@ public class VaccinationServiceImpl implements VaccinationService {
 
         List<VaccinationRecord> records = vaccinationRecordRepository.findAllByHealthProfileId(profileId);
 
-        return records.stream().map(record -> {
-            List<VaccinationDose> doses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
-            return vaccinationMapper.toRecordResponseWithDoses(record, doses);
-        }).collect(Collectors.toList());
+        if (records.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> recordIds = records.stream()
+                .map(VaccinationRecord::getId)
+                .toList();
+        Map<Long, List<VaccinationDose>> dosesByRecordId = vaccinationDoseRepository
+                .findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(recordIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        dose -> dose.getVaccinationRecord().getId(),
+                        HashMap::new,
+                        Collectors.toList()));
+
+        return records.stream()
+                .map(record -> vaccinationMapper.toRecordResponseWithDoses(
+                        record,
+                        dosesByRecordId.getOrDefault(record.getId(), List.of())))
+                .collect(Collectors.toList());
     }
 }

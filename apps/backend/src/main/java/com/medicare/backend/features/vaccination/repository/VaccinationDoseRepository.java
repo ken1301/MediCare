@@ -12,6 +12,12 @@ import java.util.Optional;
 @Repository
 public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose, Long> {
     List<VaccinationDose> findAllByVaccinationRecordIdOrderByDoseNumberAsc(Long vaccinationRecordId);
+
+    @Query("SELECT v FROM VaccinationDose v " +
+           "WHERE v.vaccinationRecord.id IN :recordIds " +
+           "ORDER BY v.vaccinationRecord.id ASC, v.doseNumber ASC")
+    List<VaccinationDose> findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(
+            @Param("recordIds") List<Long> recordIds);
     Optional<VaccinationDose> findByVaccinationRecordIdAndDoseNumber(Long recordId, Integer doseNumber);
 
     @Query("SELECT v FROM VaccinationDose v " +
