@@ -47,24 +47,21 @@ public class ConsultationStompController {
         try {
             ConsultationMessageResponse saved = consultationMessageService.sendMessage(threadId, request);
             messagingTemplate.convertAndSend("/topic/consultation/thread/" + threadId, saved);
-            log.info("[ConsultationChat] Broadcast successful: thread={}, sender={}", threadId, principal.getName());
+            log.info("[ConsultationChat] Broadcast successful");
         } catch (AccessDeniedException e) {
-            log.warn("[ConsultationChat] Rejected message for thread={}, sender={}: {}",
-                    threadId, principal.getName(), e.getMessage());
+            log.warn("[ConsultationChat] Rejected message: access denied ({})", e.getClass().getSimpleName());
             sendError(principal, threadId, "CONSULTATION_ACCESS_DENIED",
                     "Bạn không có quyền tham gia hoặc gửi tin nhắn trong phiên tư vấn này.", false);
         } catch (ResourceNotFoundException e) {
-            log.warn("[ConsultationChat] Thread unavailable for thread={}, sender={}: {}",
-                    threadId, principal.getName(), e.getMessage());
+            log.warn("[ConsultationChat] Rejected message: thread unavailable ({})", e.getClass().getSimpleName());
             sendError(principal, threadId, "CONSULTATION_THREAD_NOT_FOUND",
                     "Phiên tư vấn không tồn tại hoặc đã kết thúc.", false);
         } catch (BadRequestException e) {
-            log.warn("[ConsultationChat] Message rejected for thread={}, sender={}: {}",
-                    threadId, principal.getName(), e.getMessage());
+            log.warn("[ConsultationChat] Rejected message: bad request ({})", e.getClass().getSimpleName());
             sendError(principal, threadId, "CONSULTATION_MESSAGE_REJECTED",
                     "Không thể gửi tin nhắn trong phiên tư vấn hiện tại.", false);
         } catch (Exception e) {
-            log.error("[ConsultationChat] Failed to send message for thread={}, sender={}. Error: {}", threadId, principal.getName(), e.getMessage());
+            log.error("[ConsultationChat] Failed to send message ({})", e.getClass().getSimpleName(), e);
             sendError(principal, threadId, "CONSULTATION_INTERNAL_ERROR",
                     "Không thể gửi tin nhắn do lỗi hệ thống. Vui lòng thử lại sau.", true);
         }

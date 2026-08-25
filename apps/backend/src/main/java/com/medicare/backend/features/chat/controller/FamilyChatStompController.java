@@ -64,7 +64,7 @@ public class FamilyChatStompController {
 
         Long familyId = request.getFamilyId();
         String content = request.getContent();
-        log.info("[FamilyChat] Authenticated sender: id={}, email='{}' | Target familyId: {}", user.getId(), user.getEmail(), familyId);
+        log.info("[FamilyChat] Authenticated family message request");
 
         try {
             // chatService.saveMessage inherently performs family membership validation
@@ -73,9 +73,9 @@ public class FamilyChatStompController {
             // Broadcast message to the family topic
             String destination = "/topic/family/" + familyId;
             messagingTemplate.convertAndSend(destination, saved);
-            log.info("[FamilyChat] Broadcasted successfully to destination '{}' for messageId={}", destination, saved.getId());
+            log.info("[FamilyChat] Broadcasted family message successfully");
         } catch (Exception e) {
-            log.error("[FamilyChat] Error processing/broadcasting family message: {}", e.getMessage(), e);
+            log.error("[FamilyChat] Error processing/broadcasting family message ({})", e.getClass().getSimpleName(), e);
         }
     }
 }

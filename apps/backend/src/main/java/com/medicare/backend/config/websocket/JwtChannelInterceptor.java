@@ -67,7 +67,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
         try {
             username = jwtService.extractUsername(jwt);
         } catch (Exception e) {
-            log.warn("[WS] CONNECT rejected: malformed token - {}", e.getMessage());
+            log.warn("[WS] CONNECT rejected: malformed token ({})", e.getClass().getSimpleName());
             throw new AccessDeniedException("Unauthorized WebSocket connection: Malformed token.");
         }
 
