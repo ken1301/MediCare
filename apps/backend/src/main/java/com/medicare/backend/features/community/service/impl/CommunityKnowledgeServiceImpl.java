@@ -393,7 +393,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
         Page<GroupPostResponse> page = groupPostRepository
                 .findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(groupId, PostStatus.APPROVED, pageable)
-                .map(this::toPostResponse);
+                .map(post -> toPostResponse(post, currentUser.getId()));
         return PageResponse.of(page);
     }
 
@@ -406,7 +406,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
         Page<GroupPostResponse> page = groupPostRepository
                 .findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc(groupId, currentUser.getId(), pageable)
-                .map(this::toPostResponse);
+                .map(post -> toPostResponse(post, currentUser.getId()));
         return PageResponse.of(page);
     }
 
@@ -419,7 +419,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
         Page<GroupPostResponse> page = groupPostRepository
                 .findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(groupId, PostStatus.PENDING_APPROVAL, pageable)
-                .map(this::toPostResponse);
+                .map(post -> toPostResponse(post, currentUser.getId()));
         return PageResponse.of(page);
     }
 
@@ -503,7 +503,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .imageUrl(normalizeOptionalText(request.getImageUrl()))
                 .status(PostStatus.PENDING_APPROVAL)
                 .build();
-        return toPostResponse(groupPostRepository.save(post));
+        return toPostResponse(groupPostRepository.save(post), currentUser.getId());
     }
 
     @Override
@@ -529,7 +529,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         post.setRejectionReason(null);
         post.setReviewer(null);
 
-        return toPostResponse(groupPostRepository.save(post));
+        return toPostResponse(groupPostRepository.save(post), currentUser.getId());
     }
 
     @Override
@@ -1222,10 +1222,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .build();
     }
 
-    private GroupPostResponse toPostResponse(GroupPost post) {
+    private GroupPostResponse toPostResponse(GroupPost post, Long currentUserId) {
         User author = post.getAuthor();
         ChatGroup group = post.getChatGroup();
-        Long currentUserId = getCurrentUserIdOrNull();
 
         return GroupPostResponse.builder()
                 .id(post.getId())
