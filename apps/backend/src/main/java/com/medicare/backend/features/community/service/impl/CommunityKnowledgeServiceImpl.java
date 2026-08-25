@@ -52,6 +52,7 @@ import com.medicare.backend.features.community.repository.GroupCreationAuditLogR
 import com.medicare.backend.features.community.repository.GroupCreationRequestRepository;
 import com.medicare.backend.features.community.repository.GroupGovernanceAuditLogRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
+import com.medicare.backend.features.community.repository.GroupPostCountProjection;
 import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
@@ -74,8 +75,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -391,10 +395,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         getChatGroupOrThrow(groupId);
         ensureCanEnterGroup(groupId, currentUser);
 
-        Page<GroupPostResponse> page = groupPostRepository
+        Page<GroupPost> page = groupPostRepository
                 .findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(groupId, PostStatus.APPROVED, pageable)
-                .map(post -> toPostResponse(post, currentUser.getId()));
-        return PageResponse.of(page);
+                ;
+        return toGroupPostPage(page, currentUser.getId());
     }
 
     @Override
@@ -404,10 +408,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         getChatGroupOrThrow(groupId);
         ensureCanEnterGroup(groupId, currentUser);
 
-        Page<GroupPostResponse> page = groupPostRepository
+        Page<GroupPost> page = groupPostRepository
                 .findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc(groupId, currentUser.getId(), pageable)
-                .map(post -> toPostResponse(post, currentUser.getId()));
-        return PageResponse.of(page);
+                ;
+        return toGroupPostPage(page, currentUser.getId());
     }
 
     @Override
@@ -417,10 +421,44 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ChatGroup group = getChatGroupOrThrow(groupId);
         ensureCanModerate(group, currentUser);
 
-        Page<GroupPostResponse> page = groupPostRepository
+        Page<GroupPost> page = groupPostRepository
                 .findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(groupId, PostStatus.PENDING_APPROVAL, pageable)
-                .map(post -> toPostResponse(post, currentUser.getId()));
-        return PageResponse.of(page);
+                ;
+        return toGroupPostPage(page, currentUser.getId());
+    }
+
+    private PageResponse<GroupPostResponse> toGroupPostPage(Page<GroupPost> page, Long currentUserId) {
+        List<Long> postIds = page.getContent().stream()
+                .map(GroupPost::getId)
+                .filter(id -> id != null)
+                .toList();
+
+        Map<Long, Long> likeCounts = new HashMap<>();
+        Map<Long, Long> commentCounts = new HashMap<>();
+        Set<Long> likedPostIds = new HashSet<>();
+        if (!postIds.isEmpty()) {
+            groupPostLikeRepository.countByGroupPostIdIn(postIds)
+                    .forEach(summary -> likeCounts.put(summary.getPostId(), safeCount(summary.getCount())));
+            groupPostCommentRepository.countByGroupPostIdIn(postIds)
+                    .forEach(summary -> commentCounts.put(summary.getPostId(), safeCount(summary.getCount())));
+            if (currentUserId != null) {
+                likedPostIds.addAll(groupPostLikeRepository.findGroupPostIdsLikedByUser(postIds, currentUserId));
+            }
+        }
+
+        Page<GroupPostResponse> responsePage = page.map(post -> {
+            Long postId = post.getId();
+            return toPostResponse(post, currentUserId, new PostInteractionStats(
+                    likeCounts.getOrDefault(postId, 0L),
+                    commentCounts.getOrDefault(postId, 0L),
+                    postId != null && likedPostIds.contains(postId)
+            ));
+        });
+        return PageResponse.of(responsePage);
+    }
+
+    private long safeCount(Long count) {
+        return count != null ? count : 0L;
     }
 
     @Override
@@ -1223,6 +1261,21 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private GroupPostResponse toPostResponse(GroupPost post, Long currentUserId) {
+        return toPostResponse(post, currentUserId, loadPostInteractionStats(post.getId(), currentUserId));
+    }
+
+    private PostInteractionStats loadPostInteractionStats(Long postId, Long currentUserId) {
+        return new PostInteractionStats(
+                groupPostLikeRepository.countByGroupPostId(postId),
+                groupPostCommentRepository.countByGroupPostId(postId),
+                currentUserId != null && groupPostLikeRepository.existsByGroupPostIdAndUserId(postId, currentUserId)
+        );
+    }
+
+    private GroupPostResponse toPostResponse(
+            GroupPost post,
+            Long currentUserId,
+            PostInteractionStats stats) {
         User author = post.getAuthor();
         ChatGroup group = post.getChatGroup();
 
@@ -1242,10 +1295,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .createdAt(post.getCreatedAt())
                 .status(post.getStatus())
                 .rejectionReason(post.getRejectionReason())
-                .likeCount(groupPostLikeRepository.countByGroupPostId(post.getId()))
-                .commentCount(groupPostCommentRepository.countByGroupPostId(post.getId()))
-                .likedByMe(currentUserId != null && groupPostLikeRepository.existsByGroupPostIdAndUserId(post.getId(), currentUserId))
+                .likeCount(stats.likeCount())
+                .commentCount(stats.commentCount())
+                .likedByMe(stats.likedByMe())
                 .build();
+    }
+
+    private record PostInteractionStats(long likeCount, long commentCount, boolean likedByMe) {
     }
 
     private GroupCreationRequestResponse toGroupCreationRequestResponse(GroupCreationRequest groupRequest) {

@@ -22,6 +22,7 @@ import com.medicare.backend.features.community.repository.GroupGovernanceAuditLo
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
+import com.medicare.backend.features.community.repository.GroupPostCountProjection;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
@@ -36,6 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -629,6 +632,47 @@ class CommunityKnowledgeServiceImplTest {
         verify(groupPostRepository).findByIdForUpdate(99L);
         verify(groupPostRepository, never()).findById(99L);
         verify(groupPostLikeRepository).save(any());
+    }
+    @Test
+    void getGroupPosts_batchesEngagementQueriesForPage() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(2L, "member@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost first = post(101L, group, user(3L, "author-1@example.com", Role.USER));
+        GroupPost second = post(102L, group, user(4L, "author-2@example.com", Role.USER));
+        first.setStatus(PostStatus.APPROVED);
+        second.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+
+        GroupPostCountProjection likeSummary = org.mockito.Mockito.mock(GroupPostCountProjection.class);
+        GroupPostCountProjection commentSummary = org.mockito.Mockito.mock(GroupPostCountProjection.class);
+        when(likeSummary.getPostId()).thenReturn(101L);
+        when(likeSummary.getCount()).thenReturn(3L);
+        when(commentSummary.getPostId()).thenReturn(102L);
+        when(commentSummary.getCount()).thenReturn(2L);
+
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(groupPostRepository.findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(
+                10L, PostStatus.APPROVED, PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(first, second), PageRequest.of(0, 20), 2));
+        when(groupPostLikeRepository.countByGroupPostIdIn(List.of(101L, 102L)))
+                .thenReturn(List.of(likeSummary));
+        when(groupPostCommentRepository.countByGroupPostIdIn(List.of(101L, 102L)))
+                .thenReturn(List.of(commentSummary));
+        when(groupPostLikeRepository.findGroupPostIdsLikedByUser(List.of(101L, 102L), 2L))
+                .thenReturn(List.of(101L));
+
+        var response = service.getGroupPosts(10L, PageRequest.of(0, 20));
+
+        assertThat(response.getContent()).hasSize(2);
+        assertThat(response.getContent().get(0).getLikeCount()).isEqualTo(3L);
+        assertThat(response.getContent().get(0).isLikedByMe()).isTrue();
+        assertThat(response.getContent().get(1).getCommentCount()).isEqualTo(2L);
+        verify(groupPostLikeRepository, never()).countByGroupPostId(any());
+        verify(groupPostLikeRepository, never()).existsByGroupPostIdAndUserId(any(), any());
+        verify(groupPostCommentRepository, never()).countByGroupPostId(any());
     }
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(

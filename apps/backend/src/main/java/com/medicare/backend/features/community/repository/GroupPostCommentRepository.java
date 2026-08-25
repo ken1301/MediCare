@@ -4,11 +4,19 @@ import com.medicare.backend.features.community.entity.GroupPostComment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.List;
 
 @Repository
 public interface GroupPostCommentRepository extends JpaRepository<GroupPostComment, Long> {
     Page<GroupPostComment> findByGroupPostIdOrderByCreatedAtDesc(Long groupPostId, Pageable pageable);
     long countByGroupPostId(Long groupPostId);
+
+    @Query("select c.groupPost.id as postId, count(c.id) as count from GroupPostComment c where c.groupPost.id in :postIds group by c.groupPost.id")
+    List<GroupPostCountProjection> countByGroupPostIdIn(@Param("postIds") Collection<Long> postIds);
     void deleteAllByGroupPostId(Long groupPostId);
 }
