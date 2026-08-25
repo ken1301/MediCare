@@ -40,4 +40,5 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     boolean existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(Long userId);
     Optional<HealthProfile> findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(Long userId);
     List<HealthProfile> findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(Long familyId);
+    boolean existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(Long id, Long familyId);
 }

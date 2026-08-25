@@ -2,6 +2,7 @@ package com.medicare.backend.features.family.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
+import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.family.dto.request.TransferOwnershipRequest;
@@ -588,6 +589,91 @@ class FamilyServiceRoleContractTest {
         FamilyMemberResponse firstMember = response.getMembers().get(0);
         assertNull(firstMember.getProfileId());
         assertEquals(requester.getFullName(), firstMember.getFullName());
+    }
+
+    @Test
+    void getFamilyById_dependentMemberResponseIdIsNull() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+
+        FamilyMemberResponse memberResponse = new FamilyMemberResponse();
+        memberResponse.setId(1L);
+        memberResponse.setFullName(requester.getFullName());
+        when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
+
+        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.empty());
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
+                .thenReturn(Optional.empty());
+
+        HealthProfile childProfile = HealthProfile.builder()
+                .fullName("Child Profile")
+                .isChild(true)
+                .user(requester)
+                .build();
+        childProfile.setId(50L);
+
+        when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
+                .thenReturn(List.of(childProfile));
+
+        FamilyDetailResponse response = familyService.getFamilyById(FAMILY_ID);
+
+        assertNotNull(response);
+        assertEquals(2, response.getMembers().size());
+        FamilyMemberResponse dependentMember = response.getMembers().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getIsChild()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(dependentMember);
+        assertNull(dependentMember.getId());
+        assertEquals(50L, dependentMember.getProfileId());
+        assertEquals("Child Profile", dependentMember.getFullName());
+        assertEquals(true, dependentMember.getIsChild());
+        assertEquals(true, dependentMember.getIsEditable());
+    }
+
+    @Test
+    void updateMemberRole_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMember));
+
+        long collidingId = 50L;
+        when(healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(collidingId, FAMILY_ID))
+                .thenReturn(true);
+
+        UpdateRoleRequest request = UpdateRoleRequest.builder()
+                .role(FamilyRole.ADMIN)
+                .build();
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> familyService.updateMemberRole(FAMILY_ID, collidingId, request));
+
+        verify(familyMemberRepository, never()).findById(collidingId);
+        verify(familyMemberRepository, never()).save(any());
+    }
+
+    @Test
+    void removeMember_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMember));
+
+        long collidingId = 50L;
+        when(healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(collidingId, FAMILY_ID))
+                .thenReturn(true);
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> familyService.removeMember(FAMILY_ID, collidingId));
+
+        verify(familyMemberRepository, never()).findById(collidingId);
+        verify(familyMemberRepository, never()).delete(any());
     }
 
     private FamilyLifecycleAuditLog captureAudit() {

@@ -206,7 +206,7 @@ public class FamilyServiceImpl implements FamilyService {
         List<FamilyMemberResponse> dependentResponses = dependentProfiles.stream()
                 .map(profile -> {
                     FamilyMemberResponse r = new FamilyMemberResponse();
-                    r.setId(profile.getId()); // Use profile ID as pseudo member ID
+                    r.setId(null);
                     r.setProfileId(profile.getId());
                     r.setFullName(profile.getFullName());
                     r.setAvatarUrl(profile.getAvatarUrl());
@@ -406,6 +406,10 @@ public class FamilyServiceImpl implements FamilyService {
             throw new BadRequestException("Vai trò không hợp lệ");
         }
 
+        if (healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(memberId, familyId)) {
+            throw new ResourceNotFoundException("FamilyMember", memberId);
+        }
+
         FamilyMember targetMember = familyMemberRepository.findById(memberId)
                 .orElseThrow(() -> new ResourceNotFoundException("FamilyMember", memberId));
 
@@ -471,6 +475,10 @@ public class FamilyServiceImpl implements FamilyService {
 
         if (requester.getRole() != FamilyRole.OWNER && requester.getRole() != FamilyRole.ADMIN) {
             throw new AccessDeniedException("Bạn không có quyền xóa thành viên");
+        }
+
+        if (healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(memberId, familyId)) {
+            throw new ResourceNotFoundException("FamilyMember", memberId);
         }
 
         FamilyMember target = familyMemberRepository.findById(memberId)
