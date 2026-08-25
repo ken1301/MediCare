@@ -1,6 +1,7 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.chat.entity.GroupChatMessage;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
@@ -38,6 +39,8 @@ import java.util.List;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminModerationController {
 
+    private static final int MAX_REPORT_PAGE_SIZE = 100;
+
     private final ReportTicketRepository reportTicketRepository;
     private final GroupPostRepository groupPostRepository;
     private final ArticleCommentRepository articleCommentRepository;
@@ -53,6 +56,9 @@ public class AdminModerationController {
             @RequestParam(name = "page", defaultValue = "0") int page,
             @RequestParam(name = "size", defaultValue = "20") int size
     ) {
+        if (page < 0 || size < 1 || size > MAX_REPORT_PAGE_SIZE) {
+            throw new BadRequestException("Tham số phân trang không hợp lệ");
+        }
         ReportStatus reportStatus = parseStatus(status);
         List<AdminReportSummaryResponse> reports = reportTicketRepository
                 .findAllByStatusOrderByCreatedAtDesc(reportStatus, PageRequest.of(page, size))
