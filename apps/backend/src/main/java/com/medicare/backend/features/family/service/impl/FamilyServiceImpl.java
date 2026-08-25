@@ -702,20 +702,40 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private void provisionViewGrantsForFamily(User owner, Family family) {
-        healthProfileRepository.findByUserIdAndDeletedAtIsNull(owner.getId()).stream()
+        List<HealthProfile> personalProfiles = healthProfileRepository.findByUserIdAndDeletedAtIsNull(owner.getId()).stream()
                 .filter(profile -> profile.getFamily() == null && !Boolean.TRUE.equals(profile.getIsChild()))
-                .forEach(profile -> {
-                    ProfilePrivacyGrant grant = profilePrivacyGrantRepository
-                            .findByProfileIdAndFamilyId(profile.getId(), family.getId())
-                            .orElseGet(() -> ProfilePrivacyGrant.builder()
-                                    .profile(profile)
-                                    .family(family)
-                                    .accessLevel(PrivacyAccessLevel.VIEW)
-                                    .build());
+                .toList();
+        if (personalProfiles.isEmpty()) {
+            return;
+        }
+
+        List<Long> profileIds = personalProfiles.stream()
+                .map(HealthProfile::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, ProfilePrivacyGrant> existingGrants = profilePrivacyGrantRepository
+                .findAllByFamilyIdAndProfileIdIn(family.getId(), profileIds)
+                .stream()
+                .collect(Collectors.toMap(
+                        grant -> grant.getProfile().getId(),
+                        grant -> grant,
+                        (first, ignored) -> first
+                ));
+
+        List<ProfilePrivacyGrant> grants = personalProfiles.stream()
+                .filter(profile -> profile.getId() != null)
+                .map(profile -> {
+                    ProfilePrivacyGrant grant = existingGrants.getOrDefault(profile.getId(), ProfilePrivacyGrant.builder()
+                            .profile(profile)
+                            .family(family)
+                            .accessLevel(PrivacyAccessLevel.VIEW)
+                            .build());
                     grant.setAccessLevel(PrivacyAccessLevel.VIEW);
                     grant.setRevokedAt(null);
-                    profilePrivacyGrantRepository.save(grant);
-                });
+                    return grant;
+                })
+                .toList();
+        profilePrivacyGrantRepository.saveAll(grants);
     }
 
     private FamilyRole normalizeRole(FamilyRole role) {

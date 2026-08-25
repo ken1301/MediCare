@@ -5,6 +5,7 @@ import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.family.dto.request.CreateFamilyRequest;
 import com.medicare.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.medicare.backend.features.family.dto.request.UpdateRoleRequest;
 import com.medicare.backend.features.family.dto.request.UpdateInvitationRequest;
@@ -25,6 +26,8 @@ import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.dto.response.FamilyDetailResponse;
 import com.medicare.backend.features.family.dto.response.FamilyMemberResponse;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
+import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.notification.service.NotificationService;
@@ -40,6 +43,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -710,6 +714,54 @@ class FamilyServiceRoleContractTest {
         return captor.getValue();
     }
 
+    @Test
+    void createFamily_batchesPrivacyGrantProvisioningAndRestoresRevokedAccess() {
+        HealthProfile firstProfile = HealthProfile.builder()
+                .user(requester)
+                .isChild(false)
+                .build();
+        firstProfile.setId(101L);
+        HealthProfile secondProfile = HealthProfile.builder()
+                .user(requester)
+                .isChild(false)
+                .build();
+        secondProfile.setId(102L);
+
+        ProfilePrivacyGrant existingGrant = ProfilePrivacyGrant.builder()
+                .profile(firstProfile)
+                .family(family)
+                .accessLevel(PrivacyAccessLevel.EDIT)
+                .revokedAt(Instant.now())
+                .build();
+
+        when(familyRepository.existsByJoinCode(anyString())).thenReturn(false);
+        when(familyRepository.save(any(Family.class))).thenAnswer(invocation -> {
+            Family savedFamily = invocation.getArgument(0);
+            savedFamily.setId(FAMILY_ID);
+            return savedFamily;
+        });
+        when(healthProfileRepository.findByUserIdAndDeletedAtIsNull(requester.getId()))
+                .thenReturn(List.of(firstProfile, secondProfile));
+        when(profilePrivacyGrantRepository.findAllByFamilyIdAndProfileIdIn(
+                eq(FAMILY_ID), eq(List.of(101L, 102L))))
+                .thenReturn(List.of(existingGrant));
+        when(familyMapper.toFamilyResponse(any(Family.class))).thenReturn(null);
+
+        familyService.createFamily(CreateFamilyRequest.builder()
+                .name("New family")
+                .build());
+
+        verify(profilePrivacyGrantRepository).findAllByFamilyIdAndProfileIdIn(
+                eq(FAMILY_ID), eq(List.of(101L, 102L)));
+        verify(profilePrivacyGrantRepository, never()).findByProfileIdAndFamilyId(any(), any());
+        ArgumentCaptor<List<ProfilePrivacyGrant>> grantsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(profilePrivacyGrantRepository).saveAll(grantsCaptor.capture());
+        List<ProfilePrivacyGrant> grants = grantsCaptor.getValue();
+        assertEquals(2, grants.size());
+        assertEquals(PrivacyAccessLevel.VIEW, grants.get(0).getAccessLevel());
+        assertNull(grants.get(0).getRevokedAt());
+        assertEquals(secondProfile, grants.get(1).getProfile());
+    }
     private FamilyInvitation invitation(Long id, User sender, InvitationStatus status) {
         FamilyInvitation invitation = FamilyInvitation.builder()
                 .family(family)

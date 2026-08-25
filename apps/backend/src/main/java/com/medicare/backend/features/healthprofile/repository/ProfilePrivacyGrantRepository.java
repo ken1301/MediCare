@@ -18,6 +18,7 @@ public interface ProfilePrivacyGrantRepository extends JpaRepository<ProfilePriv
     boolean existsByProfileIdAndFamilyIdAndRevokedAtIsNull(Long profileId, Long familyId);
     boolean existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(Long profileId, Collection<Long> familyIds);
     List<ProfilePrivacyGrant> findByFamilyIdAndRevokedAtIsNull(Long familyId);
+    List<ProfilePrivacyGrant> findAllByFamilyIdAndProfileIdIn(Long familyId, Collection<Long> profileIds);
     List<ProfilePrivacyGrant> findByProfileIdAndRevokedAtIsNull(Long profileId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
