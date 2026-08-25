@@ -30,6 +30,7 @@ import com.medicare.backend.features.family.mapper.FamilyMapper;
 import com.medicare.backend.features.family.repository.FamilyInvitationRepository;
 import com.medicare.backend.features.family.repository.FamilyLifecycleAuditLogRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.family.repository.FamilyMemberCountProjection;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.service.FamilyService;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
@@ -66,6 +67,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -118,13 +121,27 @@ public class FamilyServiceImpl implements FamilyService {
         User currentUser = getCurrentUser();
         List<FamilyMember> memberships = familyMemberRepository.findAllByUserIdWithFamily(currentUser.getId());
 
+        List<Long> familyIds = memberships.stream()
+                .map(FamilyMember::getFamily)
+                .filter(Objects::nonNull)
+                .map(Family::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, Long> memberCounts = new HashMap<>();
+        if (!familyIds.isEmpty()) {
+            for (FamilyMemberCountProjection summary : familyMemberRepository.countByFamilyIdIn(familyIds)) {
+                memberCounts.put(summary.getFamilyId(), summary.getCount() != null ? summary.getCount() : 0L);
+            }
+        }
+
         return memberships.stream().map(fm -> {
             Family family = fm.getFamily();
-            int memberCount = familyMemberRepository.findAllByFamilyId(family.getId()).size();
+            long memberCount = memberCounts.getOrDefault(family.getId(), 0L);
             return FamilySummaryResponse.builder()
                     .id(family.getId())
                     .name(family.getName())
-                    .memberCount(memberCount)
+                    .memberCount(Math.toIntExact(memberCount))
                     .myRole(fm.getRole())
                     .ownerName(family.getOwner().getFullName())
                     .build();
@@ -168,21 +185,37 @@ public class FamilyServiceImpl implements FamilyService {
         Family family = familyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", id));
 
-        List<FamilyMember> members = familyMemberRepository.findAllByFamilyId(id);
+        List<FamilyMember> members = familyMemberRepository.findAllByFamilyIdWithUser(id);
+        List<Long> memberUserIds = members.stream()
+                .map(FamilyMember::getUser)
+                .filter(Objects::nonNull)
+                .map(User::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, HealthProfile> memberProfiles = new HashMap<>();
+        if (!memberUserIds.isEmpty()) {
+            for (HealthProfile profile : healthProfileRepository.findReadableMemberProfiles(id, memberUserIds)) {
+                if (profile.getUser() == null || profile.getUser().getId() == null) {
+                    continue;
+                }
+                Long userId = profile.getUser().getId();
+                if (profile.getFamily() != null && id.equals(profile.getFamily().getId())) {
+                    memberProfiles.put(userId, profile);
+                } else {
+                    memberProfiles.putIfAbsent(userId, profile);
+                }
+            }
+        }
 
         FamilyDetailResponse response = familyMapper.toFamilyDetailResponse(family);
         List<FamilyMemberResponse> memberResponses = members.stream()
                 .map(member -> {
-                    // Try to find the member's profile within this family first, then fall back to personal profile
-                    HealthProfile profile = healthProfileRepository
-                            .findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(id, member.getUser().getId())
-                            .orElse(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(member.getUser().getId()).orElse(null));
+                    HealthProfile profile = memberProfiles.get(member.getUser().getId());
                     FamilyMemberResponse memberResponse = familyMapper.toFamilyMemberResponse(member);
                     memberResponse.setIsChild(false);
                     memberResponse.setIsEditable(member.getUser().getId().equals(currentUser.getId()));
-                    boolean isPersonalProfile = profile != null && profile.getFamily() == null;
-                    boolean isPersonalProfileGranted = isPersonalProfile && profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profile.getId(), id);
-                    if (profile != null && (!isPersonalProfile || isPersonalProfileGranted)) {
+                    if (profile != null) {
                         memberResponse.setProfileId(profile.getId());
                         memberResponse.setFullName(
                                 profile.getFullName() != null && !profile.getFullName().isBlank()
@@ -201,7 +234,6 @@ public class FamilyServiceImpl implements FamilyService {
                     return memberResponse;
                 })
                 .collect(Collectors.toList());
-
         List<HealthProfile> dependentProfiles = healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(id);
         List<FamilyMemberResponse> dependentResponses = dependentProfiles.stream()
                 .map(profile -> {

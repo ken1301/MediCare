@@ -7,11 +7,16 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 
 @Repository
 public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
     List<FamilyMember> findAllByFamilyId(Long familyId);
+    @Query("SELECT fm FROM FamilyMember fm JOIN FETCH fm.user WHERE fm.family.id = :familyId")
+    List<FamilyMember> findAllByFamilyIdWithUser(@Param("familyId") Long familyId);
+    @Query("SELECT fm.family.id AS familyId, COUNT(fm.id) AS count FROM FamilyMember fm WHERE fm.family.id IN :familyIds GROUP BY fm.family.id")
+    List<FamilyMemberCountProjection> countByFamilyIdIn(@Param("familyIds") Collection<Long> familyIds);
     Optional<FamilyMember> findByFamilyIdAndUserId(Long familyId, Long userId);
     List<FamilyMember> findAllByUserId(Long userId);
     boolean existsByFamilyIdAndUserId(Long familyId, Long userId);

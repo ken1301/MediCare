@@ -20,6 +20,7 @@ import com.medicare.backend.features.family.mapper.FamilyMapper;
 import com.medicare.backend.features.family.repository.FamilyInvitationRepository;
 import com.medicare.backend.features.family.repository.FamilyLifecycleAuditLogRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.family.repository.FamilyMemberCountProjection;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.dto.response.FamilyDetailResponse;
 import com.medicare.backend.features.family.dto.response.FamilyMemberResponse;
@@ -529,31 +530,60 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void getMyFamilies_batchesMemberCounts() {
+        Family secondFamily = Family.builder()
+                .name("Second family")
+                .owner(requester)
+                .build();
+        secondFamily.setId(11L);
+        FamilyMember firstMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember secondMembership = FamilyMember.builder()
+                .family(secondFamily)
+                .user(requester)
+                .role(FamilyRole.ADMIN)
+                .build();
+        secondMembership.setId(2L);
+
+        FamilyMemberCountProjection firstCount = org.mockito.Mockito.mock(FamilyMemberCountProjection.class);
+        FamilyMemberCountProjection secondCount = org.mockito.Mockito.mock(FamilyMemberCountProjection.class);
+        when(firstCount.getFamilyId()).thenReturn(FAMILY_ID);
+        when(firstCount.getCount()).thenReturn(3L);
+        when(secondCount.getFamilyId()).thenReturn(11L);
+        when(secondCount.getCount()).thenReturn(5L);
+        when(familyMemberRepository.findAllByUserIdWithFamily(requester.getId()))
+                .thenReturn(List.of(firstMembership, secondMembership));
+        when(familyMemberRepository.countByFamilyIdIn(List.of(FAMILY_ID, 11L)))
+                .thenReturn(List.of(firstCount, secondCount));
+
+        var response = familyService.getMyFamilies();
+
+        assertEquals(2, response.size());
+        assertEquals(3, response.get(0).getMemberCount());
+        assertEquals(5, response.get(1).getMemberCount());
+        verify(familyMemberRepository, never()).findAllByFamilyId(any());
+    }
+
+    @Test
     void getFamilyById_exposesPersonalProfileIdAndMetadataWhenGrantExists() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
         when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
-        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
 
         FamilyMemberResponse memberResponse = new FamilyMemberResponse();
         memberResponse.setFullName(requester.getFullName());
         when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
 
-        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
-                .thenReturn(Optional.empty());
-
         HealthProfile personalProfile = HealthProfile.builder()
                 .fullName("Personal Profile Name")
                 .avatarUrl("http://example.com/avatar.png")
+                .user(requester)
                 .build();
         personalProfile.setId(200L);
         personalProfile.setFamily(null);
-
-        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
-                .thenReturn(Optional.of(personalProfile));
-        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(200L, FAMILY_ID))
-                .thenReturn(true);
+        when(healthProfileRepository.findReadableMemberProfiles(FAMILY_ID, List.of(requester.getId())))
+                .thenReturn(List.of(personalProfile));
         when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
                 .thenReturn(List.of());
 
@@ -572,27 +602,15 @@ class FamilyServiceRoleContractTest {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
         when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
-        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
 
         FamilyMemberResponse memberResponse = new FamilyMemberResponse();
         memberResponse.setFullName(requester.getFullName());
         when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
 
-        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
-                .thenReturn(Optional.empty());
-
-        HealthProfile personalProfile = HealthProfile.builder()
-                .fullName("Personal Profile Name")
-                .avatarUrl("http://example.com/avatar.png")
-                .build();
-        personalProfile.setId(200L);
-        personalProfile.setFamily(null);
-
-        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
-                .thenReturn(Optional.of(personalProfile));
-        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(200L, FAMILY_ID))
-                .thenReturn(false);
+        when(healthProfileRepository.findReadableMemberProfiles(FAMILY_ID, List.of(requester.getId())))
+                .thenReturn(List.of());
         when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
                 .thenReturn(List.of());
 
@@ -610,18 +628,13 @@ class FamilyServiceRoleContractTest {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
         when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
-        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
 
         FamilyMemberResponse memberResponse = new FamilyMemberResponse();
         memberResponse.setId(1L);
         memberResponse.setFullName(requester.getFullName());
         when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
-
-        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
-                .thenReturn(Optional.empty());
-        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
-                .thenReturn(Optional.empty());
 
         HealthProfile childProfile = HealthProfile.builder()
                 .fullName("Child Profile")
@@ -630,6 +643,8 @@ class FamilyServiceRoleContractTest {
                 .build();
         childProfile.setId(50L);
 
+        when(healthProfileRepository.findReadableMemberProfiles(FAMILY_ID, List.of(requester.getId())))
+                .thenReturn(List.of());
         when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
                 .thenReturn(List.of(childProfile));
 
@@ -648,7 +663,6 @@ class FamilyServiceRoleContractTest {
         assertEquals(true, dependentMember.getIsChild());
         assertEquals(true, dependentMember.getIsEditable());
     }
-
     @Test
     void updateMemberRole_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);

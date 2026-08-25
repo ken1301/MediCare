@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 
 @Repository
@@ -40,5 +41,22 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     boolean existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(Long userId);
     Optional<HealthProfile> findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(Long userId);
     List<HealthProfile> findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(Long familyId);
+    @Query("""
+            SELECT DISTINCT hp
+            FROM HealthProfile hp
+            LEFT JOIN FETCH hp.user
+            LEFT JOIN FETCH hp.family
+            LEFT JOIN ProfilePrivacyGrant grant
+                ON grant.profile = hp
+                AND grant.family.id = :familyId
+                AND grant.revokedAt IS NULL
+            WHERE hp.deletedAt IS NULL
+              AND hp.isChild = false
+              AND hp.user.id IN :userIds
+              AND (hp.family.id = :familyId OR (hp.family IS NULL AND grant.id IS NOT NULL))
+            """)
+    List<HealthProfile> findReadableMemberProfiles(
+            @Param("familyId") Long familyId,
+            @Param("userIds") Collection<Long> userIds);
     boolean existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(Long id, Long familyId);
 }
