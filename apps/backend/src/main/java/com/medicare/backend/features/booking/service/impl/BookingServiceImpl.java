@@ -247,7 +247,7 @@ public class BookingServiceImpl implements BookingService {
             ).ifPresent(existing -> {
                 if (!existing.getId().equals(id)) {
                     throw new BadRequestException(
-                        "Bệnh nhân này đã có một phiên tư vấn trực tuyến đang hoạt động (ID: " + existing.getId() + "). Vui lòng đóng phiên cũ trước khi chấp nhận yêu cầu mới."
+                        "Bệnh nhân này đã có một phiên tư vấn trực tuyến đang hoạt động. Vui lòng đóng phiên cũ trước khi chấp nhận yêu cầu mới."
                     );
                 }
             });
@@ -295,7 +295,7 @@ public class BookingServiceImpl implements BookingService {
             ).ifPresent(existing -> {
                 if (!existing.getId().equals(bookingId)) {
                     throw new BadRequestException(
-                        "Bệnh nhân này đã có một phiên tư vấn trực tuyến đang hoạt động (ID: " + existing.getId() + "). Vui lòng đóng phiên cũ trước khi xác nhận lịch mới."
+                        "Bệnh nhân này đã có một phiên tư vấn trực tuyến đang hoạt động. Vui lòng đóng phiên cũ trước khi xác nhận lịch mới."
                     );
                 }
             });
