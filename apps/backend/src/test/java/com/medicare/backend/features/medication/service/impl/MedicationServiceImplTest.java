@@ -1034,4 +1034,124 @@ public class MedicationServiceImplTest {
     void newMedication_defaultsVersionToZeroForOptimisticLocking() {
         assertEquals(0L, new Medication().getVersion());
     }
+
+    @Test
+    void createMedication_everyOtherDay_pastStartDate_alignsFirstLogToCadence() {
+        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = LocalDate.now(zone);
+        LocalDate startDate = today.minusDays(5);
+
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(startDate);
+        request.setFrequency(MedicationFrequency.EVERY_OTHER_DAY);
+        request.setTimeSlots(List.of("23:59"));
+
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.EVERY_OTHER_DAY)
+                .startDate(startDate)
+                .timeSlots("23:59")
+                .build();
+        medication.setId(1L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(medicationMapper.toEntity(request)).thenReturn(medication);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+        when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
+        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
+                .thenReturn(false);
+
+        medicationService.createMedication(1L, request);
+
+        verify(medicationLogRepository).saveAll(logsCaptor.capture());
+        List<MedicationLog> generatedLogs = logsCaptor.getValue();
+        assertTrue(!generatedLogs.isEmpty());
+
+        LocalDate firstLogDate = generatedLogs.get(0).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today.plusDays(1), firstLogDate);
+
+        LocalDate secondLogDate = generatedLogs.get(1).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today.plusDays(3), secondLogDate);
+    }
+
+    @Test
+    void createMedication_everyOtherDay_pastStartDateLandingOnToday_alignsFirstLogToToday() {
+        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = LocalDate.now(zone);
+        LocalDate startDate = today.minusDays(4);
+
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(startDate);
+        request.setFrequency(MedicationFrequency.EVERY_OTHER_DAY);
+        request.setTimeSlots(List.of("23:59"));
+
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.EVERY_OTHER_DAY)
+                .startDate(startDate)
+                .timeSlots("23:59")
+                .build();
+        medication.setId(1L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(medicationMapper.toEntity(request)).thenReturn(medication);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+        when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
+        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
+                .thenReturn(false);
+
+        medicationService.createMedication(1L, request);
+
+        verify(medicationLogRepository).saveAll(logsCaptor.capture());
+        List<MedicationLog> generatedLogs = logsCaptor.getValue();
+        assertTrue(!generatedLogs.isEmpty());
+
+        LocalDate firstLogDate = generatedLogs.get(0).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today, firstLogDate);
+
+        LocalDate secondLogDate = generatedLogs.get(1).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today.plusDays(2), secondLogDate);
+    }
+
+    @Test
+    void createMedication_weekly_pastStartDate_alignsFirstLogToCadence() {
+        ZoneId zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = LocalDate.now(zone);
+        LocalDate startDate = today.minusDays(10);
+
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(startDate);
+        request.setFrequency(MedicationFrequency.WEEKLY);
+        request.setTimeSlots(List.of("23:59"));
+
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.WEEKLY)
+                .startDate(startDate)
+                .timeSlots("23:59")
+                .build();
+        medication.setId(1L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(medicationMapper.toEntity(request)).thenReturn(medication);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+        when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
+        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(1L), any(Instant.class)))
+                .thenReturn(false);
+
+        medicationService.createMedication(1L, request);
+
+        verify(medicationLogRepository).saveAll(logsCaptor.capture());
+        List<MedicationLog> generatedLogs = logsCaptor.getValue();
+        assertTrue(!generatedLogs.isEmpty());
+
+        LocalDate firstLogDate = generatedLogs.get(0).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today.plusDays(4), firstLogDate);
+
+        LocalDate secondLogDate = generatedLogs.get(1).getScheduledTime().atZone(zone).toLocalDate();
+        assertEquals(today.plusDays(11), secondLogDate);
+    }
 }

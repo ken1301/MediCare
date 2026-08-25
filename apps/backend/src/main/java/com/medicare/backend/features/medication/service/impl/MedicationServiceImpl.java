@@ -375,15 +375,25 @@ public class MedicationServiceImpl implements MedicationService {
         }
 
         ZoneId zone = BUSINESS_ZONE;
-        LocalDate currentGenDate = LocalDate.now(zone);
+        LocalDate today = LocalDate.now(zone);
+        LocalDate currentGenDate;
 
-        // Start from today or startDate, whichever is later
-        if (medication.getStartDate().isAfter(currentGenDate)) {
+        int stepDays = getStepDays(medication.getFrequency());
+
+        if (medication.getStartDate().isAfter(today)) {
             currentGenDate = medication.getStartDate();
+        } else if (medication.getStartDate().isBefore(today) && stepDays > 0) {
+            long daysBetween = java.time.temporal.ChronoUnit.DAYS.between(medication.getStartDate(), today);
+            long remainder = daysBetween % stepDays;
+            long daysToAdd = remainder == 0 ? daysBetween : daysBetween + (stepDays - remainder);
+            currentGenDate = medication.getStartDate().plusDays(daysToAdd);
+        } else {
+            currentGenDate = today;
         }
 
+        LocalDate horizonBase = medication.getStartDate().isAfter(today) ? medication.getStartDate() : today;
         LocalDate calcEndDate = medication.getEndDate();
-        LocalDate maxEndDate = currentGenDate.plusDays(OPEN_ENDED_SCHEDULE_HORIZON_DAYS);
+        LocalDate maxEndDate = horizonBase.plusDays(OPEN_ENDED_SCHEDULE_HORIZON_DAYS);
 
         if (calcEndDate == null || calcEndDate.isAfter(maxEndDate)) {
             calcEndDate = maxEndDate;
@@ -393,7 +403,6 @@ public class MedicationServiceImpl implements MedicationService {
         if (timeSlots == null || timeSlots.isEmpty()) return;
 
         List<MedicationLog> newLogs = new ArrayList<>();
-        int stepDays = getStepDays(medication.getFrequency());
 
         // Simple scheduling: jump by stepDays
         // For EXACT_DAYS (Specific days of week), logic would be more complex. Here we handle basic intervals.
