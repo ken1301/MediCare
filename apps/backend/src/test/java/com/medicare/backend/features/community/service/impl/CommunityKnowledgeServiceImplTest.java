@@ -9,6 +9,7 @@ import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupCreationRequest;
 import com.medicare.backend.features.community.entity.GroupPost;
 import com.medicare.backend.features.community.entity.UserGroupMembership;
+import com.medicare.backend.features.community.dto.response.ChatGroupResponse;
 import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 import com.medicare.backend.features.community.enums.GroupRole;
 import com.medicare.backend.features.community.enums.PostStatus;
@@ -675,6 +676,39 @@ class CommunityKnowledgeServiceImplTest {
         verify(groupPostLikeRepository, never()).countByGroupPostId(any());
         verify(groupPostLikeRepository, never()).existsByGroupPostIdAndUserId(any(), any());
         verify(groupPostCommentRepository, never()).countByGroupPostId(any());
+    }
+    @Test
+    void getChatGroups_batchesMembershipLookupForPublicAndPrivateDiscovery() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(2L, "member@example.com", Role.USER);
+        ChatGroup publicGroup = group(20L);
+        ChatGroup joinedPrivateGroup = ChatGroup.builder()
+                .name("Private joined")
+                .isPrivate(true)
+                .build();
+        joinedPrivateGroup.setId(21L);
+        ChatGroup outsiderPrivateGroup = ChatGroup.builder()
+                .name("Private outsider")
+                .isPrivate(true)
+                .build();
+        outsiderPrivateGroup.setId(22L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(chatGroupRepository.searchGroups(null, null))
+                .thenReturn(List.of(publicGroup, joinedPrivateGroup, outsiderPrivateGroup));
+        when(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(2L, List.of(20L, 21L, 22L)))
+                .thenReturn(Set.of(21L));
+        when(membershipRepository.countByGroupId(anyLong())).thenReturn(0L);
+
+        var response = service.getChatGroups(null, null);
+
+        assertThat(response).extracting(ChatGroupResponse::getId)
+                .containsExactly(20L, 21L);
+        assertThat(response.get(0).isJoined()).isFalse();
+        assertThat(response.get(1).isJoined()).isTrue();
+        verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(20L, 21L, 22L));
+        verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
     @Test
     void getDiscoverChatGroups_batchesMembershipLookupAndAvoidsPerGroupChecks() {

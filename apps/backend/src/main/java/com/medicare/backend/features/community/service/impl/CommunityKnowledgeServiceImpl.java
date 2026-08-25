@@ -188,10 +188,17 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         String keyword = normalizeOptionalText(search);
         String normalizedCategory = normalizeOptionalText(category);
-        return chatGroupRepository.searchGroups(keyword, normalizedCategory)
-                .stream()
-                .filter(group -> canDiscoverGroup(group, currentUser))
-                .map(group -> toGroupResponse(group, currentUser.getId()))
+        List<ChatGroup> candidateGroups = chatGroupRepository.searchGroups(keyword, normalizedCategory);
+        if (candidateGroups.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> memberGroupIds = findMemberGroupIds(currentUser.getId(), candidateGroups);
+        return candidateGroups.stream()
+                .filter(group -> !group.isPrivate()
+                        || currentUser.getRole() == Role.ADMIN
+                        || memberGroupIds.contains(group.getId()))
+                .map(group -> toGroupResponse(group, currentUser.getId(), memberGroupIds.contains(group.getId())))
                 .toList();
     }
 
@@ -225,10 +232,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             return List.of();
         }
 
-        Set<Long> memberGroupIds = new HashSet<>(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(
-                currentUser.getId(),
-                publicGroups.stream().map(ChatGroup::getId).filter(Objects::nonNull).toList()
-        ));
+        Set<Long> memberGroupIds = findMemberGroupIds(currentUser.getId(), publicGroups);
         return publicGroups.stream()
                 .filter(group -> !memberGroupIds.contains(group.getId()))
                 .map(group -> toGroupResponse(group, currentUser.getId(), false))
@@ -897,6 +901,16 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
     }
 
+    private Set<Long> findMemberGroupIds(Long userId, List<ChatGroup> groups) {
+        List<Long> groupIds = groups.stream()
+                .map(ChatGroup::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (groupIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(userId, groupIds));
+    }
     private boolean canDiscoverGroup(ChatGroup group, User user) {
         if (!group.isPrivate()) {
             return true;
