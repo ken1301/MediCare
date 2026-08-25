@@ -80,6 +80,20 @@ class HealthProfileRequestValidationTest {
         }
 
         @Test
+        @DisplayName("CreateDependentRequest with non-positive familyId fails")
+        void nonPositiveFamilyId_fails() {
+            CreateDependentRequest request = CreateDependentRequest.builder()
+                    .familyId(0L)
+                    .fullName("Nguyen Van A")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .relationship("Con")
+                    .build();
+
+            Set<ConstraintViolation<CreateDependentRequest>> violations = validator.validate(request);
+            assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("familyId")));
+        }
+        @Test
         @DisplayName("CreateDependentRequest with future dateOfBirth fails")
         void futureDateOfBirth_fails() {
             CreateDependentRequest request = CreateDependentRequest.builder()
@@ -120,6 +134,19 @@ class HealthProfileRequestValidationTest {
             assertTrue(violations.isEmpty(), "Valid request should have no violations");
         }
 
+        @Test
+        @DisplayName("HealthProfileCreateRequest with non-positive familyId fails")
+        void nonPositiveFamilyId_fails() {
+            HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()
+                    .familyId(0L)
+                    .fullName("Nguyen Van B")
+                    .dateOfBirth(LocalDate.now())
+                    .gender(Gender.MALE)
+                    .build();
+
+            Set<ConstraintViolation<HealthProfileCreateRequest>> violations = validator.validate(request);
+            assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("familyId")));
+        }
         @Test
         @DisplayName("Oversized text fields fail validation")
         void oversizedTextFields_fail() {
@@ -291,6 +318,16 @@ class HealthProfileRequestValidationTest {
             }
         }
 
+        @Test
+        @DisplayName("Whitespace-only emergencyContactPhone fails validation")
+        void whitespaceOnlyPhone_fails() {
+            MedicalInfoUpdateRequest request = MedicalInfoUpdateRequest.builder()
+                    .emergencyContactPhone("       ")
+                    .build();
+
+            Set<ConstraintViolation<MedicalInfoUpdateRequest>> violations = validator.validate(request);
+            assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("emergencyContactPhone")));
+        }
         @Test
         @DisplayName("Oversized emergencyContactName fails validation")
         void oversizedEmergencyContactName_fails() {

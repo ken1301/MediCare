@@ -13,6 +13,7 @@ import com.medicare.backend.features.family.enums.FamilyRole;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.growth.entity.GrowthRecord;
 import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
@@ -477,6 +478,56 @@ class HealthProfileServiceImplTest {
         assertEquals(new java.math.BigDecimal("25.0"), existingTodayRecord.getBmi());
     }
 
+    @Test
+    void getFamilyHealthProfiles_batchesLatestGrowthMetrics() {
+        HealthProfile firstProfile = HealthProfile.builder()
+                .fullName("First")
+                .dateOfBirth(LocalDate.of(2010, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        firstProfile.setId(301L);
+        HealthProfile secondProfile = HealthProfile.builder()
+                .fullName("Second")
+                .dateOfBirth(LocalDate.of(2012, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+        secondProfile.setId(302L);
+
+        HealthProfileResponse firstResponse = HealthProfileResponse.builder().id(301L).build();
+        HealthProfileResponse secondResponse = HealthProfileResponse.builder().id(302L).build();
+        GrowthRecord firstHeight = GrowthRecord.builder()
+                .healthProfile(firstProfile)
+                .recordDate(LocalDate.of(2024, 1, 1))
+                .heightCm(new java.math.BigDecimal("120.0"))
+                .build();
+        GrowthRecord secondWeight = GrowthRecord.builder()
+                .healthProfile(secondProfile)
+                .recordDate(LocalDate.of(2024, 2, 1))
+                .weightKg(new java.math.BigDecimal("35.0"))
+                .build();
+
+        when(familyRepository.existsById(10L)).thenReturn(true);
+        when(healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(10L))
+                .thenReturn(List.of(firstProfile, secondProfile));
+        when(healthProfileMapper.toResponse(firstProfile)).thenReturn(firstResponse);
+        when(healthProfileMapper.toResponse(secondProfile)).thenReturn(secondResponse);
+        when(growthRecordRepository.findLatestHeightByHealthProfileIds(List.of(301L, 302L)))
+                .thenReturn(List.of(firstHeight));
+        when(growthRecordRepository.findLatestWeightByHealthProfileIds(List.of(301L, 302L)))
+                .thenReturn(List.of(secondWeight));
+
+        List<HealthProfileResponse> responses = healthProfileService.getFamilyHealthProfiles(10L);
+
+        assertEquals(2, responses.size());
+        assertEquals(new java.math.BigDecimal("120.0"), responses.get(0).getHeight());
+        assertNull(responses.get(0).getWeight());
+        assertNull(responses.get(1).getHeight());
+        assertEquals(new java.math.BigDecimal("35.0"), responses.get(1).getWeight());
+        verify(growthRecordRepository, never())
+                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(any());
+        verify(growthRecordRepository, never())
+                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(any());
+    }
     @Test
     void enrichWithHeightAndWeight_independentLatestMetricEnrichment() {
         HealthProfile profile = HealthProfile.builder()

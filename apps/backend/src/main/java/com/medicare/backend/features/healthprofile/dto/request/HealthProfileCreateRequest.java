@@ -5,6 +5,7 @@ import com.medicare.backend.features.healthprofile.enums.BloodType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class HealthProfileCreateRequest {
 
+    @Positive(message = "Family ID phải là số dương")
     private Long familyId; // Optional
 
     @NotBlank(message = "Vui lòng nhập họ và tên")

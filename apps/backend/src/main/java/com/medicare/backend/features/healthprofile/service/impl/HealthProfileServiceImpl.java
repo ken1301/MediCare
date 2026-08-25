@@ -46,7 +46,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -160,10 +162,29 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         }
 
         List<HealthProfile> profiles = healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(familyId);
-        return profiles.stream()
+        List<HealthProfileResponse> responses = profiles.stream()
                 .map(healthProfileMapper::toResponse)
-                .map(this::enrichWithHeightAndWeight)
                 .collect(Collectors.toList());
+
+        if (responses.isEmpty()) {
+            return responses;
+        }
+
+        List<Long> profileIds = responses.stream()
+                .map(HealthProfileResponse::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (profileIds.isEmpty()) {
+            return responses;
+        }
+        Map<Long, GrowthRecord> latestHeights = indexGrowthRecords(
+                growthRecordRepository.findLatestHeightByHealthProfileIds(profileIds));
+        Map<Long, GrowthRecord> latestWeights = indexGrowthRecords(
+                growthRecordRepository.findLatestWeightByHealthProfileIds(profileIds));
+
+        responses.forEach(response -> applyLatestMetrics(
+                response, latestHeights.get(response.getId()), latestWeights.get(response.getId())));
+        return responses;
     }
 
     @Override
@@ -295,11 +316,30 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
     private HealthProfileResponse enrichWithHeightAndWeight(HealthProfileResponse response) {
         if (response == null) return null;
-        growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(response.getId())
-                .ifPresent(record -> response.setHeight(record.getHeightCm()));
-        growthRecordRepository.findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(response.getId())
-                .ifPresent(record -> response.setWeight(record.getWeightKg()));
+        GrowthRecord latestHeight = growthRecordRepository
+                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(response.getId())
+                .orElse(null);
+        GrowthRecord latestWeight = growthRecordRepository
+                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(response.getId())
+                .orElse(null);
+        applyLatestMetrics(response, latestHeight, latestWeight);
         return response;
+    }
+
+    private Map<Long, GrowthRecord> indexGrowthRecords(List<GrowthRecord> records) {
+        Map<Long, GrowthRecord> indexed = new HashMap<>();
+        records.forEach(record -> {
+            if (record != null && record.getHealthProfile() != null && record.getHealthProfile().getId() != null) {
+                indexed.put(record.getHealthProfile().getId(), record);
+            }
+        });
+        return indexed;
+    }
+
+    private void applyLatestMetrics(HealthProfileResponse response, GrowthRecord latestHeight, GrowthRecord latestWeight) {
+        if (response == null) return;
+        if (latestHeight != null) response.setHeight(latestHeight.getHeightCm());
+        if (latestWeight != null) response.setWeight(latestWeight.getWeightKg());
     }
 
     private void provisionViewGrants(HealthProfile profile, User owner) {

@@ -25,6 +25,6 @@ public class MedicalInfoUpdateRequest {
     private String emergencyContactName;
 
     @Size(max = 20, message = "Số điện thoại liên hệ khẩn cấp không được vượt quá 20 ký tự")
-    @Pattern(regexp = "^$|^\\+?[0-9\\s\\-\\(\\)]{7,20}$", message = "Số điện thoại liên hệ khẩn cấp không đúng định dạng")
+    @Pattern(regexp = "^$|^(?=.*[0-9])\\+?[0-9\\s\\-\\(\\)]{7,20}$", message = "Số điện thoại liên hệ khẩn cấp không đúng định dạng")
     private String emergencyContactPhone;
 }

@@ -4,6 +4,7 @@ import com.medicare.backend.features.auth.enums.Gender;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 public class CreateDependentRequest {
 
     @NotNull(message = "Family ID is required")
+    @Positive(message = "Family ID must be positive")
     private Long familyId;
 
     @NotBlank(message = "Full name is required")
