@@ -506,7 +506,6 @@ class HealthProfileServiceImplTest {
                 .weightKg(new java.math.BigDecimal("35.0"))
                 .build();
 
-        when(familyRepository.existsById(10L)).thenReturn(true);
         when(healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(10L))
                 .thenReturn(List.of(firstProfile, secondProfile));
         when(healthProfileMapper.toResponse(firstProfile)).thenReturn(firstResponse);
@@ -517,6 +516,8 @@ class HealthProfileServiceImplTest {
                 .thenReturn(List.of(secondWeight));
 
         List<HealthProfileResponse> responses = healthProfileService.getFamilyHealthProfiles(10L);
+
+        verify(familyRepository, never()).existsById(10L);
 
         assertEquals(2, responses.size());
         assertEquals(new java.math.BigDecimal("120.0"), responses.get(0).getHeight());
@@ -556,7 +557,7 @@ class HealthProfileServiceImplTest {
                         .weightKg(new java.math.BigDecimal("22.5"))
                         .build();
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(203L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(203L)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
         when(growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(203L))
                 .thenReturn(Optional.of(latestHeightRecord));
@@ -567,6 +568,7 @@ class HealthProfileServiceImplTest {
 
         assertEquals(new java.math.BigDecimal("115.0"), response.getHeight());
         assertEquals(new java.math.BigDecimal("22.5"), response.getWeight());
+        verify(healthProfileRepository, never()).findByIdAndDeletedAtIsNull(203L);
     }
 
     @Test

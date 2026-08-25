@@ -157,10 +157,6 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public List<HealthProfileResponse> getFamilyHealthProfiles(Long familyId) {
         familySecurityUtil.checkUserBelongsToFamily(familyId);
 
-        if (!familyRepository.existsById(familyId)) {
-            throw new ResourceNotFoundException("Family", "id", familyId.toString());
-        }
-
         List<HealthProfile> profiles = healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(familyId);
         List<HealthProfileResponse> responses = profiles.stream()
                 .map(healthProfileMapper::toResponse)
@@ -190,10 +186,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public HealthProfileResponse getHealthProfileById(Long id) {
-        familySecurityUtil.checkCanReadHealthProfile(id);
-
-        HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(id)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
+        HealthProfile healthProfile = familySecurityUtil.checkCanReadHealthProfile(id);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(healthProfile));
     }
 

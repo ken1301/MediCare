@@ -51,7 +51,7 @@ public class FamilySecurityUtil {
         }
     }
 
-    public void checkCanReadHealthProfile(Long profileId) {
+    public HealthProfile checkCanReadHealthProfile(Long profileId) {
         if (profileId == null) {
             throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
         }
@@ -70,7 +70,7 @@ public class FamilySecurityUtil {
             if (!belongs) {
                 throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe này");
             }
-            return;
+            return profile;
         }
 
         if (profile.getUser() == null) {
@@ -78,7 +78,7 @@ public class FamilySecurityUtil {
         }
 
         if (profile.getUser().getId().equals(currentUser.getId())) {
-            return;
+            return profile;
         }
 
         // Allow if currentUser and profile.getUser() share any family
@@ -94,6 +94,7 @@ public class FamilySecurityUtil {
         if (!hasActiveGrant) {
             throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe cá nhân này");
         }
+        return profile;
     }
 
     public void checkCanReadHealthProfileInFamily(Long profileId, Long familyId) {
