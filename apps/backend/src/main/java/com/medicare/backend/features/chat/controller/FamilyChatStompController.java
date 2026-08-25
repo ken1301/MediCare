@@ -36,29 +36,29 @@ public class FamilyChatStompController {
             return;
         }
 
-        log.info("[FamilyChat] STOMP Principal resolved type: {}, name: {}", principal.getClass().getName(), principal.getName());
+        log.info("[FamilyChat] STOMP Principal resolved type: {}", principal.getClass().getName());
 
         User user = null;
         if (principal instanceof UsernamePasswordAuthenticationToken) {
             Object principalObj = ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
             if (principalObj instanceof User) {
                 user = (User) principalObj;
-                log.info("[FamilyChat] UsernamePasswordAuthenticationToken principal is direct User object: id={}", user.getId());
+                log.info("[FamilyChat] UsernamePasswordAuthenticationToken principal resolved direct User object.");
             } else if (principalObj instanceof org.springframework.security.core.userdetails.UserDetails) {
                 String email = ((org.springframework.security.core.userdetails.UserDetails) principalObj).getUsername();
-                log.info("[FamilyChat] Principal is UserDetails, looking up User by email: {}", email);
+                log.info("[FamilyChat] Principal is UserDetails; looking up authenticated user.");
                 user = userRepository.findByEmail(email).orElse(null);
             }
         }
 
         if (user == null) {
             String email = principal.getName();
-            log.info("[FamilyChat] Fallback: looking up User by principal name (email): {}", email);
+            log.info("[FamilyChat] Fallback: looking up authenticated user by principal name.");
             user = userRepository.findByEmail(email).orElse(null);
         }
 
         if (user == null) {
-            log.warn("[FamilyChat] Refused message: unable to resolve User entity for username='{}'", principal.getName());
+            log.warn("[FamilyChat] Refused message: unable to resolve authenticated User entity.");
             return;
         }
 

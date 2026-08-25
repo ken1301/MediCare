@@ -77,11 +77,11 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(username);
         if (!jwtService.isTokenValid(jwt, userDetails)) {
-            log.warn("[WS] CONNECT rejected for '{}': token expired or invalid.", username);
+            log.warn("[WS] CONNECT rejected: token expired or invalid.");
             throw new AccessDeniedException("Unauthorized WebSocket connection: Token expired or invalid.");
         }
         if (!isAccountAllowed(userDetails)) {
-            log.warn("[WS] CONNECT rejected for '{}': account is disabled or locked.", username);
+            log.warn("[WS] CONNECT rejected: account is disabled or locked.");
             throw new AccessDeniedException("Unauthorized WebSocket connection: Account disabled or locked.");
         }
 
@@ -89,7 +89,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
                 new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
         accessor.setUser(authToken);
         SecurityContextHolder.getContext().setAuthentication(authToken);
-        log.info("[WS] CONNECT accepted: user='{}'", username);
+        log.info("[WS] CONNECT accepted.");
     }
 
     private void validateTopicSubscription(StompHeaderAccessor accessor) {
