@@ -9,7 +9,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Repository
 public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMembership, Long> {
@@ -20,6 +22,11 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
 
     List<UserGroupMembership> findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(Long groupId);
 
+    @Query("select membership.group.id from UserGroupMembership membership where membership.user.id = :userId and membership.group.id in :groupIds")
+    Set<Long> findGroupIdsByUserIdAndGroupIdIn(
+            @Param("userId") Long userId,
+            @Param("groupIds") Collection<Long> groupIds
+    );
     boolean existsByGroupIdAndUserId(Long groupId, Long userId);
 
     boolean existsByGroupIdAndUserIdAndGroupRole(Long groupId, Long userId, GroupRole groupRole);

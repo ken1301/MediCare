@@ -47,10 +47,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -673,6 +675,28 @@ class CommunityKnowledgeServiceImplTest {
         verify(groupPostLikeRepository, never()).countByGroupPostId(any());
         verify(groupPostLikeRepository, never()).existsByGroupPostIdAndUserId(any(), any());
         verify(groupPostCommentRepository, never()).countByGroupPostId(any());
+    }
+    @Test
+    void getDiscoverChatGroups_batchesMembershipLookupAndAvoidsPerGroupChecks() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(2L, "member@example.com", Role.USER);
+        ChatGroup joinedGroup = group(10L);
+        ChatGroup availableGroup = group(11L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(chatGroupRepository.searchGroups(null, null)).thenReturn(List.of(joinedGroup, availableGroup));
+        when(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L)))
+                .thenReturn(Set.of(10L));
+        when(membershipRepository.countByGroupId(anyLong())).thenReturn(0L);
+
+        var response = service.getDiscoverChatGroups(null);
+
+        assertThat(response).hasSize(1);
+        assertThat(response.get(0).getId()).isEqualTo(11L);
+        assertThat(response.get(0).isJoined()).isFalse();
+        verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L));
+        verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(

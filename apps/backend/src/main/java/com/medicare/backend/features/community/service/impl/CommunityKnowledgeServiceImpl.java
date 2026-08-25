@@ -79,6 +79,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -216,11 +217,21 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     public List<ChatGroupResponse> getDiscoverChatGroups(String search) {
         User currentUser = getCurrentUser();
         String keyword = normalizeOptionalText(search);
-        return chatGroupRepository.searchGroups(keyword, null)
+        List<ChatGroup> publicGroups = chatGroupRepository.searchGroups(keyword, null)
                 .stream()
                 .filter(group -> !group.isPrivate())
-                .filter(group -> !membershipRepository.existsByGroupIdAndUserId(group.getId(), currentUser.getId()))
-                .map(group -> toGroupResponse(group, currentUser.getId()))
+                .toList();
+        if (publicGroups.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> memberGroupIds = new HashSet<>(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(
+                currentUser.getId(),
+                publicGroups.stream().map(ChatGroup::getId).filter(Objects::nonNull).toList()
+        ));
+        return publicGroups.stream()
+                .filter(group -> !memberGroupIds.contains(group.getId()))
+                .map(group -> toGroupResponse(group, currentUser.getId(), false))
                 .toList();
     }
 
@@ -1221,6 +1232,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId) {
+        return toGroupResponse(group, currentUserId, null);
+    }
+
+    private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId, Boolean joinedOverride) {
         User leadDoctor = group.getLeadDoctor();
         GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdOrderByCreatedAtDesc(group.getId()).orElse(null);
         return ChatGroupResponse.builder()
@@ -1233,7 +1248,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .leadDoctorId(leadDoctor != null ? leadDoctor.getId() : null)
                 .leadDoctorName(leadDoctor != null ? leadDoctor.getFullName() : null)
                 .memberCount(membershipRepository.countByGroupId(group.getId()))
-                .joined(currentUserId != null && membershipRepository.existsByGroupIdAndUserId(group.getId(), currentUserId))
+                .joined(joinedOverride != null
+                        ? joinedOverride
+                        : currentUserId != null && membershipRepository.existsByGroupIdAndUserId(group.getId(), currentUserId))
                 .isFrozen(group.isFrozen())
                 .latestMessage(latestPost != null ? latestPost.getContent() : "Nhóm vừa được tạo")
                 .latestActivityAt(latestPost != null ? latestPost.getCreatedAt() : group.getCreatedAt())
