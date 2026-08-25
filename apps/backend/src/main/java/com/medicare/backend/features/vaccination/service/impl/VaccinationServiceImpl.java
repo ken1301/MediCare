@@ -70,14 +70,25 @@ public class VaccinationServiceImpl implements VaccinationService {
                             .healthProfile(profile)
                             .vaccineName(request.getVaccineName())
                             .totalDoses(1)
+                            .doseIntervalDays(request.getDoseIntervalDays())
                             .notes(request.getNotes())
                             .build();
                     return vaccinationRecordRepository.save(newRecord);
                 });
 
+        boolean recordUpdated = false;
+        if (request.getDoseIntervalDays() != null && !request.getDoseIntervalDays().equals(record.getDoseIntervalDays())) {
+            record.setDoseIntervalDays(request.getDoseIntervalDays());
+            recordUpdated = true;
+        }
+
         // Cập nhật lại totalDoses trong record nếu doseNumber lớn hơn totalDoses hiện tại
         if (request.getDoseNumber() > record.getTotalDoses()) {
             record.setTotalDoses(request.getDoseNumber());
+            recordUpdated = true;
+        }
+
+        if (recordUpdated) {
             vaccinationRecordRepository.save(record);
         }
 

@@ -4,6 +4,7 @@ import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.vaccination.dto.request.AdministerDoseRequest;
+import com.medicare.backend.features.vaccination.dto.request.CreateVaccinationRequest;
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
 import com.medicare.backend.features.vaccination.entity.VaccinationRecord;
 import com.medicare.backend.features.vaccination.enums.DoseStatus;
@@ -167,5 +168,89 @@ public class VaccinationServiceImplTest {
                 () -> vaccinationService.createVaccinationPlan(1L, request));
         verify(vaccinationRecordRepository, never()).save(any(VaccinationRecord.class));
         verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
+    }
+
+    @Test
+    void createVaccinationPlan_createsNewRecordWithDoseIntervalDays() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("New Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.of(2026, 5, 1))
+                .doseIntervalDays(45)
+                .build();
+
+        HealthProfile profile = record.getHealthProfile();
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "New Vaccine"))
+                .thenReturn(Optional.empty());
+        when(vaccinationRecordRepository.save(any(VaccinationRecord.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(any(), eq(1)))
+                .thenReturn(Optional.empty());
+        when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(any()))
+                .thenReturn(List.of(dose1));
+
+        vaccinationService.createVaccinationPlan(1L, request);
+
+        ArgumentCaptor<VaccinationRecord> recordCaptor = ArgumentCaptor.forClass(VaccinationRecord.class);
+        verify(vaccinationRecordRepository).save(recordCaptor.capture());
+        assertEquals(45, recordCaptor.getValue().getDoseIntervalDays());
+    }
+
+    @Test
+    void createVaccinationPlan_existingRecord_preservesIntervalWhenNullInRequest() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.of(2026, 5, 1))
+                .doseIntervalDays(null)
+                .build();
+
+        HealthProfile profile = record.getHealthProfile();
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
+                .thenReturn(Optional.of(record));
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(record.getId(), 1))
+                .thenReturn(Optional.of(dose1));
+        when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        vaccinationService.createVaccinationPlan(1L, request);
+
+        assertEquals(30, record.getDoseIntervalDays());
+        verify(vaccinationRecordRepository, never()).save(any(VaccinationRecord.class));
+    }
+
+    @Test
+    void createVaccinationPlan_existingRecord_updatesIntervalWhenProvidedInRequest() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.of(2026, 5, 1))
+                .doseIntervalDays(60)
+                .build();
+
+        HealthProfile profile = record.getHealthProfile();
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
+                .thenReturn(Optional.of(record));
+        when(vaccinationRecordRepository.save(record)).thenReturn(record);
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(record.getId(), 1))
+                .thenReturn(Optional.of(dose1));
+        when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        vaccinationService.createVaccinationPlan(1L, request);
+
+        assertEquals(60, record.getDoseIntervalDays());
+        verify(vaccinationRecordRepository).save(record);
     }
 }

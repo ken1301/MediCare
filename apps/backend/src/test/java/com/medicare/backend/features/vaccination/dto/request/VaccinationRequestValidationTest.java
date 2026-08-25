@@ -162,4 +162,37 @@ class VaccinationRequestValidationTest {
         assertFalse(notesViolations.isEmpty(), "notes > 2000 characters should fail");
         assertTrue(notesViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("notes")));
     }
+
+    @Test
+    @DisplayName("CreateVaccinationRequest with valid doseIntervalDays passes validation")
+    void validDoseIntervalDays_passesValidation() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Hexaxim")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.now())
+                .doseIntervalDays(30)
+                .build();
+
+        Set<ConstraintViolation<CreateVaccinationRequest>> violations = validator.validate(request);
+        assertTrue(violations.isEmpty(), "doseIntervalDays = 30 should pass validation");
+    }
+
+    @Test
+    @DisplayName("CreateVaccinationRequest with doseIntervalDays < 1 fails validation")
+    void invalidDoseIntervalDays_failsValidation() {
+        for (int invalidInterval : new int[]{0, -1, -30}) {
+            CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                    .vaccineName("Hexaxim")
+                    .doseNumber(1)
+                    .status("PENDING")
+                    .date(LocalDate.now())
+                    .doseIntervalDays(invalidInterval)
+                    .build();
+
+            Set<ConstraintViolation<CreateVaccinationRequest>> violations = validator.validate(request);
+            assertFalse(violations.isEmpty(), "doseIntervalDays = " + invalidInterval + " should fail validation");
+            assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("doseIntervalDays")));
+        }
+    }
 }

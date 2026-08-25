@@ -1,5 +1,6 @@
 package com.medicare.backend.features.vaccination.dto.request;
 
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -41,6 +42,10 @@ public class CreateVaccinationRequest {
     @Size(max = 200, message = "Địa điểm tiêm không được vượt quá 200 ký tự")
     @Schema(description = "Địa điểm tiêm", example = "VNVC Hoàng Văn Thụ")
     private String location;
+
+    @Min(value = 1, message = "Khoảng cách giữa các mũi tiêm phải lớn hơn hoặc bằng 1 ngày")
+    @Schema(description = "Khoảng cách giữa các mũi tiêm (ngày)", example = "30")
+    private Integer doseIntervalDays;
 
     @Size(max = 2000, message = "Ghi chú không được vượt quá 2000 ký tự")
     @Schema(description = "Ghi chú", example = "Sau khi tiêm nhớ theo dõi nhiệt độ")
