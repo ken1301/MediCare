@@ -238,16 +238,9 @@ public class MedicationServiceImpl implements MedicationService {
         Instant startOfDay = today.atStartOfDay(zone).toInstant();
         Instant endOfDay = today.plusDays(1).atStartOfDay(zone).toInstant();
 
-        // Get active medications for profile
-        List<Medication> activeMeds = medicationRepository.findAllByHealthProfileId(profileId)
-                .stream()
-                .filter(m -> m.getStatus() == MedicationStatus.ACTIVE)
-                .collect(Collectors.toList());
-
-        List<MedicationLog> todaysLogs = new ArrayList<>();
-        for (Medication med : activeMeds) {
-             todaysLogs.addAll(medicationLogRepository.findAllByMedicationIdAndScheduledTimeBetween(med.getId(), startOfDay, endOfDay));
-        }
+        List<MedicationLog> todaysLogs = medicationLogRepository
+                .findAllActiveByProfileIdAndScheduledTimeBetween(
+                        profileId, MedicationStatus.ACTIVE, startOfDay, endOfDay);
 
         return todaysLogs.stream()
                 .map(medicationMapper::toMedicationLogResponse)

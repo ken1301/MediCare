@@ -302,21 +302,17 @@ public class MedicationServiceImplTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
 
-            Medication medication = Medication.builder()
-                    .status(com.medicare.backend.features.medication.enums.MedicationStatus.ACTIVE)
-                    .build();
-            medication.setId(10L);
-            when(medicationRepository.findAllByHealthProfileId(1L)).thenReturn(List.of(medication));
-            when(medicationLogRepository.findAllByMedicationIdAndScheduledTimeBetween(
-                    eq(10L), any(Instant.class), any(Instant.class)))
+            when(medicationLogRepository.findAllActiveByProfileIdAndScheduledTimeBetween(
+                    eq(1L), eq(MedicationStatus.ACTIVE), any(Instant.class), any(Instant.class)))
                     .thenReturn(List.of());
 
             medicationService.getMedicationsForToday(1L);
 
             ArgumentCaptor<Instant> startCaptor = ArgumentCaptor.forClass(Instant.class);
             ArgumentCaptor<Instant> endCaptor = ArgumentCaptor.forClass(Instant.class);
-            verify(medicationLogRepository).findAllByMedicationIdAndScheduledTimeBetween(
-                    eq(10L), startCaptor.capture(), endCaptor.capture());
+            verify(medicationLogRepository).findAllActiveByProfileIdAndScheduledTimeBetween(
+                    eq(1L), eq(MedicationStatus.ACTIVE), startCaptor.capture(), endCaptor.capture());
+            verifyNoInteractions(medicationRepository);
 
             ZoneId businessZone = ZoneId.of("Asia/Ho_Chi_Minh");
             LocalDate businessDate = LocalDate.now(businessZone);
@@ -1153,5 +1149,35 @@ public class MedicationServiceImplTest {
 
         LocalDate secondLogDate = generatedLogs.get(1).getScheduledTime().atZone(zone).toLocalDate();
         assertEquals(today.plusDays(11), secondLogDate);
+    }
+    @Test
+    void getMedicationsForToday_returnsAllLogStatusesFromBatchQuery() {
+        MedicationLog pending = MedicationLog.builder()
+                .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.PENDING)
+                .build();
+        MedicationLog taken = MedicationLog.builder()
+                .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .build();
+        MedicationLog skipped = MedicationLog.builder()
+                .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
+                .build();
+
+        when(medicationLogRepository.findAllActiveByProfileIdAndScheduledTimeBetween(
+                eq(1L), eq(MedicationStatus.ACTIVE), any(Instant.class), any(Instant.class)))
+                .thenReturn(List.of(pending, taken, skipped));
+        when(medicationMapper.toMedicationLogResponse(any(MedicationLog.class))).thenReturn(null);
+
+        medicationService.getMedicationsForToday(1L);
+
+        ArgumentCaptor<MedicationLog> logCaptor = ArgumentCaptor.forClass(MedicationLog.class);
+        verify(medicationMapper, times(3)).toMedicationLogResponse(logCaptor.capture());
+        assertEquals(
+                List.of(
+                        com.medicare.backend.features.medication.enums.MedicationLogStatus.PENDING,
+                        com.medicare.backend.features.medication.enums.MedicationLogStatus.TAKEN,
+                        com.medicare.backend.features.medication.enums.MedicationLogStatus.SKIPPED),
+                logCaptor.getAllValues().stream()
+                        .map(MedicationLog::getStatus)
+                        .toList());
     }
 }

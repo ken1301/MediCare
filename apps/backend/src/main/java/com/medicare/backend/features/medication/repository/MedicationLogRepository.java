@@ -1,6 +1,7 @@
 package com.medicare.backend.features.medication.repository;
 
 import com.medicare.backend.features.medication.entity.MedicationLog;
+import com.medicare.backend.features.medication.enums.MedicationStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -16,6 +17,23 @@ import java.util.Optional;
 public interface MedicationLogRepository extends JpaRepository<MedicationLog, Long> {
     List<MedicationLog> findAllByMedicationId(Long medicationId);
     List<MedicationLog> findAllByMedicationIdAndScheduledTimeBetween(Long medicationId, Instant start, Instant end);
+    @Query("""
+            SELECT log
+            FROM MedicationLog log
+            JOIN FETCH log.medication medication
+            JOIN FETCH medication.healthProfile profile
+            WHERE profile.id = :profileId
+              AND profile.deletedAt IS NULL
+              AND medication.status = :medicationStatus
+              AND log.scheduledTime >= :start
+              AND log.scheduledTime < :end
+            ORDER BY log.scheduledTime ASC
+            """)
+    List<MedicationLog> findAllActiveByProfileIdAndScheduledTimeBetween(
+            @Param("profileId") Long profileId,
+            @Param("medicationStatus") MedicationStatus medicationStatus,
+            @Param("start") Instant start,
+            @Param("end") Instant end);
     boolean existsByMedicationIdAndScheduledTime(Long medicationId, Instant scheduledTime);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
