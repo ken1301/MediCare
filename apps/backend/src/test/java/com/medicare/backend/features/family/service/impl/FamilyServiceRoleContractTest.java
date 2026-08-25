@@ -20,6 +20,9 @@ import com.medicare.backend.features.family.repository.FamilyInvitationRepositor
 import com.medicare.backend.features.family.repository.FamilyLifecycleAuditLogRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.repository.FamilyRepository;
+import com.medicare.backend.features.family.dto.response.FamilyDetailResponse;
+import com.medicare.backend.features.family.dto.response.FamilyMemberResponse;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.notification.service.NotificationService;
@@ -35,9 +38,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -505,6 +511,83 @@ class FamilyServiceRoleContractTest {
         verify(familyInvitationRepository).save(invitation);
         FamilyLifecycleAuditLog audit = captureAudit();
         assertEquals(FamilyLifecycleAction.INVITATION_ACCEPTED, audit.getAction());
+    }
+
+    @Test
+    void getFamilyById_exposesPersonalProfileIdAndMetadataWhenGrantExists() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+
+        FamilyMemberResponse memberResponse = new FamilyMemberResponse();
+        memberResponse.setFullName(requester.getFullName());
+        when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
+
+        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.empty());
+
+        HealthProfile personalProfile = HealthProfile.builder()
+                .fullName("Personal Profile Name")
+                .avatarUrl("http://example.com/avatar.png")
+                .build();
+        personalProfile.setId(200L);
+        personalProfile.setFamily(null);
+
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
+                .thenReturn(Optional.of(personalProfile));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(200L, FAMILY_ID))
+                .thenReturn(true);
+        when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
+                .thenReturn(List.of());
+
+        FamilyDetailResponse response = familyService.getFamilyById(FAMILY_ID);
+
+        assertNotNull(response);
+        assertEquals(1, response.getMembers().size());
+        FamilyMemberResponse firstMember = response.getMembers().get(0);
+        assertEquals(200L, firstMember.getProfileId());
+        assertEquals("Personal Profile Name", firstMember.getFullName());
+        assertEquals("http://example.com/avatar.png", firstMember.getAvatarUrl());
+    }
+
+    @Test
+    void getFamilyById_hidesPersonalProfileIdAndMetadataWhenGrantMissingOrRevoked() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyId(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+
+        FamilyMemberResponse memberResponse = new FamilyMemberResponse();
+        memberResponse.setFullName(requester.getFullName());
+        when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
+
+        when(healthProfileRepository.findFirstByFamilyIdAndUserIdAndIsChildFalseAndDeletedAtIsNull(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.empty());
+
+        HealthProfile personalProfile = HealthProfile.builder()
+                .fullName("Personal Profile Name")
+                .avatarUrl("http://example.com/avatar.png")
+                .build();
+        personalProfile.setId(200L);
+        personalProfile.setFamily(null);
+
+        when(healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(requester.getId()))
+                .thenReturn(Optional.of(personalProfile));
+        when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(200L, FAMILY_ID))
+                .thenReturn(false);
+        when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
+                .thenReturn(List.of());
+
+        FamilyDetailResponse response = familyService.getFamilyById(FAMILY_ID);
+
+        assertNotNull(response);
+        assertEquals(1, response.getMembers().size());
+        FamilyMemberResponse firstMember = response.getMembers().get(0);
+        assertNull(firstMember.getProfileId());
+        assertEquals(requester.getFullName(), firstMember.getFullName());
     }
 
     private FamilyLifecycleAuditLog captureAudit() {

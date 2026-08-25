@@ -180,7 +180,9 @@ public class FamilyServiceImpl implements FamilyService {
                     FamilyMemberResponse memberResponse = familyMapper.toFamilyMemberResponse(member);
                     memberResponse.setIsChild(false);
                     memberResponse.setIsEditable(member.getUser().getId().equals(currentUser.getId()));
-                    if (profile != null) {
+                    boolean isPersonalProfile = profile != null && profile.getFamily() == null;
+                    boolean isPersonalProfileGranted = isPersonalProfile && profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profile.getId(), id);
+                    if (profile != null && (!isPersonalProfile || isPersonalProfileGranted)) {
                         memberResponse.setProfileId(profile.getId());
                         memberResponse.setFullName(
                                 profile.getFullName() != null && !profile.getFullName().isBlank()
