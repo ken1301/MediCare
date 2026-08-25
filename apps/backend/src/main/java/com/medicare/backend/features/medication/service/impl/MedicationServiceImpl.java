@@ -23,6 +23,7 @@ import com.medicare.backend.features.medication.repository.MedicationLogReposito
 import com.medicare.backend.features.medication.repository.MedicationRepository;
 import com.medicare.backend.features.medication.service.MedicationService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class MedicationServiceImpl implements MedicationService {
 
     private static final int OPEN_ENDED_SCHEDULE_HORIZON_DAYS = 90;
@@ -215,6 +217,21 @@ public class MedicationServiceImpl implements MedicationService {
         medicationLogRepository.deleteAll(futureLogs);
 
         evictDashboardCache(medication.getHealthProfile());
+    }
+
+    @Override
+    @Transactional
+    public void maintainOpenEndedMedicationSchedules() {
+        List<Medication> openEndedMedications = medicationRepository
+                .findAllByStatusAndEndDateIsNull(MedicationStatus.ACTIVE);
+
+        for (Medication medication : openEndedMedications) {
+            try {
+                generateLogsForMedication(medication);
+            } catch (RuntimeException ex) {
+                log.warn("Medication schedule maintenance failed for id {}", medication.getId(), ex);
+            }
+        }
     }
 
     @Override

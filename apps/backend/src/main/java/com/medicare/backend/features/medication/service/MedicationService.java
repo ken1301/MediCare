@@ -17,6 +17,8 @@ public interface MedicationService {
 
     void completeMedication(Long medicationId);
 
+    void maintainOpenEndedMedicationSchedules();
+
     PageResponse<MedicationResponse> getMedicationsByProfile(Long profileId, org.springframework.data.domain.Pageable pageable);
 
     List<MedicationLogResponse> getMedicationsForToday(Long profileId);

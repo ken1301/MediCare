@@ -1180,4 +1180,28 @@ public class MedicationServiceImplTest {
                         .map(MedicationLog::getStatus)
                         .toList());
     }
+    @Test
+    void maintainOpenEndedMedicationSchedules_regeneratesOnlyRepositorySelectedActiveSchedules() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.DAILY)
+                .startDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1))
+                .endDate(null)
+                .timeSlots("23:59")
+                .status(MedicationStatus.ACTIVE)
+                .build();
+        medication.setId(21L);
+
+        when(medicationRepository.findAllByStatusAndEndDateIsNull(MedicationStatus.ACTIVE))
+                .thenReturn(List.of(medication));
+        when(medicationMapper.stringToList("23:59")).thenReturn(List.of("23:59"));
+        when(medicationLogRepository.existsByMedicationIdAndScheduledTime(eq(21L), any(Instant.class)))
+                .thenReturn(false);
+
+        medicationService.maintainOpenEndedMedicationSchedules();
+
+        verify(medicationRepository).findAllByStatusAndEndDateIsNull(MedicationStatus.ACTIVE);
+        verify(medicationLogRepository).saveAll(logsCaptor.capture());
+        assertTrue(!logsCaptor.getValue().isEmpty());
+    }
 }
