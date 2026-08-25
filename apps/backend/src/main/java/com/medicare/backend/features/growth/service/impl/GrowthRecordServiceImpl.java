@@ -1,5 +1,6 @@
 package com.medicare.backend.features.growth.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
@@ -133,6 +134,12 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<GrowthRecordResponse> getGrowthRecords(Long profileId, int page, int size) {
+        return getGrowthRecordsPage(profileId, page, size).getContent();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<GrowthRecordResponse> getGrowthRecordsPage(Long profileId, int page, int size) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         if (page < 0) {
@@ -150,10 +157,8 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "recordDate").and(Sort.by(Sort.Direction.DESC, "id")));
 
-        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId, pageable)
-                .stream()
-                .map(record -> enrichWithPercentilesAndAnomalies(record, profile))
-                .collect(Collectors.toList());
+        return PageResponse.of(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId, pageable)
+                .map(record -> enrichWithPercentilesAndAnomalies(record, profile)));
     }
 
     @Override

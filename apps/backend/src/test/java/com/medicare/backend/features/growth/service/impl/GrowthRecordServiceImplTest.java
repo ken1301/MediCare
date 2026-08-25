@@ -1,6 +1,7 @@
 package com.medicare.backend.features.growth.service.impl;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
@@ -18,6 +19,8 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -418,13 +421,13 @@ class GrowthRecordServiceImplTest {
         org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
                 org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(org.mockito.ArgumentMatchers.eq(1L), pageableCaptor.capture()))
-                .thenReturn(List.of(record));
+                .thenReturn(new PageImpl<>(List.of(record), org.springframework.data.domain.PageRequest.of(2, 20), 41));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(12L).build());
 
         List<GrowthRecordResponse> result = growthRecordService.getGrowthRecords(1L, 2, 20);
 
         org.junit.jupiter.api.Assertions.assertEquals(1, result.size());
-        org.springframework.data.domain.Pageable captured = pageableCaptor.getValue();
+        Pageable captured = pageableCaptor.getValue();
         org.junit.jupiter.api.Assertions.assertEquals(2, captured.getPageNumber());
         org.junit.jupiter.api.Assertions.assertEquals(20, captured.getPageSize());
         org.junit.jupiter.api.Assertions.assertEquals("recordDate: DESC,id: DESC", captured.getSort().toString());
@@ -456,10 +459,30 @@ class GrowthRecordServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of());
 
-        ApiResponse<List<GrowthRecordResponse>> response = controller.getGrowthRecords(1L, null, null);
+        ApiResponse<?> response = controller.getGrowthRecords(1L, null, null);
 
         org.junit.jupiter.api.Assertions.assertNotNull(response);
         verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDesc(1L);
+    }
+
+    @Test
+    void controller_getGrowthRecords_withPageAndSize_returnsPaginationMetadata() {
+        GrowthRecordController controller = new GrowthRecordController(growthRecordService);
+        HealthProfile profile = HealthProfile.builder().build();
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(
+                org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(1, 10), 21));
+
+        ApiResponse<?> response = controller.getGrowthRecords(1L, 1, 10);
+
+        PageResponse<?> page = (PageResponse<?>) response.getData();
+        org.junit.jupiter.api.Assertions.assertEquals(1, page.getPage());
+        org.junit.jupiter.api.Assertions.assertEquals(10, page.getSize());
+        org.junit.jupiter.api.Assertions.assertEquals(21, page.getTotalElements());
+        org.junit.jupiter.api.Assertions.assertEquals(3, page.getTotalPages());
+        org.junit.jupiter.api.Assertions.assertFalse(page.isLast());
     }
 
     @Test
