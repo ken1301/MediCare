@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -63,8 +64,11 @@ public class FamilyContextInterceptor implements HandlerInterceptor {
 
         // Identify current user from Spring Security context
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            writeForbidden(response, "Bạn chưa đăng nhập");
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken
+                || "anonymousUser".equals(authentication.getName())) {
+            writeUnauthorized(response, "Bạn chưa đăng nhập");
             return false;
         }
 
@@ -76,7 +80,7 @@ public class FamilyContextInterceptor implements HandlerInterceptor {
                 .orElse(null);
 
         if (membership == null) {
-            log.warn("BOLA/IDOR attempt blocked: user '{}' tried to access familyId={}", email, familyId);
+            log.warn("BOLA/IDOR attempt blocked: family membership missing");
             writeForbidden(response, "Bạn không có quyền truy cập gia đình này");
             return false;
         }
@@ -101,6 +105,13 @@ public class FamilyContextInterceptor implements HandlerInterceptor {
 
     private void writeForbidden(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        objectMapper.writeValue(response.getWriter(), ApiResponse.error(message));
+    }
+
+    private void writeUnauthorized(HttpServletResponse response, String message) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(), ApiResponse.error(message));

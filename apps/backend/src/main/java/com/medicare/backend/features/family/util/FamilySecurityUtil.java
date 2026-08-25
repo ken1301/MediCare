@@ -13,6 +13,8 @@ import com.medicare.backend.features.healthprofile.repository.HealthProfileRepos
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +31,14 @@ public class FamilySecurityUtil {
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
 
     public User getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null
+                || authentication instanceof AnonymousAuthenticationToken
+                || "anonymousUser".equals(authentication.getName())) {
+            throw new UnauthorizedException("Vui lòng đăng nhập");
+        }
+
+        String email = authentication.getName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Vui lòng đăng nhập"));
     }
@@ -43,9 +52,13 @@ public class FamilySecurityUtil {
     }
 
     public void checkCanReadHealthProfile(Long profileId) {
+        if (profileId == null) {
+            throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
+        }
+
         User currentUser = getCurrentUser();
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
 
         // Relax check to allow cross-family navigation for members belonging to both families
         // and prevent mismatch errors with globally active family ID in request headers.
@@ -55,7 +68,7 @@ public class FamilySecurityUtil {
                     .findByFamilyIdAndUserId(profile.getFamily().getId(), currentUser.getId())
                     .isPresent();
             if (!belongs) {
-                throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe này. (ProfileFamilyId: " + profile.getFamily().getId() + ", UserId: " + currentUser.getId() + ")");
+                throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe này");
             }
             return;
         }
@@ -85,36 +98,40 @@ public class FamilySecurityUtil {
 
     public void checkCanReadHealthProfileInFamily(Long profileId, Long familyId) {
         if (profileId == null || familyId == null) {
-            throw new AccessDeniedException("Cáº§n cÃ³ thÃ´ng tin gia Ä‘Ã¬nh vÃ  há»“ sÆ¡ sá»©c khá»e");
+            throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
         User currentUser = getCurrentUser();
         checkUserBelongsToFamily(familyId);
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
 
         if (profile.getFamily() != null) {
             if (!profile.getFamily().getId().equals(familyId)) {
-                throw new AccessDeniedException("Há»“ sÆ¡ sá»©c khá»e khÃ´ng thuá»™c gia Ä‘Ã¬nh nÃ y");
+                throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình này");
             }
             return;
         }
 
         if (profile.getUser() == null) {
-            throw new AccessDeniedException("Há»“ sÆ¡ khÃ´ng há»£p lá»‡");
+            throw new AccessDeniedException("Hồ sơ không hợp lệ");
         }
         if (profile.getUser().getId().equals(currentUser.getId())) {
             return;
         }
         if (!profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profileId, familyId)) {
-            throw new AccessDeniedException("Báº¡n khÃ´ng cÃ³ quyá»n xem há»“ sÆ¡ sá»©c khá»e nÃ y trong gia Ä‘Ã¬nh");
+            throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe này trong gia đình");
         }
     }
 
     public void checkCanWriteHealthProfile(Long profileId) {
+        if (profileId == null) {
+            throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
+        }
+
         User currentUser = getCurrentUser();
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
 
         // 1. Current user's own profile
         if (profile.getUser() != null && profile.getUser().getId().equals(currentUser.getId())) {
@@ -149,7 +166,7 @@ public class FamilySecurityUtil {
         checkCanReadHealthProfile(profileId);
 
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
 
         if (profile.getFamily() == null || !profile.getFamily().getId().equals(familyId)) {
             throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình này");
@@ -165,7 +182,7 @@ public class FamilySecurityUtil {
             familyIds.add(profile.getFamily().getId());
         } else if (profile.getUser() != null) {
             for (FamilyMember familyMember : familyMemberRepository.findAllByUserId(profile.getUser().getId())) {
-                if (familyMember.getFamily() != null) {
+                if (familyMember.getFamily() != null && familyMember.getFamily().getId() != null) {
                     familyIds.add(familyMember.getFamily().getId());
                 }
             }

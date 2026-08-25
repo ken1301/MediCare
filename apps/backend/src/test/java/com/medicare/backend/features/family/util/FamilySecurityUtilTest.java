@@ -224,6 +224,41 @@ class FamilySecurityUtilTest {
         verifyNoInteractions(familyMemberRepository);
     }
 
+    @Test
+    void getCurrentUser_withoutAuthentication_deniedCleanly() {
+        SecurityContextHolder.clearContext();
+
+        assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
+                () -> familySecurityUtil.getCurrentUser());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void checkCanReadHealthProfile_nullId_deniedWithoutRepositoryLookup() {
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(null));
+        verifyNoInteractions(userRepository, healthProfileRepository);
+    }
+
+    @Test
+    void checkCanReadHealthProfile_familyMismatch_doesNotExposeInternalIds() {
+        User viewer = user(1L, "viewer@example.com");
+        Family family = family(100L);
+        HealthProfile profile = dependentProfile(family);
+        authenticate(viewer.getEmail());
+        when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
+
+        org.springframework.security.access.AccessDeniedException exception = assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(10L));
+
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("ProfileFamilyId"));
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("UserId"));
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("100"));
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("1"));
+    }
     private static User user(Long id, String email) {
         User user = User.builder()
                 .email(email)
