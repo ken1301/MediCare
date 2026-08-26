@@ -123,10 +123,15 @@ class UserMedicalViewModel(
                         )
                     }
                 } else {
+                    val growthError = if (recordsResponse.isSuccessful) {
+                        chartResponse.errorMessage("Không thể tải biểu đồ tăng trưởng")
+                    } else {
+                        recordsResponse.errorMessage("Không thể tải dữ liệu tăng trưởng")
+                    }
                     _uiState.update {
                         it.copy(
                             isGrowthLoading = false,
-                            growthError = recordsResponse.errorMessage("Không thể tải dữ liệu tăng trưởng")
+                            growthError = growthError
                         )
                     }
                 }

@@ -245,6 +245,31 @@ class UserMedicalViewModelTest {
     }
 
     @Test
+    fun loadGrowthData_surfacesChartErrorMessageWhenRecordsSucceedsAndChartFails() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val growthApi = FakeGrowthApi().apply {
+                recordsResponse = Response.success(ApiResponse(success = true, data = listOf(record()), message = "ok"))
+                chartResponse = Response.error(
+                    500,
+                    """{"message":"Lỗi tải biểu đồ"}""".toResponseBody("application/json".toMediaType())
+                )
+            }
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(), growthApi)
+
+            viewModel.loadGrowthData(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi tải biểu đồ", state.growthError)
+            assertEquals(false, state.isGrowthLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun saveGrowthRecord_masksIOExceptionUrlAndDoesNotExposeHealthData() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
