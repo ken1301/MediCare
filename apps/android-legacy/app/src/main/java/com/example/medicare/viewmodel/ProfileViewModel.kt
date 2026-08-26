@@ -3,6 +3,7 @@ package com.example.medicare.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.family.data.repository.FamilyRepository
 import com.example.medicare.model.HealthProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,7 @@ class ProfileViewModel(private val repository: FamilyRepository) : ViewModel() {
                     it.copy(
                         isLoading = false,
                         profileData = null,
-                        error = e.message ?: "Không thể tải hồ sơ sức khỏe"
+                        error = e.userMessage("Không thể tải hồ sơ sức khỏe")
                     )
                 }
             }
