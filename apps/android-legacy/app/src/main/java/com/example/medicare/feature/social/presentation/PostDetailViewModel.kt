@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.social.domain.model.Comment
 import com.example.medicare.feature.social.domain.repository.SocialRepository
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +43,7 @@ class PostDetailViewModel(
                     _mutationState.value = CommentMutationState.Success(comment)
                 }
                 .onFailure { error ->
-                    _mutationState.value = CommentMutationState.Error(error.localizedMessage ?: "Không thể gửi bình luận")
+                    _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi bình luận"))
                 }
         }
     }
@@ -55,7 +56,7 @@ class PostDetailViewModel(
                     _mutationState.value = CommentMutationState.Success(comment)
                 }
                 .onFailure { error ->
-                    _mutationState.value = CommentMutationState.Error(error.localizedMessage ?: "Không thể gửi câu trả lời")
+                    _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi câu trả lời"))
                 }
         }
     }
