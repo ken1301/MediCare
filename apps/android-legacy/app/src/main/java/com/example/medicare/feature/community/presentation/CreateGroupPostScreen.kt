@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.PageBackground
 import com.example.medicare.core.presentation.theme.PrimaryBlue
@@ -212,7 +213,7 @@ fun CreateGroupPostScreen(
                                 }
                                 onPostSuccess()
                             } catch (e: Exception) {
-                                error = e.message ?: "Không thể đăng bài viết"
+                                error = e.userMessage("Không thể đăng bài viết")
                             } finally {
                                 isLoading = false
                             }
