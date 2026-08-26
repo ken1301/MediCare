@@ -28,6 +28,7 @@ import com.example.medicare.core.presentation.navigation.isValidHealthProfileId
 import kotlinx.coroutines.launch
 import com.example.medicare.feature.booking.presentation.BookingRequestSheet
 import com.example.medicare.feature.booking.domain.model.DuplicateActiveConsultationException
+import com.example.medicare.core.data.network.userMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -343,7 +344,7 @@ fun DoctorProfileScreen(
                             if (e is DuplicateActiveConsultationException) {
                                 duplicateException = e
                             } else {
-                                snackbarHostState.showSnackbar("Lỗi: ${e.message}")
+                                snackbarHostState.showSnackbar("Lỗi: ${e.userMessage("Không thể gửi yêu cầu tư vấn")}")
                             }
                         }
                     }
