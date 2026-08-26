@@ -27,6 +27,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +69,8 @@ class MedicineViewModel(
     private val secureSessionManager: SecureSessionManager
 ) : ViewModel() {
 
+    private val fetchCabinetGeneration = AtomicLong(0L)
+
     private val _cabinetState = MutableStateFlow<CabinetState>(CabinetState.Loading)
     val cabinetState: StateFlow<CabinetState> = _cabinetState.asStateFlow()
 
@@ -100,27 +103,40 @@ class MedicineViewModel(
     }
 
     fun fetchCabinet(familyId: String? = null) {
+        val requestId = fetchCabinetGeneration.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO) {
+            if (fetchCabinetGeneration.get() != requestId) return@launch
             _cabinetState.value = CabinetState.Loading
             try {
                 val fid = familyId ?: secureSessionManager.familyIdFlow.value ?: run {
-                    _cabinetState.value = CabinetState.Error("Chưa chọn gia đình")
+                    if (fetchCabinetGeneration.get() == requestId) {
+                        _cabinetState.value = CabinetState.Error("Chưa chọn gia đình")
+                    }
                     return@launch
                 }
                 val response = medicineApi.getCabinet(fid)
+                if (fetchCabinetGeneration.get() != requestId) return@launch
                 if (response.isSuccessful) {
                     val cabinet = response.requireData("Không thể tải tủ thuốc")
-                    _cabinetState.value = CabinetState.Success(
-                        cabinetId = cabinet.id,
-                        medicines = cabinet.medicines
-                    )
+                    if (fetchCabinetGeneration.get() == requestId) {
+                        _cabinetState.value = CabinetState.Success(
+                            cabinetId = cabinet.id,
+                            medicines = cabinet.medicines
+                        )
+                    }
                 } else if (response.code() == 404) {
-                    _cabinetState.value = CabinetState.Success(cabinetId = 0, medicines = emptyList())
+                    if (fetchCabinetGeneration.get() == requestId) {
+                        _cabinetState.value = CabinetState.Success(cabinetId = 0, medicines = emptyList())
+                    }
                 } else {
-                    _cabinetState.value = CabinetState.Error("Không thể tải tủ thuốc")
+                    if (fetchCabinetGeneration.get() == requestId) {
+                        _cabinetState.value = CabinetState.Error("Không thể tải tủ thuốc")
+                    }
                 }
             } catch (e: Exception) {
-                _cabinetState.value = CabinetState.Error(e.userMessage("Lỗi kết nối"))
+                if (fetchCabinetGeneration.get() == requestId) {
+                    _cabinetState.value = CabinetState.Error(e.userMessage("Lỗi kết nối"))
+                }
             }
         }
     }
@@ -517,4 +533,3 @@ class MedicineViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
-
