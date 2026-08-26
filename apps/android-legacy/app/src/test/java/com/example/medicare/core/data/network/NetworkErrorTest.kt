@@ -127,7 +127,19 @@ class NetworkErrorTest {
         val ex3 = assertThrows(IllegalStateException::class.java) {
             nullDataUnsafeSqlEnvelope.requireData(defaultFallback, "Thiếu dữ liệu phản hồi")
         }
-        assertEquals("Thiếu dữ liệu phản hồi", ex3.message)
+        assertEquals(defaultFallback, ex3.message)
+
+        val nullDataNullMessageEnvelope = ApiResponse<String>(success = true, data = null, message = null)
+        val ex3b = assertThrows(IllegalStateException::class.java) {
+            nullDataNullMessageEnvelope.requireData(defaultFallback, "Thiếu dữ liệu phản hồi")
+        }
+        assertEquals("Thiếu dữ liệu phản hồi", ex3b.message)
+
+        val nullDataBlankMessageEnvelope = ApiResponse<String>(success = true, data = null, message = "   ")
+        val ex3c = assertThrows(IllegalStateException::class.java) {
+            nullDataBlankMessageEnvelope.requireData(defaultFallback, "Thiếu dữ liệu phản hồi")
+        }
+        assertEquals("Thiếu dữ liệu phản hồi", ex3c.message)
 
         val nullDataSafeEnvelope = ApiResponse<String>(success = true, data = null, message = "Không tìm thấy hồ sơ")
         val ex4 = assertThrows(IllegalStateException::class.java) {

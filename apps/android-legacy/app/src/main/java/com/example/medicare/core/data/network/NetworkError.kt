@@ -34,12 +34,20 @@ fun <T> ApiResponse<T>?.requireData(
     missingDataMessage: String = "Thiếu dữ liệu phản hồi"
 ): T {
     val envelope = this ?: throw IllegalStateException(fallback)
-    val safeMessage = envelope.message?.takeIf { it.isNotBlank() && isSafeUserMessage(it) }
+    val message = envelope.message
+    val safeMessage = message?.takeIf { it.isNotBlank() && isSafeUserMessage(it) }
     if (!envelope.success) {
         throw IllegalStateException(safeMessage ?: fallback)
     }
-    return envelope.data
-        ?: throw IllegalStateException(safeMessage ?: missingDataMessage)
+    if (envelope.data != null) {
+        return envelope.data
+    }
+    val exceptionMessage = when {
+        safeMessage != null -> safeMessage
+        message.isNullOrBlank() -> missingDataMessage
+        else -> fallback
+    }
+    throw IllegalStateException(exceptionMessage)
 }
 
 fun <T> ApiResponse<List<T>>?.requireList(fallback: String): List<T> {
