@@ -186,6 +186,12 @@ public class FamilyServiceImpl implements FamilyService {
                 .orElseThrow(() -> new ResourceNotFoundException("Family", id));
 
         List<FamilyMember> members = familyMemberRepository.findAllByFamilyIdWithUser(id);
+        FamilyRole currentUserRole = members.stream()
+                .filter(m -> m.getUser() != null && m.getUser().getId() != null && m.getUser().getId().equals(currentUser.getId()))
+                .map(FamilyMember::getRole)
+                .findFirst()
+                .orElse(null);
+
         List<Long> memberUserIds = members.stream()
                 .map(FamilyMember::getUser)
                 .filter(Objects::nonNull)
@@ -245,7 +251,7 @@ public class FamilyServiceImpl implements FamilyService {
                     r.setRole(com.medicare.backend.features.family.enums.FamilyRole.MEMBER);
                     r.setJoinedAt(profile.getCreatedAt() != null ? profile.getCreatedAt() : java.time.Instant.now());
                     r.setIsChild(true);
-                    r.setIsEditable(profile.getUser() != null && profile.getUser().getId().equals(currentUser.getId()));
+                    r.setIsEditable(currentUserRole == FamilyRole.OWNER || currentUserRole == FamilyRole.ADMIN);
                     return r;
                 }).collect(Collectors.toList());
 

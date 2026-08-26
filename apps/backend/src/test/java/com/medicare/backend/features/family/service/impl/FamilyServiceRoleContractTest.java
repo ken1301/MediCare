@@ -643,7 +643,7 @@ class FamilyServiceRoleContractTest {
         HealthProfile childProfile = HealthProfile.builder()
                 .fullName("Child Profile")
                 .isChild(true)
-                .user(requester)
+                .user(null)
                 .build();
         childProfile.setId(50L);
 
@@ -666,6 +666,47 @@ class FamilyServiceRoleContractTest {
         assertEquals("Child Profile", dependentMember.getFullName());
         assertEquals(true, dependentMember.getIsChild());
         assertEquals(true, dependentMember.getIsEditable());
+    }
+
+    @Test
+    void getFamilyById_dependentMemberResponseNotEditableForMemberRole() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.MEMBER);
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+
+        FamilyMemberResponse memberResponse = new FamilyMemberResponse();
+        memberResponse.setId(1L);
+        memberResponse.setFullName(requester.getFullName());
+        when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
+
+        HealthProfile childProfile = HealthProfile.builder()
+                .fullName("Child Profile")
+                .isChild(true)
+                .user(null)
+                .build();
+        childProfile.setId(50L);
+
+        when(healthProfileRepository.findReadableMemberProfiles(FAMILY_ID, List.of(requester.getId())))
+                .thenReturn(List.of());
+        when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
+                .thenReturn(List.of(childProfile));
+
+        FamilyDetailResponse response = familyService.getFamilyById(FAMILY_ID);
+
+        assertNotNull(response);
+        assertEquals(2, response.getMembers().size());
+        FamilyMemberResponse dependentMember = response.getMembers().stream()
+                .filter(m -> Boolean.TRUE.equals(m.getIsChild()))
+                .findFirst()
+                .orElse(null);
+        assertNotNull(dependentMember);
+        assertNull(dependentMember.getId());
+        assertEquals(50L, dependentMember.getProfileId());
+        assertEquals("Child Profile", dependentMember.getFullName());
+        assertEquals(true, dependentMember.getIsChild());
+        assertEquals(false, dependentMember.getIsEditable());
     }
     @Test
     void updateMemberRole_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
