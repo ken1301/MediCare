@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.health.data.remote.VaccinationApi
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
@@ -65,7 +66,7 @@ class VaccinationViewModel(
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, error = e.localizedMessage ?: "Lỗi kết nối mạng")
+                    it.copy(isLoading = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }
@@ -93,7 +94,7 @@ class VaccinationViewModel(
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isSubmitting = false, error = e.localizedMessage ?: "Lỗi kết nối mạng")
+                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }
@@ -121,7 +122,7 @@ class VaccinationViewModel(
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isSubmitting = false, error = e.localizedMessage ?: "Lỗi kết nối mạng")
+                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }
