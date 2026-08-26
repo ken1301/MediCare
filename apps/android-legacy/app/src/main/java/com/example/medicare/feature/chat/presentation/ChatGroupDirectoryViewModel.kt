@@ -3,6 +3,7 @@ package com.example.medicare.feature.chat.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.chat.domain.model.ChatGroup
 import com.example.medicare.feature.chat.domain.model.ChatGroupPreview
 import com.example.medicare.feature.community.data.repository.CommunityRepository
@@ -82,7 +83,7 @@ class ChatGroupDirectoryViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isPreviewLoading = false,
-                    error = e.localizedMessage ?: "Không thể tải chi tiết nhóm"
+                    error = e.userMessage("Không thể tải chi tiết nhóm")
                 )
             }
         }
@@ -115,7 +116,7 @@ class ChatGroupDirectoryViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     joiningGroupId = null,
-                    error = e.localizedMessage ?: "Không thể tham gia nhóm"
+                    error = e.userMessage("Không thể tham gia nhóm")
                 )
             }
         }
@@ -141,7 +142,7 @@ class ChatGroupDirectoryViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     joiningGroupId = null,
-                    error = e.localizedMessage ?: "Không thể tham gia nhóm"
+                    error = e.userMessage("Không thể tham gia nhóm")
                 )
             }
         }
@@ -169,7 +170,7 @@ class ChatGroupDirectoryViewModel(
             val hadPreviousData = currentState.myGroups.isNotEmpty() || currentState.discoverGroups.isNotEmpty()
             _uiState.value = currentState.copy(
                 isLoading = false,
-                error = e.localizedMessage ?: "Không thể tải danh sách nhóm của tôi",
+                error = e.userMessage("Không thể tải danh sách nhóm của tôi"),
                 hasBlockingError = !hadPreviousData
             )
         }
@@ -197,7 +198,7 @@ class ChatGroupDirectoryViewModel(
             val hadPreviousData = currentState.myGroups.isNotEmpty() || currentState.discoverGroups.isNotEmpty()
             _uiState.value = currentState.copy(
                 isLoading = false,
-                error = e.localizedMessage ?: "Không thể tải danh sách nhóm tất cả",
+                error = e.userMessage("Không thể tải danh sách nhóm tất cả"),
                 hasBlockingError = !hadPreviousData
             )
         }
