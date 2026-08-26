@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.community.domain.model.Article
 import com.example.medicare.feature.community.domain.model.ArticleComment
@@ -119,7 +120,7 @@ fun CommunityWikiScreen(
                 try {
                     imageUrl = withContext(Dispatchers.IO) { repository.uploadArticleImage(context, uri) }
                 } catch (e: Exception) {
-                    android.widget.Toast.makeText(context, e.localizedMessage ?: "Không thể tải ảnh lên", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, e.userMessage("Không thể tải ảnh lên"), android.widget.Toast.LENGTH_SHORT).show()
                 } finally {
                     uploadingImage = false
                 }
@@ -133,7 +134,7 @@ fun CommunityWikiScreen(
             articles = withContext(Dispatchers.IO) { repository.getArticles() }
         } catch (e: Exception) {
             articles = emptyList()
-            android.widget.Toast.makeText(context, e.localizedMessage ?: "Không thể tải bài viết", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, e.userMessage("Không thể tải bài viết"), android.widget.Toast.LENGTH_SHORT).show()
         } finally {
             isLoading = false
         }
@@ -233,7 +234,7 @@ fun CommunityWikiScreen(
                                                 ) else it
                                             }
                                         } catch (e: Exception) {
-                                            android.widget.Toast.makeText(context, e.localizedMessage ?: "Không thể thích bài viết", android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, e.userMessage("Không thể thích bài viết"), android.widget.Toast.LENGTH_SHORT).show()
                                         } finally {
                                             likingMap.remove(article.id)
                                         }
@@ -248,7 +249,7 @@ fun CommunityWikiScreen(
                                     comments = try {
                                         withContext(Dispatchers.IO) { repository.getArticleComments(article.id) }
                                     } catch (e: Exception) {
-                                        android.widget.Toast.makeText(context, e.localizedMessage ?: "Không thể tải bình luận", android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, e.userMessage("Không thể tải bình luận"), android.widget.Toast.LENGTH_SHORT).show()
                                         emptyList()
                                     } finally {
                                         commentsLoading = false
