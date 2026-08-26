@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
         log.warn("Rate limit exceeded");
         return ResponseEntity
                 .status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Bạn đã thực hiện quá nhiều yêu cầu. Vui lòng thử lại sau."));
     }
 
     @ExceptionHandler(UnauthorizedException.class)

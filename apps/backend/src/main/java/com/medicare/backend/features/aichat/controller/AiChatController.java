@@ -55,7 +55,7 @@ public class AiChatController {
 
     private void ensureAiChatEnabled() {
         if (!aiChatEnabled) {
-            throw new BadRequestException("AI chat đang tạm tắt. Hãy bật APP_FEATURE_AI_CHAT_ENABLED và cấu hình AI provider thật.");
+            throw new BadRequestException("Dịch vụ AI chat tạm thời chưa sẵn sàng. Vui lòng thử lại sau.");
         }
     }
 }

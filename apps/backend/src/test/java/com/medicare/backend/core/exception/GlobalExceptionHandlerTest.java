@@ -39,15 +39,18 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleRateLimitExceeded_returnsTooManyRequests() {
+    void handleRateLimitExceeded_returnsTooManyRequestsAndMasksInternalDetails() {
+        String internalOperationText = "Rate limit 5/min exceeded for IP 10.0.0.1";
         ResponseEntity<ApiResponse<Void>> response = handler.handleRateLimitExceeded(
-                new RateLimitExceededException("Try later")
+                new RateLimitExceededException(internalOperationText)
         );
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
         assertNotNull(response.getBody());
         assertFalse(response.getBody().isSuccess());
-        assertEquals("Try later", response.getBody().getMessage());
+        assertEquals("Bạn đã thực hiện quá nhiều yêu cầu. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains(internalOperationText));
+        assertFalse(response.getBody().getMessage().contains("10.0.0.1"));
     }
 
     @Test
