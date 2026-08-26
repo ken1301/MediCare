@@ -150,6 +150,7 @@ class DashboardServiceImplTest {
         HealthProfile profile = personalProfileOwnedBy(2L);
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
                 .thenReturn(Optional.of(profile));
+        when(familyMemberRepository.existsByFamilyIdAndUserId(100L, 2L)).thenReturn(true);
         stubEmptyProfileTasks(10L);
 
         DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
@@ -165,6 +166,20 @@ class DashboardServiceImplTest {
                 .thenReturn(Optional.of(profile));
         doThrow(new AccessDeniedException("denied"))
                 .when(familySecurityUtil).checkCanReadHealthProfileInFamily(10L, 100L);
+
+        assertThrows(AccessDeniedException.class,
+                () -> dashboardService.getDashboardOverview(100L, 10L));
+
+        verifyNoInteractions(medicationLogRepository, vaccinationDoseRepository,
+                appointmentRepository, notificationRepository);
+    }
+
+    @Test
+    void personalProfileIsRejectedWhenOwnerOutsideRequestedFamily() {
+        HealthProfile profile = personalProfileOwnedBy(2L);
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(profile));
+        when(familyMemberRepository.existsByFamilyIdAndUserId(100L, 2L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class,
                 () -> dashboardService.getDashboardOverview(100L, 10L));
@@ -209,7 +224,11 @@ class DashboardServiceImplTest {
     }
 
     private HealthProfile personalProfileOwnedBy(Long ownerId) {
-        return org.mockito.Mockito.mock(HealthProfile.class);
+        HealthProfile profile = org.mockito.Mockito.mock(HealthProfile.class);
+        User owner = org.mockito.Mockito.mock(User.class);
+        org.mockito.Mockito.lenient().when(owner.getId()).thenReturn(ownerId);
+        org.mockito.Mockito.lenient().when(profile.getUser()).thenReturn(owner);
+        return profile;
     }
 
     private void stubEmptyProfileTasks(Long profileId) {
