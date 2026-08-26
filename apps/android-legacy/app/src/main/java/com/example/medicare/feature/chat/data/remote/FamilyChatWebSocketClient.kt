@@ -32,11 +32,10 @@ class FamilyChatWebSocketClient(
                     }
 
                     LifecycleEvent.Type.ERROR -> {
-                        Log.e("FamilyChatWS", "WebSocket error", event.exception)
+                        Log.e("FamilyChatWS", "WebSocket error")
                         onEvent(
                             ChatSocketEvent.Disconnected(
-                                event.exception?.localizedMessage
-                                    ?: "Mất kết nối phòng chat gia đình",
+                                "Mất kết nối phòng chat gia đình",
                             ),
                         )
                     }
@@ -49,10 +48,10 @@ class FamilyChatWebSocketClient(
                     else -> Unit
                 }
             }, { error ->
-                Log.e("FamilyChatWS", "Lifecycle subscription error", error)
+                Log.e("FamilyChatWS", "Lifecycle subscription error")
                 onEvent(
                     ChatSocketEvent.Disconnected(
-                        error.localizedMessage ?: "Mất kết nối phòng chat gia đình",
+                        "Mất kết nối phòng chat gia đình",
                     ),
                 )
             }),
@@ -69,7 +68,7 @@ class FamilyChatWebSocketClient(
             client.send(publishDestination, payload).subscribe({
                 Log.d("FamilyChatWS", "Message sent successfully to STOMP server.")
             }, {
-                Log.e("FamilyChatWS", "Failed to send STOMP message", it)
+                Log.e("FamilyChatWS", "Failed to send STOMP message")
                 onError(it)
             }),
         )
@@ -97,10 +96,10 @@ class FamilyChatWebSocketClient(
             client.topic(topicDestination).subscribe({ message ->
                 onEvent(ChatSocketEvent.MessageReceived(message.payload))
             }, { error ->
-                Log.e("FamilyChatWS", "Topic subscription error", error)
+                Log.e("FamilyChatWS", "Topic subscription error")
                 onEvent(
                     ChatSocketEvent.Disconnected(
-                        error.localizedMessage ?: "Không thể kết nối phòng chat gia đình",
+                        "Không thể kết nối phòng chat gia đình",
                     ),
                 )
             }),

@@ -38,10 +38,10 @@ class ChatWebSocketClient(
                     }
 
                     LifecycleEvent.Type.ERROR -> {
-                        Log.e("GroupChat", "WebSocket error", event.exception)
+                        Log.e("GroupChat", "WebSocket error")
                         onEvent(
                             ChatSocketEvent.Disconnected(
-                                event.exception?.localizedMessage ?: "Mất kết nối phòng chat"
+                                null ?: "Mất kết nối phòng chat"
                             )
                         )
                     }
@@ -54,8 +54,8 @@ class ChatWebSocketClient(
                     else -> Unit
                 }
             }, { error ->
-                Log.e("GroupChat", "Lifecycle subscription error", error)
-                onEvent(ChatSocketEvent.Disconnected(error.localizedMessage ?: "Mất kết nối phòng chat"))
+                Log.e("GroupChat", "Lifecycle subscription error")
+                onEvent(ChatSocketEvent.Disconnected("Mất kết nối phòng chat"))
             })
         )
 
@@ -88,8 +88,8 @@ class ChatWebSocketClient(
             client.topic("/topic/group/$groupId").subscribe({ message ->
                 onEvent(ChatSocketEvent.MessageReceived(message.payload))
             }, { error ->
-                Log.e("GroupChat", "Topic subscription error", error)
-                onEvent(ChatSocketEvent.Disconnected(error.localizedMessage ?: "Không thể kết nối phòng chat"))
+                Log.e("GroupChat", "Topic subscription error")
+                onEvent(ChatSocketEvent.Disconnected("Không thể kết nối phòng chat"))
             })
         )
     }

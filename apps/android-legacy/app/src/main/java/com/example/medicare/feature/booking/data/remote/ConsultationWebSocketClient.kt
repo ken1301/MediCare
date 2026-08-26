@@ -46,10 +46,10 @@ class ConsultationWebSocketClient(
                     }
 
                     LifecycleEvent.Type.ERROR -> {
-                        Log.e("ConsultationChat", "WebSocket error", event.exception)
+                        Log.e("ConsultationChat", "WebSocket error")
                         onEvent(
                             ConsultationSocketEvent.Disconnected(
-                                event.exception?.localizedMessage ?: "Mất kết nối phòng tư vấn"
+                                null ?: "Mất kết nối phòng tư vấn"
                             )
                         )
                     }
@@ -62,8 +62,8 @@ class ConsultationWebSocketClient(
                     else -> Unit
                 }
             }, { error ->
-                Log.e("ConsultationChat", "Lifecycle subscription error", error)
-                onEvent(ConsultationSocketEvent.Disconnected(error.localizedMessage ?: "Mất kết nối phòng tư vấn"))
+                Log.e("ConsultationChat", "Lifecycle subscription error")
+                onEvent(ConsultationSocketEvent.Disconnected("Mất kết nối phòng tư vấn"))
             })
         )
 
@@ -96,15 +96,15 @@ class ConsultationWebSocketClient(
             client.topic("/topic/consultation/thread/$threadId").subscribe({ message ->
                 onEvent(ConsultationSocketEvent.MessageReceived(message.payload))
             }, { error ->
-                Log.e("ConsultationChat", "Topic subscription error", error)
-                onEvent(ConsultationSocketEvent.Disconnected(error.localizedMessage ?: "Không thể kết nối phòng tư vấn"))
+                Log.e("ConsultationChat", "Topic subscription error")
+                onEvent(ConsultationSocketEvent.Disconnected("Không thể kết nối phòng tư vấn"))
             })
         )
         disposables.add(
             client.topic("/user/queue/consultation-errors").subscribe({ message ->
                 parseError(message.payload, threadId)?.let(onEvent)
             }, { error ->
-                Log.e("ConsultationChat", "Error queue subscription failed", error)
+                Log.e("ConsultationChat", "Error queue subscription failed")
             })
         )
     }
