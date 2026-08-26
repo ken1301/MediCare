@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -184,6 +185,38 @@ class ConsultationRoomViewModelTest {
         }
     }
 
+    @Test
+    fun completeConsultation_userMessage_masksIOExceptionWithUrlAndPreservesShortDomainError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val thread = thread(status = BookingStatus.ACTIVE)
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/consultations/702/complete")
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread),
+                messagesResult = Result.success(emptyList()),
+                completeResult = Result.failure(ioException)
+            )
+            val socket = FakeConsultationSocketGateway()
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+            viewModel.loadRoom(bookingId = 702L)
+            advanceUntilIdle()
+
+            viewModel.completeConsultation(702L) {}
+            advanceUntilIdle()
+
+            assertEquals("Không thể kết thúc phiên tư vấn", viewModel.state.value.error)
+
+            repository.completeResult = Result.failure(IllegalStateException("Phiên tư vấn đã bị khóa"))
+            viewModel.completeConsultation(702L) {}
+            advanceUntilIdle()
+
+            assertEquals("Phiên tư vấn đã bị khóa", viewModel.state.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun thread(status: BookingStatus): ConsultationThreadResponse {
         return ConsultationThreadResponse(
             id = 900L,
@@ -234,7 +267,7 @@ class ConsultationRoomViewModelTest {
 private class FakeConsultationBookingDataSource(
     private val provisionResult: Result<ConsultationThreadResponse>,
     private val messagesResult: Result<List<ConsultationMessage>>,
-    private val completeResult: Result<BookingResponse> = Result.failure(IllegalStateException("complete not configured")),
+    var completeResult: Result<BookingResponse> = Result.failure(IllegalStateException("complete not configured")),
 ) : BookingDataSource {
     var provisionBookingId: Long? = null
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.AlwaysOnlineNetworkStateProvider
 import com.example.medicare.core.data.network.NetworkStateProvider
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.booking.data.remote.ConsultationSocketEvent
 import com.example.medicare.feature.booking.domain.model.ConsultationMessage
 import com.example.medicare.feature.booking.domain.model.ConsultationThreadResponse
@@ -79,7 +80,7 @@ class ConsultationRoomViewModel(
                 loadMessages(thread.id)
                 connectWebSocket(thread.id)
             }.onFailure { e ->
-                _state.update { it.copy(isLoading = false, error = e.message ?: "Lỗi khi vào phòng tư vấn") }
+                _state.update { it.copy(isLoading = false, error = e.userMessage("Lỗi khi vào phòng tư vấn")) }
             }
         }
     }
@@ -95,7 +96,7 @@ class ConsultationRoomViewModel(
             result.onSuccess { messages ->
                 _state.update { it.copy(isLoading = false, messages = messages, error = null) }
             }.onFailure { e ->
-                _state.update { it.copy(isLoading = false, error = e.message ?: "Lỗi khi tải tin nhắn") }
+                _state.update { it.copy(isLoading = false, error = e.userMessage("Lỗi khi tải tin nhắn")) }
             }
         }
     }
@@ -168,7 +169,7 @@ class ConsultationRoomViewModel(
         val request = SendConsultationMessageRequest(content = normalized)
         val payload = gson.toJson(request)
         val queued = webSocketClient.send(threadId, payload) { error ->
-            _state.update { it.copy(error = error.message ?: "Không thể gửi tin nhắn") }
+            _state.update { it.copy(error = error.userMessage("Không thể gửi tin nhắn")) }
         }
         if (!queued) {
             _state.update { it.copy(error = "Phòng tư vấn chưa sẵn sàng để gửi tin nhắn") }
@@ -190,7 +191,7 @@ class ConsultationRoomViewModel(
                 }
                 onDone()
             }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.message) }
+                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể kết thúc phiên tư vấn")) }
             }
         }
     }
@@ -208,7 +209,7 @@ class ConsultationRoomViewModel(
                     )
                 }
             }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.message) }
+                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hạn chế nhắn tin")) }
             }
         }
     }
@@ -226,7 +227,7 @@ class ConsultationRoomViewModel(
                     )
                 }
             }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.message) }
+                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hủy hạn chế nhắn tin")) }
             }
         }
     }
