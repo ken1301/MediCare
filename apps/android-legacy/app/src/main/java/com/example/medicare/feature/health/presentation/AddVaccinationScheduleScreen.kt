@@ -68,12 +68,23 @@ fun AddVaccinationScheduleScreen(
             .flatMap { it.vaccinations }
             .firstOrNull { dose -> dose.doseId == doseId && (vaccineId == null || dose.recordId == vaccineId) }
     }
-    val canSubmit = !uiState.isSubmitting && (isEdit || vaccineName.isNotBlank())
+    val editingGroup = remember(uiState.vaccinationGroups, editingDose) {
+        if (editingDose == null) null
+        else uiState.vaccinationGroups.firstOrNull { group ->
+            group.vaccinations.any { dose -> dose.doseId == editingDose.doseId }
+        }
+    }
+    val isCompletedDoseEdit = isEdit && editingDose?.status?.equals("COMPLETED", ignoreCase = true) == true
+    val canSubmit = !uiState.isSubmitting && if (isEdit) {
+        editingDose != null && editingGroup != null
+    } else {
+        vaccineName.isNotBlank()
+    }
 
     LaunchedEffect(editingDose?.doseId) {
         if (isEdit && editingDose != null && !hasPrefilledEdit) {
             selectedDose = editingDose.doseNumber
-            isCompleted = true
+            isCompleted = editingDose.status.equals("COMPLETED", ignoreCase = true)
             clinicName = editingDose.clinicName.orEmpty()
             notes = editingDose.notes.orEmpty()
             selectedDate = parseIsoDate(editingDose.dateGiven ?: editingDose.plannedDate) ?: Date()
@@ -111,7 +122,7 @@ fun AddVaccinationScheduleScreen(
             calendar.get(Calendar.DAY_OF_MONTH)
         ).apply {
             val todayMillis = LocalDate.now(BUSINESS_ZONE).toDateAtStartOfDay().time
-            if (isEdit || isCompleted) {
+            if (isCompleted) {
                 datePicker.maxDate = todayMillis
             } else {
                 datePicker.minDate = todayMillis
@@ -144,17 +155,23 @@ fun AddVaccinationScheduleScreen(
             Box(modifier = Modifier.padding(24.dp)) {
                 Button(
                     onClick = {
-                        if (vaccineName.isBlank() && !isEdit) {
-                            Toast.makeText(context, "Vui lòng nhập tên vắc xin", Toast.LENGTH_SHORT).show()
-                            return@Button
+                        if (isEdit) {
+                            if (editingDose == null || editingGroup == null) {
+                                return@Button
+                            }
+                        } else {
+                            if (vaccineName.isBlank()) {
+                                Toast.makeText(context, "Vui lòng nhập tên vắc xin", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                         }
                         val selectedLocalDate = selectedDate.toLocalDate()
                         val today = LocalDate.now(BUSINESS_ZONE)
-                        if ((isEdit || isCompleted) && selectedLocalDate.isAfter(today)) {
+                        if (isCompleted && selectedLocalDate.isAfter(today)) {
                             Toast.makeText(context, "Ngày tiêm thực tế không được ở tương lai", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
-                        if (!isEdit && !isCompleted && selectedLocalDate.isBefore(today)) {
+                        if (!isCompleted && selectedLocalDate.isBefore(today)) {
                             Toast.makeText(context, "Ngày dự kiến không được ở quá khứ", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
@@ -162,16 +179,35 @@ fun AddVaccinationScheduleScreen(
                         val trimmedClinicName = clinicName.trim().ifBlank { null }
                         val trimmedNotes = notes.trim().ifBlank { null }
                         
-                        if (doseId != null) {
-                            viewModel.administerDose(
-                                doseId = doseId,
-                                request = AdministerDoseRequest(
-                                    dateAdministered = dateStr,
-                                    location = trimmedClinicName,
-                                    notes = trimmedNotes
-                                ),
-                                onSuccess = {}
-                            )
+                        if (isEdit) {
+                            val dose = editingDose ?: return@Button
+                            val group = editingGroup ?: return@Button
+                            val currentDoseId = doseId ?: return@Button
+
+                            if (isCompleted) {
+                                viewModel.administerDose(
+                                    doseId = currentDoseId,
+                                    request = AdministerDoseRequest(
+                                        dateAdministered = dateStr,
+                                        location = trimmedClinicName,
+                                        notes = trimmedNotes
+                                    ),
+                                    onSuccess = {}
+                                )
+                            } else {
+                                viewModel.createVaccinationPlan(
+                                    profileId = profileId,
+                                    request = CreateVaccinationRequest(
+                                        vaccineName = group.stageLabel,
+                                        doseNumber = selectedDose,
+                                        status = "PENDING",
+                                        date = dateStr,
+                                        location = trimmedClinicName,
+                                        notes = trimmedNotes
+                                    ),
+                                    onSuccess = {}
+                                )
+                            }
                         } else {
                             viewModel.createVaccinationPlan(
                                 profileId = profileId,
@@ -266,7 +302,7 @@ fun AddVaccinationScheduleScreen(
                     }
 
                     Text("TRẠNG THÁI", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
-                    if (isEdit) {
+                    if (isCompletedDoseEdit) {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(PrimaryBlue),
                             verticalAlignment = Alignment.CenterVertically,
