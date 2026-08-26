@@ -96,11 +96,19 @@ fun DoctorVerificationScreen(
                 }
 
                 hasInitialLoadError -> {
-                    VerificationLoadErrorState(
-                        message = state.error.orEmpty(),
-                        onRetry = viewModel::loadStatus,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Header(onBack = onBack)
+                        VerificationLoadErrorState(
+                            message = state.error.orEmpty(),
+                            onRetry = viewModel::loadStatus,
+                        )
+                    }
                 }
 
                 else -> {
