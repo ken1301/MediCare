@@ -339,7 +339,7 @@ fun MedicineScreen(
         }
 
         FloatingActionButton(
-            onClick = onAddMedicineClick,
+            onClick = { if (!isActionLoading) onAddMedicineClick() },
             containerColor = PrimaryBlue,
             contentColor = Color.White,
             modifier = Modifier
@@ -409,8 +409,10 @@ fun MedicineScreen(
                             textColor = Color(0xFFC62828),
                             background = Color(0xFFFFEBEE),
                             onClick = {
-                                viewModel.deleteMedicine(medicine.id)
-                                sheetVisible = false
+                                if (!isActionLoading) {
+                                    viewModel.deleteMedicine(medicine.id)
+                                    sheetVisible = false
+                                }
                             },
                         )
                     }

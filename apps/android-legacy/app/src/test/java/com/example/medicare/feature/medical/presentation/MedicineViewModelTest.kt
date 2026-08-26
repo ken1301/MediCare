@@ -1,0 +1,351 @@
+package com.example.medicare.feature.medical.presentation
+
+import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.storage.SecureSessionManager
+import com.example.medicare.core.data.storage.SessionEvent
+import com.example.medicare.core.data.storage.SessionGeneration
+import com.example.medicare.feature.medical.data.remote.CabinetMedicineResponse
+import com.example.medicare.feature.medical.data.remote.CabinetResponse
+import com.example.medicare.feature.medical.data.remote.CheckInRequest
+import com.example.medicare.feature.medical.data.remote.CreateCabinetMedicineRequest
+import com.example.medicare.feature.medical.data.remote.CreateCabinetRequest
+import com.example.medicare.feature.medical.data.remote.CreateMedicationScheduleRequest
+import com.example.medicare.feature.medical.data.remote.MedicationLogResponse
+import com.example.medicare.feature.medical.data.remote.MedicationScheduleResponse
+import com.example.medicare.feature.medical.data.remote.MedicineApi
+import com.example.medicare.feature.medical.data.remote.PagedMedicationResponse
+import com.example.medicare.feature.medical.data.remote.ParseOcrRequest
+import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
+import com.example.medicare.feature.medical.data.remote.UpdateCabinetMedicineRequest
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import retrofit2.Response
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MedicineViewModelTest {
+
+    @Test
+    fun addMedicine_sequentialCallsRemainUsableAfterFetchCabinetRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.cabinetState.value is CabinetState.Success)
+            assertEquals(100L, (viewModel.cabinetState.value as CabinetState.Success).cabinetId)
+
+            var firstSuccess = false
+            var firstError: String? = null
+            viewModel.addMedicine(
+                name = "Paracetamol",
+                quantity = 1.0,
+                unit = "viên",
+                inventoryUnit = null,
+                expiryDate = null,
+                onSuccess = { firstSuccess = true },
+                onError = { firstError = it }
+            )
+            advanceUntilIdle()
+
+            assertTrue(firstSuccess)
+            assertNull(firstError)
+            assertEquals(1, api.addMedicineCalls.size)
+
+            var secondSuccess = false
+            var secondError: String? = null
+            viewModel.addMedicine(
+                name = "Ibuprofen",
+                quantity = 2.0,
+                unit = "viên",
+                inventoryUnit = null,
+                expiryDate = null,
+                onSuccess = { secondSuccess = true },
+                onError = { secondError = it }
+            )
+            advanceUntilIdle()
+
+            assertTrue(secondSuccess)
+            assertNull(secondError)
+            assertEquals(2, api.addMedicineCalls.size)
+            assertEquals("Paracetamol", api.addMedicineCalls[0].medicineName)
+            assertEquals("Ibuprofen", api.addMedicineCalls[1].medicineName)
+            assertTrue(viewModel.cabinetState.value is CabinetState.Success)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun toggleDose_failureWithExplicitTargetProfile_callsGetTodayLogsWithTargetProfileId() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                checkInError = IOException("Network check-in failed")
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            viewModel.fetchTodaySchedule(99L)
+            advanceUntilIdle()
+
+            val dependentProfileId = 99L
+            api.getTodayLogsCalls.clear()
+
+            viewModel.toggleDose(logId = 55L, currentTaken = false, targetProfileId = dependentProfileId)
+            advanceUntilIdle()
+
+            assertEquals(1, api.getTodayLogsCalls.size)
+            assertEquals(dependentProfileId, api.getTodayLogsCalls.first())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun deleteMedicine_ignoresDuplicateCallWhileInFlight_andResetsLoadingAfterCompletionAndFailure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi().apply {
+                deleteGate = gate
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            viewModel.deleteMedicine(medicineId = 10L)
+            testScheduler.runCurrent()
+
+            assertTrue(viewModel.isActionLoading.value)
+            assertEquals(1, api.deleteCalls.size)
+
+            viewModel.deleteMedicine(medicineId = 20L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.deleteCalls.size)
+            assertTrue(viewModel.isActionLoading.value)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.isActionLoading.value)
+
+            api.deleteGate = null
+            api.deleteError = IOException("Delete failed")
+            viewModel.deleteMedicine(medicineId = 30L)
+            advanceUntilIdle()
+
+            assertFalse(viewModel.isActionLoading.value)
+            assertEquals(2, api.deleteCalls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+}
+
+private class FakeMedicineApi : MedicineApi {
+    var getCabinetResponse: Response<ApiResponse<CabinetResponse>> = Response.success(
+        ApiResponse(
+            success = true,
+            data = CabinetResponse(
+                id = 100L,
+                medicines = listOf(
+                    CabinetMedicineResponse(id = 1L, medicineName = "Initial Medicine", quantity = 10.0)
+                )
+            )
+        )
+    )
+    val addMedicineCalls = mutableListOf<CreateCabinetMedicineRequest>()
+    var addMedicineResponse: Response<ApiResponse<CabinetMedicineResponse>> = Response.success(
+        ApiResponse(
+            success = true,
+            data = CabinetMedicineResponse(id = 2L, medicineName = "Added Medicine", quantity = 5.0)
+        )
+    )
+
+    var deleteGate: CompletableDeferred<Unit>? = null
+    val deleteCalls = mutableListOf<Pair<Long, Long>>()
+    var deleteResponse: Response<ApiResponse<Unit>> = Response.success(
+        ApiResponse(success = true, data = Unit)
+    )
+    var deleteError: Throwable? = null
+
+    val getTodayLogsCalls = mutableListOf<Long>()
+    var checkInError: Throwable? = null
+    var checkInResponse: Response<ApiResponse<Unit>> = Response.success(
+        ApiResponse(success = true, data = Unit)
+    )
+
+    override suspend fun getCabinet(familyId: String): Response<ApiResponse<CabinetResponse>> {
+        return getCabinetResponse
+    }
+
+    override suspend fun addMedicineToCabinet(
+        cabinetId: Long,
+        request: CreateCabinetMedicineRequest
+    ): Response<ApiResponse<CabinetMedicineResponse>> {
+        addMedicineCalls.add(request)
+        return addMedicineResponse
+    }
+
+    override suspend fun updateCabinetMedicine(
+        cabinetId: Long,
+        medicineId: Long,
+        request: UpdateCabinetMedicineRequest
+    ): Response<ApiResponse<CabinetMedicineResponse>> = TODO("Not implemented")
+
+    override suspend fun deleteCabinetMedicine(
+        cabinetId: Long,
+        medicineId: Long
+    ): Response<ApiResponse<Unit>> {
+        deleteCalls.add(Pair(cabinetId, medicineId))
+        deleteGate?.await()
+        deleteError?.let { throw it }
+        return deleteResponse
+    }
+
+    override suspend fun createCabinet(request: CreateCabinetRequest): Response<ApiResponse<CabinetResponse>> = TODO("Not implemented")
+
+    override suspend fun getTodayLogs(profileId: Long): Response<ApiResponse<List<MedicationLogResponse>>> {
+        getTodayLogsCalls.add(profileId)
+        return Response.success(ApiResponse(success = true, data = listOf(
+            MedicationLogResponse(id = 55L, medicineName = "Med", status = "PENDING", scheduledTime = "08:00")
+        )))
+    }
+
+    override suspend fun checkInDose(logId: Long, request: CheckInRequest): Response<ApiResponse<Unit>> {
+        checkInError?.let { throw it }
+        return checkInResponse
+    }
+
+    override suspend fun getMedicationSchedules(
+        profileId: Long,
+        page: Int,
+        size: Int,
+        sort: String
+    ): Response<ApiResponse<PagedMedicationResponse>> = TODO("Not implemented")
+
+    override suspend fun createMedicationSchedule(
+        profileId: Long,
+        request: CreateMedicationScheduleRequest
+    ): Response<ApiResponse<MedicationScheduleResponse>> = TODO("Not implemented")
+
+    override suspend fun deleteMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
+    override suspend fun completeMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
+    override suspend fun parseOcrText(request: ParseOcrRequest): Response<ApiResponse<List<ParsedMedicationDto>>> = TODO("Not implemented")
+}
+
+private fun createFakeSecureSessionManager(
+    familyId: String? = "10",
+    activeProfileId: Long? = 1L
+): SecureSessionManager {
+    val unsafeField = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe")
+    unsafeField.isAccessible = true
+    val unsafe = unsafeField.get(null) as sun.misc.Unsafe
+    val sessionManager = unsafe.allocateInstance(SecureSessionManager::class.java) as SecureSessionManager
+
+    val storage = mutableMapOf<String, Any?>()
+    if (familyId != null) storage["x_family_id"] = familyId
+    if (activeProfileId != null) storage["active_profile_id"] = activeProfileId
+
+    val fakeEditor = java.lang.reflect.Proxy.newProxyInstance(
+        android.content.SharedPreferences.Editor::class.java.classLoader,
+        arrayOf(android.content.SharedPreferences.Editor::class.java)
+    ) { proxy, method, args ->
+        when (method?.name) {
+            "putString", "putLong", "putBoolean", "putInt", "putFloat", "putStringSet" -> {
+                if (args != null && args.size >= 2 && args[0] is String) {
+                    storage[args[0] as String] = args[1]
+                }
+                proxy
+            }
+            "remove" -> {
+                if (args != null && args.size >= 1 && args[0] is String) {
+                    storage.remove(args[0] as String)
+                }
+                proxy
+            }
+            "clear" -> {
+                storage.clear()
+                proxy
+            }
+            "apply", "commit" -> null
+            else -> proxy
+        }
+    } as android.content.SharedPreferences.Editor
+
+    val fakePrefs = java.lang.reflect.Proxy.newProxyInstance(
+        android.content.SharedPreferences::class.java.classLoader,
+        arrayOf(android.content.SharedPreferences::class.java)
+    ) { _, method, args ->
+        when (method?.name) {
+            "getString" -> storage[args[0] as String] as? String ?: args[1]
+            "getLong" -> storage[args[0] as String] as? Long ?: args[1]
+            "getBoolean" -> storage[args[0] as String] as? Boolean ?: args[1]
+            "getInt" -> storage[args[0] as String] as? Int ?: args[1]
+            "getFloat" -> storage[args[0] as String] as? Float ?: args[1]
+            "getStringSet" -> storage[args[0] as String] as? Set<String> ?: args[1]
+            "contains" -> storage.containsKey(args[0] as String)
+            "edit" -> fakeEditor
+            else -> null
+        }
+    } as android.content.SharedPreferences
+
+    fun setField(name: String, value: Any?) {
+        val field = SecureSessionManager::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        field.set(sessionManager, value)
+    }
+
+    val familyFlow = MutableStateFlow(familyId)
+    val activeProfileFlow = MutableStateFlow(activeProfileId)
+    val tokenFlow = MutableStateFlow<String?>(null)
+    val refreshTokenFlow = MutableStateFlow<String?>(null)
+    val sessionEvents = MutableSharedFlow<SessionEvent>(extraBufferCapacity = 1)
+    val userRoleFlow = MutableStateFlow<String?>(null)
+    val userEmailFlow = MutableStateFlow<String?>(null)
+    val userNameFlow = MutableStateFlow<String?>(null)
+    val userAvatarFlow = MutableStateFlow<String?>(null)
+
+    setField("encryptedPrefs", fakePrefs)
+    setField("sessionGeneration", SessionGeneration())
+    setField("_tokenFlow", tokenFlow)
+    setField("tokenFlow", tokenFlow)
+    setField("_refreshTokenFlow", refreshTokenFlow)
+    setField("refreshTokenFlow", refreshTokenFlow)
+    setField("_sessionEvents", sessionEvents)
+    setField("sessionEvents", sessionEvents)
+    setField("_familyIdFlow", familyFlow)
+    setField("familyIdFlow", familyFlow)
+    setField("_activeProfileIdFlow", activeProfileFlow)
+    setField("activeProfileIdFlow", activeProfileFlow)
+    setField("_userRoleFlow", userRoleFlow)
+    setField("userRoleFlow", userRoleFlow)
+    setField("_userEmailFlow", userEmailFlow)
+    setField("userEmailFlow", userEmailFlow)
+    setField("_userNameFlow", userNameFlow)
+    setField("userNameFlow", userNameFlow)
+    setField("_userAvatarFlow", userAvatarFlow)
+    setField("userAvatarFlow", userAvatarFlow)
+
+    return sessionManager
+}

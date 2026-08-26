@@ -305,7 +305,7 @@ fun MedicineScheduleScreen(
                                         ScheduleRow(
                                             log = log,
                                             showDivider = index < section.items.lastIndex,
-                                            onToggle = { viewModel.toggleDose(log.id, log.status == "TAKEN") },
+                                            onToggle = { viewModel.toggleDose(log.id, log.status == "TAKEN", resolvedProfileId) },
                                             onDelete = {
                                                 log.medicationId?.let { medId ->
                                                     viewModel.deleteSchedule(medId, resolvedProfileId)
