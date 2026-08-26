@@ -1,8 +1,11 @@
 package com.medicare.backend.features.medication.dto.request;
 
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,10 +37,13 @@ public class CreateMedicationRequest {
     @NotNull(message = "Tần suất uống thuốc không được để trống")
     private MedicationFrequency frequency;
 
+    @Positive(message = "Số lần uống trong ngày phải lớn hơn 0")
+    @Max(value = 24, message = "Số lần uống trong ngày không được vượt quá 24")
     private Integer timesPerDay;
 
     // Danh sách giờ uống thuốc, VD: ["08:00", "13:00", "20:00"]
-    private List<String> timeSlots;
+    @Size(max = 24, message = "Số lượng khung giờ không được vượt quá 24")
+    private List<@Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "Định dạng giờ không hợp lệ. Vui lòng dùng HH:mm (VD: 08:00)") String> timeSlots;
 
     @NotNull(message = "Ngày bắt đầu không được để trống")
     private LocalDate startDate;

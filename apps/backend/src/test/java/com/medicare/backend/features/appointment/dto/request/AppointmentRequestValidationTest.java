@@ -69,6 +69,17 @@ class AppointmentRequestValidationTest {
                         || violation.getPropertyPath().toString().equals("notes")));
     }
 
+    @Test
+    void updateRequestPermitsPastAppointmentDate() {
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .appointmentDate(java.time.Instant.now().minusSeconds(86400))
+                .build();
+
+        Set<ConstraintViolation<AppointmentUpdateRequest>> violations = validator.validate(request);
+        assertTrue(violations.stream().noneMatch(v -> v.getPropertyPath().toString().equals("appointmentDate")),
+                "AppointmentUpdateRequest should permit past appointmentDate at DTO boundary");
+    }
+
     private static void assertHasViolation(Set<? extends ConstraintViolation<?>> violations,
                                            String property,
                                            String message) {

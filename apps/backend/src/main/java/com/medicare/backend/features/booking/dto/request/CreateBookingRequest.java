@@ -3,6 +3,7 @@ package com.medicare.backend.features.booking.dto.request;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -10,9 +11,11 @@ import lombok.Data;
 public class CreateBookingRequest {
 
     @NotNull(message = "Doctor ID is required")
+    @Positive(message = "Doctor ID must be positive")
     private Long doctorId;
 
     @NotNull(message = "healthProfileId is required")
+    @Positive(message = "healthProfileId must be positive")
     private Long healthProfileId;
 
     @NotNull(message = "Request type is required")

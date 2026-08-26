@@ -195,4 +195,33 @@ class VaccinationRequestValidationTest {
             assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("doseIntervalDays")));
         }
     }
+
+    @Test
+    @DisplayName("AdministerDoseRequest validates past/present date and field boundaries")
+    void administerDoseRequest_validatesContract() {
+        AdministerDoseRequest validReq = AdministerDoseRequest.builder()
+                .dateAdministered(LocalDate.now())
+                .location("a".repeat(200))
+                .administeredBy("b".repeat(200))
+                .notes("c".repeat(5000)) // TEXT column supports long notes
+                .build();
+        assertTrue(validator.validate(validReq).isEmpty(), "Valid AdministerDoseRequest should pass validation");
+
+        AdministerDoseRequest futureReq = AdministerDoseRequest.builder()
+                .dateAdministered(LocalDate.now().plusDays(1))
+                .build();
+        Set<ConstraintViolation<AdministerDoseRequest>> futureViolations = validator.validate(futureReq);
+        assertFalse(futureViolations.isEmpty());
+        assertTrue(futureViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("dateAdministered")));
+
+        AdministerDoseRequest oversizedReq = AdministerDoseRequest.builder()
+                .dateAdministered(LocalDate.now())
+                .location("a".repeat(201))
+                .administeredBy("b".repeat(201))
+                .build();
+        Set<ConstraintViolation<AdministerDoseRequest>> oversizedViolations = validator.validate(oversizedReq);
+        assertFalse(oversizedViolations.isEmpty());
+        assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("location")));
+        assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("administeredBy")));
+    }
 }

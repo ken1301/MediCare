@@ -8,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 @Data
@@ -24,8 +27,11 @@ public class UpdateMedicationRequest {
     private java.math.BigDecimal doseQuantity;
     private com.medicare.backend.features.medication.enums.MedicineUnit doseUnit;
     private MedicationFrequency frequency;
+    @Positive(message = "Số lần uống trong ngày phải lớn hơn 0")
+    @Max(value = 24, message = "Số lần uống trong ngày không được vượt quá 24")
     private Integer timesPerDay;
-    private List<String> timeSlots;
+    @Size(max = 24, message = "Số lượng khung giờ không được vượt quá 24")
+    private List<@Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "Định dạng giờ không hợp lệ. Vui lòng dùng HH:mm (VD: 08:00)") String> timeSlots;
     private LocalDate startDate;
     private LocalDate endDate;
     @Size(max = 2000, message = "Notes must not exceed 2000 characters")
