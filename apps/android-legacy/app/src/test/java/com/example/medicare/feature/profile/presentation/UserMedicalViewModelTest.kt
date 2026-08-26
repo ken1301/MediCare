@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.TimeZone
@@ -196,6 +197,104 @@ class UserMedicalViewModelTest {
         }
     }
 
+    @Test
+    fun loadProfile_masksIOExceptionUrlAndDoesNotExposeHealthData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val sensitiveUrl = "https://api.medicare.com/health/profile/10?diag=sensitive_condition"
+            val repository = FakeMedicalProfileDataSource(
+                getProfileResult = Result.failure(IOException("Failed to connect to $sensitiveUrl"))
+            )
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Không thể tải hồ sơ sức khỏe", state.profileLoadError)
+            assertEquals("Không thể tải hồ sơ sức khỏe", state.error)
+            assertTrue(state.profileLoadError?.contains("https://") == false)
+            assertTrue(state.profileLoadError?.contains("sensitive_condition") == false)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadGrowthData_masksIOExceptionUrlAndDoesNotExposeHealthData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val sensitiveUrl = "https://api.medicare.com/health/growth/10?history=asthma"
+            val growthApi = FakeGrowthApi().apply {
+                getGrowthRecordsError = IOException("Connection timeout to $sensitiveUrl")
+            }
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(), growthApi)
+
+            viewModel.loadGrowthData(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi kết nối khi tải dữ liệu tăng trưởng", state.growthError)
+            assertTrue(state.growthError?.contains("https://") == false)
+            assertTrue(state.growthError?.contains("asthma") == false)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveGrowthRecord_masksIOExceptionUrlAndDoesNotExposeHealthData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val sensitiveUrl = "https://api.medicare.com/health/growth/10?weight=12.5"
+            val growthApi = FakeGrowthApi().apply {
+                addGrowthError = IOException("Failed POST $sensitiveUrl")
+            }
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(), growthApi)
+
+            viewModel.onGrowthWeightChange("12.5")
+            viewModel.onGrowthHeightChange("85")
+            viewModel.saveGrowthRecord(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi kết nối khi lưu chỉ số tăng trưởng", state.growthError)
+            assertTrue(state.growthError?.contains("https://") == false)
+            assertTrue(state.growthError?.contains("12.5") == false)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_masksIOExceptionUrlAndDoesNotExposeHealthData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val sensitiveUrl = "https://api.medicare.com/health/profile/10?allergy=peanuts"
+            val repository = FakeMedicalProfileDataSource(
+                profile = profile(),
+                updateResult = Result.failure(IOException("Failed PUT $sensitiveUrl"))
+            )
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Cap nhat that bai", state.error)
+            assertTrue(state.error?.contains("https://") == false)
+            assertTrue(state.error?.contains("peanuts") == false)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun profile(): HealthProfile {
         return HealthProfile(
             id = 10L,
@@ -238,14 +337,15 @@ class UserMedicalViewModelTest {
 
 private class FakeMedicalProfileDataSource(
     private val profile: HealthProfile? = null,
-    private val updateResult: Result<Unit> = Result.success(Unit)
+    private val updateResult: Result<Unit> = Result.success(Unit),
+    private val getProfileResult: Result<HealthProfile>? = null
 ) : MedicalProfileDataSource {
     var getFamilyProfileCalls = 0
     var updateProfileCalls = 0
 
     override suspend fun getFamilyProfile(profileId: Long): Result<HealthProfile> {
         getFamilyProfileCalls += 1
-        return profile?.let { Result.success(it) } ?: Result.failure(IllegalStateException("profile not configured"))
+        return getProfileResult ?: profile?.let { Result.success(it) } ?: Result.failure(IllegalStateException("profile not configured"))
     }
 
     override suspend fun updateProfile(
@@ -279,16 +379,20 @@ private class FakeGrowthApi : GrowthApi {
         ApiResponse(success = true, data = emptyList(), message = "ok")
     )
     var addGrowthCalls = 0
+    var getGrowthRecordsError: Throwable? = null
+    var addGrowthError: Throwable? = null
 
     override suspend fun addGrowthRecord(
         profileId: Long,
         request: GrowthRecordCreateRequest
     ): Response<ApiResponse<GrowthRecordResponse>> {
         addGrowthCalls += 1
+        addGrowthError?.let { throw it }
         return addGrowthResponse
     }
 
     override suspend fun getGrowthRecords(profileId: Long): Response<ApiResponse<List<GrowthRecordResponse>>> {
+        getGrowthRecordsError?.let { throw it }
         return recordsResponse
     }
 

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.profile.domain.port.MedicalProfileDataSource
 import com.example.medicare.feature.health.data.remote.GrowthApi
 import com.example.medicare.feature.health.domain.model.GrowthChartPointResponse
@@ -91,11 +92,12 @@ class UserMedicalViewModel(
                     )
                 }
             }.onFailure { e ->
+                val message = e.userMessage("Không thể tải hồ sơ sức khỏe")
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        profileLoadError = e.localizedMessage ?: "Không thể tải hồ sơ sức khỏe",
-                        error = e.localizedMessage ?: "Không thể tải hồ sơ sức khỏe"
+                        profileLoadError = message,
+                        error = message
                     )
                 }
             }
@@ -132,7 +134,7 @@ class UserMedicalViewModel(
                 _uiState.update {
                     it.copy(
                         isGrowthLoading = false,
-                        growthError = e.localizedMessage ?: "Lỗi kết nối khi tải dữ liệu tăng trưởng"
+                        growthError = e.userMessage("Lỗi kết nối khi tải dữ liệu tăng trưởng")
                     )
                 }
             }
@@ -252,7 +254,7 @@ class UserMedicalViewModel(
                 _uiState.update {
                     it.copy(
                         isGrowthSaving = false,
-                        growthError = e.localizedMessage ?: "Lỗi kết nối khi lưu chỉ số tăng trưởng"
+                        growthError = e.userMessage("Lỗi kết nối khi lưu chỉ số tăng trưởng")
                     )
                 }
             }
@@ -304,7 +306,7 @@ class UserMedicalViewModel(
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        error = e.localizedMessage ?: "Cap nhat that bai"
+                        error = e.userMessage("Cap nhat that bai")
                     )
                 }
             }
