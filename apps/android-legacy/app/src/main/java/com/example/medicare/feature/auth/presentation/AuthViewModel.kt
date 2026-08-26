@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireSuccess
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.auth.domain.model.AppRole
 import com.example.medicare.feature.auth.data.remote.AuthApi
@@ -85,13 +86,13 @@ class AuthViewModel(
                         }
                         _authState.value = AuthState.Success(envelope?.message ?: "Đăng nhập thành công")
                     }.onFailure { error ->
-                        _authState.value = AuthState.Error(error.localizedMessage ?: "Đăng nhập thất bại")
+                        _authState.value = AuthState.Error(error.userMessage("Đăng nhập thất bại"))
                     }
                 } else {
                     _authState.value = AuthState.Error(response.errorMessage("Đăng nhập thất bại"))
                 }
             } catch (e: Exception) {
-                _authState.value = AuthState.Error(e.localizedMessage ?: "Lỗi kết nối")
+                _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
         }
     }
@@ -119,13 +120,13 @@ class AuthViewModel(
                         }
                         _authState.value = AuthState.Success(envelope?.message ?: "Đăng nhập thành công")
                     }.onFailure { error ->
-                        _authState.value = AuthState.Error(error.localizedMessage ?: "Đăng nhập bằng Google thất bại")
+                        _authState.value = AuthState.Error(error.userMessage("Đăng nhập bằng Google thất bại"))
                     }
                 } else {
                     _authState.value = AuthState.Error(response.errorMessage("Đăng nhập bằng Google thất bại"))
                 }
             } catch (e: Exception) {
-                _authState.value = AuthState.Error(e.localizedMessage ?: "Lỗi kết nối")
+                _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
         }
     }
@@ -142,7 +143,7 @@ class AuthViewModel(
                 if (response.isSuccessful) {
                     runCatching { envelope.requireSuccess("Đăng ký thất bại") }
                         .onFailure { error ->
-                            _authState.value = AuthState.Error(error.localizedMessage ?: "Đăng ký thất bại")
+                            _authState.value = AuthState.Error(error.userMessage("Đăng ký thất bại"))
                             return@launch
                         }
                     if (auth != null) {
@@ -159,7 +160,7 @@ class AuthViewModel(
                     _authState.value = AuthState.Error(response.errorMessage("Đăng ký thất bại"))
                 }
             } catch (e: Exception) {
-                _authState.value = AuthState.Error(e.localizedMessage ?: "Lỗi kết nối")
+                _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
         }
     }
@@ -180,7 +181,7 @@ class AuthViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _forgotPasswordState.value = ForgotPasswordState.EmailError(e.localizedMessage ?: "Lỗi kết nối")
+                _forgotPasswordState.value = ForgotPasswordState.EmailError(e.userMessage("Lỗi kết nối"))
             }
         }
     }
@@ -201,7 +202,7 @@ class AuthViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _forgotPasswordState.value = ForgotPasswordState.OtpSent(error = e.localizedMessage ?: "Lỗi kết nối")
+                _forgotPasswordState.value = ForgotPasswordState.OtpSent(error = e.userMessage("Lỗi kết nối"))
             }
         }
     }
