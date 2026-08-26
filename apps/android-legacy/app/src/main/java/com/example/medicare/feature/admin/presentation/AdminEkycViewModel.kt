@@ -21,6 +21,8 @@ data class AdminEkycUiState(
     val isLoadingDoctors: Boolean = false,
     val pendingList: List<DoctorVerificationResponse> = emptyList(),
     val doctorList: List<DoctorSummary> = emptyList(),
+    val pendingLoadError: String? = null,
+    val doctorLoadError: String? = null,
     val error: String? = null,
     val message: String? = null,
 )
@@ -39,18 +41,18 @@ class AdminEkycViewModel(
 
     fun loadPending() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingPending = true, error = null) }
+            _uiState.update { it.copy(isLoadingPending = true, pendingLoadError = null) }
             runCatching {
                 withContext(ioDispatcher) {
                     repository.getPendingVerifications()
                 }
             }.onSuccess { pending ->
-                _uiState.update { it.copy(isLoadingPending = false, pendingList = pending) }
+                _uiState.update { it.copy(isLoadingPending = false, pendingList = pending, pendingLoadError = null) }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoadingPending = false,
-                        error = error.userMessage("Không thể tải danh sách chờ duyệt"),
+                        pendingLoadError = error.userMessage("Không thể tải danh sách chờ duyệt"),
                     )
                 }
             }
@@ -59,18 +61,18 @@ class AdminEkycViewModel(
 
     fun loadDoctors() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingDoctors = true, error = null) }
+            _uiState.update { it.copy(isLoadingDoctors = true, doctorLoadError = null) }
             runCatching {
                 withContext(ioDispatcher) {
                     repository.getAllDoctors()
                 }
             }.onSuccess { doctors ->
-                _uiState.update { it.copy(isLoadingDoctors = false, doctorList = doctors) }
+                _uiState.update { it.copy(isLoadingDoctors = false, doctorList = doctors, doctorLoadError = null) }
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isLoadingDoctors = false,
-                        error = error.userMessage("Không thể tải danh sách bác sĩ"),
+                        doctorLoadError = error.userMessage("Không thể tải danh sách bác sĩ"),
                     )
                 }
             }

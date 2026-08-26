@@ -125,7 +125,31 @@ class AdminEkycViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertEquals("Không thể tải danh sách chờ duyệt", state.error)
+            assertEquals("Không thể tải danh sách chờ duyệt", state.pendingLoadError)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun clearTransientMessage_doesNotClearPendingLoadError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect")
+            val api = FakeEkycApi().apply {
+                pendingThrowable = ioException
+                doctorResponses += successDoctors(emptyList())
+            }
+            val repository = EkycRepository(api, FakeMediaApi())
+            val viewModel = AdminEkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            assertEquals("Không thể tải danh sách chờ duyệt", viewModel.uiState.value.pendingLoadError)
+
+            viewModel.clearTransientMessage()
+
+            assertEquals("Không thể tải danh sách chờ duyệt", viewModel.uiState.value.pendingLoadError)
         } finally {
             Dispatchers.resetMain()
         }

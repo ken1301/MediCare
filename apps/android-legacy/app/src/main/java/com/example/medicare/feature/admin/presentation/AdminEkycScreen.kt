@@ -107,10 +107,10 @@ fun AdminEkycScreen() {
                         }
                     }
 
-                    !state.error.isNullOrBlank() && state.pendingList.isEmpty() -> {
+                    !state.pendingLoadError.isNullOrBlank() && state.pendingList.isEmpty() -> {
                         AdminVerificationErrorState(
                             title = "Không thể tải danh sách chờ duyệt",
-                            message = state.error.orEmpty(),
+                            message = state.pendingLoadError.orEmpty(),
                             onRetry = viewModel::loadPending,
                         )
                     }
@@ -148,10 +148,10 @@ fun AdminEkycScreen() {
                         }
                     }
 
-                    !state.error.isNullOrBlank() && state.doctorList.isEmpty() -> {
+                    !state.doctorLoadError.isNullOrBlank() && state.doctorList.isEmpty() -> {
                         AdminVerificationErrorState(
                             title = "Không thể tải danh sách bác sĩ",
-                            message = state.error.orEmpty(),
+                            message = state.doctorLoadError.orEmpty(),
                             onRetry = viewModel::loadDoctors,
                         )
                     }
