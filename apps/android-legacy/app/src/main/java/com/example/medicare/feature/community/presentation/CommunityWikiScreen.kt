@@ -99,8 +99,10 @@ fun CommunityWikiScreen(
     val createSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isLoading by remember { mutableStateOf(true) }
     var articles by remember { mutableStateOf<List<Article>>(emptyList()) }
+    var articleLoadError by remember { mutableStateOf<String?>(null) }
     var selectedArticle by remember { mutableStateOf<Article?>(null) }
     var comments by remember { mutableStateOf<List<ArticleComment>>(emptyList()) }
+    var commentsLoadError by remember { mutableStateOf<String?>(null) }
     var commentsLoading by remember { mutableStateOf(false) }
     var commentDraft by remember { mutableStateOf("") }
     var sendingComment by remember { mutableStateOf(false) }
@@ -130,13 +132,25 @@ fun CommunityWikiScreen(
 
     suspend fun loadArticles() {
         isLoading = true
+        articleLoadError = null
         try {
             articles = withContext(Dispatchers.IO) { repository.getArticles() }
         } catch (e: Exception) {
-            articles = emptyList()
-            android.widget.Toast.makeText(context, e.userMessage("Không thể tải bài viết"), android.widget.Toast.LENGTH_SHORT).show()
+            articleLoadError = e.userMessage("Không thể tải bài viết")
         } finally {
             isLoading = false
+        }
+    }
+
+    suspend fun loadComments(articleId: Long) {
+        commentsLoading = true
+        commentsLoadError = null
+        try {
+            comments = withContext(Dispatchers.IO) { repository.getArticleComments(articleId) }
+        } catch (e: Exception) {
+            commentsLoadError = e.userMessage("Không thể tải bình luận")
+        } finally {
+            commentsLoading = false
         }
     }
 
@@ -159,10 +173,17 @@ fun CommunityWikiScreen(
             .background(Color(0xFFF0F4F8)),
     ) {
         when {
-            isLoading -> {
+            isLoading && articles.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = PrimaryBlue)
                 }
+            }
+
+            articleLoadError != null && articles.isEmpty() -> {
+                WikiArticleLoadErrorState(
+                    message = articleLoadError.orEmpty(),
+                    onRetry = { scope.launch { loadArticles() } },
+                )
             }
 
             articles.isEmpty() -> {
@@ -203,6 +224,14 @@ fun CommunityWikiScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    articleLoadError?.let { message ->
+                        item {
+                            WikiArticleInlineError(
+                                message = message,
+                                onRetry = { scope.launch { loadArticles() } },
+                            )
+                        }
+                    }
                     item {
                         Column(modifier = Modifier.padding(horizontal = 4.dp)) {
                             Text("Cẩm nang sức khỏe", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
@@ -245,15 +274,7 @@ fun CommunityWikiScreen(
                                 selectedArticle = article
                                 commentDraft = ""
                                 scope.launch {
-                                    commentsLoading = true
-                                    comments = try {
-                                        withContext(Dispatchers.IO) { repository.getArticleComments(article.id) }
-                                    } catch (e: Exception) {
-                                        android.widget.Toast.makeText(context, e.userMessage("Không thể tải bình luận"), android.widget.Toast.LENGTH_SHORT).show()
-                                        emptyList()
-                                    } finally {
-                                        commentsLoading = false
-                                    }
+                                    loadComments(article.id)
                                 }
                             },
                             onDoctorClick = { clickedArticle ->
@@ -329,6 +350,16 @@ fun CommunityWikiScreen(
                     ) {
                         CircularProgressIndicator(color = PrimaryBlue)
                     }
+                } else if (commentsLoadError != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(180.dp).padding(20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        WikiArticleInlineError(
+                            message = commentsLoadError.orEmpty(),
+                            onRetry = { scope.launch { loadComments(article.id) } },
+                        )
+                    }
                 } else {
                     LazyColumn(
                         modifier = Modifier
@@ -394,6 +425,8 @@ fun CommunityWikiScreen(
                                             if (it.id == article.id) it.copy(commentCount = it.commentCount + 1) else it
                                         }
                                         commentDraft = ""
+                                    } catch (e: Exception) {
+                                        android.widget.Toast.makeText(context, e.userMessage("Không thể gửi bình luận"), android.widget.Toast.LENGTH_SHORT).show()
                                     } finally {
                                         sendingComment = false
                                     }
@@ -536,6 +569,77 @@ fun CommunityWikiScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WikiArticleLoadErrorState(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Description,
+            contentDescription = null,
+            tint = Color(0xFFB91C1C),
+            modifier = Modifier.size(40.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Không thể tải bài viết",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFF991B1B),
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = message,
+            fontSize = 14.sp,
+            color = Color(0xFF64748B),
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+        ) {
+            Text("Thử lại")
+        }
+    }
+}
+
+@Composable
+private fun WikiArticleInlineError(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFFFF1F2), RoundedCornerShape(8.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = message,
+            color = Color(0xFF991B1B),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+        ) {
+            Text("Thử lại")
         }
     }
 }
