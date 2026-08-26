@@ -230,6 +230,7 @@ fun FamilyPickerScreen(
                             }
 
                             items(uiState.receivedInvitations, key = { it.inviteId }) { invite ->
+                                val isInFlight = uiState.inFlightInvitationIds.contains(invite.inviteId)
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -259,6 +260,7 @@ fun FamilyPickerScreen(
                                         Row {
                                             Button(
                                                 onClick = { viewModel.handleInvitation(invite.inviteId, true) },
+                                                enabled = !isInFlight,
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E)),
                                                 modifier = Modifier.padding(end = AppSpacing.sm),
                                                 contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = 0.dp),
@@ -268,6 +270,7 @@ fun FamilyPickerScreen(
                                             }
                                             OutlinedButton(
                                                 onClick = { viewModel.handleInvitation(invite.inviteId, false) },
+                                                enabled = !isInFlight,
                                                 contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = 0.dp),
                                                 shape = RoundedCornerShape(AppRadius.md),
                                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))

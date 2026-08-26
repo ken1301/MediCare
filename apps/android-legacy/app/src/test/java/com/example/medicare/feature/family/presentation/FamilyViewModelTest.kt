@@ -182,6 +182,66 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun handleInvitation_preventsDoubleSubmitWhenInFlightAndClearsOnCompletion() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repository = FakeFamilyDataSource(acceptGate = gate)
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            val inviteId = 123L
+
+            viewModel.handleInvitation(inviteId, accept = true)
+
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.contains(inviteId))
+
+            viewModel.handleInvitation(inviteId, accept = true)
+            viewModel.handleInvitation(inviteId, accept = false)
+
+            testScheduler.runCurrent()
+
+            assertEquals(1, repository.acceptCalls.size)
+            assertEquals(0, repository.rejectCalls.size)
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.contains(inviteId))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.isEmpty())
+            assertEquals("Đã chấp nhận lời mời", viewModel.uiState.value.message)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun handleInvitation_clearsInFlightOnFailure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(
+                acceptInvitationResult = Result.failure(IllegalStateException("Server Error"))
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            val inviteId = 456L
+            viewModel.handleInvitation(inviteId, accept = true)
+
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.contains(inviteId))
+
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.isEmpty())
+            assertEquals("Server Error", viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -214,10 +274,15 @@ private class FakeFamilyDataSource(
     private val joinFamilyResult: Result<FamilyDetailResponse> = Result.failure(IllegalStateException("join not configured")),
     private val receivedInvitationsResult: Result<List<FamilyInvitationItem>> = Result.success(emptyList()),
     private val sentInvitationsResult: Result<List<FamilyInvitationItem>> = Result.success(emptyList()),
+    private val acceptInvitationResult: Result<Unit> = Result.success(Unit),
+    private val rejectInvitationResult: Result<Unit> = Result.success(Unit),
+    private val acceptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
 ) : FamilyDataSource {
     val createFamilyCalls = mutableListOf<String>()
     val inviteCalls = mutableListOf<Triple<Long, String, String>>()
     val createDependentCalls = mutableListOf<CreateDependentRequest>()
+    val acceptCalls = mutableListOf<Long>()
+    val rejectCalls = mutableListOf<Long>()
     var savedActiveFamilyId: String? = null
     var lastJoinCode: String? = null
 
@@ -240,8 +305,15 @@ private class FakeFamilyDataSource(
     }
     override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> = receivedInvitationsResult
     override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> = sentInvitationsResult
-    override suspend fun acceptInvitation(inviteId: Long): Result<Unit> = Result.success(Unit)
-    override suspend fun rejectInvitation(inviteId: Long): Result<Unit> = Result.success(Unit)
+    override suspend fun acceptInvitation(inviteId: Long): Result<Unit> {
+        acceptCalls += inviteId
+        acceptGate?.await()
+        return acceptInvitationResult
+    }
+    override suspend fun rejectInvitation(inviteId: Long): Result<Unit> {
+        rejectCalls += inviteId
+        return rejectInvitationResult
+    }
     override suspend fun getFamilyJoinCode(): Result<FamilyJoinCodeResponse> =
         Result.failure(IllegalStateException("join code not configured"))
     override suspend fun rotateFamilyJoinCode(): Result<FamilyJoinCodeResponse> =

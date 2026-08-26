@@ -33,7 +33,8 @@ data class FamilyUiState(
     val invitationError: String? = null,
     val joinCodeInfo: FamilyJoinCodeResponse? = null,
     val error: String? = null,
-    val message: String? = null
+    val message: String? = null,
+    val inFlightInvitationIds: Set<Long> = emptySet()
 )
 
 class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
@@ -169,27 +170,35 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
     }
 
     fun handleInvitation(inviteId: Long, accept: Boolean) {
+        if (_uiState.value.inFlightInvitationIds.contains(inviteId)) {
+            return
+        }
+        _uiState.update { it.copy(inFlightInvitationIds = it.inFlightInvitationIds + inviteId) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
-            val result = if (accept) {
-                repository.acceptInvitation(inviteId)
-            } else {
-                repository.rejectInvitation(inviteId)
-            }
+            try {
+                _uiState.update { it.copy(isBusy = true, error = null) }
+                val result = if (accept) {
+                    repository.acceptInvitation(inviteId)
+                } else {
+                    repository.rejectInvitation(inviteId)
+                }
 
-            result.onSuccess {
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        message = if (accept) "Đã chấp nhận lời mời" else "Đã từ chối lời mời"
-                    )
+                result.onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            message = if (accept) "Đã chấp nhận lời mời" else "Đã từ chối lời mời"
+                        )
+                    }
+                    loadInvitations()
+                    if (accept) {
+                        loadFamilies()
+                    }
+                }.onFailure { e ->
+                    _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể xử lý lời mời gia đình")) }
                 }
-                loadInvitations()
-                if (accept) {
-                    loadFamilies()
-                }
-            }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể xử lý lời mời gia đình")) }
+            } finally {
+                _uiState.update { it.copy(inFlightInvitationIds = it.inFlightInvitationIds - inviteId) }
             }
         }
     }
