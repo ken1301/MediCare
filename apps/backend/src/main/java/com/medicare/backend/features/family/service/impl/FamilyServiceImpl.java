@@ -885,7 +885,7 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private void notifyFamilyManagersMemberJoined(Family family, User newMember) {
-        List<User> managers = familyMemberRepository.findAllByFamilyId(family.getId()).stream()
+        List<User> managers = familyMemberRepository.findAllByFamilyIdWithUser(family.getId()).stream()
                 .filter(member -> member.getRole() == FamilyRole.OWNER || member.getRole() == FamilyRole.ADMIN)
                 .map(FamilyMember::getUser)
                 .filter(user -> !user.getId().equals(newMember.getId()))
