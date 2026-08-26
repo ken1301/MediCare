@@ -25,6 +25,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +110,79 @@ class AdminEkycViewModelTest {
         }
     }
 
+    @Test
+    fun loadPending_userMessage_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/admin/ekyc/pending")
+            val api = FakeEkycApi().apply {
+                pendingThrowable = ioException
+                doctorResponses += successDoctors(emptyList())
+            }
+            val repository = EkycRepository(api, FakeMediaApi())
+            val viewModel = AdminEkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Không thể tải danh sách chờ duyệt", state.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun approveVerification_userMessage_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = verification(id = 10L, userId = 101L, userEmail = "doctor@example.com", userFullName = "Dr. Lan")
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/admin/ekyc/10/approve")
+            val api = FakeEkycApi().apply {
+                pendingResponses += successPending(listOf(pending))
+                doctorResponses += successDoctors(emptyList())
+                approveThrowable = ioException
+            }
+            val repository = EkycRepository(api, FakeMediaApi())
+            val viewModel = AdminEkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            viewModel.approveVerification(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Phê duyệt hồ sơ thất bại", state.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun approveVerification_userMessage_preservesDomainError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = verification(id = 10L, userId = 101L, userEmail = "doctor@example.com", userFullName = "Dr. Lan")
+            val domainException = IllegalStateException("Hồ sơ đã được xử lý")
+            val api = FakeEkycApi().apply {
+                pendingResponses += successPending(listOf(pending))
+                doctorResponses += successDoctors(emptyList())
+                approveThrowable = domainException
+            }
+            val repository = EkycRepository(api, FakeMediaApi())
+            val viewModel = AdminEkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            viewModel.approveVerification(10L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Hồ sơ đã được xử lý", state.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun verification(
         id: Long,
         userId: Long,
@@ -164,6 +238,8 @@ class AdminEkycViewModelTest {
 }
 
 private class FakeEkycApi : EkycApi {
+    var pendingThrowable: Throwable? = null
+    var approveThrowable: Throwable? = null
     val pendingResponses = ArrayDeque<Response<ApiResponse<List<DoctorVerificationResponse>>>>()
     val doctorResponses = ArrayDeque<Response<ApiResponse<List<DoctorSummary>>>>()
     val approveResponses = ArrayDeque<Response<ApiResponse<DoctorVerificationResponse>>>()
@@ -182,11 +258,13 @@ private class FakeEkycApi : EkycApi {
     }
 
     override suspend fun getPendingVerifications(): Response<ApiResponse<List<DoctorVerificationResponse>>> {
+        pendingThrowable?.let { throw it }
         return pendingResponses.removeFirst()
     }
 
     override suspend fun approveVerification(id: Long): Response<ApiResponse<DoctorVerificationResponse>> {
         approveCalls += id
+        approveThrowable?.let { throw it }
         return approveResponses.removeFirst()
     }
 
