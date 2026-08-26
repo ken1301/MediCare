@@ -99,7 +99,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
         }
 
         User user = resolveUser(accessor.getUser());
-        if (user == null) {
+        if (user == null || !isAccountAllowed(user)) {
             throw new AccessDeniedException("Unauthorized WebSocket subscription.");
         }
 

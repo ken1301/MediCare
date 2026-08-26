@@ -103,6 +103,23 @@ class JwtChannelInterceptorTest {
                 .hasMessageContaining("Invalid WebSocket subscription destination");
     }
 
+    @Test
+    void preSend_rejectsSubscribeForDisabledUserWithAuthenticatedPrincipal() {
+        JwtChannelInterceptor interceptor = interceptor();
+        User disabledUser = User.builder()
+                .email("disabled@example.com")
+                .passwordHash("hashed")
+                .fullName("Disabled User")
+                .isActive(false)
+                .build();
+        disabledUser.setId(10L);
+        Message<byte[]> message = subscribeMessage("/user/queue/notifications", disabledUser);
+
+        assertThatThrownBy(() -> interceptor.preSend(message, channel))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("Unauthorized WebSocket subscription");
+    }
+
     private JwtChannelInterceptor interceptor() {
         return new JwtChannelInterceptor(
                 jwtService,
