@@ -466,7 +466,7 @@ class MedicineViewModel(
                     fetchSchedules(resolvedProfileId)
                 }
             } catch (e: Exception) {
-                _actionMessage.value = e.localizedMessage ?: "Không thể xóa lịch thuốc"
+                _actionMessage.value = e.userMessage("Không thể xóa lịch thuốc")
             }
         }
     }
