@@ -30,6 +30,7 @@ data class GroupPostDetailState(
     val approvedPosts: List<GroupPost> = emptyList(),
     val myPosts: List<GroupPost> = emptyList(),
     val pendingPosts: List<GroupPost> = emptyList(),
+    val inFlightModerationPostIds: Set<Long> = emptySet(),
     val isLoading: Boolean = false,
     val postLoadError: String? = null,
     val error: String? = null,
@@ -144,23 +145,31 @@ class GroupPostDetailViewModel(
     }
 
     fun approvePost(postId: Long) {
+        if (_uiState.value.inFlightModerationPostIds.contains(postId)) return
+        _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds + postId) }
         viewModelScope.launch {
             try {
                 communityRepository.approvePost(postId)
                 loadPosts()
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.userMessage("Không thể duyệt bài viết")) }
+            } finally {
+                _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds - postId) }
             }
         }
     }
 
     fun rejectPost(postId: Long, reason: String) {
+        if (_uiState.value.inFlightModerationPostIds.contains(postId)) return
+        _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds + postId) }
         viewModelScope.launch {
             try {
                 communityRepository.rejectPost(postId, reason)
                 loadPosts()
             } catch (e: Exception) {
                 _uiState.update { it.copy(error = e.userMessage("Không thể từ chối bài viết")) }
+            } finally {
+                _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds - postId) }
             }
         }
     }

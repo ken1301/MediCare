@@ -230,6 +230,7 @@ fun ModerationQueuePane(
     posts: List<GroupPost>,
     isLoading: Boolean,
     error: String?,
+    inFlightModerationPostIds: Set<Long> = emptySet(),
     onApprove: (Long) -> Unit,
     onReject: (Long, String) -> Unit,
     onRetry: () -> Unit,
@@ -273,7 +274,7 @@ fun ModerationQueuePane(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
-                    enabled = rejectReason.isNotBlank(),
+                    enabled = rejectReason.isNotBlank() && (rejectPostId == null || !inFlightModerationPostIds.contains(rejectPostId)),
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text("Từ chối")
@@ -309,6 +310,7 @@ fun ModerationQueuePane(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(posts, key = { it.id }) { post ->
+                    val isInFlight = inFlightModerationPostIds.contains(post.id)
                     StructuredGroupPostCard(
                         post = post,
                         showStatus = true,
@@ -320,12 +322,20 @@ fun ModerationQueuePane(
                                     .padding(top = 8.dp),
                                 horizontalArrangement = Arrangement.End,
                             ) {
-                                TextButton(onClick = { rejectPostId = post.id }) {
-                                    Text("Từ chối", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                                TextButton(
+                                    onClick = { rejectPostId = post.id },
+                                    enabled = !isInFlight,
+                                ) {
+                                    Text(
+                                        "Từ chối",
+                                        color = if (isInFlight) Color(0xFF94A3B8) else Color(0xFFEF4444),
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
                                     onClick = { onApprove(post.id) },
+                                    enabled = !isInFlight,
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                     shape = RoundedCornerShape(8.dp),
                                 ) {

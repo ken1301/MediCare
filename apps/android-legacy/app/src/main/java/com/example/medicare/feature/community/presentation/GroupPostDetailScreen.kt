@@ -229,6 +229,7 @@ fun GroupPostDetailScreen(
                     posts = state.pendingPosts,
                     isLoading = state.isLoading,
                     error = state.postLoadError,
+                    inFlightModerationPostIds = state.inFlightModerationPostIds,
                     onApprove = { viewModel.approvePost(it) },
                     onReject = { id, reason -> viewModel.rejectPost(id, reason) },
                     onRetry = viewModel::loadPosts,
