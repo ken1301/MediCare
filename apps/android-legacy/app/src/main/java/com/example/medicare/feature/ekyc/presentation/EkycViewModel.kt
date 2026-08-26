@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.ekyc.data.repository.EkycRepository
 import com.example.medicare.feature.ekyc.domain.model.DoctorVerificationResponse
 import com.example.medicare.feature.ekyc.domain.model.VerificationStatus
@@ -69,7 +70,7 @@ class EkycViewModel(
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, error = e.localizedMessage ?: "Không thể tải trạng thái hồ sơ")
+                    it.copy(isLoading = false, error = e.userMessage("Không thể tải trạng thái hồ sơ"))
                 }
             }
         }
@@ -139,7 +140,7 @@ class EkycViewModel(
                     it.copy(
                         isSubmitting = false,
                         message = null,
-                        error = e.localizedMessage ?: "Không thể gửi hồ sơ xác thực bác sĩ",
+                        error = e.userMessage("Không thể gửi hồ sơ xác thực bác sĩ"),
                     )
                 }
             }

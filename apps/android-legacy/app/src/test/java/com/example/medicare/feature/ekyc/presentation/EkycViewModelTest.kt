@@ -24,9 +24,11 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -98,6 +100,58 @@ class EkycViewModelTest {
         }
     }
 
+    @Test
+    fun loadStatus_userMessage_masksIOExceptionWithUrlAndClearsLoading() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val urlErrorMsg = "Failed to connect to http://internal-ekyc.medicare.local:8080/api/v1/ekyc/status"
+            val api = FakeDoctorEkycApi().apply {
+                myVerificationExceptions += IOException(urlErrorMsg)
+            }
+            val repository = EkycRepository(api, FakeDoctorMediaApi())
+            val viewModel = EkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLoading)
+            assertEquals("Không thể tải trạng thái hồ sơ", state.error)
+            assertFalse(state.error?.contains("http://") == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun submit_userMessage_masksIOExceptionWithUrlAndClearsSubmitting() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val rejected = verification(status = VerificationStatus.REJECTED)
+            val api = FakeDoctorEkycApi().apply {
+                myVerificationResponses += successVerification(rejected)
+                submitExceptions += IOException("Failed to connect to http://internal-ekyc.medicare.local:8080/api/v1/ekyc/submit")
+            }
+            val repository = EkycRepository(api, FakeDoctorMediaApi())
+            val viewModel = EkycViewModel(repository, dispatcher)
+            advanceUntilIdle()
+
+            viewModel.onCertificationNumberChange("CERT-UPDATED")
+            viewModel.onSpecialtyChange("Nội tổng quát")
+            viewModel.onHospitalNameChange("MediCare Clinic")
+            viewModel.submit(ContextWrapper(null))
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isSubmitting)
+            assertNull(state.message)
+            assertEquals("Không thể gửi hồ sơ xác thực bác sĩ", state.error)
+            assertFalse(state.error?.contains("http://") == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun verification(
         status: VerificationStatus,
         rejectionReason: String? = null,
@@ -125,10 +179,15 @@ class EkycViewModelTest {
 
 private class FakeDoctorEkycApi : EkycApi {
     val myVerificationResponses = ArrayDeque<Response<ApiResponse<DoctorVerificationResponse>>>()
+    val myVerificationExceptions = ArrayDeque<Throwable>()
     val submitResponses = ArrayDeque<Response<ApiResponse<DoctorVerificationResponse>>>()
+    val submitExceptions = ArrayDeque<Throwable>()
     val submitRequests = mutableListOf<SubmitDoctorVerificationRequest>()
 
     override suspend fun getMyVerificationStatus(): Response<ApiResponse<DoctorVerificationResponse>> {
+        if (myVerificationExceptions.isNotEmpty()) {
+            throw myVerificationExceptions.removeFirst()
+        }
         return myVerificationResponses.removeFirst()
     }
 
@@ -136,6 +195,9 @@ private class FakeDoctorEkycApi : EkycApi {
         request: SubmitDoctorVerificationRequest
     ): Response<ApiResponse<DoctorVerificationResponse>> {
         submitRequests += request
+        if (submitExceptions.isNotEmpty()) {
+            throw submitExceptions.removeFirst()
+        }
         return submitResponses.removeFirst()
     }
 
