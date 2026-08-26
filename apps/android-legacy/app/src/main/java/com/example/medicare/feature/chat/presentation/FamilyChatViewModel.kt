@@ -152,8 +152,7 @@ class FamilyChatViewModel(
                     isSending = false,
                     messages = current.messages.filterNot { it.id == optimistic.id },
                     inputText = content,
-                    error = throwable.localizedMessage
-                        ?: "Không thể gửi tin nhắn gia đình. Vui lòng thử lại.",
+                    error = "Không thể gửi tin nhắn gia đình. Vui lòng thử lại.",
                 )
             }
         }
@@ -209,8 +208,7 @@ class FamilyChatViewModel(
                     current.copy(
                         isLoading = false,
                         isLoadingMore = false,
-                        error = throwable.localizedMessage
-                            ?: "Không thể tải lịch sử trò chuyện gia đình.",
+                        error = "Không thể tải lịch sử trò chuyện gia đình.",
                     )
                 }
             }
