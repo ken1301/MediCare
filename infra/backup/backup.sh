@@ -9,9 +9,15 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
 : "${BACKUP_DIR:=./backups}"
+: "${BACKUP_RETENTION_DAYS:=30}"
 : "${ENV_FILE:=.env}"
 : "${AGE_RECIPIENT_FILE:?AGE_RECIPIENT_FILE must point to an age recipient file}"
 : "${MEDIA_VOLUME_NAME:=medicare_media_data}"
+
+if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "BACKUP_RETENTION_DAYS must be a positive decimal integer: $BACKUP_RETENTION_DAYS" >&2
+  exit 1
+fi
 
 [[ -f "$ENV_FILE" ]] || { echo "Missing env file: $ENV_FILE" >&2; exit 1; }
 [[ -s "$AGE_RECIPIENT_FILE" ]] || { echo "Missing age recipient file" >&2; exit 1; }
@@ -66,3 +72,27 @@ chmod 600 "$db_archive" "$media_archive" "$staging_dir/SHA256SUMS"
 mv "$staging_dir" "$final_dir"
 
 echo "Encrypted backup created: $final_dir"
+
+now_sec="$(date -u +%s)"
+cutoff_sec=$(( now_sec - BACKUP_RETENTION_DAYS * 86400 ))
+cutoff_timestamp="$(date -u -d "@$cutoff_sec" +%Y%m%dT%H%M%SZ 2>/dev/null || date -u -r "$cutoff_sec" +%Y%m%dT%H%M%SZ 2>/dev/null || date -u -d "$BACKUP_RETENTION_DAYS days ago" +%Y%m%dT%H%M%SZ)"
+
+pruned_count=0
+if [[ -d "$BACKUP_DIR" ]]; then
+  for entry in "$BACKUP_DIR"/*; do
+    [[ -d "$entry" ]] || continue
+    dir_name="${entry##*/}"
+    [[ "$dir_name" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+    [[ "$entry" == "$final_dir" || "$dir_name" == "$timestamp" ]] && continue
+    if [[ "$dir_name" < "$cutoff_timestamp" ]]; then
+      echo "Removed old backup: $entry"
+      rm -rf "$entry"
+      pruned_count=$(( pruned_count + 1 ))
+    fi
+  done
+fi
+
+if (( pruned_count > 0 )); then
+  echo "Pruned $pruned_count old backup directory(ies)."
+fi
+
