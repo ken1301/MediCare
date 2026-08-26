@@ -191,7 +191,7 @@ fun GroupPostDetailScreen(
                 GroupPostTab.APPROVED -> ApprovedPostsPane(
                     posts = state.approvedPosts,
                     isLoading = state.isLoading,
-                    error = state.error,
+                    error = state.postLoadError,
                     canModerate = state.isModerator,
                     onNavigateToCreatePost = { onNavigateToCreatePost(groupId) },
                     onLikeClick = { viewModel.toggleLike(it) },
@@ -208,7 +208,7 @@ fun GroupPostDetailScreen(
                 GroupPostTab.MY_POSTS -> MyGroupPostsPane(
                     posts = state.myPosts,
                     isLoading = state.isLoading,
-                    error = state.error,
+                    error = state.postLoadError,
                     onNavigateToCreatePost = { onNavigateToCreatePost(groupId) },
                     onLikeClick = { viewModel.toggleLike(it) },
                     onCommentClick = { viewModel.openCommentSheet(it) },
@@ -226,7 +226,7 @@ fun GroupPostDetailScreen(
                 GroupPostTab.PENDING -> ModerationQueuePane(
                     posts = state.pendingPosts,
                     isLoading = state.isLoading,
-                    error = state.error,
+                    error = state.postLoadError,
                     onApprove = { viewModel.approvePost(it) },
                     onReject = { id, reason -> viewModel.rejectPost(id, reason) },
                     onRetry = viewModel::loadPosts,

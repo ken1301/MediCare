@@ -31,6 +31,7 @@ data class GroupPostDetailState(
     val myPosts: List<GroupPost> = emptyList(),
     val pendingPosts: List<GroupPost> = emptyList(),
     val isLoading: Boolean = false,
+    val postLoadError: String? = null,
     val error: String? = null,
     
     // Comment Sheet State
@@ -118,7 +119,7 @@ class GroupPostDetailViewModel(
 
     fun loadPosts() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, postLoadError = null) }
             try {
                 when (_uiState.value.activeTab) {
                     GroupPostTab.APPROVED -> {
@@ -135,7 +136,7 @@ class GroupPostDetailViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.userMessage("Đã có lỗi xảy ra")) }
+                _uiState.update { it.copy(postLoadError = e.userMessage("Đã có lỗi xảy ra")) }
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }

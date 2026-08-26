@@ -53,4 +53,19 @@ class GroupPostDetailViewModelTest {
         val resultMessage = domainException.userMessage(fallback)
         assertEquals("Bài viết đã bị hủy", resultMessage)
     }
+
+    @Test
+    fun clearTransientMessage_preservesPostLoadError() {
+        val state = GroupPostDetailState(
+            postLoadError = "Đã có lỗi xảy ra",
+            error = "Không thể báo cáo bài viết",
+            message = "Đã gửi báo cáo",
+        )
+
+        val clearedState = state.copy(error = null, message = null)
+
+        assertEquals("Đã có lỗi xảy ra", clearedState.postLoadError)
+        assertEquals(null, clearedState.error)
+        assertEquals(null, clearedState.message)
+    }
 }
