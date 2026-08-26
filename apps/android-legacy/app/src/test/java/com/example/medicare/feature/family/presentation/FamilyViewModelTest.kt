@@ -162,6 +162,26 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun onCreateDependentSubmit_convertsDateFormatToIso() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("Child Name", "5/7/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.createDependentCalls.size)
+            val request = repository.createDependentCalls.first()
+            assertEquals("2020-07-05", request.dateOfBirth)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -197,6 +217,7 @@ private class FakeFamilyDataSource(
 ) : FamilyDataSource {
     val createFamilyCalls = mutableListOf<String>()
     val inviteCalls = mutableListOf<Triple<Long, String, String>>()
+    val createDependentCalls = mutableListOf<CreateDependentRequest>()
     var savedActiveFamilyId: String? = null
     var lastJoinCode: String? = null
 
@@ -229,6 +250,8 @@ private class FakeFamilyDataSource(
         savedActiveFamilyId = id
     }
     override suspend fun getActiveFamilyId(): String? = activeFamilyId
-    override suspend fun createDependentProfile(request: CreateDependentRequest): Result<HealthProfile> =
-        Result.failure(IllegalStateException("dependent profile not configured"))
+    override suspend fun createDependentProfile(request: CreateDependentRequest): Result<HealthProfile> {
+        createDependentCalls += request
+        return Result.failure(IllegalStateException("dependent profile not configured"))
+    }
 }

@@ -327,7 +327,10 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
             _uiState.update { it.copy(error = "Định dạng ngày sinh không đúng") }
             return
         }
-        val formattedDob = "${dateParts[2]}-${dateParts[1]}-${dateParts[0]}"
+        val day = dateParts[0].trim().padStart(2, '0')
+        val month = dateParts[1].trim().padStart(2, '0')
+        val year = dateParts[2].trim()
+        val formattedDob = "$year-$month-$day"
         
         // Convert Gender
         val genderEnum = when (gender) {
