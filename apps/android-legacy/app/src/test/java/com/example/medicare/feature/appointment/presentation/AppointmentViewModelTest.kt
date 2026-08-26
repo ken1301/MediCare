@@ -4,6 +4,7 @@ import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.feature.appointment.data.remote.AppointmentApi
 import com.example.medicare.feature.appointment.data.remote.AppointmentResponse
 import com.example.medicare.feature.appointment.data.remote.CreateAppointmentRequest
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -67,21 +68,76 @@ class AppointmentViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun fetchAppointments_userMessage_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/appointments")
+            val api = FakeAppointmentApi(getAppointmentsError = ioException)
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.fetchAppointments(profileId = 42L)
+            advanceUntilIdle()
+
+            assertEquals(AppointmentState.Error("Không thể tải lịch hẹn"), viewModel.appointmentState.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun createAppointment_userMessage_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/appointments/create")
+            val api = FakeAppointmentApi(createError = ioException)
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            var errorMessage: String? = null
+            var successCalled = false
+            viewModel.createAppointment(
+                profileId = 42L,
+                hospitalName = "Bệnh viện A",
+                doctorName = "Bác sĩ B",
+                isoDate = "2026-09-01T10:00:00Z",
+                address = "123 Street",
+                notes = null,
+                onSuccess = { successCalled = true },
+                onError = { errorMessage = it }
+            )
+            advanceUntilIdle()
+
+            assertEquals("Không thể tạo lịch hẹn", errorMessage)
+            assertFalse(successCalled)
+            assertFalse(viewModel.isActionLoading.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeAppointmentApi(
+    private val getAppointmentsError: Throwable? = null,
+    private val createError: Throwable? = null,
     private val cancelResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
     private val completeResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
 ) : AppointmentApi {
     override suspend fun getAppointments(
         profileId: Long,
-    ): Response<ApiResponse<List<AppointmentResponse>>> = Response.success(
-        ApiResponse(success = true, data = emptyList())
-    )
+    ): Response<ApiResponse<List<AppointmentResponse>>> {
+        getAppointmentsError?.let { throw it }
+        return Response.success(ApiResponse(success = true, data = emptyList()))
+    }
 
     override suspend fun createAppointment(
         request: CreateAppointmentRequest,
-    ): Response<ApiResponse<AppointmentResponse>> = successResponse()
+    ): Response<ApiResponse<AppointmentResponse>> {
+        createError?.let { throw it }
+        return successResponse()
+    }
 
     override suspend fun cancelAppointment(
         appointmentId: Long,

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.appointment.data.remote.AppointmentApi
 import com.example.medicare.feature.appointment.data.remote.CreateAppointmentRequest
 import kotlinx.coroutines.CoroutineDispatcher
@@ -142,7 +143,7 @@ class AppointmentViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _appointmentState.value = AppointmentState.Error(e.message ?: LOAD_APPOINTMENTS_ERROR)
+                _appointmentState.value = AppointmentState.Error(e.userMessage(LOAD_APPOINTMENTS_ERROR))
             }
         }
     }
@@ -182,7 +183,7 @@ class AppointmentViewModel(
                 fetchAppointments(profileId)
             } catch (e: Exception) {
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
-                    onError(e.message ?: CREATE_APPOINTMENT_ERROR)
+                    onError(e.userMessage(CREATE_APPOINTMENT_ERROR))
                 }
             } finally {
                 _isActionLoading.value = false
@@ -202,7 +203,7 @@ class AppointmentViewModel(
                 api.cancelAppointment(appointmentId).requireData(CANCEL_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
-                _actionError.value = e.message ?: CANCEL_APPOINTMENT_ERROR
+                _actionError.value = e.userMessage(CANCEL_APPOINTMENT_ERROR)
             } finally {
                 _isActionLoading.value = false
             }
@@ -221,7 +222,7 @@ class AppointmentViewModel(
                 api.completeAppointment(appointmentId).requireData(COMPLETE_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
-                _actionError.value = e.message ?: COMPLETE_APPOINTMENT_ERROR
+                _actionError.value = e.userMessage(COMPLETE_APPOINTMENT_ERROR)
             } finally {
                 _isActionLoading.value = false
             }
