@@ -7,6 +7,7 @@ import com.medicare.backend.features.community.controller.GroupCreationRequestCo
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.enums.PostStatus;
+import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.lang.reflect.Method;
+import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -130,5 +132,18 @@ class CommunityModuleContractTest {
         assertTrue(query.countQuery().contains("COUNT(c)"));
         assertFalse(query.countQuery().contains("FETCH"));
         assertTrue(query.countQuery().contains("c.groupPost.id = :groupPostId"));
+    }
+
+    @Test
+    void findByIsPrivateFalseAndCategoryInIgnoreCase_hasOrderByAndCategoryInContract() throws NoSuchMethodException {
+        Method method = ChatGroupRepository.class.getMethod(
+                "findByIsPrivateFalseAndCategoryInIgnoreCase",
+                Collection.class
+        );
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("ORDER BY g.id ASC"));
+        assertTrue(query.value().toLowerCase().contains("lower(g.category) in :categories"));
     }
 }

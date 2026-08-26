@@ -30,6 +30,8 @@ import com.medicare.backend.features.community.repository.UserGroupMembershipRep
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
+import com.medicare.backend.features.community.dto.response.ArticleResponse;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.notification.enums.NotificationType;
@@ -891,6 +893,124 @@ class CommunityKnowledgeServiceImplTest {
         verify(userRepository, never()).findByEmail(any());
         verify(articleLikeRepository, never()).countByArticleIdIn(any());
         verify(articleCommentRepository, never()).countByArticleIdIn(any());
+        verify(doctorVerificationRepository, never()).findAllByUserIdIn(any());
+        verify(chatGroupRepository, never()).findByLeadDoctorIdInAndIsPrivateTrue(any());
+        verify(chatGroupRepository, never()).findByIsPrivateFalseAndCategoryInIgnoreCase(any());
+    }
+
+    @Test
+    void getArticles_batchesDoctorVerificationAndChatGroupMetadataForDoctorArticles() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        User doctor1 = user(10L, "doc1@example.com", Role.DOCTOR);
+        User doctor2 = user(11L, "doc2@example.com", Role.DOCTOR);
+        User regularUser = user(12L, "user@example.com", Role.USER);
+
+        Article article1 = Article.builder()
+                .title("Doctor 1 Article")
+                .content("Content 1")
+                .author(doctor1)
+                .build();
+        article1.setId(201L);
+
+        Article article2 = Article.builder()
+                .title("Doctor 2 Article")
+                .content("Content 2")
+                .author(doctor2)
+                .build();
+        article2.setId(202L);
+
+        Article article3 = Article.builder()
+                .title("Regular User Article")
+                .content("Content 3")
+                .author(regularUser)
+                .build();
+        article3.setId(203L);
+
+        DoctorVerification dv1 = DoctorVerification.builder()
+                .user(doctor1)
+                .specialty("Nhi khoa")
+                .hospitalName("Bệnh viện Nhi")
+                .status(VerificationStatus.APPROVED)
+                .build();
+
+        DoctorVerification dv2 = DoctorVerification.builder()
+                .user(doctor2)
+                .specialty("Tim mạch")
+                .hospitalName("Bệnh viện Tim")
+                .status(VerificationStatus.APPROVED)
+                .build();
+
+        ChatGroup privateGroup1 = ChatGroup.builder()
+                .name("Phòng khám Dr 1")
+                .isPrivate(true)
+                .leadDoctor(doctor1)
+                .build();
+        privateGroup1.setId(301L);
+
+        ChatGroup publicGroupNhi = ChatGroup.builder()
+                .name("Cộng đồng Nhi khoa")
+                .category("Nhi khoa")
+                .isPrivate(false)
+                .build();
+        publicGroupNhi.setId(401L);
+
+        ChatGroup publicGroupTim = ChatGroup.builder()
+                .name("Cộng đồng Tim mạch")
+                .category("Tim mạch")
+                .isPrivate(false)
+                .build();
+        publicGroupTim.setId(402L);
+
+        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2, article3));
+
+        when(articleLikeRepository.countByArticleIdIn(any())).thenReturn(List.of());
+        when(articleCommentRepository.countByArticleIdIn(any())).thenReturn(List.of());
+
+        when(doctorVerificationRepository.findAllByUserIdIn(Set.of(10L, 11L)))
+                .thenReturn(List.of(dv1, dv2));
+        when(chatGroupRepository.findByLeadDoctorIdInAndIsPrivateTrue(Set.of(10L, 11L, 12L)))
+                .thenReturn(List.of(privateGroup1));
+        when(chatGroupRepository.findByIsPrivateFalseAndCategoryInIgnoreCase(Set.of("nhi khoa", "tim mạch")))
+                .thenReturn(List.of(publicGroupNhi, publicGroupTim));
+
+        List<ArticleResponse> responses = service.getArticles();
+
+        assertThat(responses).hasSize(3);
+
+        // Article 1 (Doctor 1)
+        ArticleResponse r1 = responses.get(0);
+        assertThat(r1.getId()).isEqualTo(201L);
+        assertThat(r1.getAuthorSpecialty()).isEqualTo("Nhi khoa");
+        assertThat(r1.getAuthorHospitalName()).isEqualTo("Bệnh viện Nhi");
+        assertThat(r1.getAuthorPrivateGroupId()).isEqualTo(301L);
+        assertThat(r1.getAuthorSpecialtyGroupId()).isEqualTo(401L);
+
+        // Article 2 (Doctor 2)
+        ArticleResponse r2 = responses.get(1);
+        assertThat(r2.getId()).isEqualTo(202L);
+        assertThat(r2.getAuthorSpecialty()).isEqualTo("Tim mạch");
+        assertThat(r2.getAuthorHospitalName()).isEqualTo("Bệnh viện Tim");
+        assertThat(r2.getAuthorPrivateGroupId()).isNull();
+        assertThat(r2.getAuthorSpecialtyGroupId()).isEqualTo(402L);
+
+        // Article 3 (Regular User)
+        ArticleResponse r3 = responses.get(2);
+        assertThat(r3.getId()).isEqualTo(203L);
+        assertThat(r3.getAuthorSpecialty()).isNull();
+        assertThat(r3.getAuthorHospitalName()).isNull();
+        assertThat(r3.getAuthorPrivateGroupId()).isNull();
+        assertThat(r3.getAuthorSpecialtyGroupId()).isNull();
+
+        // Verify batch methods called exactly once
+        verify(doctorVerificationRepository).findAllByUserIdIn(Set.of(10L, 11L));
+        verify(chatGroupRepository).findByLeadDoctorIdInAndIsPrivateTrue(Set.of(10L, 11L, 12L));
+        verify(chatGroupRepository).findByIsPrivateFalseAndCategoryInIgnoreCase(Set.of("nhi khoa", "tim mạch"));
+
+        // Verify per-item methods were NEVER called
+        verify(doctorVerificationRepository, never()).findByUserId(any());
+        verify(chatGroupRepository, never()).findByLeadDoctorIdAndIsPrivateTrue(any());
+        verify(chatGroupRepository, never()).findFirstByCategoryIgnoreCaseAndIsPrivateFalse(any());
     }
 
     private CommunityKnowledgeServiceImpl service() {

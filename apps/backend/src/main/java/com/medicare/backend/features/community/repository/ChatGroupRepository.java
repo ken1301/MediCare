@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,12 @@ public interface ChatGroupRepository extends JpaRepository<ChatGroup, Long> {
     Optional<ChatGroup> findFirstByCategoryIgnoreCaseAndIsPrivateFalse(String category);
 
     Optional<ChatGroup> findByLeadDoctorIdAndIsPrivateTrue(Long leadDoctorId);
+
+    @Query("SELECT g FROM ChatGroup g WHERE g.isPrivate = true AND g.leadDoctor.id IN :leadDoctorIds")
+    List<ChatGroup> findByLeadDoctorIdInAndIsPrivateTrue(@Param("leadDoctorIds") Collection<Long> leadDoctorIds);
+
+    @Query("SELECT g FROM ChatGroup g WHERE g.isPrivate = false AND LOWER(g.category) IN :categories ORDER BY g.id ASC")
+    List<ChatGroup> findByIsPrivateFalseAndCategoryInIgnoreCase(@Param("categories") Collection<String> categories);
 
     @Query("""
             SELECT g FROM ChatGroup g

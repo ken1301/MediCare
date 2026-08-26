@@ -78,6 +78,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -133,6 +134,58 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             }
         }
 
+        Set<Long> doctorAuthorIds = new HashSet<>();
+        Set<Long> allAuthorIds = new HashSet<>();
+
+        for (Article article : articles) {
+            User author = article.getAuthor();
+            if (author != null && author.getId() != null) {
+                allAuthorIds.add(author.getId());
+                if (author.getRole() == Role.DOCTOR) {
+                    doctorAuthorIds.add(author.getId());
+                }
+            }
+        }
+
+        Map<Long, DoctorVerification> verificationMap = new HashMap<>();
+        if (!doctorAuthorIds.isEmpty()) {
+            List<DoctorVerification> verifications = doctorVerificationRepository.findAllByUserIdIn(doctorAuthorIds);
+            for (DoctorVerification dv : verifications) {
+                if (dv.getUser() != null && dv.getUser().getId() != null) {
+                    verificationMap.put(dv.getUser().getId(), dv);
+                }
+            }
+        }
+
+        Map<Long, ChatGroup> privateGroupMap = new HashMap<>();
+        if (!allAuthorIds.isEmpty()) {
+            List<ChatGroup> privateGroups = chatGroupRepository.findByLeadDoctorIdInAndIsPrivateTrue(allAuthorIds);
+            for (ChatGroup pg : privateGroups) {
+                if (pg.getLeadDoctor() != null && pg.getLeadDoctor().getId() != null) {
+                    privateGroupMap.put(pg.getLeadDoctor().getId(), pg);
+                }
+            }
+        }
+
+        Set<String> specialtiesToLookup = new HashSet<>();
+        for (DoctorVerification dv : verificationMap.values()) {
+            if (dv.getSpecialty() != null && !dv.getSpecialty().isBlank()) {
+                specialtiesToLookup.add(dv.getSpecialty().trim().toLowerCase(Locale.ROOT));
+            }
+        }
+
+        Map<String, ChatGroup> specialtyGroupMap = new HashMap<>();
+        if (!specialtiesToLookup.isEmpty()) {
+            List<ChatGroup> specialtyGroups = chatGroupRepository.findByIsPrivateFalseAndCategoryInIgnoreCase(specialtiesToLookup);
+            for (ChatGroup sg : specialtyGroups) {
+                if (sg.getCategory() != null && !sg.getCategory().isBlank()) {
+                    specialtyGroupMap.putIfAbsent(sg.getCategory().trim().toLowerCase(Locale.ROOT), sg);
+                }
+            }
+        }
+
+        ArticleBatchMetadata metadata = new ArticleBatchMetadata(verificationMap, privateGroupMap, specialtyGroupMap);
+
         return articles.stream()
                 .map(article -> {
                     Long articleId = article.getId();
@@ -141,7 +194,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                             commentCounts.getOrDefault(articleId, 0L),
                             articleId != null && likedArticleIds.contains(articleId)
                     );
-                    return toArticleResponse(article, currentUserId, stats);
+                    return toArticleResponse(article, currentUserId, stats, metadata);
                 })
                 .toList();
     }
@@ -1231,6 +1284,64 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .commentCount(stats.commentCount())
                 .likedByMe(stats.likedByMe())
                 .build();
+    }
+
+    private ArticleResponse toArticleResponse(
+            Article article,
+            Long currentUserId,
+            ArticleInteractionStats stats,
+            ArticleBatchMetadata metadata
+    ) {
+        User author = article.getAuthor();
+        DoctorVerification verification = author != null && author.getRole() == Role.DOCTOR && author.getId() != null
+                ? metadata.getVerification(author.getId())
+                : null;
+        String specialty = verification != null ? verification.getSpecialty() : null;
+        ChatGroup privateGroup = author != null && author.getId() != null
+                ? metadata.getPrivateGroup(author.getId())
+                : null;
+        ChatGroup specialtyGroup = metadata.getSpecialtyGroup(specialty);
+
+        return ArticleResponse.builder()
+                .id(article.getId())
+                .title(article.getTitle())
+                .content(article.getContent())
+                .tags(article.getTags())
+                .imageUrl(article.getImageUrl())
+                .authorId(author != null ? author.getId() : null)
+                .authorName(author != null ? author.getFullName() : null)
+                .authorAvatarUrl(author != null ? author.getAvatarUrl() : null)
+                .authorRole(author != null && author.getRole() != null ? author.getRole().name() : null)
+                .authorSpecialty(specialty)
+                .authorHospitalName(verification != null ? verification.getHospitalName() : null)
+                .authorPrivateGroupId(privateGroup != null ? privateGroup.getId() : null)
+                .authorSpecialtyGroupId(specialtyGroup != null ? specialtyGroup.getId() : null)
+                .createdAt(article.getCreatedAt())
+                .likeCount(stats.likeCount())
+                .commentCount(stats.commentCount())
+                .likedByMe(stats.likedByMe())
+                .build();
+    }
+
+    private record ArticleBatchMetadata(
+            Map<Long, DoctorVerification> verificationMap,
+            Map<Long, ChatGroup> privateGroupMap,
+            Map<String, ChatGroup> specialtyGroupMap
+    ) {
+        public DoctorVerification getVerification(Long userId) {
+            return userId != null ? verificationMap.get(userId) : null;
+        }
+
+        public ChatGroup getPrivateGroup(Long userId) {
+            return userId != null ? privateGroupMap.get(userId) : null;
+        }
+
+        public ChatGroup getSpecialtyGroup(String specialty) {
+            if (specialty == null || specialty.isBlank()) {
+                return null;
+            }
+            return specialtyGroupMap.get(specialty.trim().toLowerCase(Locale.ROOT));
+        }
     }
 
     private record ArticleInteractionStats(long likeCount, long commentCount, boolean likedByMe) {

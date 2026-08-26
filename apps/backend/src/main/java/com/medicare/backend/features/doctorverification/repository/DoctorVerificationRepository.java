@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,9 @@ public interface DoctorVerificationRepository extends JpaRepository<DoctorVerifi
 
     @EntityGraph(attributePaths = "user")
     Optional<DoctorVerification> findByUserId(Long userId);
+
+    @EntityGraph(attributePaths = "user")
+    List<DoctorVerification> findAllByUserIdIn(Collection<Long> userIds);
 
     Optional<DoctorVerification> findFirstByDocumentUrlEndingWith(String suffix);
 
