@@ -118,6 +118,10 @@ public class VaccinationServiceImpl implements VaccinationService {
 
         vaccinationDoseRepository.save(dose);
 
+        if (targetStatus == DoseStatus.COMPLETED) {
+            rescheduleFutureDoses(record, dose);
+        }
+
         evictDashboardCache(profile);
 
         // 3. Trả về toàn bộ các mũi tiêm thuộc record này để đồng bộ hóa danh sách UI
@@ -150,13 +154,24 @@ public class VaccinationServiceImpl implements VaccinationService {
 
         vaccinationDoseRepository.save(currentDose);
 
+        rescheduleFutureDoses(record, currentDose);
+
+        // Trả về dữ liệu mới nhất
+        List<VaccinationDose> updatedDoses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
+
+        evictDashboardCache(record.getHealthProfile());
+
+        return vaccinationMapper.toRecordResponseWithDoses(record, updatedDoses);
+    }
+
+    private void rescheduleFutureDoses(VaccinationRecord record, VaccinationDose currentDose) {
         // Logic tịnh tiến ngày tiêm (Auto-Rescheduling)
         // Yêu cầu từ Tech Lead: cập nhật lại scheduledDate cho các mũi PENDING tiếp theo
         // Dựa vào dateAdministered của mũi hiện tại và doseIntervalDays
-        if (record.getDoseIntervalDays() != null && record.getDoseIntervalDays() > 0) {
+        if (record.getDoseIntervalDays() != null && record.getDoseIntervalDays() > 0 && currentDose.getDateAdministered() != null) {
             List<VaccinationDose> allDoses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
 
-            LocalDate newBaseDate = request.getDateAdministered();
+            LocalDate newBaseDate = currentDose.getDateAdministered();
             List<VaccinationDose> futureDosesToUpdate = new ArrayList<>();
 
             for (VaccinationDose dose : allDoses) {
@@ -181,13 +196,6 @@ public class VaccinationServiceImpl implements VaccinationService {
                 vaccinationDoseRepository.saveAll(futureDosesToUpdate);
             }
         }
-
-        // Trả về dữ liệu mới nhất
-        List<VaccinationDose> updatedDoses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
-
-        evictDashboardCache(record.getHealthProfile());
-
-        return vaccinationMapper.toRecordResponseWithDoses(record, updatedDoses);
     }
 
     @Override

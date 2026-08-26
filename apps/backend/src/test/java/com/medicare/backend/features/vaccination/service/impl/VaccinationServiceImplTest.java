@@ -333,4 +333,38 @@ public class VaccinationServiceImplTest {
         assertEquals(3, record.getTotalDoses());
         verify(vaccinationRecordRepository, never()).save(record);
     }
+
+    @Test
+    void createVaccinationPlan_completedStatus_reschedulesFuturePendingDoses() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("COMPLETED")
+                .date(LocalDate.of(2026, 1, 6))
+                .build();
+
+        HealthProfile profile = record.getHealthProfile();
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
+                .thenReturn(Optional.of(record));
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(record.getId(), 1))
+                .thenReturn(Optional.of(dose1));
+        when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId()))
+                .thenReturn(List.of(dose1, dose2, dose3));
+
+        vaccinationService.createVaccinationPlan(1L, request);
+
+        assertEquals(DoseStatus.COMPLETED, dose1.getStatus());
+        assertEquals(LocalDate.of(2026, 1, 6), dose1.getDateAdministered());
+
+        verify(vaccinationDoseRepository).saveAll(doseListCaptor.capture());
+        List<VaccinationDose> updatedDoses = doseListCaptor.getValue();
+
+        assertEquals(2, updatedDoses.size());
+        assertEquals(LocalDate.of(2026, 2, 5), updatedDoses.get(0).getScheduledDate());
+        assertEquals(LocalDate.of(2026, 3, 7), updatedDoses.get(1).getScheduledDate());
+    }
 }

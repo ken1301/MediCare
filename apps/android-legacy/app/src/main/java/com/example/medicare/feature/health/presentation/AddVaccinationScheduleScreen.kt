@@ -395,10 +395,10 @@ fun AddVaccinationScheduleScreen(
 }
 
 private fun Date.toLocalDate(): LocalDate =
-    toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+    toInstant().atZone(BUSINESS_ZONE).toLocalDate()
 
 private fun LocalDate.toDateAtStartOfDay(): Date =
-    Date.from(atStartOfDay(ZoneId.systemDefault()).toInstant())
+    Date.from(atStartOfDay(BUSINESS_ZONE).toInstant())
 
 private fun parseIsoDate(value: String?): Date? =
     value?.let { runCatching { LocalDate.parse(it).toDateAtStartOfDay() }.getOrNull() }
