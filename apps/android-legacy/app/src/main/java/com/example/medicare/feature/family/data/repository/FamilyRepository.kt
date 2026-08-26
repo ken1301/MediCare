@@ -324,28 +324,15 @@ class FamilyRepository(
         emergencyContactPhone: String?
     ): Result<Unit> {
         return try {
-            val detailsResponse = familyApi.updateProfileDetails(
+            val response = familyApi.updateFullProfile(
                 profileId,
-                UpdateProfileDetailsRequest(
+                UpdateFullProfileRequest(
                     fullName = fullName,
-                    dateOfBirth = birthday,
-                    gender = gender,
+                    dateOfBirth = birthday.orEmpty(),
+                    gender = gender.orEmpty(),
                     relationship = relationship,
-                    isChild = null,
                     height = height,
-                    weight = weight
-                )
-            )
-            if (!detailsResponse.isSuccessful) {
-                return Result.failure(Exception(detailsResponse.errorMessage("Không thể cập nhật thông tin hồ sơ")))
-            }
-            runCatching {
-                detailsResponse.body().requireSuccess("Không thể cập nhật thông tin hồ sơ")
-            }.onFailure { return Result.failure(Exception(it.message ?: "Không thể cập nhật thông tin hồ sơ", it)) }
-
-            val medResponse = familyApi.updateProfileMedicalInfo(
-                profileId,
-                UpdateMedicalInfoRequest(
+                    weight = weight,
                     bloodType = bloodType,
                     allergies = allergy,
                     chronicDiseases = medicalHistory,
@@ -353,12 +340,12 @@ class FamilyRepository(
                     emergencyContactPhone = emergencyContactPhone
                 )
             )
-            if (!medResponse.isSuccessful) {
-                return Result.failure(Exception(medResponse.errorMessage("Không thể cập nhật thông tin y tế")))
+            if (!response.isSuccessful) {
+                return Result.failure(Exception(response.errorMessage("Không thể cập nhật hồ sơ")))
             }
             runCatching {
-                medResponse.body().requireSuccess("Không thể cập nhật thông tin y tế")
-            }.onFailure { return Result.failure(Exception(it.message ?: "Không thể cập nhật thông tin y tế", it)) }
+                response.body().requireSuccess("Không thể cập nhật hồ sơ")
+            }.onFailure { return Result.failure(Exception(it.message ?: "Không thể cập nhật hồ sơ", it)) }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

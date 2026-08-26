@@ -4,6 +4,7 @@ import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
+import com.medicare.backend.features.healthprofile.dto.request.HealthProfileFullUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.MedicalInfoUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
 import com.medicare.backend.features.healthprofile.service.HealthProfileService;
@@ -65,6 +66,14 @@ public class HealthProfileController {
             @Valid @RequestBody HealthProfileUpdateRequest request) {
         HealthProfileResponse response = healthProfileService.updateHealthProfile(id, request);
         return ApiResponse.success("Cập nhật hồ sơ sức khỏe thành công", response);
+    }
+
+    @PutMapping("/health-profiles/{id}/full")
+    public ApiResponse<HealthProfileResponse> updateFullHealthProfile(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody HealthProfileFullUpdateRequest request) {
+        HealthProfileResponse response = healthProfileService.updateFullHealthProfile(id, request);
+        return ApiResponse.success("Cập nhật đầy đủ hồ sơ sức khỏe thành công", response);
     }
 
     @DeleteMapping("/health-profiles/{id}")

@@ -22,6 +22,7 @@ import com.medicare.backend.features.growth.entity.GrowthRecord;
 import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
+import com.medicare.backend.features.healthprofile.dto.request.HealthProfileFullUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.MedicalInfoUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
@@ -207,6 +208,32 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         healthProfile.setAvatarUrl(request.getAvatarUrl());
 
         // Profile ownership/type changes require a dedicated business workflow.
+
+        HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
+        saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());
+        return enrichWithHeightAndWeight(healthProfileMapper.toResponse(updatedProfile));
+    }
+
+    @Override
+    @Transactional
+    public HealthProfileResponse updateFullHealthProfile(Long id, HealthProfileFullUpdateRequest request) {
+        familySecurityUtil.checkCanWriteHealthProfile(id);
+        validateDateOfBirth(request.getDateOfBirth());
+
+        HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
+
+        healthProfile.setFullName(request.getFullName());
+        healthProfile.setDateOfBirth(request.getDateOfBirth());
+        healthProfile.setGender(request.getGender());
+        healthProfile.setRelationship(request.getRelationship());
+        healthProfile.setNotes(request.getNotes());
+        healthProfile.setAvatarUrl(request.getAvatarUrl());
+        healthProfile.setBloodType(request.getBloodType());
+        healthProfile.setAllergies(request.getAllergies());
+        healthProfile.setChronicDiseases(request.getChronicDiseases());
+        healthProfile.setEmergencyContactName(request.getEmergencyContactName());
+        healthProfile.setEmergencyContactPhone(request.getEmergencyContactPhone());
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());

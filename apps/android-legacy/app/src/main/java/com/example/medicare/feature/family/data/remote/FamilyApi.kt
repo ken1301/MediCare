@@ -12,6 +12,7 @@ import com.example.medicare.feature.family.domain.model.JoinFamilyByCodeRequest
 import com.example.medicare.feature.family.domain.model.UpdateInvitationRequest
 import com.example.medicare.feature.family.domain.model.FamilyChatPageResponse
 import com.example.medicare.feature.family.domain.model.UpdateMedicalInfoRequest
+import com.example.medicare.feature.family.domain.model.UpdateFullProfileRequest
 import com.example.medicare.feature.family.domain.model.UpdateProfileDetailsRequest
 import com.example.medicare.feature.family.domain.model.CreateDependentRequest
 import com.example.medicare.model.RawHealthProfileResponse
@@ -95,6 +96,12 @@ interface FamilyApi {
     suspend fun updateProfileMedicalInfo(
         @Path("id") profileId: Long,
         @Body request: UpdateMedicalInfoRequest
+    ): Response<ApiResponse<RawHealthProfileResponse>>
+
+    @PUT("/api/v1/health-profiles/{id}/full")
+    suspend fun updateFullProfile(
+        @Path("id") profileId: Long,
+        @Body request: UpdateFullProfileRequest
     ): Response<ApiResponse<RawHealthProfileResponse>>
 
     @Multipart

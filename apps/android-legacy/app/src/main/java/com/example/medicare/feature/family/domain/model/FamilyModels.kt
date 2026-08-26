@@ -99,6 +99,22 @@ data class UpdateMedicalInfoRequest(
     val emergencyContactPhone: String?
 )
 
+data class UpdateFullProfileRequest(
+    val fullName: String,
+    val dateOfBirth: String,
+    val gender: String,
+    val relationship: String,
+    val notes: String? = null,
+    val avatarUrl: String? = null,
+    val height: Double? = null,
+    val weight: Double? = null,
+    val bloodType: String? = null,
+    val allergies: String? = null,
+    val chronicDiseases: String? = null,
+    val emergencyContactName: String? = null,
+    val emergencyContactPhone: String? = null
+)
+
 data class CreateDependentRequest(
     val familyId: Long,
     val fullName: String,

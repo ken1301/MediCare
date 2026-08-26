@@ -17,6 +17,7 @@ import com.medicare.backend.features.growth.entity.GrowthRecord;
 import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
+import com.medicare.backend.features.healthprofile.dto.request.HealthProfileFullUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.mapper.HealthProfileMapper;
@@ -266,6 +267,66 @@ class HealthProfileServiceImplTest {
                 .gender(Gender.OTHER)
                 .relationship("Child")
                 .build();
+    }
+
+    @Test
+    void updateFullHealthProfile_updatesDetailsAndMedicalInfoInSingleTransaction() {
+        HealthProfile profile = HealthProfile.builder()
+                .fullName("Old name")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .isChild(true)
+                .build();
+        profile.setId(106L);
+        HealthProfileResponse mapped = HealthProfileResponse.builder().id(106L).build();
+
+        HealthProfileFullUpdateRequest request = HealthProfileFullUpdateRequest.builder()
+                .fullName("Updated name")
+                .dateOfBirth(LocalDate.of(1994, 2, 3))
+                .gender(Gender.FEMALE)
+                .relationship("Parent")
+                .notes("Updated notes")
+                .avatarUrl("https://example.test/avatar.png")
+                .height(new java.math.BigDecimal("170.0"))
+                .weight(new java.math.BigDecimal("65.0"))
+                .bloodType(com.medicare.backend.features.healthprofile.enums.BloodType.A_POSITIVE)
+                .allergies("Pollen")
+                .chronicDiseases("Asthma")
+                .emergencyContactName("Emergency contact")
+                .emergencyContactPhone("+84123456789")
+                .build();
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(106L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(106L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
+        when(growthRecordRepository.findByHealthProfileIdAndRecordDate(eq(106L), any(LocalDate.class)))
+                .thenReturn(Optional.empty());
+
+        HealthProfileResponse response = healthProfileService.updateFullHealthProfile(106L, request);
+
+        assertEquals(106L, response.getId());
+        assertEquals("Updated name", profile.getFullName());
+        assertEquals(LocalDate.of(1994, 2, 3), profile.getDateOfBirth());
+        assertEquals(Gender.FEMALE, profile.getGender());
+        assertEquals("Parent", profile.getRelationship());
+        assertEquals("Updated notes", profile.getNotes());
+        assertEquals("https://example.test/avatar.png", profile.getAvatarUrl());
+        assertEquals(com.medicare.backend.features.healthprofile.enums.BloodType.A_POSITIVE, profile.getBloodType());
+        assertEquals("Pollen", profile.getAllergies());
+        assertEquals("Asthma", profile.getChronicDiseases());
+        assertEquals("Emergency contact", profile.getEmergencyContactName());
+        assertEquals("+84123456789", profile.getEmergencyContactPhone());
+        assertTrue(profile.getIsChild());
+        verify(healthProfileRepository, times(1)).save(profile);
+        verify(growthRecordRepository, times(1)).save(any());
+    }
+
+    @Test
+    void updateFullHealthProfile_isAnnotatedWithTransactionalBoundary() throws NoSuchMethodException {
+        java.lang.reflect.Method method = HealthProfileServiceImpl.class.getMethod(
+                "updateFullHealthProfile", Long.class, HealthProfileFullUpdateRequest.class);
+        assertNotNull(method.getAnnotation(org.springframework.transaction.annotation.Transactional.class));
     }
 
     @Test
