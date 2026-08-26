@@ -64,7 +64,7 @@ class AiChatViewModel(
                 }
             } catch (e: Exception) {
                 _messages.value = _messages.value + AiMessage(
-                    "Không thể kết nối đến máy chủ AI (${e.localizedMessage ?: "lỗi không xác định"}).",
+                    "Không thể kết nối đến máy chủ AI. Vui lòng thử lại sau.",
                     isUser = false
                 )
             } finally {
