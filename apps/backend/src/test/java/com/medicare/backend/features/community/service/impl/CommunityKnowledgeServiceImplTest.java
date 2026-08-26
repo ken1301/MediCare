@@ -333,6 +333,93 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void leaveChatGroup_rejectsSystemAdminWhenSoleHost() {
+        CommunityKnowledgeServiceImpl service = service();
+        User adminHost = user(1L, "admin@example.com", Role.ADMIN);
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(adminHost)
+                .groupRole(GroupRole.HOST)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(adminHost.getEmail()));
+        when(userRepository.findByEmail(adminHost.getEmail())).thenReturn(Optional.of(adminHost));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 1L)).thenReturn(Optional.of(membership));
+        when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.leaveChatGroup(10L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nhom phai luon co it nhat mot host");
+
+        verify(membershipRepository, never()).delete(any());
+    }
+
+    @Test
+    void leaveChatGroup_allowsSystemAdminWhenAnotherHostExists() {
+        CommunityKnowledgeServiceImpl service = service();
+        User adminHost = user(1L, "admin@example.com", Role.ADMIN);
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(adminHost)
+                .groupRole(GroupRole.HOST)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(adminHost.getEmail()));
+        when(userRepository.findByEmail(adminHost.getEmail())).thenReturn(Optional.of(adminHost));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 1L)).thenReturn(Optional.of(membership));
+        when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(2L);
+
+        service.leaveChatGroup(10L);
+
+        verify(membershipRepository).delete(membership);
+    }
+
+    @Test
+    void leaveChatGroup_rejectsNonAdminHost() {
+        CommunityKnowledgeServiceImpl service = service();
+        User host = user(2L, "host@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(host)
+                .groupRole(GroupRole.HOST)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(host.getEmail()));
+        when(userRepository.findByEmail(host.getEmail())).thenReturn(Optional.of(host));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L)).thenReturn(Optional.of(membership));
+        when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(2L);
+
+        assertThatThrownBy(() -> service.leaveChatGroup(10L))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Host không thể rời phòng tư vấn đang quản lý");
+
+        verify(membershipRepository, never()).delete(any());
+    }
+
+    @Test
+    void leaveChatGroup_allowsRegularMemberToLeave() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(3L, "member@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(member)
+                .groupRole(GroupRole.MEMBER)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 3L)).thenReturn(Optional.of(membership));
+
+        service.leaveChatGroup(10L);
+
+        verify(membershipRepository).delete(membership);
+    }
+
+    @Test
     void freezeGroup_marksGroupFrozenAndStoresAudit() {
         CommunityKnowledgeServiceImpl service = service();
         User admin = user(1L, "admin@example.com", Role.ADMIN);

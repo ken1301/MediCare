@@ -396,8 +396,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         UserGroupMembership membership = membershipRepository.findByGroupIdAndUserId(groupId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("UserGroupMembership", "groupId", groupId.toString()));
 
-        if (membership.getGroupRole() == GroupRole.HOST && currentUser.getRole() != Role.ADMIN) {
-            throw new BadRequestException("Host không thể rời phòng tư vấn đang quản lý");
+        if (membership.getGroupRole() == GroupRole.HOST) {
+            if (membershipRepository.countByGroupIdAndGroupRole(groupId, GroupRole.HOST) <= 1) {
+                throw new BadRequestException("Nhom phai luon co it nhat mot host");
+            }
+            if (currentUser.getRole() != Role.ADMIN) {
+                throw new BadRequestException("Host không thể rời phòng tư vấn đang quản lý");
+            }
         }
 
         membershipRepository.delete(membership);
