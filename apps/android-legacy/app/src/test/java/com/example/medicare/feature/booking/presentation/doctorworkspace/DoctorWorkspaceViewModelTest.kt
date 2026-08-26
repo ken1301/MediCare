@@ -7,6 +7,7 @@ import com.example.medicare.feature.booking.domain.model.ConsultationMessage
 import com.example.medicare.feature.booking.domain.model.ConsultationThreadResponse
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -158,6 +159,137 @@ class DoctorWorkspaceViewModelTest {
         }
     }
 
+    @Test
+    fun loadBookings_userMessage_masksIOExceptionWithUrlInState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/doctor/bookings")
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                getDoctorBookingsError = ioException
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Có lỗi xảy ra", state.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun approveBooking_userMessage_masksIOExceptionWithUrlInCallbackAndState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = booking(
+                id = 5L,
+                patientId = 10L,
+                type = BookingRequestType.ONLINE_CHAT,
+                status = BookingStatus.PENDING
+            )
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/doctor/bookings/5/approve")
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                doctorBookings = listOf(pending),
+                approveResult = Result.failure(ioException)
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            var errorMessage: String? = null
+            viewModel.approveBooking(
+                id = 5L,
+                onSuccess = { error("unexpected success callback") },
+                onError = { errorMessage = it }
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Có lỗi xảy ra", errorMessage)
+            assertEquals("Có lỗi xảy ra", state.error)
+            assertTrue(state.busyBookingIds.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun confirmSchedule_userMessage_masksIOExceptionWithUrlInCallbackAndState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = booking(
+                id = 6L,
+                patientId = 10L,
+                type = BookingRequestType.OFFLINE_CLINIC,
+                status = BookingStatus.PENDING
+            )
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/doctor/bookings/6/confirm")
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                doctorBookings = listOf(pending),
+                confirmScheduleError = ioException
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            var errorMessage: String? = null
+            viewModel.confirmSchedule(
+                id = 6L,
+                scheduledAtIso = "2026-06-20T10:00:00Z",
+                confirmedLocation = "Clinic 1",
+                confirmedNote = null,
+                onSuccess = { error("unexpected success callback") },
+                onError = { errorMessage = it }
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Không thể xác nhận lịch", errorMessage)
+            assertEquals("Không thể xác nhận lịch", state.error)
+            assertTrue(state.busyBookingIds.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun rejectBooking_userMessage_masksIOExceptionWithUrlInCallbackAndState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = booking(
+                id = 8L,
+                patientId = 20L,
+                type = BookingRequestType.ONLINE_CHAT,
+                status = BookingStatus.PENDING
+            )
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/doctor/bookings/8/reject")
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                doctorBookings = listOf(pending),
+                rejectError = ioException
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            var errorMessage: String? = null
+            viewModel.rejectBooking(
+                id = 8L,
+                reason = "Busy",
+                onSuccess = { error("unexpected success callback") },
+                onError = { errorMessage = it }
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Có lỗi xảy ra", errorMessage)
+            assertEquals("Có lỗi xảy ra", state.error)
+            assertTrue(state.busyBookingIds.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun booking(
         id: Long,
         patientId: Long,
@@ -181,20 +313,29 @@ class DoctorWorkspaceViewModelTest {
 
 private class FakeDoctorWorkspaceBookingDataSource(
     private val doctorBookings: List<BookingResponse> = emptyList(),
+    private val getDoctorBookingsError: Exception? = null,
     private val approveResult: Result<BookingResponse> = Result.failure(IllegalStateException("approve not configured")),
+    private val confirmScheduleResult: BookingResponse? = null,
+    private val confirmScheduleError: Exception? = null,
     private val rejectResult: BookingResponse? = null,
     private val rejectError: Exception? = null,
 ) : BookingDataSource {
     override suspend fun getDoctors(): List<DoctorSummary> = emptyList()
     override suspend fun getMyBookings(): List<BookingResponse> = emptyList()
-    override suspend fun getDoctorBookings(): List<BookingResponse> = doctorBookings
+    override suspend fun getDoctorBookings(): List<BookingResponse> {
+        getDoctorBookingsError?.let { throw it }
+        return doctorBookings
+    }
     override suspend fun approveBooking(bookingId: Long): Result<BookingResponse> = approveResult
     override suspend fun confirmSchedule(
         bookingId: Long,
         scheduledAtIso: String,
         confirmedLocation: String?,
         confirmedNote: String?
-    ): BookingResponse = error("confirmSchedule not expected")
+    ): BookingResponse {
+        confirmScheduleError?.let { throw it }
+        return confirmScheduleResult ?: error("confirmSchedule not configured")
+    }
     override suspend fun rejectBooking(bookingId: Long, rejectionReason: String): BookingResponse {
         rejectError?.let { throw it }
         return rejectResult ?: error("rejectResult not configured")

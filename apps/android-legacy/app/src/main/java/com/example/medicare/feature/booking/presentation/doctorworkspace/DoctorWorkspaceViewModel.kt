@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
+import com.example.medicare.core.data.network.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,7 +46,7 @@ class DoctorWorkspaceViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = e.message ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
+                        error = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
                     )
                 }
             }
@@ -74,7 +75,8 @@ class DoctorWorkspaceViewModel(
                 }
                 onSuccess()
             } else {
-                val message = result.exceptionOrNull()?.message ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
+                val message = result.exceptionOrNull()?.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
+                    ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
             }
@@ -106,7 +108,7 @@ class DoctorWorkspaceViewModel(
                 }
                 onSuccess()
             } catch (e: Exception) {
-                val message = e.message ?: CONFIRM_SCHEDULE_ERROR
+                val message = e.userMessage(CONFIRM_SCHEDULE_ERROR)
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
             }
@@ -126,7 +128,7 @@ class DoctorWorkspaceViewModel(
                 }
                 onSuccess()
             } catch (e: Exception) {
-                val message = e.message ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
+                val message = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
             }
