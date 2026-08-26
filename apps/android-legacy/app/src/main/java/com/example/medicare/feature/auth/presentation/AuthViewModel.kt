@@ -78,6 +78,7 @@ class AuthViewModel(
                             missingDataMessage = "Không nhận được dữ liệu đăng nhập"
                         )
                         withContext(Dispatchers.IO) {
+                            secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)
                             auth.profileId?.let { secureSessionManager.saveProfileIdSync(it) }
                             auth.isProfileComplete?.let { secureSessionManager.saveIsProfileCompleteSync(it) }
@@ -112,6 +113,7 @@ class AuthViewModel(
                             missingDataMessage = "Không nhận được dữ liệu đăng nhập"
                         )
                         withContext(Dispatchers.IO) {
+                            secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)
                             auth.profileId?.let { secureSessionManager.saveProfileIdSync(it) }
                             auth.isProfileComplete?.let { secureSessionManager.saveIsProfileCompleteSync(it) }
@@ -148,6 +150,7 @@ class AuthViewModel(
                         }
                     if (auth != null) {
                         withContext(Dispatchers.IO) {
+                            secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)
                             auth.profileId?.let { secureSessionManager.saveProfileIdSync(it) }
                             auth.isProfileComplete?.let { secureSessionManager.saveIsProfileCompleteSync(it) }
