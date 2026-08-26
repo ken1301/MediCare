@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Error as ThemeError
 import com.example.medicare.core.presentation.theme.PageBackground
@@ -248,7 +249,7 @@ fun PostDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = refreshState.error.localizedMessage ?: "Lỗi tải bình luận.",
+                                    text = refreshState.error.userMessage("Lỗi tải bình luận."),
                                     style = MediCareTextStyles.bodyMd,
                                     color = TextPrimary,
                                     textAlign = TextAlign.Center
