@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireSuccess
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.core.presentation.navigation.MISSING_HEALTH_PROFILE_MESSAGE
 import com.example.medicare.core.presentation.navigation.validHealthProfileIdOrNull
@@ -63,13 +64,13 @@ class ProfileSetupViewModel(
                             _setupState.value = ProfileSetupState.Success
                         }
                         .onFailure { error ->
-                            _setupState.value = ProfileSetupState.Error(error.localizedMessage ?: "Cập nhật hồ sơ thất bại")
+                            _setupState.value = ProfileSetupState.Error(error.userMessage("Cập nhật hồ sơ thất bại"))
                         }
                 } else {
                     _setupState.value = ProfileSetupState.Error(response.errorMessage("Cập nhật hồ sơ thất bại"))
                 }
             } catch (e: Exception) {
-                _setupState.value = ProfileSetupState.Error(e.localizedMessage ?: "Lỗi kết nối")
+                _setupState.value = ProfileSetupState.Error(e.userMessage("Lỗi kết nối"))
             }
         }
     }
