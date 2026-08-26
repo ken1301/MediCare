@@ -3,6 +3,7 @@ package com.example.medicare.core.data.network
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
@@ -70,5 +71,103 @@ class NetworkErrorTest {
         )
         val http400SafeException = HttpException(http400SafeResponse)
         assertEquals("Số điện thoại đã được đăng ký", http400SafeException.userMessage("Đăng ký thất bại"))
+    }
+
+    @Test
+    fun errorMessage_returnsSafeEnvelopeAndHttpBodyMessage() {
+        val safeEnvelopeResponse = Response.success(
+            ApiResponse<String>(success = false, message = "Số điện thoại đã được đăng ký")
+        )
+        assertEquals("Số điện thoại đã được đăng ký", safeEnvelopeResponse.errorMessage(defaultFallback))
+
+        val safeHttpBodyResponse = Response.error<Any>(
+            400,
+            """{"message":"Mã xác thực không chính xác"}""".toResponseBody("application/json".toMediaType())
+        )
+        assertEquals("Mã xác thực không chính xác", safeHttpBodyResponse.errorMessage(defaultFallback))
+    }
+
+    @Test
+    fun errorMessage_masksUnsafeEnvelopeAndHttpBodyMessagesWithStatusCode() {
+        val unsafeUrlEnvelopeResponse = Response.error<ApiResponse<String>>(
+            500,
+            """{"message":"Failed to connect to http://internal.api.com/v1"}""".toResponseBody("application/json".toMediaType())
+        )
+        assertEquals("Tải dữ liệu thất bại (500)", unsafeUrlEnvelopeResponse.errorMessage("Tải dữ liệu thất bại"))
+
+        val unsafeSqlBodyResponse = Response.error<Any>(
+            500,
+            """{"error":"SQL syntax error in query SELECT * FROM users"}""".toResponseBody("application/json".toMediaType())
+        )
+        assertEquals("Tải dữ liệu thất bại (500)", unsafeSqlBodyResponse.errorMessage("Tải dữ liệu thất bại"))
+
+        val unsafeInternalExceptionResponse = Response.error<Any>(
+            502,
+            """{"detail":"Internal Exception: java.lang.NullPointerException at com.example.Service.run(Service.kt:10)"}""".toResponseBody("application/json".toMediaType())
+        )
+        assertEquals("Lỗi máy chủ (502)", unsafeInternalExceptionResponse.errorMessage("Lỗi máy chủ"))
+    }
+
+    @Test
+    fun apiResponseExtensions_maskUnsafeMessagesAndPreserveSafeMessages() {
+        // requireData safe & unsafe
+        val safeDataEnvelope = ApiResponse<String>(success = false, message = "Dữ liệu không hợp lệ")
+        val ex1 = assertThrows(IllegalStateException::class.java) {
+            safeDataEnvelope.requireData(defaultFallback)
+        }
+        assertEquals("Dữ liệu không hợp lệ", ex1.message)
+
+        val unsafeUrlDataEnvelope = ApiResponse<String>(success = false, message = "Error calling http://db.local/data")
+        val ex2 = assertThrows(IllegalStateException::class.java) {
+            unsafeUrlDataEnvelope.requireData(defaultFallback)
+        }
+        assertEquals(defaultFallback, ex2.message)
+
+        val nullDataUnsafeSqlEnvelope = ApiResponse<String>(success = true, data = null, message = "SQL query returned null")
+        val ex3 = assertThrows(IllegalStateException::class.java) {
+            nullDataUnsafeSqlEnvelope.requireData(defaultFallback, "Thiếu dữ liệu phản hồi")
+        }
+        assertEquals("Thiếu dữ liệu phản hồi", ex3.message)
+
+        val nullDataSafeEnvelope = ApiResponse<String>(success = true, data = null, message = "Không tìm thấy hồ sơ")
+        val ex4 = assertThrows(IllegalStateException::class.java) {
+            nullDataSafeEnvelope.requireData(defaultFallback, "Thiếu dữ liệu phản hồi")
+        }
+        assertEquals("Không tìm thấy hồ sơ", ex4.message)
+
+        val successEnvelope = ApiResponse(success = true, data = "Data OK")
+        assertEquals("Data OK", successEnvelope.requireData(defaultFallback))
+
+        // requireList safe & unsafe
+        val safeListEnvelope = ApiResponse<List<String>>(success = false, message = "Không có quyền truy cập")
+        val ex5 = assertThrows(IllegalStateException::class.java) {
+            safeListEnvelope.requireList(defaultFallback)
+        }
+        assertEquals("Không có quyền truy cập", ex5.message)
+
+        val unsafeExceptionListEnvelope = ApiResponse<List<String>>(success = false, message = "Internal Exception in service")
+        val ex6 = assertThrows(IllegalStateException::class.java) {
+            unsafeExceptionListEnvelope.requireList(defaultFallback)
+        }
+        assertEquals(defaultFallback, ex6.message)
+
+        val successListEnvelope = ApiResponse(success = true, data = listOf("item1", "item2"))
+        assertEquals(listOf("item1", "item2"), successListEnvelope.requireList(defaultFallback))
+
+        // requireSuccess safe & unsafe
+        val safeSuccessEnvelope = ApiResponse<Unit>(success = false, message = "Tài khoản bị khóa")
+        val ex7 = assertThrows(IllegalStateException::class.java) {
+            safeSuccessEnvelope.requireSuccess(defaultFallback)
+        }
+        assertEquals("Tài khoản bị khóa", ex7.message)
+
+        val unsafeSqlSuccessEnvelope = ApiResponse<Unit>(success = false, message = "SQL error: syntax error near FROM")
+        val ex8 = assertThrows(IllegalStateException::class.java) {
+            unsafeSqlSuccessEnvelope.requireSuccess(defaultFallback)
+        }
+        assertEquals(defaultFallback, ex8.message)
+
+        val okSuccessEnvelope = ApiResponse<Unit>(success = true)
+        okSuccessEnvelope.requireSuccess(defaultFallback)
     }
 }

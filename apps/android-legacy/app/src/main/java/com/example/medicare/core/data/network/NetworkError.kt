@@ -34,17 +34,19 @@ fun <T> ApiResponse<T>?.requireData(
     missingDataMessage: String = "Thiếu dữ liệu phản hồi"
 ): T {
     val envelope = this ?: throw IllegalStateException(fallback)
+    val safeMessage = envelope.message?.takeIf { it.isNotBlank() && isSafeUserMessage(it) }
     if (!envelope.success) {
-        throw IllegalStateException(envelope.message?.takeIf { it.isNotBlank() } ?: fallback)
+        throw IllegalStateException(safeMessage ?: fallback)
     }
     return envelope.data
-        ?: throw IllegalStateException(envelope.message?.takeIf { it.isNotBlank() } ?: missingDataMessage)
+        ?: throw IllegalStateException(safeMessage ?: missingDataMessage)
 }
 
 fun <T> ApiResponse<List<T>>?.requireList(fallback: String): List<T> {
     val envelope = this ?: throw IllegalStateException(fallback)
     if (!envelope.success) {
-        throw IllegalStateException(envelope.message?.takeIf { it.isNotBlank() } ?: fallback)
+        val safeMessage = envelope.message?.takeIf { it.isNotBlank() && isSafeUserMessage(it) }
+        throw IllegalStateException(safeMessage ?: fallback)
     }
     return envelope.data.orEmpty()
 }
@@ -52,7 +54,8 @@ fun <T> ApiResponse<List<T>>?.requireList(fallback: String): List<T> {
 fun <T> ApiResponse<T>?.requireSuccess(fallback: String) {
     val envelope = this ?: throw IllegalStateException(fallback)
     if (!envelope.success) {
-        throw IllegalStateException(envelope.message?.takeIf { it.isNotBlank() } ?: fallback)
+        val safeMessage = envelope.message?.takeIf { it.isNotBlank() && isSafeUserMessage(it) }
+        throw IllegalStateException(safeMessage ?: fallback)
     }
 }
 
@@ -60,11 +63,11 @@ fun Response<*>.errorMessage(fallback: String): String {
     val envelopeMessage = runCatching {
         (body() as? ApiResponse<*>)?.message
     }.getOrNull()
-    if (!envelopeMessage.isNullOrBlank()) return envelopeMessage
+    if (!envelopeMessage.isNullOrBlank() && isSafeUserMessage(envelopeMessage)) return envelopeMessage
 
     val rawError = runCatching { errorBody()?.string() }.getOrNull()
     val parsedMessage = parseErrorMessage(rawError)
-    if (!parsedMessage.isNullOrBlank()) return parsedMessage
+    if (!parsedMessage.isNullOrBlank() && isSafeUserMessage(parsedMessage)) return parsedMessage
 
     val codeSuffix = code().takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
     return fallback + codeSuffix
