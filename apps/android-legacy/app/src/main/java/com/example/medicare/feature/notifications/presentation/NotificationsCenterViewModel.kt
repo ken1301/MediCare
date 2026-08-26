@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireSuccess
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.notifications.data.remote.NotificationApi
 import com.example.medicare.feature.notifications.domain.model.NotificationItem
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,7 @@ class NotificationsCenterViewModel(
                                 .coerceAtMost(Int.MAX_VALUE.toLong())
                                 .toInt()
                         }.getOrElse { error ->
-                            countError = error.message ?: "Không thể tải số thông báo chưa đọc"
+                            countError = error.userMessage("Không thể tải số thông báo chưa đọc")
                             sortedList.count { notification -> !notification.isRead }
                         }
                     } else {
@@ -86,7 +87,7 @@ class NotificationsCenterViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = e.localizedMessage ?: "Lỗi kết nối mạng"
+                        error = e.userMessage("Lỗi kết nối mạng")
                     )
                 }
             }
@@ -136,7 +137,7 @@ class NotificationsCenterViewModel(
                 _uiState.update {
                     it.copy(
                         isActionLoading = false,
-                        error = e.localizedMessage ?: "Lỗi kết nối mạng"
+                        error = e.userMessage("Lỗi kết nối mạng")
                     )
                 }
             }
@@ -170,7 +171,7 @@ class NotificationsCenterViewModel(
             } catch (e: Exception) {
                 _uiState.value = previousState.copy(
                     isActionLoading = false,
-                    error = e.localizedMessage ?: "Lỗi kết nối mạng"
+                    error = e.userMessage("Lỗi kết nối mạng")
                 )
             }
         }

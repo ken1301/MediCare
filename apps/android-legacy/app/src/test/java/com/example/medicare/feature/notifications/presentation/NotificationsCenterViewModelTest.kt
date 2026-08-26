@@ -20,6 +20,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,6 +68,59 @@ class NotificationsCenterViewModelTest {
     }
 
     @Test
+    fun loadNotifications_userMessage_masksIOExceptionWithUrlAndResetsLoadingState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to https://api.medicare.com/v1/notifications")
+            val api = FakeNotificationApi().apply {
+                getNotificationsThrowable = ioException
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi kết nối mạng", state.error)
+            assertFalse(state.isLoading)
+            assertFalse(state.isActionLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadNotifications_unreadCountThrowable_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = null,
+                        message = "Failed to fetch count from https://api.medicare.com/v1/unread-count"
+                    )
+                )
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Không thể tải số thông báo chưa đọc", state.error)
+            assertEquals(1, state.unreadCount)
+            assertFalse(state.isLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun markAsRead_updatesItemAndUsesFallbackUnreadCountWhenRefreshFails() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -97,6 +151,34 @@ class NotificationsCenterViewModelTest {
     }
 
     @Test
+    fun markAsRead_userMessage_masksIOExceptionWithUrlAndResetsActionLoadingState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                markAsReadThrowable = IOException("Failed to connect to https://api.medicare.com/v1/notifications/1/read")
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            viewModel.markAsRead(1L)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi kết nối mạng", state.error)
+            assertFalse(state.isActionLoading)
+            assertFalse(state.isLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun markAllAsRead_restoresPreviousStateWhenRequestFails() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -120,6 +202,36 @@ class NotificationsCenterViewModelTest {
             assertFalse(state.notifications.all { it.isRead })
             assertNotNull(state.error)
             assertFalse(state.isActionLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun markAllAsRead_userMessage_masksIOExceptionWithUrlAndRollsBackState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                markAllAsReadThrowable = IOException("Failed to connect to https://api.medicare.com/v1/notifications/read-all")
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            viewModel.markAllAsRead()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Lỗi kết nối mạng", state.error)
+            assertFalse(state.isActionLoading)
+            assertFalse(state.isLoading)
+            assertEquals(1, state.unreadCount)
+            assertFalse(state.notifications.first().isRead)
         } finally {
             Dispatchers.resetMain()
         }
@@ -188,24 +300,33 @@ private class FakeNotificationApi : NotificationApi {
     val markAllResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
     val markAsReadResponses = mutableMapOf<Long, ArrayDeque<Response<ApiResponse<NotificationItem>>>>()
 
+    var getNotificationsThrowable: Throwable? = null
+    var getUnreadCountThrowable: Throwable? = null
+    var markAllAsReadThrowable: Throwable? = null
+    var markAsReadThrowable: Throwable? = null
+
     override suspend fun getNotifications(
         type: String?,
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<NotificationItem>>> {
+        getNotificationsThrowable?.let { throw it }
         return notificationsResponses.removeFirst()
     }
 
     override suspend fun markAsRead(id: Long): Response<ApiResponse<NotificationItem>> {
+        markAsReadThrowable?.let { throw it }
         return markAsReadResponses[id]?.removeFirst()
             ?: error("Missing markAsRead response for notification $id")
     }
 
     override suspend fun markAllAsRead(): Response<ApiResponse<UnreadCountResponse>> {
+        markAllAsReadThrowable?.let { throw it }
         return markAllResponses.removeFirst()
     }
 
     override suspend fun getUnreadCount(): Response<ApiResponse<UnreadCountResponse>> {
+        getUnreadCountThrowable?.let { throw it }
         return unreadCountResponses.removeFirst()
     }
 }
