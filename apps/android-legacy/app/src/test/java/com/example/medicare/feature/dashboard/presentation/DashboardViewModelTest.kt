@@ -31,18 +31,18 @@ import com.example.medicare.feature.family.domain.model.FamilyResponse
 import com.example.medicare.feature.family.domain.model.FamilySummary
 import com.example.medicare.feature.family.domain.model.InviteMemberRequest
 import com.example.medicare.feature.family.domain.model.JoinFamilyByCodeRequest
+import com.example.medicare.feature.family.domain.model.UpdateFullProfileRequest
 import com.example.medicare.feature.family.domain.model.UpdateInvitationRequest
 import com.example.medicare.feature.family.domain.model.UpdateMedicalInfoRequest
-import com.example.medicare.feature.family.domain.model.UpdateFullProfileRequest
 import com.example.medicare.feature.family.domain.model.UpdateProfileDetailsRequest
 import com.example.medicare.model.RawHealthProfileResponse
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -54,6 +54,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
+
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
@@ -72,9 +73,19 @@ class DashboardViewModelTest {
             val authApi = FakeAuthApi()
             val dashboardApi = FakeDashboardApi()
 
-            val vm = DashboardViewModel(dashboardApi, authApi, familyRepository, sessionManager)
+            val vm = DashboardViewModel(
+                dashboardApi = dashboardApi,
+                authApi = authApi,
+                familyRepository = familyRepository,
+                secureSessionManager = sessionManager,
+                ioDispatcher = dispatcher,
+                autoStart = false
+            )
             viewModel = vm
-            val state = vm.dashboardState.first { it !is DashboardState.Loading }
+            vm.fetchDashboard()
+            advanceUntilIdle()
+
+            val state = vm.dashboardState.value
 
             assertTrue(state is DashboardState.Error)
             val errorState = state as DashboardState.Error
@@ -103,9 +114,19 @@ class DashboardViewModelTest {
             val authApi = FakeAuthApi()
             val dashboardApi = FakeDashboardApi()
 
-            val vm = DashboardViewModel(dashboardApi, authApi, familyRepository, sessionManager)
+            val vm = DashboardViewModel(
+                dashboardApi = dashboardApi,
+                authApi = authApi,
+                familyRepository = familyRepository,
+                secureSessionManager = sessionManager,
+                ioDispatcher = dispatcher,
+                autoStart = false
+            )
             viewModel = vm
-            val state = vm.dashboardState.first { it !is DashboardState.Loading }
+            vm.fetchDashboard()
+            advanceUntilIdle()
+
+            val state = vm.dashboardState.value
 
             assertTrue(state is DashboardState.Error)
             val errorState = state as DashboardState.Error
@@ -152,9 +173,19 @@ class DashboardViewModelTest {
                 dashboardException = IOException("Failed to connect to http://internal-dashboard-service:8080/api/v1/dashboard")
             }
 
-            val vm = DashboardViewModel(dashboardApi, authApi, familyRepository, sessionManager)
+            val vm = DashboardViewModel(
+                dashboardApi = dashboardApi,
+                authApi = authApi,
+                familyRepository = familyRepository,
+                secureSessionManager = sessionManager,
+                ioDispatcher = dispatcher,
+                autoStart = false
+            )
             viewModel = vm
-            val state = vm.dashboardState.first { it !is DashboardState.Loading }
+            vm.fetchDashboard()
+            advanceUntilIdle()
+
+            val state = vm.dashboardState.value
 
             assertTrue(state is DashboardState.Success)
             val successState = state as DashboardState.Success
@@ -203,9 +234,19 @@ class DashboardViewModelTest {
                 )
             }
 
-            val vm = DashboardViewModel(dashboardApi, authApi, familyRepository, sessionManager)
+            val vm = DashboardViewModel(
+                dashboardApi = dashboardApi,
+                authApi = authApi,
+                familyRepository = familyRepository,
+                secureSessionManager = sessionManager,
+                ioDispatcher = dispatcher,
+                autoStart = false
+            )
             viewModel = vm
-            val state = vm.dashboardState.first { it !is DashboardState.Loading }
+            vm.fetchDashboard()
+            advanceUntilIdle()
+
+            val state = vm.dashboardState.value
 
             assertTrue(state is DashboardState.Success)
             val successState = state as DashboardState.Success
@@ -228,14 +269,26 @@ private fun createFakeSecureSessionManager(): SecureSessionManager {
     val fakeEditor = java.lang.reflect.Proxy.newProxyInstance(
         android.content.SharedPreferences.Editor::class.java.classLoader,
         arrayOf(android.content.SharedPreferences.Editor::class.java)
-    ) { _, method, args ->
+    ) { proxy, method, args ->
         when (method?.name) {
-            "putString" -> { storage[args[0] as String] = args[1]; null }
-            "putLong" -> { storage[args[0] as String] = args[1]; null }
-            "putBoolean" -> { storage[args[0] as String] = args[1]; null }
-            "remove" -> { storage.remove(args[0] as String); null }
+            "putString", "putLong", "putBoolean", "putInt", "putFloat", "putStringSet" -> {
+                if (args != null && args.size >= 2 && args[0] is String) {
+                    storage[args[0] as String] = args[1]
+                }
+                proxy
+            }
+            "remove" -> {
+                if (args != null && args.size >= 1 && args[0] is String) {
+                    storage.remove(args[0] as String)
+                }
+                proxy
+            }
+            "clear" -> {
+                storage.clear()
+                proxy
+            }
             "apply", "commit" -> null
-            else -> null
+            else -> proxy
         }
     } as android.content.SharedPreferences.Editor
 
@@ -247,6 +300,10 @@ private fun createFakeSecureSessionManager(): SecureSessionManager {
             "getString" -> storage[args[0] as String] as? String ?: args[1]
             "getLong" -> storage[args[0] as String] as? Long ?: args[1]
             "getBoolean" -> storage[args[0] as String] as? Boolean ?: args[1]
+            "getInt" -> storage[args[0] as String] as? Int ?: args[1]
+            "getFloat" -> storage[args[0] as String] as? Float ?: args[1]
+            "getStringSet" -> storage[args[0] as String] as? Set<String> ?: args[1]
+            "contains" -> storage.containsKey(args[0] as String)
             "edit" -> fakeEditor
             else -> null
         }

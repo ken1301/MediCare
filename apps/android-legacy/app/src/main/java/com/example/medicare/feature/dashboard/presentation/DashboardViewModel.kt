@@ -17,6 +17,7 @@ import com.example.medicare.feature.dashboard.domain.model.dashboardMemberSelect
 import com.example.medicare.feature.family.data.repository.FamilyRepository
 import com.example.medicare.feature.family.domain.model.FamilyDetailResponse
 import com.example.medicare.feature.family.domain.model.FamilySummary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,9 @@ class DashboardViewModel(
     private val dashboardApi: DashboardApi,
     private val authApi: AuthApi,
     private val familyRepository: FamilyRepository,
-    private val secureSessionManager: SecureSessionManager
+    private val secureSessionManager: SecureSessionManager,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val autoStart: Boolean = true
 ) : ViewModel() {
 
     private val _dashboardState = MutableStateFlow<DashboardState>(DashboardState.Loading)
@@ -81,8 +84,10 @@ class DashboardViewModel(
     private val dashboardRequestGate = DashboardRequestGate()
 
     init {
-        fetchCurrentUser()
-        observeSessionState()
+        if (autoStart) {
+            fetchCurrentUser()
+            observeSessionState()
+        }
     }
 
     private fun observeSessionState() {
@@ -130,7 +135,7 @@ class DashboardViewModel(
     }
 
     fun fetchCurrentUser() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             runCatching { authApi.getMe().requireData("Không thể tải thông tin tài khoản") }
                 .getOrNull()
                 ?.let { user ->
@@ -151,7 +156,7 @@ class DashboardViewModel(
     private fun launchDashboardLoad(requestId: Long) {
         if (!isCurrentDashboardRequest(requestId)) return
         dashboardLoadJob?.cancel()
-        dashboardLoadJob = viewModelScope.launch(Dispatchers.IO) {
+        dashboardLoadJob = viewModelScope.launch(ioDispatcher) {
             if (!isCurrentDashboardRequest(requestId)) return@launch
             if (!setDashboardStateIfCurrent(requestId, DashboardState.Loading)) return@launch
 
