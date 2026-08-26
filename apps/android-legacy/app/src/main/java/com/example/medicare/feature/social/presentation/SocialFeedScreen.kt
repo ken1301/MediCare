@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Error
 import com.example.medicare.core.presentation.theme.PageBackground
@@ -109,8 +110,7 @@ fun SocialFeedScreen(
                 }
 
                 refreshState is LoadState.Error -> {
-                    val errorMessage = refreshState.error.localizedMessage
-                        ?: "Đã xảy ra lỗi khi tải bảng tin."
+                    val errorMessage = refreshState.error.userMessage("Đã xảy ra lỗi khi tải bảng tin.")
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
