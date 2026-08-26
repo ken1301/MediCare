@@ -2,6 +2,7 @@ package com.medicare.backend.features.appointment.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.appointment.dto.request.AppointmentCreateRequest;
+import com.medicare.backend.features.appointment.dto.request.AppointmentMemberRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentNotesRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentUpdateRequest;
 import com.medicare.backend.features.appointment.entity.Appointment;
@@ -11,6 +12,7 @@ import com.medicare.backend.features.appointment.repository.AppointmentRepositor
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
@@ -237,6 +239,38 @@ class AppointmentServiceImplTest {
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         assertEquals(BookingStatus.COMPLETED, booking.getStatus());
         verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void assignMember_whenTransferringBetweenFamilyAndPersonalProfile_rejectsBeforeSave() {
+        Family family = Family.builder().build();
+        family.setId(10L);
+
+        HealthProfile sourceProfile = HealthProfile.builder().build();
+        sourceProfile.setId(7L);
+        sourceProfile.setFamily(family);
+
+        Appointment appointment = Appointment.builder()
+                .healthProfile(sourceProfile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .status(AppointmentStatus.SCHEDULED)
+                .build();
+        appointment.setId(11L);
+
+        HealthProfile targetPersonalProfile = HealthProfile.builder().build();
+        targetPersonalProfile.setId(8L);
+        targetPersonalProfile.setFamily(null);
+
+        AppointmentMemberRequest request = AppointmentMemberRequest.builder()
+                .healthProfileId(8L)
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetPersonalProfile));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, request));
+
+        verify(appointmentRepository, never()).save(appointment);
     }
 
     @Test

@@ -95,8 +95,8 @@ class AppointmentViewModel(
                 }
 
                 val now = ZonedDateTime.now()
-                val upcoming = mutableListOf<AppointmentItem.Upcoming>()
-                val history = mutableListOf<AppointmentItem.History>()
+                val upcoming = mutableListOf<Pair<AppointmentItem.Upcoming, Instant>>()
+                val history = mutableListOf<Pair<AppointmentItem.History, Instant>>()
 
                 for (res in responses) {
                     val date = parseAppointmentDate(res.appointmentDate)
@@ -114,7 +114,7 @@ class AppointmentViewModel(
                                 location = res.address,
                                 dayOfWeek = mapDayOfWeek(date.dayOfWeek.value),
                                 dayOfMonth = date.dayOfMonth.toString().padStart(2, '0')
-                            )
+                            ) to date.toInstant()
                         )
                     } else if (date != null) {
                         history.add(
@@ -126,20 +126,20 @@ class AppointmentViewModel(
                                 status = status,
                                 location = res.address,
                                 displayDate = "${date.dayOfMonth.toString().padStart(2, '0')}/${date.monthValue.toString().padStart(2, '0')}/${date.year}"
-                            )
+                            ) to date.toInstant()
                         )
                     }
                 }
 
-                upcoming.sortBy { it.appointmentDate }
-                history.sortByDescending { it.appointmentDate }
+                val sortedUpcoming = upcoming.sortedBy { it.second }.map { it.first }
+                val sortedHistory = history.sortedByDescending { it.second }.map { it.first }
 
-                _appointmentState.value = if (upcoming.isEmpty() && history.isEmpty()) {
+                _appointmentState.value = if (sortedUpcoming.isEmpty() && sortedHistory.isEmpty()) {
                     AppointmentState.Empty
                 } else {
                     AppointmentState.Success(
-                        upcomingAppointments = upcoming,
-                        appointmentHistory = history
+                        upcomingAppointments = sortedUpcoming,
+                        appointmentHistory = sortedHistory
                     )
                 }
             } catch (e: Exception) {

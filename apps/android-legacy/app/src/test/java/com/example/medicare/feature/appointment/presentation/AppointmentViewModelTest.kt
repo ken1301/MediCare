@@ -117,10 +117,56 @@ class AppointmentViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun fetchAppointments_sortsByParsedTemporalInstantNotLexicographically() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val upcoming1 = AppointmentResponse(
+                id = 1L,
+                healthProfileId = 42L,
+                doctorName = "Doctor A",
+                hospitalName = "Hospital A",
+                address = "Address A",
+                appointmentDate = "2029-09-01T10:00:00+07:00",
+                status = "SCHEDULED",
+                notes = null,
+                resultNotes = null,
+                createdAt = null,
+                updatedAt = null
+            )
+            val upcoming2 = AppointmentResponse(
+                id = 2L,
+                healthProfileId = 42L,
+                doctorName = "Doctor B",
+                hospitalName = "Hospital B",
+                address = "Address B",
+                appointmentDate = "2029-09-01T04:00:00Z",
+                status = "SCHEDULED",
+                notes = null,
+                resultNotes = null,
+                createdAt = null,
+                updatedAt = null
+            )
+
+            val api = FakeAppointmentApi(appointments = listOf(upcoming1, upcoming2))
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.fetchAppointments(profileId = 42L)
+            advanceUntilIdle()
+
+            val state = viewModel.appointmentState.value as AppointmentState.Success
+            assertEquals(listOf(1L, 2L), state.upcomingAppointments.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeAppointmentApi(
     private val getAppointmentsError: Throwable? = null,
+    private val appointments: List<AppointmentResponse> = emptyList(),
     private val createError: Throwable? = null,
     private val cancelResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
     private val completeResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
@@ -129,7 +175,7 @@ private class FakeAppointmentApi(
         profileId: Long,
     ): Response<ApiResponse<List<AppointmentResponse>>> {
         getAppointmentsError?.let { throw it }
-        return Response.success(ApiResponse(success = true, data = emptyList()))
+        return Response.success(ApiResponse(success = true, data = appointments))
     }
 
     override suspend fun createAppointment(

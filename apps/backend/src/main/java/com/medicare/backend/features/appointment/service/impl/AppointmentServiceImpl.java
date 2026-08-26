@@ -202,9 +202,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", request.getHealthProfileId().toString()));
 
-        if (appointment.getHealthProfile().getFamily() != null
-                && healthProfile.getFamily() != null
-                && !appointment.getHealthProfile().getFamily().getId().equals(healthProfile.getFamily().getId())) {
+        Long sourceFamilyId = appointment.getHealthProfile().getFamily() != null ? appointment.getHealthProfile().getFamily().getId() : null;
+        Long targetFamilyId = healthProfile.getFamily() != null ? healthProfile.getFamily().getId() : null;
+        if (!Objects.equals(sourceFamilyId, targetFamilyId)) {
             throw new BadRequestException("Không thể chuyển lịch khám sang gia đình khác");
         }
 

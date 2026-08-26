@@ -155,7 +155,7 @@ internal fun prioritizeDoctorWorkspaceBookings(bookings: List<BookingResponse>):
     )
 
     return bookings
-        .groupBy { it.patientId to it.requestType }
+        .groupBy { Triple(it.patientId, it.healthProfileId, it.requestType) }
         .values
         .mapNotNull { perPatientChannel ->
             perPatientChannel.maxWithOrNull(

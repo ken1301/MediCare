@@ -290,12 +290,36 @@ class DoctorWorkspaceViewModelTest {
         }
     }
 
+    @Test
+    fun prioritizeDoctorWorkspaceBookings_retainsDistinctFamilyHealthProfileBookingsForSamePatientAndChannel() {
+        val bookingProfile1 = booking(
+            id = 1L,
+            patientId = 10L,
+            type = BookingRequestType.ONLINE_CHAT,
+            status = BookingStatus.PENDING,
+            healthProfileId = 100L
+        )
+        val bookingProfile2 = booking(
+            id = 2L,
+            patientId = 10L,
+            type = BookingRequestType.ONLINE_CHAT,
+            status = BookingStatus.PENDING,
+            healthProfileId = 200L
+        )
+
+        val result = prioritizeDoctorWorkspaceBookings(listOf(bookingProfile1, bookingProfile2))
+
+        assertEquals(setOf(bookingProfile1.id, bookingProfile2.id), result.map { it.id }.toSet())
+        assertEquals(2, result.size)
+    }
+
     private fun booking(
         id: Long,
         patientId: Long,
         type: BookingRequestType,
         status: BookingStatus,
-        createdAt: String = "2026-06-14T08:00:00Z"
+        createdAt: String = "2026-06-14T08:00:00Z",
+        healthProfileId: Long? = null
     ): BookingResponse {
         return BookingResponse(
             id = id,
@@ -306,7 +330,8 @@ class DoctorWorkspaceViewModelTest {
             requestType = type,
             status = status,
             note = "Need care",
-            createdAt = createdAt
+            createdAt = createdAt,
+            healthProfileId = healthProfileId
         )
     }
 }
