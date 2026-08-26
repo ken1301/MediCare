@@ -34,7 +34,7 @@ public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose
     @Query("SELECT v FROM VaccinationDose v " +
            "JOIN FETCH v.vaccinationRecord r " +
            "JOIN FETCH r.healthProfile hp " +
-           "WHERE hp.family.id = :familyId " +
+           "WHERE (hp.family.id = :familyId OR (hp.family IS NULL AND EXISTS (SELECT 1 FROM ProfilePrivacyGrant g WHERE g.profile = hp AND g.family.id = :familyId AND g.revokedAt IS NULL))) " +
            "AND hp.deletedAt IS NULL " +
            "AND v.status = :status " +
            "AND v.scheduledDate BETWEEN :startDate AND :endDate " +

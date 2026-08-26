@@ -34,7 +34,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @Query("SELECT a FROM Appointment a " +
            "JOIN FETCH a.healthProfile hp " +
-           "WHERE hp.family.id = :familyId " +
+           "WHERE (hp.family.id = :familyId OR (hp.family IS NULL AND EXISTS (SELECT 1 FROM ProfilePrivacyGrant g WHERE g.profile = hp AND g.family.id = :familyId AND g.revokedAt IS NULL))) " +
            "AND hp.deletedAt IS NULL " +
            "AND a.status = :status " +
            "AND a.appointmentDate BETWEEN :startOfDay AND :endOfDay " +

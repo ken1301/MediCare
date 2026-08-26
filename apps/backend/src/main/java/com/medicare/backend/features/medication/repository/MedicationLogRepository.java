@@ -57,7 +57,7 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     @Query("SELECT m FROM MedicationLog m " +
            "JOIN FETCH m.medication med " +
            "JOIN FETCH med.healthProfile hp " +
-           "WHERE hp.family.id = :familyId " +
+           "WHERE (hp.family.id = :familyId OR (hp.family IS NULL AND EXISTS (SELECT 1 FROM ProfilePrivacyGrant g WHERE g.profile = hp AND g.family.id = :familyId AND g.revokedAt IS NULL))) " +
            "AND hp.deletedAt IS NULL " +
            "AND m.status = :status " +
            "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
