@@ -358,6 +358,7 @@ class AuthServiceImplTest {
         assertEquals("new-refresh", response.getRefreshToken());
         verify(refreshTokenSessionService).consume(user, "old-refresh");
         verify(refreshTokenSessionService).issue(user);
+        verify(refreshTokenSessionService, never()).revokeAll(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "success");
     }
 
@@ -370,7 +371,22 @@ class AuthServiceImplTest {
         when(refreshTokenSessionService.consume(user, "old-refresh")).thenReturn(false);
 
         assertThrows(BadRequestException.class, () -> authService.refreshToken("old-refresh"));
+        verify(refreshTokenSessionService).revokeAll(user);
         verify(refreshTokenSessionService, never()).issue(user);
+        assertOnlyOutcome("medicare.auth.token.refresh", "rejected");
+    }
+
+    @Test
+    void refreshToken_expiredToken_doesNotRevokeSessions() {
+        User user = user("patient@example.com");
+        when(jwtService.extractUsername("expired-refresh")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isTokenValid("expired-refresh", user)).thenReturn(false);
+
+        assertThrows(BadRequestException.class, () -> authService.refreshToken("expired-refresh"));
+
+        verify(refreshTokenSessionService, never()).consume(any(), anyString());
+        verify(refreshTokenSessionService, never()).revokeAll(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "rejected");
     }
 
@@ -451,6 +467,7 @@ class AuthServiceImplTest {
         assertSame(failure, assertThrows(IllegalStateException.class,
                 () -> authService.refreshToken("old-refresh")));
 
+        verify(refreshTokenSessionService, never()).revokeAll(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "error");
     }
 
@@ -462,6 +479,7 @@ class AuthServiceImplTest {
         assertSame(failure, assertThrows(JwtException.class,
                 () -> authService.refreshToken("malformed-refresh")));
 
+        verify(refreshTokenSessionService, never()).revokeAll(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "rejected");
     }
 

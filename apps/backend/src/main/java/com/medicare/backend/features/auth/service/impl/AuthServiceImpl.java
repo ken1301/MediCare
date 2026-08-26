@@ -171,6 +171,7 @@ public class AuthServiceImpl implements AuthService {
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
                 if (jwtService.isTokenValid(refreshToken, user)) {
                     if (!refreshTokenSessionService.consume(user, refreshToken)) {
+                        refreshTokenSessionService.revokeAll(user);
                         throw new BadRequestException("Refresh token khong hop le");
                     }
                     var accessToken = jwtService.generateToken(user);
