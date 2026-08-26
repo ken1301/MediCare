@@ -26,6 +26,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.IOException
 import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,6 +80,31 @@ class AdminModerationViewModelTest {
         }
     }
 
+    @Test
+    fun resolveReport_userMessage_masksIOExceptionWithUrlAndRestoresHiddenReport() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/admin/reports/21/dismiss")
+            val api = FakeModerationAdminApi().apply {
+                dismissThrowable = ioException
+            }
+            val repository = AdminRepository(api)
+            val viewModel = AdminModerationViewModel(repository, dispatcher)
+            val report = report(id = 21L, contentType = "POST", postId = 77L)
+
+            viewModel.resolveReport(report, ModerationAction.DISMISS)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.hiddenReportIds.isEmpty())
+            assertEquals("Không thể xử lý báo cáo", state.error)
+            assertEquals(listOf(21L), api.dismissedReportIds)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun report(
         id: Long,
         contentType: String,
@@ -121,6 +147,8 @@ private class FakeModerationAdminApi : AdminApi {
     val dismissResponses = ArrayDeque<Response<ApiResponse<Unit>>>()
     val deletedCommentIds = mutableListOf<Long>()
     val dismissedReportIds = mutableListOf<Long>()
+    var dismissThrowable: Throwable? = null
+    var deleteCommentThrowable: Throwable? = null
 
     override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> =
         Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
@@ -171,6 +199,7 @@ private class FakeModerationAdminApi : AdminApi {
 
     override suspend fun deleteComment(commentId: Long): Response<ApiResponse<Unit>> {
         deletedCommentIds += commentId
+        deleteCommentThrowable?.let { throw it }
         return deleteCommentResponses.removeFirst()
     }
 
@@ -180,6 +209,7 @@ private class FakeModerationAdminApi : AdminApi {
 
     override suspend fun dismissReport(reportId: Long): Response<ApiResponse<Unit>> {
         dismissedReportIds += reportId
+        dismissThrowable?.let { throw it }
         return dismissResponses.removeFirst()
     }
 }

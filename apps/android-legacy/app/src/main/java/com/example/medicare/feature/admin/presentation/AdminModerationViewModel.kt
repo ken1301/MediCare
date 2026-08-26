@@ -7,6 +7,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.admin.data.AdminContentType
 import com.example.medicare.feature.admin.data.AdminReportPagingSource
 import com.example.medicare.feature.admin.data.AdminReportSummaryResponse
@@ -81,7 +82,7 @@ class AdminModerationViewModel(
                 _uiState.update {
                     it.copy(
                         hiddenReportIds = it.hiddenReportIds - report.id,
-                        error = error.localizedMessage ?: "Không thể xử lý báo cáo",
+                        error = error.userMessage("Không thể xử lý báo cáo"),
                         message = null,
                     )
                 }
