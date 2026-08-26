@@ -60,6 +60,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.community.data.repository.CommunityRepository
@@ -138,7 +139,7 @@ class GroupGovernanceViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = error.localizedMessage ?: "Không thể tải dữ liệu quản trị nhóm"
+                        error = error.userMessage("Không thể tải dữ liệu quản trị nhóm")
                     )
                 }
             }
@@ -169,7 +170,7 @@ class GroupGovernanceViewModel(
                 _uiState.update {
                     it.copy(
                         memberOperationUserId = null,
-                        error = error.localizedMessage ?: "Không thể cập nhật vai trò thành viên"
+                        error = error.userMessage("Không thể cập nhật vai trò thành viên")
                     )
                 }
             }
@@ -209,7 +210,7 @@ class GroupGovernanceViewModel(
                 _uiState.update {
                     it.copy(
                         isFreezeUpdating = false,
-                        error = error.localizedMessage ?: "Không thể thay đổi trạng thái nhóm"
+                        error = error.userMessage("Không thể thay đổi trạng thái nhóm")
                     )
                 }
             }
@@ -240,7 +241,7 @@ class GroupGovernanceViewModel(
                 _uiState.update {
                     it.copy(
                         memberOperationUserId = null,
-                        error = error.localizedMessage ?: "Không thể mời thành viên rời nhóm"
+                        error = error.userMessage("Không thể mời thành viên rời nhóm")
                     )
                 }
             }
