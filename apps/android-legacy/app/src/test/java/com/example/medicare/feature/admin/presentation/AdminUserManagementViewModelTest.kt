@@ -21,12 +21,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.IOException
+import java.util.ArrayDeque
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
-import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminUserManagementViewModelTest {
@@ -110,6 +112,58 @@ class AdminUserManagementViewModelTest {
         }
     }
 
+    @Test
+    fun toggleUserStatus_sanitizesUrlInIOExceptionAndRestoresState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val urlErrorMsg = "Failed to connect to http://internal-admin-service:8080/api/v1/users/7/status"
+            val api = FakeAdminApi().apply {
+                statusExceptions += IOException(urlErrorMsg)
+            }
+            val repository = AdminRepository(api)
+            val viewModel = AdminUserManagementViewModel(repository, dispatcher)
+            val target = user(id = 7L, status = "ACTIVE")
+
+            viewModel.toggleUserStatus(target, "policy violation")
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(null, state.optimisticStatuses[7L])
+            assertTrue(state.pendingUserIds.isEmpty())
+            assertEquals("Không thể cập nhật trạng thái người dùng", state.error)
+            assertFalse(state.error?.contains("http://") == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun toggleAdminRole_sanitizesUrlInIOExceptionAndRestoresState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val urlErrorMsg = "Failed to connect to https://internal-admin-service/api/v1/users/9/role"
+            val api = FakeAdminApi().apply {
+                roleExceptions += IOException(urlErrorMsg)
+            }
+            val repository = AdminRepository(api)
+            val viewModel = AdminUserManagementViewModel(repository, dispatcher)
+            val target = user(id = 9L, role = "USER", status = "ACTIVE")
+
+            viewModel.toggleAdminRole(target, "promote user")
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(null, state.optimisticRoles[9L])
+            assertTrue(state.pendingUserIds.isEmpty())
+            assertEquals("Không thể cập nhật quyền người dùng", state.error)
+            assertFalse(state.error?.contains("https://") == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun user(
         id: Long = 1L,
         role: String = "USER",
@@ -135,6 +189,8 @@ class AdminUserManagementViewModelTest {
 private class FakeAdminApi : AdminApi {
     val statusResponses = ArrayDeque<Response<ApiResponse<AdminUserStatusUpdateResponse>>>()
     val roleResponses = ArrayDeque<Response<ApiResponse<AdminUserRoleUpdateResponse>>>()
+    val statusExceptions = ArrayDeque<Throwable>()
+    val roleExceptions = ArrayDeque<Throwable>()
     val statusUpdateCalls = mutableListOf<AdminUserStatusUpdateRequest>()
     val roleUpdateCalls = mutableListOf<AdminUserRoleUpdateRequest>()
 
@@ -164,6 +220,9 @@ private class FakeAdminApi : AdminApi {
         request: AdminUserStatusUpdateRequest
     ): Response<ApiResponse<AdminUserStatusUpdateResponse>> {
         statusUpdateCalls += request
+        if (statusExceptions.isNotEmpty()) {
+            throw statusExceptions.removeFirst()
+        }
         return statusResponses.removeFirst()
     }
 
@@ -172,6 +231,9 @@ private class FakeAdminApi : AdminApi {
         request: AdminUserRoleUpdateRequest
     ): Response<ApiResponse<AdminUserRoleUpdateResponse>> {
         roleUpdateCalls += request
+        if (roleExceptions.isNotEmpty()) {
+            throw roleExceptions.removeFirst()
+        }
         return roleResponses.removeFirst()
     }
 

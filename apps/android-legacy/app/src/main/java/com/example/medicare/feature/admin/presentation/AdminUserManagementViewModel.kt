@@ -7,6 +7,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.admin.data.AdminUserAuditLogItem
 import com.example.medicare.feature.admin.data.AdminUserSummaryResponse
 import com.example.medicare.feature.admin.data.repository.AdminRepository
@@ -87,7 +88,7 @@ class AdminUserManagementViewModel(
                 _uiState.update {
                     it.copy(
                         isAuditLoading = false,
-                        error = error.localizedMessage ?: "Không thể tải nhật ký override người dùng"
+                        error = error.userMessage("Không thể tải nhật ký override người dùng")
                     )
                 }
             }
@@ -138,7 +139,7 @@ class AdminUserManagementViewModel(
                     it.copy(
                         optimisticStatuses = it.optimisticStatuses - user.id,
                         pendingUserIds = it.pendingUserIds - user.id,
-                        error = error.localizedMessage ?: "Không thể cập nhật trạng thái người dùng",
+                        error = error.userMessage("Không thể cập nhật trạng thái người dùng"),
                         message = null
                     )
                 }
@@ -201,7 +202,7 @@ class AdminUserManagementViewModel(
                     it.copy(
                         optimisticRoles = it.optimisticRoles - user.id,
                         pendingUserIds = it.pendingUserIds - user.id,
-                        error = error.localizedMessage ?: "Không thể cập nhật quyền người dùng",
+                        error = error.userMessage("Không thể cập nhật quyền người dùng"),
                         message = null
                     )
                 }
