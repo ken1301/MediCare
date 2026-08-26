@@ -288,7 +288,9 @@ public class BookingServiceImpl implements BookingService {
 
         if (booking.getStatus() == BookingStatus.REJECTED
                 || booking.getStatus() == BookingStatus.CANCELLED
-                || booking.getStatus() == BookingStatus.COMPLETED) {
+                || booking.getStatus() == BookingStatus.COMPLETED
+                || booking.getStatus() == BookingStatus.ACTIVE
+                || booking.getStatus() == BookingStatus.RESTRICTED) {
             throw new BadRequestException("Không thể xác nhận lịch cho yêu cầu hiện tại");
         }
         if (requestPayload.getScheduledAt() == null) {

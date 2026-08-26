@@ -119,6 +119,46 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void confirmSchedule_rejectsActiveBookingWithoutStatusMutation() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        booking.setStatus(BookingStatus.ACTIVE);
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(Instant.now().plusSeconds(3600));
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
+        assertEquals("Không thể xác nhận lịch cho yêu cầu hiện tại", ex.getMessage());
+
+        assertEquals(BookingStatus.ACTIVE, booking.getStatus());
+        verifyNoInteractions(appointmentRepository);
+        verify(bookingRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void confirmSchedule_rejectsRestrictedBookingWithoutStatusMutation() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        booking.setStatus(BookingStatus.RESTRICTED);
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(Instant.now().plusSeconds(3600));
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
+        assertEquals("Không thể xác nhận lịch cho yêu cầu hiện tại", ex.getMessage());
+
+        assertEquals(BookingStatus.RESTRICTED, booking.getStatus());
+        verifyNoInteractions(appointmentRepository);
+        verify(bookingRequestRepository, never()).save(any());
+    }
+
+    @Test
     void getAvailableDoctors_returnsOnlyActiveApprovedDoctors() {
         User activeDoctor = doctor();
         activeDoctor.setIsActive(true);
