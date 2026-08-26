@@ -11,6 +11,8 @@ import com.example.medicare.feature.family.domain.model.FamilyInvitationItem
 import com.example.medicare.feature.family.domain.model.FamilyJoinCodeResponse
 import com.example.medicare.feature.family.domain.model.FamilySummary
 import java.io.File
+import java.io.IOException
+import retrofit2.HttpException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,7 +66,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
             result.onSuccess { families ->
                 _uiState.update { it.copy(isLoading = false, myFamilies = families) }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = e.toSafeUserMessage("Không thể tải danh sách gia đình")) }
             }
         }
     }
@@ -84,7 +86,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
             result.onSuccess { detail ->
                 _uiState.update { it.copy(isLoading = false, activeFamily = detail) }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = e.toSafeUserMessage("Không thể tải thông tin gia đình")) }
             }
         }
     }
@@ -111,7 +113,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                 loadFamilies()
                 loadActiveFamilyDetail(family.id)
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo gia đình")) }
             }
         }
     }
@@ -125,10 +127,8 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
             val received = receivedRes.getOrNull()?.filter { it.status == "PENDING" }
             val sent = sentRes.getOrNull()
             val errors = listOfNotNull(
-                receivedRes.exceptionOrNull()?.localizedMessage
-                    ?: receivedRes.exceptionOrNull()?.let { "Không thể tải lời mời gia đình" },
-                sentRes.exceptionOrNull()?.localizedMessage
-                    ?: sentRes.exceptionOrNull()?.let { "Không thể tải lời mời gia đình" },
+                receivedRes.exceptionOrNull()?.toSafeUserMessage("Không thể tải lời mời gia đình"),
+                sentRes.exceptionOrNull()?.toSafeUserMessage("Không thể tải lời mời gia đình"),
             )
             _uiState.update {
                 it.copy(
@@ -163,7 +163,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                     _uiState.update { it.copy(sentInvitations = list) }
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể gửi lời mời gia đình")) }
             }
         }
     }
@@ -189,7 +189,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                     loadFamilies()
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể xử lý lời mời gia đình")) }
             }
         }
     }
@@ -217,7 +217,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                 loadFamilies()
                 loadJoinCode()
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tham gia gia đình bằng mã")) }
             }
         }
     }
@@ -239,7 +239,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                 loadFamilies()
                 loadJoinCode()
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tham gia gia đình bằng QR")) }
             }
         }
     }
@@ -266,13 +266,13 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                     loadFamilies()
                     loadJoinCode()
                 }.onFailure { e ->
-                    _uiState.update { it.copy(isBusy = false, error = e.message) }
+                    _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tham gia gia đình bằng QR")) }
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isBusy = false,
-                        error = e.message ?: "Không thể đọc ảnh QR"
+                        error = e.toSafeUserMessage("Không thể đọc ảnh QR")
                     )
                 }
             } finally {
@@ -313,7 +313,7 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                     )
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.message) }
+                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo lại mã gia đình")) }
             }
         }
     }
@@ -351,10 +351,21 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
                 _uiState.update { state -> state.copy(isBusy = false, message = "Đã tạo hồ sơ người phụ thuộc") }
                 loadActiveFamilyDetail(familyId) // Refresh list
             }.onFailure { e ->
-                _uiState.update { state -> state.copy(isBusy = false, error = e.message) }
+                _uiState.update { state -> state.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo hồ sơ người phụ thuộc")) }
             }
         }
     }
+}
+
+internal fun Throwable?.toSafeUserMessage(fallback: String): String {
+    if (this == null) return fallback
+    if (this is IOException || this is HttpException) return fallback
+    val msg = message?.trim()
+    if (msg.isNullOrBlank()) return fallback
+    if (msg.contains("://") || msg.contains("SQL", ignoreCase = true) || msg.contains("Exception", ignoreCase = true)) {
+        return fallback
+    }
+    return msg
 }
 
 private fun copyQrImageToCache(context: Context, uri: Uri): File {

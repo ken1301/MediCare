@@ -20,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FamilyViewModelTest {
@@ -127,6 +128,40 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun toSafeUserMessage_masksIOExceptionWithUrlAndPreservesShortDomainMessage() {
+        val fallback = "Không thể tải danh sách gia đình"
+
+        val ioExceptionWithUrl = IOException("Failed to connect to http://api.medicare.com/v1/family")
+        assertEquals(fallback, ioExceptionWithUrl.toSafeUserMessage(fallback))
+
+        val shortDomainException = IllegalStateException("Tên gia đình đã tồn tại")
+        assertEquals("Tên gia đình đã tồn tại", shortDomainException.toSafeUserMessage(fallback))
+    }
+
+    @Test
+    fun loadFamilies_masksIOExceptionWithUrlAndPreservesShortDomainMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioRepo = FakeFamilyDataSource(
+                familyListResult = Result.failure(IOException("Failed to connect to http://api.medicare.com/v1/family"))
+            )
+            val ioViewModel = FamilyViewModel(ioRepo)
+            advanceUntilIdle()
+            assertEquals("Không thể tải danh sách gia đình", ioViewModel.uiState.value.error)
+
+            val domainRepo = FakeFamilyDataSource(
+                familyListResult = Result.failure(IllegalStateException("Tên gia đình đã tồn tại"))
+            )
+            val domainViewModel = FamilyViewModel(domainRepo)
+            advanceUntilIdle()
+            assertEquals("Tên gia đình đã tồn tại", domainViewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -153,6 +188,7 @@ class FamilyViewModelTest {
 
 private class FakeFamilyDataSource(
     private val familyList: List<FamilySummary> = emptyList(),
+    private val familyListResult: Result<List<FamilySummary>> = Result.success(familyList),
     private val activeFamilyId: String? = null,
     private val activeFamilyDetail: FamilyDetailResponse? = null,
     private val joinFamilyResult: Result<FamilyDetailResponse> = Result.failure(IllegalStateException("join not configured")),
@@ -164,7 +200,7 @@ private class FakeFamilyDataSource(
     var savedActiveFamilyId: String? = null
     var lastJoinCode: String? = null
 
-    override suspend fun getMyFamilyList(): Result<List<FamilySummary>> = Result.success(familyList)
+    override suspend fun getMyFamilyList(): Result<List<FamilySummary>> = familyListResult
     override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> =
         activeFamilyDetail?.let { Result.success(it) } ?: Result.failure(IllegalStateException("family not found"))
     override suspend fun createFamily(name: String): Result<FamilyResponse> {
