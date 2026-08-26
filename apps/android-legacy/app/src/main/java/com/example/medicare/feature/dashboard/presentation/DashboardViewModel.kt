@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.requireData
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.auth.data.remote.AuthApi
 import com.example.medicare.feature.auth.domain.model.UserInfo
@@ -158,7 +159,7 @@ class DashboardViewModel(
             if (!isCurrentDashboardRequest(requestId)) return@launch
             val families = familiesResult.getOrElse { error ->
                 setDashboardStateIfCurrent(requestId, DashboardState.Error(
-                    error.message ?: "Không thể tải dữ liệu trang chủ."
+                    error.userMessage("Không thể tải dữ liệu trang chủ.")
                 ))
                 return@launch
             }
@@ -247,7 +248,7 @@ class DashboardViewModel(
             if (!isCurrentDashboardRequest(requestId)) return@launch
             val familyDetail = detailResult.getOrElse { error ->
                 setDashboardStateIfCurrent(requestId, DashboardState.Error(
-                    error.message ?: "Không thể tải gia đình đang hoạt động."
+                    error.userMessage("Không thể tải gia đình đang hoạt động.")
                 ))
                 return@launch
             }
@@ -289,7 +290,7 @@ class DashboardViewModel(
             }
             if (!isCurrentDashboardRequest(requestId)) return@launch
             val backendData = dashboardResult.getOrNull()
-            val dashboardWarning = dashboardResult.exceptionOrNull()?.message
+            val dashboardWarning = dashboardResult.exceptionOrNull()?.userMessage("Không thể tải dữ liệu trang chủ.")
 
             val mergedDashboard = (backendData ?: DashboardResponse()).copy(
                 families = mappedFamilies,
