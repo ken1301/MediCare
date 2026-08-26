@@ -3,6 +3,7 @@ package com.example.medicare.feature.booking.presentation.patient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,7 @@ class PatientBookingCenterViewModel(
                 val bookings = repository.getMyBookings()
                 _uiState.update { it.copy(isLoading = false, bookings = bookings) }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, error = e.userMessage("Không thể tải danh sách đặt lịch")) }
             }
         }
     }

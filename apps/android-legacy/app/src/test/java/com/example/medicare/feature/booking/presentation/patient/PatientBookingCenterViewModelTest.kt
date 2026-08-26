@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +63,29 @@ class PatientBookingCenterViewModelTest {
 
             val state = viewModel.uiState.value
             assertEquals("Không thể tải lịch sử", state.error)
+            assertTrue(state.bookings.isEmpty())
+            assertEquals(false, state.isLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadBookings_userMessage_masksIOExceptionWithUrl() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val ioException = IOException("Failed to connect to http://api.medicare.com/v1/patient/bookings")
+            val repository = FakePatientBookingDataSource(
+                myBookingsError = ioException
+            )
+            val viewModel = PatientBookingCenterViewModel(repository)
+
+            viewModel.loadBookings()
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Không thể tải danh sách đặt lịch", state.error)
             assertTrue(state.bookings.isEmpty())
             assertEquals(false, state.isLoading)
         } finally {
