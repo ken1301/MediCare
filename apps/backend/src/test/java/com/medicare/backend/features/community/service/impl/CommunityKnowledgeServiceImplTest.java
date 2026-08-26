@@ -5,6 +5,7 @@ import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.community.entity.Article;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupCreationRequest;
 import com.medicare.backend.features.community.entity.GroupPost;
@@ -819,6 +820,79 @@ class CommunityKnowledgeServiceImplTest {
         verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L));
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
+
+    @Test
+    void getArticles_batchesEngagementQueriesForMultipleArticles() {
+        CommunityKnowledgeServiceImpl service = service();
+        User author = user(3L, "author@example.com", Role.USER);
+        User currentUser = user(2L, "user@example.com", Role.USER);
+
+        Article article1 = Article.builder()
+                .title("Title 1")
+                .content("Content 1")
+                .author(author)
+                .build();
+        article1.setId(101L);
+
+        Article article2 = Article.builder()
+                .title("Title 2")
+                .content("Content 2")
+                .author(author)
+                .build();
+        article2.setId(102L);
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
+        when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
+        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2));
+
+        ArticleLikeRepository.ArticleCountProjection likeSummary = org.mockito.Mockito.mock(ArticleLikeRepository.ArticleCountProjection.class);
+        when(likeSummary.getArticleId()).thenReturn(101L);
+        when(likeSummary.getCount()).thenReturn(5L);
+
+        ArticleCommentRepository.ArticleCountProjection commentSummary = org.mockito.Mockito.mock(ArticleCommentRepository.ArticleCountProjection.class);
+        when(commentSummary.getArticleId()).thenReturn(102L);
+        when(commentSummary.getCount()).thenReturn(3L);
+
+        when(articleLikeRepository.countByArticleIdIn(List.of(101L, 102L)))
+                .thenReturn(List.of(likeSummary));
+        when(articleCommentRepository.countByArticleIdIn(List.of(101L, 102L)))
+                .thenReturn(List.of(commentSummary));
+        when(articleLikeRepository.findArticleIdsLikedByUser(List.of(101L, 102L), 2L))
+                .thenReturn(List.of(101L));
+
+        var response = service.getArticles();
+
+        assertThat(response).hasSize(2);
+        assertThat(response.get(0).getId()).isEqualTo(101L);
+        assertThat(response.get(0).getLikeCount()).isEqualTo(5L);
+        assertThat(response.get(0).getCommentCount()).isEqualTo(0L);
+        assertThat(response.get(0).isLikedByMe()).isTrue();
+        assertThat(response.get(0).getAuthorId()).isEqualTo(3L);
+
+        assertThat(response.get(1).getId()).isEqualTo(102L);
+        assertThat(response.get(1).getLikeCount()).isEqualTo(0L);
+        assertThat(response.get(1).getCommentCount()).isEqualTo(3L);
+        assertThat(response.get(1).isLikedByMe()).isFalse();
+        assertThat(response.get(1).getAuthorId()).isEqualTo(3L);
+
+        verify(articleLikeRepository, never()).countByArticleId(any());
+        verify(articleCommentRepository, never()).countByArticleId(any());
+        verify(articleLikeRepository, never()).existsByArticleIdAndUserId(any(), any());
+    }
+
+    @Test
+    void getArticles_returnsEmptyListWithoutCallingBatchQueriesWhenNoArticles() {
+        CommunityKnowledgeServiceImpl service = service();
+        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+
+        var response = service.getArticles();
+
+        assertThat(response).isEmpty();
+        verify(userRepository, never()).findByEmail(any());
+        verify(articleLikeRepository, never()).countByArticleIdIn(any());
+        verify(articleCommentRepository, never()).countByArticleIdIn(any());
+    }
+
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(
                 articleRepository,

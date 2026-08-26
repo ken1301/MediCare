@@ -108,11 +108,44 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public List<ArticleResponse> getArticles() {
-        return articleRepository.findAllByOrderByCreatedAtDesc()
-                .stream()
-                .map(this::toArticleResponse)
+        List<Article> articles = articleRepository.findAllByOrderByCreatedAtDesc();
+        if (articles.isEmpty()) {
+            return List.of();
+        }
+
+        Long currentUserId = getCurrentUserIdOrNull();
+        List<Long> articleIds = articles.stream()
+                .map(Article::getId)
+                .filter(Objects::nonNull)
+                .toList();
+
+        Map<Long, Long> likeCounts = new HashMap<>();
+        Map<Long, Long> commentCounts = new HashMap<>();
+        Set<Long> likedArticleIds = new HashSet<>();
+
+        if (!articleIds.isEmpty()) {
+            articleLikeRepository.countByArticleIdIn(articleIds)
+                    .forEach(summary -> likeCounts.put(summary.getArticleId(), safeCount(summary.getCount())));
+            articleCommentRepository.countByArticleIdIn(articleIds)
+                    .forEach(summary -> commentCounts.put(summary.getArticleId(), safeCount(summary.getCount())));
+            if (currentUserId != null) {
+                likedArticleIds.addAll(articleLikeRepository.findArticleIdsLikedByUser(articleIds, currentUserId));
+            }
+        }
+
+        return articles.stream()
+                .map(article -> {
+                    Long articleId = article.getId();
+                    ArticleInteractionStats stats = new ArticleInteractionStats(
+                            likeCounts.getOrDefault(articleId, 0L),
+                            commentCounts.getOrDefault(articleId, 0L),
+                            articleId != null && likedArticleIds.contains(articleId)
+                    );
+                    return toArticleResponse(article, currentUserId, stats);
+                })
                 .toList();
     }
+
 
     @Override
     @Transactional
@@ -1155,8 +1188,20 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private ArticleResponse toArticleResponse(Article article) {
-        User author = article.getAuthor();
         Long currentUserId = getCurrentUserIdOrNull();
+        return toArticleResponse(article, currentUserId, loadArticleInteractionStats(article.getId(), currentUserId));
+    }
+
+    private ArticleInteractionStats loadArticleInteractionStats(Long articleId, Long currentUserId) {
+        return new ArticleInteractionStats(
+                articleLikeRepository.countByArticleId(articleId),
+                articleCommentRepository.countByArticleId(articleId),
+                currentUserId != null && articleLikeRepository.existsByArticleIdAndUserId(articleId, currentUserId)
+        );
+    }
+
+    private ArticleResponse toArticleResponse(Article article, Long currentUserId, ArticleInteractionStats stats) {
+        User author = article.getAuthor();
         DoctorVerification verification = author != null && author.getRole() == Role.DOCTOR
                 ? doctorVerificationRepository.findByUserId(author.getId()).orElse(null)
                 : null;
@@ -1182,12 +1227,15 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .authorPrivateGroupId(privateGroup != null ? privateGroup.getId() : null)
                 .authorSpecialtyGroupId(specialtyGroup != null ? specialtyGroup.getId() : null)
                 .createdAt(article.getCreatedAt())
-                .likeCount(articleLikeRepository.countByArticleId(article.getId()))
-                .commentCount(articleCommentRepository.countByArticleId(article.getId()))
-                .likedByMe(currentUserId != null
-                        && articleLikeRepository.existsByArticleIdAndUserId(article.getId(), currentUserId))
+                .likeCount(stats.likeCount())
+                .commentCount(stats.commentCount())
+                .likedByMe(stats.likedByMe())
                 .build();
     }
+
+    private record ArticleInteractionStats(long likeCount, long commentCount, boolean likedByMe) {
+    }
+
 
     private Long getCurrentUserIdOrNull() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
