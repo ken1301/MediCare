@@ -391,33 +391,8 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
         return
     }
 
-    uiState.activeFamily?.let { familyDetail ->
-        val adultMembers = familyDetail.members.filter { !it.isChild }
-        val dependentMembers = familyDetail.members.filter { it.isChild }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.sm),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Thành viên (${adultMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary)
-            OutlinedButton(onClick = { showCreateDependentSheet = true }) {
-                Text("+ Thêm người phụ thuộc", fontSize = 12.sp)
-            }
-        }
-        adultMembers.forEach { member ->
-            FamilyMemberRow(member)
-        }
-        
-        if (dependentMembers.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(AppSpacing.md))
-            Text("Người phụ thuộc / Trẻ em (${dependentMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
-            dependentMembers.forEach { member ->
-                FamilyMemberRow(member)
-            }
-        }
-        Spacer(modifier = Modifier.height(AppSpacing.x2))
-    } ?: run {
+    val familyDetail = uiState.activeFamily
+    if (familyDetail == null) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -432,7 +407,34 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
                 modifier = Modifier.padding(AppSpacing.lg)
             )
         }
+        return
     }
+
+    val adultMembers = familyDetail.members.filter { !it.isChild }
+    val dependentMembers = familyDetail.members.filter { it.isChild }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.sm),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Thành viên (${adultMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary)
+        OutlinedButton(onClick = { showCreateDependentSheet = true }) {
+            Text("+ Thêm người phụ thuộc", fontSize = 12.sp)
+        }
+    }
+    adultMembers.forEach { member ->
+        FamilyMemberRow(member)
+    }
+
+    if (dependentMembers.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(AppSpacing.md))
+        Text("Người phụ thuộc / Trẻ em (${dependentMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
+        dependentMembers.forEach { member ->
+            FamilyMemberRow(member)
+        }
+    }
+    Spacer(modifier = Modifier.height(AppSpacing.x2))
 
 
     Surface(
@@ -661,3 +663,4 @@ private fun invitationStatusLabel(status: String?): String {
         else -> "Đã xử lý"
     }
 }
+

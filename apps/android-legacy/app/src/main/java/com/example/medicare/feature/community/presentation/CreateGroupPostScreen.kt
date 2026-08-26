@@ -195,13 +195,14 @@ fun CreateGroupPostScreen(
             // Submit button
             Button(
                 onClick = {
+                    if (isLoading) return@Button
                     val trimmedTitle = title.trim()
                     val trimmedContent = content.trim()
                     val trimmedTags = tags.trim().takeIf { it.isNotBlank() }
                     if (trimmedTitle.isNotBlank() && trimmedContent.isNotBlank()) {
+                        isLoading = true
+                        error = null
                         scope.launch {
-                            isLoading = true
-                            error = null
                             try {
                                 withContext(Dispatchers.IO) {
                                     communityRepository.sendPost(

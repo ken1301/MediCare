@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,12 +92,31 @@ fun AddMedicineScheduleScreen(
         (cabinetState as? CabinetState.Success)?.medicines.orEmpty()
     }
 
-    var selectedMemberId by remember(members) { mutableStateOf(members.firstOrNull()?.memberId?.toString() ?: "") }
-    var selectedMedicineId by remember(medicines) { mutableStateOf(medicines.firstOrNull()?.id ?: -1L) }
+    var selectedMemberId by remember { mutableStateOf(members.firstOrNull()?.memberId?.toString() ?: "") }
+    var selectedMedicineId by remember { mutableStateOf(medicines.firstOrNull()?.id ?: -1L) }
     var doseQuantity by remember { mutableStateOf("1") }
-    var selectedDoseUnit by remember(medicines) {
+    var selectedDoseUnit by remember {
         val initialMed = medicines.firstOrNull()
         mutableStateOf(initialMed?.inventoryUnit ?: parseMedicineUnit(initialMed?.unit) ?: MedicineUnit.TABLET)
+    }
+
+    LaunchedEffect(members) {
+        if (members.none { it.memberId.toString() == selectedMemberId }) {
+            selectedMemberId = members.firstOrNull()?.memberId?.toString() ?: ""
+        }
+    }
+
+    LaunchedEffect(medicines) {
+        val currentMed = medicines.find { it.id == selectedMedicineId }
+        if (currentMed == null) {
+            val fallbackMed = medicines.firstOrNull()
+            selectedMedicineId = fallbackMed?.id ?: -1L
+            if (fallbackMed != null) {
+                selectedDoseUnit = fallbackMed.inventoryUnit
+                    ?: parseMedicineUnit(fallbackMed.unit)
+                    ?: MedicineUnit.TABLET
+            }
+        }
     }
     var dosage by remember { mutableStateOf("") }
     var frequency by remember { mutableStateOf("2") }

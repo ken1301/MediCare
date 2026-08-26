@@ -101,9 +101,7 @@ class MedicineViewModel(
 
     fun fetchCabinet(familyId: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            if (_cabinetState.value !is CabinetState.Success) {
-                _cabinetState.value = CabinetState.Loading
-            }
+            _cabinetState.value = CabinetState.Loading
             try {
                 val fid = familyId ?: secureSessionManager.familyIdFlow.value ?: run {
                     _cabinetState.value = CabinetState.Error("Chưa chọn gia đình")
@@ -375,8 +373,12 @@ class MedicineViewModel(
                 )
                 response.requireSuccess("Không thể cập nhật trạng thái uống thuốc")
             } catch (_: Exception) {
-                val profileId = secureSessionManager.getActiveProfileId() ?: return@launch
-                fetchTodaySchedule(profileId)
+                val profileId = secureSessionManager.getActiveProfileId()
+                if (profileId != null) {
+                    fetchTodaySchedule(profileId)
+                } else {
+                    _scheduleState.value = current
+                }
             }
         }
     }
@@ -515,3 +517,4 @@ class MedicineViewModelFactory(
         throw IllegalArgumentException("Unknown ViewModel class")
     }
 }
+
