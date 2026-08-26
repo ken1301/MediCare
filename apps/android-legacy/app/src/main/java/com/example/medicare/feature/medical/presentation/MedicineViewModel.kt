@@ -310,7 +310,7 @@ class MedicineViewModel(
                     _scheduleState.value = ScheduleState.Error("Không thể tải lịch thuốc")
                 }
             } catch (e: Exception) {
-                _scheduleState.value = ScheduleState.Error(e.localizedMessage ?: "Lỗi kết nối")
+                _scheduleState.value = ScheduleState.Error(e.userMessage("Lỗi kết nối"))
             }
         }
     }
@@ -389,7 +389,7 @@ class MedicineViewModel(
                     _schedules.value = response.requireData("Không thể tải lịch thuốc").content
                 }
             } catch (e: Exception) {
-                _actionMessage.value = e.localizedMessage ?: "Không thể tải danh sách lịch thuốc"
+                _actionMessage.value = e.userMessage("Không thể tải danh sách lịch thuốc")
             }
         }
     }
@@ -443,7 +443,7 @@ class MedicineViewModel(
                     }
                 }
             } catch (e: Exception) {
-                val errorMsg = e.localizedMessage ?: "Lỗi kết nối"
+                val errorMsg = e.userMessage("Lỗi kết nối")
                 withContext(Dispatchers.Main) {
                     onError(errorMsg)
                 }
@@ -492,7 +492,7 @@ class MedicineViewModel(
                     }
                 }
             } catch (e: Exception) {
-                val errorMsg = e.localizedMessage ?: "Lỗi kết nối mạng"
+                val errorMsg = e.userMessage("Lỗi kết nối mạng")
                 withContext(Dispatchers.Main) {
                     onError(errorMsg)
                 }
