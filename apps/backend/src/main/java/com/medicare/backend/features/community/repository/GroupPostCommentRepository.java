@@ -13,7 +13,20 @@ import java.util.List;
 
 @Repository
 public interface GroupPostCommentRepository extends JpaRepository<GroupPostComment, Long> {
-    Page<GroupPostComment> findByGroupPostIdOrderByCreatedAtDesc(Long groupPostId, Pageable pageable);
+    @Query(
+            value = """
+                    SELECT c FROM GroupPostComment c
+                    JOIN FETCH c.author
+                    JOIN FETCH c.groupPost
+                    WHERE c.groupPost.id = :groupPostId
+                    ORDER BY c.createdAt DESC
+                    """,
+            countQuery = """
+                    SELECT COUNT(c) FROM GroupPostComment c
+                    WHERE c.groupPost.id = :groupPostId
+                    """
+    )
+    Page<GroupPostComment> findByGroupPostIdOrderByCreatedAtDesc(@Param("groupPostId") Long groupPostId, Pageable pageable);
     long countByGroupPostId(Long groupPostId);
 
     @Query("select c.groupPost.id as postId, count(c.id) as count from GroupPostComment c where c.groupPost.id in :postIds group by c.groupPost.id")

@@ -21,9 +21,45 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
     @Query("select post from GroupPost post join fetch post.chatGroup where post.id = :postId")
     Optional<GroupPost> findByIdForUpdate(@Param("postId") Long postId);
 
-    Page<GroupPost> findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(Long chatGroupId, PostStatus status, Pageable pageable);
+    @Query(
+            value = """
+                    SELECT post FROM GroupPost post
+                    JOIN FETCH post.author
+                    JOIN FETCH post.chatGroup
+                    LEFT JOIN FETCH post.replyToPost
+                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status
+                    ORDER BY post.createdAt DESC
+                    """,
+            countQuery = """
+                    SELECT COUNT(post) FROM GroupPost post
+                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status
+                    """
+    )
+    Page<GroupPost> findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(
+            @Param("chatGroupId") Long chatGroupId,
+            @Param("status") PostStatus status,
+            Pageable pageable
+    );
 
-    Page<GroupPost> findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc(Long chatGroupId, Long authorId, Pageable pageable);
+    @Query(
+            value = """
+                    SELECT post FROM GroupPost post
+                    JOIN FETCH post.author
+                    JOIN FETCH post.chatGroup
+                    LEFT JOIN FETCH post.replyToPost
+                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId
+                    ORDER BY post.createdAt DESC
+                    """,
+            countQuery = """
+                    SELECT COUNT(post) FROM GroupPost post
+                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId
+                    """
+    )
+    Page<GroupPost> findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc(
+            @Param("chatGroupId") Long chatGroupId,
+            @Param("authorId") Long authorId,
+            Pageable pageable
+    );
 
     Optional<GroupPost> findFirstByChatGroupIdOrderByCreatedAtDesc(Long chatGroupId);
 

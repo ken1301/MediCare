@@ -6,11 +6,17 @@ import com.medicare.backend.features.community.controller.ArticleController;
 import com.medicare.backend.features.community.controller.GroupCreationRequestController;
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
+import com.medicare.backend.features.community.enums.PostStatus;
+import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
+import com.medicare.backend.features.community.repository.GroupPostRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.lang.reflect.Method;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -69,5 +75,60 @@ class CommunityModuleContractTest {
 
         assertNotNull(preAuthorize);
         assertTrue(preAuthorize.value().contains("ADMIN"));
+    }
+
+    @Test
+    void findAllByChatGroupIdAndStatusOrderByCreatedAtDesc_hasFetchAndCountQueryContract() throws NoSuchMethodException {
+        Method method = GroupPostRepository.class.getMethod(
+                "findAllByChatGroupIdAndStatusOrderByCreatedAtDesc",
+                Long.class, PostStatus.class, Pageable.class
+        );
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("JOIN FETCH post.author"));
+        assertTrue(query.value().contains("JOIN FETCH post.chatGroup"));
+        assertTrue(query.value().contains("LEFT JOIN FETCH post.replyToPost"));
+        assertTrue(query.value().contains("ORDER BY post.createdAt DESC"));
+        assertTrue(query.countQuery().contains("COUNT(post)"));
+        assertFalse(query.countQuery().contains("FETCH"));
+        assertTrue(query.countQuery().contains("post.chatGroup.id = :chatGroupId"));
+        assertTrue(query.countQuery().contains("post.status = :status"));
+    }
+
+    @Test
+    void findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc_hasFetchAndCountQueryContract() throws NoSuchMethodException {
+        Method method = GroupPostRepository.class.getMethod(
+                "findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc",
+                Long.class, Long.class, Pageable.class
+        );
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("JOIN FETCH post.author"));
+        assertTrue(query.value().contains("JOIN FETCH post.chatGroup"));
+        assertTrue(query.value().contains("LEFT JOIN FETCH post.replyToPost"));
+        assertTrue(query.value().contains("ORDER BY post.createdAt DESC"));
+        assertTrue(query.countQuery().contains("COUNT(post)"));
+        assertFalse(query.countQuery().contains("FETCH"));
+        assertTrue(query.countQuery().contains("post.chatGroup.id = :chatGroupId"));
+        assertTrue(query.countQuery().contains("post.author.id = :authorId"));
+    }
+
+    @Test
+    void findByGroupPostIdOrderByCreatedAtDesc_hasFetchAndCountQueryContract() throws NoSuchMethodException {
+        Method method = GroupPostCommentRepository.class.getMethod(
+                "findByGroupPostIdOrderByCreatedAtDesc",
+                Long.class, Pageable.class
+        );
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("JOIN FETCH c.author"));
+        assertTrue(query.value().contains("JOIN FETCH c.groupPost"));
+        assertTrue(query.value().contains("ORDER BY c.createdAt DESC"));
+        assertTrue(query.countQuery().contains("COUNT(c)"));
+        assertFalse(query.countQuery().contains("FETCH"));
+        assertTrue(query.countQuery().contains("c.groupPost.id = :groupPostId"));
     }
 }
