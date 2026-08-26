@@ -89,6 +89,8 @@ public class MedicationServiceImplTest {
         // Given
         CreateMedicationRequest request = new CreateMedicationRequest();
         request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setTimeSlots(List.of("08:00", "20:00"));
         // NO End Date -> Infinite schedule
         request.setEndDate(null);
 
@@ -1195,5 +1197,205 @@ public class MedicationServiceImplTest {
         verify(medicationRepository).findAllByStatusAndEndDateIsNull(MedicationStatus.ACTIVE);
         verify(medicationLogRepository).saveAll(logsCaptor.capture());
         assertTrue(!logsCaptor.getValue().isEmpty());
+    }
+
+    @Test
+    void createMedication_rejectsInvalidTimeFormat() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setTimeSlots(List.of("8:00"));
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsDuplicateTimeSlots() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setTimeSlots(List.of("08:00", "08:00"));
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsFixedFrequencyCountMismatch() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.ONCE_DAILY);
+        request.setTimesPerDay(2);
+        request.setTimeSlots(List.of("08:00", "20:00"));
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_twiceDaily_validSchedule() {
+        LocalDate startDate = LocalDate.now().plusDays(1);
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(startDate);
+        request.setEndDate(startDate.plusDays(1));
+        request.setFrequency(MedicationFrequency.TWICE_DAILY);
+        request.setTimesPerDay(2);
+        request.setTimeSlots(List.of("08:00", "20:00"));
+
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.TWICE_DAILY)
+                .timesPerDay(2)
+                .startDate(startDate)
+                .endDate(startDate.plusDays(1))
+                .timeSlots("08:00,20:00")
+                .build();
+        medication.setId(1L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(medicationMapper.toEntity(request)).thenReturn(medication);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+        when(medicationMapper.stringToList("08:00,20:00")).thenReturn(List.of("08:00", "20:00"));
+
+        medicationService.createMedication(1L, request);
+
+        verify(medicationRepository).save(medication);
+        verify(medicationLogRepository).saveAll(logsCaptor.capture());
+        List<MedicationLog> generatedLogs = logsCaptor.getValue();
+        assertEquals(4, generatedLogs.size());
+    }
+
+    @Test
+    void updateMedication_rejectsScheduleMismatchBeforeSave() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .status(MedicationStatus.ACTIVE)
+                .frequency(MedicationFrequency.TWICE_DAILY)
+                .timesPerDay(2)
+                .startDate(LocalDate.now())
+                .timeSlots("08:00,20:00")
+                .build();
+        medication.setId(1L);
+
+        UpdateMedicationRequest request = UpdateMedicationRequest.builder()
+                .timesPerDay(3)
+                .build();
+
+        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.updateMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_rejectsScheduledFrequencyWithMissingSlots() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.DAILY);
+        request.setTimeSlots(null);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void createMedication_asNeededWithMissingSlots_valid() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setStartDate(LocalDate.now());
+        request.setFrequency(MedicationFrequency.AS_NEEDED);
+        request.setTimeSlots(null);
+
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .frequency(MedicationFrequency.AS_NEEDED)
+                .startDate(LocalDate.now())
+                .build();
+        medication.setId(1L);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(medicationMapper.toEntity(request)).thenReturn(medication);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+
+        medicationService.createMedication(1L, request);
+
+        verify(medicationRepository).save(medication);
+        verify(medicationLogRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void updateMedication_scheduleChangeWithMissingSlots_rejectsBeforeSave() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .status(MedicationStatus.ACTIVE)
+                .frequency(MedicationFrequency.DAILY)
+                .startDate(LocalDate.now())
+                .timeSlots("08:00")
+                .build();
+        medication.setId(1L);
+
+        UpdateMedicationRequest request = UpdateMedicationRequest.builder()
+                .timeSlots(List.of())
+                .build();
+
+        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> medicationService.updateMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+    }
+
+    @Test
+    void updateMedication_legacyRecordNoSlots_updatesUnrelatedMetadataSuccessfully() {
+        Medication medication = Medication.builder()
+                .healthProfile(profile)
+                .status(MedicationStatus.ACTIVE)
+                .frequency(MedicationFrequency.DAILY)
+                .startDate(LocalDate.now())
+                .timeSlots(null)
+                .build();
+        medication.setId(1L);
+
+        UpdateMedicationRequest request = UpdateMedicationRequest.builder()
+                .medicineName("New Name")
+                .notes("Updated notes")
+                .build();
+
+        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(medicationRepository.save(medication)).thenReturn(medication);
+
+        medicationService.updateMedication(1L, request);
+
+        assertEquals("New Name", medication.getMedicineName());
+        assertEquals("Updated notes", medication.getNotes());
+        verify(medicationRepository).save(medication);
     }
 }

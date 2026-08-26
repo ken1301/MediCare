@@ -39,7 +39,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -56,6 +55,7 @@ public class MedicationServiceImpl implements MedicationService {
     private static final int OPEN_ENDED_SCHEDULE_HORIZON_DAYS = 90;
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_TYPED_QUANTITY = new BigDecimal("999999999.999");
+    private static final java.util.regex.Pattern STRICT_HH_MM_PATTERN = java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
 
     private final MedicationRepository medicationRepository;
     private final MedicationLogRepository medicationLogRepository;
@@ -89,8 +89,9 @@ public class MedicationServiceImpl implements MedicationService {
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", profileId));
 
         validateDates(request.getStartDate(), request.getEndDate());
-        validateTimeSlots(request.getTimeSlots());
         validateSupportedFrequency(request.getFrequency());
+        validateTimeSlots(request.getTimeSlots());
+        validateScheduleFields(request.getFrequency(), request.getTimesPerDay(), request.getTimeSlots());
         validateDose(request.getDoseQuantity(), request.getDoseUnit());
 
         Medication medication = medicationMapper.toEntity(request);
@@ -121,6 +122,26 @@ public class MedicationServiceImpl implements MedicationService {
             throw new BadRequestException("Không thể thay đổi lịch của đơn thuốc đã kết thúc hoặc đã hủy");
         }
 
+        boolean isScheduleFieldSupplied = request.getFrequency() != null
+                || request.getTimesPerDay() != null
+                || request.getTimeSlots() != null
+                || request.getStartDate() != null
+                || request.getEndDate() != null;
+
+        if (isScheduleFieldSupplied) {
+            MedicationFrequency targetFrequency = request.getFrequency() != null ? request.getFrequency() : medication.getFrequency();
+            validateSupportedFrequency(targetFrequency);
+
+            if (request.getTimeSlots() != null) {
+                validateTimeSlots(request.getTimeSlots());
+            }
+
+            Integer targetTimesPerDay = request.getTimesPerDay() != null ? request.getTimesPerDay() : medication.getTimesPerDay();
+            List<String> targetTimeSlots = request.getTimeSlots() != null ? request.getTimeSlots() : medicationMapper.stringToList(medication.getTimeSlots());
+
+            validateScheduleFields(targetFrequency, targetTimesPerDay, targetTimeSlots);
+        }
+
         boolean scheduleChanged = false;
 
         if (request.getMedicineName() != null) medication.setMedicineName(request.getMedicineName());
@@ -136,7 +157,6 @@ public class MedicationServiceImpl implements MedicationService {
         }
 
         if (!terminal && request.getFrequency() != null && request.getFrequency() != medication.getFrequency()) {
-            validateSupportedFrequency(request.getFrequency());
             medication.setFrequency(request.getFrequency());
             scheduleChanged = true;
         }
@@ -145,7 +165,6 @@ public class MedicationServiceImpl implements MedicationService {
             scheduleChanged = true;
         }
         if (!terminal && request.getTimeSlots() != null) {
-            validateTimeSlots(request.getTimeSlots());
             medication.setTimeSlots(medicationMapper.listToString(request.getTimeSlots()));
             scheduleChanged = true;
         }
@@ -156,10 +175,6 @@ public class MedicationServiceImpl implements MedicationService {
             medication.setStartDate(start);
             medication.setEndDate(end);
             scheduleChanged = true;
-        }
-
-        if (scheduleChanged) {
-            validateSupportedFrequency(medication.getFrequency());
         }
 
         medication = medicationRepository.save(medication);
@@ -470,6 +485,9 @@ public class MedicationServiceImpl implements MedicationService {
                 throw new BadRequestException("SPECIFIC_DAYS requires an explicit weekday selection");
             case CUSTOM:
                 throw new BadRequestException("CUSTOM requires an explicit scheduling contract");
+            case ONCE_DAILY:
+            case TWICE_DAILY:
+            case THREE_TIMES_DAILY:
             case DAILY:
             default:
                 return 1;
@@ -484,11 +502,51 @@ public class MedicationServiceImpl implements MedicationService {
 
     private void validateTimeSlots(List<String> timeSlots) {
         if (timeSlots == null || timeSlots.isEmpty()) return;
+        Set<String> seen = new HashSet<>();
         for (String time : timeSlots) {
-            try {
-                LocalTime.parse(time);
-            } catch (DateTimeParseException e) {
+            if (time == null || !STRICT_HH_MM_PATTERN.matcher(time.trim()).matches()) {
                 throw new BadRequestException("Định dạng giờ không hợp lệ. Vui lòng dùng HH:mm (VD: 08:00)");
+            }
+            if (!seen.add(time.trim())) {
+                throw new BadRequestException("Khung giờ không được chứa giá trị trùng lặp");
+            }
+        }
+    }
+
+    private Integer getFixedFrequencyCount(MedicationFrequency frequency) {
+        if (frequency == null) return null;
+        switch (frequency) {
+            case ONCE_DAILY: return 1;
+            case TWICE_DAILY: return 2;
+            case THREE_TIMES_DAILY: return 3;
+            default: return null;
+        }
+    }
+
+    private void validateScheduleFields(MedicationFrequency frequency, Integer timesPerDay, List<String> timeSlots) {
+        if (frequency != null && frequency != MedicationFrequency.AS_NEEDED) {
+            if (timeSlots == null || timeSlots.isEmpty()) {
+                throw new BadRequestException("Tần suất " + frequency + " yêu cầu ít nhất một khung giờ");
+            }
+        }
+
+        if (timesPerDay != null && (timesPerDay < 1 || timesPerDay > 24)) {
+            throw new BadRequestException("Số lần uống trong ngày phải từ 1 đến 24");
+        }
+
+        if (timesPerDay != null && timeSlots != null && !timeSlots.isEmpty()) {
+            if (timesPerDay != timeSlots.size()) {
+                throw new BadRequestException("Số lần uống thuốc trong ngày không khớp với số lượng khung giờ");
+            }
+        }
+
+        Integer expectedCount = getFixedFrequencyCount(frequency);
+        if (expectedCount != null) {
+            if (timesPerDay != null && !timesPerDay.equals(expectedCount)) {
+                throw new BadRequestException("Tần suất " + frequency + " yêu cầu số lần uống trong ngày phải là " + expectedCount);
+            }
+            if (timeSlots != null && !timeSlots.isEmpty() && timeSlots.size() != expectedCount) {
+                throw new BadRequestException("Tần suất " + frequency + " yêu cầu số lượng khung giờ phải là " + expectedCount);
             }
         }
     }
