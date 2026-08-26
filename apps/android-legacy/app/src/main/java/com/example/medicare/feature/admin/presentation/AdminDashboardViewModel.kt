@@ -3,8 +3,10 @@ package com.example.medicare.feature.admin.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.admin.data.AdminDashboardStatsResponse
 import com.example.medicare.feature.admin.data.repository.AdminRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ data class AdminDashboardUiState(
 
 class AdminDashboardViewModel(
     private val repository: AdminRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AdminDashboardUiState())
     val uiState: StateFlow<AdminDashboardUiState> = _uiState.asStateFlow()
@@ -33,7 +36,7 @@ class AdminDashboardViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     repository.getDashboardStats()
                 }
             }.onSuccess { stats ->
@@ -42,7 +45,7 @@ class AdminDashboardViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = error.localizedMessage ?: "Không thể tải thống kê quản trị",
+                        error = error.userMessage("Không thể tải thống kê quản trị"),
                     )
                 }
             }
@@ -52,11 +55,12 @@ class AdminDashboardViewModel(
 
 class AdminDashboardViewModelFactory(
     private val repository: AdminRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AdminDashboardViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return AdminDashboardViewModel(repository) as T
+            return AdminDashboardViewModel(repository, ioDispatcher) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
