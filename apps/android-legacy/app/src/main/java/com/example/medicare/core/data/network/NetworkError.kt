@@ -1,5 +1,6 @@
 package com.example.medicare.core.data.network
 
+import java.io.IOException
 import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
@@ -70,18 +71,29 @@ fun Response<*>.errorMessage(fallback: String): String {
 }
 
 fun Throwable.userMessage(fallback: String): String {
+    if (this is IOException) {
+        return fallback
+    }
+
     if (this is HttpException) {
         val rawError = runCatching { response()?.errorBody()?.string() }.getOrNull()
         val parsedMessage = parseErrorMessage(rawError)
-        if (!parsedMessage.isNullOrBlank()) return parsedMessage
+        if (!parsedMessage.isNullOrBlank() && isSafeUserMessage(parsedMessage)) {
+            return parsedMessage
+        }
 
         val codeSuffix = code().takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
         return fallback + codeSuffix
     }
 
-    return localizedMessage?.takeIf { it.isNotBlank() }
+    val rawMsg = localizedMessage?.takeIf { it.isNotBlank() }
         ?: message?.takeIf { it.isNotBlank() }
-        ?: fallback
+
+    if (rawMsg.isNullOrBlank() || !isSafeUserMessage(rawMsg)) {
+        return fallback
+    }
+
+    return rawMsg
 }
 
 fun Throwable.userException(fallback: String): Exception {
@@ -95,7 +107,7 @@ fun Throwable.userException(fallback: String): Exception {
 private fun parseErrorMessage(rawError: String?): String? {
     if (rawError.isNullOrBlank()) return null
 
-    return runCatching {
+    val jsonParsed = runCatching {
         val json = JSONObject(rawError)
         sequenceOf(
             json.optString("message"),
@@ -103,4 +115,30 @@ private fun parseErrorMessage(rawError: String?): String? {
             json.optString("detail")
         ).firstOrNull { it.isNotBlank() }
     }.getOrNull()
+
+    if (!jsonParsed.isNullOrBlank()) return jsonParsed
+
+    for (key in listOf("message", "error", "detail")) {
+        val regex = Regex(""""$key"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"""")
+        val match = regex.find(rawError)
+        if (match != null) {
+            val value = match.groupValues[1]
+            if (value.isNotBlank()) return value
+        }
+    }
+
+    return null
 }
+
+private fun isSafeUserMessage(msg: String): Boolean {
+    if (msg.isBlank()) return false
+    if (msg.contains("://")) return false
+    if (msg.contains("SQL", ignoreCase = true)) return false
+    if (msg.contains("Exception", ignoreCase = true)) return false
+    if (msg.contains("Caused by", ignoreCase = true)) return false
+    if (msg.contains(".java:") || msg.contains(".kt:")) return false
+    if (msg.contains("\tat ") || STACK_TRACE_REGEX.containsMatchIn(msg)) return false
+    return true
+}
+
+private val STACK_TRACE_REGEX = Regex("""\bat\s+([a-zA-Z_][a-zA-Z0-9_]*\.)+[a-zA-Z_][a-zA-Z0-9_]*\s*\(""")
