@@ -306,7 +306,7 @@ fun GroupPostDetailScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = commentText,
-                        onValueChange = { commentText = it },
+                        onValueChange = { if (it.length <= 2000) commentText = it },
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("Viết bình luận...") },
                         maxLines = 3,
@@ -345,7 +345,7 @@ fun GroupPostDetailScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = reportReason,
-                        onValueChange = { reportReason = it },
+                        onValueChange = { if (it.length <= 500) reportReason = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Lý do") },
                         maxLines = 4,
@@ -381,7 +381,7 @@ fun GroupPostDetailScreen(
                 Column {
                     OutlinedTextField(
                         value = editTitle,
-                        onValueChange = { editTitle = it },
+                        onValueChange = { if (it.length <= 500) editTitle = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Tiêu đề") },
                         singleLine = true,
@@ -389,7 +389,7 @@ fun GroupPostDetailScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = editContent,
-                        onValueChange = { editContent = it },
+                        onValueChange = { if (it.length <= 4000) editContent = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Nội dung") },
                         minLines = 4,
@@ -398,7 +398,7 @@ fun GroupPostDetailScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = editTags,
-                        onValueChange = { editTags = it },
+                        onValueChange = { if (it.length <= 500) editTags = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Tags") },
                         singleLine = true,

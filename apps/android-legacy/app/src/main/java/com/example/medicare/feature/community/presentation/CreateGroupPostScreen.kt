@@ -133,7 +133,7 @@ fun CreateGroupPostScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = { if (it.length <= 500) title = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Ví dụ: Mẹo chăm sóc trẻ bị sốt tại nhà", color = Color(0xFF94A3B8)) },
                 singleLine = true,
@@ -156,7 +156,7 @@ fun CreateGroupPostScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = content,
-                onValueChange = { content = it },
+                onValueChange = { if (it.length <= 4000) content = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp),
@@ -177,7 +177,7 @@ fun CreateGroupPostScreen(
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedTextField(
                 value = tags,
-                onValueChange = { tags = it },
+                onValueChange = { if (it.length <= 500) tags = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Nhi khoa, sốt, dinh dưỡng (phân cách bằng dấu phẩy)", color = Color(0xFF94A3B8)) },
                 singleLine = true,

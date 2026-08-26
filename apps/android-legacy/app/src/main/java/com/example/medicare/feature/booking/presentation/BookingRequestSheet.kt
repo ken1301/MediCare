@@ -82,7 +82,7 @@ fun BookingRequestSheet(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = note,
-                onValueChange = { note = it },
+                onValueChange = { if (it.length <= 2000) note = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(100.dp),
@@ -101,7 +101,7 @@ fun BookingRequestSheet(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = preferredTime,
-                onValueChange = { preferredTime = it },
+                onValueChange = { if (it.length <= 300) preferredTime = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Ví dụ: Sáng thứ 3, hoặc sau 17h...", color = Color(0xFF94A3B8)) },
                 colors = OutlinedTextFieldDefaults.colors(
