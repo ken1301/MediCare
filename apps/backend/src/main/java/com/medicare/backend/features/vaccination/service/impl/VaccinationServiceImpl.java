@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 public class VaccinationServiceImpl implements VaccinationService {
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int BOOSTER_DOSE_NUMBER = 99;
 
     private final VaccinationRecordRepository vaccinationRecordRepository;
     private final VaccinationDoseRepository vaccinationDoseRepository;
@@ -84,8 +85,8 @@ public class VaccinationServiceImpl implements VaccinationService {
             recordUpdated = true;
         }
 
-        // Cập nhật lại totalDoses trong record nếu doseNumber lớn hơn totalDoses hiện tại
-        if (request.getDoseNumber() > record.getTotalDoses()) {
+        // Cập nhật lại totalDoses trong record nếu doseNumber lớn hơn totalDoses hiện tại (ngoại trừ mũi nhắc lại - booster dose 99)
+        if (request.getDoseNumber() != BOOSTER_DOSE_NUMBER && request.getDoseNumber() > record.getTotalDoses()) {
             record.setTotalDoses(request.getDoseNumber());
             recordUpdated = true;
         }

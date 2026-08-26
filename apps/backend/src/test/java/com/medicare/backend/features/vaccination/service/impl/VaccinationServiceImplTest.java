@@ -306,4 +306,31 @@ public class VaccinationServiceImplTest {
         verify(vaccinationMapper).toRecordResponseWithDoses(record, List.of(dose1));
         verify(vaccinationMapper).toRecordResponseWithDoses(secondRecord, List.of(secondDose));
     }
+
+    @Test
+    void createVaccinationPlan_boosterDose_doesNotIncreaseTotalDoses() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(99)
+                .status("PENDING")
+                .date(LocalDate.of(2026, 5, 1))
+                .build();
+
+        HealthProfile profile = record.getHealthProfile();
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
+                .thenReturn(Optional.of(record));
+        when(vaccinationDoseRepository.findByVaccinationRecordIdAndDoseNumber(record.getId(), 99))
+                .thenReturn(Optional.empty());
+        when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId()))
+                .thenReturn(List.of(dose1, dose2, dose3));
+
+        vaccinationService.createVaccinationPlan(1L, request);
+
+        assertEquals(3, record.getTotalDoses());
+        verify(vaccinationRecordRepository, never()).save(record);
+    }
 }
