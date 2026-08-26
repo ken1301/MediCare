@@ -363,20 +363,49 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     }
 
     private void provisionViewGrants(HealthProfile profile, User owner) {
-        familyMemberRepository.findAllByUserId(owner.getId()).stream()
-                .filter(member -> member.getFamily() != null && member.getFamily().getId() != null)
-                .forEach(member -> {
-                    ProfilePrivacyGrant grant = profilePrivacyGrantRepository
-                            .findByProfileIdAndFamilyId(profile.getId(), member.getFamily().getId())
-                            .orElseGet(() -> ProfilePrivacyGrant.builder()
-                                    .profile(profile)
-                                    .family(member.getFamily())
-                                    .accessLevel(PrivacyAccessLevel.VIEW)
-                                    .build());
+        List<Family> ownerFamilies = familyMemberRepository.findAllByUserId(owner.getId()).stream()
+                .map(FamilyMember::getFamily)
+                .filter(family -> family != null && family.getId() != null)
+                .collect(Collectors.toMap(
+                        Family::getId,
+                        family -> family,
+                        (first, ignored) -> first
+                ))
+                .values()
+                .stream()
+                .toList();
+
+        if (ownerFamilies.isEmpty()) {
+            return;
+        }
+
+        List<Long> familyIds = ownerFamilies.stream()
+                .map(Family::getId)
+                .toList();
+
+        Map<Long, ProfilePrivacyGrant> existingGrants = profilePrivacyGrantRepository
+                .findAllByProfileIdAndFamilyIdIn(profile.getId(), familyIds)
+                .stream()
+                .collect(Collectors.toMap(
+                        grant -> grant.getFamily().getId(),
+                        grant -> grant,
+                        (first, ignored) -> first
+                ));
+
+        List<ProfilePrivacyGrant> grants = ownerFamilies.stream()
+                .map(family -> {
+                    ProfilePrivacyGrant grant = existingGrants.getOrDefault(family.getId(), ProfilePrivacyGrant.builder()
+                            .profile(profile)
+                            .family(family)
+                            .accessLevel(PrivacyAccessLevel.VIEW)
+                            .build());
                     grant.setAccessLevel(PrivacyAccessLevel.VIEW);
                     grant.setRevokedAt(null);
-                    profilePrivacyGrantRepository.save(grant);
-                });
+                    return grant;
+                })
+                .toList();
+
+        profilePrivacyGrantRepository.saveAll(grants);
     }
 
     private void saveHeightAndWeight(HealthProfile profile, java.math.BigDecimal height, java.math.BigDecimal weight) {

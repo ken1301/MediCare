@@ -259,6 +259,43 @@ class FamilySecurityUtilTest {
         org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("100"));
         org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("1"));
     }
+
+    @Test
+    void checkHealthProfileBelongsToFamily_profileBelongsToFamily_profileRepositoryQueriedOnceAndAllowed() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        HealthProfile profile = dependentProfile(family);
+        authenticate(user.getEmail());
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L)).thenReturn(Optional.of(membership(family, user)));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkHealthProfileBelongsToFamily(10L, 100L));
+
+        verify(healthProfileRepository, times(1)).findByIdAndDeletedAtIsNull(10L);
+    }
+
+    @Test
+    void checkHealthProfileBelongsToFamily_profileBelongsToDifferentFamily_profileRepositoryQueriedOnceAndDenied() {
+        User user = user(1L, "user@example.com");
+        Family family1 = family(100L);
+        Family family2 = family(200L);
+        HealthProfile profile = dependentProfile(family2);
+        authenticate(user.getEmail());
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L)).thenReturn(Optional.of(membership(family1, user)));
+        when(familyMemberRepository.findByFamilyIdAndUserId(200L, 1L)).thenReturn(Optional.of(membership(family2, user)));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
+
+        org.springframework.security.access.AccessDeniedException exception = assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkHealthProfileBelongsToFamily(10L, 100L));
+
+        org.junit.jupiter.api.Assertions.assertEquals("Hồ sơ sức khỏe không thuộc gia đình này", exception.getMessage());
+        verify(healthProfileRepository, times(1)).findByIdAndDeletedAtIsNull(10L);
+    }
     private static User user(Long id, String email) {
         User user = User.builder()
                 .email(email)

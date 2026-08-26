@@ -865,4 +865,68 @@ class HealthProfileServiceImplTest {
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
                 () -> healthProfileService.updateHealthProfile(100L, request));
     }
+
+    @Test
+    void createHealthProfile_personalProfile_provisionsViewGrantsInBatch_whenOwnerInMultipleFamilies() {
+        HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()
+                .fullName("Personal Profile")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+
+        Family family1 = Family.builder().name("Family One").build();
+        family1.setId(10L);
+        Family family2 = Family.builder().name("Family Two").build();
+        family2.setId(20L);
+
+        FamilyMember member1 = FamilyMember.builder().family(family1).user(user).role(FamilyRole.OWNER).build();
+        FamilyMember member2 = FamilyMember.builder().family(family2).user(user).role(FamilyRole.OWNER).build();
+
+        HealthProfile savedProfile = HealthProfile.builder()
+                .user(user)
+                .fullName("Personal Profile")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .isChild(false)
+                .build();
+        savedProfile.setId(100L);
+
+        HealthProfileResponse mappedResponse = HealthProfileResponse.builder()
+                .id(100L)
+                .fullName("Personal Profile")
+                .build();
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(healthProfileRepository.existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(1L)).thenReturn(false);
+        when(healthProfileRepository.save(any(HealthProfile.class))).thenReturn(savedProfile);
+        when(healthProfileMapper.toResponse(savedProfile)).thenReturn(mappedResponse);
+        when(familyMemberRepository.findAllByUserId(1L)).thenReturn(List.of(member1, member2));
+        when(profilePrivacyGrantRepository.findAllByProfileIdAndFamilyIdIn(eq(100L), any()))
+                .thenReturn(List.of());
+
+        HealthProfileResponse response = healthProfileService.createHealthProfile(1L, request);
+
+        assertNotNull(response);
+        assertEquals(100L, response.getId());
+
+        verify(profilePrivacyGrantRepository, times(1))
+                .findAllByProfileIdAndFamilyIdIn(eq(100L), org.mockito.ArgumentMatchers.argThat(
+                        collection -> collection != null && collection.containsAll(List.of(10L, 20L)) && collection.size() == 2));
+
+        ArgumentCaptor<List<com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant>> grantCaptor =
+                ArgumentCaptor.forClass(List.class);
+        verify(profilePrivacyGrantRepository, times(1)).saveAll(grantCaptor.capture());
+
+        List<com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant> savedGrants = grantCaptor.getValue();
+        assertEquals(2, savedGrants.size());
+        assertTrue(savedGrants.stream().anyMatch(g -> g.getFamily().getId().equals(10L)
+                && g.getAccessLevel() == com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel.VIEW
+                && g.getRevokedAt() == null));
+        assertTrue(savedGrants.stream().anyMatch(g -> g.getFamily().getId().equals(20L)
+                && g.getAccessLevel() == com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel.VIEW
+                && g.getRevokedAt() == null));
+
+        verify(profilePrivacyGrantRepository, never()).findByProfileIdAndFamilyId(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
+        verify(profilePrivacyGrantRepository, never()).save(any(com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant.class));
+    }
 }

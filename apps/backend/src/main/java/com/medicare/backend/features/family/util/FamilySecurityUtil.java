@@ -164,10 +164,7 @@ public class FamilySecurityUtil {
         }
 
         checkUserBelongsToFamily(familyId);
-        checkCanReadHealthProfile(profileId);
-
-        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
+        HealthProfile profile = checkCanReadHealthProfile(profileId);
 
         if (profile.getFamily() == null || !profile.getFamily().getId().equals(familyId)) {
             throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình này");
