@@ -56,6 +56,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.community.data.repository.CommunityRepository
 import com.example.medicare.feature.community.domain.model.GroupCreationRequest
@@ -92,7 +93,7 @@ class AdminGroupRequestsViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = e.localizedMessage ?: "Không thể tải dữ liệu hội nhóm",
+                    error = e.userMessage("Không thể tải dữ liệu hội nhóm"),
                 )
             }
         }
@@ -112,7 +113,7 @@ class AdminGroupRequestsViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     actingRequestId = null,
-                    error = e.localizedMessage ?: "Không thể duyệt yêu cầu",
+                    error = e.userMessage("Không thể duyệt yêu cầu"),
                 )
             }
         }
@@ -132,7 +133,7 @@ class AdminGroupRequestsViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     actingRequestId = null,
-                    error = e.localizedMessage ?: "Không thể từ chối yêu cầu",
+                    error = e.userMessage("Không thể từ chối yêu cầu"),
                 )
             }
         }
@@ -151,7 +152,7 @@ class AdminGroupRequestsViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     actingGroupId = null,
-                    error = e.localizedMessage ?: "Không thể tạm khóa nhóm",
+                    error = e.userMessage("Không thể tạm khóa nhóm"),
                 )
             }
         }
@@ -170,7 +171,7 @@ class AdminGroupRequestsViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     actingGroupId = null,
-                    error = e.localizedMessage ?: "Không thể mở khóa nhóm"
+                    error = e.userMessage("Không thể mở khóa nhóm"),
                 )
             }
         }
