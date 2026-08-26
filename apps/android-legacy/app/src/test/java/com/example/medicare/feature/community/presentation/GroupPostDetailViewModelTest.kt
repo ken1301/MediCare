@@ -68,4 +68,19 @@ class GroupPostDetailViewModelTest {
         assertEquals(null, clearedState.error)
         assertEquals(null, clearedState.message)
     }
+
+    @Test
+    fun manageGroupVisibility_evaluatesCanManageMembersOrIsModerator() {
+        val defaultState = GroupPostDetailState()
+        assertEquals(false, defaultState.canManageMembers || defaultState.isModerator)
+
+        val moderatorState = GroupPostDetailState(isModerator = true, canManageMembers = false)
+        assertEquals(true, moderatorState.canManageMembers || moderatorState.isModerator)
+
+        val managerState = GroupPostDetailState(isModerator = false, canManageMembers = true)
+        assertEquals(true, managerState.canManageMembers || managerState.isModerator)
+
+        val nonAuthorizedState = GroupPostDetailState(isModerator = false, canManageMembers = false)
+        assertEquals(false, nonAuthorizedState.canManageMembers || nonAuthorizedState.isModerator)
+    }
 }

@@ -150,8 +150,10 @@ fun GroupPostDetailScreen(
                     .padding(start = 8.dp)
                     .weight(1f),
             )
-            IconButton(onClick = { onNavigateToManageGroup(groupId, groupName) }) {
-                Icon(imageVector = Icons.Default.Groups, contentDescription = "Quản trị nhóm")
+            if (state.canManageMembers || state.isModerator) {
+                IconButton(onClick = { onNavigateToManageGroup(groupId, groupName) }) {
+                    Icon(imageVector = Icons.Default.Groups, contentDescription = "Quản trị nhóm")
+                }
             }
         }
 
@@ -312,8 +314,9 @@ fun GroupPostDetailScreen(
                     Button(
                         onClick = {
                             if (commentText.isNotBlank()) {
-                                viewModel.submitComment(commentText)
-                                commentText = ""
+                                viewModel.submitComment(commentText) {
+                                    commentText = ""
+                                }
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
@@ -404,8 +407,9 @@ fun GroupPostDetailScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.updatePost(post.id, editTitle, editContent, editTags)
-                        editTarget = null
+                        viewModel.updatePost(post.id, editTitle, editContent, editTags) {
+                            editTarget = null
+                        }
                     },
                     enabled = editTitle.isNotBlank() && editContent.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),

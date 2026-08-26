@@ -165,7 +165,13 @@ class GroupPostDetailViewModel(
         }
     }
 
-    fun updatePost(postId: Long, title: String, content: String, tags: String?) {
+    fun updatePost(
+        postId: Long,
+        title: String,
+        content: String,
+        tags: String?,
+        onSuccess: (() -> Unit)? = null
+    ) {
         if (title.isBlank() || content.isBlank()) {
             _uiState.update { it.copy(error = "Tiêu đề và nội dung không được để trống") }
             return
@@ -181,6 +187,7 @@ class GroupPostDetailViewModel(
                         message = "Bài viết đã được gửi lại để duyệt"
                     )
                 }
+                onSuccess?.invoke()
                 loadPosts()
             }.onFailure { error ->
                 _uiState.update { it.copy(error = error.userMessage("Không thể cập nhật bài viết")) }
@@ -392,7 +399,7 @@ class GroupPostDetailViewModel(
         }
     }
 
-    fun submitComment(content: String) {
+    fun submitComment(content: String, onSuccess: (() -> Unit)? = null) {
         val postId = _uiState.value.selectedPostIdForComments ?: return
         if (content.isBlank()) return
 
@@ -415,6 +422,7 @@ class GroupPostDetailViewModel(
                         myPosts = updatePosts(state.myPosts)
                     )
                 }
+                onSuccess?.invoke()
             } else {
                 _uiState.update {
                     it.copy(commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Không thể gửi bình luận"))
