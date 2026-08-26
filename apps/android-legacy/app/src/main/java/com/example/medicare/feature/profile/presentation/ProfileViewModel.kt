@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.auth.data.remote.AuthApi
 import com.example.medicare.feature.auth.domain.model.UpdateCurrentUserRequest
@@ -114,7 +115,7 @@ class ProfileViewModel(
                             _state.update {
                                 it.copy(
                                     isUploadingAvatar = false,
-                                    error = "Không thể tải ảnh: ${e.message}"
+                                    error = e.userMessage("Không thể tải ảnh")
                                 )
                             }
                         }
@@ -122,7 +123,7 @@ class ProfileViewModel(
                         _state.update {
                             it.copy(
                                 isUploadingAvatar = false,
-                                error = "Lỗi xử lý ảnh: ${e.message}"
+                                error = e.userMessage("Lỗi xử lý ảnh")
                             )
                         }
                     }
@@ -145,7 +146,7 @@ class ProfileViewModel(
                         applyUserInfo(user)
                     }.onFailure { error ->
                         _state.update {
-                            it.copy(error = error.localizedMessage ?: "Không thể tải thông tin tài khoản")
+                            it.copy(error = error.userMessage("Không thể tải thông tin tài khoản"))
                         }
                     }
                 } else {
@@ -155,7 +156,7 @@ class ProfileViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(error = error.localizedMessage ?: "Không thể tải thông tin tài khoản")
+                    it.copy(error = error.userMessage("Không thể tải thông tin tài khoản"))
                 }
             }
         }
@@ -197,7 +198,7 @@ class ProfileViewModel(
                     _state.update {
                         it.copy(
                             isSaving = false,
-                            error = error.localizedMessage ?: "Không thể cập nhật thông tin tài khoản"
+                            error = error.userMessage("Không thể cập nhật thông tin tài khoản")
                         )
                     }
                 }
@@ -213,7 +214,7 @@ class ProfileViewModel(
             _state.update {
                 it.copy(
                     isSaving = false,
-                    error = error.localizedMessage ?: "Không thể cập nhật thông tin tài khoản"
+                    error = error.userMessage("Không thể cập nhật thông tin tài khoản")
                 )
             }
         }
