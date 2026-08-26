@@ -3,6 +3,7 @@ package com.example.medicare.feature.community.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.community.data.repository.CommunityRepository
 import com.example.medicare.feature.community.domain.model.GroupMember
@@ -134,7 +135,7 @@ class GroupPostDetailViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: "Đã có lỗi xảy ra") }
+                _uiState.update { it.copy(error = e.userMessage("Đã có lỗi xảy ra")) }
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -147,7 +148,7 @@ class GroupPostDetailViewModel(
                 communityRepository.approvePost(postId)
                 loadPosts()
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: "Không thể duyệt bài viết") }
+                _uiState.update { it.copy(error = e.userMessage("Không thể duyệt bài viết")) }
             }
         }
     }
@@ -158,7 +159,7 @@ class GroupPostDetailViewModel(
                 communityRepository.rejectPost(postId, reason)
                 loadPosts()
             } catch (e: Exception) {
-                _uiState.update { it.copy(error = e.message ?: "Không thể từ chối bài viết") }
+                _uiState.update { it.copy(error = e.userMessage("Không thể từ chối bài viết")) }
             }
         }
     }
@@ -181,7 +182,7 @@ class GroupPostDetailViewModel(
                 }
                 loadPosts()
             }.onFailure { error ->
-                _uiState.update { it.copy(error = error.message ?: "Không thể cập nhật bài viết") }
+                _uiState.update { it.copy(error = error.userMessage("Không thể cập nhật bài viết")) }
             }
         }
     }
@@ -202,7 +203,7 @@ class GroupPostDetailViewModel(
                 }
                 loadPosts()
             }.onFailure { error ->
-                _uiState.update { it.copy(error = error.message ?: "Không thể xóa bài viết") }
+                _uiState.update { it.copy(error = error.userMessage("Không thể xóa bài viết")) }
             }
         }
     }
@@ -218,7 +219,7 @@ class GroupPostDetailViewModel(
             }.onSuccess {
                 _uiState.update { it.copy(error = null, message = "Đã gửi báo cáo cho quản trị viên") }
             }.onFailure { error ->
-                _uiState.update { it.copy(error = error.message ?: "Không thể báo cáo bài viết") }
+                _uiState.update { it.copy(error = error.userMessage("Không thể báo cáo bài viết")) }
             }
         }
     }
@@ -243,7 +244,7 @@ class GroupPostDetailViewModel(
                 _uiState.update {
                     it.copy(
                         isMembersLoading = false,
-                        error = error.message ?: "Không thể tải danh sách thành viên"
+                        error = error.userMessage("Không thể tải danh sách thành viên")
                     )
                 }
             }
@@ -258,7 +259,7 @@ class GroupPostDetailViewModel(
                 _uiState.update { it.copy(message = "Đã rời nhóm") }
                 onSuccess()
             }.onFailure { error ->
-                _uiState.update { it.copy(error = error.message ?: "Không thể rời nhóm") }
+                _uiState.update { it.copy(error = error.userMessage("Không thể rời nhóm")) }
             }
         }
     }
@@ -280,7 +281,7 @@ class GroupPostDetailViewModel(
                 _uiState.update {
                     it.copy(
                         memberOperationUserId = null,
-                        error = error.message ?: "Không thể mời thành viên rời nhóm"
+                        error = error.userMessage("Không thể mời thành viên rời nhóm")
                     )
                 }
             }
@@ -308,7 +309,7 @@ class GroupPostDetailViewModel(
                 _uiState.update {
                     it.copy(
                         memberOperationUserId = null,
-                        error = error.message ?: "Không thể cập nhật quyền thành viên"
+                        error = error.userMessage("Không thể cập nhật quyền thành viên")
                     )
                 }
             }
@@ -382,7 +383,7 @@ class GroupPostDetailViewModel(
             } else {
                 _uiState.update { 
                     it.copy(
-                        commentError = result.exceptionOrNull()?.message ?: "Lỗi tải bình luận",
+                        commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Lỗi tải bình luận"),
                         isCommentsLoading = false
                     )
                 }
@@ -414,7 +415,9 @@ class GroupPostDetailViewModel(
                     )
                 }
             } else {
-                _uiState.update { it.copy(commentError = result.exceptionOrNull()?.message) }
+                _uiState.update {
+                    it.copy(commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Không thể gửi bình luận"))
+                }
             }
         }
     }

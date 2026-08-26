@@ -1,7 +1,9 @@
 package com.example.medicare.feature.community.presentation
 
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.community.domain.model.GroupPost
 import com.example.medicare.feature.community.domain.model.GroupPostInteractionResponse
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -34,5 +36,21 @@ class GroupPostDetailViewModelTest {
             listOf(post),
             applyGroupPostLikeResult(listOf(post), GroupPostInteractionResponse(99L, true, 1L)),
         )
+    }
+
+    @Test
+    fun groupPostError_userMessage_masksIOExceptionWithUrl() {
+        val fallback = "Đã có lỗi xảy ra"
+        val ioExceptionWithUrl = IOException("Failed to connect to http://api.medicare.com/v1/communities/1/posts")
+        val resultMessage = ioExceptionWithUrl.userMessage(fallback)
+        assertEquals("Đã có lỗi xảy ra", resultMessage)
+    }
+
+    @Test
+    fun groupPostError_userMessage_preservesShortDomainError() {
+        val fallback = "Không thể duyệt bài viết"
+        val domainException = IllegalStateException("Bài viết đã bị hủy")
+        val resultMessage = domainException.userMessage(fallback)
+        assertEquals("Bài viết đã bị hủy", resultMessage)
     }
 }
