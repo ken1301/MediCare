@@ -3,6 +3,7 @@ package com.example.medicare.feature.doctor.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.doctor.data.repository.DoctorRepository
 import com.example.medicare.feature.doctor.domain.model.DoctorPublicProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,7 @@ class DoctorProfileViewModel(
                 val profile = repository.getDoctorProfile(doctorId)
                 _uiState.value = _uiState.value.copy(isLoading = false, profile = profile)
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(isLoading = false, error = e.localizedMessage ?: "Lỗi tải hồ sơ")
+                _uiState.value = _uiState.value.copy(isLoading = false, error = e.userMessage("Lỗi tải hồ sơ"))
             }
         }
     }
