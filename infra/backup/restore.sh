@@ -68,6 +68,7 @@ compose=(docker compose --env-file "$ENV_FILE" -f infra/compose/docker-compose.y
 restore_volume="medicare_restore_$(date -u +%Y%m%d%H%M%S)_$$"
 apps_stopped=false
 restore_succeeded=false
+exit_code=0
 backend_was_running=false
 ai_was_running=false
 
