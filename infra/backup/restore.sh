@@ -16,6 +16,9 @@ cd "$ROOT_DIR"
 : "${ENV_FILE:=.env}"
 : "${AGE_IDENTITY_FILE:?AGE_IDENTITY_FILE must point to an age identity file}"
 : "${MEDIA_VOLUME_NAME:=medicare_media_data}"
+# Release operations contract: RPO <= 15 minutes and RTO <= 4 hours.
+: "${MAX_RPO_SECONDS:=900}"
+: "${MAX_RTO_SECONDS:=14400}"
 
 [[ "${CONFIRM_RESTORE:-}" == "YES" ]] || {
   echo "Set CONFIRM_RESTORE=YES to authorize a destructive restore" >&2
@@ -29,6 +32,29 @@ cd "$ROOT_DIR"
 }
 [[ -f "$BACKUP_DIR/SHA256SUMS" ]] || { echo "Missing SHA256SUMS" >&2; exit 1; }
 
+for threshold_name in MAX_RPO_SECONDS MAX_RTO_SECONDS; do
+  threshold_value="${!threshold_name}"
+  [[ "$threshold_value" =~ ^[1-9][0-9]*$ ]] || {
+    echo "$threshold_name must be a positive decimal integer: $threshold_value" >&2
+    exit 1
+  }
+done
+
+backup_created_at="$(stat -c %Y "$BACKUP_DIR" 2>/dev/null || stat -f %m "$BACKUP_DIR" 2>/dev/null)" || {
+  echo "Unable to determine backup creation time" >&2
+  exit 1
+}
+started_at="$(date +%s)"
+backup_age_sec=$(( started_at - backup_created_at ))
+if (( backup_age_sec < 0 )); then
+  echo "Backup directory timestamp is in the future" >&2
+  exit 1
+fi
+if (( backup_age_sec > MAX_RPO_SECONDS )); then
+  echo "RESTORE_DRILL_METRICS status=RPO_EXCEEDED rpo_age_sec=$backup_age_sec max_rpo_sec=$MAX_RPO_SECONDS" >&2
+  exit 1
+fi
+
 for command_name in age sha256sum docker; do
   command -v "$command_name" >/dev/null || {
     echo "Required command is unavailable: $command_name" >&2
@@ -39,7 +65,6 @@ done
 (cd "$BACKUP_DIR" && sha256sum --check SHA256SUMS)
 
 compose=(docker compose --env-file "$ENV_FILE" -f infra/compose/docker-compose.yml)
-started_at="$(date +%s)"
 restore_volume="medicare_restore_$(date -u +%Y%m%d%H%M%S)_$$"
 apps_stopped=false
 restore_succeeded=false
@@ -51,25 +76,36 @@ service_is_running() {
 }
 
 cleanup_restore() {
-  if [[ "$restore_succeeded" == "true" && "$apps_stopped" == "true" ]]; then
+  if [[ "$restore_succeeded" == "true" ]]; then
     local restart_failed=0
-    if [[ "$backend_was_running" == "true" ]] && ! "${compose[@]}" start medicare-backend >/dev/null; then
+    if [[ "$apps_stopped" == "true" && "$backend_was_running" == "true" ]] && ! "${compose[@]}" start medicare-backend >/dev/null; then
       restart_failed=1
     fi
-    if [[ "$ai_was_running" == "true" ]] && ! "${compose[@]}" start medicare-ai >/dev/null; then
+    if [[ "$apps_stopped" == "true" && "$ai_was_running" == "true" ]] && ! "${compose[@]}" start medicare-ai >/dev/null; then
       restart_failed=1
     fi
+
+    finished_at="$(date +%s)"
+    rto_elapsed_sec=$(( finished_at - started_at ))
+    status=SUCCESS
+    exit_code=0
     if (( restart_failed )); then
+      status=RESTART_FAILED
+      exit_code=1
       echo "Restore completed but an application service could not be restarted; deployment remains partially stopped." >&2
-    else
-      finished_at="$(date +%s)"
-      echo "Restore completed and originally running application services were restarted in $((finished_at - started_at)) seconds."
+    elif (( rto_elapsed_sec > MAX_RTO_SECONDS )); then
+      status=RTO_EXCEEDED
+      exit_code=1
     fi
+    echo "RESTORE_DRILL_METRICS status=$status rpo_age_sec=$backup_age_sec max_rpo_sec=$MAX_RPO_SECONDS rto_elapsed_sec=$rto_elapsed_sec max_rto_sec=$MAX_RTO_SECONDS"
   elif [[ "$apps_stopped" == "true" ]]; then
     echo "Restore failed; application services remain stopped for operator review." >&2
   fi
 
   docker volume rm "$restore_volume" >/dev/null 2>&1 || true
+  if (( exit_code != 0 )); then
+    exit "$exit_code"
+  fi
 }
 trap cleanup_restore EXIT
 
