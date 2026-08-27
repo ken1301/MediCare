@@ -102,4 +102,24 @@
     <string name="booking_preferred_time_label">Thời gian mong muốn (Không bắt buộc)</string>
     <string name="booking_preferred_time_placeholder">Ví dụ: Sáng thứ 3, hoặc sau 17h...</string>
     <string name="booking_submit">Gửi yêu cầu</string>
+    <string name="common_back">Quay lại</string>
+    <string name="vaccination_title_initial">V</string>
+    <string name="vaccination_title">Lịch tiêm chủng</string>
+    <string name="vaccination_profile_label">HỒ SƠ #%1$d</string>
+    <string name="vaccination_add_content_description">Thêm lịch tiêm</string>
+    <string name="vaccination_no_profile_title">Chưa có hồ sơ</string>
+    <string name="vaccination_no_profile_description">Bạn chưa có hồ sơ y tế cá nhân. Vui lòng thiết lập hồ sơ để theo dõi lịch tiêm chủng.</string>
+    <string name="vaccination_load_error">Không thể tải lịch tiêm chủng</string>
+    <string name="vaccination_empty_title">Chưa có dữ liệu tiêm chủng</string>
+    <string name="vaccination_empty_description">Thêm mũi tiêm đầu tiên để bắt đầu theo dõi lịch sử vaccine.</string>
+    <string name="vaccination_add_dose">Thêm mũi tiêm</string>
+    <string name="vaccination_dose_date">Mũi %1$d • %2$s</string>
+    <string name="vaccination_no_date">Chưa có ngày</string>
+    <string name="vaccination_location_unknown">Chưa cập nhật địa điểm</string>
+    <string name="vaccination_edit_content_description">Chỉnh sửa mũi tiêm</string>
+    <string name="vaccination_status_completed">Đã tiêm</string>
+    <string name="vaccination_status_unscheduled">Chờ lên lịch</string>
+    <string name="vaccination_status_overdue">Quá hạn</string>
+    <string name="vaccination_status_today">Đến lịch hôm nay</string>
+    <string name="vaccination_status_upcoming">Sắp tới</string>
 </resources>

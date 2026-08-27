@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,18 +64,18 @@ fun VaccinationTrackerScreen(
                                 .background(Color(0xFFDBEAFE)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("V", color = PrimaryBlue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Text(stringResource(R.string.vaccination_title_initial), color = PrimaryBlue, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Lịch tiêm chủng", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF1E3A8A))
-                            Text("HỒ SƠ #$profileId", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
+                            Text(stringResource(R.string.vaccination_title), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF1E3A8A))
+                            Text(stringResource(R.string.vaccination_profile_label, profileId), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF64748B))
                         }
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFF1E293B))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = Color(0xFF1E293B))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -88,7 +89,7 @@ fun VaccinationTrackerScreen(
                 containerColor = PrimaryBlue,
                 contentColor = Color.White
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Thêm")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.vaccination_add_content_description))
             }
         },
         containerColor = Color(0xFFF8FAFC)
@@ -114,14 +115,14 @@ fun VaccinationTrackerScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        "Chưa có hồ sơ",
+                        stringResource(R.string.vaccination_no_profile_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E293B)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Bạn chưa có hồ sơ y tế cá nhân. Vui lòng thiết lập hồ sơ để theo dõi lịch tiêm chủng.",
+                        stringResource(R.string.vaccination_no_profile_description),
                         fontSize = 14.sp,
                         color = Color(0xFF64748B),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -144,13 +145,13 @@ fun VaccinationTrackerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(uiState.error ?: "Không thể tải lịch tiêm chủng", color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
+                Text(uiState.error ?: stringResource(R.string.vaccination_load_error), color = Color(0xFFC62828), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = { viewModel.loadVaccinations(profileId) },
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
                 ) {
-                    Text("Thử lại", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_retry), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         } else if (uiState.vaccinationGroups.isEmpty()) {
@@ -169,10 +170,10 @@ fun VaccinationTrackerScreen(
                     tint = Color.LightGray
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Chưa có dữ liệu tiêm chủng", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(stringResource(R.string.vaccination_empty_title), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Thêm mũi tiêm đầu tiên để bắt đầu theo dõi lịch sử vaccine.",
+                    stringResource(R.string.vaccination_empty_description),
                     color = Color.Gray,
                     fontSize = 14.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -184,7 +185,7 @@ fun VaccinationTrackerScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Thêm mũi tiêm", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.vaccination_add_dose), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         } else {
@@ -279,7 +280,7 @@ fun VaccineGroupCard(
                         
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Mũi ${dose.doseNumber} • ${dose.dateGiven ?: dose.plannedDate ?: "Chưa có ngày"}",
+                                text = stringResource(R.string.vaccination_dose_date, dose.doseNumber, dose.dateGiven ?: dose.plannedDate ?: stringResource(R.string.vaccination_no_date)),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = Color(0xFF1E293B)
@@ -292,7 +293,7 @@ fun VaccineGroupCard(
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = visualState.label,
+                                    text = stringResource(visualState.labelRes),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = visualState.badgeColor
@@ -307,7 +308,7 @@ fun VaccineGroupCard(
                                 )
                             } else {
                                 Text(
-                                    text = "Chưa cập nhật địa điểm",
+                                    text = stringResource(R.string.vaccination_location_unknown),
                                     fontSize = 12.sp,
                                     color = Color(0xFF94A3B8),
                                     fontStyle = FontStyle.Italic,
@@ -319,7 +320,7 @@ fun VaccineGroupCard(
                         if (!isCompleted) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Edit",
+                                contentDescription = stringResource(R.string.vaccination_edit_content_description),
                                 tint = Color(0xFF94A3B8),
                                 modifier = Modifier.size(16.dp).padding(end = 4.dp)
                             )
@@ -336,7 +337,7 @@ fun VaccineGroupCard(
 }
 
 private data class DoseVisualState(
-    val label: String,
+    val labelRes: Int,
     val iconBackground: Color,
     val iconColor: Color,
     val badgeBackground: Color,
@@ -346,7 +347,7 @@ private data class DoseVisualState(
 private fun VaccinationDoseUiModel.visualState(): DoseVisualState {
     if (status == "COMPLETED") {
         return DoseVisualState(
-            label = "Đã tiêm",
+            labelRes = R.string.vaccination_status_completed,
             iconBackground = PrimaryBlue,
             iconColor = Color.White,
             badgeBackground = Color(0xFFDCFCE7),
@@ -358,28 +359,28 @@ private fun VaccinationDoseUiModel.visualState(): DoseVisualState {
     val today = LocalDate.now(BUSINESS_ZONE)
     return when {
         planned == null -> DoseVisualState(
-            label = "Chờ lên lịch",
+            labelRes = R.string.vaccination_status_unscheduled,
             iconBackground = Color(0xFFEFF6FF),
             iconColor = PrimaryBlue,
             badgeBackground = Color(0xFFEFF6FF),
             badgeColor = Color(0xFF2563EB)
         )
         planned.isBefore(today) -> DoseVisualState(
-            label = "Quá hạn",
+            labelRes = R.string.vaccination_status_overdue,
             iconBackground = Color(0xFFFEE2E2),
             iconColor = Color(0xFFDC2626),
             badgeBackground = Color(0xFFFEE2E2),
             badgeColor = Color(0xFFB91C1C)
         )
         planned == today -> DoseVisualState(
-            label = "Đến lịch hôm nay",
+            labelRes = R.string.vaccination_status_today,
             iconBackground = Color(0xFFFFEDD5),
             iconColor = Color(0xFFF97316),
             badgeBackground = Color(0xFFFFEDD5),
             badgeColor = Color(0xFFC2410C)
         )
         else -> DoseVisualState(
-            label = "Sắp tới",
+            labelRes = R.string.vaccination_status_upcoming,
             iconBackground = Color(0xFFEFF6FF),
             iconColor = PrimaryBlue,
             badgeBackground = Color(0xFFEFF6FF),
