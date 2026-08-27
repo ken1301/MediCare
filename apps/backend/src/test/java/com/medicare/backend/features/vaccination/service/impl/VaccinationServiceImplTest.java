@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -119,12 +120,17 @@ public class VaccinationServiceImplTest {
         when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(1L))
                 .thenReturn(Arrays.asList(dose1, dose2, dose3));
 
+        dose1.setLocation("Old clinic");
+        dose1.setNotes("Old notes");
+
         // When
         vaccinationService.administerDose(1L, request);
 
         // Then
         assertEquals(DoseStatus.COMPLETED, dose1.getStatus());
         assertEquals(actualDate, dose1.getDateAdministered());
+        assertNull(dose1.getLocation());
+        assertNull(dose1.getNotes());
 
         // Verify saveAll was called for future doses
         verify(vaccinationDoseRepository).saveAll(doseListCaptor.capture());
@@ -222,9 +228,14 @@ public class VaccinationServiceImplTest {
         when(vaccinationDoseRepository.save(any(VaccinationDose.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
+        dose1.setLocation("Old clinic");
+        dose1.setNotes("Old notes");
+
         vaccinationService.createVaccinationPlan(1L, request);
 
         assertEquals(30, record.getDoseIntervalDays());
+        assertNull(dose1.getLocation());
+        assertNull(dose1.getNotes());
         verify(vaccinationRecordRepository, never()).save(any(VaccinationRecord.class));
     }
 

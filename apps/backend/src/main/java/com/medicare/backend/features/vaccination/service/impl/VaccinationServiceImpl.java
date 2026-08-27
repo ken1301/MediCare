@@ -113,8 +113,8 @@ public class VaccinationServiceImpl implements VaccinationService {
         dose.setScheduledDate(scheduledDate);
         dose.setDateAdministered(dateAdministered);
         dose.setStatus(targetStatus);
-        if (request.getLocation() != null) dose.setLocation(request.getLocation());
-        if (request.getNotes() != null) dose.setNotes(request.getNotes());
+        dose.setLocation(request.getLocation());
+        dose.setNotes(request.getNotes());
 
         vaccinationDoseRepository.save(dose);
 
@@ -148,9 +148,9 @@ public class VaccinationServiceImpl implements VaccinationService {
         // Cập nhật thông tin tiêm chủng cho mũi hiện tại
         currentDose.setDateAdministered(request.getDateAdministered());
         currentDose.setStatus(DoseStatus.COMPLETED);
-        if (request.getLocation() != null) currentDose.setLocation(request.getLocation());
+        currentDose.setLocation(request.getLocation());
         if (request.getAdministeredBy() != null) currentDose.setAdministeredBy(request.getAdministeredBy());
-        if (request.getNotes() != null) currentDose.setNotes(request.getNotes());
+        currentDose.setNotes(request.getNotes());
 
         vaccinationDoseRepository.save(currentDose);
 
