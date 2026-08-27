@@ -38,7 +38,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "WHERE (hp.family.id = :familyId OR (hp.family IS NULL AND EXISTS (SELECT 1 FROM ProfilePrivacyGrant g WHERE g.profile = hp AND g.family.id = :familyId AND g.revokedAt IS NULL))) " +
            "AND hp.deletedAt IS NULL " +
            "AND a.status = :status " +
-           "AND a.appointmentDate BETWEEN :startOfDay AND :endOfDay " +
+           "AND a.appointmentDate >= :startOfDay " +
+           "AND a.appointmentDate < :endOfDay " +
            "ORDER BY a.appointmentDate ASC")
     List<Appointment> findScheduledAppointmentsForFamilyToday(
             @Param("familyId") Long familyId,
@@ -51,7 +52,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "WHERE hp.id = :profileId " +
            "AND hp.deletedAt IS NULL " +
            "AND a.status = :status " +
-           "AND a.appointmentDate BETWEEN :startOfDay AND :endOfDay " +
+           "AND a.appointmentDate >= :startOfDay " +
+           "AND a.appointmentDate < :endOfDay " +
            "ORDER BY a.appointmentDate ASC")
     List<Appointment> findScheduledAppointmentsForProfileToday(
             @Param("profileId") Long profileId,

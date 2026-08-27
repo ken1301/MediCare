@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
+import com.medicare.backend.features.appointment.entity.Appointment;
 import com.medicare.backend.features.appointment.repository.AppointmentRepository;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.dashboard.dto.response.DashboardResponse;
@@ -213,6 +214,30 @@ class DashboardServiceImplTest {
 
         assertEquals(expectedToday.atStartOfDay(businessZone).toInstant(), startCaptor.getValue());
         assertEquals(expectedToday.plusDays(2).atStartOfDay(businessZone).toInstant(), endCaptor.getValue());
+    }
+
+    @Test
+    void appointmentAtDayAfterTomorrowBoundaryIsNotShownOnDashboard() {
+        HealthProfile profile = familyOwnedProfile(100L);
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(profile));
+        when(medicationLogRepository.findPendingTasksForProfileToday(eq(10L), any(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        when(vaccinationDoseRepository.findUpcomingDosesForProfileBetween(eq(10L), any(), any(), any()))
+                .thenReturn(Collections.emptyList());
+
+        ZoneId businessZone = ZoneId.of("Asia/Ho_Chi_Minh");
+        LocalDate today = Instant.now().atZone(businessZone).toLocalDate();
+        Instant dayAfterTomorrowBoundary = today.plusDays(2).atStartOfDay(businessZone).toInstant();
+        Appointment appointment = org.mockito.Mockito.mock(Appointment.class);
+        when(appointment.getAppointmentDate()).thenReturn(dayAfterTomorrowBoundary);
+        when(appointmentRepository.findScheduledAppointmentsForProfileToday(
+                eq(10L), any(), any(), any())).thenReturn(Collections.singletonList(appointment));
+
+        DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
+
+        assertTrue(response.getTodayTasks().isEmpty());
+        assertTrue(response.getTomorrowTasks().isEmpty());
     }
 
     private HealthProfile familyOwnedProfile(Long familyId) {

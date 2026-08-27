@@ -189,6 +189,9 @@ public class DashboardServiceImpl implements DashboardService {
         // Map Lịch khám
         for (Appointment app : todayAppointments) {
             String hospitalInfo = app.getHospitalName() != null ? " tại " + app.getHospitalName() : "";
+            if (!app.getAppointmentDate().isBefore(endOfTomorrow)) {
+                continue;
+            }
             boolean isToday = app.getAppointmentDate().isBefore(endOfDay);
             String subtitle = isToday ? "🏥 Hôm nay" : "🏥 Ngày mai";
 
