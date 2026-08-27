@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -285,13 +286,16 @@ fun RegisterScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.register_already_have_account_prompt), fontSize = 14.sp, color = LegacyOnSurfaceVariant)
-                Text(
-                    text = stringResource(R.string.register_login_action),
-                    fontSize = 14.sp,
-                    color = LegacyPrimary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable(onClick = onNavigateToLogin),
-                )
+                TextButton(
+                    onClick = onNavigateToLogin,
+                ) {
+                    Text(
+                        text = stringResource(R.string.register_login_action),
+                        fontSize = 14.sp,
+                        color = LegacyPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }

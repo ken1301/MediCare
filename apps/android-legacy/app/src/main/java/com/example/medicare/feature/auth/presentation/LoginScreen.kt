@@ -276,13 +276,17 @@ fun LoginScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.login_no_account_prompt), fontSize = 14.sp, color = LegacyOnSurfaceVariant)
-                    Text(
-                        text = stringResource(R.string.login_register_action),
-                        fontSize = 14.sp,
-                        color = LegacyPrimary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable(onClick = onNavigateToRegister),
-                    )
+                    TextButton(
+                        onClick = onNavigateToRegister,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.login_register_action),
+                            fontSize = 14.sp,
+                            color = LegacyPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }

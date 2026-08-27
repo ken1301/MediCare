@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.example.medicare.R
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.CalendarMonth
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
@@ -107,7 +107,7 @@ fun ProfileSetupScreen(
                 trailingIcon = {
                     IconButton(onClick = { datePickerDialog.show() }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Default.Person,
+                            imageVector = Icons.Default.CalendarMonth,
                             contentDescription = stringResource(R.string.profile_setup_pick_date)
                         )
                     }
