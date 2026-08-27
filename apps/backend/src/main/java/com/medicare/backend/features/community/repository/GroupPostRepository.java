@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
@@ -62,6 +63,19 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
     );
 
     Optional<GroupPost> findFirstByChatGroupIdOrderByCreatedAtDesc(Long chatGroupId);
+
+    @Query("""
+            select post from GroupPost post
+            join fetch post.chatGroup
+            where post.chatGroup.id in :groupIds
+              and not exists (
+                  select newer.id from GroupPost newer
+                  where newer.chatGroup.id = post.chatGroup.id
+                    and (newer.createdAt > post.createdAt
+                         or (newer.createdAt = post.createdAt and newer.id > post.id))
+              )
+            """)
+    List<GroupPost> findLatestByChatGroupIdIn(@Param("groupIds") java.util.Collection<Long> groupIds);
 
     @Modifying
     @Query("""

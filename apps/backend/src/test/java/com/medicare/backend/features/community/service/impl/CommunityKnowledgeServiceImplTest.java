@@ -789,7 +789,6 @@ class CommunityKnowledgeServiceImplTest {
                 .thenReturn(List.of(publicGroup, joinedPrivateGroup, outsiderPrivateGroup));
         when(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(2L, List.of(20L, 21L, 22L)))
                 .thenReturn(Set.of(21L));
-        when(membershipRepository.countByGroupId(anyLong())).thenReturn(0L);
 
         var response = service.getChatGroups(null, null);
 
@@ -798,6 +797,8 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response.get(0).isJoined()).isFalse();
         assertThat(response.get(1).isJoined()).isTrue();
         verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(20L, 21L, 22L));
+        verify(membershipRepository).countByGroupIdIn(List.of(20L, 21L, 22L));
+        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(20L, 21L, 22L));
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
     @Test
@@ -812,7 +813,6 @@ class CommunityKnowledgeServiceImplTest {
         when(chatGroupRepository.searchGroups(null, null)).thenReturn(List.of(joinedGroup, availableGroup));
         when(membershipRepository.findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L)))
                 .thenReturn(Set.of(10L));
-        when(membershipRepository.countByGroupId(anyLong())).thenReturn(0L);
 
         var response = service.getDiscoverChatGroups(null);
 
@@ -820,6 +820,8 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response.get(0).getId()).isEqualTo(11L);
         assertThat(response.get(0).isJoined()).isFalse();
         verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L));
+        verify(membershipRepository).countByGroupIdIn(List.of(10L, 11L));
+        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(10L, 11L));
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
 

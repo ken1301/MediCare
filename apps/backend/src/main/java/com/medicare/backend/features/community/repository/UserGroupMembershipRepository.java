@@ -16,6 +16,11 @@ import java.util.Set;
 @Repository
 public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMembership, Long> {
 
+    interface GroupMemberCountProjection {
+        Long getGroupId();
+        Long getMemberCount();
+    }
+
     Optional<UserGroupMembership> findByGroupIdAndUserId(Long groupId, Long userId);
 
     List<UserGroupMembership> findAllByUserIdOrderByJoinedAtDesc(Long userId);
@@ -28,6 +33,9 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
             @Param("groupIds") Collection<Long> groupIds
     );
     boolean existsByGroupIdAndUserId(Long groupId, Long userId);
+
+    @Query("select membership.group.id as groupId, count(membership.id) as memberCount from UserGroupMembership membership where membership.group.id in :groupIds group by membership.group.id")
+    List<GroupMemberCountProjection> countByGroupIdIn(@Param("groupIds") Collection<Long> groupIds);
 
     boolean existsByGroupIdAndUserIdAndGroupRole(Long groupId, Long userId, GroupRole groupRole);
 

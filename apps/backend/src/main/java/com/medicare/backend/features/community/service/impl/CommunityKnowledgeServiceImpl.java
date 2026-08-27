@@ -280,11 +280,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
 
         Set<Long> memberGroupIds = findMemberGroupIds(currentUser.getId(), candidateGroups);
+        Map<Long, Long> memberCounts = findMemberCounts(candidateGroups);
+        Map<Long, GroupPost> latestPosts = findLatestPosts(candidateGroups);
         return candidateGroups.stream()
                 .filter(group -> !group.isPrivate()
                         || currentUser.getRole() == Role.ADMIN
                         || memberGroupIds.contains(group.getId()))
-                .map(group -> toGroupResponse(group, currentUser.getId(), memberGroupIds.contains(group.getId())))
+                .map(group -> toGroupResponse(group, currentUser.getId(), memberGroupIds.contains(group.getId()), memberCounts, latestPosts))
                 .toList();
     }
 
@@ -293,11 +295,15 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     public List<ChatGroupResponse> getMyChatGroups(String search) {
         User currentUser = getCurrentUser();
         String keyword = normalizeOptionalText(search);
-        return membershipRepository.findAllByUserIdOrderByJoinedAtDesc(currentUser.getId())
+        List<ChatGroup> groups = membershipRepository.findAllByUserIdOrderByJoinedAtDesc(currentUser.getId())
                 .stream()
                 .map(UserGroupMembership::getGroup)
                 .filter(group -> matchesGroupSearch(group, keyword))
-                .map(group -> toGroupResponse(group, currentUser.getId()))
+                .toList();
+        Map<Long, Long> memberCounts = findMemberCounts(groups);
+        Map<Long, GroupPost> latestPosts = findLatestPosts(groups);
+        return groups.stream()
+                .map(group -> toGroupResponse(group, currentUser.getId(), true, memberCounts, latestPosts))
                 .sorted(Comparator.comparing(
                         ChatGroupResponse::getLatestActivityAt,
                         Comparator.nullsLast(Comparator.reverseOrder())
@@ -319,9 +325,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
 
         Set<Long> memberGroupIds = findMemberGroupIds(currentUser.getId(), publicGroups);
+        Map<Long, Long> memberCounts = findMemberCounts(publicGroups);
+        Map<Long, GroupPost> latestPosts = findLatestPosts(publicGroups);
         return publicGroups.stream()
                 .filter(group -> !memberGroupIds.contains(group.getId()))
-                .map(group -> toGroupResponse(group, currentUser.getId(), false))
+                .map(group -> toGroupResponse(group, currentUser.getId(), false, memberCounts, latestPosts))
                 .toList();
     }
 
@@ -1409,6 +1417,34 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         return value != null && value.toLowerCase().contains(normalizedKeyword);
     }
 
+    private ChatGroupResponse toGroupResponse(
+            ChatGroup group,
+            Long currentUserId,
+            Boolean joinedOverride,
+            Map<Long, Long> memberCounts,
+            Map<Long, GroupPost> latestPosts
+    ) {
+        User leadDoctor = group.getLeadDoctor();
+        GroupPost latestPost = latestPosts.get(group.getId());
+        return ChatGroupResponse.builder()
+                .id(group.getId())
+                .name(group.getName())
+                .description(group.getDescription())
+                .category(group.getCategory())
+                .tags(group.getTags())
+                .isPrivate(group.isPrivate())
+                .leadDoctorId(leadDoctor != null ? leadDoctor.getId() : null)
+                .leadDoctorName(leadDoctor != null ? leadDoctor.getFullName() : null)
+                .memberCount(memberCounts.getOrDefault(group.getId(), 0L))
+                .joined(joinedOverride != null
+                        ? joinedOverride
+                        : currentUserId != null && membershipRepository.existsByGroupIdAndUserId(group.getId(), currentUserId))
+                .isFrozen(group.isFrozen())
+                .latestMessage(latestPost != null ? latestPost.getContent() : "Nhóm vừa được tạo")
+                .latestActivityAt(latestPost != null ? latestPost.getCreatedAt() : group.getCreatedAt())
+                .build();
+    }
+
     private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId) {
         return toGroupResponse(group, currentUserId, null);
     }
@@ -1433,6 +1469,30 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .latestMessage(latestPost != null ? latestPost.getContent() : "Nhóm vừa được tạo")
                 .latestActivityAt(latestPost != null ? latestPost.getCreatedAt() : group.getCreatedAt())
                 .build();
+    }
+    private Map<Long, Long> findMemberCounts(List<ChatGroup> groups) {
+        List<Long> groupIds = groups.stream().map(ChatGroup::getId).toList();
+        if (groupIds.isEmpty()) {
+            return Map.of();
+        }
+        return membershipRepository.countByGroupIdIn(groupIds).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        UserGroupMembershipRepository.GroupMemberCountProjection::getGroupId,
+                        UserGroupMembershipRepository.GroupMemberCountProjection::getMemberCount
+                ));
+    }
+
+    private Map<Long, GroupPost> findLatestPosts(List<ChatGroup> groups) {
+        List<Long> groupIds = groups.stream().map(ChatGroup::getId).toList();
+        if (groupIds.isEmpty()) {
+            return Map.of();
+        }
+        return groupPostRepository.findLatestByChatGroupIdIn(groupIds).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        post -> post.getChatGroup().getId(),
+                        post -> post,
+                        (first, ignored) -> first
+                ));
     }
 
     private ChatGroupPreviewResponse toGroupPreviewResponse(ChatGroup group, User currentUser) {
