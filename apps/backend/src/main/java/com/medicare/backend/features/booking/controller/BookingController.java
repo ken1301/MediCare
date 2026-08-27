@@ -81,7 +81,7 @@ public class BookingController {
     @PostMapping("/{id}/cancel")
     public ApiResponse<BookingResponse> cancelBooking(
             @PathVariable("id") Long bookingId,
-            @RequestBody(required = false) CancelBookingRequest request) {
+            @Valid @RequestBody(required = false) CancelBookingRequest request) {
         CancelBookingRequest payload = request != null ? request : new CancelBookingRequest();
         return ApiResponse.success("Đã hủy yêu cầu đặt lịch", bookingService.cancelBooking(bookingId, payload));
     }
