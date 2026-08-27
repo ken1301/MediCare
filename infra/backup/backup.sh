@@ -29,6 +29,13 @@ for command_name in age sha256sum docker; do
   }
 done
 
+# Do not let Docker silently create a new empty volume when the configured
+# media volume name is wrong or the volume has not been provisioned.
+docker volume inspect "$MEDIA_VOLUME_NAME" >/dev/null 2>&1 || {
+  echo "Media volume does not exist: $MEDIA_VOLUME_NAME" >&2
+  exit 1
+}
+
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 final_dir="$BACKUP_DIR/$timestamp"
 staging_dir="${final_dir}.tmp"
