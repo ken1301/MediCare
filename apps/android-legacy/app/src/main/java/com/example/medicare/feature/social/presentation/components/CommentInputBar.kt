@@ -72,7 +72,6 @@ fun CommentInputBar(
                     )
                     IconButton(
                         onClick = onDismissReply,
-                        modifier = Modifier.size(18.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
