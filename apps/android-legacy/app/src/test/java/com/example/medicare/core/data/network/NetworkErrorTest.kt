@@ -179,6 +179,21 @@ class NetworkErrorTest {
         }
         assertEquals(defaultFallback, ex8.message)
 
+        assertEquals(
+            "Số điện thoại đã được đăng ký",
+            safeServerMessage(
+                """{"message":"Số điện thoại đã được đăng ký"}""",
+                defaultFallback
+            )
+        )
+        assertEquals(
+            defaultFallback,
+            safeServerMessage(
+                """{"message":"Connection refused to http://internal.api"}""",
+                defaultFallback
+            )
+        )
+
         val okSuccessEnvelope = ApiResponse<Unit>(success = true)
         okSuccessEnvelope.requireSuccess(defaultFallback)
     }

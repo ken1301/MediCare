@@ -74,11 +74,16 @@ fun Response<*>.errorMessage(fallback: String): String {
     if (!envelopeMessage.isNullOrBlank() && isSafeUserMessage(envelopeMessage)) return envelopeMessage
 
     val rawError = runCatching { errorBody()?.string() }.getOrNull()
-    val parsedMessage = parseErrorMessage(rawError)
-    if (!parsedMessage.isNullOrBlank() && isSafeUserMessage(parsedMessage)) return parsedMessage
+    val safeMessage = safeServerMessage(rawError, "")
+    if (safeMessage.isNotBlank()) return safeMessage
 
     val codeSuffix = code().takeIf { it > 0 }?.let { " ($it)" }.orEmpty()
     return fallback + codeSuffix
+}
+
+fun safeServerMessage(rawError: String?, fallback: String): String {
+    val parsedMessage = parseErrorMessage(rawError)
+    return parsedMessage?.takeIf { it.isNotBlank() && isSafeUserMessage(it) } ?: fallback
 }
 
 fun Throwable.userMessage(fallback: String): String {
@@ -88,9 +93,9 @@ fun Throwable.userMessage(fallback: String): String {
 
     if (this is HttpException) {
         val rawError = runCatching { response()?.errorBody()?.string() }.getOrNull()
-        val parsedMessage = parseErrorMessage(rawError)
-        if (!parsedMessage.isNullOrBlank() && isSafeUserMessage(parsedMessage)) {
-            return parsedMessage
+        val safeMessage = safeServerMessage(rawError, "")
+        if (safeMessage.isNotBlank()) {
+            return safeMessage
         }
 
         val codeSuffix = code().takeIf { it > 0 }?.let { " ($it)" }.orEmpty()

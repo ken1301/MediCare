@@ -2,6 +2,7 @@ package com.example.medicare.feature.booking.data.repository
 
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
+import com.example.medicare.core.data.network.safeServerMessage
 import com.example.medicare.core.data.network.userException
 import com.example.medicare.feature.booking.data.remote.BookingApi
 import com.example.medicare.feature.booking.data.remote.CancelBookingRequest
@@ -52,7 +53,9 @@ class BookingRepository(
         if (!response.isSuccessful) {
             val rawError = runCatching { response.errorBody()?.string() }.getOrNull()
             parseDuplicateConsultation(rawError)?.let { throw it }
-            throw IllegalStateException(parseErrorMessage(rawError) ?: "Không thể gửi yêu cầu đặt lịch (${response.code()})")
+            throw IllegalStateException(
+                safeServerMessage(rawError, "Không thể gửi yêu cầu đặt lịch (${response.code()})")
+            )
         }
         val body = response.body()
         return body?.data ?: throw IllegalStateException(body?.message ?: "Thiếu dữ liệu phản hồi khi tạo yêu cầu")
@@ -176,22 +179,12 @@ private fun parseDuplicateConsultation(rawError: String?): DuplicateActiveConsul
         val existingBookingId = data.optLong("existingBookingId", -1L).takeIf { it > 0L }
             ?: return@runCatching null
         DuplicateActiveConsultationException(
-            message = json.optString("message").takeIf { it.isNotBlank() }
-                ?: "Bạn đang có một yêu cầu hoặc phiên tư vấn đang hoạt động với bác sĩ này.",
+            message = safeServerMessage(
+                rawError,
+                "Bạn đang có một yêu cầu hoặc phiên tư vấn đang hoạt động với bác sĩ này."
+            ),
             existingBookingId = existingBookingId,
             status = data.optString("status").takeIf { it.isNotBlank() } ?: "ACTIVE"
         )
-    }.getOrNull()
-}
-
-private fun parseErrorMessage(rawError: String?): String? {
-    if (rawError.isNullOrBlank()) return null
-    return runCatching {
-        val json = JSONObject(rawError)
-        sequenceOf(
-            json.optString("message"),
-            json.optString("error"),
-            json.optString("detail")
-        ).firstOrNull { it.isNotBlank() }
     }.getOrNull()
 }
