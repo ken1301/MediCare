@@ -23,6 +23,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -253,11 +257,18 @@ fun VaccineGroupCard(
                 group.vaccinations.forEachIndexed { index, dose ->
                     val isCompleted = dose.status == "COMPLETED"
                     val visualState = dose.visualState()
+                    val editDoseDescription = stringResource(R.string.vaccination_edit_dose_action, dose.doseNumber)
                     
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                     .clickable(enabled = !isCompleted) { onEditDose(dose.recordId, dose.doseId) }
+                            .semantics {
+                                if (!isCompleted) {
+                                    role = Role.Button
+                                    contentDescription = editDoseDescription
+                                }
+                            }
                             .padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

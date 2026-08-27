@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +62,9 @@ fun AddVaccinationScheduleScreen(
     val nameRequiredMessage = stringResource(R.string.vaccination_name_required)
     val completedDateFutureMessage = stringResource(R.string.vaccination_completed_date_future)
     val plannedDatePastMessage = stringResource(R.string.vaccination_planned_date_past)
+    val vaccineNameAccessibilityLabel = stringResource(R.string.vaccination_name_label)
+    val clinicAccessibilityLabel = stringResource(R.string.vaccination_location_label)
+    val notesAccessibilityLabel = stringResource(R.string.vaccination_notes_label)
 
     var vaccineName by remember { mutableStateOf("") }
     var selectedDose by remember { mutableStateOf(1) }
@@ -278,7 +286,9 @@ fun AddVaccinationScheduleScreen(
                         OutlinedTextField(
                             value = vaccineName,
                             onValueChange = { vaccineName = it },
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            modifier = Modifier.fillMaxWidth().height(56.dp).semantics {
+                                contentDescription = vaccineNameAccessibilityLabel
+                            },
                             shape = RoundedCornerShape(16.dp),
                             placeholder = { Text(stringResource(R.string.vaccination_name_placeholder), color = Color(0xFF94A3B8)) },
                             colors = OutlinedTextFieldDefaults.colors(
@@ -298,7 +308,7 @@ fun AddVaccinationScheduleScreen(
                                         .clip(RoundedCornerShape(20.dp))
                                         .background(if (isSelected) PrimaryBlue else Color(0xFFF1F5F9))
                                         .border(1.dp, if (isSelected) PrimaryBlue else Color(0xFFE2E8F0), RoundedCornerShape(20.dp))
-                                        .clickable { selectedDose = value }
+                                        .selectable(selected = isSelected, role = Role.RadioButton) { selectedDose = value }
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -322,7 +332,7 @@ fun AddVaccinationScheduleScreen(
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
-                                modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (isCompleted) PrimaryBlue else Color(0xFFF1F5F9)).clickable { isCompleted = true },
+                                modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (isCompleted) PrimaryBlue else Color(0xFFF1F5F9)).selectable(selected = isCompleted, role = Role.RadioButton) { isCompleted = true },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
@@ -332,7 +342,7 @@ fun AddVaccinationScheduleScreen(
                             }
 
                             Row(
-                                modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (!isCompleted) PrimaryBlue else Color(0xFFF1F5F9)).clickable { isCompleted = false },
+                                modifier = Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(if (!isCompleted) PrimaryBlue else Color(0xFFF1F5F9)).selectable(selected = !isCompleted, role = Role.RadioButton) { isCompleted = false },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
@@ -368,7 +378,9 @@ fun AddVaccinationScheduleScreen(
                     OutlinedTextField(
                         value = clinicName,
                         onValueChange = { clinicName = it },
-                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        modifier = Modifier.fillMaxWidth().height(56.dp).semantics {
+                            contentDescription = clinicAccessibilityLabel
+                        },
                         shape = RoundedCornerShape(16.dp),
                         placeholder = { Text(stringResource(R.string.vaccination_location_placeholder), color = Color(0xFF94A3B8)) },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -383,7 +395,9 @@ fun AddVaccinationScheduleScreen(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        modifier = Modifier.fillMaxWidth().height(120.dp),
+                        modifier = Modifier.fillMaxWidth().height(120.dp).semantics {
+                            contentDescription = notesAccessibilityLabel
+                        },
                         shape = RoundedCornerShape(16.dp),
                         placeholder = { Text(stringResource(R.string.vaccination_notes_placeholder), color = Color(0xFF94A3B8)) },
                         colors = OutlinedTextFieldDefaults.colors(

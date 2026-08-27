@@ -117,6 +117,7 @@
     <string name="vaccination_no_date">Chưa có ngày</string>
     <string name="vaccination_location_unknown">Chưa cập nhật địa điểm</string>
     <string name="vaccination_edit_content_description">Chỉnh sửa mũi tiêm</string>
+    <string name="vaccination_edit_dose_action">Chỉnh sửa mũi %1$d</string>
     <string name="vaccination_status_completed">Đã tiêm</string>
     <string name="vaccination_status_unscheduled">Chờ lên lịch</string>
     <string name="vaccination_status_overdue">Quá hạn</string>
