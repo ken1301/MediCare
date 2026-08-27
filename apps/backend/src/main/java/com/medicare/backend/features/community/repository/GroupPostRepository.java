@@ -62,20 +62,22 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
             Pageable pageable
     );
 
-    Optional<GroupPost> findFirstByChatGroupIdOrderByCreatedAtDesc(Long chatGroupId);
+    Optional<GroupPost> findFirstByChatGroupIdAndStatusOrderByCreatedAtDesc(Long chatGroupId, PostStatus status);
 
     @Query("""
             select post from GroupPost post
             join fetch post.chatGroup
-            where post.chatGroup.id in :groupIds
+            where post.chatGroup.id in :groupIds and post.status = :status
               and not exists (
                   select newer.id from GroupPost newer
                   where newer.chatGroup.id = post.chatGroup.id
+                    and newer.status = :status
                     and (newer.createdAt > post.createdAt
                          or (newer.createdAt = post.createdAt and newer.id > post.id))
               )
             """)
-    List<GroupPost> findLatestByChatGroupIdIn(@Param("groupIds") java.util.Collection<Long> groupIds);
+    List<GroupPost> findLatestByChatGroupIdIn(@Param("groupIds") java.util.Collection<Long> groupIds,
+                                               @Param("status") PostStatus status);
 
     @Modifying
     @Query("""

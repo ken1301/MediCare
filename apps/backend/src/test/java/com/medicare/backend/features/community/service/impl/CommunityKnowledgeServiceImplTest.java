@@ -798,7 +798,7 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response.get(1).isJoined()).isTrue();
         verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(20L, 21L, 22L));
         verify(membershipRepository).countByGroupIdIn(List.of(20L, 21L, 22L));
-        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(20L, 21L, 22L));
+        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(20L, 21L, 22L), PostStatus.APPROVED);
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
     @Test
@@ -821,7 +821,7 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response.get(0).isJoined()).isFalse();
         verify(membershipRepository).findGroupIdsByUserIdAndGroupIdIn(2L, List.of(10L, 11L));
         verify(membershipRepository).countByGroupIdIn(List.of(10L, 11L));
-        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(10L, 11L));
+        verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(10L, 11L), PostStatus.APPROVED);
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
     }
 

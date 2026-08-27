@@ -43,6 +43,17 @@ class AppointmentRequestValidationTest {
 
         assertHasViolation(violations, "healthProfileId", "Mã hồ sơ sức khỏe phải là số dương");
     }
+    @Test
+    void memberRequestRejectsNonPositiveHealthProfileId() {
+        AppointmentMemberRequest request = AppointmentMemberRequest.builder()
+                .healthProfileId(0L)
+                .build();
+
+        Set<ConstraintViolation<AppointmentMemberRequest>> violations = validator.validate(request);
+
+        assertHasViolation(violations, "healthProfileId", "Mã hồ sơ sức khỏe phải là số dương");
+    }
+
 
     @Test
     void updateRequestRejectsOversizedAddressAndNotes() {

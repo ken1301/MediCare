@@ -1451,7 +1451,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId, Boolean joinedOverride) {
         User leadDoctor = group.getLeadDoctor();
-        GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdOrderByCreatedAtDesc(group.getId()).orElse(null);
+        GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdAndStatusOrderByCreatedAtDesc(group.getId(), PostStatus.APPROVED).orElse(null);
         return ChatGroupResponse.builder()
                 .id(group.getId())
                 .name(group.getName())
@@ -1487,7 +1487,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (groupIds.isEmpty()) {
             return Map.of();
         }
-        return groupPostRepository.findLatestByChatGroupIdIn(groupIds).stream()
+        return groupPostRepository.findLatestByChatGroupIdIn(groupIds, PostStatus.APPROVED).stream()
                 .collect(java.util.stream.Collectors.toMap(
                         post -> post.getChatGroup().getId(),
                         post -> post,
