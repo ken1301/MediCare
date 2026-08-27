@@ -69,6 +69,18 @@ class CommunityGroupForeignKeyMigrationContractTest {
         assertFalse(sql.contains("REFERENCES public.community_groups (id)"));
     }
 
+    @Test
+    void migrationSupportsAlreadyCanonicalSchemaWithoutLegacyTable() throws IOException {
+        String sql = readMigration().replaceAll("\\s+", " ");
+
+        assertTrue(sql.contains("to_regclass('public.community_groups')"));
+        assertTrue(sql.contains("Canonical table public.chat_groups does not exist"));
+        assertTrue(sql.contains("Orphaned community group references detected"));
+        assertTrue(sql.contains("constraint_row.confrelid = 'public.chat_groups'::regclass"));
+        assertTrue(sql.contains("ADD CONSTRAINT fk_user_group_memberships_chat_group"));
+        assertTrue(sql.contains("ADD CONSTRAINT fk_group_posts_chat_group"));
+    }
+
     private String readMigration() throws IOException {
         try (InputStream input = getClass().getResourceAsStream(MIGRATION)) {
             assertNotNull(input, "V17 migration must be available on the test classpath");
