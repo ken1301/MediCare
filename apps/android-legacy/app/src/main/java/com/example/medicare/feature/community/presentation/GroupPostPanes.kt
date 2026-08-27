@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -542,6 +543,7 @@ fun StructuredGroupPostCard(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onLikeClick?.invoke(post.id) }
+                            .heightIn(min = 48.dp)
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -558,6 +560,7 @@ fun StructuredGroupPostCard(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onCommentClick?.invoke(post.id) }
+                            .heightIn(min = 48.dp)
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
