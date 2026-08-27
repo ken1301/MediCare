@@ -198,8 +198,13 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         Long sourceFamilyId = appointment.getHealthProfile().getFamily() != null ? appointment.getHealthProfile().getFamily().getId() : null;
         Long targetFamilyId = healthProfile.getFamily() != null ? healthProfile.getFamily().getId() : null;
-        if (!Objects.equals(sourceFamilyId, targetFamilyId)) {
-            throw new BadRequestException("Không thể chuyển lịch khám sang gia đình khác");
+        Long sourceUserId = appointment.getHealthProfile().getUser() != null ? appointment.getHealthProfile().getUser().getId() : null;
+        Long targetUserId = healthProfile.getUser() != null ? healthProfile.getUser().getId() : null;
+        boolean differentFamily = !Objects.equals(sourceFamilyId, targetFamilyId);
+        boolean differentPersonalOwner = sourceFamilyId == null
+                && (sourceUserId == null || !Objects.equals(sourceUserId, targetUserId));
+        if (differentFamily || differentPersonalOwner) {
+            throw new BadRequestException("Không thể chuyển lịch khám sang gia đình hoặc tài khoản khác");
         }
 
         appointment.setHealthProfile(healthProfile);

@@ -6,6 +6,7 @@ import com.medicare.backend.features.appointment.dto.request.AppointmentMemberRe
 import com.medicare.backend.features.appointment.dto.request.AppointmentNotesRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentUpdateRequest;
 import com.medicare.backend.features.appointment.entity.Appointment;
+import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.appointment.enums.AppointmentStatus;
 import com.medicare.backend.features.appointment.mapper.AppointmentMapper;
 import com.medicare.backend.features.appointment.repository.AppointmentRepository;
@@ -268,6 +269,68 @@ class AppointmentServiceImplTest {
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         assertEquals(BookingStatus.COMPLETED, booking.getStatus());
         verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void assignMember_whenTransferringBetweenIndependentPersonalProfiles_rejectsBeforeSave() {
+        User sourceUser = User.builder().build();
+        sourceUser.setId(1L);
+        User targetUser = User.builder().build();
+        targetUser.setId(2L);
+
+        HealthProfile sourceProfile = HealthProfile.builder().user(sourceUser).build();
+        sourceProfile.setId(7L);
+        HealthProfile targetProfile = HealthProfile.builder().user(targetUser).build();
+        targetProfile.setId(8L);
+
+        Appointment appointment = Appointment.builder()
+                .healthProfile(sourceProfile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .status(AppointmentStatus.SCHEDULED)
+                .build();
+        appointment.setId(11L);
+
+        AppointmentMemberRequest request = AppointmentMemberRequest.builder()
+                .healthProfileId(8L)
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetProfile));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, request));
+
+        verify(appointmentRepository, never()).save(appointment);
+    }
+
+    @Test
+    void assignMember_whenReassigningWithinSamePersonalOwner_allowsBeforeSave() {
+        User user = User.builder().build();
+        user.setId(1L);
+
+        HealthProfile sourceProfile = HealthProfile.builder().user(user).build();
+        sourceProfile.setId(7L);
+        HealthProfile targetProfile = HealthProfile.builder().user(user).build();
+        targetProfile.setId(8L);
+
+        Appointment appointment = Appointment.builder()
+                .healthProfile(sourceProfile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .status(AppointmentStatus.SCHEDULED)
+                .build();
+        appointment.setId(11L);
+
+        AppointmentMemberRequest request = AppointmentMemberRequest.builder()
+                .healthProfileId(8L)
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetProfile));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+
+        appointmentService.assignMember(11L, request);
+
+        assertEquals(targetProfile, appointment.getHealthProfile());
+        verify(appointmentRepository).save(appointment);
     }
 
     @Test
