@@ -60,6 +60,9 @@ spring:
       mail.smtp.starttls.enable: true
 
 app:
+  api:
+    pagination:
+      max-page-size: ${API_MAX_PAGE_SIZE:100}
   metrics:
     scrape-token: ${METRICS_SCRAPE_TOKEN:}
   jwt:

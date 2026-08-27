@@ -3,6 +3,9 @@ package com.medicare.backend.config.security;
 import com.medicare.backend.features.family.interceptor.FamilyContextInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
+import org.springframework.data.web.config.PageableHandlerMethodArgumentResolverCustomizer;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -22,10 +25,21 @@ import java.nio.file.Path;
 @RequiredArgsConstructor
 public class WebMvcConfig implements WebMvcConfigurer {
 
+    private static final int ABSOLUTE_MAX_PAGE_SIZE = 200;
+
     private final FamilyContextInterceptor familyContextInterceptor;
 
     @Value("${app.media.upload-dir:uploads/media}")
     private String mediaUploadDir;
+
+    @Value("${app.api.pagination.max-page-size:100}")
+    private int configuredMaxPageSize;
+
+    @Bean
+    public PageableHandlerMethodArgumentResolverCustomizer pageableCustomizer() {
+        int maxPageSize = Math.max(1, Math.min(configuredMaxPageSize, ABSOLUTE_MAX_PAGE_SIZE));
+        return (PageableHandlerMethodArgumentResolver resolver) -> resolver.setMaxPageSize(maxPageSize);
+    }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {

@@ -2,6 +2,7 @@ package com.medicare.backend.features.appointment.dto.request;
 
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,6 +18,7 @@ import java.time.Instant;
 public class AppointmentCreateRequest {
 
     @NotNull(message = "Vui lòng chọn hồ sơ sức khỏe")
+    @Positive(message = "Mã hồ sơ sức khỏe phải là số dương")
     private Long healthProfileId;
 
     @Size(max = 200, message = "Tên bác sĩ không được vượt quá 200 ký tự")
