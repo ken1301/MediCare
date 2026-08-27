@@ -109,9 +109,11 @@ class DashboardViewModel(
         viewModelScope.launch {
             secureSessionManager.activeProfileIdFlow.collect { profileId ->
                 _currentProfileId.value = profileId
-                _selectedMemberId.value = memberProfileMap.entries
-                    .firstOrNull { it.value == profileId }
-                    ?.key
+                if (profileId != null) {
+                    _selectedMemberId.value = memberProfileMap.entries
+                        .firstOrNull { it.value == profileId }
+                        ?.key
+                }
             }
         }
         viewModelScope.launch {
@@ -316,9 +318,11 @@ class DashboardViewModel(
                     ownProfileId?.let { secureSessionManager.saveProfileIdSync(it) }
                     hasInitializedProfileSelection = true
                     _currentProfileId.value = activeProfileId
-                    _selectedMemberId.value = mappedMemberProfileMap.entries
-                        .firstOrNull { it.value == activeProfileId }
-                        ?.key
+                    if (activeProfileId != null) {
+                        _selectedMemberId.value = mappedMemberProfileMap.entries
+                            .firstOrNull { it.value == activeProfileId }
+                            ?.key
+                    }
                     _dashboardState.value = DashboardState.Success(
                         data = mergedDashboard,
                         tasks = tasks,

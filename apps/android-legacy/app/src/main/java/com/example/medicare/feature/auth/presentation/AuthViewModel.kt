@@ -231,14 +231,17 @@ class AuthViewModel(
 
     suspend fun logout() {
         val refreshToken = secureSessionManager.getRefreshToken()
-        secureSessionManager.clearAll()
-        _currentUser.value = null
-        if (!refreshToken.isNullOrBlank()) {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    authApi.logout(RefreshTokenRequest(refreshToken))
+        try {
+            if (!refreshToken.isNullOrBlank()) {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        authApi.logout(RefreshTokenRequest(refreshToken))
+                    }
                 }
             }
+        } finally {
+            secureSessionManager.clearAll()
+            _currentUser.value = null
         }
     }
 

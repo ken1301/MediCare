@@ -96,6 +96,8 @@ class MedicineViewModel(
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
+    private var currentScheduleProfileId: Long? = null
+
     init {
         viewModelScope.launch {
             secureSessionManager.familyIdFlow.collect { familyId ->
@@ -330,6 +332,7 @@ class MedicineViewModel(
     }
 
     fun fetchTodaySchedule(profileId: Long) {
+        currentScheduleProfileId = profileId
         viewModelScope.launch(ioDispatcher) {
             _scheduleState.value = ScheduleState.Loading
             try {
@@ -417,7 +420,7 @@ class MedicineViewModel(
                 response.requireSuccess("Không thể cập nhật trạng thái uống thuốc")
             } catch (_: Exception) {
                 val profileId = targetProfileId?.takeIf { it > 0L }
-                    ?: secureSessionManager.getActiveProfileId()
+                    ?: currentScheduleProfileId
                 if (profileId != null && profileId > 0L) {
                     fetchTodaySchedule(profileId)
                 } else {
