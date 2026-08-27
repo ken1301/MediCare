@@ -42,9 +42,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(BadRequestException ex) {
         log.warn("Bad request");
+        String message = ex.isMessageExposed() ? ex.getMessage() : "Yêu cầu không hợp lệ.";
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error(message));
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
@@ -60,7 +61,7 @@ public class GlobalExceptionHandler {
         log.warn("Unauthorized");
         return ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.error(ex.getMessage()));
+                .body(ApiResponse.error("Vui lòng đăng nhập"));
     }
 
     @ExceptionHandler(DuplicateResourceException.class)

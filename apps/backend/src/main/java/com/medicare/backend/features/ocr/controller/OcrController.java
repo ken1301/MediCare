@@ -43,7 +43,7 @@ public class OcrController {
     public ResponseEntity<ApiResponse<List<ParsedMedicationDto>>> parseOcrText(
             @RequestBody @Valid ParseOcrRequest request) {
         if (!ocrEnabled) {
-            throw new BadRequestException("OCR is disabled. Enable OCR and configure the AI provider before use.");
+            throw BadRequestException.internal("OCR is disabled. Enable OCR and configure the AI provider before use.");
         }
 
         List<ParsedMedicationDto> medications = ocrService.parseRawTextToMedications(request);

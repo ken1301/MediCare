@@ -87,7 +87,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
         String trimmedKey = idempotencyKey.trim();
         if (trimmedKey.isEmpty() || trimmedKey.length() > 128) {
-            throw new BadRequestException("X-Idempotency-Key must be non-blank and at most 128 characters");
+            throw BadRequestException.internal("X-Idempotency-Key must be non-blank and at most 128 characters");
         }
 
         String keyHash = sha256Hex(trimmedKey);
@@ -180,7 +180,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                     throw new IllegalStateException("Failed to deserialize cached response", e);
                 }
             } else {
-                throw new BadRequestException("Payload hash mismatch for idempotency key");
+                throw BadRequestException.internal("Payload hash mismatch for idempotency key");
             }
         } else if ("IN_PROGRESS".equals(record.getStatus())) {
             throw new DuplicateResourceException("Yêu cầu đang được xử lý, vui lòng thử lại sau.");

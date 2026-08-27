@@ -49,7 +49,7 @@ public class MediaController {
         String uri = request.getRequestURI();
         int markerIndex = uri.indexOf(marker);
         if (markerIndex < 0 || markerIndex != uri.lastIndexOf(marker)) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
         Resource resource = mediaService.loadAuthorizedFile(uri.substring(markerIndex + marker.length()));
         return ResponseEntity.ok()
@@ -65,11 +65,11 @@ public class MediaController {
         String uri = request.getRequestURI();
         int firstIndex = uri.indexOf(marker);
         if (firstIndex < 0) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
         int lastIndex = uri.lastIndexOf(marker);
         if (firstIndex != lastIndex) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
         String relativePath = uri.substring(firstIndex + marker.length());
         mediaPurgeService.requestPurge(relativePath);

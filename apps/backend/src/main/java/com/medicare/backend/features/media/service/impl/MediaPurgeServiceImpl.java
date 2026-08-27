@@ -42,24 +42,24 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
     @Transactional
     public void requestPurge(String relativePath) {
         if (relativePath == null || relativePath.isBlank()) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
         if (relativePath.contains("\\") || relativePath.contains("..") || relativePath.contains("%")
                 || relativePath.contains("?") || relativePath.contains("#") || relativePath.contains(":")
                 || relativePath.startsWith("/")) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
 
         Matcher matcher = VALID_PATH_PATTERN.matcher(relativePath);
         if (!matcher.matches()) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
 
         Long pathOwnerId;
         try {
             pathOwnerId = Long.parseLong(matcher.group(1));
         } catch (NumberFormatException e) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -72,7 +72,7 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Media file not found"));
 
         if (snapshot.getOwner() == null || snapshot.getOwner().getId() == null) {
-            throw new BadRequestException("Media file has no owner");
+            throw BadRequestException.internal("Media file has no owner");
         }
         Long dbOwnerId = snapshot.getOwner().getId();
 
@@ -101,13 +101,13 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
             throw new BadRequestException("Invalid media category");
         }
         if (!relativePath.equals(lockedMediaFile.getRelativePath())) {
-            throw new BadRequestException("Invalid media path");
+            throw BadRequestException.internal("Invalid media path");
         }
         if (lockedMediaFile.getOwner() == null || !pathOwnerId.equals(lockedMediaFile.getOwner().getId())) {
-            throw new BadRequestException("Path owner mismatch");
+            throw BadRequestException.internal("Path owner mismatch");
         }
         if (!lockedOwner.getId().equals(lockedMediaFile.getOwner().getId())) {
-            throw new BadRequestException("Owner mismatch");
+            throw BadRequestException.internal("Owner mismatch");
         }
 
         if (lockedVerification != null) {
@@ -115,11 +115,11 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
                     || !dbOwnerId.equals(lockedVerification.getUser().getId())
                     || lockedVerification.getDocumentUrl() == null
                     || !lockedVerification.getDocumentUrl().endsWith(urlSuffix)) {
-                throw new BadRequestException("Linked verification mismatch");
+                throw BadRequestException.internal("Linked verification mismatch");
             }
             if (lockedVerification.getStatus() == VerificationStatus.PENDING
                     || lockedVerification.getStatus() == VerificationStatus.APPROVED) {
-                throw new BadRequestException("Cannot purge media linked to pending or approved verification");
+                throw BadRequestException.internal("Cannot purge media linked to pending or approved verification");
             }
         }
 
@@ -142,7 +142,7 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
                 queuePurge(lockedMediaFile, reason, now);
             } else if (lockedMediaFile.getStatus() != MediaFileStatus.PENDING_DELETE
                     && lockedMediaFile.getStatus() != MediaFileStatus.PURGED) {
-                throw new BadRequestException("Invalid media status for purge");
+                throw BadRequestException.internal("Invalid media status for purge");
             }
             return;
         }
@@ -158,7 +158,7 @@ public class MediaPurgeServiceImpl implements MediaPurgeService {
             return;
         }
 
-        throw new BadRequestException("Invalid media status for purge");
+        throw BadRequestException.internal("Invalid media status for purge");
     }
 
     private void queuePurge(MediaFile mediaFile, String reason, Instant requestedAt) {

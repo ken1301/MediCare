@@ -142,7 +142,22 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleUnauthorized_preservesUserFacingMessage() {
+    void handleBadRequest_masksInternalMessage() {
+        String internalDetails = "Invalid media path /private/media/owner-42/file.pdf";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleBadRequest(
+                BadRequestException.internal(internalDetails)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Yêu cầu không hợp lệ.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("/private/media"));
+        assertFalse(response.getBody().getMessage().contains("owner-42"));
+    }
+
+    @Test
+    void handleUnauthorized_usesFixedSafeMessage() {
         ResponseEntity<ApiResponse<Void>> response = handler.handleUnauthorized(
                 new UnauthorizedException("Token expired")
         );
@@ -150,7 +165,8 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
         assertNotNull(response.getBody());
         assertFalse(response.getBody().isSuccess());
-        assertEquals("Token expired", response.getBody().getMessage());
+        assertEquals("Vui lòng đăng nhập", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("Token expired"));
     }
 
     @Test
