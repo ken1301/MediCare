@@ -62,22 +62,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.medical.data.remote.CabinetMedicineResponse
 import com.example.medicare.feature.medical.formatQuantity
 import com.example.medicare.feature.medical.getDisplayName
 import com.example.medicare.feature.medical.sanitizeDecimalInput
 
-private enum class CabinetFilter(val label: String) {
-    ALL("Tất cả"),
-    EXPIRED("Hết hạn"),
-    EXPIRING("Sắp hết hạn"),
-    LOW_STOCK("Sắp hết hàng"),
-    OUT_OF_STOCK("Hết hàng"),
+private enum class CabinetFilter(val labelResId: Int) {
+    ALL(R.string.medicine_filter_all),
+    EXPIRED(R.string.medicine_filter_expired),
+    EXPIRING(R.string.medicine_filter_expiring),
+    LOW_STOCK(R.string.medicine_filter_low_stock),
+    OUT_OF_STOCK(R.string.medicine_filter_out_of_stock),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,7 +158,7 @@ fun MedicineScreen(
                         Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF93000A))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "$alertCount loại thuốc cần kiểm tra",
+                            text = stringResource(R.string.medicine_alert_count, alertCount),
                             color = Color(0xFF93000A),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -187,20 +189,20 @@ fun MedicineScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Quét toa thuốc",
+                            text = stringResource(R.string.medicine_scan_title),
                             color = Color(0xFF64748B),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Quét ảnh đơn thuốc để tự động điền thông tin.",
+                            text = stringResource(R.string.medicine_scan_description),
                             color = Color(0xFF64748B),
                             fontSize = 12.sp,
                         )
                     }
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Mở thông tin OCR",
+                        contentDescription = stringResource(R.string.medicine_open_ocr),
                         tint = Color(0xFFBFC7D3),
                     )
                 }
@@ -209,13 +211,13 @@ fun MedicineScreen(
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickMedicalAction(
-                        title = "Lịch uống",
+                        title = stringResource(R.string.medicine_schedule),
                         icon = Icons.Default.CalendarToday,
                         modifier = Modifier.weight(1f),
                         onClick = onScheduleClick,
                     )
                     QuickMedicalAction(
-                        title = "Thêm lịch",
+                        title = stringResource(R.string.medicine_add_schedule),
                         icon = Icons.Default.Notifications,
                         modifier = Modifier.weight(1f),
                         onClick = onAddScheduleClick,
@@ -239,7 +241,7 @@ fun MedicineScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                text = filter.label,
+                                text = stringResource(filter.labelResId),
                                 color = if (selected) Color.White else Color(0xFF181C1F),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -276,7 +278,7 @@ fun MedicineScreen(
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                             ) {
-                                Text("Thử lại", color = Color.White)
+                                Text(stringResource(R.string.common_retry), color = Color.White)
                             }
                         }
                     }
@@ -299,14 +301,14 @@ fun MedicineScreen(
                                         shape = RoundedCornerShape(999.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                                     ) {
-                                        Text("Thử lại", color = Color.White)
+                                        Text(stringResource(R.string.common_retry), color = Color.White)
                                     }
                                 }
                             }
                         }
                     }
                     item {
-                        Text(text = "${filteredMedicines.size} loại thuốc", color = Color(0xFF404751), fontSize = 12.sp)
+                        Text(text = stringResource(R.string.medicine_count, filteredMedicines.size), color = Color(0xFF404751), fontSize = 12.sp)
                     }
                     if (filteredMedicines.isEmpty()) {
                         item {
@@ -323,9 +325,9 @@ fun MedicineScreen(
                                 ) {
                                     Text(
                                         text = if (selectedFilter == CabinetFilter.ALL) {
-                                            "Tủ thuốc đang trống"
+                                            stringResource(R.string.medicine_empty_cabinet)
                                         } else {
-                                            "Không có thuốc nào khớp bộ lọc này"
+                                            stringResource(R.string.medicine_no_filter_match)
                                         },
                                         color = Color(0xFF404751),
                                         fontSize = 14.sp,
@@ -337,7 +339,7 @@ fun MedicineScreen(
                                             shape = RoundedCornerShape(999.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                                         ) {
-                                            Text("Thêm thuốc đầu tiên", color = Color.White)
+                                            Text(stringResource(R.string.medicine_add_first), color = Color.White)
                                         }
                                     }
                                 }
@@ -372,7 +374,7 @@ fun MedicineScreen(
             if (isActionLoading) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                Icon(Icons.Default.Add, contentDescription = "Thêm thuốc", modifier = Modifier.size(28.dp))
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.medicine_add), modifier = Modifier.size(28.dp))
             }
         }
     }
@@ -402,7 +404,7 @@ fun MedicineScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "Đơn vị: $displayUnit • Số lượng: $formattedQty",
+                    text = stringResource(R.string.medicine_unit_quantity, displayUnit, formattedQty),
                     color = Color(0xFF404751),
                     fontSize = 13.sp,
                 )
@@ -411,7 +413,7 @@ fun MedicineScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SheetActionRow(
                             icon = Icons.Default.LocalHospital,
-                            text = "Dùng nhanh 1 $displayUnit",
+                            text = stringResource(R.string.medicine_quick_use, displayUnit),
                             onClick = {
                                 val newQty = (medicine.quantity - 1.0).coerceAtLeast(0.0)
                                 val rounded = java.math.BigDecimal.valueOf(newQty).setScale(3, java.math.RoundingMode.HALF_UP).toDouble()
@@ -421,12 +423,12 @@ fun MedicineScreen(
                         )
                         SheetActionRow(
                             icon = Icons.Default.Edit,
-                            text = "Chỉnh sửa số lượng",
+                            text = stringResource(R.string.medicine_edit_quantity),
                             onClick = { isEditingQuantity = true },
                         )
                         SheetActionRow(
                             icon = Icons.Default.Delete,
-                            text = "Xóa khỏi tủ thuốc",
+                            text = stringResource(R.string.medicine_delete),
                             iconTint = Color(0xFFC62828),
                             textColor = Color(0xFFC62828),
                             background = Color(0xFFFFEBEE),
@@ -441,7 +443,7 @@ fun MedicineScreen(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Nhập số lượng mới:",
+                            text = stringResource(R.string.medicine_new_quantity),
                             color = Color(0xFF404751),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -451,7 +453,7 @@ fun MedicineScreen(
                             onValueChange = { quantityDraft = sanitizeDecimalInput(it) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Số lượng") },
+                            label = { Text(stringResource(R.string.medicine_quantity)) },
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(
@@ -465,7 +467,7 @@ fun MedicineScreen(
                                     contentColor = Color(0xFF404751),
                                 ),
                             ) {
-                                Text("Hủy")
+                                Text(stringResource(R.string.common_cancel))
                             }
                             Button(
                                 onClick = {
@@ -481,7 +483,7 @@ fun MedicineScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                             ) {
-                                Text("Lưu", color = Color.White)
+                                Text(stringResource(R.string.common_save), color = Color.White)
                             }
                         }
                     }
@@ -500,7 +502,7 @@ fun MedicineScreen(
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                     border = BorderStroke(1.dp, Color(0xFFBFC7D3)),
                 ) {
-                    Text("Đóng")
+                    Text(stringResource(R.string.common_close))
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -544,7 +546,7 @@ private fun MedicineHeader(alertCount: Int) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = "Tủ thuốc gia đình", color = Color(0xFF181C1F), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(text = stringResource(R.string.medicine_cabinet_title), color = Color(0xFF181C1F), fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Box {
             Box(
                 modifier = Modifier
@@ -553,7 +555,7 @@ private fun MedicineHeader(alertCount: Int) {
                     .background(Color(0xFFF5F8FC)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Notifications, contentDescription = "Cảnh báo tủ thuốc", tint = Color(0xFF404751))
+                Icon(Icons.Default.Notifications, contentDescription = stringResource(R.string.medicine_cabinet_alert), tint = Color(0xFF404751))
             }
             if (alertCount > 0) {
                 Box(
@@ -601,7 +603,7 @@ private fun MedicineCabinetRow(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = medicine.medicineName, color = Color(0xFF181C1F), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                val expiry = medicine.expiryDate?.let { " • HSD: $it" } ?: ""
+                val expiry = medicine.expiryDate?.let { stringResource(R.string.medicine_expiry_suffix, it) } ?: ""
                 Text(
                     text = "$formattedQty $displayUnit$expiry",
                     color = Color(0xFF404751),
@@ -615,21 +617,21 @@ private fun MedicineCabinetRow(
                     .background(config.background)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             ) {
-                Text(text = config.label, color = config.textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(config.labelResId), color = config.textColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
-private data class CabinetStatusConfig(val label: String, val background: Color, val textColor: Color)
+private data class CabinetStatusConfig(val labelResId: Int, val background: Color, val textColor: Color)
 
 private fun cabinetStatusConfig(medicine: CabinetMedicineResponse): CabinetStatusConfig {
     return when {
-        medicine.isExpired -> CabinetStatusConfig("Hết hạn", Color(0xFFFFDAD6), Color(0xFF93000A))
-        medicine.isExpiring -> CabinetStatusConfig("Sắp hết hạn", Color(0xFFFFF3E0), Color(0xFFE65100))
-        medicine.quantity <= 0.0 -> CabinetStatusConfig("Hết hàng", Color(0xFFECEFF1), Color(0xFF546E7A))
-        medicine.isLowStock || (medicine.quantity > 0.0 && medicine.quantity <= 3.0) -> CabinetStatusConfig("Sắp hết hàng", Color(0xFFFFF3E0), Color(0xFFE65100))
-        else -> CabinetStatusConfig("Ổn định", Color(0xFFE8F5E9), Color(0xFF2E7D32))
+        medicine.isExpired -> CabinetStatusConfig(R.string.medicine_status_expired, Color(0xFFFFDAD6), Color(0xFF93000A))
+        medicine.isExpiring -> CabinetStatusConfig(R.string.medicine_status_expiring, Color(0xFFFFF3E0), Color(0xFFE65100))
+        medicine.quantity <= 0.0 -> CabinetStatusConfig(R.string.medicine_status_out_of_stock, Color(0xFFECEFF1), Color(0xFF546E7A))
+        medicine.isLowStock || (medicine.quantity > 0.0 && medicine.quantity <= 3.0) -> CabinetStatusConfig(R.string.medicine_status_low_stock, Color(0xFFFFF3E0), Color(0xFFE65100))
+        else -> CabinetStatusConfig(R.string.medicine_status_ok, Color(0xFFE8F5E9), Color(0xFF2E7D32))
     }
 }
 
