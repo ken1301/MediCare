@@ -23,10 +23,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
@@ -50,6 +52,11 @@ fun AddVaccinationScheduleScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateSuccessMessage = stringResource(R.string.vaccination_update_success)
+    val saveSuccessMessage = stringResource(R.string.vaccination_save_success)
+    val nameRequiredMessage = stringResource(R.string.vaccination_name_required)
+    val completedDateFutureMessage = stringResource(R.string.vaccination_completed_date_future)
+    val plannedDatePastMessage = stringResource(R.string.vaccination_planned_date_past)
 
     var vaccineName by remember { mutableStateOf("") }
     var selectedDose by remember { mutableStateOf(1) }
@@ -95,7 +102,7 @@ fun AddVaccinationScheduleScreen(
     // Listen for submission success
     LaunchedEffect(uiState.submitSuccess) {
         if (uiState.submitSuccess) {
-            Toast.makeText(context, if (isEdit) "Cập nhật thành công" else "Lưu thành công", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (isEdit) updateSuccessMessage else saveSuccessMessage, Toast.LENGTH_SHORT).show()
             viewModel.resetSubmitState()
             onNavigateBack()
         }
@@ -135,7 +142,7 @@ fun AddVaccinationScheduleScreen(
             TopAppBar(
                 title = {
                     Text(
-                        if (isEdit) "Chỉnh sửa mũi tiêm" else "Ghi nhận tiêm chủng",
+                        stringResource(if (isEdit) R.string.vaccination_edit_title else R.string.vaccination_create_title),
                         fontWeight = FontWeight.ExtraBold,
                         color = PrimaryBlue,
                         fontSize = 20.sp
@@ -143,7 +150,7 @@ fun AddVaccinationScheduleScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = PrimaryBlue)
+                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = PrimaryBlue)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -161,18 +168,18 @@ fun AddVaccinationScheduleScreen(
                             }
                         } else {
                             if (vaccineName.isBlank()) {
-                                Toast.makeText(context, "Vui lòng nhập tên vắc xin", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, nameRequiredMessage, Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                         }
                         val selectedLocalDate = selectedDate.toLocalDate()
                         val today = LocalDate.now(BUSINESS_ZONE)
                         if (isCompleted && selectedLocalDate.isAfter(today)) {
-                            Toast.makeText(context, "Ngày tiêm thực tế không được ở tương lai", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, completedDateFutureMessage, Toast.LENGTH_SHORT).show()
                             return@Button
                         }
                         if (!isCompleted && selectedLocalDate.isBefore(today)) {
-                            Toast.makeText(context, "Ngày dự kiến không được ở quá khứ", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, plannedDatePastMessage, Toast.LENGTH_SHORT).show()
                             return@Button
                         }
                         val dateStr = dateFormat.format(selectedDate)
@@ -231,7 +238,7 @@ fun AddVaccinationScheduleScreen(
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        if (isEdit) "Cập nhật mũi tiêm" else "Lưu mũi tiêm",
+                        stringResource(if (isEdit) R.string.vaccination_update_dose else R.string.vaccination_save_dose),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
@@ -249,8 +256,8 @@ fun AddVaccinationScheduleScreen(
                 .padding(horizontal = 24.dp)
         ) {
             Text(
-                if (isEdit) "Cập nhật lại thông tin mũi tiêm đã ghi nhận trong hồ sơ sức khỏe."
-                else "Ghi nhận từng mũi tiêm cụ thể để theo dõi đầy đủ và chính xác lịch trình phòng bệnh của bé.",
+                if (isEdit) stringResource(R.string.vaccination_edit_description)
+                else stringResource(R.string.vaccination_create_description),
                 color = Color(0xFF64748B),
                 fontSize = 13.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -264,16 +271,16 @@ fun AddVaccinationScheduleScreen(
                 shape = RoundedCornerShape(24.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Thông tin vắc xin", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF1E293B), modifier = Modifier.padding(bottom = 20.dp))
+                    Text(stringResource(R.string.vaccination_info_title), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF1E293B), modifier = Modifier.padding(bottom = 20.dp))
                     
                     if (!isEdit) {
-                        Text("TÊN VẮC XIN", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
+                        Text(stringResource(R.string.vaccination_name_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
                         OutlinedTextField(
                             value = vaccineName,
                             onValueChange = { vaccineName = it },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            placeholder = { Text("Ví dụ: Vắc xin 6 trong 1 Hexaxim", color = Color(0xFF94A3B8)) },
+                            placeholder = { Text(stringResource(R.string.vaccination_name_placeholder), color = Color(0xFF94A3B8)) },
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedContainerColor = Color(0xFFF1F5F9),
                                 focusedContainerColor = Color(0xFFF1F5F9),
@@ -282,9 +289,9 @@ fun AddVaccinationScheduleScreen(
                             )
                         )
                         
-                        Text("ĐÂY LÀ MŨI THỨ MẤY?", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
+                        Text(stringResource(R.string.vaccination_dose_number_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(1 to "Mũi 1", 2 to "Mũi 2", 3 to "Mũi 3", 4 to "Mũi 4", 99 to "Nhắc lại").forEach { (value, label) ->
+                            listOf(1 to stringResource(R.string.vaccination_dose_one), 2 to stringResource(R.string.vaccination_dose_two), 3 to stringResource(R.string.vaccination_dose_three), 4 to stringResource(R.string.vaccination_dose_four), 99 to stringResource(R.string.vaccination_dose_repeat)).forEach { (value, label) ->
                                 val isSelected = selectedDose == value
                                 Box(
                                     modifier = Modifier
@@ -301,7 +308,7 @@ fun AddVaccinationScheduleScreen(
                         }
                     }
 
-                    Text("TRẠNG THÁI", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
+                    Text(stringResource(R.string.vaccination_status_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                     if (isCompletedDoseEdit) {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(16.dp)).background(PrimaryBlue),
@@ -310,7 +317,7 @@ fun AddVaccinationScheduleScreen(
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ghi nhận là đã tiêm", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(stringResource(R.string.vaccination_mark_completed), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     } else {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -321,7 +328,7 @@ fun AddVaccinationScheduleScreen(
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = if (isCompleted) Color.White else Color(0xFF64748B), modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Đã tiêm", color = if (isCompleted) Color.White else Color(0xFF475569), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.vaccination_status_completed), color = if (isCompleted) Color.White else Color(0xFF475569), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
 
                             Row(
@@ -331,7 +338,7 @@ fun AddVaccinationScheduleScreen(
                             ) {
                                 Icon(Icons.Default.DateRange, contentDescription = null, tint = if (!isCompleted) Color.White else Color(0xFF64748B), modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Lịch dự kiến", color = if (!isCompleted) Color.White else Color(0xFF475569), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(stringResource(R.string.vaccination_planned_schedule), color = if (!isCompleted) Color.White else Color(0xFF475569), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -345,9 +352,9 @@ fun AddVaccinationScheduleScreen(
                 shape = RoundedCornerShape(24.dp)
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Chi tiết mũi tiêm", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF1E293B), modifier = Modifier.padding(bottom = 20.dp))
+                    Text(stringResource(R.string.vaccination_detail_title), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF1E293B), modifier = Modifier.padding(bottom = 20.dp))
                     
-                    Text(if (isCompleted) "NGÀY TIÊM THỰC TẾ" else "NGÀY HẸN / DỰ KIẾN", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
+                    Text(stringResource(if (isCompleted) R.string.vaccination_completed_date_label else R.string.vaccination_planned_date_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF1F5F9)).clickable { showDatePicker() }.padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -357,13 +364,13 @@ fun AddVaccinationScheduleScreen(
                         Text(displayFormat.format(selectedDate), color = Color(0xFF1E293B), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     }
 
-                    Text("ĐỊA ĐIỂM TIÊM (TÙY CHỌN)", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
+                    Text(stringResource(R.string.vaccination_location_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                     OutlinedTextField(
                         value = clinicName,
                         onValueChange = { clinicName = it },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         shape = RoundedCornerShape(16.dp),
-                        placeholder = { Text("Ví dụ: Trung tâm Tiêm chủng VNVC", color = Color(0xFF94A3B8)) },
+                        placeholder = { Text(stringResource(R.string.vaccination_location_placeholder), color = Color(0xFF94A3B8)) },
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = Color(0xFFF1F5F9),
                             focusedContainerColor = Color(0xFFF1F5F9),
@@ -372,13 +379,13 @@ fun AddVaccinationScheduleScreen(
                         )
                     )
 
-                    Text("GHI CHÚ (TÙY CHỌN)", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
+                    Text(stringResource(R.string.vaccination_notes_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
                         modifier = Modifier.fillMaxWidth().height(120.dp),
                         shape = RoundedCornerShape(16.dp),
-                        placeholder = { Text("Phản ứng sau tiêm hoặc lưu ý theo dõi sức khỏe cho bé...", color = Color(0xFF94A3B8)) },
+                        placeholder = { Text(stringResource(R.string.vaccination_notes_placeholder), color = Color(0xFF94A3B8)) },
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = Color(0xFFF1F5F9),
                             focusedContainerColor = Color(0xFFF1F5F9),
