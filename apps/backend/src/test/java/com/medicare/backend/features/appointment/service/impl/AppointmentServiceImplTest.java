@@ -50,6 +50,29 @@ class AppointmentServiceImplTest {
     private AppointmentServiceImpl appointmentService;
 
     @Test
+    void getProfileAppointments_doesNotRepeatProfileExistenceQuery() {
+        when(appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDesc(7L))
+                .thenReturn(java.util.Collections.emptyList());
+
+        appointmentService.getProfileAppointments(7L);
+
+        verify(familySecurityUtil).checkCanReadHealthProfile(7L);
+        verify(healthProfileRepository, never()).existsById(7L);
+    }
+
+    @Test
+    void getUpcomingAppointments_doesNotRepeatProfileExistenceQuery() {
+        when(appointmentRepository.findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(
+                org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any(Instant.class)))
+                .thenReturn(java.util.Collections.emptyList());
+
+        appointmentService.getUpcomingAppointments(7L);
+
+        verify(familySecurityUtil).checkCanReadHealthProfile(7L);
+        verify(healthProfileRepository, never()).existsById(7L);
+    }
+
+    @Test
     void createAppointment_rejectsMissingDateBeforeSecurityOrPersistence() {
         AppointmentCreateRequest request = AppointmentCreateRequest.builder()
                 .healthProfileId(7L)

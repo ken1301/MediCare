@@ -66,10 +66,6 @@ public class AppointmentServiceImpl implements AppointmentService {
     public List<AppointmentResponse> getProfileAppointments(Long profileId) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
-        if (!healthProfileRepository.existsById(profileId)) {
-            throw new ResourceNotFoundException("HealthProfile", "id", profileId.toString());
-        }
-
         List<Appointment> appointments = appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDesc(profileId);
         return appointments.stream()
                 .map(appointmentMapper::toResponse)
@@ -80,10 +76,6 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Transactional(readOnly = true)
     public List<AppointmentResponse> getUpcomingAppointments(Long profileId) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
-
-        if (!healthProfileRepository.existsById(profileId)) {
-            throw new ResourceNotFoundException("HealthProfile", "id", profileId.toString());
-        }
 
         List<Appointment> appointments = appointmentRepository.findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(profileId, Instant.now());
         return appointments.stream()
