@@ -16,9 +16,11 @@ WORKDIR /build
 # Copy pom.xml and source code
 COPY pom.xml .
 COPY src ./src
+COPY healthcheck ./healthcheck
 
 # Build the application, skipping tests (tests run in CI/CD pipeline separately)
 RUN mvn clean package -DskipTests -B --no-transfer-progress
+RUN javac --release 17 -d healthcheck/out healthcheck/Healthcheck.java
 
 # Prepare writable runtime directories before entering the shell-free image.
 RUN mkdir -p uploads/media
@@ -33,11 +35,14 @@ WORKDIR /app
 # Copy only runtime artifacts with numeric non-root ownership.
 COPY --from=builder --chown=65532:65532 /build/target/*.jar app.jar
 COPY --from=builder --chown=65532:65532 /build/uploads uploads
+COPY --from=builder --chown=65532:65532 /build/healthcheck/out/Healthcheck.class healthcheck/Healthcheck.class
 
 USER 65532:65532
 
 # Expose API port
 EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 CMD ["java", "-cp", "/app/healthcheck", "Healthcheck"]
 
 # Health probing is performed externally because this image has no shell or HTTP client.
 

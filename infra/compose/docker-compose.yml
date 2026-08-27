@@ -121,6 +121,12 @@ services:
       JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "java", "-cp", "/app/healthcheck", "Healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     volumes:
       - media_data:/app/uploads/media
     networks:

@@ -21,7 +21,7 @@ services:
       - --storage.tsdb.retention.time=15d
     depends_on:
       medicare-backend:
-        condition: service_started
+        condition: service_healthy
       medicare-alertmanager:
         condition: service_started
     volumes:
