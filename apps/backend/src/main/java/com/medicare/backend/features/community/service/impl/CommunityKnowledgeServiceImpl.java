@@ -1522,7 +1522,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private PostInteractionStats loadPostInteractionStats(Long postId, Long currentUserId) {
         return new PostInteractionStats(
                 groupPostLikeRepository.countByGroupPostId(postId),
-                groupPostCommentRepository.countByGroupPostId(postId),
+                groupPostCommentRepository.countByGroupPostIdAndDeletedAtIsNull(postId),
                 currentUserId != null && groupPostLikeRepository.existsByGroupPostIdAndUserId(postId, currentUserId)
         );
     }

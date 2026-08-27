@@ -19,17 +19,19 @@ public interface GroupPostCommentRepository extends JpaRepository<GroupPostComme
                     JOIN FETCH c.author
                     JOIN FETCH c.groupPost
                     WHERE c.groupPost.id = :groupPostId
+                      AND c.deletedAt IS NULL
                     ORDER BY c.createdAt DESC
                     """,
             countQuery = """
                     SELECT COUNT(c) FROM GroupPostComment c
                     WHERE c.groupPost.id = :groupPostId
+                      AND c.deletedAt IS NULL
                     """
     )
     Page<GroupPostComment> findByGroupPostIdOrderByCreatedAtDesc(@Param("groupPostId") Long groupPostId, Pageable pageable);
-    long countByGroupPostId(Long groupPostId);
+    long countByGroupPostIdAndDeletedAtIsNull(Long groupPostId);
 
-    @Query("select c.groupPost.id as postId, count(c.id) as count from GroupPostComment c where c.groupPost.id in :postIds group by c.groupPost.id")
+    @Query("select c.groupPost.id as postId, count(c.id) as count from GroupPostComment c where c.groupPost.id in :postIds and c.deletedAt is null group by c.groupPost.id")
     List<GroupPostCountProjection> countByGroupPostIdIn(@Param("postIds") Collection<Long> postIds);
     void deleteAllByGroupPostId(Long groupPostId);
 }

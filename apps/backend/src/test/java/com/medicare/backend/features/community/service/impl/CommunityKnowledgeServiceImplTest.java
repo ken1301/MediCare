@@ -765,7 +765,7 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response.getContent().get(1).getCommentCount()).isEqualTo(2L);
         verify(groupPostLikeRepository, never()).countByGroupPostId(any());
         verify(groupPostLikeRepository, never()).existsByGroupPostIdAndUserId(any(), any());
-        verify(groupPostCommentRepository, never()).countByGroupPostId(any());
+        verify(groupPostCommentRepository, never()).countByGroupPostIdAndDeletedAtIsNull(any());
     }
     @Test
     void getChatGroups_batchesMembershipLookupForPublicAndPrivateDiscovery() {

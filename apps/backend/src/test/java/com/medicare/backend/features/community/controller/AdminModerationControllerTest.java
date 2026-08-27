@@ -1,7 +1,9 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
+import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
@@ -14,8 +16,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AdminModerationControllerTest {
@@ -47,5 +55,40 @@ class AdminModerationControllerTest {
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(reportTicketRepository);
+    }
+
+    @Test
+    void deleteGroupPostComment_softDeletesAndRecordsAdmin() {
+        User admin = User.builder().fullName("Admin").build();
+        GroupPostComment comment = GroupPostComment.builder().content("unsafe").build();
+        when(groupPostCommentRepository.findById(42L)).thenReturn(Optional.of(comment));
+
+        controller.deleteGroupPostComment(42L, admin);
+
+        assertThat(comment.getDeletedAt()).isNotNull();
+        assertThat(comment.getDeletedAt()).isBeforeOrEqualTo(Instant.now());
+        assertThat(comment.getDeletedBy()).isSameAs(admin);
+        assertThat(comment.getContent()).isEqualTo("unsafe");
+        verify(groupPostCommentRepository).save(comment);
+    }
+
+    @Test
+    void deleteGroupPostComment_isIdempotentAfterExistingTombstone() {
+        User firstAdmin = User.builder().fullName("First admin").build();
+        User secondAdmin = User.builder().fullName("Second admin").build();
+        Instant deletedAt = Instant.parse("2026-01-01T00:00:00Z");
+        GroupPostComment comment = GroupPostComment.builder()
+                .content("unsafe")
+                .deletedBy(firstAdmin)
+                .deletedAt(deletedAt)
+                .build();
+        when(groupPostCommentRepository.findById(42L)).thenReturn(Optional.of(comment));
+
+        controller.deleteGroupPostComment(42L, secondAdmin);
+
+        assertThat(comment.getDeletedAt()).isEqualTo(deletedAt);
+        assertThat(comment.getDeletedBy()).isSameAs(firstAdmin);
+        verify(groupPostCommentRepository, org.mockito.Mockito.never()).save(comment);
+        verify(groupPostCommentRepository, org.mockito.Mockito.never()).delete(comment);
     }
 }

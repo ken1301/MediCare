@@ -35,4 +35,11 @@ public class GroupPostComment extends BaseEntity {
     @Lob
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "deleted_by_user_id")
+    private User deletedBy;
+
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
 }

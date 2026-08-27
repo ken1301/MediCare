@@ -8,6 +8,7 @@ import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.dto.response.AdminReportSummaryResponse;
 import com.medicare.backend.features.community.entity.ArticleComment;
 import com.medicare.backend.features.community.entity.GroupPost;
+import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.enums.ReportStatus;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
@@ -102,6 +103,21 @@ public class AdminModerationController {
                 .orElseThrow(() -> new ResourceNotFoundException("ArticleComment", commentId));
         articleCommentRepository.delete(comment);
         return ApiResponse.success("Đã xóa bình luận vi phạm", null);
+    }
+
+    @DeleteMapping("/group-post-comments/{commentId}")
+    @Transactional
+    public ApiResponse<Void> deleteGroupPostComment(
+            @PathVariable("commentId") Long commentId,
+            @AuthenticationPrincipal User currentAdmin) {
+        GroupPostComment comment = groupPostCommentRepository.findById(commentId)
+                .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
+        if (comment.getDeletedAt() == null) {
+            comment.setDeletedAt(java.time.Instant.now());
+            comment.setDeletedBy(currentAdmin);
+            groupPostCommentRepository.save(comment);
+        }
+        return ApiResponse.success("Đã gỡ bình luận vi phạm", null);
     }
 
     @DeleteMapping("/messages/{messageId}")
