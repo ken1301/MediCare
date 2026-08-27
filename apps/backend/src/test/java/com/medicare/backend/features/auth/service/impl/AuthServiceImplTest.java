@@ -496,6 +496,21 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void logout_expiredToken_isRejectedWithoutRevokingAnotherSession() {
+        User user = user("patient@example.com");
+        when(jwtService.extractUsername("expired-token")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isTokenValid("expired-token", user)).thenReturn(false);
+
+        BadRequestException failure = assertThrows(BadRequestException.class,
+                () -> authService.logout("expired-token"));
+
+        assertEquals("Refresh token khong hop le", failure.getMessage());
+        verify(refreshTokenSessionService, never()).consume(any(), anyString());
+        assertOnlyOutcome("medicare.auth.token.logout", "rejected");
+    }
+
+    @Test
     void logout_infrastructureFailure_recordsErrorAndRethrowsSameInstance() {
         User user = user("patient@example.com");
         IllegalStateException failure = new IllegalStateException("Refresh session store unavailable");

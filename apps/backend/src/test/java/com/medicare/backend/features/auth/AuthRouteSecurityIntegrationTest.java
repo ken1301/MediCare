@@ -50,4 +50,13 @@ class AuthRouteSecurityIntegrationTest {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.success").value(false));
     }
+
+    @Test
+    void malformedBearerTokenCannotReachProtectedCurrentUserRoute() throws Exception {
+        mockMvc.perform(get("/auth/me")
+                        .header("Authorization", "Bearer malformed-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Vui lòng đăng nhập"));
+    }
 }
