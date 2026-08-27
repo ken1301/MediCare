@@ -77,7 +77,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     public List<AppointmentResponse> getUpcomingAppointments(Long profileId) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
-        List<Appointment> appointments = appointmentRepository.findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(profileId, Instant.now());
+        List<Appointment> appointments = appointmentRepository
+                .findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+                        profileId, AppointmentStatus.SCHEDULED, Instant.now());
         return appointments.stream()
                 .map(appointmentMapper::toResponse)
                 .collect(Collectors.toList());

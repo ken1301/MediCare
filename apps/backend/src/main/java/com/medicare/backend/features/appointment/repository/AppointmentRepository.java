@@ -16,7 +16,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findAllByHealthProfileId(Long healthProfileId);
 
-    List<Appointment> findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(Long healthProfileId, Instant date);
+    List<Appointment> findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+            Long healthProfileId, AppointmentStatus status, Instant date);
 
     @Query("""
             SELECT appointment

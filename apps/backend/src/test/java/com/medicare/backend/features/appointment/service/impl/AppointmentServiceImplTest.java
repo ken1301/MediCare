@@ -61,14 +61,20 @@ class AppointmentServiceImplTest {
     }
 
     @Test
-    void getUpcomingAppointments_doesNotRepeatProfileExistenceQuery() {
-        when(appointmentRepository.findByHealthProfileIdAndAppointmentDateAfterOrderByAppointmentDateAsc(
-                org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any(Instant.class)))
+    void getUpcomingAppointments_requestsOnlyScheduledAppointments() {
+        when(appointmentRepository.findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+                org.mockito.ArgumentMatchers.eq(7L),
+                org.mockito.ArgumentMatchers.eq(AppointmentStatus.SCHEDULED),
+                org.mockito.ArgumentMatchers.any(Instant.class)))
                 .thenReturn(java.util.Collections.emptyList());
 
         appointmentService.getUpcomingAppointments(7L);
 
         verify(familySecurityUtil).checkCanReadHealthProfile(7L);
+        verify(appointmentRepository).findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+                org.mockito.ArgumentMatchers.eq(7L),
+                org.mockito.ArgumentMatchers.eq(AppointmentStatus.SCHEDULED),
+                org.mockito.ArgumentMatchers.any(Instant.class));
         verify(healthProfileRepository, never()).existsById(7L);
     }
 
