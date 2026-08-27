@@ -131,8 +131,18 @@ age --decrypt --identity "$AGE_IDENTITY_FILE" "$BACKUP_DIR/media.tar.age" \
 
 # Validate both decrypted payloads before stopping application services.
 docker run --rm --network none --volume "$restore_volume:/restore:ro" alpine:3.20 \
-  sh -c 'set -eu; test -s /restore/postgres.dump; test -s /restore/media.tar; tar -tf /restore/media.tar >/dev/null'
-
+  sh -c 'set -eu
+    test -s /restore/postgres.dump
+    test -s /restore/media.tar
+    tar -tf /restore/media.tar >/dev/null
+    tar -tf /restore/media.tar | while IFS= read -r entry; do
+      case "$entry" in
+        ""|/*|..|../*|*/..|*/../*)
+          echo "Unsafe media archive path: $entry" >&2
+          exit 1
+          ;;
+      esac
+    done'
 docker run --rm --network none --volume "$restore_volume:/restore:ro" postgres:16-alpine \
   pg_restore --list /restore/postgres.dump >/dev/null
 
