@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import java.time.LocalDate
@@ -65,7 +67,7 @@ fun ProfileSetupScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Thiết lập hồ sơ", fontWeight = FontWeight.Bold) }
+                title = { Text(stringResource(R.string.profile_setup_title), fontWeight = FontWeight.Bold) }
             )
         }
     ) { padding ->
@@ -79,7 +81,7 @@ fun ProfileSetupScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Chào mừng, $userName!",
+                text = stringResource(R.string.profile_setup_welcome, userName),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -88,7 +90,7 @@ fun ProfileSetupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "Để cá nhân hóa trải nghiệm và sử dụng các tính năng theo dõi sức khỏe, vui lòng cung cấp thêm thông tin:",
+                text = stringResource(R.string.profile_setup_description),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
@@ -99,14 +101,14 @@ fun ProfileSetupScreen(
             OutlinedTextField(
                 value = selectedDate,
                 onValueChange = { },
-                label = { Text("Ngày sinh") },
+                label = { Text(stringResource(R.string.profile_setup_date_of_birth)) },
                 readOnly = true,
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
                     IconButton(onClick = { datePickerDialog.show() }) {
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Default.Person,
-                            contentDescription = "Chọn ngày sinh"
+                            contentDescription = stringResource(R.string.profile_setup_pick_date)
                         )
                     }
                 }
@@ -116,7 +118,7 @@ fun ProfileSetupScreen(
             
             // Gender
             Text(
-                text = "Giới tính",
+                text = stringResource(R.string.profile_setup_gender),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.align(Alignment.Start)
             )
@@ -163,7 +165,7 @@ fun ProfileSetupScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text("Hoàn tất thiết lập", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.profile_setup_complete), fontWeight = FontWeight.Bold)
                 }
             }
         }
