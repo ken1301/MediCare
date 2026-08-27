@@ -93,6 +93,29 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun refreshCabinet_failure_preservesLastSuccessfulData() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            api.cabinetError = IOException("refresh failed")
+            viewModel.fetchCabinet("10")
+            advanceUntilIdle()
+
+            val state = viewModel.cabinetState.value as CabinetState.Success
+            assertEquals(1, state.medicines.size)
+            assertEquals("Initial Medicine", state.medicines.first().medicineName)
+            assertEquals("Lỗi kết nối", state.refreshError)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun toggleDose_failureWithExplicitTargetProfile_callsGetTodayLogsWithTargetProfileId() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -163,6 +186,7 @@ class MedicineViewModelTest {
 }
 
 private class FakeMedicineApi : MedicineApi {
+    var cabinetError: Throwable? = null
     var getCabinetResponse: Response<ApiResponse<CabinetResponse>> = Response.success(
         ApiResponse(
             success = true,
@@ -196,6 +220,7 @@ private class FakeMedicineApi : MedicineApi {
     )
 
     override suspend fun getCabinet(familyId: String): Response<ApiResponse<CabinetResponse>> {
+        cabinetError?.let { throw it }
         return getCabinetResponse
     }
 

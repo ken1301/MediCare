@@ -41,7 +41,8 @@ sealed class CabinetState {
     data class Success(
         val cabinetId: Long,
         val medicines: List<CabinetMedicineResponse>,
-        val familyId: String? = null
+        val familyId: String? = null,
+        val refreshError: String? = null
     ) : CabinetState()
 
     data class Error(val message: String) : CabinetState()
@@ -141,12 +142,18 @@ class MedicineViewModel(
                     }
                 } else {
                     if (fetchCabinetGeneration.get() == requestId) {
-                        _cabinetState.value = CabinetState.Error("Không thể tải tủ thuốc")
+                        val message = "Không thể tải tủ thuốc"
+                        _cabinetState.value = currentSuccess?.takeIf { it.familyId == fid }
+                            ?.copy(refreshError = message)
+                            ?: CabinetState.Error(message)
                     }
                 }
             } catch (e: Exception) {
                 if (fetchCabinetGeneration.get() == requestId) {
-                    _cabinetState.value = CabinetState.Error(e.userMessage("Lỗi kết nối"))
+                    val message = e.userMessage("Lỗi kết nối")
+                    _cabinetState.value = currentSuccess?.takeIf { it.familyId == fid }
+                        ?.copy(refreshError = message)
+                        ?: CabinetState.Error(message)
                 }
             }
         }

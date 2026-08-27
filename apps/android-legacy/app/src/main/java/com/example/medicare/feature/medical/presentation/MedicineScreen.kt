@@ -283,6 +283,28 @@ fun MedicineScreen(
                 }
 
                 is CabinetState.Success -> {
+                    state.refreshError?.let { message ->
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7F7)),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(text = message, color = Color(0xFFC62828), fontSize = 14.sp)
+                                    Button(
+                                        onClick = viewModel::fetchCabinet,
+                                        shape = RoundedCornerShape(999.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                                    ) {
+                                        Text("Thử lại", color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     item {
                         Text(text = "${filteredMedicines.size} loại thuốc", color = Color(0xFF404751), fontSize = 12.sp)
                     }
