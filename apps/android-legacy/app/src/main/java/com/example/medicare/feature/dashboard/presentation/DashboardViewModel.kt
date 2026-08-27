@@ -93,6 +93,7 @@ class DashboardViewModel(
     private fun observeSessionState() {
         viewModelScope.launch {
             secureSessionManager.familyIdFlow.collect { familyId ->
+                val previousFamilyId = _currentFamilyId.value
                 val pendingFamilyId = pendingFamilySelection
                 if (pendingFamilyId != null && familyId != pendingFamilyId) {
                     return@collect
@@ -103,7 +104,9 @@ class DashboardViewModel(
                     return@collect
                 }
                 _currentFamilyId.value = familyId
-                fetchDashboard()
+                if (previousFamilyId != familyId) {
+                    fetchDashboard()
+                }
             }
         }
         viewModelScope.launch {
