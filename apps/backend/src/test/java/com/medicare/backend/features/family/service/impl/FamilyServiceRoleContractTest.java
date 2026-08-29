@@ -709,44 +709,46 @@ class FamilyServiceRoleContractTest {
         assertEquals(false, dependentMember.getIsEditable());
     }
     @Test
-    void updateMemberRole_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
+    void updateMemberRole_findsTargetMemberAppliesRequestedNonOwnerRoleAndSaves() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember targetMember = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
         when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
                 .thenReturn(Optional.of(requesterMember));
-
-        long collidingId = 50L;
-        when(healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(collidingId, FAMILY_ID))
-                .thenReturn(true);
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMember));
 
         UpdateRoleRequest request = UpdateRoleRequest.builder()
                 .role(FamilyRole.ADMIN)
                 .build();
 
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> familyService.updateMemberRole(FAMILY_ID, collidingId, request));
+        familyService.updateMemberRole(FAMILY_ID, TARGET_MEMBER_ID, request);
 
-        verify(familyMemberRepository, never()).findById(collidingId);
-        verify(familyMemberRepository, never()).save(any());
+        assertEquals(FamilyRole.ADMIN, targetMember.getRole());
+        verify(familyMemberRepository).save(targetMember);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.ROLE_CHANGED, audit.getAction());
+        assertEquals(targetUser.getId(), audit.getTargetUser().getId());
+        assertEquals(FamilyRole.MEMBER, audit.getPreviousRole());
+        assertEquals(FamilyRole.ADMIN, audit.getNewRole());
     }
 
     @Test
-    void removeMember_rejectsCollidingDependentProfileIdBeforeMemberLookup() {
+    void removeMember_findsTargetMemberAndCompletesRemovalContract() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember targetMember = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
         when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
         when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
                 .thenReturn(Optional.of(requesterMember));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMember));
 
-        long collidingId = 50L;
-        when(healthProfileRepository.existsByIdAndFamilyIdAndIsChildTrueAndDeletedAtIsNull(collidingId, FAMILY_ID))
-                .thenReturn(true);
+        familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID);
 
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> familyService.removeMember(FAMILY_ID, collidingId));
-
-        verify(familyMemberRepository, never()).findById(collidingId);
-        verify(familyMemberRepository, never()).delete(any());
+        verify(profilePrivacyGrantRepository)
+                .revokePersonalProfileGrants(eq(FAMILY_ID), eq(targetUser.getId()), any());
+        verify(familyMemberRepository).delete(targetMember);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.MEMBER_REMOVED, audit.getAction());
+        assertEquals(targetUser.getId(), audit.getTargetUser().getId());
+        assertEquals(FamilyRole.MEMBER, audit.getPreviousRole());
     }
 
     private FamilyLifecycleAuditLog captureAudit() {
