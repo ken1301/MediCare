@@ -109,10 +109,7 @@ public class FamilyServiceImpl implements FamilyService {
         if (activeFamilyId == null) {
             throw new BadRequestException("Vui lòng chọn gia đình đang hoạt động trước khi truy cập endpoint này");
         }
-        FamilyMember member = familyMemberRepository.findByFamilyIdAndUserId(activeFamilyId, currentUser.getId())
-                .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
-
-        return getFamilyById(member.getFamily().getId());
+        return getFamilyDetailInternal(activeFamilyId, currentUser);
     }
 
     @Override
@@ -178,19 +175,20 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public FamilyDetailResponse getFamilyById(Long id) {
         User currentUser = getCurrentUser();
-        if (!familyMemberRepository.existsByFamilyIdAndUserId(id, currentUser.getId())) {
-            throw new AccessDeniedException("Bạn không thuộc gia đình này");
-        }
+        return getFamilyDetailInternal(id, currentUser);
+    }
+
+    private FamilyDetailResponse getFamilyDetailInternal(Long id, User currentUser) {
+        List<FamilyMember> members = familyMemberRepository.findAllByFamilyIdWithUser(id);
+        FamilyMember currentMember = members.stream()
+                .filter(m -> m.getUser() != null && m.getUser().getId() != null && m.getUser().getId().equals(currentUser.getId()))
+                .findFirst()
+                .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
 
         Family family = familyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", id));
 
-        List<FamilyMember> members = familyMemberRepository.findAllByFamilyIdWithUser(id);
-        FamilyRole currentUserRole = members.stream()
-                .filter(m -> m.getUser() != null && m.getUser().getId() != null && m.getUser().getId().equals(currentUser.getId()))
-                .map(FamilyMember::getRole)
-                .findFirst()
-                .orElse(null);
+        FamilyRole currentUserRole = currentMember.getRole();
 
         List<Long> memberUserIds = members.stream()
                 .map(FamilyMember::getUser)
@@ -641,8 +639,11 @@ public class FamilyServiceImpl implements FamilyService {
     private void assertCanManageFamily(Long familyId, Long userId) {
         FamilyMember member = familyMemberRepository.findByFamilyIdAndUserId(familyId, userId)
                 .orElseThrow(() -> new AccessDeniedException("Bạn không thuộc gia đình này"));
+        assertCanManageFamily(member);
+    }
 
-        if (member.getRole() != FamilyRole.OWNER && member.getRole() != FamilyRole.ADMIN) {
+    private void assertCanManageFamily(FamilyMember member) {
+        if (member == null || (member.getRole() != FamilyRole.OWNER && member.getRole() != FamilyRole.ADMIN)) {
             throw new AccessDeniedException("Chỉ chủ gia đình và quản trị viên mới có quyền quản lý lời mời");
         }
     }

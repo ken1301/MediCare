@@ -275,6 +275,21 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void getJoinCodeRechecksManagerRoleAfterFamilyLock() {
+        FamilyMember ownerBeforeLock = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember memberAfterLock = member(1L, requester, FamilyRole.MEMBER);
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerBeforeLock), Optional.of(memberAfterLock));
+
+        assertThrows(AccessDeniedException.class, () -> familyService.getJoinCode());
+
+        verify(familyRepository).findByIdForUpdate(FAMILY_ID);
+        verify(familyRepository, never()).acquireJoinCodeAllocationLock(any(Long.class));
+        verify(familyRepository, never()).save(any());
+    }
+
+    @Test
     void rotateJoinCodeRechecksManagerRoleAfterFamilyLock() {
         FamilyMember ownerBeforeLock = member(1L, requester, FamilyRole.OWNER);
         FamilyMember memberAfterLock = member(1L, requester, FamilyRole.MEMBER);
@@ -287,6 +302,43 @@ class FamilyServiceRoleContractTest {
         verify(familyRepository).findByIdForUpdate(FAMILY_ID);
         verify(familyRepository, never()).acquireJoinCodeAllocationLock(any(Long.class));
         verify(familyRepository, never()).save(any());
+    }
+
+    @Test
+    void getMyFamily_performsOneUserLookupAndDoesNotCallPublicGetFamilyById() {
+        FamilyRequestContext.set(FAMILY_ID, FamilyRole.OWNER);
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+        FamilyMemberResponse memberResponse = new FamilyMemberResponse();
+        memberResponse.setFullName(requester.getFullName());
+        when(familyMapper.toFamilyMemberResponse(requesterMember)).thenReturn(memberResponse);
+
+        FamilyDetailResponse response = familyService.getMyFamily();
+
+        assertNotNull(response);
+        verify(userRepository, times(1)).findByEmail(REQUESTER_EMAIL);
+        verify(familyMemberRepository, times(1)).findAllByFamilyIdWithUser(FAMILY_ID);
+        verify(familyMemberRepository, never()).findByFamilyIdAndUserId(any(), any());
+        verify(familyMemberRepository, never()).existsByFamilyIdAndUserId(any(), any());
+    }
+
+    @Test
+    void getFamilyById_deniesNonMemberAndDoesNotBuildResponseOrQueryExists() {
+        FamilyMember otherMember = member(2L, targetUser, FamilyRole.OWNER);
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(otherMember));
+
+        AccessDeniedException exception = assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.getFamilyById(FAMILY_ID));
+
+        assertEquals("Bạn không thuộc gia đình này", exception.getMessage());
+        verify(familyRepository, never()).findById(any());
+        verify(familyMemberRepository, never()).existsByFamilyIdAndUserId(any(), any());
+        verify(healthProfileRepository, never()).findReadableMemberProfiles(any(), any());
+        verify(familyMapper, never()).toFamilyDetailResponse(any());
     }
 
     @Test
@@ -570,7 +622,6 @@ class FamilyServiceRoleContractTest {
     @Test
     void getFamilyById_exposesPersonalProfileIdAndMetadataWhenGrantExists() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
-        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
         when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
@@ -604,7 +655,6 @@ class FamilyServiceRoleContractTest {
     @Test
     void getFamilyById_hidesPersonalProfileIdAndMetadataWhenGrantMissingOrRevoked() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
-        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
         when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
@@ -630,7 +680,6 @@ class FamilyServiceRoleContractTest {
     @Test
     void getFamilyById_dependentMemberResponseIdIsNull() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
-        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
         when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
@@ -671,7 +720,6 @@ class FamilyServiceRoleContractTest {
     @Test
     void getFamilyById_dependentMemberResponseNotEditableForMemberRole() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.MEMBER);
-        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId())).thenReturn(true);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
         when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID)).thenReturn(List.of(requesterMember));
         when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
