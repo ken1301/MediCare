@@ -102,7 +102,12 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (request.getDoctorName() != null) appointment.setDoctorName(request.getDoctorName());
         if (request.getHospitalName() != null) appointment.setHospitalName(request.getHospitalName());
         if (request.getAddress() != null) appointment.setAddress(request.getAddress());
-        if (request.getAppointmentDate() != null) appointment.setAppointmentDate(request.getAppointmentDate());
+        if (request.getAppointmentDate() != null) {
+            if (!Objects.equals(request.getAppointmentDate(), appointment.getAppointmentDate())) {
+                appointment.setAppointmentDate(request.getAppointmentDate());
+                appointment.setReminderSent(false);
+            }
+        }
         if (request.getNotes() != null) appointment.setNotes(request.getNotes());
 
         Appointment saved = appointmentRepository.save(appointment);

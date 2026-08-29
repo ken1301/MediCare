@@ -28,6 +28,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -368,6 +370,69 @@ class AppointmentServiceImplTest {
     @Test
     void newAppointment_defaultsVersionToZeroForOptimisticLocking() {
         assertEquals(0L, appointment(AppointmentStatus.SCHEDULED).getVersion());
+    }
+
+    @Test
+    void updateAppointment_whenDateChanged_resetsReminderSentToFalse() {
+        Instant oldDate = Instant.now().plusSeconds(3600);
+        Instant newDate = oldDate.plusSeconds(7200);
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(oldDate)
+                .reminderSent(true)
+                .build();
+        appointment.setId(11L);
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .appointmentDate(newDate)
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
+
+        appointmentService.updateAppointment(11L, request);
+
+        assertEquals(newDate, appointment.getAppointmentDate());
+        assertFalse(appointment.getReminderSent());
+        verify(appointmentRepository).save(appointment);
+    }
+
+    @Test
+    void updateAppointment_whenDateUnchangedOrOmitted_preservesReminderSentState() {
+        Instant currentDate = Instant.now().plusSeconds(3600);
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(currentDate)
+                .reminderSent(true)
+                .build();
+        appointment.setId(11L);
+
+        // Case 1: Same date resubmitted
+        AppointmentUpdateRequest sameDateRequest = AppointmentUpdateRequest.builder()
+                .appointmentDate(currentDate)
+                .notes("Cập nhật ghi chú")
+                .build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
+
+        appointmentService.updateAppointment(11L, sameDateRequest);
+
+        assertTrue(appointment.getReminderSent());
+
+        // Case 2: Date omitted (null)
+        AppointmentUpdateRequest omittedDateRequest = AppointmentUpdateRequest.builder()
+                .address("Địa chỉ mới")
+                .build();
+
+        appointmentService.updateAppointment(11L, omittedDateRequest);
+
+        assertTrue(appointment.getReminderSent());
     }
 
     private Appointment appointment(AppointmentStatus status) {
