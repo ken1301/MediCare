@@ -13,8 +13,6 @@ import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.enums.ReportStatus;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
-import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
-import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
 import com.medicare.backend.features.auth.entity.User;
@@ -43,12 +41,10 @@ public class AdminModerationController {
     private static final int MAX_REPORT_PAGE_SIZE = 100;
 
     private final ReportTicketRepository reportTicketRepository;
-    private final GroupPostRepository groupPostRepository;
     private final ArticleCommentRepository articleCommentRepository;
     private final GroupChatMessageRepository groupChatMessageRepository;
     private final CommunityKnowledgeService communityKnowledgeService;
     private final GroupPostCommentRepository groupPostCommentRepository;
-    private final GroupPostLikeRepository groupPostLikeRepository;
 
     @GetMapping("/reports")
     @Transactional(readOnly = true)
@@ -72,25 +68,8 @@ public class AdminModerationController {
 
     @DeleteMapping("/posts/{postId}")
     @Transactional
-    public ApiResponse<Void> deletePost(
-            @PathVariable("postId") Long postId,
-            @AuthenticationPrincipal User currentAdmin) {
-        GroupPost post = groupPostRepository.findById(postId)
-                .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
-        reportTicketRepository.findAllByReportedPostId(postId).forEach(report -> {
-            report.setStatus(ReportStatus.RESOLVED);
-            report.setResolvedBy(currentAdmin);
-            report.setResolvedAt(java.time.Instant.now());
-            report.setReportedPost(null);
-            reportTicketRepository.save(report);
-        });
-
-        // Clean up post dependencies (likes, comments, replies) to avoid foreign key constraints
-        groupPostRepository.clearRepliesByPostId(postId);
-        groupPostLikeRepository.deleteAllByGroupPostId(postId);
-        groupPostCommentRepository.deleteAllByGroupPostId(postId);
-
-        groupPostRepository.delete(post);
+    public ApiResponse<Void> deletePost(@PathVariable("postId") Long postId) {
+        communityKnowledgeService.deleteGroupPost(postId);
         return ApiResponse.success("Đã xóa bài viết vi phạm", null);
     }
 

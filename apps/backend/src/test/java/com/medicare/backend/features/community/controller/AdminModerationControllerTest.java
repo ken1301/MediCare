@@ -1,13 +1,12 @@
 package com.medicare.backend.features.community.controller;
 
+import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
-import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
-import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
 import org.junit.jupiter.api.Test;
@@ -29,12 +28,10 @@ import static org.mockito.Mockito.when;
 class AdminModerationControllerTest {
 
     @Mock private ReportTicketRepository reportTicketRepository;
-    @Mock private GroupPostRepository groupPostRepository;
     @Mock private ArticleCommentRepository articleCommentRepository;
     @Mock private GroupChatMessageRepository groupChatMessageRepository;
     @Mock private CommunityKnowledgeService communityKnowledgeService;
     @Mock private GroupPostCommentRepository groupPostCommentRepository;
-    @Mock private GroupPostLikeRepository groupPostLikeRepository;
 
     @InjectMocks
     private AdminModerationController controller;
@@ -55,6 +52,17 @@ class AdminModerationControllerTest {
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(reportTicketRepository);
+    }
+
+    @Test
+    void deletePost_delegatesToCommunityKnowledgeService() {
+        Long postId = 100L;
+
+        ApiResponse<Void> response = controller.deletePost(postId);
+
+        verify(communityKnowledgeService).deleteGroupPost(postId);
+        assertThat(response.getMessage()).isEqualTo("Đã xóa bài viết vi phạm");
+        verifyNoInteractions(reportTicketRepository, articleCommentRepository, groupChatMessageRepository, groupPostCommentRepository);
     }
 
     @Test
