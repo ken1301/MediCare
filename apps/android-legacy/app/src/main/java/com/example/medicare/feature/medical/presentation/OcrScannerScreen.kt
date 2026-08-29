@@ -21,6 +21,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +39,11 @@ import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import java.io.File
 
+private val UriSaver = Saver<Uri?, String>(
+    save = { it?.toString() },
+    restore = { Uri.parse(it) }
+)
+
 @Composable
 fun OcrScannerScreen(
     dashboardViewModel: DashboardViewModel,
@@ -44,14 +51,14 @@ fun OcrScannerScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    var step by remember { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
-    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var step by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
+    var selectedImageUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
     var rawText by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var parsedMedications by remember { mutableStateOf<List<ParsedMedicationDto>>(emptyList()) }
-    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingCameraUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
 
 
     val imagePicker = rememberLauncherForActivityResult(

@@ -382,12 +382,12 @@ class MedicineViewModel(
         }
     }
 
-    private fun parseScheduledLocalTime(value: String): LocalTime? {
+    internal fun parseScheduledLocalTime(value: String): LocalTime? {
         val raw = value.trim()
         if (raw.isEmpty()) return null
 
+        runCatching { return OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault()).toLocalTime() }
         runCatching { return Instant.parse(raw).atZone(ZoneId.systemDefault()).toLocalTime() }
-        runCatching { return OffsetDateTime.parse(raw).toLocalTime() }
         runCatching { return LocalDateTime.parse(raw).toLocalTime() }
         runCatching { return LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm")) }
 

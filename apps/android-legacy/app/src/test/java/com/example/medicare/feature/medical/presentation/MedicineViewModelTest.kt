@@ -18,6 +18,9 @@ import com.example.medicare.feature.medical.data.remote.ParseOcrRequest
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import com.example.medicare.feature.medical.data.remote.UpdateCabinetMedicineRequest
 import java.io.IOException
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -179,6 +182,43 @@ class MedicineViewModelTest {
 
             assertFalse(viewModel.isActionLoading.value)
             assertEquals(2, api.deleteCalls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun parseScheduledLocalTime_convertsIsoOffsetToSystemDefaultLocalTime_andPreservesUnzonedSemantics() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            val utcInput = "2026-08-29T01:00:00+00:00"
+            val expectedUtcConverted = OffsetDateTime.parse(utcInput)
+                .atZoneSameInstant(ZoneId.systemDefault())
+                .toLocalTime()
+            assertEquals(expectedUtcConverted, viewModel.parseScheduledLocalTime(utcInput))
+
+            val businessInput = "2026-08-29T08:00:00+07:00"
+            val expectedBusinessConverted = OffsetDateTime.parse(businessInput)
+                .atZoneSameInstant(ZoneId.systemDefault())
+                .toLocalTime()
+            assertEquals(expectedBusinessConverted, viewModel.parseScheduledLocalTime(businessInput))
+
+            val businessZoneExplicit = ZoneId.of("Asia/Ho_Chi_Minh")
+            val expectedBusinessZoneTime = OffsetDateTime.parse(utcInput)
+                .atZoneSameInstant(businessZoneExplicit)
+                .toLocalTime()
+            assertEquals(LocalTime.of(8, 0), expectedBusinessZoneTime)
+
+            val unzonedInput = "2026-08-29T08:00:00"
+            assertEquals(LocalTime.of(8, 0), viewModel.parseScheduledLocalTime(unzonedInput))
+
+            val timeOnlyInput = "08:00"
+            assertEquals(LocalTime.of(8, 0), viewModel.parseScheduledLocalTime(timeOnlyInput))
         } finally {
             Dispatchers.resetMain()
         }

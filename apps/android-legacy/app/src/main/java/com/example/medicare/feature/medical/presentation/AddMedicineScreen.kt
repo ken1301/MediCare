@@ -107,7 +107,7 @@ fun AddMedicineScreen(
             calendar.get(Calendar.DAY_OF_MONTH),
         ).apply {
             datePicker.minDate = LocalDate.now(BUSINESS_ZONE)
-                .atStartOfDay(ZoneId.systemDefault())
+                .atStartOfDay(BUSINESS_ZONE)
                 .toInstant()
                 .toEpochMilli()
         }
