@@ -39,7 +39,8 @@ data class VaccinationUiState(
     val error: String? = null,
     val vaccinationGroups: List<VaccinationTrackerGroup> = emptyList(),
     val isSubmitting: Boolean = false,
-    val submitSuccess: Boolean = false
+    val submitSuccess: Boolean = false,
+    val profileId: Long? = null
 )
 
 class VaccinationViewModel(
@@ -49,24 +50,52 @@ class VaccinationViewModel(
     private val _uiState = MutableStateFlow(VaccinationUiState())
     val uiState: StateFlow<VaccinationUiState> = _uiState.asStateFlow()
 
+    private var currentLoadRequestId: Long = 0L
+
     fun loadVaccinations(profileId: Long) {
+        val requestId = ++currentLoadRequestId
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (requestId != currentLoadRequestId) return@launch
+            _uiState.update { current ->
+                current.copy(
+                    isLoading = true,
+                    error = null,
+                    profileId = profileId,
+                    vaccinationGroups = if (current.profileId != profileId) emptyList() else current.vaccinationGroups
+                )
+            }
             try {
                 val response = vaccinationApi.getVaccinations(profileId)
+                if (requestId != currentLoadRequestId) return@launch
                 if (response.isSuccessful) {
                     val records = response.requireList("Không thể tải dữ liệu tiêm chủng")
-                    _uiState.update {
-                        it.copy(isLoading = false, vaccinationGroups = records.toTrackerGroups())
+                    _uiState.update { current ->
+                        if (requestId != currentLoadRequestId) current
+                        else current.copy(
+                            isLoading = false,
+                            profileId = profileId,
+                            vaccinationGroups = records.toTrackerGroups()
+                        )
                     }
                 } else {
-                    _uiState.update {
-                        it.copy(isLoading = false, error = response.errorMessage("Không thể tải dữ liệu tiêm chủng"))
+                    _uiState.update { current ->
+                        if (requestId != currentLoadRequestId) current
+                        else current.copy(
+                            isLoading = false,
+                            error = response.errorMessage("Không thể tải dữ liệu tiêm chủng"),
+                            vaccinationGroups = emptyList()
+                        )
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = e.userMessage("Lỗi kết nối mạng"))
+                if (requestId != currentLoadRequestId) return@launch
+                _uiState.update { current ->
+                    if (requestId != currentLoadRequestId) current
+                    else current.copy(
+                        isLoading = false,
+                        error = e.userMessage("Lỗi kết nối mạng"),
+                        vaccinationGroups = emptyList()
+                    )
                 }
             }
         }
@@ -83,6 +112,7 @@ class VaccinationViewModel(
                         it.copy(
                             isSubmitting = false,
                             submitSuccess = true,
+                            profileId = profileId,
                             vaccinationGroups = it.vaccinationGroups.upsert(record)
                         )
                     }

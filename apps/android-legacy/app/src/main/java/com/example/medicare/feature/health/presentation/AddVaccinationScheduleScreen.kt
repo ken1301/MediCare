@@ -73,15 +73,28 @@ fun AddVaccinationScheduleScreen(
     var clinicName by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
 
-    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    val displayFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    val dateFormat = remember {
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+            timeZone = java.util.TimeZone.getTimeZone(BUSINESS_ZONE)
+        }
+    }
+    val displayFormat = remember {
+        SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).apply {
+            timeZone = java.util.TimeZone.getTimeZone(BUSINESS_ZONE)
+        }
+    }
 
     val isEdit = doseId != null
-    var hasPrefilledEdit by remember(doseId) { mutableStateOf(false) }
-    val editingDose = remember(uiState.vaccinationGroups, vaccineId, doseId) {
-        uiState.vaccinationGroups
-            .flatMap { it.vaccinations }
-            .firstOrNull { dose -> dose.doseId == doseId && (vaccineId == null || dose.recordId == vaccineId) }
+    var hasPrefilledEdit by remember(profileId, doseId) { mutableStateOf(false) }
+    var hasAttemptedLoad by remember(profileId, doseId) { mutableStateOf(false) }
+    val editingDose = remember(uiState.vaccinationGroups, uiState.profileId, profileId, vaccineId, doseId) {
+        if (uiState.profileId != profileId) {
+            null
+        } else {
+            uiState.vaccinationGroups
+                .flatMap { it.vaccinations }
+                .firstOrNull { dose -> dose.doseId == doseId && (vaccineId == null || dose.recordId == vaccineId) }
+        }
     }
     val editingGroup = remember(uiState.vaccinationGroups, editingDose) {
         if (editingDose == null) null
@@ -94,6 +107,15 @@ fun AddVaccinationScheduleScreen(
         editingDose != null && editingGroup != null
     } else {
         vaccineName.isNotBlank()
+    }
+
+    LaunchedEffect(isEdit, profileId, doseId, uiState.profileId, editingDose, uiState.isLoading) {
+        if (isEdit && !uiState.isLoading) {
+            if (uiState.profileId != profileId || (editingDose == null && !hasAttemptedLoad)) {
+                hasAttemptedLoad = true
+                viewModel.loadVaccinations(profileId)
+            }
+        }
     }
 
     LaunchedEffect(editingDose?.doseId) {
@@ -124,12 +146,15 @@ fun AddVaccinationScheduleScreen(
     }
 
     fun showDatePicker() {
-        val calendar = Calendar.getInstance().apply { time = selectedDate }
+        val businessTimeZone = java.util.TimeZone.getTimeZone(BUSINESS_ZONE)
+        val calendar = Calendar.getInstance(businessTimeZone).apply { time = selectedDate }
         DatePickerDialog(
             context,
             { _, year, month, dayOfMonth ->
-                val newCalendar = Calendar.getInstance()
-                newCalendar.set(year, month, dayOfMonth)
+                val newCalendar = Calendar.getInstance(businessTimeZone).apply {
+                    set(year, month, dayOfMonth, 0, 0, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
                 selectedDate = newCalendar.time
             },
             calendar.get(Calendar.YEAR),

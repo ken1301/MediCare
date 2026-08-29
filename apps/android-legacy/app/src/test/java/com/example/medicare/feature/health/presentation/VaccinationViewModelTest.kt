@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
@@ -39,6 +40,45 @@ class VaccinationViewModelTest {
             assertFalse(state.isLoading)
             assertEquals("Lỗi kết nối mạng", state.error)
             assertFalse(state.error?.contains("http") == true)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadVaccinations_whenLoadingNewProfileAndRequestFails_isolatesOldProfileState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val record = VaccinationRecordResponse(
+                id = 10L,
+                healthProfileId = 1L,
+                vaccineName = "BCG",
+                totalDoses = 1,
+                doseIntervalDays = null,
+                notes = null,
+                doses = emptyList()
+            )
+            val api = FakeVaccinationApi()
+            api.recordsForProfile[1L] = listOf(record)
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+
+            val state1 = viewModel.uiState.value
+            assertEquals(1L, state1.profileId)
+            assertEquals(1, state1.vaccinationGroups.size)
+
+            api.getVaccinationsException = IOException("Failed request for profile 2")
+            viewModel.loadVaccinations(2L)
+            advanceUntilIdle()
+
+            val state2 = viewModel.uiState.value
+            assertEquals(2L, state2.profileId)
+            assertFalse(state2.isLoading)
+            assertEquals("Lỗi kết nối mạng", state2.error)
+            assertTrue(state2.vaccinationGroups.isEmpty())
         } finally {
             Dispatchers.resetMain()
         }
@@ -109,16 +149,65 @@ class VaccinationViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun loadVaccinations_staleResponseFromOlderRequest_doesNotOverwriteNewerProfileState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val record1 = VaccinationRecordResponse(
+                id = 10L,
+                healthProfileId = 1L,
+                vaccineName = "BCG",
+                totalDoses = 1,
+                doseIntervalDays = null,
+                notes = null,
+                doses = emptyList()
+            )
+            val record2 = VaccinationRecordResponse(
+                id = 20L,
+                healthProfileId = 2L,
+                vaccineName = "HepB",
+                totalDoses = 1,
+                doseIntervalDays = null,
+                notes = null,
+                doses = emptyList()
+            )
+            val api = FakeVaccinationApi()
+            api.recordsForProfile[1L] = listOf(record1)
+            api.recordsForProfile[2L] = listOf(record2)
+            api.profileDelays[1L] = 100L
+
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            viewModel.loadVaccinations(2L)
+
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(2L, state.profileId)
+            assertFalse(state.isLoading)
+            assertEquals(1, state.vaccinationGroups.size)
+            assertEquals("HepB", state.vaccinationGroups[0].stageLabel)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeVaccinationApi : VaccinationApi {
     var getVaccinationsException: Throwable? = null
     var createVaccinationPlanException: Throwable? = null
     var administerDoseException: Throwable? = null
+    val recordsForProfile = mutableMapOf<Long, List<VaccinationRecordResponse>>()
+    val profileDelays = mutableMapOf<Long, Long>()
 
     override suspend fun getVaccinations(profileId: Long): Response<ApiResponse<List<VaccinationRecordResponse>>> {
         getVaccinationsException?.let { throw it }
-        return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
+        profileDelays[profileId]?.let { kotlinx.coroutines.delay(it) }
+        val data = recordsForProfile[profileId] ?: emptyList()
+        return Response.success(ApiResponse(success = true, data = data, message = "ok"))
     }
 
     override suspend fun createVaccinationPlan(
