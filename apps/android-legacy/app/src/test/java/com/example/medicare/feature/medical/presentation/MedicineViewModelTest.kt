@@ -223,6 +223,91 @@ class MedicineViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun toggleDose_consecutiveSuccessfulToggles_preservesBothUpdates() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                todayLogs = listOf(
+                    MedicationLogResponse(id = 55L, medicineName = "Med 1", status = "PENDING", scheduledTime = "08:00"),
+                    MedicationLogResponse(id = 56L, medicineName = "Med 2", status = "PENDING", scheduledTime = "09:00")
+                )
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            viewModel.fetchTodaySchedule(1L)
+            advanceUntilIdle()
+
+            val initialSuccess = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals(0, initialSuccess.takenCount)
+
+            viewModel.toggleDose(logId = 55L, currentTaken = false, targetProfileId = 1L)
+            viewModel.toggleDose(logId = 56L, currentTaken = false, targetProfileId = 1L)
+            advanceUntilIdle()
+
+            val finalState = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals(2, finalState.takenCount)
+            val logs = finalState.sections.flatMap { it.items }
+            assertEquals("TAKEN", logs.first { it.id == 55L }.status)
+            assertEquals("TAKEN", logs.first { it.id == 56L }.status)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun toggleDose_consecutiveToggles_serializedAndNoStaleStateOnFailure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                todayLogs = listOf(
+                    MedicationLogResponse(id = 55L, medicineName = "Med 1", status = "PENDING", scheduledTime = "08:00"),
+                    MedicationLogResponse(id = 56L, medicineName = "Med 2", status = "PENDING", scheduledTime = "09:00")
+                )
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            viewModel.fetchTodaySchedule(1L)
+            advanceUntilIdle()
+
+            val firstCheckInGate = CompletableDeferred<Unit>()
+            var firstCheckInAttempted = false
+
+            api.checkInLambda = { logId, _ ->
+                if (logId == 55L) {
+                    firstCheckInAttempted = true
+                    firstCheckInGate.await()
+                    throw IOException("Network failure on 55")
+                } else {
+                    Response.success(ApiResponse(success = true, data = Unit))
+                }
+            }
+
+            viewModel.toggleDose(logId = 55L, currentTaken = false, targetProfileId = 1L)
+            testScheduler.runCurrent()
+
+            assertTrue(firstCheckInAttempted)
+
+            viewModel.toggleDose(logId = 56L, currentTaken = false, targetProfileId = 1L)
+            testScheduler.runCurrent()
+
+            firstCheckInGate.complete(Unit)
+            advanceUntilIdle()
+
+            val finalState = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals(1, finalState.takenCount)
+            val logs = finalState.sections.flatMap { it.items }
+            assertEquals("PENDING", logs.first { it.id == 55L }.status)
+            assertEquals("TAKEN", logs.first { it.id == 56L }.status)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeMedicineApi : MedicineApi {
@@ -258,6 +343,10 @@ private class FakeMedicineApi : MedicineApi {
     var checkInResponse: Response<ApiResponse<Unit>> = Response.success(
         ApiResponse(success = true, data = Unit)
     )
+    var todayLogs: List<MedicationLogResponse> = listOf(
+        MedicationLogResponse(id = 55L, medicineName = "Med", status = "PENDING", scheduledTime = "08:00")
+    )
+    var checkInLambda: (suspend (Long, CheckInRequest) -> Response<ApiResponse<Unit>>)? = null
 
     override suspend fun getCabinet(familyId: String): Response<ApiResponse<CabinetResponse>> {
         cabinetError?.let { throw it }
@@ -292,12 +381,11 @@ private class FakeMedicineApi : MedicineApi {
 
     override suspend fun getTodayLogs(profileId: Long): Response<ApiResponse<List<MedicationLogResponse>>> {
         getTodayLogsCalls.add(profileId)
-        return Response.success(ApiResponse(success = true, data = listOf(
-            MedicationLogResponse(id = 55L, medicineName = "Med", status = "PENDING", scheduledTime = "08:00")
-        )))
+        return Response.success(ApiResponse(success = true, data = todayLogs))
     }
 
     override suspend fun checkInDose(logId: Long, request: CheckInRequest): Response<ApiResponse<Unit>> {
+        checkInLambda?.let { return it(logId, request) }
         checkInError?.let { throw it }
         return checkInResponse
     }

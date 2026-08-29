@@ -346,6 +346,7 @@ private fun ScheduleRow(
     onDelete: () -> Unit,
 ) {
     val taken = log.status == "TAKEN"
+    val canDelete = log.medicationId != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -380,8 +381,15 @@ private fun ScheduleRow(
             }
             Text(text = detail, color = Color(0xFF64748B), fontSize = 12.sp)
         }
-        IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = "Xóa", tint = Color(0xFFDC2626))
+        IconButton(
+            onClick = onDelete,
+            enabled = canDelete
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = if (canDelete) "Xóa" else "Không thể xóa",
+                tint = if (canDelete) Color(0xFFDC2626) else Color(0xFF94A3B8)
+            )
         }
     }
 

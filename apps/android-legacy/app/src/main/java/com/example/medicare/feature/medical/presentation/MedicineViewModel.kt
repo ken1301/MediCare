@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 sealed class CabinetState {
@@ -97,6 +99,7 @@ class MedicineViewModel(
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
     private var currentScheduleProfileId: Long? = null
+    private val toggleMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -334,28 +337,34 @@ class MedicineViewModel(
     fun fetchTodaySchedule(profileId: Long) {
         currentScheduleProfileId = profileId
         viewModelScope.launch(ioDispatcher) {
+            fetchTodayScheduleInternal(profileId, showLoading = true)
+        }
+    }
+
+    private suspend fun fetchTodayScheduleInternal(profileId: Long, showLoading: Boolean = false) {
+        if (showLoading) {
             _scheduleState.value = ScheduleState.Loading
-            try {
-                val response = medicineApi.getTodayLogs(profileId)
-                if (response.isSuccessful) {
-                    val logs = response.requireList("Không thể tải lịch thuốc")
-                    if (logs.isEmpty()) {
-                        _scheduleState.value = ScheduleState.Empty
-                        return@launch
-                    }
-                    val sortedLogs = logs.sortedBy { parseScheduledLocalTime(it.scheduledTime) ?: LocalTime.MAX }
-                    _scheduleState.value = ScheduleState.Success(
-                        profileName = "Hôm nay",
-                        sections = groupIntoSessions(sortedLogs),
-                        takenCount = sortedLogs.count { it.status == "TAKEN" },
-                        totalCount = sortedLogs.size
-                    )
-                } else {
-                    _scheduleState.value = ScheduleState.Error("Không thể tải lịch thuốc")
+        }
+        try {
+            val response = medicineApi.getTodayLogs(profileId)
+            if (response.isSuccessful) {
+                val logs = response.requireList("Không thể tải lịch thuốc")
+                if (logs.isEmpty()) {
+                    _scheduleState.value = ScheduleState.Empty
+                    return
                 }
-            } catch (e: Exception) {
-                _scheduleState.value = ScheduleState.Error(e.userMessage("Lỗi kết nối"))
+                val sortedLogs = logs.sortedBy { parseScheduledLocalTime(it.scheduledTime) ?: LocalTime.MAX }
+                _scheduleState.value = ScheduleState.Success(
+                    profileName = "Hôm nay",
+                    sections = groupIntoSessions(sortedLogs),
+                    takenCount = sortedLogs.count { it.status == "TAKEN" },
+                    totalCount = sortedLogs.size
+                )
+            } else {
+                _scheduleState.value = ScheduleState.Error("Không thể tải lịch thuốc")
             }
+        } catch (e: Exception) {
+            _scheduleState.value = ScheduleState.Error(e.userMessage("Lỗi kết nối"))
         }
     }
 
@@ -397,34 +406,36 @@ class MedicineViewModel(
 
     fun toggleDose(logId: Long, currentTaken: Boolean, targetProfileId: Long? = null) {
         viewModelScope.launch(ioDispatcher) {
-            val current = _scheduleState.value as? ScheduleState.Success ?: return@launch
-            _scheduleState.value = current.copy(
-                sections = current.sections.map { section ->
-                    section.copy(
-                        items = section.items.map { item ->
-                            if (item.id == logId) {
-                                item.copy(status = if (!currentTaken) "TAKEN" else "PENDING")
-                            } else {
-                                item
+            toggleMutex.withLock {
+                val current = _scheduleState.value as? ScheduleState.Success ?: return@withLock
+                _scheduleState.value = current.copy(
+                    sections = current.sections.map { section ->
+                        section.copy(
+                            items = section.items.map { item ->
+                                if (item.id == logId) {
+                                    item.copy(status = if (!currentTaken) "TAKEN" else "PENDING")
+                                } else {
+                                    item
+                                }
                             }
-                        }
-                    )
-                },
-                takenCount = if (!currentTaken) current.takenCount + 1 else current.takenCount - 1
-            )
-            try {
-                val response = medicineApi.checkInDose(
-                    logId,
-                    CheckInRequest(status = if (!currentTaken) "TAKEN" else "PENDING")
+                        )
+                    },
+                    takenCount = if (!currentTaken) current.takenCount + 1 else current.takenCount - 1
                 )
-                response.requireSuccess("Không thể cập nhật trạng thái uống thuốc")
-            } catch (_: Exception) {
-                val profileId = targetProfileId?.takeIf { it > 0L }
-                    ?: currentScheduleProfileId
-                if (profileId != null && profileId > 0L) {
-                    fetchTodaySchedule(profileId)
-                } else {
-                    _scheduleState.value = current
+                try {
+                    val response = medicineApi.checkInDose(
+                        logId,
+                        CheckInRequest(status = if (!currentTaken) "TAKEN" else "PENDING")
+                    )
+                    response.requireSuccess("Không thể cập nhật trạng thái uống thuốc")
+                } catch (_: Exception) {
+                    val profileId = targetProfileId?.takeIf { it > 0L }
+                        ?: currentScheduleProfileId
+                    if (profileId != null && profileId > 0L) {
+                        fetchTodayScheduleInternal(profileId, showLoading = false)
+                    } else {
+                        _scheduleState.value = current
+                    }
                 }
             }
         }
