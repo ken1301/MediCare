@@ -159,6 +159,135 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void confirmSchedule_acquiresLocksInAscendingOrderAndRejectsConflictForLiveBooking() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        Instant scheduledAt = Instant.now().plusSeconds(3600);
+
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(scheduledAt);
+        request.setConfirmedLocation("Room 101");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
+        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                eq(10L),
+                eq(scheduledAt),
+                eq(List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)),
+                eq(1L)
+        )).thenReturn(true);
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
+        assertEquals("Bác sĩ đã có lịch hẹn khác vào thời gian này.", ex.getMessage());
+
+        InOrder inOrder = inOrder(userRepository, bookingRequestRepository);
+        inOrder.verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L));
+        inOrder.verify(bookingRequestRepository).existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                eq(10L), eq(scheduledAt), eq(List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)), eq(1L)
+        );
+
+        verifyNoInteractions(appointmentRepository);
+        verify(bookingRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void confirmSchedule_succeedsWhenNoConflict() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        Instant scheduledAt = Instant.now().plusSeconds(3600);
+
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(scheduledAt);
+        request.setConfirmedLocation("Room 101");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
+        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                eq(10L),
+                eq(scheduledAt),
+                eq(List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)),
+                eq(1L)
+        )).thenReturn(false);
+        when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRequestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(doctorVerificationRepository.findByUserId(10L)).thenReturn(Optional.empty());
+
+        BookingResponse response = bookingService.confirmSchedule(1L, request);
+
+        assertNotNull(response);
+        assertEquals(BookingStatus.APPROVED, booking.getStatus());
+        assertEquals(scheduledAt, booking.getScheduledAt());
+        verify(appointmentRepository).save(any());
+        verify(bookingRequestRepository).save(booking);
+        verify(notificationService).createNotificationForUser(eq(booking.getPatient()), anyString(), anyString(), eq(NotificationType.APPOINTMENT), eq("BOOKING_REQUEST"), eq(1L));
+    }
+
+    @Test
+    void confirmSchedule_allowsSlotWhenExistingBookingIsCancelledOrCompleted() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        Instant scheduledAt = Instant.now().plusSeconds(3600);
+
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(scheduledAt);
+        request.setConfirmedLocation("Room 102");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
+        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                eq(10L),
+                eq(scheduledAt),
+                eq(List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)),
+                eq(1L)
+        )).thenReturn(false);
+        when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRequestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(doctorVerificationRepository.findByUserId(10L)).thenReturn(Optional.empty());
+
+        BookingResponse response = bookingService.confirmSchedule(1L, request);
+
+        assertNotNull(response);
+        assertEquals(BookingStatus.APPROVED, booking.getStatus());
+    }
+
+    @Test
+    void confirmSchedule_allowsReschedulingSameBookingWithoutSelfConflict() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        booking.setStatus(BookingStatus.APPROVED);
+        Instant newScheduledAt = Instant.now().plusSeconds(7200);
+
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(newScheduledAt);
+        request.setConfirmedLocation("Room 103");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
+        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                eq(10L),
+                eq(newScheduledAt),
+                eq(List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)),
+                eq(1L)
+        )).thenReturn(false);
+        when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(bookingRequestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(doctorVerificationRepository.findByUserId(10L)).thenReturn(Optional.empty());
+
+        BookingResponse response = bookingService.confirmSchedule(1L, request);
+
+        assertNotNull(response);
+        assertEquals(newScheduledAt, booking.getScheduledAt());
+    }
+
+    @Test
     void getAvailableDoctors_returnsOnlyActiveApprovedDoctors() {
         User activeDoctor = doctor();
         activeDoctor.setIsActive(true);

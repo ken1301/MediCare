@@ -67,5 +67,12 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     Optional<BookingRequest> findById(Long id);
 
+    boolean existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+        Long doctorId,
+        java.time.Instant scheduledAt,
+        Collection<BookingStatus> statuses,
+        Long id
+    );
+
     Optional<BookingRequest> findByAppointment(Appointment appointment);
 }

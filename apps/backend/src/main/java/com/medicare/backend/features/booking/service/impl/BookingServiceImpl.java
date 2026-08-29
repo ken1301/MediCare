@@ -304,6 +304,23 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Khám trực tiếp cần có địa điểm hoặc phòng khám");
         }
 
+        // Deterministic ordered lock for patient + doctor
+        List<Long> orderedUserIds = java.util.stream.Stream.of(booking.getPatient().getId(), booking.getDoctor().getId())
+                .distinct()
+                .sorted()
+                .toList();
+        userRepository.findAllByIdInOrderByIdAscForUpdate(orderedUserIds);
+
+        boolean hasConflict = bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                booking.getDoctor().getId(),
+                requestPayload.getScheduledAt(),
+                List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
+                booking.getId()
+        );
+        if (hasConflict) {
+            throw new BadRequestException("Bác sĩ đã có lịch hẹn khác vào thời gian này.");
+        }
+
         // Apply same guard as approveBooking for ONLINE_CHAT
         if (booking.getRequestType() == BookingRequestType.ONLINE_CHAT) {
             bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
