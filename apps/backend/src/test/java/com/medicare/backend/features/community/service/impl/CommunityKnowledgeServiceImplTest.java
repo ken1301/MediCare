@@ -31,6 +31,7 @@ import com.medicare.backend.features.community.dto.request.CreateGroupCreationRe
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.community.dto.response.ArticleResponse;
+import com.medicare.backend.features.community.dto.response.GroupMemberResponse;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
@@ -1013,6 +1014,96 @@ class CommunityKnowledgeServiceImplTest {
         verify(doctorVerificationRepository, never()).findByUserId(any());
         verify(chatGroupRepository, never()).findByLeadDoctorIdAndIsPrivateTrue(any());
         verify(chatGroupRepository, never()).findFirstByCategoryIgnoreCaseAndIsPrivateFalse(any());
+    }
+
+    @Test
+    void getGroupMembers_regularMemberSeesNullEmailForOtherMemberButRetainsOtherFields() {
+        CommunityKnowledgeServiceImpl service = service();
+        User currentUser = user(2L, "current@example.com", Role.USER);
+        User otherMember = user(3L, "other@example.com", Role.USER);
+        otherMember.setFullName("Other User");
+        otherMember.setAvatarUrl("http://avatar.jpg");
+        otherMember.setIsActive(true);
+
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(otherMember)
+                .groupRole(GroupRole.MEMBER)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
+        when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+                .thenReturn(List.of(membership));
+
+        List<GroupMemberResponse> members = service.getGroupMembers(10L);
+
+        assertThat(members).hasSize(1);
+        GroupMemberResponse response = members.get(0);
+        assertThat(response.getUserId()).isEqualTo(3L);
+        assertThat(response.getFullName()).isEqualTo("Other User");
+        assertThat(response.getEmail()).isNull();
+        assertThat(response.getAvatarUrl()).isEqualTo("http://avatar.jpg");
+        assertThat(response.getRole()).isEqualTo(GroupRole.MEMBER);
+        assertThat(response.isActive()).isTrue();
+    }
+
+    @Test
+    void getGroupMembers_memberSeesOwnEmail() {
+        CommunityKnowledgeServiceImpl service = service();
+        User currentUser = user(2L, "current@example.com", Role.USER);
+        currentUser.setFullName("Current User");
+
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(currentUser)
+                .groupRole(GroupRole.MEMBER)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
+        when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+                .thenReturn(List.of(membership));
+
+        List<GroupMemberResponse> members = service.getGroupMembers(10L);
+
+        assertThat(members).hasSize(1);
+        GroupMemberResponse response = members.get(0);
+        assertThat(response.getUserId()).isEqualTo(2L);
+        assertThat(response.getEmail()).isEqualTo("current@example.com");
+    }
+
+    @Test
+    void getGroupMembers_systemAdminSeesAllEmails() {
+        CommunityKnowledgeServiceImpl service = service();
+        User admin = user(1L, "admin@example.com", Role.ADMIN);
+        User otherMember = user(3L, "other@example.com", Role.USER);
+
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(otherMember)
+                .groupRole(GroupRole.MEMBER)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
+        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+                .thenReturn(List.of(membership));
+
+        List<GroupMemberResponse> members = service.getGroupMembers(10L);
+
+        assertThat(members).hasSize(1);
+        GroupMemberResponse response = members.get(0);
+        assertThat(response.getUserId()).isEqualTo(3L);
+        assertThat(response.getEmail()).isEqualTo("other@example.com");
     }
 
     private CommunityKnowledgeServiceImpl service() {

@@ -733,7 +733,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
         return membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(groupId)
                 .stream()
-                .map(this::toGroupMemberResponse)
+                .map(membership -> toGroupMemberResponse(membership, currentUser))
                 .toList();
     }
 
@@ -808,7 +808,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                     normalizedReason
             );
         }
-        return toGroupMemberResponse(savedMembership);
+        return toGroupMemberResponse(savedMembership, currentUser);
     }
 
     @Override
@@ -1138,11 +1138,19 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private GroupMemberResponse toGroupMemberResponse(UserGroupMembership membership) {
+        return toGroupMemberResponse(membership, null);
+    }
+
+    private GroupMemberResponse toGroupMemberResponse(UserGroupMembership membership, User currentUser) {
         User user = membership.getUser();
+        boolean canSeeEmail = user != null && currentUser != null && (
+                currentUser.getRole() == Role.ADMIN ||
+                (user.getId() != null && user.getId().equals(currentUser.getId()))
+        );
         return GroupMemberResponse.builder()
                 .userId(user != null ? user.getId() : null)
                 .fullName(user != null ? user.getFullName() : null)
-                .email(user != null ? user.getEmail() : null)
+                .email(canSeeEmail ? user.getEmail() : null)
                 .avatarUrl(user != null ? user.getAvatarUrl() : null)
                 .role(membership.getGroupRole())
                 .active(user != null && Boolean.TRUE.equals(user.getIsActive()))
