@@ -50,6 +50,33 @@ internal fun isFamilyManagerRole(role: String?): Boolean {
     return role == "OWNER" || role == "ADMIN"
 }
 
+internal fun canManageFamily(
+    activeFamily: com.example.medicare.feature.family.domain.model.FamilyDetailResponse?,
+    activeFamilyId: Long?,
+    myFamilies: List<FamilySummary>,
+    currentUserId: Long?,
+): Boolean {
+    if (activeFamily != null) {
+        if (currentUserId != null) {
+            val isOwner = (activeFamily.ownerUserId != null && activeFamily.ownerUserId == currentUserId) ||
+                (activeFamily.ownerId != null && activeFamily.ownerId == currentUserId)
+            if (isOwner) return true
+
+            val memberMatch = activeFamily.members.firstOrNull { it.userId == currentUserId }
+            if (memberMatch != null && isFamilyManagerRole(memberMatch.role)) {
+                return true
+            }
+            return false
+        } else {
+            return false
+        }
+    }
+
+    if (activeFamilyId == null) return false
+    val summary = myFamilies.firstOrNull { it.id == activeFamilyId }
+    return summary?.let { isFamilyManagerRole(it.myRole) } ?: false
+}
+
 @Composable
 fun FamilyFlowScreen(
     dashboardViewModel: DashboardViewModel,
@@ -64,8 +91,16 @@ fun FamilyFlowScreen(
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as MediCareApplication
+    val currentUserId = remember(context) {
+        runCatching {
+            com.example.medicare.core.data.storage.SecureSessionManager(context.applicationContext).getUserId()
+        }.getOrNull()
+    }
     val familyViewModel: FamilyViewModel = viewModel(
-        factory = FamilyViewModelFactory(application.familyRepository),
+        factory = FamilyViewModelFactory(
+            repository = application.familyRepository,
+            currentUserId = currentUserId,
+        ),
     )
     val familyUiState by familyViewModel.uiState.collectAsState()
 
@@ -93,8 +128,12 @@ fun FamilyFlowScreen(
     }
 
     val activeFamilyId = familyUiState.activeFamily?.id ?: familyUiState.activeFamilyId
-    val activeFamilySummary = familyUiState.myFamilies.firstOrNull { it.id == activeFamilyId }
-    val canManageFamily = isFamilyManagerRole(activeFamilySummary?.myRole)
+    val canManageFamily = canManageFamily(
+        activeFamily = familyUiState.activeFamily,
+        activeFamilyId = activeFamilyId,
+        myFamilies = familyUiState.myFamilies,
+        currentUserId = currentUserId ?: familyViewModel.currentUserId,
+    )
 
     fun openTab(tab: FamilyTab) {
         val requiresFamily = tab == FamilyTab.MEDICINE || tab == FamilyTab.CHAT

@@ -37,10 +37,15 @@ data class FamilyUiState(
     val inFlightInvitationIds: Set<Long> = emptySet()
 )
 
-class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
+class FamilyViewModel(
+    private val repository: FamilyDataSource,
+    val currentUserId: Long? = null
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FamilyUiState())
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
+
+    private val detailRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
 
     init {
         viewModelScope.launch {
@@ -73,17 +78,31 @@ class FamilyViewModel(private val repository: FamilyDataSource) : ViewModel() {
     }
 
     fun selectFamily(familyId: Long) {
+        val token = detailRequestToken.incrementAndGet()
+        _uiState.update {
+            it.copy(
+                activeFamilyId = familyId,
+                activeFamily = null,
+                error = null
+            )
+        }
         viewModelScope.launch {
             repository.saveActiveFamilyId(familyId.toString())
-            _uiState.update { it.copy(activeFamilyId = familyId) }
-            loadActiveFamilyDetail(familyId)
+            loadActiveFamilyDetailInternal(familyId, token)
         }
     }
 
     private fun loadActiveFamilyDetail(familyId: Long) {
+        val token = detailRequestToken.incrementAndGet()
+        loadActiveFamilyDetailInternal(familyId, token)
+    }
+
+    private fun loadActiveFamilyDetailInternal(familyId: Long, requestToken: Long) {
         viewModelScope.launch {
+            if (requestToken != detailRequestToken.get()) return@launch
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = repository.getFamilyById(familyId)
+            if (requestToken != detailRequestToken.get()) return@launch
             result.onSuccess { detail ->
                 _uiState.update { it.copy(isLoading = false, activeFamily = detail) }
             }.onFailure { e ->
@@ -391,12 +410,13 @@ private fun copyQrImageToCache(context: Context, uri: Uri): File {
 }
 
 class FamilyViewModelFactory(
-    private val repository: FamilyDataSource
+    private val repository: FamilyDataSource,
+    private val currentUserId: Long? = null
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(FamilyViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return FamilyViewModel(repository) as T
+            return FamilyViewModel(repository, currentUserId) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

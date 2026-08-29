@@ -242,6 +242,149 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun canManageFamily_usesDetailWithUserIdAndFallbackToSummaryWhenDetailNull() {
+        val summaryList = listOf(
+            FamilySummary(id = 1L, name = "Fam 1", memberCount = 2, myRole = "OWNER", ownerName = "User 1"),
+            FamilySummary(id = 2L, name = "Fam 2", memberCount = 2, myRole = "MEMBER", ownerName = "User 2")
+        )
+
+        // Summary fallback when activeFamily detail is null
+        assertTrue(canManageFamily(activeFamily = null, activeFamilyId = 1L, myFamilies = summaryList, currentUserId = 999L))
+        assertEquals(false, canManageFamily(activeFamily = null, activeFamilyId = 2L, myFamilies = summaryList, currentUserId = 999L))
+
+        val detailWithAdminMember = FamilyDetailResponse(
+            id = 1L,
+            name = "Fam 1",
+            ownerId = 200L,
+            ownerUserId = 200L,
+            members = listOf(
+                FamilyMemberSummary(
+                    id = 10L,
+                    profileId = 100L,
+                    userId = 100L,
+                    fullName = "Admin User",
+                    role = "ADMIN",
+                    avatarUrl = null
+                )
+            )
+        )
+
+        // Detail loaded: owner check
+        assertTrue(canManageFamily(activeFamily = detailWithAdminMember, activeFamilyId = 1L, myFamilies = summaryList, currentUserId = 200L))
+        // Detail loaded: admin member check
+        assertTrue(canManageFamily(activeFamily = detailWithAdminMember, activeFamilyId = 1L, myFamilies = summaryList, currentUserId = 100L))
+
+        val detailWithNormalMember = FamilyDetailResponse(
+            id = 1L,
+            name = "Fam 1",
+            ownerId = 200L,
+            ownerUserId = 200L,
+            members = listOf(
+                FamilyMemberSummary(
+                    id = 10L,
+                    profileId = 100L,
+                    userId = 100L,
+                    fullName = "Member User",
+                    role = "MEMBER",
+                    avatarUrl = null
+                )
+            )
+        )
+
+        // Detail loaded: non-manager role overrides summary OWNER
+        assertEquals(false, canManageFamily(activeFamily = detailWithNormalMember, activeFamilyId = 1L, myFamilies = summaryList, currentUserId = 100L))
+        // Null current user cannot prove manager role from detail
+        assertEquals(false, canManageFamily(activeFamily = detailWithNormalMember, activeFamilyId = 1L, myFamilies = summaryList, currentUserId = null))
+    }
+
+    @Test
+    fun selectFamily_clearsActiveFamilyDetailAndIgnoresStaleResponseWhenSelectingFast() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate10 = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val detail10 = familyDetail(id = 10L, name = "Family 10")
+            val detail20 = familyDetail(id = 20L, name = "Family 20")
+
+            val repository = FakeFamilyDataSource(
+                getFamilyByIdHandler = { familyId ->
+                    if (familyId == 10L) {
+                        gate10.await()
+                        Result.success(detail10)
+                    } else {
+                        Result.success(detail20)
+                    }
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.selectFamily(10L)
+            testScheduler.runCurrent()
+            assertEquals(10L, viewModel.uiState.value.activeFamilyId)
+            assertEquals(null, viewModel.uiState.value.activeFamily)
+
+            viewModel.selectFamily(20L)
+            advanceUntilIdle()
+
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+            assertEquals(detail20, viewModel.uiState.value.activeFamily)
+
+            // Complete stale request for 10L
+            gate10.complete(Unit)
+            advanceUntilIdle()
+
+            // State must not be overwritten by 10L
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+            assertEquals(detail20, viewModel.uiState.value.activeFamily)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun selectFamily_ignoresStaleErrorFromPreviousFamily() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate10 = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val detail20 = familyDetail(id = 20L, name = "Family 20")
+
+            val repository = FakeFamilyDataSource(
+                getFamilyByIdHandler = { familyId ->
+                    if (familyId == 10L) {
+                        gate10.await()
+                        Result.failure(IllegalStateException("Network error for 10"))
+                    } else {
+                        Result.success(detail20)
+                    }
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.selectFamily(10L)
+            viewModel.selectFamily(20L)
+            advanceUntilIdle()
+
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+            assertEquals(detail20, viewModel.uiState.value.activeFamily)
+            assertEquals(null, viewModel.uiState.value.error)
+
+            // Complete stale request for 10L with error
+            gate10.complete(Unit)
+            advanceUntilIdle()
+
+            // Error from 10L must be ignored
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+            assertEquals(detail20, viewModel.uiState.value.activeFamily)
+            assertEquals(null, viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -277,6 +420,7 @@ private class FakeFamilyDataSource(
     private val acceptInvitationResult: Result<Unit> = Result.success(Unit),
     private val rejectInvitationResult: Result<Unit> = Result.success(Unit),
     private val acceptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+    private val getFamilyByIdHandler: (suspend (Long) -> Result<FamilyDetailResponse>)? = null,
 ) : FamilyDataSource {
     val createFamilyCalls = mutableListOf<String>()
     val inviteCalls = mutableListOf<Triple<Long, String, String>>()
@@ -287,8 +431,10 @@ private class FakeFamilyDataSource(
     var lastJoinCode: String? = null
 
     override suspend fun getMyFamilyList(): Result<List<FamilySummary>> = familyListResult
-    override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> =
-        activeFamilyDetail?.let { Result.success(it) } ?: Result.failure(IllegalStateException("family not found"))
+    override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> {
+        getFamilyByIdHandler?.let { return it(familyId) }
+        return activeFamilyDetail?.let { Result.success(it) } ?: Result.failure(IllegalStateException("family not found"))
+    }
     override suspend fun createFamily(name: String): Result<FamilyResponse> {
         createFamilyCalls += name
         return Result.failure(IllegalStateException("create not configured"))
