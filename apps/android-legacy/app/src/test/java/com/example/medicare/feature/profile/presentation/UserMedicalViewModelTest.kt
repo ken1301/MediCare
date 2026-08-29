@@ -320,6 +320,82 @@ class UserMedicalViewModelTest {
         }
     }
 
+    @Test
+    fun onBirthdayChange_and_onGenderChange_updateUiState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(), FakeGrowthApi())
+
+            viewModel.onBirthdayChange("2000-01-15")
+            viewModel.onGenderChange("MALE")
+
+            val state = viewModel.uiState.value
+            assertEquals("2000-01-15", state.birthday)
+            assertEquals("MALE", state.gender)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_succeedsAfterPopulatingMissingBirthdayAndGender() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val incompleteProfile = profile().copy(dateOfBirth = null, gender = null)
+            val repository = FakeMedicalProfileDataSource(profile = incompleteProfile)
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.birthday)
+            assertNull(viewModel.uiState.value.gender)
+
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+            assertEquals("Vui lòng nhập đầy đủ họ tên, ngày sinh và giới tính", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+
+            viewModel.onBirthdayChange("2020-05-10")
+            viewModel.onGenderChange("FEMALE")
+
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.updateProfileCalls)
+            assertEquals("Cập nhật hồ sơ sức khỏe thành công.", viewModel.uiState.value.successMessage)
+            assertNull(viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_rejectsFutureBirthdayDate() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            val futureDate = LocalDate.now(businessZone).plusDays(1).toString()
+            viewModel.onBirthdayChange(futureDate)
+
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("Ngày sinh không được nằm trong tương lai", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun profile(): HealthProfile {
         return HealthProfile(
             id = 10L,

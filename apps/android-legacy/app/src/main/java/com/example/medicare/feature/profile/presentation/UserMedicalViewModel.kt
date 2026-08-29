@@ -146,6 +146,18 @@ class UserMedicalViewModel(
         }
     }
 
+    fun onFullNameChange(value: String) {
+        _uiState.update { it.copy(fullName = value) }
+    }
+
+    fun onBirthdayChange(value: String) {
+        _uiState.update { it.copy(birthday = value) }
+    }
+
+    fun onGenderChange(value: String) {
+        _uiState.update { it.copy(gender = value) }
+    }
+
     fun onBloodTypeChange(value: String) {
         _uiState.update { it.copy(bloodType = value) }
     }
@@ -275,9 +287,19 @@ class UserMedicalViewModel(
         val gender = state.gender?.trim().orEmpty()
         val relationship = state.relationship.trim()
 
-        if (fullName.isEmpty() || birthday.isEmpty() || gender.isEmpty()) {
+        val parsedBirthday = runCatching { LocalDate.parse(birthday) }.getOrNull()
+
+        val validationError = when {
+            fullName.isEmpty() || birthday.isEmpty() || gender.isEmpty() ->
+                "Vui lòng nhập đầy đủ họ tên, ngày sinh và giới tính"
+            parsedBirthday != null && parsedBirthday.isAfter(LocalDate.now(BUSINESS_ZONE)) ->
+                "Ngày sinh không được nằm trong tương lai"
+            else -> null
+        }
+
+        if (validationError != null) {
             _uiState.update {
-                it.copy(error = "Vui lòng nhập đầy đủ họ tên, ngày sinh và giới tính")
+                it.copy(error = validationError)
             }
             return
         }

@@ -34,6 +34,7 @@ import com.example.medicare.feature.health.domain.model.GrowthRecordResponse
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -265,13 +266,128 @@ private fun InfoTabContent(
     viewModel: UserMedicalViewModel,
     profileId: Long
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
+    val birthdayDisplayFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy") }
+    val parsedBirthday = remember(state.birthday) {
+        state.birthday?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
+
+    fun showBirthdayPicker() {
+        val initialDate = parsedBirthday ?: LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val selectedDate = LocalDate.of(year, month + 1, dayOfMonth)
+                viewModel.onBirthdayChange(selectedDate.toString())
+            },
+            initialDate.year,
+            initialDate.monthValue - 1,
+            initialDate.dayOfMonth
+        ).apply {
+            val todayInBusinessZone = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+            val maxEpochMillis = todayInBusinessZone.atStartOfDay(ZoneId.systemDefault()).plusDays(1).toInstant().toEpochMilli() - 1
+            datePicker.maxDate = maxEpochMillis
+        }.show()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
+        // Section: Personal Information
+        UserMedicalSectionLabel("Thông tin cá nhân")
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                OutlinedTextField(
+                    value = state.fullName,
+                    onValueChange = { viewModel.onFullNameChange(it) },
+                    label = { Text("Họ và tên") },
+                    placeholder = { Text("Ví dụ: Nguyễn Văn A") },
+                    leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text(
+                    text = "Ngày sinh",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF64748B),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFF1F5F9))
+                        .clickable { showBirthdayPicker() }
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = PrimaryBlue)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = parsedBirthday?.format(birthdayDisplayFormatter) ?: "Chọn ngày sinh",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (state.birthday.isNullOrBlank() || parsedBirthday == null) Color(0xFF94A3B8) else Color(0xFF1E293B)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                var expandedGender by remember { mutableStateOf(false) }
+                val genderOptions = listOf(
+                    "MALE" to "Nam",
+                    "FEMALE" to "Nữ",
+                    "OTHER" to "Khác"
+                )
+                val selectedGenderLabel = genderOptions.find { it.first == state.gender }?.second
+                    ?: if (state.gender.isNullOrBlank()) "Chọn giới tính" else state.gender.orEmpty()
+
+                ExposedDropdownMenuBox(
+                    expanded = expandedGender,
+                    onExpandedChange = { expandedGender = !expandedGender }
+                ) {
+                    OutlinedTextField(
+                        value = selectedGenderLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Giới tính") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
+                        leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expandedGender,
+                        onDismissRequest = { expandedGender = false }
+                    ) {
+                        genderOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.second) },
+                                onClick = {
+                                    viewModel.onGenderChange(option.first)
+                                    expandedGender = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Section: Vitals
         UserMedicalSectionLabel("Chỉ số cơ thể")
         Card(
