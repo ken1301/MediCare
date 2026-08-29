@@ -135,15 +135,16 @@ class DashboardServiceImplTest {
     }
 
     @Test
-    void familyOwnedProfileIsRejectedWithoutFamilyContext() {
-        HealthProfile profile = org.mockito.Mockito.mock(HealthProfile.class);
-        Family family = org.mockito.Mockito.mock(Family.class);
-        when(profile.getFamily()).thenReturn(family);
+    void familyOwnedProfileIsAcceptedWithoutFamilyContext() {
+        HealthProfile profile = familyOwnedProfile(100L);
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
                 .thenReturn(Optional.of(profile));
+        stubEmptyProfileTasks(10L);
 
-        assertThrows(AccessDeniedException.class,
-                () -> dashboardService.getDashboardOverview(null, 10L));
+        DashboardResponse response = dashboardService.getDashboardOverview(null, 10L);
+
+        assertNotNull(response);
+        verify(familySecurityUtil).checkCanReadHealthProfile(10L);
     }
 
     @Test
@@ -243,8 +244,8 @@ class DashboardServiceImplTest {
     private HealthProfile familyOwnedProfile(Long familyId) {
         HealthProfile profile = org.mockito.Mockito.mock(HealthProfile.class);
         Family family = org.mockito.Mockito.mock(Family.class);
-        when(family.getId()).thenReturn(familyId);
-        when(profile.getFamily()).thenReturn(family);
+        org.mockito.Mockito.lenient().when(family.getId()).thenReturn(familyId);
+        org.mockito.Mockito.lenient().when(profile.getFamily()).thenReturn(family);
         return profile;
     }
 

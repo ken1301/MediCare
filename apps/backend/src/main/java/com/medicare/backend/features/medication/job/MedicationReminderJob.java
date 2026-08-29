@@ -30,10 +30,11 @@ public class MedicationReminderJob {
         try {
             log.info("Bắt đầu Cronjob: Quét lịch uống thuốc sắp tới...");
             Instant now = Instant.now();
-            Instant next15Mins = now.plus(15, ChronoUnit.MINUTES);
+            Instant startWindow = now.minus(15, ChronoUnit.MINUTES);
+            Instant endWindow = now.plus(15, ChronoUnit.MINUTES);
             List<MedicationLog> upcomingLogs = medicationLogRepository
                     .findUpcomingUnnotifiedActiveProfileLogs(
-                            MedicationLogStatus.PENDING, now, next15Mins);
+                            MedicationLogStatus.PENDING, startWindow, endWindow);
 
             meterRegistry.summary("medicare.scheduler.batch.size", "job", "medication_reminder")
                     .record(upcomingLogs.size());

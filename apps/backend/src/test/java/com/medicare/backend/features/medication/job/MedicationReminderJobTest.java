@@ -4,6 +4,7 @@ import com.medicare.backend.features.medication.entity.MedicationLog;
 import com.medicare.backend.features.medication.enums.MedicationLogStatus;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,11 +12,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -87,6 +90,35 @@ class MedicationReminderJobTest {
                 .timer().count());
         assertNull(meterRegistry.find("medicare.scheduler.batch.size").summary());
         assertNull(meterRegistry.find("medicare.scheduler.items").counter());
+    }
+
+    @Test
+    void scanAndRemindMedicationsQueriesLookbackAndLookaheadWindow() {
+        Instant beforeInvocation = Instant.now();
+        when(medicationLogRepository.findUpcomingUnnotifiedActiveProfileLogs(
+                eq(MedicationLogStatus.PENDING), any(Instant.class), any(Instant.class)))
+                .thenReturn(List.of());
+
+        job.scanAndRemindMedications();
+
+        Instant afterInvocation = Instant.now();
+
+        ArgumentCaptor<Instant> startCaptor = ArgumentCaptor.forClass(Instant.class);
+        ArgumentCaptor<Instant> endCaptor = ArgumentCaptor.forClass(Instant.class);
+
+        verify(medicationLogRepository).findUpcomingUnnotifiedActiveProfileLogs(
+                eq(MedicationLogStatus.PENDING), startCaptor.capture(), endCaptor.capture());
+
+        Instant start = startCaptor.getValue();
+        Instant end = endCaptor.getValue();
+
+        long startDiffSeconds = ChronoUnit.SECONDS.between(start, beforeInvocation);
+        long endDiffSeconds = ChronoUnit.SECONDS.between(afterInvocation, end);
+
+        assertTrue(startDiffSeconds >= 870 && startDiffSeconds <= 930,
+                "Start instant should be roughly 15 minutes before invocation instant");
+        assertTrue(endDiffSeconds >= 870 && endDiffSeconds <= 930,
+                "End instant should be roughly 15 minutes after invocation instant");
     }
 
     private MedicationLog log(Long id) {

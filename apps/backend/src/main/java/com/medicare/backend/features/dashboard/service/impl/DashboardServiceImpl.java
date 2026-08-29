@@ -67,7 +67,7 @@ public class DashboardServiceImpl implements DashboardService {
             }
 
             if (profile.getFamily() != null) {
-                if (familyId == null || !profile.getFamily().getId().equals(familyId)) {
+                if (familyId != null && !profile.getFamily().getId().equals(familyId)) {
                     throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình này");
                 }
             } else if (familyId != null && profile.getFamily() == null) {
