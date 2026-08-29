@@ -83,6 +83,7 @@ class FamilyViewModel(
             it.copy(
                 activeFamilyId = familyId,
                 activeFamily = null,
+                sentInvitations = emptyList(),
                 error = null
             )
         }
@@ -127,6 +128,7 @@ class FamilyViewModel(
                     it.copy(
                         isBusy = false,
                         activeFamilyId = family.id,
+                        sentInvitations = emptyList(),
                         message = "Tạo gia đình thành công"
                     )
                 }
@@ -139,6 +141,7 @@ class FamilyViewModel(
     }
 
     fun loadInvitations() {
+        val requestedFamilyId = _uiState.value.activeFamilyId
         viewModelScope.launch {
             _uiState.update { it.copy(isInvitationsLoading = true, invitationError = null) }
             val receivedRes = repository.getReceivedInvitations()
@@ -146,15 +149,31 @@ class FamilyViewModel(
 
             val received = receivedRes.getOrNull()?.filter { it.status == "PENDING" }
             val sent = sentRes.getOrNull()
+            val filteredSent = if (requestedFamilyId != null) {
+                sent?.filter { it.familyId == requestedFamilyId }
+            } else {
+                emptyList()
+            }
+
             val errors = listOfNotNull(
                 receivedRes.exceptionOrNull()?.toSafeUserMessage("Không thể tải lời mời gia đình"),
                 sentRes.exceptionOrNull()?.toSafeUserMessage("Không thể tải lời mời gia đình"),
             )
-            _uiState.update {
-                it.copy(
+            _uiState.update { current ->
+                if (current.activeFamilyId != requestedFamilyId) {
+                    return@update current
+                }
+
+                val newSentInvitations = if (requestedFamilyId == null) {
+                    emptyList()
+                } else {
+                    filteredSent ?: current.sentInvitations
+                }
+
+                current.copy(
                     isInvitationsLoading = false,
-                    receivedInvitations = received ?: it.receivedInvitations,
-                    sentInvitations = sent ?: it.sentInvitations,
+                    receivedInvitations = received ?: current.receivedInvitations,
+                    sentInvitations = newSentInvitations,
                     invitationError = errors.firstOrNull(),
                 )
             }
@@ -180,7 +199,14 @@ class FamilyViewModel(
             result.onSuccess {
                 _uiState.update { it.copy(isBusy = false, message = "Đã gửi lời mời") }
                 repository.getSentInvitations().onSuccess { list ->
-                    _uiState.update { it.copy(sentInvitations = list) }
+                    val filteredSent = list.filter { it.familyId == activeFamilyId }
+                    _uiState.update { current ->
+                        if (current.activeFamilyId == activeFamilyId) {
+                            current.copy(sentInvitations = filteredSent)
+                        } else {
+                            current
+                        }
+                    }
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể gửi lời mời gia đình")) }
@@ -239,6 +265,7 @@ class FamilyViewModel(
                         isBusy = false,
                         activeFamilyId = family.id,
                         activeFamily = family,
+                        sentInvitations = emptyList(),
                         message = "Tham gia thành công"
                     )
                 }
@@ -261,6 +288,7 @@ class FamilyViewModel(
                         isBusy = false,
                         activeFamilyId = family.id,
                         activeFamily = family,
+                        sentInvitations = emptyList(),
                         message = "Tham gia bằng QR thành công"
                     )
                 }
@@ -288,6 +316,7 @@ class FamilyViewModel(
                             isBusy = false,
                             activeFamilyId = family.id,
                             activeFamily = family,
+                            sentInvitations = emptyList(),
                             message = "Tham gia bằng QR thành công"
                         )
                     }

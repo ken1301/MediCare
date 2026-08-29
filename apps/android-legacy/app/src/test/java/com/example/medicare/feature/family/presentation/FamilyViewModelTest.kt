@@ -385,6 +385,163 @@ class FamilyViewModelTest {
         }
     }
 
+    @Test
+    fun loadInvitations_filtersSentInvitationsByActiveFamilyId_andClearsWhenNoActiveFamily() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val inviteFam10 = FamilyInvitationItem(
+                inviteId = 1L, id = 1L, familyId = 10L, name = "Fam 10", senderEmail = "a@a.com", receiverEmail = "b@b.com", status = "PENDING", createdAt = null
+            )
+            val inviteFam20 = FamilyInvitationItem(
+                inviteId = 2L, id = 2L, familyId = 20L, name = "Fam 20", senderEmail = "a@a.com", receiverEmail = "c@c.com", status = "PENDING", createdAt = null
+            )
+            val repository = FakeFamilyDataSource(
+                activeFamilyId = "10",
+                sentInvitationsResult = Result.success(listOf(inviteFam10, inviteFam20))
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.loadInvitations()
+            advanceUntilIdle()
+
+            // Active family is 10L, so sentInvitations should only contain inviteFam10
+            assertEquals(listOf(inviteFam10), viewModel.uiState.value.sentInvitations)
+
+            // Select family 20L clears sentInvitations
+            viewModel.selectFamily(20L)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.sentInvitations.isEmpty())
+
+            // Reload invitations when active family is 20L
+            viewModel.loadInvitations()
+            advanceUntilIdle()
+
+            assertEquals(listOf(inviteFam20), viewModel.uiState.value.sentInvitations)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadInvitations_ignoresStaleSentInvitationsWhenActiveFamilyChanges() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val inviteFam10 = FamilyInvitationItem(
+                inviteId = 1L, id = 1L, familyId = 10L, name = "Fam 10", senderEmail = "a@a.com", receiverEmail = "b@b.com", status = "PENDING", createdAt = null
+            )
+            val repository = FakeFamilyDataSource(
+                activeFamilyId = "10",
+                getSentInvitationsHandler = {
+                    gate.await()
+                    Result.success(listOf(inviteFam10))
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.loadInvitations()
+            testScheduler.runCurrent()
+
+            viewModel.selectFamily(20L)
+            testScheduler.runCurrent()
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.sentInvitations.isEmpty())
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun inviteMember_filtersSentInvitationsByRequestFamilyId_andIgnoresStaleRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val inviteFam10 = FamilyInvitationItem(
+                inviteId = 1L, id = 1L, familyId = 10L, name = "Fam 10", senderEmail = "a@a.com", receiverEmail = "b@b.com", status = "PENDING", createdAt = null
+            )
+            val inviteFam20 = FamilyInvitationItem(
+                inviteId = 2L, id = 2L, familyId = 20L, name = "Fam 20", senderEmail = "a@a.com", receiverEmail = "c@c.com", status = "PENDING", createdAt = null
+            )
+            val repository = FakeFamilyDataSource(
+                activeFamilyId = "10",
+                sentInvitationsResult = Result.success(listOf(inviteFam10, inviteFam20))
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.inviteMember("newmember@test.com", "MEMBER")
+            advanceUntilIdle()
+
+            assertEquals(listOf(inviteFam10), viewModel.uiState.value.sentInvitations)
+            assertEquals("Đã gửi lời mời", viewModel.uiState.value.message)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadInvitations_ignoresStaleResponseWhenStartedWithNullActiveFamily() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val oldReceivedInvite = FamilyInvitationItem(
+                inviteId = 99L, id = 99L, familyId = null, name = "Old Fam", senderEmail = "old@test.com", receiverEmail = "me@test.com", status = "PENDING", createdAt = null
+            )
+            val oldSentInvite = FamilyInvitationItem(
+                inviteId = 88L, id = 88L, familyId = null, name = "Old Fam", senderEmail = "me@test.com", receiverEmail = "other@test.com", status = "PENDING", createdAt = null
+            )
+            val detail20 = familyDetail(id = 20L, name = "Family 20")
+
+            val repository = FakeFamilyDataSource(
+                activeFamilyId = null,
+                getReceivedInvitationsHandler = {
+                    gate.await()
+                    Result.failure(IllegalStateException("Old invitation error"))
+                },
+                getSentInvitationsHandler = {
+                    Result.success(listOf(oldSentInvite))
+                },
+                getFamilyByIdHandler = {
+                    Result.success(detail20)
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.uiState.value.activeFamilyId)
+
+            viewModel.loadInvitations()
+            testScheduler.runCurrent()
+
+            assertTrue(viewModel.uiState.value.isInvitationsLoading)
+
+            viewModel.selectFamily(20L)
+            testScheduler.runCurrent()
+
+            assertEquals(20L, viewModel.uiState.value.activeFamilyId)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(20L, state.activeFamilyId)
+            assertEquals(null, state.invitationError)
+            assertTrue(state.receivedInvitations.isEmpty())
+            assertTrue(state.sentInvitations.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun familyDetail(id: Long, name: String): FamilyDetailResponse {
         return FamilyDetailResponse(
             id = id,
@@ -421,6 +578,8 @@ private class FakeFamilyDataSource(
     private val rejectInvitationResult: Result<Unit> = Result.success(Unit),
     private val acceptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     private val getFamilyByIdHandler: (suspend (Long) -> Result<FamilyDetailResponse>)? = null,
+    private val getSentInvitationsHandler: (suspend () -> Result<List<FamilyInvitationItem>>)? = null,
+    private val getReceivedInvitationsHandler: (suspend () -> Result<List<FamilyInvitationItem>>)? = null,
 ) : FamilyDataSource {
     val createFamilyCalls = mutableListOf<String>()
     val inviteCalls = mutableListOf<Triple<Long, String, String>>()
@@ -449,8 +608,14 @@ private class FakeFamilyDataSource(
         inviteCalls += Triple(familyId, email, role)
         return Result.success(Unit)
     }
-    override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> = receivedInvitationsResult
-    override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> = sentInvitationsResult
+    override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> {
+        getReceivedInvitationsHandler?.let { return it() }
+        return receivedInvitationsResult
+    }
+    override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> {
+        getSentInvitationsHandler?.let { return it() }
+        return sentInvitationsResult
+    }
     override suspend fun acceptInvitation(inviteId: Long): Result<Unit> {
         acceptCalls += inviteId
         acceptGate?.await()
