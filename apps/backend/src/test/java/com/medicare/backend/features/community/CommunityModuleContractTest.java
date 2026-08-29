@@ -91,7 +91,7 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("JOIN FETCH post.author"));
         assertTrue(query.value().contains("JOIN FETCH post.chatGroup"));
         assertTrue(query.value().contains("LEFT JOIN FETCH post.replyToPost"));
-        assertTrue(query.value().contains("ORDER BY post.createdAt DESC"));
+        assertTrue(query.value().contains("ORDER BY post.createdAt DESC, post.id DESC"));
         assertTrue(query.countQuery().contains("COUNT(post)"));
         assertFalse(query.countQuery().contains("FETCH"));
         assertTrue(query.countQuery().contains("post.chatGroup.id = :chatGroupId"));
@@ -110,7 +110,7 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("JOIN FETCH post.author"));
         assertTrue(query.value().contains("JOIN FETCH post.chatGroup"));
         assertTrue(query.value().contains("LEFT JOIN FETCH post.replyToPost"));
-        assertTrue(query.value().contains("ORDER BY post.createdAt DESC"));
+        assertTrue(query.value().contains("ORDER BY post.createdAt DESC, post.id DESC"));
         assertTrue(query.countQuery().contains("COUNT(post)"));
         assertFalse(query.countQuery().contains("FETCH"));
         assertTrue(query.countQuery().contains("post.chatGroup.id = :chatGroupId"));

@@ -29,7 +29,7 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
                     JOIN FETCH post.chatGroup
                     LEFT JOIN FETCH post.replyToPost
                     WHERE post.chatGroup.id = :chatGroupId AND post.status = :status
-                    ORDER BY post.createdAt DESC
+                    ORDER BY post.createdAt DESC, post.id DESC
                     """,
             countQuery = """
                     SELECT COUNT(post) FROM GroupPost post
@@ -49,7 +49,7 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
                     JOIN FETCH post.chatGroup
                     LEFT JOIN FETCH post.replyToPost
                     WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId
-                    ORDER BY post.createdAt DESC
+                    ORDER BY post.createdAt DESC, post.id DESC
                     """,
             countQuery = """
                     SELECT COUNT(post) FROM GroupPost post
