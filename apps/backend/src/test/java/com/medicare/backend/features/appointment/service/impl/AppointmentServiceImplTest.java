@@ -240,7 +240,7 @@ class AppointmentServiceImplTest {
         assertEquals(AppointmentStatus.CANCELLED, appointment.getStatus());
         assertEquals("Lý do hủy", appointment.getResultNotes());
         verify(appointmentRepository).save(appointment);
-        verifyNoInteractions(bookingRequestRepository);
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
     }
 
     @Test
@@ -254,23 +254,166 @@ class AppointmentServiceImplTest {
 
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         verify(appointmentRepository).save(appointment);
-        verifyNoInteractions(bookingRequestRepository);
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
     }
 
     @Test
     void updateNotes_whenScheduled_completesAppointmentAndLinkedBooking() {
         Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
-        BookingRequest booking = BookingRequest.builder().status(BookingStatus.APPROVED).build();
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Đã khám").build();
         when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
 
         appointmentService.updateNotes(11L, request);
 
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         assertEquals(BookingStatus.COMPLETED, booking.getStatus());
         verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void updateNotes_whenLinkedBookingAndCurrentUserIsPatient_rejectsWithAccessDenied() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        User patient = User.builder().role(com.medicare.backend.features.auth.enums.Role.USER).build();
+        patient.setId(200L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).patient(patient).status(BookingStatus.APPROVED).build();
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bệnh nhân tự ghi").build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> appointmentService.updateNotes(11L, request));
+
+        assertEquals(AppointmentStatus.SCHEDULED, appointment.getStatus());
+        verify(appointmentRepository, never()).save(appointment);
+        verify(bookingRequestRepository, never()).save(booking);
+    }
+
+    @Test
+    void updateNotes_whenLinkedBookingAndCurrentUserIsAssignedDoctor_allowsAndUpdateNotes() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bác sĩ ghi chú").build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+
+        appointmentService.updateNotes(11L, request);
+
+        assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
+        assertEquals("Bác sĩ ghi chú", appointment.getResultNotes());
+        assertEquals(BookingStatus.COMPLETED, booking.getStatus());
+        assertEquals("Bác sĩ ghi chú", booking.getConfirmedNote());
+        verify(appointmentRepository).save(appointment);
+        verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void updateNotes_whenLinkedBookingAndCurrentUserIsAdmin_allowsAndUpdateNotes() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        User admin = User.builder().role(com.medicare.backend.features.auth.enums.Role.ADMIN).build();
+        admin.setId(999L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Admin ghi chú").build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(admin);
+        when(appointmentRepository.save(appointment)).thenReturn(appointment);
+
+        appointmentService.updateNotes(11L, request);
+
+        assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
+        assertEquals("Admin ghi chú", appointment.getResultNotes());
+        assertEquals(BookingStatus.COMPLETED, booking.getStatus());
+        verify(appointmentRepository).save(appointment);
+        verify(bookingRequestRepository).save(booking);
+    }
+
+    @Test
+    void getNotes_whenLinkedBookingAndCurrentUserIsAuthorizedReader_returnsNotes() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        appointment.setResultNotes("Ghi chú kết quả");
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        User patient = User.builder().role(com.medicare.backend.features.auth.enums.Role.USER).build();
+        patient.setId(200L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).patient(patient).build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
+
+        String notes = appointmentService.getNotes(11L);
+
+        assertEquals("Ghi chú kết quả", notes);
+        verify(familySecurityUtil).checkCanReadHealthProfile(7L);
+    }
+
+    @Test
+    void getNotes_whenLinkedBookingAndCurrentUserIsAssignedDoctor_returnsNotesWithoutProfileCheck() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        appointment.setResultNotes("Ghi chú bác sĩ");
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
+
+        String notes = appointmentService.getNotes(11L);
+
+        assertEquals("Ghi chú bác sĩ", notes);
+        verify(familySecurityUtil, never()).checkCanReadHealthProfile(7L);
+    }
+
+    @Test
+    void getNotes_whenLinkedBookingAndUserUnauthorized_throwsAccessDenied() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        User doctor = User.builder().role(com.medicare.backend.features.auth.enums.Role.DOCTOR).build();
+        doctor.setId(100L);
+        User stranger = User.builder().role(com.medicare.backend.features.auth.enums.Role.USER).build();
+        stranger.setId(300L);
+        BookingRequest booking = BookingRequest.builder().doctor(doctor).build();
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(stranger);
+        when(familySecurityUtil.checkCanReadHealthProfile(7L))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("No access"));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> appointmentService.getNotes(11L));
+    }
+
+    @Test
+    void getNotes_whenStandaloneAppointment_usesStandaloneAccessCheck() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        appointment.setResultNotes("Ghi chú cá nhân");
+
+        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
+
+        String notes = appointmentService.getNotes(11L);
+
+        assertEquals("Ghi chú cá nhân", notes);
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
     }
 
     @Test

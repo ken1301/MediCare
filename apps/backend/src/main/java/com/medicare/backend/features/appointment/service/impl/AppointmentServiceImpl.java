@@ -12,20 +12,24 @@ import com.medicare.backend.features.appointment.enums.AppointmentStatus;
 import com.medicare.backend.features.appointment.mapper.AppointmentMapper;
 import com.medicare.backend.features.appointment.repository.AppointmentRepository;
 import com.medicare.backend.features.appointment.service.AppointmentService;
-import com.medicare.backend.features.family.util.FamilySecurityUtil;
-import com.medicare.backend.features.healthprofile.entity.HealthProfile;
-import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -222,7 +226,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     public String getNotes(Long id) {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
-        assertAppointmentAccess(appointment);
+        Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
+        assertCanReadNotes(appointment, bookingOpt);
         return appointment.getResultNotes();
     }
 
@@ -231,7 +236,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     public AppointmentResponse updateNotes(Long id, AppointmentNotesRequest request) {
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
-        assertAppointmentAccess(appointment);
+        Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
+        assertCanWriteNotes(appointment, bookingOpt);
 
         appointment.setResultNotes(request.getResultNotes());
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -242,7 +248,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         appointment.setStatus(AppointmentStatus.COMPLETED);
         Appointment saved = appointmentRepository.save(appointment);
 
-        bookingRequestRepository.findByAppointment(saved).ifPresent(booking -> {
+        bookingOpt.ifPresent(booking -> {
             if (booking.getStatus() == BookingStatus.APPROVED
                     || booking.getStatus() == BookingStatus.ACTIVE
                     || booking.getStatus() == BookingStatus.RESTRICTED) {
@@ -255,6 +261,44 @@ public class AppointmentServiceImpl implements AppointmentService {
         });
 
         return appointmentMapper.toResponse(saved);
+    }
+
+    private void assertCanReadNotes(Appointment appointment, Optional<BookingRequest> bookingOpt) {
+        if (bookingOpt.isPresent()) {
+            BookingRequest booking = bookingOpt.get();
+            User currentUser = familySecurityUtil.getCurrentUser();
+            if (currentUser != null && currentUser.getRole() == Role.ADMIN) {
+                return;
+            }
+            if (currentUser != null
+                    && currentUser.getRole() == Role.DOCTOR
+                    && booking.getDoctor() != null
+                    && Objects.equals(booking.getDoctor().getId(), currentUser.getId())) {
+                return;
+            }
+            familySecurityUtil.checkCanReadHealthProfile(appointment.getHealthProfile().getId());
+        } else {
+            assertAppointmentAccess(appointment);
+        }
+    }
+
+    private void assertCanWriteNotes(Appointment appointment, Optional<BookingRequest> bookingOpt) {
+        if (bookingOpt.isPresent()) {
+            BookingRequest booking = bookingOpt.get();
+            User currentUser = familySecurityUtil.getCurrentUser();
+            boolean isAdmin = currentUser != null && currentUser.getRole() == Role.ADMIN;
+            boolean isAssignedDoctor = currentUser != null
+                    && currentUser.getRole() == Role.DOCTOR
+                    && booking.getDoctor() != null
+                    && Objects.equals(booking.getDoctor().getId(), currentUser.getId());
+
+            if (!isAdmin && !isAssignedDoctor) {
+                throw new AccessDeniedException(
+                        "Chỉ bác sĩ được phân công hoặc quản trị viên mới có quyền cập nhật ghi chú kết quả khám");
+            }
+        } else {
+            assertAppointmentAccess(appointment);
+        }
     }
 
     private void assertAppointmentAccess(Appointment appointment) {
