@@ -240,7 +240,7 @@ fun GroupPostDetailScreen(
 
     if (state.isCommentSheetVisible) {
         ModalBottomSheet(
-            onDismissRequest = { viewModel.closeCommentSheet() },
+            onDismissRequest = { if (!state.isSubmittingComment) viewModel.closeCommentSheet() },
             sheetState = sheetState,
             containerColor = Color.White,
         ) {
@@ -310,6 +310,7 @@ fun GroupPostDetailScreen(
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("Viết bình luận...") },
                         maxLines = 3,
+                        enabled = !state.isSubmittingComment,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -321,9 +322,17 @@ fun GroupPostDetailScreen(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                        enabled = commentText.isNotBlank(),
+                        enabled = commentText.isNotBlank() && !state.isSubmittingComment,
                     ) {
-                        Text("Gửi")
+                        if (state.isSubmittingComment) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Gửi")
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
@@ -374,8 +383,9 @@ fun GroupPostDetailScreen(
     }
 
     editTarget?.let { post ->
+        val isEditing = state.inFlightEditPostIds.contains(post.id)
         AlertDialog(
-            onDismissRequest = { editTarget = null },
+            onDismissRequest = { if (!isEditing) editTarget = null },
             title = { Text("Chỉnh sửa bài viết", fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -385,6 +395,7 @@ fun GroupPostDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Tiêu đề") },
                         singleLine = true,
+                        enabled = !isEditing,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -394,6 +405,7 @@ fun GroupPostDetailScreen(
                         label = { Text("Nội dung") },
                         minLines = 4,
                         maxLines = 8,
+                        enabled = !isEditing,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
@@ -402,6 +414,7 @@ fun GroupPostDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Tags") },
                         singleLine = true,
+                        enabled = !isEditing,
                     )
                 }
             },
@@ -412,14 +425,25 @@ fun GroupPostDetailScreen(
                             editTarget = null
                         }
                     },
-                    enabled = editTitle.isNotBlank() && editContent.isNotBlank(),
+                    enabled = editTitle.isNotBlank() && editContent.isNotBlank() && !isEditing,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                 ) {
-                    Text("Gửi lại duyệt")
+                    if (isEditing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Gửi lại duyệt")
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) {
+                TextButton(
+                    onClick = { editTarget = null },
+                    enabled = !isEditing
+                ) {
                     Text("Hủy")
                 }
             },

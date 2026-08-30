@@ -41,6 +41,8 @@ data class GroupPostDetailState(
     val commentsList: List<GroupPostComment> = emptyList(),
     val isCommentsLoading: Boolean = false,
     val commentError: String? = null,
+    val isSubmittingComment: Boolean = false,
+    val inFlightEditPostIds: Set<Long> = emptySet(),
 
     val currentUserId: Long? = null,
     val members: List<GroupMember> = emptyList(),
@@ -185,21 +187,37 @@ class GroupPostDetailViewModel(
             _uiState.update { it.copy(error = "Tiêu đề và nội dung không được để trống") }
             return
         }
+        var acquired = false
+        _uiState.update { state ->
+            if (state.inFlightEditPostIds.contains(postId)) {
+                acquired = false
+                state
+            } else {
+                acquired = true
+                state.copy(inFlightEditPostIds = state.inFlightEditPostIds + postId)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            runCatching {
-                communityRepository.updatePost(postId, title.trim(), content.trim(), tags?.trim())
-            }.onSuccess {
-                _uiState.update {
-                    it.copy(
-                        activeTab = GroupPostTab.MY_POSTS,
-                        error = null,
-                        message = "Bài viết đã được gửi lại để duyệt"
-                    )
+            try {
+                runCatching {
+                    communityRepository.updatePost(postId, title.trim(), content.trim(), tags?.trim())
+                }.onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            activeTab = GroupPostTab.MY_POSTS,
+                            error = null,
+                            message = "Bài viết đã được gửi lại để duyệt"
+                        )
+                    }
+                    onSuccess?.invoke()
+                    loadPosts()
+                }.onFailure { error ->
+                    _uiState.update { it.copy(error = error.userMessage("Không thể cập nhật bài viết")) }
                 }
-                onSuccess?.invoke()
-                loadPosts()
-            }.onFailure { error ->
-                _uiState.update { it.copy(error = error.userMessage("Không thể cập nhật bài viết")) }
+            } finally {
+                _uiState.update { it.copy(inFlightEditPostIds = it.inFlightEditPostIds - postId) }
             }
         }
     }
@@ -379,6 +397,7 @@ class GroupPostDetailViewModel(
     }
 
     fun closeCommentSheet() {
+        if (_uiState.value.isSubmittingComment) return
         _uiState.update { 
             it.copy(
                 isCommentSheetVisible = false,
@@ -409,33 +428,54 @@ class GroupPostDetailViewModel(
     }
 
     fun submitComment(content: String, onSuccess: (() -> Unit)? = null) {
-        val postId = _uiState.value.selectedPostIdForComments ?: return
+        val targetPostId = _uiState.value.selectedPostIdForComments ?: return
         if (content.isBlank()) return
 
-        viewModelScope.launch {
-            val result = communityRepository.createGroupPostComment(postId, content)
-            if (result.isSuccess) {
-                val newComment = result.getOrThrow()
-                _uiState.update { state ->
-                    val updatedComments = listOf(newComment) + state.commentsList
-                    val updatePosts = { posts: List<GroupPost> ->
-                        posts.map { post ->
-                            if (post.id == postId) {
-                                post.copy(commentCount = post.commentCount + 1)
-                            } else post
-                        }
-                    }
-                    state.copy(
-                        commentsList = updatedComments,
-                        approvedPosts = updatePosts(state.approvedPosts),
-                        myPosts = updatePosts(state.myPosts)
-                    )
-                }
-                onSuccess?.invoke()
+        var acquired = false
+        _uiState.update { state ->
+            if (state.isSubmittingComment) {
+                acquired = false
+                state
             } else {
-                _uiState.update {
-                    it.copy(commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Không thể gửi bình luận"))
+                acquired = true
+                state.copy(isSubmittingComment = true)
+            }
+        }
+        if (!acquired) return
+
+        viewModelScope.launch {
+            try {
+                val result = communityRepository.createGroupPostComment(targetPostId, content)
+                if (result.isSuccess) {
+                    val newComment = result.getOrThrow()
+                    _uiState.update { state ->
+                        val updatePosts = { posts: List<GroupPost> ->
+                            posts.map { post ->
+                                if (post.id == targetPostId) {
+                                    post.copy(commentCount = post.commentCount + 1)
+                                } else post
+                            }
+                        }
+                        val isStillSelected = state.selectedPostIdForComments == targetPostId && state.isCommentSheetVisible
+                        val updatedComments = if (isStillSelected) {
+                            listOf(newComment) + state.commentsList
+                        } else {
+                            state.commentsList
+                        }
+                        state.copy(
+                            commentsList = updatedComments,
+                            approvedPosts = updatePosts(state.approvedPosts),
+                            myPosts = updatePosts(state.myPosts)
+                        )
+                    }
+                    onSuccess?.invoke()
+                } else {
+                    _uiState.update {
+                        it.copy(commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Không thể gửi bình luận"))
+                    }
                 }
+            } finally {
+                _uiState.update { it.copy(isSubmittingComment = false) }
             }
         }
     }

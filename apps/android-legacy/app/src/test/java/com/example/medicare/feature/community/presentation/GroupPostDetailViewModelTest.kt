@@ -1,12 +1,51 @@
 package com.example.medicare.feature.community.presentation
 
+import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.MediaApi
+import com.example.medicare.core.data.network.MediaUploadResponse
 import com.example.medicare.core.data.network.userMessage
+import com.example.medicare.core.data.storage.SecureSessionManager
+import com.example.medicare.core.data.storage.SessionEvent
+import com.example.medicare.core.data.storage.SessionGeneration
+import com.example.medicare.feature.chat.domain.model.ChatGroup
+import com.example.medicare.feature.chat.domain.model.ChatGroupPreview
+import com.example.medicare.feature.community.data.remote.CommunityApi
+import com.example.medicare.feature.community.data.remote.ReportPostRequest
+import com.example.medicare.feature.community.data.repository.CommunityRepository
+import com.example.medicare.feature.community.domain.model.Article
+import com.example.medicare.feature.community.domain.model.ArticleComment
+import com.example.medicare.feature.community.domain.model.ArticleLikeResponse
+import com.example.medicare.feature.community.domain.model.CreateArticleRequest
+import com.example.medicare.feature.community.domain.model.CreateGroupPostCommentRequest
+import com.example.medicare.feature.community.domain.model.CreateGroupPostRequest
+import com.example.medicare.feature.community.domain.model.GroupGovernanceAuditEntry
+import com.example.medicare.feature.community.domain.model.GroupMember
 import com.example.medicare.feature.community.domain.model.GroupPost
+import com.example.medicare.feature.community.domain.model.GroupPostComment
 import com.example.medicare.feature.community.domain.model.GroupPostInteractionResponse
+import com.example.medicare.feature.community.domain.model.PageResponse
+import com.example.medicare.feature.community.domain.model.UpdateGroupRoleRequest
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.Response
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class GroupPostDetailViewModelTest {
 
     @Test
@@ -83,4 +122,399 @@ class GroupPostDetailViewModelTest {
         val nonAuthorizedState = GroupPostDetailState(isModerator = false, canManageMembers = false)
         assertEquals(false, nonAuthorizedState.canManageMembers || nonAuthorizedState.isModerator)
     }
+
+    @Test
+    fun second_submitComment_while_first_is_pending_invokes_repository_once() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completable = CompletableDeferred<Response<ApiResponse<GroupPostComment>>>()
+            val api = FakeCommunityApi().apply {
+                createCommentCompletable = completable
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val sessionManager = createFakeSecureSessionManager()
+            val viewModel = GroupPostDetailViewModel(groupId = 1L, communityRepository = repository, secureSessionManager = sessionManager)
+
+            viewModel.openCommentSheet(postId = 10L)
+            testScheduler.runCurrent()
+
+            viewModel.submitComment("Comment 1")
+            viewModel.submitComment("Comment 2")
+
+            assertEquals(true, viewModel.uiState.value.isSubmittingComment)
+            testScheduler.runCurrent()
+            assertEquals(1, api.createCommentCallCount)
+
+            completable.complete(
+                Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = GroupPostComment(id = 1L, groupPostId = 10L, content = "Comment 1"),
+                        message = "ok"
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, api.createCommentCallCount)
+            assertEquals(false, viewModel.uiState.value.isSubmittingComment)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun submitComment_flag_resets_on_success_and_failure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val sessionManager = createFakeSecureSessionManager()
+            val viewModel = GroupPostDetailViewModel(groupId = 1L, communityRepository = repository, secureSessionManager = sessionManager)
+
+            viewModel.openCommentSheet(postId = 10L)
+
+            viewModel.submitComment("Success comment")
+            advanceUntilIdle()
+            assertEquals(false, viewModel.uiState.value.isSubmittingComment)
+
+            api.createCommentResult = Response.error(400, "Bad Request".toResponseBody("application/json".toMediaTypeOrNull()))
+            viewModel.submitComment("Fail comment")
+            advanceUntilIdle()
+            assertEquals(false, viewModel.uiState.value.isSubmittingComment)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun second_updatePost_for_same_post_while_pending_invokes_repository_once() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completable = CompletableDeferred<Response<ApiResponse<GroupPost>>>()
+            val api = FakeCommunityApi().apply {
+                updatePostCompletable = completable
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val sessionManager = createFakeSecureSessionManager()
+            val viewModel = GroupPostDetailViewModel(groupId = 1L, communityRepository = repository, secureSessionManager = sessionManager)
+            testScheduler.runCurrent()
+
+            viewModel.updatePost(postId = 20L, title = "Title", content = "Content 1", tags = "tag")
+            viewModel.updatePost(postId = 20L, title = "Title", content = "Content 2", tags = "tag")
+
+            assertTrue(viewModel.uiState.value.inFlightEditPostIds.contains(20L))
+            testScheduler.runCurrent()
+            assertEquals(1, api.updatePostCallCount)
+
+            completable.complete(
+                Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = GroupPost(id = 20L, socialGroupId = 1L, title = "Title", content = "Content 1"),
+                        message = "ok"
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, api.updatePostCallCount)
+            assertFalse(viewModel.uiState.value.inFlightEditPostIds.contains(20L))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun updatePost_guard_resets_on_success_and_failure() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val sessionManager = createFakeSecureSessionManager()
+            val viewModel = GroupPostDetailViewModel(groupId = 1L, communityRepository = repository, secureSessionManager = sessionManager)
+
+            viewModel.updatePost(postId = 30L, title = "Title 1", content = "Content 1", tags = null)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.inFlightEditPostIds.contains(30L))
+
+            api.updatePostResult = Response.error(500, "Error".toResponseBody("application/json".toMediaTypeOrNull()))
+            viewModel.updatePost(postId = 30L, title = "Title 2", content = "Content 2", tags = null)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.inFlightEditPostIds.contains(30L))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun no_stale_comment_is_inserted_into_a_different_selected_post() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completable = CompletableDeferred<Response<ApiResponse<GroupPostComment>>>()
+            val api = FakeCommunityApi().apply {
+                createCommentCompletable = completable
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val sessionManager = createFakeSecureSessionManager()
+            val viewModel = GroupPostDetailViewModel(groupId = 1L, communityRepository = repository, secureSessionManager = sessionManager)
+
+            viewModel.openCommentSheet(postId = 10L)
+            testScheduler.runCurrent()
+
+            viewModel.submitComment("Comment for post 10")
+
+            viewModel.openCommentSheet(postId = 99L)
+            testScheduler.runCurrent()
+
+            val comment10 = GroupPostComment(id = 500L, groupPostId = 10L, content = "Comment for post 10", authorName = "Alice")
+            completable.complete(
+                Response.success(ApiResponse(success = true, data = comment10, message = "ok"))
+            )
+            advanceUntilIdle()
+
+            val currentComments = viewModel.uiState.value.commentsList
+            assertFalse(currentComments.any { it.id == 500L })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+}
+
+private class FakeCommunityApi : CommunityApi {
+    var createCommentCallCount = 0
+    var updatePostCallCount = 0
+
+    var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
+    var createCommentResult: Response<ApiResponse<GroupPostComment>>? = null
+
+    var updatePostCompletable: CompletableDeferred<Response<ApiResponse<GroupPost>>>? = null
+    var updatePostResult: Response<ApiResponse<GroupPost>>? = null
+
+    override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun discoverGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun preview(id: Long): Response<ApiResponse<ChatGroupPreview>> =
+        Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group", myRole = "MEMBER", joined = true), "ok"))
+
+    override suspend fun join(id: Long): Response<ApiResponse<ChatGroupPreview>> =
+        Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group"), "ok"))
+
+    override suspend fun posts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
+    override suspend fun myPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
+    override suspend fun pendingPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
+    override suspend fun approvePost(id: Long): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun rejectPost(id: Long, reason: String): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun sendPost(id: Long, request: CreateGroupPostRequest): Response<ApiResponse<GroupPost>> =
+        Response.success(ApiResponse(true, GroupPost(id = 1L, socialGroupId = id, content = request.content), "ok"))
+
+    override suspend fun likeGroupPost(id: Long): Response<ApiResponse<GroupPostInteractionResponse>> =
+        Response.success(ApiResponse(true, GroupPostInteractionResponse(id, true, 1L), "ok"))
+
+    override suspend fun getGroupPostComments(id: Long): Response<ApiResponse<PageResponse<GroupPostComment>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
+
+    override suspend fun createGroupPostComment(
+        id: Long,
+        request: CreateGroupPostCommentRequest
+    ): Response<ApiResponse<GroupPostComment>> {
+        createCommentCallCount++
+        createCommentCompletable?.let { return it.await() }
+        return createCommentResult ?: Response.success(
+            ApiResponse(
+                success = true,
+                data = GroupPostComment(id = 101L, groupPostId = id, content = request.content, authorName = "Test"),
+                message = "ok"
+            )
+        )
+    }
+
+    override suspend fun getArticles(): Response<ApiResponse<List<Article>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun createArticle(request: CreateArticleRequest): Response<ApiResponse<Article>> =
+        Response.success(ApiResponse(true, Article(id = 1L, title = request.title, content = request.content), "ok"))
+
+    override suspend fun toggleArticleLike(id: Long): Response<ApiResponse<ArticleLikeResponse>> =
+        Response.success(ApiResponse(true, ArticleLikeResponse(id, true, 1L), "ok"))
+
+    override suspend fun getArticleComments(id: Long): Response<ApiResponse<List<ArticleComment>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun createArticleComment(id: Long, request: com.example.medicare.feature.community.domain.model.CreateArticleCommentRequest): Response<ApiResponse<ArticleComment>> =
+        Response.success(ApiResponse(true, ArticleComment(id = 1L, articleId = id, content = request.content), "ok"))
+
+    override suspend fun leave(id: Long): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun kickMember(id: Long, userId: Long, reason: String): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun reportPost(id: Long, request: ReportPostRequest): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun createGroupRequest(request: com.example.medicare.feature.community.domain.model.CreateGroupCreationRequest): Response<ApiResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>> =
+        throw UnsupportedOperationException("Not implemented")
+
+    override suspend fun getMyGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun getAdminGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun approveGroupRequest(id: Long): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun rejectGroupRequest(id: Long, reason: String): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun getMembers(id: Long): Response<ApiResponse<List<GroupMember>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun getGovernanceAuditLogs(id: Long): Response<ApiResponse<List<GroupGovernanceAuditEntry>>> =
+        Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun freezeGroup(id: Long, reason: String): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun unfreezeGroup(id: Long, reason: String): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun updateMemberRole(id: Long, userId: Long, request: UpdateGroupRoleRequest): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun groupMessages(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.data.remote.ChatMessageResponseDto>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
+    override suspend fun sendGroupMessage(id: Long, request: com.example.medicare.feature.community.data.remote.SendGroupMessageRequest): Response<ApiResponse<com.example.medicare.feature.community.data.remote.ChatMessageResponseDto>> =
+        throw UnsupportedOperationException("Not implemented")
+
+    override suspend fun reportGroupMessage(id: Long, request: ReportPostRequest): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+
+    override suspend fun updatePost(id: Long, request: CreateGroupPostRequest): Response<ApiResponse<GroupPost>> {
+        updatePostCallCount++
+        updatePostCompletable?.let { return it.await() }
+        return updatePostResult ?: Response.success(
+            ApiResponse(
+                success = true,
+                data = GroupPost(id = id, socialGroupId = 1L, title = request.title ?: "", content = request.content),
+                message = "ok"
+            )
+        )
+    }
+
+    override suspend fun deletePost(id: Long): Response<ApiResponse<Unit>> =
+        Response.success(ApiResponse(true, Unit, "ok"))
+}
+
+private class FakeMediaApi : MediaApi {
+    override suspend fun upload(
+        file: MultipartBody.Part,
+        category: String?
+    ): Response<ApiResponse<MediaUploadResponse>> {
+        return Response.success(
+            ApiResponse(true, MediaUploadResponse("file", "image/jpeg", 100, "http://media/file"), "ok")
+        )
+    }
+}
+
+private fun createFakeSecureSessionManager(): SecureSessionManager {
+    val unsafeField = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe")
+    unsafeField.isAccessible = true
+    val unsafe = unsafeField.get(null) as sun.misc.Unsafe
+    val sessionManager = unsafe.allocateInstance(SecureSessionManager::class.java) as SecureSessionManager
+
+    val storage = mutableMapOf<String, Any?>()
+
+    val fakeEditor = java.lang.reflect.Proxy.newProxyInstance(
+        android.content.SharedPreferences.Editor::class.java.classLoader,
+        arrayOf(android.content.SharedPreferences.Editor::class.java)
+    ) { proxy, method, args ->
+        when (method?.name) {
+            "putString", "putLong", "putBoolean", "putInt", "putFloat", "putStringSet" -> {
+                if (args != null && args.size >= 2 && args[0] is String) {
+                    storage[args[0] as String] = args[1]
+                }
+                proxy
+            }
+            "remove" -> {
+                if (args != null && args.size >= 1 && args[0] is String) {
+                    storage.remove(args[0] as String)
+                }
+                proxy
+            }
+            "clear" -> {
+                storage.clear()
+                proxy
+            }
+            "apply", "commit" -> null
+            else -> proxy
+        }
+    } as android.content.SharedPreferences.Editor
+
+    @Suppress("UNCHECKED_CAST")
+    val fakePrefs = java.lang.reflect.Proxy.newProxyInstance(
+        android.content.SharedPreferences.Editor::class.java.classLoader,
+        arrayOf(android.content.SharedPreferences::class.java)
+    ) { _, method, args ->
+        when (method?.name) {
+            "getString" -> storage[args[0] as String] as? String ?: args[1]
+            "getLong" -> storage[args[0] as String] as? Long ?: args[1]
+            "getBoolean" -> storage[args[0] as String] as? Boolean ?: args[1]
+            "getInt" -> storage[args[0] as String] as? Int ?: args[1]
+            "getFloat" -> storage[args[0] as String] as? Float ?: args[1]
+            "getStringSet" -> storage[args[0] as String] as? Set<String> ?: args[1]
+            "contains" -> storage.containsKey(args[0] as String)
+            "edit" -> fakeEditor
+            else -> null
+        }
+    } as android.content.SharedPreferences
+
+    fun setField(name: String, value: Any?) {
+        val field = SecureSessionManager::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        field.set(sessionManager, value)
+    }
+
+    setField("encryptedPrefs", fakePrefs)
+    setField("sessionGeneration", SessionGeneration())
+    setField("_tokenFlow", MutableStateFlow<String?>(null))
+    setField("tokenFlow", MutableStateFlow<String?>(null))
+    setField("_refreshTokenFlow", MutableStateFlow<String?>(null))
+    setField("refreshTokenFlow", MutableStateFlow<String?>(null))
+    setField("_sessionEvents", MutableSharedFlow<SessionEvent>(extraBufferCapacity = 1))
+    setField("sessionEvents", MutableSharedFlow<SessionEvent>(extraBufferCapacity = 1))
+    setField("_familyIdFlow", MutableStateFlow<String?>(null))
+    setField("familyIdFlow", MutableStateFlow<String?>(null))
+    setField("_activeProfileIdFlow", MutableStateFlow<Long?>(null))
+    setField("activeProfileIdFlow", MutableStateFlow<Long?>(null))
+    setField("_userRoleFlow", MutableStateFlow<String?>(null))
+    setField("userRoleFlow", MutableStateFlow<String?>(null))
+    setField("_userEmailFlow", MutableStateFlow<String?>(null))
+    setField("userEmailFlow", MutableStateFlow<String?>(null))
+    setField("_userNameFlow", MutableStateFlow<String?>(null))
+    setField("userNameFlow", MutableStateFlow<String?>(null))
+    setField("_userAvatarFlow", MutableStateFlow<String?>(null))
+    setField("userAvatarFlow", MutableStateFlow<String?>(null))
+
+    return sessionManager
 }
