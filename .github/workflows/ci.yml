@@ -184,6 +184,27 @@ jobs:
             -f infra/compose/docker-compose.yml \
             -f infra/compose/docker-compose.monitoring.yml \
             --profile monitoring config --quiet
+          docker run --rm \
+            --entrypoint promtool \
+            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 \
+            check config /etc/prometheus/prometheus.yml
+
+          docker run --rm \
+            --entrypoint promtool \
+            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 \
+            check rules /etc/prometheus/alerts.yml
+
+          docker run --rm \
+            --entrypoint amtool \
+            -v "$GITHUB_WORKSPACE/infra/monitoring/alertmanager:/etc/alertmanager:ro" \
+            prom/alertmanager:v0.27.0 \
+            check-config /etc/alertmanager/alertmanager.yml
+
+          python -m json.tool \
+            infra/monitoring/grafana/dashboards/medicare-overview.json \
+            >/dev/null
 
   docker-scout:
     runs-on: ubuntu-latest
