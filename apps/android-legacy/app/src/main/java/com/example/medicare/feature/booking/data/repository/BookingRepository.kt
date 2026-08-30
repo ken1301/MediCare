@@ -57,8 +57,7 @@ class BookingRepository(
                 safeServerMessage(rawError, "Không thể gửi yêu cầu đặt lịch (${response.code()})")
             )
         }
-        val body = response.body()
-        return body?.data ?: throw IllegalStateException(body?.message ?: "Thiếu dữ liệu phản hồi khi tạo yêu cầu")
+        return response.body().requireData("Thiếu dữ liệu phản hồi khi tạo yêu cầu")
     }
 
     override suspend fun confirmSchedule(

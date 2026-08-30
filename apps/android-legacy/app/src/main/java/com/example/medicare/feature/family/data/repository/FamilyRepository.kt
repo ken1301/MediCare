@@ -6,6 +6,7 @@ import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.requireSuccess
+import com.example.medicare.core.data.network.userException
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.family.domain.port.FamilyDataSource
 import com.example.medicare.feature.profile.domain.port.MedicalProfileDataSource
@@ -345,7 +346,7 @@ class FamilyRepository(
             }
             runCatching {
                 response.body().requireSuccess("Không thể cập nhật hồ sơ")
-            }.onFailure { return Result.failure(Exception(it.message ?: "Không thể cập nhật hồ sơ", it)) }
+            }.onFailure { return Result.failure(it.userException("Không thể cập nhật hồ sơ")) }
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
