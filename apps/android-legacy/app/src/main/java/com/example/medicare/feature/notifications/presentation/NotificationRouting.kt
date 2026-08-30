@@ -8,6 +8,8 @@ internal enum class NotificationDestination {
     DOCTOR_VERIFICATION,
     DOCTOR_WORKSPACE,
     PATIENT_BOOKINGS,
+    GROUP_CHAT,
+    GROUP_POST,
     FAMILY_TAB,
     MEDICINE_SCHEDULE,
     HOME_TAB,
@@ -48,6 +50,8 @@ internal fun resolveNotificationRouting(
             consumeOnly = true
         )
 
+        "GROUP_CHAT" -> groupTargetDecision(NotificationDestination.GROUP_CHAT, notification)
+        "GROUP_POST" -> groupTargetDecision(NotificationDestination.GROUP_POST, notification)
         "FAMILY",
         "FAMILY_INVITATION",
         "FAMILY_CHAT" -> NotificationRoutingDecision(NotificationDestination.FAMILY_TAB)
@@ -80,5 +84,16 @@ internal fun resolveNotificationRouting(
 
             else -> NotificationRoutingDecision(NotificationDestination.NONE)
         }
+    }
+}
+
+private fun groupTargetDecision(
+    destination: NotificationDestination,
+    notification: NotificationItem
+): NotificationRoutingDecision {
+    return if (notification.referenceId != null && notification.referenceId > 0L) {
+        NotificationRoutingDecision(destination)
+    } else {
+        NotificationRoutingDecision(NotificationDestination.NONE)
     }
 }

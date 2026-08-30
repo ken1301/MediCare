@@ -158,6 +158,26 @@ fun MainNavigation() {
         backStack.add(PatientBookingCenter)
         NotificationOpenResult.OPENED
       }
+      NotificationDestination.GROUP_CHAT -> {
+        val groupId = notification.referenceId
+        if (groupId != null && groupId > 0L) {
+          closeNotificationsCenterIfVisible()
+          backStack.add(ChatRoom(groupId, "Nhóm"))
+          NotificationOpenResult.OPENED
+        } else {
+          NotificationOpenResult.UNHANDLED
+        }
+      }
+      NotificationDestination.GROUP_POST -> {
+        val groupId = notification.referenceId
+        if (groupId != null && groupId > 0L) {
+          closeNotificationsCenterIfVisible()
+          backStack.add(GroupPostDetail(groupId, "Nhóm"))
+          NotificationOpenResult.OPENED
+        } else {
+          NotificationOpenResult.UNHANDLED
+        }
+      }
       NotificationDestination.FAMILY_TAB -> {
         routeToMainTab(MainTabTarget.FAMILY)
         NotificationOpenResult.OPENED
