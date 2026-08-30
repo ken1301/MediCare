@@ -99,7 +99,7 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body(ApiResponse.<ActiveConsultationDto>builder()
                         .success(false)
-                        .message(ex.getMessage())
+                        .message("Bạn đã có một yêu cầu hoặc phiên tư vấn trực tuyến đang hoạt động với bác sĩ này.")
                         .data(new ActiveConsultationDto(
                                 "DUPLICATE_CONSULTATION",
                                 ex.getExistingBookingId(),

@@ -209,13 +209,13 @@ class GlobalExceptionHandlerTest {
     void handleDuplicateActiveConsultation_returnsConflictWithDto() {
         ResponseEntity<ApiResponse<com.medicare.backend.features.booking.dto.response.ActiveConsultationDto>> response =
                 handler.handleDuplicateActiveConsultation(
-                        new DuplicateActiveConsultationException("Active booking exists", 99L, com.medicare.backend.features.booking.enums.BookingStatus.APPROVED)
+                        new DuplicateActiveConsultationException("internal booking id=99; stack trace should not escape", 99L, com.medicare.backend.features.booking.enums.BookingStatus.APPROVED)
                 );
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertNotNull(response.getBody());
         assertFalse(response.getBody().isSuccess());
-        assertEquals("Active booking exists", response.getBody().getMessage());
+        assertEquals("Bạn đã có một yêu cầu hoặc phiên tư vấn trực tuyến đang hoạt động với bác sĩ này.", response.getBody().getMessage());
         assertNotNull(response.getBody().getData());
         assertEquals("DUPLICATE_CONSULTATION", response.getBody().getData().getCode());
         assertEquals(99L, response.getBody().getData().getExistingBookingId());
