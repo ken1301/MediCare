@@ -192,6 +192,25 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun onCreateDependentSubmit_rejectsInvalidDateBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("Child Name", "31/2/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertEquals("Ngày sinh không hợp lệ", viewModel.uiState.value.error)
+            assertTrue(repository.createDependentCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun onCreateDependentSubmit_convertsDateFormatToIso() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

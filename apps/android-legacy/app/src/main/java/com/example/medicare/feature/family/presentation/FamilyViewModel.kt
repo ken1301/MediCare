@@ -12,6 +12,10 @@ import com.example.medicare.feature.family.domain.model.FamilyJoinCodeResponse
 import com.example.medicare.feature.family.domain.model.FamilySummary
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 import retrofit2.HttpException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val FAMILY_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
 data class FamilyUiState(
     val isLoading: Boolean = false,
@@ -379,18 +385,25 @@ class FamilyViewModel(
     }
 
     fun onCreateDependentSubmit(name: String, dob: String, gender: String, relation: String) {
+        if (_uiState.value.isBusy) return
         val familyId = _uiState.value.activeFamilyId ?: return
         
-        // Convert DD/MM/YYYY to YYYY-MM-DD
-        val dateParts = dob.split("/")
-        if (dateParts.size != 3) {
-            _uiState.update { it.copy(error = "Định dạng ngày sinh không đúng") }
+        val parsedDob = runCatching {
+            LocalDate.parse(
+                dob.trim(),
+                DateTimeFormatter.ofPattern("d/M/uuuu")
+                    .withResolverStyle(ResolverStyle.STRICT)
+            )
+        }.getOrNull()
+        if (parsedDob == null) {
+            _uiState.update { it.copy(error = "Ngày sinh không hợp lệ") }
             return
         }
-        val day = dateParts[0].trim().padStart(2, '0')
-        val month = dateParts[1].trim().padStart(2, '0')
-        val year = dateParts[2].trim()
-        val formattedDob = "$year-$month-$day"
+        if (parsedDob.isAfter(LocalDate.now(FAMILY_BUSINESS_ZONE))) {
+            _uiState.update { it.copy(error = "Ngày sinh không được ở tương lai") }
+            return
+        }
+        val formattedDob = parsedDob.toString()
         
         // Convert Gender
         val genderEnum = when (gender) {
