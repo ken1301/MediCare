@@ -55,6 +55,15 @@ class AdminModerationControllerTest {
     }
 
     @Test
+    void getReports_rejectsUnknownStatusInsteadOfSilentlyUsingPending() {
+        assertThatThrownBy(() -> controller.getReports("WAITING_FOR_REVIEW", 0, 20))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Trạng thái báo cáo không hợp lệ");
+
+        verifyNoInteractions(reportTicketRepository);
+    }
+
+    @Test
     void deletePost_delegatesToCommunityKnowledgeService() {
         Long postId = 100L;
 

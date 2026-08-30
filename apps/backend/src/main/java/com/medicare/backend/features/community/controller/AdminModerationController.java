@@ -182,7 +182,7 @@ public class AdminModerationController {
         try {
             return ReportStatus.valueOf(rawStatus == null ? "PENDING" : rawStatus.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
-            return ReportStatus.PENDING;
+            throw new BadRequestException("Trạng thái báo cáo không hợp lệ");
         }
     }
 }
