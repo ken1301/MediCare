@@ -170,6 +170,7 @@ class MedicineViewModel(
         unit: String,
         inventoryUnit: MedicineUnit? = null,
         expiryDate: String?,
+        notes: String? = null,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -219,7 +220,8 @@ class MedicineViewModel(
                         quantity = quantity,
                         unit = unit,
                         inventoryUnit = inventoryUnit,
-                        expiryDate = expiryDate?.ifBlank { null }
+                        expiryDate = expiryDate?.ifBlank { null },
+                        notes = notes?.ifBlank { null }
                     )
                 )
                 if (response.isSuccessful) {
@@ -250,6 +252,7 @@ class MedicineViewModel(
         quantity: Int,
         unit: String,
         expiryDate: String?,
+        notes: String? = null,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -259,6 +262,7 @@ class MedicineViewModel(
             unit = unit,
             inventoryUnit = null,
             expiryDate = expiryDate,
+            notes = notes,
             onSuccess = onSuccess,
             onError = onError
         )

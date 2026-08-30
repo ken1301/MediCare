@@ -44,6 +44,45 @@ private val UriSaver = Saver<Uri?, String>(
     restore = { Uri.parse(it) }
 )
 
+internal val ParsedMedicationListSaver = Saver<List<ParsedMedicationDto>, List<Map<String, Any?>>>(
+    save = { list ->
+        list.map { dto ->
+            mapOf(
+                "medicineName" to dto.medicineName,
+                "totalQuantity" to dto.totalQuantity,
+                "unit" to dto.unit,
+                "dosage" to dto.dosage,
+                "frequency" to dto.frequency,
+                "frequencySource" to dto.frequencySource,
+                "frequencyRequiresReview" to dto.frequencyRequiresReview,
+                "timesPerDay" to dto.timesPerDay,
+                "durationDays" to dto.durationDays,
+                "notes" to dto.notes
+            )
+        }
+    },
+    restore = { list ->
+        list.map { map ->
+            ParsedMedicationDto(
+                medicineName = map["medicineName"] as? String ?: "",
+                totalQuantity = map["totalQuantity"] as? Int,
+                unit = map["unit"] as? String,
+                dosage = map["dosage"] as? String,
+                frequency = map["frequency"] as? String,
+                frequencySource = map["frequencySource"] as? String,
+                frequencyRequiresReview = map["frequencyRequiresReview"] as? Boolean ?: true,
+                timesPerDay = map["timesPerDay"] as? Int,
+                durationDays = map["durationDays"] as? Int,
+                notes = map["notes"] as? String
+            )
+        }
+    }
+)
+
+internal fun normalizeOcrStepState(step: Int, parsedMedications: List<ParsedMedicationDto>): Int {
+    return if (step == 1 && parsedMedications.isEmpty()) 0 else step
+}
+
 @Composable
 fun OcrScannerScreen(
     dashboardViewModel: DashboardViewModel,
@@ -51,14 +90,23 @@ fun OcrScannerScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    var step by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
+    var rawStep by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
     var selectedImageUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
     var rawText by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var parsedMedications by remember { mutableStateOf<List<ParsedMedicationDto>>(emptyList()) }
+    var parsedMedications by rememberSaveable(stateSaver = ParsedMedicationListSaver) {
+        mutableStateOf<List<ParsedMedicationDto>>(emptyList())
+    }
     var pendingCameraUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
+
+    val step = normalizeOcrStepState(rawStep, parsedMedications)
+    LaunchedEffect(step) {
+        if (step != rawStep) {
+            rawStep = step
+        }
+    }
 
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -104,13 +152,18 @@ fun OcrScannerScreen(
                     .border(width = 1.dp, color = Color(0xFFF1F5F9), shape = RoundedCornerShape(0.dp)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = {
-                    if (step == 1) {
-                        step = 0
-                    } else {
-                        onBack()
-                    }
-                }) {
+                IconButton(
+                    onClick = {
+                        if (!isSaving) {
+                            if (step == 1) {
+                                rawStep = 0
+                            } else {
+                                onBack()
+                            }
+                        }
+                    },
+                    enabled = !isSaving
+                ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Quay lại",
@@ -291,7 +344,7 @@ fun OcrScannerScreen(
                                             errorMessage = "AI trả về kết quả rỗng. Vui lòng kiểm tra lại văn bản hoặc cấu hình API Key."
                                         } else {
                                             parsedMedications = results
-                                            step = 1
+                                            rawStep = 1
                                         }
                                     },
                                     onError = { err ->
@@ -383,13 +436,18 @@ fun OcrScannerScreen(
                                             fontSize = 15.sp,
                                             color = Color(0xFF4F46E5)
                                         )
-                                        IconButton(onClick = {
-                                            parsedMedications = parsedMedications.filterIndexed { i, _ -> i != index }
-                                        }) {
+                                        IconButton(
+                                            onClick = {
+                                                if (!isSaving) {
+                                                    parsedMedications = parsedMedications.filterIndexed { i, _ -> i != index }
+                                                }
+                                            },
+                                            enabled = !isSaving
+                                        ) {
                                             Icon(
                                                 Icons.Default.Delete,
                                                 contentDescription = "Xóa dòng",
-                                                tint = Color(0xFFEF4444)
+                                                tint = if (isSaving) Color(0xFF94A3B8) else Color(0xFFEF4444)
                                             )
                                         }
                                     }
@@ -400,13 +458,16 @@ fun OcrScannerScreen(
                                     OutlinedTextField(
                                         value = med.medicineName,
                                         onValueChange = { newName ->
-                                            parsedMedications = parsedMedications.mapIndexed { i, m ->
-                                                if (i == index) m.copy(medicineName = newName) else m
+                                            if (!isSaving) {
+                                                parsedMedications = parsedMedications.mapIndexed { i, m ->
+                                                    if (i == index) m.copy(medicineName = newName) else m
+                                                }
                                             }
                                         },
                                         label = { Text("Tên thuốc") },
                                         modifier = Modifier.fillMaxWidth(),
-                                        singleLine = true
+                                        singleLine = true,
+                                        enabled = !isSaving
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -419,28 +480,34 @@ fun OcrScannerScreen(
                                         OutlinedTextField(
                                             value = (med.totalQuantity ?: "").toString(),
                                             onValueChange = { qtyStr ->
-                                                val newQty = qtyStr.toIntOrNull()
-                                                parsedMedications = parsedMedications.mapIndexed { i, m ->
-                                                    if (i == index) m.copy(totalQuantity = newQty) else m
+                                                if (!isSaving) {
+                                                    val newQty = qtyStr.toIntOrNull()
+                                                    parsedMedications = parsedMedications.mapIndexed { i, m ->
+                                                        if (i == index) m.copy(totalQuantity = newQty) else m
+                                                    }
                                                 }
                                             },
                                             label = { Text("Số lượng") },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             modifier = Modifier.weight(1f),
-                                            singleLine = true
+                                            singleLine = true,
+                                            enabled = !isSaving
                                         )
 
                                         // Unit
                                         OutlinedTextField(
                                             value = med.unit ?: "",
                                             onValueChange = { newUnit ->
-                                                parsedMedications = parsedMedications.mapIndexed { i, m ->
-                                                    if (i == index) m.copy(unit = newUnit) else m
+                                                if (!isSaving) {
+                                                    parsedMedications = parsedMedications.mapIndexed { i, m ->
+                                                        if (i == index) m.copy(unit = newUnit) else m
+                                                    }
                                                 }
                                             },
                                             label = { Text("Đơn vị") },
                                             modifier = Modifier.weight(1f),
-                                            singleLine = true
+                                            singleLine = true,
+                                            enabled = !isSaving
                                         )
                                     }
 
@@ -450,13 +517,16 @@ fun OcrScannerScreen(
                                     OutlinedTextField(
                                         value = med.dosage ?: "",
                                         onValueChange = { newDosage ->
-                                            parsedMedications = parsedMedications.mapIndexed { i, m ->
-                                                if (i == index) m.copy(dosage = newDosage) else m
+                                            if (!isSaving) {
+                                                parsedMedications = parsedMedications.mapIndexed { i, m ->
+                                                    if (i == index) m.copy(dosage = newDosage) else m
+                                                }
                                             }
                                         },
                                         label = { Text("Liều dùng / Cách dùng") },
                                         modifier = Modifier.fillMaxWidth(),
-                                        singleLine = true
+                                        singleLine = true,
+                                        enabled = !isSaving
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -506,12 +576,14 @@ fun OcrScannerScreen(
                         item {
                             Button(
                                 onClick = {
-                                    parsedMedications = parsedMedications + ParsedMedicationDto(
-                                        medicineName = "",
-                                        totalQuantity = 1,
-                                        unit = "viên",
-                                        dosage = ""
-                                    )
+                                    if (!isSaving) {
+                                        parsedMedications = parsedMedications + ParsedMedicationDto(
+                                            medicineName = "",
+                                            totalQuantity = 1,
+                                            unit = "viên",
+                                            dosage = ""
+                                        )
+                                    }
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -521,7 +593,8 @@ fun OcrScannerScreen(
                                     contentColor = Color(0xFF4F46E5)
                                 ),
                                 shape = RoundedCornerShape(12.dp),
-                                border = borderStroke(1.dp, Color(0xFFE2E8F0))
+                                border = borderStroke(1.dp, Color(0xFFE2E8F0)),
+                                enabled = !isSaving
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -555,9 +628,10 @@ fun OcrScannerScreen(
                                     isSaving = true
                                     var savedCount = 0
                                     val failedItems = mutableListOf<ParsedMedicationDto>()
+                                    val saveSnapshot = parsedMedications.toList()
 
                                     fun saveNext(idx: Int) {
-                                        if (idx >= parsedMedications.size) {
+                                        if (idx >= saveSnapshot.size) {
                                             isSaving = false
                                             if (failedItems.isEmpty()) {
                                                 Toast.makeText(context, "Đã lưu thành công $savedCount thuốc vào tủ thuốc!", Toast.LENGTH_LONG).show()
@@ -572,12 +646,13 @@ fun OcrScannerScreen(
                                             }
                                             return
                                         }
-                                        val med = parsedMedications[idx]
+                                        val med = saveSnapshot[idx]
                                         medicineViewModel.addMedicine(
                                             name = med.medicineName,
                                             quantity = med.totalQuantity ?: 1,
                                             unit = med.unit ?: "viên",
                                             expiryDate = null,
+                                            notes = med.dosage,
                                             onSuccess = {
                                                 savedCount++
                                                 saveNext(idx + 1)

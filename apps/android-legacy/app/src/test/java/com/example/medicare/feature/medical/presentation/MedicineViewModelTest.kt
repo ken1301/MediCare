@@ -308,6 +308,82 @@ class MedicineViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun addMedicine_withNotes_normalizesBlankAndPopulatesRequestNotes() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            var successWithNotes = false
+            viewModel.addMedicine(
+                name = "Aspirin",
+                quantity = 1,
+                unit = "viên",
+                expiryDate = null,
+                notes = "Uống sau khi ăn",
+                onSuccess = { successWithNotes = true }
+            )
+            advanceUntilIdle()
+
+            assertTrue(successWithNotes)
+            assertEquals(1, api.addMedicineCalls.size)
+            assertEquals("Uống sau khi ăn", api.addMedicineCalls.last().notes)
+
+            var successWithBlankNotes = false
+            viewModel.addMedicine(
+                name = "Vitamin C",
+                quantity = 2.0,
+                unit = "viên",
+                inventoryUnit = null,
+                expiryDate = null,
+                notes = "   ",
+                onSuccess = { successWithBlankNotes = true }
+            )
+            advanceUntilIdle()
+
+            assertTrue(successWithBlankNotes)
+            assertEquals(2, api.addMedicineCalls.size)
+            assertNull(api.addMedicineCalls.last().notes)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun parsedMedicationListSaver_and_normalizeOcrStepState_preserveDataAndEnforceContract() {
+        val originalList = listOf(
+            ParsedMedicationDto(
+                medicineName = "Paracetamol 500mg",
+                totalQuantity = 10,
+                unit = "viên",
+                dosage = "1 viên / 8 giờ",
+                frequency = "3 lần / ngày",
+                notes = "Uống sau ăn"
+            )
+        )
+
+        val saverScope = object : androidx.compose.runtime.saveable.SaverScope {
+            override fun canBeSaved(value: Any): Boolean = true
+        }
+
+        val saved = with(ParsedMedicationListSaver) { saverScope.save(originalList) }
+        val restored = ParsedMedicationListSaver.restore(saved!!)
+
+        org.junit.Assert.assertNotNull(restored)
+        assertEquals(originalList.size, restored!!.size)
+        assertEquals(originalList.first().medicineName, restored.first().medicineName)
+        assertEquals(originalList.first().dosage, restored.first().dosage)
+        assertEquals(originalList.first().notes, restored.first().notes)
+
+        assertEquals(0, normalizeOcrStepState(step = 1, parsedMedications = emptyList()))
+        assertEquals(1, normalizeOcrStepState(step = 1, parsedMedications = originalList))
+        assertEquals(0, normalizeOcrStepState(step = 0, parsedMedications = emptyList()))
+    }
 }
 
 private class FakeMedicineApi : MedicineApi {
