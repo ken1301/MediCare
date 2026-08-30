@@ -62,6 +62,11 @@ for command_name in age sha256sum docker; do
   }
 done
 
+docker volume inspect "$MEDIA_VOLUME_NAME" >/dev/null 2>&1 || {
+  echo "Media volume does not exist: $MEDIA_VOLUME_NAME" >&2
+  exit 1
+}
+
 (cd "$BACKUP_DIR" && sha256sum --check SHA256SUMS)
 
 compose=(docker compose --env-file "$ENV_FILE" -f infra/compose/docker-compose.yml)

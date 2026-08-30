@@ -206,6 +206,8 @@ jobs:
             infra/monitoring/grafana/dashboards/medicare-overview.json \
             >/dev/null
 
+          bash -n infra/backup/backup.sh infra/backup/restore.sh
+
   docker-scout:
     runs-on: ubuntu-latest
     permissions:
