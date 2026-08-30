@@ -292,7 +292,9 @@ class UserMedicalViewModel(
         val validationError = when {
             fullName.isEmpty() || birthday.isEmpty() || gender.isEmpty() ->
                 "Vui lòng nhập đầy đủ họ tên, ngày sinh và giới tính"
-            parsedBirthday != null && parsedBirthday.isAfter(LocalDate.now(BUSINESS_ZONE)) ->
+            parsedBirthday == null ->
+                "Ngày sinh không hợp lệ"
+            parsedBirthday.isAfter(LocalDate.now(BUSINESS_ZONE)) ->
                 "Ngày sinh không được nằm trong tương lai"
             else -> null
         }

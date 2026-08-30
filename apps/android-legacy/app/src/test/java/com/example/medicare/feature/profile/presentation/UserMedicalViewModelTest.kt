@@ -396,6 +396,28 @@ class UserMedicalViewModelTest {
         }
     }
 
+    @Test
+    fun saveMedicalProfile_rejectsMalformedBirthdayDate() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.onBirthdayChange("2020-02-31")
+
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("Ngày sinh không hợp lệ", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun profile(): HealthProfile {
         return HealthProfile(
             id = 10L,
