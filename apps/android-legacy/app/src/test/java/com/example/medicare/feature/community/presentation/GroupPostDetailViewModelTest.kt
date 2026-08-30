@@ -284,17 +284,107 @@ class GroupPostDetailViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun rapid_duplicateLike_forSamePost_invokesRepositoryOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val post = GroupPost(id = 10L, socialGroupId = 1L, likeCount = 2L, content = "Post")
+            val completable = CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>()
+            val api = FakeCommunityApi().apply {
+                postsResult = Response.success(
+                    ApiResponse(true, PageResponse(listOf(post), 0, 10, 1, 1, true), "ok")
+                )
+                likeGroupPostCompletable = completable
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(
+                groupId = 1L,
+                communityRepository = repository,
+                secureSessionManager = createFakeSecureSessionManager(),
+            )
+            advanceUntilIdle()
+
+            viewModel.toggleLike(10L)
+            viewModel.toggleLike(10L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.likeGroupPostCallCount)
+            assertTrue(viewModel.uiState.value.inFlightLikePostIds.contains(10L))
+            assertEquals(3L, viewModel.uiState.value.approvedPosts.single().likeCount)
+            assertTrue(viewModel.uiState.value.approvedPosts.single().likedByMe)
+
+            completable.complete(
+                Response.success(
+                    ApiResponse(true, GroupPostInteractionResponse(10L, true, 5L), "ok")
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, api.likeGroupPostCallCount)
+            assertFalse(viewModel.uiState.value.inFlightLikePostIds.contains(10L))
+            assertEquals(5L, viewModel.uiState.value.approvedPosts.single().likeCount)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun failedLike_rollsBackWithoutReloadingPosts() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val post = GroupPost(id = 10L, socialGroupId = 1L, likeCount = 2L, content = "Post")
+            val api = FakeCommunityApi().apply {
+                postsResult = Response.success(
+                    ApiResponse(true, PageResponse(listOf(post), 0, 10, 1, 1, true), "ok")
+                )
+                likeGroupPostResult = Response.error(
+                    500,
+                    "failure".toResponseBody("text/plain".toMediaTypeOrNull()),
+                )
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(
+                groupId = 1L,
+                communityRepository = repository,
+                secureSessionManager = createFakeSecureSessionManager(),
+            )
+            advanceUntilIdle()
+            val postsCallsBeforeLike = api.postsCallCount
+
+            viewModel.toggleLike(10L)
+            advanceUntilIdle()
+
+            assertEquals(1, api.likeGroupPostCallCount)
+            assertEquals(postsCallsBeforeLike, api.postsCallCount)
+            assertFalse(viewModel.uiState.value.inFlightLikePostIds.contains(10L))
+            assertEquals(2L, viewModel.uiState.value.approvedPosts.single().likeCount)
+            assertFalse(viewModel.uiState.value.approvedPosts.single().likedByMe)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeCommunityApi : CommunityApi {
     var createCommentCallCount = 0
     var updatePostCallCount = 0
+    var likeGroupPostCallCount = 0
+    var postsCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
     var createCommentResult: Response<ApiResponse<GroupPostComment>>? = null
 
     var updatePostCompletable: CompletableDeferred<Response<ApiResponse<GroupPost>>>? = null
     var updatePostResult: Response<ApiResponse<GroupPost>>? = null
+
+    var postsResult: Response<ApiResponse<PageResponse<GroupPost>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
+
+    var likeGroupPostCompletable: CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>? = null
+    var likeGroupPostResult: Response<ApiResponse<GroupPostInteractionResponse>>? = null
 
     override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
@@ -309,7 +399,7 @@ private class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group"), "ok"))
 
     override suspend fun posts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
-        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+        postsResult.also { postsCallCount++ }
 
     override suspend fun myPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
@@ -326,8 +416,12 @@ private class FakeCommunityApi : CommunityApi {
     override suspend fun sendPost(id: Long, request: CreateGroupPostRequest): Response<ApiResponse<GroupPost>> =
         Response.success(ApiResponse(true, GroupPost(id = 1L, socialGroupId = id, content = request.content), "ok"))
 
-    override suspend fun likeGroupPost(id: Long): Response<ApiResponse<GroupPostInteractionResponse>> =
-        Response.success(ApiResponse(true, GroupPostInteractionResponse(id, true, 1L), "ok"))
+    override suspend fun likeGroupPost(id: Long): Response<ApiResponse<GroupPostInteractionResponse>> {
+        likeGroupPostCallCount++
+        likeGroupPostCompletable?.let { return it.await() }
+        return likeGroupPostResult
+            ?: Response.success(ApiResponse(true, GroupPostInteractionResponse(id, true, 1L), "ok"))
+    }
 
     override suspend fun getGroupPostComments(id: Long): Response<ApiResponse<PageResponse<GroupPostComment>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))

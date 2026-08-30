@@ -31,6 +31,7 @@ data class GroupPostDetailState(
     val myPosts: List<GroupPost> = emptyList(),
     val pendingPosts: List<GroupPost> = emptyList(),
     val inFlightModerationPostIds: Set<Long> = emptySet(),
+    val inFlightLikePostIds: Set<Long> = emptySet(),
     val isLoading: Boolean = false,
     val postLoadError: String? = null,
     val error: String? = null,
@@ -352,7 +353,19 @@ class GroupPostDetailViewModel(
     }
 
     fun toggleLike(postId: Long) {
+        var acquired = false
+        var originalApprovedPost: GroupPost? = null
+        var originalMyPost: GroupPost? = null
+
         _uiState.update { state ->
+            if (state.inFlightLikePostIds.contains(postId)) {
+                return@update state
+            }
+
+            acquired = true
+            originalApprovedPost = state.approvedPosts.firstOrNull { it.id == postId }
+            originalMyPost = state.myPosts.firstOrNull { it.id == postId }
+
             val updatePosts = { posts: List<GroupPost> ->
                 posts.map { post ->
                     if (post.id == postId) {
@@ -364,21 +377,46 @@ class GroupPostDetailViewModel(
             }
             state.copy(
                 approvedPosts = updatePosts(state.approvedPosts),
-                myPosts = updatePosts(state.myPosts)
+                myPosts = updatePosts(state.myPosts),
+                inFlightLikePostIds = state.inFlightLikePostIds + postId,
             )
         }
 
+        if (!acquired) return
+
         viewModelScope.launch {
-            val result = communityRepository.likeGroupPost(postId)
+            val result = try { communityRepository.likeGroupPost(postId) } catch (error: Exception) { Result.failure(error) }
             result.onSuccess { interaction ->
                 _uiState.update { state ->
                     state.copy(
                         approvedPosts = applyGroupPostLikeResult(state.approvedPosts, interaction),
                         myPosts = applyGroupPostLikeResult(state.myPosts, interaction),
+                        inFlightLikePostIds = state.inFlightLikePostIds - postId,
                     )
                 }
             }.onFailure {
-                loadPosts()
+                _uiState.update { state ->
+                    state.copy(
+                        approvedPosts = state.approvedPosts.restoreGroupPostLikeState(postId, originalApprovedPost),
+                        myPosts = state.myPosts.restoreGroupPostLikeState(postId, originalMyPost),
+                        inFlightLikePostIds = state.inFlightLikePostIds - postId,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun List<GroupPost>.restoreGroupPostLikeState(
+        postId: Long,
+        original: GroupPost?,
+    ): List<GroupPost> = if (original == null) {
+        this
+    } else {
+        map { post ->
+            if (post.id == postId) {
+                post.copy(likedByMe = original.likedByMe, likeCount = original.likeCount)
+            } else {
+                post
             }
         }
     }
