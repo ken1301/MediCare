@@ -197,8 +197,35 @@ public class MediaServiceImpl implements MediaService {
 
     private Resource loadFile(Path safeRelativePath, String normalizedPath) {
         Path root = Path.of(uploadDir).toAbsolutePath().normalize();
-        Path target = root.resolve(safeRelativePath).normalize();
-        if (!target.startsWith(root) || !Files.isRegularFile(target)) {
+        final Path realRoot;
+        try {
+            realRoot = root.toRealPath();
+        } catch (IOException ex) {
+            throw new ResourceNotFoundException("Media file not found: " + normalizedPath);
+        }
+
+        Path target = realRoot.resolve(safeRelativePath).normalize();
+        if (!target.startsWith(realRoot)) {
+            throw new AccessDeniedException("Invalid media path");
+        }
+
+        Path current = realRoot;
+        for (Path segment : realRoot.relativize(target)) {
+            current = current.resolve(segment);
+            if (Files.isSymbolicLink(current)) {
+                throw new AccessDeniedException("Invalid media path");
+            }
+        }
+
+        if (!Files.isRegularFile(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new ResourceNotFoundException("Media file not found: " + normalizedPath);
+        }
+        try {
+            Path realTarget = target.toRealPath(java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            if (!realTarget.startsWith(realRoot)) {
+                throw new AccessDeniedException("Invalid media path");
+            }
+        } catch (IOException ex) {
             throw new ResourceNotFoundException("Media file not found: " + normalizedPath);
         }
         return new FileSystemResource(target);

@@ -197,6 +197,32 @@ class MediaServiceImplTest {
     }
 
     @Test
+    void privateSymlinkFileFailsClosedWhereSupported() throws Exception {
+        Path outsideFile = Files.createTempFile("outside-media", ".png");
+        Path link = uploadDir.resolve("doctor-verifications/42/2026/08/link.png");
+        try {
+            Files.createDirectories(link.getParent());
+            boolean symlinkCreated = false;
+            try {
+                Files.createSymbolicLink(link, outsideFile);
+                symlinkCreated = true;
+            } catch (UnsupportedOperationException | IOException | SecurityException ignored) {
+                // OS / permission may not support symlinks without elevated privileges
+            }
+            org.junit.jupiter.api.Assumptions.assumeTrue(symlinkCreated,
+                    "Symlink creation not supported in current environment");
+
+            ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+            authenticate(user(42L, Role.DOCTOR));
+            assertThrows(AccessDeniedException.class,
+                    () -> mediaService.loadAuthorizedFile("doctor-verifications/42/2026/08/link.png"));
+        } finally {
+            Files.deleteIfExists(link);
+            Files.deleteIfExists(outsideFile);
+        }
+    }
+
+    @Test
     void unregisteredLegacyPrivateFileFailsClosed() {
         authenticate(user(42L, Role.DOCTOR));
         assertThrows(AccessDeniedException.class,
