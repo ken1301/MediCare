@@ -91,7 +91,6 @@ class FamilyViewModelTest {
             advanceUntilIdle()
 
             viewModel.inviteMember("member@example.com", "MEMBER")
-            testScheduler.runCurrent()
             viewModel.inviteMember("member@example.com", "MEMBER")
             testScheduler.runCurrent()
 

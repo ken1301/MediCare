@@ -187,9 +187,6 @@ class FamilyViewModel(
     }
 
     fun inviteMember(email: String, role: String) {
-        if (_uiState.value.isBusy) {
-            return
-        }
         val activeFamilyId = _uiState.value.activeFamilyId
         if (activeFamilyId == null) {
             _uiState.update { it.copy(error = "Vui lòng chọn gia đình trước khi gửi lời mời") }
@@ -202,8 +199,18 @@ class FamilyViewModel(
             return
         }
 
+        var acquired = false
+        _uiState.update { current ->
+            if (current.isBusy) {
+                current
+            } else {
+                acquired = true
+                current.copy(isBusy = true, error = null)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
             val result = repository.inviteMember(activeFamilyId, trimmedEmail, role)
             result.onSuccess {
                 _uiState.update { it.copy(isBusy = false, message = "Đã gửi lời mời") }
