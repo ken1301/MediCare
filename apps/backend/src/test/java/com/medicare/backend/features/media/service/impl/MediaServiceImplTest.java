@@ -601,4 +601,29 @@ class MediaServiceImplTest {
                 new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
         );
     }
+    @Test
+    void uploadFailsClosedWhenCategoryDirectoryIsSymlinkedWhereSupported() throws Exception {
+        authenticate("ROLE_DOCTOR");
+        ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
+        ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
+        Path outsideDir = Files.createTempDirectory("outside-media");
+        Path categoryLink = uploadDir.resolve("articles");
+        try {
+            boolean symlinkCreated = false;
+            try {
+                Files.createSymbolicLink(categoryLink, outsideDir);
+                symlinkCreated = true;
+            } catch (UnsupportedOperationException | IOException | SecurityException ignored) {
+                // OS / permission may not support symlinks without elevated privileges
+            }
+            org.junit.jupiter.api.Assumptions.assumeTrue(symlinkCreated,
+                    "Symlink creation not supported in current environment");
+
+            assertThrows(SecurityException.class,
+                    () -> mediaService.uploadImage(image(), "articles"));
+        } finally {
+            Files.deleteIfExists(categoryLink);
+            Files.deleteIfExists(outsideDir);
+        }
+    }
 }

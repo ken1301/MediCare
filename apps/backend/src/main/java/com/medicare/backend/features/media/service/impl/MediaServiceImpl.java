@@ -93,10 +93,11 @@ public class MediaServiceImpl implements MediaService {
             );
         }
         Path root = Path.of(uploadDir).toAbsolutePath().normalize();
-        Path target = root.resolve(relativePath).normalize();
-
-        if (!target.startsWith(root)) {
-            throw new BadRequestException("Đường dẫn tải lên không hợp lệ");
+        final Path target;
+        try {
+            target = resolveSafeTarget(root, relativePath);
+        } catch (IOException ex) {
+            throw new BadRequestException("Không thể chuẩn bị đường dẫn tải lên");
         }
 
         try {
@@ -434,5 +435,23 @@ public class MediaServiceImpl implements MediaService {
                 && authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority())
                         || "ROLE_ADMIN".equals(authority.getAuthority()));
+    }
+    private Path resolveSafeTarget(Path root, Path relativePath) throws IOException {
+        if (!Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            Files.createDirectories(root);
+        }
+        Path realRoot = root.toRealPath();
+        Path target = realRoot.resolve(relativePath).normalize();
+        if (!target.startsWith(realRoot)) {
+            throw new SecurityException("Target path escapes upload root");
+        }
+        Path current = realRoot;
+        for (Path segment : realRoot.relativize(target)) {
+            current = current.resolve(segment);
+            if (Files.isSymbolicLink(current)) {
+                throw new SecurityException("Symbolic link detected in upload path");
+            }
+        }
+        return target;
     }
 }
