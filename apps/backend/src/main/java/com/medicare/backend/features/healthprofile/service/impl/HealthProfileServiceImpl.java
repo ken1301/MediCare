@@ -92,10 +92,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         HealthProfile dependentProfile = HealthProfile.builder()
                 .user(null)
                 .family(family)
-                .fullName(request.getFullName())
+                .fullName(normalizeRequiredText(request.getFullName(), "Full name is required"))
                 .dateOfBirth(request.getDateOfBirth())
                 .gender(request.getGender())
-                .relationship(request.getRelationship())
+                .relationship(normalizeOptionalText(request.getRelationship()))
                 .isChild(true)
                 .build();
 
@@ -129,15 +129,15 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         HealthProfile healthProfile = HealthProfile.builder()
                 .user(user)
                 .family(family)
-                .fullName(request.getFullName())
+                .fullName(normalizeRequiredText(request.getFullName(), "Họ và tên không được để trống"))
                 .dateOfBirth(request.getDateOfBirth())
                 .gender(request.getGender())
-                .relationship(request.getRelationship())
+                .relationship(normalizeOptionalText(request.getRelationship()))
                 .bloodType(request.getBloodType())
-                .allergies(request.getAllergies())
-                .chronicDiseases(request.getChronicDiseases())
-                .notes(request.getNotes())
-                .avatarUrl(request.getAvatarUrl())
+                .allergies(normalizeOptionalText(request.getAllergies()))
+                .chronicDiseases(normalizeOptionalText(request.getChronicDiseases()))
+                .notes(normalizeOptionalText(request.getNotes()))
+                .avatarUrl(normalizeOptionalText(request.getAvatarUrl()))
                 .isChild(request.getIsChild() != null ? request.getIsChild() : false)
                 .build();
 
@@ -200,12 +200,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
-        healthProfile.setFullName(request.getFullName());
+        healthProfile.setFullName(normalizeRequiredText(request.getFullName(), "Họ và tên không được để trống"));
         healthProfile.setDateOfBirth(request.getDateOfBirth());
         healthProfile.setGender(request.getGender());
-        healthProfile.setRelationship(request.getRelationship());
-        healthProfile.setNotes(request.getNotes());
-        healthProfile.setAvatarUrl(request.getAvatarUrl());
+        healthProfile.setRelationship(normalizeOptionalText(request.getRelationship()));
+        healthProfile.setNotes(normalizeOptionalText(request.getNotes()));
+        healthProfile.setAvatarUrl(normalizeOptionalText(request.getAvatarUrl()));
 
         // Profile ownership/type changes require a dedicated business workflow.
 
@@ -223,17 +223,17 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
-        healthProfile.setFullName(request.getFullName());
+        healthProfile.setFullName(normalizeRequiredText(request.getFullName(), "Họ và tên không được để trống"));
         healthProfile.setDateOfBirth(request.getDateOfBirth());
         healthProfile.setGender(request.getGender());
-        healthProfile.setRelationship(request.getRelationship());
-        healthProfile.setNotes(request.getNotes());
-        healthProfile.setAvatarUrl(request.getAvatarUrl());
+        healthProfile.setRelationship(normalizeOptionalText(request.getRelationship()));
+        healthProfile.setNotes(normalizeOptionalText(request.getNotes()));
+        healthProfile.setAvatarUrl(normalizeOptionalText(request.getAvatarUrl()));
         healthProfile.setBloodType(request.getBloodType());
-        healthProfile.setAllergies(request.getAllergies());
-        healthProfile.setChronicDiseases(request.getChronicDiseases());
-        healthProfile.setEmergencyContactName(request.getEmergencyContactName());
-        healthProfile.setEmergencyContactPhone(request.getEmergencyContactPhone());
+        healthProfile.setAllergies(normalizeOptionalText(request.getAllergies()));
+        healthProfile.setChronicDiseases(normalizeOptionalText(request.getChronicDiseases()));
+        healthProfile.setEmergencyContactName(normalizeOptionalText(request.getEmergencyContactName()));
+        healthProfile.setEmergencyContactPhone(normalizeOptionalText(request.getEmergencyContactPhone()));
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());
@@ -316,10 +316,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", id.toString()));
 
         healthProfile.setBloodType(request.getBloodType());
-        healthProfile.setAllergies(request.getAllergies());
-        healthProfile.setChronicDiseases(request.getChronicDiseases());
-        healthProfile.setEmergencyContactName(request.getEmergencyContactName());
-        healthProfile.setEmergencyContactPhone(request.getEmergencyContactPhone());
+        healthProfile.setAllergies(normalizeOptionalText(request.getAllergies()));
+        healthProfile.setChronicDiseases(normalizeOptionalText(request.getChronicDiseases()));
+        healthProfile.setEmergencyContactName(normalizeOptionalText(request.getEmergencyContactName()));
+        healthProfile.setEmergencyContactPhone(normalizeOptionalText(request.getEmergencyContactPhone()));
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(updatedProfile));
@@ -452,5 +452,21 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (dateOfBirth != null && dateOfBirth.isAfter(java.time.LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Date of birth cannot be in the future");
         }
+    }
+
+    private String normalizeRequiredText(String value, String message) {
+        String normalized = normalizeOptionalText(value);
+        if (normalized == null) {
+            throw new BadRequestException(message);
+        }
+        return normalized;
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        return normalized.isEmpty() ? null : normalized;
     }
 }

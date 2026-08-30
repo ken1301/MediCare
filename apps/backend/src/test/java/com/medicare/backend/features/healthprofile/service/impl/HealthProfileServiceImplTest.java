@@ -216,6 +216,8 @@ class HealthProfileServiceImplTest {
     void createDependentProfile_allowsFamilyOwner() {
         com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request =
                 dependentRequest();
+        request.setFullName("  Kid  ");
+        request.setRelationship("  Child  ");
         FamilyMember owner = FamilyMember.builder()
                 .family(family)
                 .user(user)
@@ -236,7 +238,10 @@ class HealthProfileServiceImplTest {
 
         healthProfileService.createDependentProfile(1L, request);
 
-        verify(healthProfileRepository).save(org.mockito.ArgumentMatchers.any());
+        ArgumentCaptor<HealthProfile> profileCaptor = forClass(HealthProfile.class);
+        verify(healthProfileRepository).save(profileCaptor.capture());
+        assertEquals("Kid", profileCaptor.getValue().getFullName());
+        assertEquals("Child", profileCaptor.getValue().getRelationship());
     }
 
     @Test
@@ -281,19 +286,19 @@ class HealthProfileServiceImplTest {
         HealthProfileResponse mapped = HealthProfileResponse.builder().id(106L).build();
 
         HealthProfileFullUpdateRequest request = HealthProfileFullUpdateRequest.builder()
-                .fullName("Updated name")
+                .fullName("  Updated name  ")
                 .dateOfBirth(LocalDate.of(1994, 2, 3))
                 .gender(Gender.FEMALE)
-                .relationship("Parent")
-                .notes("Updated notes")
-                .avatarUrl("https://example.test/avatar.png")
+                .relationship("  Parent  ")
+                .notes("  Updated notes  ")
+                .avatarUrl("  https://example.test/avatar.png  ")
                 .height(new java.math.BigDecimal("170.0"))
                 .weight(new java.math.BigDecimal("65.0"))
                 .bloodType(com.medicare.backend.features.healthprofile.enums.BloodType.A_POSITIVE)
-                .allergies("Pollen")
-                .chronicDiseases("Asthma")
-                .emergencyContactName("Emergency contact")
-                .emergencyContactPhone("+84123456789")
+                .allergies("  Pollen  ")
+                .chronicDiseases("  Asthma  ")
+                .emergencyContactName("  Emergency contact  ")
+                .emergencyContactPhone("  +84123456789  ")
                 .build();
 
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(106L);
