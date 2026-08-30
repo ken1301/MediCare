@@ -102,11 +102,18 @@ class VaccinationViewModel(
     }
 
     fun createVaccinationPlan(profileId: Long, request: CreateVaccinationRequest, onSuccess: () -> Unit) {
-        if (_uiState.value.isSubmitting) {
-            return
+        var acquired = false
+        _uiState.update { current ->
+            if (current.isSubmitting) {
+                current
+            } else {
+                acquired = true
+                current.copy(isSubmitting = true, error = null, submitSuccess = false)
+            }
         }
+        if (!acquired) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, error = null, submitSuccess = false) }
             try {
                 val response = vaccinationApi.createVaccinationPlan(profileId, request)
                 if (response.isSuccessful) {
@@ -134,11 +141,18 @@ class VaccinationViewModel(
     }
 
     fun administerDose(doseId: Long, request: AdministerDoseRequest, onSuccess: () -> Unit) {
-        if (_uiState.value.isSubmitting) {
-            return
+        var acquired = false
+        _uiState.update { current ->
+            if (current.isSubmitting) {
+                current
+            } else {
+                acquired = true
+                current.copy(isSubmitting = true, error = null, submitSuccess = false)
+            }
         }
+        if (!acquired) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, error = null, submitSuccess = false) }
             try {
                 val response = vaccinationApi.administerDose(doseId, request)
                 if (response.isSuccessful) {
