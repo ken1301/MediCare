@@ -140,6 +140,10 @@ docker run --rm --network none --volume "$restore_volume:/restore:ro" alpine:3.2
     test -s /restore/postgres.dump
     test -s /restore/media.tar
     tar -tf /restore/media.tar >/dev/null
+    if tar -tvf /restore/media.tar | cut -c1 | grep -qvE "[-d]"; then
+      echo "Unsafe media archive entry type" >&2
+      exit 1
+    fi
     tar -tf /restore/media.tar | while IFS= read -r entry; do
       case "$entry" in
         ""|/*|..|../*|*/..|*/../*)
