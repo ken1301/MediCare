@@ -58,6 +58,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,7 +106,7 @@ fun FamilyManagementScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
-    var currentMode by remember { mutableStateOf(mode) }
+    var currentMode by rememberSaveable(mode) { mutableStateOf(mode) }
 
     LaunchedEffect(currentMode, uiState.activeFamilyId, canManageFamily) {
         viewModel.loadInvitations()
@@ -204,7 +205,7 @@ private fun FamilyFeedback(
 @Composable
 fun CreateFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
-    var familyName by remember { mutableStateOf("") }
+    var familyName by rememberSaveable { mutableStateOf("") }
     val canSubmit = familyName.trim().length >= 2 && !uiState.isBusy
 
     LaunchedEffect(Unit) {
@@ -257,8 +258,8 @@ fun CreateFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
 fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    var joinCode by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf("MEMBER") }
+    var joinCode by rememberSaveable { mutableStateOf("") }
+    var selectedRole by rememberSaveable { mutableStateOf("MEMBER") }
     val canSubmit = joinCode.isNotBlank() && !uiState.isBusy
     val qrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -361,9 +362,9 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val uiState by viewModel.uiState.collectAsState()
-    var inviteEmail by remember { mutableStateOf("") }
-    var selectedRole by remember { mutableStateOf("MEMBER") }
-    var showCreateDependentSheet by remember { mutableStateOf(false) }
+    var inviteEmail by rememberSaveable { mutableStateOf("") }
+    var selectedRole by rememberSaveable { mutableStateOf("MEMBER") }
+    var showCreateDependentSheet by rememberSaveable { mutableStateOf(false) }
     val trimmedInviteEmail = inviteEmail.trim()
     val inviteEmailInvalid = trimmedInviteEmail.isNotBlank() &&
             (!trimmedInviteEmail.contains("@") || !trimmedInviteEmail.contains("."))

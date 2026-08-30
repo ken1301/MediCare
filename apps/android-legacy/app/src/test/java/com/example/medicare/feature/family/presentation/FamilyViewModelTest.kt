@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -72,6 +73,34 @@ class FamilyViewModelTest {
 
             assertEquals("Email không đúng định dạng", viewModel.uiState.value.error)
             assertTrue(repository.inviteCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun inviteMember_ignoresDuplicateSubmitWhileRequestIsInFlight() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repository = FakeFamilyDataSource(inviteGate = gate)
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+            viewModel.selectFamily(10L)
+            advanceUntilIdle()
+
+            viewModel.inviteMember("member@example.com", "MEMBER")
+            testScheduler.runCurrent()
+            viewModel.inviteMember("member@example.com", "MEMBER")
+            testScheduler.runCurrent()
+
+            assertEquals(1, repository.inviteCalls.size)
+            assertTrue(viewModel.uiState.value.isBusy)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isBusy)
         } finally {
             Dispatchers.resetMain()
         }
@@ -577,6 +606,7 @@ private class FakeFamilyDataSource(
     private val acceptInvitationResult: Result<Unit> = Result.success(Unit),
     private val rejectInvitationResult: Result<Unit> = Result.success(Unit),
     private val acceptGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+    private val inviteGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     private val getFamilyByIdHandler: (suspend (Long) -> Result<FamilyDetailResponse>)? = null,
     private val getSentInvitationsHandler: (suspend () -> Result<List<FamilyInvitationItem>>)? = null,
     private val getReceivedInvitationsHandler: (suspend () -> Result<List<FamilyInvitationItem>>)? = null,
@@ -606,6 +636,7 @@ private class FakeFamilyDataSource(
         Result.failure(IllegalStateException("join qr not configured"))
     override suspend fun inviteMember(familyId: Long, email: String, role: String): Result<Unit> {
         inviteCalls += Triple(familyId, email, role)
+        inviteGate?.await()
         return Result.success(Unit)
     }
     override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> {

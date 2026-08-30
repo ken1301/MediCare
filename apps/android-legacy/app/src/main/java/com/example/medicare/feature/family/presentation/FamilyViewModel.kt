@@ -181,6 +181,9 @@ class FamilyViewModel(
     }
 
     fun inviteMember(email: String, role: String) {
+        if (_uiState.value.isBusy) {
+            return
+        }
         val activeFamilyId = _uiState.value.activeFamilyId
         if (activeFamilyId == null) {
             _uiState.update { it.copy(error = "Vui lòng chọn gia đình trước khi gửi lời mời") }
