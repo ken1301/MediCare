@@ -8,6 +8,7 @@ import com.example.medicare.feature.booking.domain.model.ConsultationThreadRespo
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import java.io.IOException
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -236,9 +237,10 @@ class DoctorWorkspaceViewModelTest {
             var errorMessage: String? = null
             viewModel.confirmSchedule(
                 id = 6L,
-                scheduledAtIso = "2026-06-20T10:00:00Z",
+                scheduledAtIso = Instant.now().plusSeconds(3600).toString(),
                 confirmedLocation = "Clinic 1",
                 confirmedNote = null,
+                requestType = pending.requestType,
                 onSuccess = { error("unexpected success callback") },
                 onError = { errorMessage = it }
             )

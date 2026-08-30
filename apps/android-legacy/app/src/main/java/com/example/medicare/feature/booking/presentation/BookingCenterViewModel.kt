@@ -8,6 +8,7 @@ import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.booking.data.repository.BookingRepository
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
+import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -145,8 +146,17 @@ class BookingCenterViewModel(
         scheduledAtIso: String,
         confirmedLocation: String,
         confirmedNote: String,
-        canAccessDoctorWorkspace: Boolean
+        canAccessDoctorWorkspace: Boolean,
+        requestType: BookingRequestType
     ) {
+        BookingScheduleValidation.validate(
+            scheduledAtIso = scheduledAtIso,
+            requestType = requestType,
+            confirmedLocation = confirmedLocation
+        )?.let { validationError ->
+            _uiState.update { it.copy(isSubmitting = false, error = validationError, message = null) }
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {

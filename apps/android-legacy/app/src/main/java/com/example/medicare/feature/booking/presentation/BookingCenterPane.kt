@@ -56,6 +56,7 @@ import com.example.medicare.core.presentation.theme.TextSecondary
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
+import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import java.time.Instant
 import java.time.LocalDate
@@ -179,7 +180,8 @@ fun BookingCenterPane(
                     scheduledAtIso = scheduledAtIso,
                     confirmedLocation = confirmedLocation,
                     confirmedNote = confirmedNote,
-                    canAccessDoctorWorkspace = canAccessDoctorWorkspace
+                    canAccessDoctorWorkspace = canAccessDoctorWorkspace,
+                    requestType = booking.requestType
                 )
                 confirmTarget = null
             }
@@ -654,12 +656,21 @@ private fun ConfirmScheduleDialog(
     val context = LocalContext.current
     val zoneId = remember { ZoneId.systemDefault() }
     val initialDateTime = remember(booking.scheduledAt) {
-        booking.scheduledAt?.let { Instant.parse(it).atZone(zoneId).toLocalDateTime() } ?: LocalDateTime.now().plusDays(1)
+        booking.scheduledAt?.let {
+            runCatching { Instant.parse(it).atZone(zoneId).toLocalDateTime() }.getOrNull()
+        } ?: LocalDateTime.now().plusDays(1)
     }
     var selectedDate by remember(booking.id) { mutableStateOf(initialDateTime.toLocalDate()) }
     var selectedTime by remember(booking.id) { mutableStateOf(initialDateTime.toLocalTime().withSecond(0).withNano(0)) }
     var confirmedLocation by remember(booking.id) { mutableStateOf(booking.confirmedLocation.orEmpty()) }
     var confirmedNote by remember(booking.id) { mutableStateOf(booking.confirmedNote.orEmpty()) }
+    val scheduledAtLocal = LocalDateTime.of(selectedDate, selectedTime)
+    val scheduledAt = scheduledAtLocal.atZone(zoneId).toInstant()
+    val validationError = BookingScheduleValidation.validate(
+        scheduledAtIso = scheduledAt.toString(),
+        requestType = booking.requestType,
+        confirmedLocation = confirmedLocation
+    )
 
     val datePickerDialog = remember(selectedDate) {
         DatePickerDialog(
@@ -670,7 +681,9 @@ private fun ConfirmScheduleDialog(
             selectedDate.year,
             selectedDate.monthValue - 1,
             selectedDate.dayOfMonth
-        )
+        ).apply {
+            datePicker.minDate = LocalDate.now().atStartOfDay(zoneId).toInstant().toEpochMilli()
+        }
     }
 
     val timePickerDialog = remember(selectedTime) {
@@ -690,12 +703,9 @@ private fun ConfirmScheduleDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val scheduledAt = LocalDateTime.of(selectedDate, selectedTime)
-                        .atZone(zoneId)
-                        .toInstant()
-                        .toString()
-                    onConfirm(scheduledAt, confirmedLocation, confirmedNote)
-                }
+                    onConfirm(scheduledAt.toString(), confirmedLocation, confirmedNote)
+                },
+                enabled = validationError == null
             ) {
                 Text("Lưu lịch")
             }
@@ -735,6 +745,9 @@ private fun ConfirmScheduleDialog(
                     placeholder = { Text(if (booking.requestType == BookingRequestType.ONLINE_CHAT) "Link / nền tảng online (nếu có)" else "Ví dụ: Phòng khám Nhi, tầng 2") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (booking.requestType == BookingRequestType.OFFLINE_CLINIC && confirmedLocation.isBlank()) {
+                    Text(BookingScheduleValidation.LOCATION_REQUIRED_MESSAGE, color = MaterialTheme.colorScheme.error)
+                }
                 OutlinedTextField(
                     value = confirmedNote,
                     onValueChange = { confirmedNote = it },
@@ -742,6 +755,9 @@ private fun ConfirmScheduleDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )
+                if (validationError == BookingScheduleValidation.PAST_TIME_MESSAGE) {
+                    Text(BookingScheduleValidation.PAST_TIME_MESSAGE, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
     )

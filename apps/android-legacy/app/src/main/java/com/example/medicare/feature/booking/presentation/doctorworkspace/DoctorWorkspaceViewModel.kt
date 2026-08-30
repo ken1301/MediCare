@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.feature.booking.domain.model.BookingResponse
+import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
+import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.core.data.network.userMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,9 +90,19 @@ class DoctorWorkspaceViewModel(
         scheduledAtIso: String,
         confirmedLocation: String?,
         confirmedNote: String?,
+        requestType: BookingRequestType,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        BookingScheduleValidation.validate(
+            scheduledAtIso = scheduledAtIso,
+            requestType = requestType,
+            confirmedLocation = confirmedLocation
+        )?.let { validationError ->
+            _uiState.update { it.copy(error = validationError) }
+            onError(validationError)
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(busyBookingIds = it.busyBookingIds + id, error = null) }
             try {

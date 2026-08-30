@@ -197,6 +197,7 @@ fun DoctorWorkspaceScreen(
                     scheduledAtIso = scheduledAtIso,
                     confirmedLocation = confirmedLocation,
                     confirmedNote = confirmedNote,
+                    requestType = booking.requestType,
                     onSuccess = {
                         scope.launch { snackbarHostState.showSnackbar("Đã xác nhận lịch khám") }
                     },
