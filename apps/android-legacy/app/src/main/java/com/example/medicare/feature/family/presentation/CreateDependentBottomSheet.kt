@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,14 +53,14 @@ fun CreateDependentBottomSheet(
     onDismissRequest: () -> Unit,
     onSubmit: (String, String, String, String) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var dob by remember { mutableStateOf("") }
-    var gender by remember { mutableStateOf("Nam") }
-    var expandedRelation by remember { mutableStateOf(false) }
-    var relation by remember { mutableStateOf("Con cái") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var dob by rememberSaveable { mutableStateOf("") }
+    var gender by rememberSaveable { mutableStateOf("Nam") }
+    var expandedRelation by rememberSaveable { mutableStateOf(false) }
+    var relation by rememberSaveable { mutableStateOf("Con cái") }
 
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var dobError by remember { mutableStateOf<String?>(null) }
+    var nameError by rememberSaveable { mutableStateOf<String?>(null) }
+    var dobError by rememberSaveable { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val datePickerDialog = remember {
