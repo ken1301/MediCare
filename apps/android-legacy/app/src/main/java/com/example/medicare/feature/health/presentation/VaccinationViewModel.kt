@@ -102,6 +102,9 @@ class VaccinationViewModel(
     }
 
     fun createVaccinationPlan(profileId: Long, request: CreateVaccinationRequest, onSuccess: () -> Unit) {
+        if (_uiState.value.isSubmitting) {
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, error = null, submitSuccess = false) }
             try {
@@ -131,6 +134,9 @@ class VaccinationViewModel(
     }
 
     fun administerDose(doseId: Long, request: AdministerDoseRequest, onSuccess: () -> Unit) {
+        if (_uiState.value.isSubmitting) {
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, error = null, submitSuccess = false) }
             try {
