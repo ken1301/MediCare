@@ -48,10 +48,12 @@ import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.common.HybridBinarizer;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -94,6 +96,16 @@ public class FamilyServiceImpl implements FamilyService {
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
     private final FamilyLifecycleAuditLogRepository familyLifecycleAuditLogRepository;
     private final NotificationService notificationService;
+
+    @Value("${app.family.invitation-ttl-days:7}")
+    private long invitationTtlDays = 7L;
+
+    @PostConstruct
+    void validateInvitationTtl() {
+        if (invitationTtlDays <= 0) {
+            throw new IllegalStateException("app.family.invitation-ttl-days must be positive");
+        }
+    }
 
     private User getCurrentUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
@@ -273,10 +285,11 @@ public class FamilyServiceImpl implements FamilyService {
         if (recipient != null && familyMemberRepository.existsByFamilyIdAndUserId(familyId, recipient.getId())) {
             throw new DuplicateResourceException("Thành viên đã tồn tại trong gia đình này");
         }
-        if (familyInvitationRepository.existsByFamily_IdAndRecipientEmailIgnoreCaseAndStatus(
+        if (familyInvitationRepository.existsByFamily_IdAndRecipientEmailIgnoreCaseAndStatusAndExpiresAtAfter(
                 familyId,
                 email,
-                InvitationStatus.PENDING
+                InvitationStatus.PENDING,
+                Instant.now()
         )) {
             throw new DuplicateResourceException("Email này đã có lời mời đang chờ xử lý");
         }
@@ -288,6 +301,7 @@ public class FamilyServiceImpl implements FamilyService {
                 .recipientEmail(email)
                 .role(normalizeJoinRole(request.getRole()))
                 .status(InvitationStatus.PENDING)
+                .expiresAt(Instant.now().plus(invitationTtlDays, ChronoUnit.DAYS))
                 .build();
 
         FamilyInvitation savedInvitation = familyInvitationRepository.save(invitation);
@@ -298,7 +312,12 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional(readOnly = true)
     public List<FamilyInvitationResponse> getReceivedInvitations() {
         User currentUser = getCurrentUser();
-        return familyInvitationRepository.findReceivedInvitations(currentUser.getId(), currentUser.getEmail()).stream()
+        return familyInvitationRepository.findReceivedInvitations(
+                currentUser.getId(),
+                currentUser.getEmail(),
+                InvitationStatus.PENDING,
+                Instant.now()
+        ).stream()
                 .map(this::toInvitationResponse)
                 .toList();
     }
@@ -307,7 +326,11 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional(readOnly = true)
     public List<FamilyInvitationResponse> getSentInvitations() {
         User currentUser = getCurrentUser();
-        return familyInvitationRepository.findAllBySender_IdOrderByCreatedAtDesc(currentUser.getId()).stream()
+        return familyInvitationRepository.findAllBySenderIdForDisplay(
+                currentUser.getId(),
+                InvitationStatus.PENDING,
+                Instant.now()
+        ).stream()
                 .map(this::toInvitationResponse)
                 .toList();
     }
@@ -331,6 +354,14 @@ public class FamilyServiceImpl implements FamilyService {
             throw new AccessDeniedException("Bạn không có quyền xử lý lời mời này");
         }
 
+        if (isInvitationExpired(invitation)) {
+            expireInvitation(invitation, family, currentUser);
+            throw new BadRequestException("Lời mời đã hết hạn");
+        }
+
+        if (invitation.getStatus() == InvitationStatus.EXPIRED) {
+            throw new BadRequestException("Lời mời đã hết hạn");
+        }
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new BadRequestException("Lời mời này đã được xử lý");
         }
@@ -594,6 +625,13 @@ public class FamilyServiceImpl implements FamilyService {
         if (!isSender && !isManager) {
             throw new AccessDeniedException("Bạn không có quyền hủy lời mời này");
         }
+        if (isInvitationExpired(invitation)) {
+            expireInvitation(invitation, family, currentUser);
+            throw new BadRequestException("Lời mời đã hết hạn");
+        }
+        if (invitation.getStatus() == InvitationStatus.EXPIRED) {
+            throw new BadRequestException("Lời mời đã hết hạn");
+        }
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw new BadRequestException("Chỉ có thể hủy lời mời đang chờ xử lý");
         }
@@ -605,6 +643,26 @@ public class FamilyServiceImpl implements FamilyService {
                 currentUser,
                 invitation.getRecipient(),
                 FamilyLifecycleAction.INVITATION_CANCELLED,
+                invitation.getRole(),
+                null,
+                invitation.getId()
+        );
+    }
+
+    private boolean isInvitationExpired(FamilyInvitation invitation) {
+        return invitation.getStatus() == InvitationStatus.PENDING
+                && (invitation.getExpiresAt() == null
+                || !invitation.getExpiresAt().isAfter(Instant.now()));
+    }
+
+    private void expireInvitation(FamilyInvitation invitation, Family family, User actor) {
+        invitation.setStatus(InvitationStatus.EXPIRED);
+        familyInvitationRepository.save(invitation);
+        recordLifecycleAudit(
+                family,
+                actor,
+                invitation.getRecipient() != null ? invitation.getRecipient() : actor,
+                FamilyLifecycleAction.INVITATION_EXPIRED,
                 invitation.getRole(),
                 null,
                 invitation.getId()
@@ -911,6 +969,7 @@ public class FamilyServiceImpl implements FamilyService {
                 .role(invitation.getRole())
                 .status(invitation.getStatus())
                 .createdAt(invitation.getCreatedAt())
+                .expiresAt(invitation.getExpiresAt())
                 .build();
     }
 }

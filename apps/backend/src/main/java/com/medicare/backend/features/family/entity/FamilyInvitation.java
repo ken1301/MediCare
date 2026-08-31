@@ -42,4 +42,7 @@ public class FamilyInvitation extends BaseEntity {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private InvitationStatus status = InvitationStatus.PENDING;
+
+    @Column(name = "expires_at", nullable = false)
+    private java.time.Instant expiresAt;
 }

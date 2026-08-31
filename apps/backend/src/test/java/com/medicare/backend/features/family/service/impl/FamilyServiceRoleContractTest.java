@@ -547,6 +547,29 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void handleInvitation_rejectsExpiredPendingInvitation() {
+        FamilyInvitation invitation = invitation(501L, targetUser, InvitationStatus.PENDING);
+        invitation.setRecipient(requester);
+        invitation.setExpiresAt(Instant.now().minusSeconds(1));
+        UpdateInvitationRequest request = UpdateInvitationRequest.builder()
+                .status(InvitationStatus.ACCEPTED)
+                .build();
+        when(familyInvitationRepository.findById(invitation.getId())).thenReturn(Optional.of(invitation));
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyInvitationRepository.findByIdForUpdate(invitation.getId())).thenReturn(Optional.of(invitation));
+
+        assertThrows(
+                BadRequestException.class,
+                () -> familyService.handleInvitation(invitation.getId(), request));
+
+        assertEquals(InvitationStatus.EXPIRED, invitation.getStatus());
+        verify(familyInvitationRepository).save(invitation);
+        FamilyLifecycleAuditLog audit = captureAudit();
+        assertEquals(FamilyLifecycleAction.INVITATION_EXPIRED, audit.getAction());
+        verify(familyMemberRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void handleInvitation_rejectsCancelledAsRecipientAction() {
         FamilyInvitation invitation = invitation(501L, targetUser, InvitationStatus.PENDING);
         invitation.setRecipient(requester);
@@ -860,6 +883,7 @@ class FamilyServiceRoleContractTest {
                 .recipientEmail("recipient@example.com")
                 .role(FamilyRole.MEMBER)
                 .status(status)
+                .expiresAt(Instant.now().plusSeconds(86400))
                 .build();
         invitation.setId(id);
         return invitation;

@@ -22,4 +22,5 @@ public class FamilyInvitationResponse {
     private FamilyRole role;
     private InvitationStatus status;
     private Instant createdAt;
+    private Instant expiresAt;
 }

@@ -73,6 +73,11 @@ app:
   auth:
     retention:
       cron: ${APP_AUTH_RETENTION_CRON:0 0 * * * *}
+  family:
+    invitation-ttl-days: ${APP_FAMILY_INVITATION_TTL_DAYS:7}
+    invitation-retention:
+      cron: ${APP_FAMILY_INVITATION_RETENTION_CRON:0 15 * * * *}
+      post-expiry-hours: ${APP_FAMILY_INVITATION_POST_EXPIRY_HOURS:24}
   features:
     ai-chat-enabled: ${APP_FEATURE_AI_CHAT_ENABLED:true}
     ocr-enabled: ${APP_FEATURE_OCR_ENABLED:true}
