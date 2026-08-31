@@ -232,5 +232,208 @@ class ProviderRetryContractTest(unittest.TestCase):
         self.assertEqual(loaded.ai_provider_max_retries, 1)
 
 
+class ProviderSanitizationTest(unittest.TestCase):
+    @staticmethod
+    def _settings(provider="gemini"):
+        return SimpleNamespace(
+            ai_api_key="test-secret",
+            ai_base_url="https://example.test/v1beta/models",
+            ai_provider=provider,
+            ai_provider_attempt_timeout_ms=4000,
+            ai_provider_total_timeout_ms=13000,
+            ai_provider_max_retries=1,
+            has_api_key=True,
+        )
+
+    def test_each_pii_class_is_absent_from_serialized_outbound_payload(self):
+        input_text = (
+            "User email john.doe@example.com, phone 0912345678 and +84912345678, "
+            "CMND 123456789 and CCCD 036098123456."
+        )
+        with patch.object(provider_client, "settings", self._settings()), patch(
+            "provider_client.urllib.request.urlopen", return_value=_Response()
+        ) as urlopen:
+            provider_client.call_structured_response(
+                model="test-model",
+                instructions="test-instructions",
+                user_input=input_text,
+                schema_name="test_schema",
+                schema={"type": "object"},
+            )
+
+        self.assertEqual(urlopen.call_count, 1)
+        request = urlopen.call_args.args[0]
+        body = request.data.decode("utf-8")
+
+        self.assertNotIn("john.doe@example.com", body)
+        self.assertNotIn("0912345678", body)
+        self.assertNotIn("+84912345678", body)
+        self.assertNotIn("123456789", body)
+        self.assertNotIn("036098123456", body)
+
+        self.assertIn("[REDACTED_EMAIL]", body)
+        self.assertIn("[REDACTED_PHONE]", body)
+        self.assertIn("[REDACTED_ID]", body)
+
+    def test_medical_text_with_dosage_and_date_remains_intact(self):
+        medical_text = (
+            "Paracetamol 500mg, uong 2 vien/ngay. Ngay ke don: 31/08/2026. "
+            "Ma lo: 987654. Tong tien: 500000 VND."
+        )
+        with patch.object(provider_client, "settings", self._settings()), patch(
+            "provider_client.urllib.request.urlopen", return_value=_Response()
+        ) as urlopen:
+            provider_client.call_structured_response(
+                model="test-model",
+                instructions="test-instructions",
+                user_input=medical_text,
+                schema_name="test_schema",
+                schema={"type": "object"},
+            )
+
+        request = urlopen.call_args.args[0]
+        body = request.data.decode("utf-8")
+        self.assertIn("Paracetamol 500mg", body)
+        self.assertIn("2 vien/ngay", body)
+        self.assertIn("31/08/2026", body)
+        self.assertIn("987654", body)
+        self.assertIn("500000 VND", body)
+        self.assertNotIn("REDACTED", body)
+
+    def test_both_provider_payload_shapes_receive_sanitized_input(self):
+        input_text = "Contact: patient@hospital.com, phone: 0987654321, ID: 012345678901"
+
+        # Gemini provider
+        with patch.object(provider_client, "settings", self._settings("gemini")), patch(
+            "provider_client.urllib.request.urlopen", return_value=_Response()
+        ) as urlopen_gemini:
+            provider_client.call_structured_response(
+                model="gemini-1.5-flash",
+                instructions="sys-instruct",
+                user_input=input_text,
+                schema_name="test_schema",
+                schema={"type": "object"},
+            )
+        gemini_request = urlopen_gemini.call_args.args[0]
+        gemini_payload = json.loads(gemini_request.data.decode("utf-8"))
+        gemini_user_text = gemini_payload["contents"][0]["parts"][0]["text"]
+        self.assertNotIn("patient@hospital.com", gemini_user_text)
+        self.assertNotIn("0987654321", gemini_user_text)
+        self.assertNotIn("012345678901", gemini_user_text)
+        self.assertIn("[REDACTED_EMAIL]", gemini_user_text)
+        self.assertIn("[REDACTED_PHONE]", gemini_user_text)
+        self.assertIn("[REDACTED_ID]", gemini_user_text)
+
+        # OpenAI provider
+        class _OpenAiResponse(_Response):
+            def read(self):
+                return json.dumps({"output_text": '{"ok": true}'}).encode("utf-8")
+
+        with patch.object(provider_client, "settings", self._settings("openai")), patch(
+            "provider_client.urllib.request.urlopen", return_value=_OpenAiResponse()
+        ) as urlopen_openai:
+            provider_client.call_structured_response(
+                model="gpt-4o",
+                instructions="sys-instruct",
+                user_input=input_text,
+                schema_name="test_schema",
+                schema={"type": "object"},
+            )
+        openai_request = urlopen_openai.call_args.args[0]
+        openai_payload = json.loads(openai_request.data.decode("utf-8"))
+        openai_input = openai_payload["input"]
+        self.assertNotIn("patient@hospital.com", openai_input)
+        self.assertNotIn("0987654321", openai_input)
+        self.assertNotIn("012345678901", openai_input)
+        self.assertIn("[REDACTED_EMAIL]", openai_input)
+        self.assertIn("[REDACTED_PHONE]", openai_input)
+        self.assertIn("[REDACTED_ID]", openai_input)
+
+    def test_labeled_cmnd_and_cccd_redaction_preserves_label(self):
+        cases = [
+            ("CMND 123456789", "CMND [REDACTED_ID]"),
+            ("CCCD: 036098123456", "CCCD: [REDACTED_ID]"),
+            ("Căn cước: 036098123456", "Căn cước: [REDACTED_ID]"),
+            ("So dinh danh # 0123-4567-8901", "So dinh danh # [REDACTED_ID]"),
+            ("identity ID: 123 456 789", "identity ID: [REDACTED_ID]"),
+            ("ID: 012 345 678 901", "ID: [REDACTED_ID]"),
+            ("can cuoc cong dân: 036098123456", "can cuoc cong dân: [REDACTED_ID]"),
+            ("can cuoc công dân: 036098123456", "can cuoc công dân: [REDACTED_ID]"),
+            ("căn cước cong dan: 036098123456", "căn cước cong dan: [REDACTED_ID]"),
+            ("so định danh: 036098123456", "so định danh: [REDACTED_ID]"),
+            ("số dinh danh: 036098123456", "số dinh danh: [REDACTED_ID]"),
+            ("dinh danh cá nhân # 036098123456", "dinh danh cá nhân # [REDACTED_ID]"),
+            ("định danh ca nhan # 036098123456", "định danh ca nhan # [REDACTED_ID]"),
+        ]
+        for original, expected in cases:
+            with self.subTest(original=original):
+                self.assertEqual(provider_client.sanitize_user_input(original), expected)
+
+    def test_parenthesized_domestic_phone_redaction(self):
+        cases = [
+            ("(028) 3829 1234", "[REDACTED_PHONE]"),
+            ("(024) 3829 1234", "[REDACTED_PHONE]"),
+            ("(0)912345678", "[REDACTED_PHONE]"),
+            ("SĐT: (028) 3829 1234", "SĐT: [REDACTED_PHONE]"),
+            ("Liên hệ (028) 3829 1234 để được hỗ trợ", "Liên hệ [REDACTED_PHONE] để được hỗ trợ"),
+            ("(028) 3829-1234", "[REDACTED_PHONE]"),
+            ("(028).3829.1234", "[REDACTED_PHONE]"),
+            ("(028)38291234", "[REDACTED_PHONE]"),
+            ("Thông tin: (sđt 0912345678)", "Thông tin: (sđt [REDACTED_PHONE])"),
+            ("Gọi (sđt: (028) 3829 1234)", "Gọi (sđt: [REDACTED_PHONE])"),
+        ]
+        for original, expected in cases:
+            with self.subTest(original=original):
+                self.assertEqual(provider_client.sanitize_user_input(original), expected)
+
+    def test_international_and_hotline_phone_delimiter_preservation(self):
+        cases = [
+            ("(+1) (555) 123-4567", "[REDACTED_PHONE]"),
+            ("Contact ((+1) (555) 123-4567)", "Contact ([REDACTED_PHONE])"),
+            ("Gọi (+84) 912345678", "Gọi [REDACTED_PHONE]"),
+            ("Gọi (1800) 1234", "Gọi [REDACTED_PHONE]"),
+            ("Thông tin: (sđt (+84) 912345678)", "Thông tin: (sđt [REDACTED_PHONE])"),
+            ("Gọi (hotline (1800) 1234)", "Gọi (hotline [REDACTED_PHONE])"),
+        ]
+        for original, expected in cases:
+            with self.subTest(original=original):
+                self.assertEqual(provider_client.sanitize_user_input(original), expected)
+
+    def test_unlabelled_and_non_id_values_are_preserved(self):
+        non_id_cases = [
+            "100000000 VND",
+            "Tong tien: 100000000 VND",
+            "100.000.000 VND",
+            "Tien thuoc: 100.000.000 VND",
+            "192.168.100.100",
+            "Server IP: 192.168.100.100",
+            "123456789",
+            "012345678901",
+            "Ma lo: 987654321",
+            "Lot #: 012345678901",
+            "GTIN: 012345678901",
+            "Batch: 123456789",
+            "(500) 1234 5678",
+        ]
+        for text in non_id_cases:
+            with self.subTest(text=text):
+                self.assertEqual(provider_client.sanitize_user_input(text), text)
+
+    def test_non_string_input_does_not_call_network(self):
+        with patch.object(provider_client, "settings", self._settings()), patch(
+            "provider_client.urllib.request.urlopen"
+        ) as urlopen:
+            with self.assertRaises(provider_client.AiProviderError) as raised:
+                provider_client.call_structured_response(
+                    model="test-model",
+                    instructions="test",
+                    user_input=12345,  # Non-string input
+                    schema_name="test",
+                    schema={"type": "object"},
+                )
+        urlopen.assert_not_called()
+        self.assertIn("must be a string", str(raised.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -13,6 +14,60 @@ class AiProviderError(RuntimeError):
 
 class NonRetryableAiProviderError(AiProviderError):
     pass
+
+
+_EMAIL_REGEX = re.compile(
+    r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
+)
+
+_PHONE_INTL_REGEX = re.compile(
+    r'(?<!\w)(?:'
+    r'\(\+\d{1,4}\)[\s\.\-]*\(\d{1,4}\)(?:[\s\.\-]*\d){4,12}|'
+    r'\(\+\d{1,4}\)(?:[\s\.\-]*\d){6,14}|'
+    r'\+\d{1,4}[\s\.\-]*\(\d{1,4}\)(?:[\s\.\-]*\d){4,12}|'
+    r'\+\d{1,4}(?:[\s\.\-]*\d){6,14}'
+    r')\b'
+)
+
+_PHONE_DOMESTIC_REGEX = re.compile(
+    r'(?<!\d)(?:'
+    r'\(0\d{1,3}\)(?:[\s\.\-]*\d){6,9}|'
+    r'\(0\)(?:[\s\.\-]*\d){9,10}|'
+    r'0(?:[\s\.\-]*\d){9,10}'
+    r')(?!\d)'
+)
+
+_PHONE_HOTLINE_REGEX = re.compile(
+    r'(?<!\d)(?:'
+    r'\((?:1800|1900)\)(?:[\s\.\-]*\d){4,8}|'
+    r'(?:1800|1900)(?:[\s\.\-]*\d){4,8}'
+    r')(?!\d)'
+)
+
+_ID_REGEX = re.compile(
+    r'(?i)\b('
+    r'(?:s[ốoô]\s+)?'
+    r'(?:cmnd|cccd|'
+    r'(?:căn|can|cân)\s*(?:cước|cuoc|cươc|cưoc|cưóc|cuớc)(?:\s*(?:công|cong)\s*(?:dân|dan))?|'
+    r'(?:định|dinh|dịnh|đinh)\s*danh(?:\s*(?:cá|ca)\s*(?:nhân|nhan))?|'
+    r'identity(?:\s*id|\s*number|\s*card)?|national\s*(?:id|number|card)|'
+    r'citizen\s*(?:id|number|card)|id\s*card|id)'
+    r')'
+    r'([\s:#\-=]+)'
+    r'((?<!\d)(?:\d{12}|\d{3}[\s\-]\d{3}[\s\-]\d{3}[\s\-]\d{3}|\d{4}[\s\-]\d{4}[\s\-]\d{4}|\d{9}|\d{3}[\s\-]\d{3}[\s\-]\d{3})(?!\d))'
+)
+
+
+def sanitize_user_input(text: str) -> str:
+    if not isinstance(text, str):
+        raise AiProviderError("user_input must be a string.")
+
+    text = _EMAIL_REGEX.sub("[REDACTED_EMAIL]", text)
+    text = _PHONE_INTL_REGEX.sub("[REDACTED_PHONE]", text)
+    text = _PHONE_DOMESTIC_REGEX.sub("[REDACTED_PHONE]", text)
+    text = _PHONE_HOTLINE_REGEX.sub("[REDACTED_PHONE]", text)
+    text = _ID_REGEX.sub(r"\1\2[REDACTED_ID]", text)
+    return text
 
 
 def _strip_unsupported_schema_keys(schema: dict[str, Any]) -> dict[str, Any]:
@@ -39,13 +94,18 @@ def call_structured_response(
     schema_name: str,
     schema: dict[str, Any],
 ) -> dict[str, Any]:
+    if not isinstance(user_input, str):
+        raise AiProviderError("user_input must be a string.")
+
     if not settings.has_api_key:
         raise AiProviderError("AI_API_KEY is missing.")
+
+    sanitized_input = sanitize_user_input(user_input)
 
     if settings.ai_provider == "gemini":
         gemini_schema = _strip_unsupported_schema_keys(schema)
         payload = {
-            "contents": [{"role": "user", "parts": [{"text": user_input}]}],
+            "contents": [{"role": "user", "parts": [{"text": sanitized_input}]}],
             "systemInstruction": {"parts": [{"text": instructions}]},
             "generationConfig": {
                 "responseMimeType": "application/json",
@@ -56,7 +116,7 @@ def call_structured_response(
         payload = {
             "model": model,
             "instructions": instructions,
-            "input": user_input,
+            "input": sanitized_input,
             "text": {
                 "format": {
                     "type": "json_schema",
