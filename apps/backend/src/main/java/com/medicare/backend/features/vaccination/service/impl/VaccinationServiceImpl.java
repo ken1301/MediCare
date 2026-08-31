@@ -66,6 +66,9 @@ public class VaccinationServiceImpl implements VaccinationService {
         if (targetStatus == DoseStatus.COMPLETED && request.getDate().isAfter(LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Ngày tiêm không được ở tương lai");
         }
+        if (targetStatus == DoseStatus.PENDING && request.getDate().isBefore(LocalDate.now(BUSINESS_ZONE))) {
+            throw new BadRequestException("Ngày dự kiến không được ở quá khứ");
+        }
 
         VaccinationRecord record = vaccinationRecordRepository
                 .findByHealthProfileIdAndVaccineNameIgnoreCase(profileId, request.getVaccineName())

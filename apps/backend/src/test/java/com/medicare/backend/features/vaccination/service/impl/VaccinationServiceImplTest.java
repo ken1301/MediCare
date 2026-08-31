@@ -220,12 +220,30 @@ public class VaccinationServiceImplTest {
     }
 
     @Test
+    void createVaccinationPlan_rejectsPastPendingDateBeforePersistence() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.now(BUSINESS_ZONE).minusDays(1))
+                .build();
+
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(record.getHealthProfile()));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.createVaccinationPlan(1L, request));
+        verify(vaccinationRecordRepository, never()).save(any(VaccinationRecord.class));
+        verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
+    }
+
+    @Test
     void createVaccinationPlan_createsNewRecordWithDoseIntervalDays() {
         CreateVaccinationRequest request = CreateVaccinationRequest.builder()
                 .vaccineName("New Vaccine")
                 .doseNumber(1)
                 .status("PENDING")
-                .date(LocalDate.of(2026, 5, 1))
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(7))
                 .doseIntervalDays(45)
                 .build();
 
@@ -256,7 +274,7 @@ public class VaccinationServiceImplTest {
                 .vaccineName("Test Vaccine")
                 .doseNumber(1)
                 .status("PENDING")
-                .date(LocalDate.of(2026, 5, 1))
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(7))
                 .doseIntervalDays(null)
                 .build();
 
@@ -287,7 +305,7 @@ public class VaccinationServiceImplTest {
                 .vaccineName("Test Vaccine")
                 .doseNumber(1)
                 .status("PENDING")
-                .date(LocalDate.of(2026, 5, 1))
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(7))
                 .doseIntervalDays(60)
                 .build();
 
@@ -314,7 +332,7 @@ public class VaccinationServiceImplTest {
                 .vaccineName("Test Vaccine")
                 .doseNumber(1)
                 .status("PENDING")
-                .date(LocalDate.of(2026, 5, 1))
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(7))
                 .build();
         dose1.setStatus(DoseStatus.COMPLETED);
         dose1.setDateAdministered(LocalDate.of(2026, 1, 1));
@@ -366,7 +384,7 @@ public class VaccinationServiceImplTest {
                 .vaccineName("Test Vaccine")
                 .doseNumber(99)
                 .status("PENDING")
-                .date(LocalDate.of(2026, 5, 1))
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(7))
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
