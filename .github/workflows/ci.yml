@@ -47,7 +47,11 @@ jobs:
           set -euo pipefail
           base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse HEAD^)"
+            if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+              base_sha="$(git rev-parse HEAD^)"
+            else
+              base_sha=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+            fi
           fi
 
           changed="$(git diff --name-status "$base_sha" HEAD -- apps/backend/src/main/resources/db/migration || true)"
@@ -299,6 +303,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to Docker Hub
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -314,6 +319,7 @@ jobs:
           tags: ${{ matrix.image }}
 
       - name: Docker Scout CVE scan
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
         uses: docker/scout-action@v1
         with:
           command: cves
