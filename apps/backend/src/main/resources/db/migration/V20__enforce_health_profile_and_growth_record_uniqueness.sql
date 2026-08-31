@@ -1,4 +1,11 @@
 DO $$
+DECLARE
+    duplicate_row RECORD;
+    survivor_id BIGINT;
+    merged_weight NUMERIC(5,2);
+    merged_height NUMERIC(5,1);
+    merged_head NUMERIC(4,1);
+    merged_notes TEXT;
 BEGIN
     IF EXISTS (
         SELECT FROM information_schema.tables
@@ -35,15 +42,89 @@ BEGIN
         SELECT FROM information_schema.tables
         WHERE table_schema = current_schema() AND table_name = 'growth_records'
     ) THEN
-        IF EXISTS (
-            SELECT 1
+        -- Legacy clients could create more than one record for the same profile/day.
+        -- Keep the oldest id, merge the newest non-null value for each measurement,
+        -- then remove only the redundant rows before enforcing the business key.
+        FOR duplicate_row IN
+            SELECT health_profile_id, record_date
             FROM growth_records
             GROUP BY health_profile_id, record_date
             HAVING COUNT(*) > 1
-        ) THEN
-            RAISE EXCEPTION
-                'Cannot add growth record uniqueness: duplicate profile and record date pairs exist';
-        END IF;
+        LOOP
+            survivor_id := NULL;
+            merged_weight := NULL;
+            merged_height := NULL;
+            merged_head := NULL;
+            merged_notes := NULL;
+
+            SELECT MIN(id)
+            INTO survivor_id
+            FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date;
+
+            SELECT weight_kg
+            INTO merged_weight
+            FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date
+              AND weight_kg IS NOT NULL
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1;
+
+            SELECT height_cm
+            INTO merged_height
+            FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date
+              AND height_cm IS NOT NULL
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1;
+
+            SELECT head_circumference_cm
+            INTO merged_head
+            FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date
+              AND head_circumference_cm IS NOT NULL
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1;
+
+            SELECT notes
+            INTO merged_notes
+            FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date
+              AND NULLIF(BTRIM(notes), '') IS NOT NULL
+            ORDER BY updated_at DESC, id DESC
+            LIMIT 1;
+
+            UPDATE growth_records
+            SET weight_kg = merged_weight,
+                height_cm = merged_height,
+                head_circumference_cm = merged_head,
+                notes = merged_notes,
+                bmi = CASE
+                    WHEN merged_weight IS NOT NULL
+                         AND merged_height IS NOT NULL
+                         AND merged_height > 0
+                    THEN ROUND(merged_weight / POWER(merged_height / 100, 2), 1)
+                    ELSE NULL
+                END,
+                updated_at = GREATEST(
+                    updated_at,
+                    (SELECT MAX(source.updated_at)
+                     FROM growth_records source
+                     WHERE source.health_profile_id = duplicate_row.health_profile_id
+                       AND source.record_date = duplicate_row.record_date)
+                )
+            WHERE id = survivor_id;
+
+            DELETE FROM growth_records
+            WHERE health_profile_id = duplicate_row.health_profile_id
+              AND record_date = duplicate_row.record_date
+              AND id <> survivor_id;
+        END LOOP;
 
         IF NOT EXISTS (
             SELECT 1

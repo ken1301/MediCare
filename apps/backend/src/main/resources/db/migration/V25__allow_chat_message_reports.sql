@@ -5,4 +5,7 @@ ALTER TABLE report_tickets
 
 ALTER TABLE report_tickets
     ADD CONSTRAINT chk_report_tickets_single_target
-    CHECK ((reported_post_id IS NOT NULL) <> (reported_chat_message_id IS NOT NULL));
+    CHECK (
+        status <> 'PENDING'
+        OR ((reported_post_id IS NOT NULL) <> (reported_chat_message_id IS NOT NULL))
+    );
