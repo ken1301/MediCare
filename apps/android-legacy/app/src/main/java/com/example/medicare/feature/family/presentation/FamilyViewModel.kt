@@ -52,13 +52,35 @@ class FamilyViewModel(
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
     private val detailRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+    private val joinCodeRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+    private fun tryAcquireBusy(): Boolean {
+        var acquired = false
+        _uiState.update { current ->
+            if (current.isBusy) {
+                current
+            } else {
+                acquired = true
+                current.copy(isBusy = true, error = null)
+            }
+        }
+        return acquired
+    }
+
 
     init {
         viewModelScope.launch {
             val activeIdStr = repository.getActiveFamilyId()
             val id = activeIdStr?.toLongOrNull()
-            _uiState.update { it.copy(activeFamilyId = id) }
-            id?.let { loadActiveFamilyDetail(it) }
+            var shouldLoad = false
+            _uiState.update { current ->
+                if (current.activeFamilyId != null) {
+                    current
+                } else {
+                    shouldLoad = id != null
+                    current.copy(activeFamilyId = id)
+                }
+            }
+            if (shouldLoad && id != null) loadActiveFamilyDetail(id)
         }
         loadFamilies()
     }
@@ -85,12 +107,16 @@ class FamilyViewModel(
 
     fun selectFamily(familyId: Long) {
         val token = detailRequestToken.incrementAndGet()
+        joinCodeRequestToken.incrementAndGet()
+        _uiState.update { it.copy(joinCodeInfo = null, isBusy = false) }
+
         _uiState.update {
             it.copy(
                 activeFamilyId = familyId,
                 activeFamily = null,
                 sentInvitations = emptyList(),
-                error = null
+                error = null,
+                joinCodeInfo = null
             )
         }
         viewModelScope.launch {
@@ -125,8 +151,8 @@ class FamilyViewModel(
             return
         }
 
+        if (!tryAcquireBusy()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
             val result = repository.createFamily(trimmedName)
             result.onSuccess { family ->
                 repository.saveActiveFamilyId(family.id.toString())
@@ -271,8 +297,8 @@ class FamilyViewModel(
             return
         }
 
+        if (!tryAcquireBusy()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
             val result = repository.joinFamilyByCode(normalizedCode, role)
             result.onSuccess { family ->
                 repository.saveActiveFamilyId(family.id.toString())
@@ -294,8 +320,8 @@ class FamilyViewModel(
     }
 
     fun joinFamilyByQr(file: File, role: String) {
+        if (!tryAcquireBusy()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
             val result = repository.joinFamilyByQr(file, role)
             result.onSuccess { family ->
                 repository.saveActiveFamilyId(family.id.toString())
@@ -317,8 +343,8 @@ class FamilyViewModel(
     }
 
     fun joinFamilyByQr(context: Context, uri: Uri, role: String) {
+        if (!tryAcquireBusy()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
             var tempFile: File? = null
             try {
                 tempFile = withContext(Dispatchers.IO) {
@@ -357,42 +383,69 @@ class FamilyViewModel(
     }
 
     fun loadJoinCode() {
-        if (_uiState.value.activeFamilyId == null) {
+        val requestedFamilyId = _uiState.value.activeFamilyId
+        if (requestedFamilyId == null) {
             _uiState.update { it.copy(joinCodeInfo = null) }
             return
         }
 
+        if (!tryAcquireBusy()) return
+        val requestToken = joinCodeRequestToken.incrementAndGet()
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
+            if (_uiState.value.activeFamilyId != requestedFamilyId) return@launch
             val result = repository.getFamilyJoinCode()
             result.onSuccess { codeInfo ->
-                _uiState.update { it.copy(isBusy = false, joinCodeInfo = codeInfo) }
+                _uiState.update { current ->
+                    if (current.activeFamilyId != requestedFamilyId || joinCodeRequestToken.get() != requestToken) {
+                        current
+                    } else {
+                        current.copy(isBusy = false, joinCodeInfo = codeInfo)
+                    }
+                }
             }.onFailure {
-                _uiState.update { it.copy(isBusy = false, joinCodeInfo = null) }
+                _uiState.update { current ->
+                    if (current.activeFamilyId != requestedFamilyId || joinCodeRequestToken.get() != requestToken) {
+                        current
+                    } else {
+                        current.copy(isBusy = false, joinCodeInfo = null)
+                    }
+                }
             }
         }
     }
 
     fun rotateJoinCode() {
+        val requestedFamilyId = _uiState.value.activeFamilyId ?: return
+        if (!tryAcquireBusy()) return
+        val requestToken = joinCodeRequestToken.incrementAndGet()
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null) }
+            if (_uiState.value.activeFamilyId != requestedFamilyId) return@launch
             val result = repository.rotateFamilyJoinCode()
             result.onSuccess { codeInfo ->
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        joinCodeInfo = codeInfo,
-                        message = "Đã tạo lại mã gia đình"
-                    )
+                _uiState.update { current ->
+                    if (current.activeFamilyId != requestedFamilyId || joinCodeRequestToken.get() != requestToken) {
+                        current
+                    } else {
+                        current.copy(
+                            isBusy = false,
+                            joinCodeInfo = codeInfo,
+                            message = "Đã tạo lại mã gia đình"
+                        )
+                    }
                 }
             }.onFailure { e ->
-                _uiState.update { it.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo lại mã gia đình")) }
+                _uiState.update { current ->
+                    if (current.activeFamilyId != requestedFamilyId || joinCodeRequestToken.get() != requestToken) {
+                        current
+                    } else {
+                        current.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo lại mã gia đình"))
+                    }
+                }
             }
         }
     }
 
     fun onCreateDependentSubmit(name: String, dob: String, gender: String, relation: String) {
-        if (_uiState.value.isBusy) return
         val familyId = _uiState.value.activeFamilyId ?: return
         
         val parsedDob = runCatching {
@@ -419,8 +472,9 @@ class FamilyViewModel(
             else -> "OTHER"
         }
 
+        if (!tryAcquireBusy()) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, error = null, message = null) }
+            _uiState.update { it.copy(message = null) }
             val request = com.example.medicare.feature.family.domain.model.CreateDependentRequest(
                 familyId = familyId,
                 fullName = name,
@@ -431,10 +485,16 @@ class FamilyViewModel(
             
             val result = repository.createDependentProfile(request)
             result.onSuccess {
-                _uiState.update { state -> state.copy(isBusy = false, message = "Đã tạo hồ sơ người phụ thuộc") }
-                loadActiveFamilyDetail(familyId) // Refresh list
+                _uiState.update { state ->
+                    if (state.activeFamilyId == familyId) state.copy(isBusy = false, message = "Đã tạo hồ sơ người phụ thuộc") else state
+                }
+                if (_uiState.value.activeFamilyId == familyId) {
+                    loadActiveFamilyDetail(familyId)
+                }
             }.onFailure { e ->
-                _uiState.update { state -> state.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo hồ sơ người phụ thuộc")) }
+                _uiState.update { state ->
+                    if (state.activeFamilyId == familyId) state.copy(isBusy = false, error = e.toSafeUserMessage("Không thể tạo hồ sơ người phụ thuộc")) else state
+                }
             }
         }
     }

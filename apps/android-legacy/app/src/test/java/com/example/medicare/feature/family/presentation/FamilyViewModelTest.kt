@@ -106,6 +106,43 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun createFamily_ignoresDuplicateSubmitWhileBusy() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource()
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.createFamily("Gia đình A")
+            viewModel.createFamily("Gia đình A")
+            testScheduler.runCurrent()
+
+            assertEquals(1, repository.createFamilyCalls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun joinFamilyByCode_ignoresDuplicateSubmitWhileBusy() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource()
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.joinFamilyByCode("AB12CD", "MEMBER")
+            viewModel.joinFamilyByCode("AB12CD", "MEMBER")
+            testScheduler.runCurrent()
+
+            assertEquals("AB12CD", repository.lastJoinCode)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun joinFamilyByCode_normalizesCodeAndSavesActiveFamily() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
