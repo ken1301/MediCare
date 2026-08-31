@@ -182,6 +182,7 @@ class AppointmentViewModel(
                 }
                 fetchAppointments(profileId)
             } catch (e: Exception) {
+                _actionError.value = e.userMessage(CREATE_APPOINTMENT_ERROR)
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
                     onError(e.userMessage(CREATE_APPOINTMENT_ERROR))
                 }

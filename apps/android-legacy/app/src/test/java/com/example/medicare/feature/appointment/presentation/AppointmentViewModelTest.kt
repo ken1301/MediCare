@@ -119,6 +119,20 @@ class AppointmentViewModelTest {
     }
 
     @Test
+    fun createAppointment_exposesFailureInActionErrorState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val viewModel = AppointmentViewModel(FakeAppointmentApi(createError = IllegalStateException("create failed")), dispatcher)
+            viewModel.createAppointment(42L, "Hospital", "Doctor", "2026-09-01T10:00:00Z", null, null, {}, {})
+            advanceUntilIdle()
+            assertEquals("create failed", viewModel.actionError.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun fetchAppointments_sortsByParsedTemporalInstantNotLexicographically() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

@@ -55,11 +55,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
 import com.example.medicare.core.presentation.theme.PrimaryBlue
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
+internal fun appointmentInstantForSelection(selection: LocalDateTime, zone: ZoneId): Instant =
+    selection.atZone(zone).toInstant()
+
 @Composable
 fun AddAppointmentScreen(
     onBack: () -> Unit,
@@ -78,6 +82,7 @@ fun AddAppointmentScreen(
     var facility by remember { mutableStateOf("") }
     var doctor by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
+    val appointmentZone = remember { ZoneId.systemDefault() }
     var notes by remember { mutableStateOf("") }
     var selectedDateTime by remember {
         mutableStateOf(
@@ -91,7 +96,7 @@ fun AddAppointmentScreen(
 
     val activeProfileId = remember(profileId) { profileId.takeIf { it > 0L } }
     val hasActiveProfile = activeProfileId != null && activeProfileId > 0L
-    val isFutureSchedule = selectedDateTime.isAfter(LocalDateTime.now())
+    val isFutureSchedule = appointmentInstantForSelection(selectedDateTime, appointmentZone).isAfter(Instant.now())
     val canSubmit = facility.isNotBlank() &&
         doctor.isNotBlank() &&
         hasActiveProfile &&
@@ -202,7 +207,7 @@ fun AddAppointmentScreen(
                 isActionLoading = isActionLoading,
                 onSubmit = {
                     val targetProfileId = activeProfileId ?: return@ScrollViewContent
-                    val isoDate = selectedDateTime.atZone(ZoneId.systemDefault()).toInstant().toString()
+                    val isoDate = appointmentInstantForSelection(selectedDateTime, appointmentZone).toString()
                     vm.createAppointment(
                         profileId = targetProfileId,
                         hospitalName = facility,
