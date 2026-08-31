@@ -139,6 +139,7 @@ Trong `.env`, thay toàn bộ giá trị `change-me-*` bằng giá trị ngẫu 
 - `REDIS_PASSWORD`
 - `JWT_SECRET` dài ít nhất 32 byte
 - `AI_SERVICE_TOKEN` là token nội bộ ngẫu nhiên
+- `METRICS_SCRAPE_TOKEN` là token ngẫu nhiên dùng để bảo vệ endpoint metrics
 
 Không commit, gửi cho người khác hoặc dùng chung file `.env`. Giữ `AI_ENABLED=false`, `OCR_ENABLED=false`, `APP_FEATURE_AI_CHAT_ENABLED=false` và `APP_FEATURE_OCR_ENABLED=false` nếu chưa cấu hình provider AI thật.
 
@@ -154,7 +155,7 @@ Local override công khai các cổng sau:
 | --- | --- |
 | Backend | `http://localhost:8080` |
 | PostgreSQL | `localhost:5433` |
-| Redis | `localhost:6379` |
+| Redis | `localhost:6380` mặc định, hoặc giá trị `REDIS_HOST_PORT` |
 | AI service | Chỉ truy cập trong Docker network, không mở cổng host |
 
 ### 4. Kiểm tra trạng thái
