@@ -121,14 +121,15 @@ class VaccinationViewModel(
                 if (response.isSuccessful) {
                     val record = response.requireData("Không thể tạo lịch tiêm")
                     _uiState.update {
-                        it.copy(
+                        if (!isCurrentProfile(it, profileId)) it.copy(isSubmitting = false)
+                        else it.copy(
                             isSubmitting = false,
                             submitSuccess = true,
                             profileId = profileId,
                             vaccinationGroups = it.vaccinationGroups.upsert(record)
                         )
                     }
-                    onSuccess()
+                    if (_uiState.value.profileId == profileId) onSuccess()
                 } else {
                     _uiState.update {
                         it.copy(isSubmitting = false, error = response.errorMessage("Không thể tạo lịch tiêm"))
@@ -160,13 +161,14 @@ class VaccinationViewModel(
                 if (response.isSuccessful) {
                     val record = response.requireData("Không thể cập nhật mũi tiêm")
                     _uiState.update {
-                        it.copy(
+                        if (!isCurrentProfile(it, record.healthProfileId)) it.copy(isSubmitting = false)
+                        else it.copy(
                             isSubmitting = false,
                             submitSuccess = true,
                             vaccinationGroups = it.vaccinationGroups.upsert(record)
                         )
                     }
-                    onSuccess()
+                    if (_uiState.value.profileId == null || _uiState.value.profileId == record.healthProfileId) onSuccess()
                 } else {
                     _uiState.update {
                         it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật mũi tiêm"))
@@ -198,13 +200,14 @@ class VaccinationViewModel(
                 if (response.isSuccessful) {
                     val record = response.requireData("Không thể cập nhật lịch tiêm")
                     _uiState.update {
-                        it.copy(
+                        if (!isCurrentProfile(it, record.healthProfileId)) it.copy(isSubmitting = false)
+                        else it.copy(
                             isSubmitting = false,
                             submitSuccess = true,
                             vaccinationGroups = it.vaccinationGroups.upsert(record)
                         )
                     }
-                    onSuccess()
+                    if (_uiState.value.profileId == null || _uiState.value.profileId == record.healthProfileId) onSuccess()
                 } else {
                     _uiState.update {
                         it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật lịch tiêm"))
@@ -259,6 +262,9 @@ class VaccinationViewModel(
         }
         return current
     }
+
+    private fun isCurrentProfile(state: VaccinationUiState, profileId: Long): Boolean =
+        state.profileId == null || state.profileId == profileId
 
 }
 

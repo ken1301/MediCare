@@ -238,6 +238,8 @@ class VaccinationViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
     fun duplicateCreateVaccinationPlan_whilePending_invokesRepositoryOnce() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -268,6 +270,42 @@ class VaccinationViewModelTest {
             )
             advanceUntilIdle()
 
+            assertFalse(viewModel.uiState.value.isSubmitting)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun staleCreateResponse_doesNotMutateNewlySelectedProfile() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleRecord = VaccinationRecordResponse(40L, 1L, "BCG", 1, null, null, emptyList())
+            val currentRecord = VaccinationRecordResponse(50L, 2L, "HepB", 1, null, null, emptyList())
+            val completable = CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>()
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[2L] = listOf(currentRecord)
+                createVaccinationPlanCompletable = completable
+            }
+            val viewModel = VaccinationViewModel(api)
+            var callbackCalled = false
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+            viewModel.createVaccinationPlan(1L, CreateVaccinationRequest("BCG", 1, "PENDING", "2026-09-01")) {
+                callbackCalled = true
+            }
+            testScheduler.runCurrent()
+            viewModel.loadVaccinations(2L)
+            advanceUntilIdle()
+
+            completable.complete(Response.success(ApiResponse(true, staleRecord, "ok")))
+            advanceUntilIdle()
+
+            assertFalse(callbackCalled)
+            assertEquals(2L, viewModel.uiState.value.profileId)
+            assertEquals(listOf(50L), viewModel.uiState.value.vaccinationGroups.map { it.recordId })
             assertFalse(viewModel.uiState.value.isSubmitting)
         } finally {
             Dispatchers.resetMain()
