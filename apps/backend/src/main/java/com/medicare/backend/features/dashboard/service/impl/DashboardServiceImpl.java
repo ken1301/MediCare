@@ -61,7 +61,7 @@ public class DashboardServiceImpl implements DashboardService {
                             "HealthProfile", "id", requestedProfileId.toString()));
 
             if (familyId != null) {
-                familySecurityUtil.checkCanReadHealthProfileInFamily(profileId, familyId);
+                familySecurityUtil.checkCanReadHealthProfileInFamily(profile, familyId);
             } else {
                 familySecurityUtil.checkCanReadHealthProfile(profileId);
             }

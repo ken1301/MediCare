@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.when;
 
 import com.medicare.backend.features.appointment.entity.Appointment;
@@ -118,7 +119,7 @@ class DashboardServiceImplTest {
         DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
 
         assertNotNull(response);
-        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(10L, 100L);
+        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
     }
 
     @Test
@@ -158,7 +159,7 @@ class DashboardServiceImplTest {
         DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
 
         assertNotNull(response);
-        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(10L, 100L);
+        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
     }
 
     @Test
@@ -167,7 +168,7 @@ class DashboardServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
                 .thenReturn(Optional.of(profile));
         doThrow(new AccessDeniedException("denied"))
-                .when(familySecurityUtil).checkCanReadHealthProfileInFamily(10L, 100L);
+                .when(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
 
         assertThrows(AccessDeniedException.class,
                 () -> dashboardService.getDashboardOverview(100L, 10L));

@@ -106,6 +106,23 @@ public class FamilySecurityUtil {
         checkUserBelongsToFamily(familyId);
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
+        checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
+    }
+
+    public void checkCanReadHealthProfileInFamily(HealthProfile profile, Long familyId) {
+        if (profile == null || familyId == null) {
+            throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
+        }
+
+        User currentUser = getCurrentUser();
+        checkUserBelongsToFamily(familyId);
+        checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
+    }
+
+    private void checkCanReadHealthProfileInFamily(
+            HealthProfile profile,
+            Long familyId,
+            User currentUser) {
 
         if (profile.getFamily() != null) {
             if (!profile.getFamily().getId().equals(familyId)) {
@@ -120,7 +137,7 @@ public class FamilySecurityUtil {
         if (profile.getUser().getId().equals(currentUser.getId())) {
             return;
         }
-        if (!profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profileId, familyId)) {
+        if (!profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profile.getId(), familyId)) {
             throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe này trong gia đình");
         }
     }

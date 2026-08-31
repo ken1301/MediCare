@@ -155,6 +155,22 @@ class FamilySecurityUtilTest {
                 .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(anyLong(), anyLong());
     }
 
+
+    @Test
+    void checkCanReadHealthProfileInFamily_reusesLoadedProfileWithoutProfileQuery() {
+        User user = user(1L, "user@example.com");
+        Family family = family(100L);
+        HealthProfile profile = dependentProfile(family);
+        profile.setId(10L);
+        authenticate(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(familyMemberRepository.findByFamilyIdAndUserId(100L, 1L))
+                .thenReturn(Optional.of(membership(family, user)));
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfileInFamily(profile, 100L));
+
+        verifyNoInteractions(healthProfileRepository, profilePrivacyGrantRepository);
+    }
     @Test
     void checkCanWriteHealthProfile_personalOwner_allowed() {
         User owner = user(1L, "owner@example.com");
