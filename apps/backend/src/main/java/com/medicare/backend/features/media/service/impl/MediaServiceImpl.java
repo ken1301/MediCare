@@ -2,6 +2,8 @@ package com.medicare.backend.features.media.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.core.exception.RateLimitExceededException;
+import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
@@ -25,11 +27,16 @@ import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +49,7 @@ public class MediaServiceImpl implements MediaService {
 
     private final DoctorVerificationRepository doctorVerificationRepository;
     private final MediaFileRepository mediaFileRepository;
+    private final RedisAtomicCounter redisAtomicCounter;
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "image/jpeg",
@@ -54,6 +62,9 @@ public class MediaServiceImpl implements MediaService {
 
     @Value("${app.media.max-image-size-bytes:5242880}")
     private long maxImageSizeBytes;
+
+    @Value("${app.media.uploads-per-minute:10}")
+    private int uploadsPerMinute = 10;
 
     private static final java.util.regex.Pattern VERIFICATION_DOC_PATTERN = java.util.regex.Pattern.compile(
             "^doctor-verifications/(\\d+)/(\\d{4})/(0[1-9]|1[0-2])/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\\.(jpg|jpeg|png|webp)$"
@@ -71,6 +82,7 @@ public class MediaServiceImpl implements MediaService {
         if (!"articles".equals(safeCategory) && !"doctor-verifications".equals(safeCategory)) {
             throw new BadRequestException("Unsupported media category");
         }
+        enforceUploadRateLimit();
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
         String extension = resolveExtension(file);
         String storedName = UUID.randomUUID() + extension;
@@ -240,6 +252,40 @@ public class MediaServiceImpl implements MediaService {
         return user;
     }
 
+    private void enforceUploadRateLimit() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Authentication required");
+        }
+
+        Object principal = authentication.getPrincipal();
+        String authenticationName = authentication.getName();
+        if (authenticationName == null || authenticationName.isBlank()) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        String subject = principal instanceof User user && user.getId() != null
+                ? "user:" + user.getId()
+                : "name:" + authenticationName;
+
+        long count = redisAtomicCounter.increment(
+                "media:upload:" + hash(subject),
+                Duration.ofMinutes(1)
+        );
+        if (count > uploadsPerMinute) {
+            throw new RateLimitExceededException(
+                    "Bạn đã tải lên quá nhiều tệp trong thời gian ngắn. Vui lòng thử lại sau."
+            );
+        }
+    }
+
+    private String hash(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
+    }
     private void validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Vui lòng chọn ảnh cần tải lên");

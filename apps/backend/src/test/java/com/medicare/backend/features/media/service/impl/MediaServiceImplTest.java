@@ -8,6 +8,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.RateLimitExceededException;
+import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
@@ -38,6 +40,8 @@ import java.util.TimeZone;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +55,9 @@ class MediaServiceImplTest {
 
     @Mock
     private MediaFileRepository mediaFileRepository;
+
+    @Mock
+    private RedisAtomicCounter redisAtomicCounter;
 
     @InjectMocks
     private MediaServiceImpl mediaService;
@@ -81,6 +88,17 @@ class MediaServiceImplTest {
                 image(), "articles"));
     }
 
+    @Test
+    void uploadRejectsAuthenticatedSubjectAfterUploadRateLimit() {
+        ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
+        authenticate("ROLE_DOCTOR");
+        when(redisAtomicCounter.increment(anyString(), eq(java.time.Duration.ofMinutes(1))))
+                .thenReturn(11L);
+
+        assertThrows(RateLimitExceededException.class,
+                () -> mediaService.uploadImage(image(), "articles"));
+        verifyNoInteractions(mediaFileRepository);
+    }
     @Test
     void doctorCanUploadPublicArticleMedia() {
         authenticate("ROLE_DOCTOR");

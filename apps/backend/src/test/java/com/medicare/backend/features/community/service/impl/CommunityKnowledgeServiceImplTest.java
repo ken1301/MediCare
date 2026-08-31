@@ -1,6 +1,7 @@
 package com.medicare.backend.features.community.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
@@ -31,6 +32,7 @@ import com.medicare.backend.features.community.repository.ReportTicketRepository
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
+import com.medicare.backend.features.community.dto.request.CreateGroupPostCommentRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.community.dto.response.ArticleResponse;
 import com.medicare.backend.features.community.dto.response.GroupMemberResponse;
@@ -533,6 +535,52 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void updateGroupPost_blocksModerationQueueFloodingInSlowMode() {
+        CommunityKnowledgeServiceImpl service = service();
+        User user = user(2L, "user@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, user);
+        post.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5)))
+                .thenReturn(2L);
+
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("Updated title");
+        request.setContent("Updated content");
+
+        assertThatThrownBy(() -> service.updateGroupPost(99L, request))
+                .isInstanceOf(RateLimitExceededException.class);
+        verify(groupPostRepository, never()).save(any());
+    }
+
+    @Test
+    void createGroupPostComment_blocksCommentSpamInSlowMode() {
+        CommunityKnowledgeServiceImpl service = service();
+        User user = user(2L, "user@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5)))
+                .thenReturn(2L);
+
+        CreateGroupPostCommentRequest request = new CreateGroupPostCommentRequest();
+        request.setContent("Spam comment");
+
+        assertThatThrownBy(() -> service.createGroupPostComment(99L, request))
+                .isInstanceOf(RateLimitExceededException.class);
+        verify(groupPostCommentRepository, never()).save(any());
+    }
+    @Test
     void createGroupPost_blocksPostingWhenSlowModeCountGreaterThanOne() {
         CommunityKnowledgeServiceImpl service = service();
         User user = user(2L, "user@example.com", Role.USER);
@@ -549,7 +597,7 @@ class CommunityKnowledgeServiceImplTest {
         request.setContent("Post Content");
 
         assertThatThrownBy(() -> service.createGroupPost(10L, request))
-                .isInstanceOf(BadRequestException.class)
+                .isInstanceOf(RateLimitExceededException.class)
                 .hasMessageContaining("Vui lòng đợi 5 giây");
         verify(groupPostRepository, never()).save(any());
     }

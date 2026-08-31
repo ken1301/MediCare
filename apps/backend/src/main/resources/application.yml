@@ -94,6 +94,7 @@ app:
   media:
     upload-dir: ${MEDIA_UPLOAD_DIR:uploads/media}
     max-image-size-bytes: ${MEDIA_MAX_IMAGE_SIZE_BYTES:5242880}
+    uploads-per-minute: ${MEDIA_UPLOADS_PER_MINUTE:10}
     cleanup:
       enabled: ${APP_MEDIA_CLEANUP_ENABLED:true}
       cron: ${APP_MEDIA_CLEANUP_CRON:0 0 * * * *}

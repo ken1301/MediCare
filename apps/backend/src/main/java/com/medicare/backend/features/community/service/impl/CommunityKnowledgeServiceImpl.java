@@ -2,6 +2,7 @@ package com.medicare.backend.features.community.service.impl;
 
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.UnauthorizedException;
 import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
@@ -668,6 +669,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ensureAuthorOwnsPost(post, currentUser);
         ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
         ensureGroupWritable(post.getChatGroup(), "cap nhat bai viet");
+        enforceSlowMode(post.getChatGroup().getId(), currentUser);
 
         post.setTitle(requireTrimmedTitle(request));
         post.setContent(requireTrimmedContent(request));
@@ -975,6 +977,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
         ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
         ensureGroupWritable(post.getChatGroup(), "binh luan");
+        enforceSlowMode(post.getChatGroup().getId(), currentUser);
 
         String trimmedContent = normalizeOptionalText(request.getContent());
         if (trimmedContent == null) {
@@ -1013,7 +1016,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         String key = "community:slowmode:group:" + groupId + ":user:" + currentUser.getId();
         long count = redisAtomicCounter.increment(key, SLOW_MODE_WINDOW);
         if (count > 1) {
-            throw new BadRequestException("Vui lòng đợi 5 giây trước khi gửi bài viết tiếp theo");
+            throw new RateLimitExceededException("Vui lòng đợi 5 giây trước khi thực hiện thao tác tiếp theo");
         }
     }
 
