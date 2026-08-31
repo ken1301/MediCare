@@ -51,6 +51,8 @@ class Settings:
     ai_provider_total_timeout_ms: int
     ai_provider_max_retries: int
     ai_max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES
+    ai_require_zero_retention: bool = True
+    ai_allow_unverified_retention: bool = False
 
     @property
     def has_api_key(self) -> bool:
@@ -85,6 +87,8 @@ def load_settings() -> Settings:
         ai_provider_total_timeout_ms=total_timeout,
         ai_provider_max_retries=max_retries,
         ai_max_request_bytes=max_request_bytes,
+        ai_require_zero_retention=_as_bool(os.getenv("AI_REQUIRE_ZERO_RETENTION"), True),
+        ai_allow_unverified_retention=_as_bool(os.getenv("AI_ALLOW_UNVERIFIED_RETENTION"), False),
     )
 
 

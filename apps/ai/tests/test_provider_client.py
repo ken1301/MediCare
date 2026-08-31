@@ -83,6 +83,8 @@ class ProviderClientTest(unittest.TestCase):
             ai_provider="gemini",
             ai_max_retries=2,
             has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_allow_unverified_retention=True,
         )
 
         with patch.object(provider_client, "settings", settings), patch(
@@ -113,6 +115,8 @@ class ProviderRetryContractTest(unittest.TestCase):
             "ai_provider_total_timeout_ms": 13000,
             "ai_provider_max_retries": 2,
             "has_api_key": True,
+            "ai_require_zero_retention": True,
+            "ai_allow_unverified_retention": True,
         }
         values.update(overrides)
         return SimpleNamespace(**values)
@@ -243,6 +247,8 @@ class ProviderSanitizationTest(unittest.TestCase):
             ai_provider_total_timeout_ms=13000,
             ai_provider_max_retries=1,
             has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_allow_unverified_retention=True,
         )
 
     def test_each_pii_class_is_absent_from_serialized_outbound_payload(self):
@@ -433,6 +439,127 @@ class ProviderSanitizationTest(unittest.TestCase):
                 )
         urlopen.assert_not_called()
         self.assertIn("must be a string", str(raised.exception))
+
+
+class ProviderDataRetentionTest(unittest.TestCase):
+    def test_config_retention_defaults_and_parsing(self):
+        with patch.dict(os.environ, {}, clear=True):
+            loaded = config.load_settings()
+        self.assertTrue(loaded.ai_require_zero_retention)
+        self.assertFalse(loaded.ai_allow_unverified_retention)
+
+        custom_env = {
+            "AI_REQUIRE_ZERO_RETENTION": "false",
+            "AI_ALLOW_UNVERIFIED_RETENTION": "true",
+        }
+        with patch.dict(os.environ, custom_env, clear=True):
+            loaded = config.load_settings()
+        self.assertFalse(loaded.ai_require_zero_retention)
+        self.assertTrue(loaded.ai_allow_unverified_retention)
+
+    def test_openai_payload_includes_store_false_when_zero_retention_required(self):
+        class _OpenAiResponse(_Response):
+            def read(self):
+                return json.dumps({"output_text": '{"ok": true}'}).encode("utf-8")
+
+        settings_required = SimpleNamespace(
+            ai_api_key="test-secret",
+            ai_base_url="https://api.openai.com/v1/responses",
+            ai_provider="openai",
+            has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_allow_unverified_retention=False,
+        )
+
+        with patch.object(provider_client, "settings", settings_required), patch(
+            "provider_client.urllib.request.urlopen", return_value=_OpenAiResponse()
+        ) as urlopen:
+            provider_client.call_structured_response(
+                model="gpt-4o",
+                instructions="sys",
+                user_input="test input",
+                schema_name="schema",
+                schema={"type": "object"},
+            )
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertIn("store", payload)
+        self.assertIs(payload["store"], False)
+
+        settings_not_required = SimpleNamespace(
+            ai_api_key="test-secret",
+            ai_base_url="https://api.openai.com/v1/responses",
+            ai_provider="openai",
+            has_api_key=True,
+            ai_require_zero_retention=False,
+            ai_allow_unverified_retention=False,
+        )
+
+        with patch.object(provider_client, "settings", settings_not_required), patch(
+            "provider_client.urllib.request.urlopen", return_value=_OpenAiResponse()
+        ) as urlopen:
+            provider_client.call_structured_response(
+                model="gpt-4o",
+                instructions="sys",
+                user_input="test input",
+                schema_name="schema",
+                schema={"type": "object"},
+            )
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertNotIn("store", payload)
+
+    def test_gemini_fails_closed_without_network_call_when_unverified_retention_disallowed(self):
+        settings = SimpleNamespace(
+            ai_api_key="test-secret",
+            ai_base_url="https://example.test/v1beta/models",
+            ai_provider="gemini",
+            has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_allow_unverified_retention=False,
+        )
+
+        with patch.object(provider_client, "settings", settings), patch(
+            "provider_client.urllib.request.urlopen"
+        ) as urlopen:
+            with self.assertRaises(provider_client.NonRetryableAiProviderError) as raised:
+                provider_client.call_structured_response(
+                    model="gemini-2.5-flash",
+                    instructions="sys",
+                    user_input="test input",
+                    schema_name="schema",
+                    schema={"type": "object"},
+                )
+
+        urlopen.assert_not_called()
+        self.assertIn("zero-retention", str(raised.exception).lower())
+
+    def test_gemini_allowed_path_does_not_add_unsupported_flags(self):
+        settings = SimpleNamespace(
+            ai_api_key="test-secret",
+            ai_base_url="https://example.test/v1beta/models",
+            ai_provider="gemini",
+            has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_allow_unverified_retention=True,
+        )
+
+        with patch.object(provider_client, "settings", settings), patch(
+            "provider_client.urllib.request.urlopen", return_value=_Response()
+        ) as urlopen:
+            result = provider_client.call_structured_response(
+                model="gemini-2.5-flash",
+                instructions="sys",
+                user_input="test input",
+                schema_name="schema",
+                schema={"type": "object"},
+            )
+
+        self.assertEqual(result, {"ok": True})
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertNotIn("store", payload)
+        self.assertNotIn("store", payload.get("generationConfig", {}))
 
 
 if __name__ == "__main__":

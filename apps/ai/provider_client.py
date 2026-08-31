@@ -100,9 +100,16 @@ def call_structured_response(
     if not settings.has_api_key:
         raise AiProviderError("AI_API_KEY is missing.")
 
+    require_zero_retention = getattr(settings, "ai_require_zero_retention", True)
+    allow_unverified_retention = getattr(settings, "ai_allow_unverified_retention", False)
+
     sanitized_input = sanitize_user_input(user_input)
 
     if settings.ai_provider == "gemini":
+        if require_zero_retention and not allow_unverified_retention:
+            raise NonRetryableAiProviderError(
+                "Gemini provider does not support verified zero-retention data controls."
+            )
         gemini_schema = _strip_unsupported_schema_keys(schema)
         payload = {
             "contents": [{"role": "user", "parts": [{"text": sanitized_input}]}],
@@ -126,6 +133,8 @@ def call_structured_response(
                 }
             },
         }
+        if require_zero_retention:
+            payload["store"] = False
     else:
         raise AiProviderError(f"Unsupported AI_PROVIDER: {settings.ai_provider}")
 
