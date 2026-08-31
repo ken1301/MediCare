@@ -268,6 +268,17 @@ jobs:
           fi
           echo "$out_invalid_uid" | grep -q "MEDIA_OWNER_UID must be a positive decimal integer"
 
+          if out_missing_restore_secret="$(CONFIRM_RESTORE=YES \
+            BACKUP_DATABASE_URL=postgresql://db.example.invalid/medicare \
+            BACKUP_DATABASE_USERNAME=backup-user \
+            BACKUP_DATABASE_PASSWORD_FILE="$restore_test_dir/missing-restore-password" \
+            BACKUP_DIR="$valid_ts_dir" ENV_FILE="$test_env" \
+            AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
+            echo "Expected restore.sh to fail when external database password file is missing" >&2
+            exit 1
+          fi
+          echo "$out_missing_restore_secret" | grep -q "Missing external database password file"
+
           if out_missing_backup_secret="$(BACKUP_DATABASE_URL=postgresql://db.example.invalid/medicare \
             BACKUP_DATABASE_USERNAME=backup-user \
             BACKUP_DATABASE_PASSWORD_FILE="$restore_test_dir/missing-password" \

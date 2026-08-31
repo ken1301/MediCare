@@ -22,6 +22,33 @@ cd "$ROOT_DIR"
 : "${MAX_RPO_SECONDS:=900}"
 : "${MAX_RTO_SECONDS:=14400}"
 
+: "${BACKUP_DATABASE_URL:=}"
+: "${BACKUP_DATABASE_USERNAME:=}"
+: "${BACKUP_DATABASE_PASSWORD_FILE:=}"
+: "${BACKUP_DATABASE_NETWORK:=bridge}"
+
+validate_external_database_config() {
+  [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || {
+    echo "BACKUP_DATABASE_URL must be a PostgreSQL URI" >&2
+    exit 1
+  }
+  : "${BACKUP_DATABASE_USERNAME:?BACKUP_DATABASE_USERNAME must be set when BACKUP_DATABASE_URL is used}"
+  : "${BACKUP_DATABASE_PASSWORD_FILE:?BACKUP_DATABASE_PASSWORD_FILE must be set when BACKUP_DATABASE_URL is used}"
+  [[ -s "$BACKUP_DATABASE_PASSWORD_FILE" ]] || {
+    echo "Missing external database password file" >&2
+    exit 1
+  }
+  db_password="$(tr -d '\r\n' < "$BACKUP_DATABASE_PASSWORD_FILE")"
+  [[ -n "$db_password" ]] || {
+    echo "External database password file is empty" >&2
+    exit 1
+  }
+}
+
+if [[ -n "$BACKUP_DATABASE_URL" ]]; then
+  validate_external_database_config
+fi
+
 [[ "${CONFIRM_RESTORE:-}" == "YES" ]] || {
   echo "Set CONFIRM_RESTORE=YES to authorize a destructive restore" >&2
   exit 1
@@ -124,10 +151,12 @@ cleanup_restore() {
 }
 trap cleanup_restore EXIT
 
-service_is_running medicare-db || {
-  echo "medicare-db must be running before restore" >&2
-  exit 1
-}
+if [[ -z "$BACKUP_DATABASE_URL" ]]; then
+  service_is_running medicare-db || {
+    echo "medicare-db must be running before restore" >&2
+    exit 1
+  }
+fi
 backend_was_running="$(service_is_running medicare-backend && echo true || echo false)"
 ai_was_running="$(service_is_running medicare-ai && echo true || echo false)"
 
@@ -170,10 +199,23 @@ if [[ "$backend_was_running" == "true" || "$ai_was_running" == "true" ]]; then
 fi
 
 # The staged dump has already passed decryption and format validation.
-docker run --rm --network none --interactive --volume "$restore_volume:/restore:ro" alpine:3.20 \
-  sh -c 'cat /restore/postgres.dump' \
-  | "${compose[@]}" exec -T medicare-db sh -c \
-    'pg_restore --clean --if-exists --no-owner --no-privileges --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'
+if [[ -n "$BACKUP_DATABASE_URL" ]]; then
+  (
+    export PGPASSWORD="$db_password"
+    docker run --rm --network "$BACKUP_DATABASE_NETWORK" \
+      --env PGPASSWORD \
+      --volume "$restore_volume:/restore:ro" \
+      postgres:16-alpine \
+      pg_restore --clean --if-exists --no-owner --no-privileges \
+        --username "$BACKUP_DATABASE_USERNAME" --dbname "$BACKUP_DATABASE_URL" \
+        /restore/postgres.dump
+  )
+else
+  docker run --rm --network none --interactive --volume "$restore_volume:/restore:ro" alpine:3.20 \
+    sh -c 'cat /restore/postgres.dump' \
+    | "${compose[@]}" exec -T medicare-db sh -c \
+      'pg_restore --clean --if-exists --no-owner --no-privileges --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"'
+fi
 
 # Extract into a staging directory inside the media volume. Existing media is
 # removed only after the full tar has been validated and extracted successfully.
