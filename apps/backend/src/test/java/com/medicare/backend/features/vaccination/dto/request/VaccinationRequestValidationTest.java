@@ -203,7 +203,7 @@ class VaccinationRequestValidationTest {
                 .dateAdministered(LocalDate.now())
                 .location("a".repeat(200))
                 .administeredBy("b".repeat(200))
-                .notes("c".repeat(5000)) // TEXT column supports long notes
+                .notes("c".repeat(2000))
                 .build();
         assertTrue(validator.validate(validReq).isEmpty(), "Valid AdministerDoseRequest should pass validation");
 
@@ -218,11 +218,13 @@ class VaccinationRequestValidationTest {
                 .dateAdministered(LocalDate.now())
                 .location("a".repeat(201))
                 .administeredBy("b".repeat(201))
+                .notes("c".repeat(2001))
                 .build();
         Set<ConstraintViolation<AdministerDoseRequest>> oversizedViolations = validator.validate(oversizedReq);
         assertFalse(oversizedViolations.isEmpty());
         assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("location")));
         assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("administeredBy")));
+        assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("notes")));
     }
 
     @Test

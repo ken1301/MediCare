@@ -30,6 +30,7 @@ public class AdministerDoseRequest {
     @Schema(description = "Người thực hiện tiêm", example = "BS. Nguyễn Văn A")
     private String administeredBy;
 
+    @Size(max = 2000, message = "Ghi chú sau tiêm không được vượt quá 2000 ký tự")
     @Schema(description = "Ghi chú sau tiêm", example = "Bé khóc nhiều, không sốt")
     private String notes;
 }
