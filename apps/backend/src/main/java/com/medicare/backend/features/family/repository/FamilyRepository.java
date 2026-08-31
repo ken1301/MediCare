@@ -14,6 +14,7 @@ import java.util.Optional;
 public interface FamilyRepository extends JpaRepository<Family, Long> {
     Optional<Family> findByJoinCode(String joinCode);
     boolean existsByJoinCode(String joinCode);
+    boolean existsByOwnerId(Long ownerId);
 
     @Query(value = "select cast(pg_advisory_xact_lock(:lockKey) as text)", nativeQuery = true)
     String acquireJoinCodeAllocationLock(@Param("lockKey") long lockKey);

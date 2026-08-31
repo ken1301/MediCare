@@ -43,6 +43,10 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
 
     long countByGroupIdAndGroupRole(Long groupId, GroupRole groupRole);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM UserGroupMembership membership WHERE membership.user.id = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
+
     @Modifying
     @Query("DELETE FROM UserGroupMembership membership WHERE membership.group.id = :groupId")
     void deleteAllByGroupId(@Param("groupId") Long groupId);

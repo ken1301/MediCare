@@ -7,6 +7,7 @@ import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.dto.request.LoginRequest;
+import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.dto.request.RegisterRequest;
 import com.medicare.backend.features.auth.dto.response.AuthResponse;
 import com.medicare.backend.features.auth.dto.response.UserInfoResponse;
@@ -16,6 +17,7 @@ import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.mapper.UserMapper;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.auth.service.AuthService;
+import com.medicare.backend.features.auth.service.AccountDeletionService;
 import com.medicare.backend.features.auth.service.PasswordResetMailService;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
@@ -85,6 +87,7 @@ public class AuthServiceImpl implements AuthService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final RedisAtomicCounter redisAtomicCounter;
     private final RefreshTokenSessionService refreshTokenSessionService;
+    private final AccountDeletionService accountDeletionService;
     private final MeterRegistry meterRegistry;
 
     @Value("${app.google.client-id}")
@@ -160,6 +163,11 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         return userMapper.toUserInfoResponse(user);
+    }
+
+    @Override
+    public void deleteCurrentUser(DeleteAccountRequest request) {
+        accountDeletionService.deleteCurrentUser(request);
     }
 
     @Override

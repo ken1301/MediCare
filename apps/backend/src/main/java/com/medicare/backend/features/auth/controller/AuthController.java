@@ -1,6 +1,7 @@
 package com.medicare.backend.features.auth.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.dto.request.LoginRequest;
 import com.medicare.backend.features.auth.dto.request.RegisterRequest;
 import com.medicare.backend.features.auth.dto.request.ForgotPasswordRequest;
@@ -17,6 +18,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -68,6 +70,14 @@ public class AuthController {
     public ResponseEntity<ApiResponse<UserInfoResponse>> getCurrentUser() {
         UserInfoResponse response = authService.getCurrentUser();
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @DeleteMapping("/me")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('USER', 'DOCTOR', 'ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deleteCurrentUser(
+            @RequestBody @Valid DeleteAccountRequest request) {
+        authService.deleteCurrentUser(request);
+        return ResponseEntity.ok(ApiResponse.success("Account deletion completed"));
     }
 
     @PutMapping("/me")

@@ -1,0 +1,156 @@
+package com.medicare.backend.features.auth.service.impl;
+
+import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.auth.enums.AuthProvider;
+import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
+import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
+import com.medicare.backend.features.family.entity.Family;
+import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.family.repository.FamilyRepository;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AccountDeletionServiceImplTest {
+
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private FamilyRepository familyRepository;
+    @Mock
+    private FamilyMemberRepository familyMemberRepository;
+    @Mock
+    private UserGroupMembershipRepository userGroupMembershipRepository;
+    @Mock
+    private HealthProfileRepository healthProfileRepository;
+    @Mock
+    private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    @Mock
+    private RefreshTokenSessionService refreshTokenSessionService;
+
+    @InjectMocks
+    private AccountDeletionServiceImpl service;
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void deleteCurrentUser_revokesAccessAnonymizesUserAndPreservesSharedFamilyProfile() {
+        User user = user(42L, "person@example.com");
+        user.setPasswordHash("encoded-password");
+        user.setAuthProvider(AuthProvider.LOCAL);
+        HealthProfile personal = HealthProfile.builder().user(user).isChild(false).build();
+        personal.setId(11L);
+        HealthProfile shared = HealthProfile.builder().user(user).family(new Family()).isChild(false).build();
+        shared.setId(12L);
+        DeleteAccountRequest request = request("current-password");
+
+        authenticateAs(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
+        when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of(personal, shared));
+
+        service.deleteCurrentUser(request);
+
+        assertFalse(user.getIsActive());
+        assertEquals(Role.USER, user.getRole());
+        assertEquals("deleted+42@invalid.medicare.local", user.getEmail());
+        assertEquals("Deleted user", user.getFullName());
+        assertNull(user.getPasswordHash());
+        assertNull(personal.getUser());
+        assertEquals("Deleted profile", personal.getFullName());
+        assertNull(shared.getUser());
+        verify(profilePrivacyGrantRepository).revokeActiveGrantsForProfile(11L, personal.getDeletedAt());
+        verify(familyMemberRepository).deleteAllByUserId(42L);
+        verify(userGroupMembershipRepository).deleteAllByUserId(42L);
+        verify(refreshTokenSessionService).revokeAll(user);
+        verify(healthProfileRepository).saveAll(any());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void deleteCurrentUser_rejectsFamilyOwnerBeforeMutatingAnything() {
+        User user = user(42L, "owner@example.com");
+        DeleteAccountRequest request = request("current-password");
+
+        authenticateAs(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(familyRepository.existsByOwnerId(42L)).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> service.deleteCurrentUser(request));
+
+        verify(familyMemberRepository, never()).deleteAllByUserId(42L);
+        verify(userGroupMembershipRepository, never()).deleteAllByUserId(42L);
+        verify(refreshTokenSessionService, never()).revokeAll(any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteCurrentUser_requiresCurrentPasswordForLocalAccount() {
+        User user = user(42L, "person@example.com");
+        user.setPasswordHash("encoded-password");
+        user.setAuthProvider(AuthProvider.LOCAL);
+
+        authenticateAs(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong-password", "encoded-password")).thenReturn(false);
+
+        assertThrows(BadRequestException.class, () -> service.deleteCurrentUser(request("wrong-password")));
+
+        verify(healthProfileRepository, never()).findAllByUserId(42L);
+        verify(userRepository, never()).save(any());
+    }
+
+    private static DeleteAccountRequest request(String password) {
+        DeleteAccountRequest request = new DeleteAccountRequest();
+        request.setConfirmation("DELETE");
+        request.setPassword(password);
+        return request;
+    }
+
+    private static User user(Long id, String email) {
+        User user = User.builder()
+                .email(email)
+                .fullName("Person")
+                .role(Role.USER)
+                .isActive(true)
+                .build();
+        user.setId(id);
+        return user;
+    }
+
+    private static void authenticateAs(String email) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(email, null));
+    }
+}

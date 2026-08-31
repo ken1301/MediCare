@@ -1,6 +1,7 @@
 package com.medicare.backend.features.family.repository;
 
 import com.medicare.backend.features.family.entity.FamilyMember;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -20,6 +21,10 @@ public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long
     Optional<FamilyMember> findByFamilyIdAndUserId(Long familyId, Long userId);
     List<FamilyMember> findAllByUserId(Long userId);
     boolean existsByFamilyIdAndUserId(Long familyId, Long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM FamilyMember member WHERE member.user.id = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
 
     /**
      * Used by FamilyContextInterceptor to verify BOLA/IDOR protection.
