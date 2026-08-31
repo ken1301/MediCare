@@ -187,6 +187,7 @@ jobs:
           docker run --rm \
             --entrypoint promtool \
             -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
+            -v "$secret_dir/metrics_scrape_token:/run/secrets/metrics_scrape_token:ro" \
             prom/prometheus:v2.55.1 \
             check config /etc/prometheus/prometheus.yml
 

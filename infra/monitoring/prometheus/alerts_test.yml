@@ -1,0 +1,125 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 1. MediCareBackendMetricsUnavailable: fires when up == 0 for 2m, resolves when up == 1
+  - interval: 1m
+    input_series:
+      - series: 'up{job="medicare-backend"}'
+        values: '1 1 0 0 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backend
+              job: medicare-backend
+            exp_annotations:
+              summary: MediCare backend metrics are unavailable
+              description: Prometheus cannot scrape the protected backend metrics endpoint.
+      - eval_time: 5m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backend
+              job: medicare-backend
+            exp_annotations:
+              summary: MediCare backend metrics are unavailable
+              description: Prometheus cannot scrape the protected backend metrics endpoint.
+      - eval_time: 6m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+
+  # 2. MediCareBackendHigh5xxRate: fires when 5xx rate > 5% for 5m, resolves when rate drops
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="medicare-backend",status="200"}'
+        values: '0 100 200 300 400 500 600 700 800 900 1000 1100 1200 1300 1400 1500 1600 1700 1800 1900'
+      - series: 'http_server_requests_seconds_count{job="medicare-backend",status="500"}'
+        values: '0 0 0 0 0 50 100 150 200 250 300 350 350 350 350 350 350 350 350 350'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MediCareBackendHigh5xxRate
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: MediCareBackendHigh5xxRate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MediCareBackendHigh5xxRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: medicare-backend
+            exp_annotations:
+              summary: MediCare backend 5xx rate is above 5 percent
+              description: The backend is returning an elevated rate of server errors.
+      - eval_time: 16m
+        alertname: MediCareBackendHigh5xxRate
+        exp_alerts: []
+
+  # 3. MediCareAiGatewayFailures: fires when failure rate > 0.1 for 5m, resolves when rate drops
+  - interval: 1m
+    input_series:
+      - series: 'medicare_ai_gateway_outcome_total{job="medicare-backend",outcome="error"}'
+        values: '0 0 0 0 0 60 120 180 240 300 360 420 420 420 420 420 420 420 420 420'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MediCareAiGatewayFailures
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: MediCareAiGatewayFailures
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MediCareAiGatewayFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: medicare-ai-gateway
+            exp_annotations:
+              summary: MediCare AI gateway failures are elevated
+              description: AI gateway upstream, timeout, or unexpected error outcomes exceed the baseline.
+      - eval_time: 16m
+        alertname: MediCareAiGatewayFailures
+        exp_alerts: []
+
+  # 4. MediCareAiGatewayLatencyHigh: fires when p95 latency > 3s for 5m, resolves when latency drops
+  - interval: 1m
+    input_series:
+      - series: 'medicare_ai_gateway_request_seconds_bucket{job="medicare-backend",le="1"}'
+        values: '0 10 20 30 40 50 51 52 53 54 55 56 66 76 86 96 106 116 126 136'
+      - series: 'medicare_ai_gateway_request_seconds_bucket{job="medicare-backend",le="5"}'
+        values: '0 10 20 30 40 50 60 70 80 90 100 110 120 130 140 150 160 170 180 190'
+      - series: 'medicare_ai_gateway_request_seconds_bucket{job="medicare-backend",le="+Inf"}'
+        values: '0 10 20 30 40 50 60 70 80 90 100 110 120 130 140 150 160 170 180 190'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MediCareAiGatewayLatencyHigh
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: MediCareAiGatewayLatencyHigh
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: MediCareAiGatewayLatencyHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: medicare-ai-gateway
+            exp_annotations:
+              summary: MediCare AI gateway p95 latency is above 3 seconds
+              description: AI gateway request latency is elevated for at least five minutes.
+      - eval_time: 17m
+        alertname: MediCareAiGatewayLatencyHigh
+        exp_alerts: []
