@@ -8,6 +8,7 @@ import com.example.medicare.feature.social.domain.model.Post
 import com.example.medicare.feature.social.domain.model.Reaction
 import com.example.medicare.feature.social.domain.model.ReactionType
 import com.example.medicare.feature.social.domain.repository.SocialRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +39,8 @@ class PostDetailViewModelTest {
         var lastCreatedPostId: Long? = null
         var lastCreatedContent: String? = null
         var lastCreatedParentCommentId: Long? = null
+        var createCommentCallCount = 0
+        var createCommentCompletable: CompletableDeferred<Result<Comment>>? = null
 
         var reactToPostResult: Result<Reaction> = Result.success(Reaction(postId = 10L, likedByMe = true, likeCount = 1L))
         var lastReactedPostId: Long? = null
@@ -62,10 +65,11 @@ class PostDetailViewModelTest {
         }
 
         override suspend fun createComment(postId: Long, content: String, parentCommentId: Long?): Result<Comment> {
+            createCommentCallCount++
             lastCreatedPostId = postId
             lastCreatedContent = content
             lastCreatedParentCommentId = parentCommentId
-            return createCommentResult
+            return createCommentCompletable?.await() ?: createCommentResult
         }
     }
 
@@ -202,6 +206,52 @@ class PostDetailViewModelTest {
 
             viewModel.clearMutationState()
             assertEquals(CommentMutationState.Idle, viewModel.mutationState.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun createComment_ignoresBlankContentWithoutCallingRepository() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeSocialRepository()
+            val viewModel = PostDetailViewModel(repository = repository, postId = 10L)
+
+            viewModel.createComment("   ")
+            advanceUntilIdle()
+
+            assertEquals(0, repository.createCommentCallCount)
+            assertEquals(CommentMutationState.Idle, viewModel.mutationState.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun createComment_ignoresRapidDuplicateSubmissionWhileRequestIsInFlight() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completion = CompletableDeferred<Result<Comment>>()
+            val repository = FakeSocialRepository().apply {
+                createCommentCompletable = completion
+            }
+            val viewModel = PostDetailViewModel(repository = repository, postId = 10L)
+
+            viewModel.createComment("Nội dung bình luận")
+            viewModel.createComment("Nội dung bình luận lần hai")
+            testScheduler.runCurrent()
+
+            assertEquals(1, repository.createCommentCallCount)
+            assertEquals(CommentMutationState.Loading, viewModel.mutationState.value)
+
+            completion.complete(repository.createCommentResult)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.createCommentCallCount)
+            assertTrue(viewModel.mutationState.value is CommentMutationState.Success)
         } finally {
             Dispatchers.resetMain()
         }

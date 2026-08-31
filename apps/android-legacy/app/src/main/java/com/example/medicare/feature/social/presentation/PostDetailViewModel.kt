@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed interface CommentMutationState {
     object Idle : CommentMutationState
@@ -34,29 +35,40 @@ class PostDetailViewModel(
 
     private val _mutationState = MutableStateFlow<CommentMutationState>(CommentMutationState.Idle)
     val mutationState: StateFlow<CommentMutationState> = _mutationState.asStateFlow()
+    private val mutationInFlight = AtomicBoolean(false)
 
     fun createComment(content: String) {
+        if (content.isBlank() || !mutationInFlight.compareAndSet(false, true)) return
+        _mutationState.value = CommentMutationState.Loading
         viewModelScope.launch {
-            _mutationState.value = CommentMutationState.Loading
-            repository.createComment(postId = postId, content = content, parentCommentId = null)
-                .onSuccess { comment ->
-                    _mutationState.value = CommentMutationState.Success(comment)
-                }
-                .onFailure { error ->
-                    _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi bình luận"))
+            try {
+                repository.createComment(postId = postId, content = content, parentCommentId = null)
+                    .onSuccess { comment ->
+                        _mutationState.value = CommentMutationState.Success(comment)
+                    }
+                    .onFailure { error ->
+                        _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi bình luận"))
+                    }
+            } finally {
+                mutationInFlight.set(false)
                 }
         }
     }
 
     fun createReply(parentCommentId: Long, content: String) {
+        if (content.isBlank() || !mutationInFlight.compareAndSet(false, true)) return
+        _mutationState.value = CommentMutationState.Loading
         viewModelScope.launch {
-            _mutationState.value = CommentMutationState.Loading
-            repository.createComment(postId = postId, content = content, parentCommentId = parentCommentId)
-                .onSuccess { comment ->
-                    _mutationState.value = CommentMutationState.Success(comment)
-                }
-                .onFailure { error ->
-                    _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi câu trả lời"))
+            try {
+                repository.createComment(postId = postId, content = content, parentCommentId = parentCommentId)
+                    .onSuccess { comment ->
+                        _mutationState.value = CommentMutationState.Success(comment)
+                    }
+                    .onFailure { error ->
+                        _mutationState.value = CommentMutationState.Error(error.userMessage("Không thể gửi câu trả lời"))
+                    }
+            } finally {
+                mutationInFlight.set(false)
                 }
         }
     }
