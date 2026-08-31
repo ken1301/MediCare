@@ -10,6 +10,7 @@ import com.example.medicare.model.HealthProfile
 import com.example.medicare.model.MedicalCondition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -413,6 +414,121 @@ class UserMedicalViewModelTest {
 
             assertEquals("Ngày sinh không hợp lệ", viewModel.uiState.value.error)
             assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_duplicateCallsInvokeUpdateProfileOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            viewModel.saveMedicalProfile(10L)
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveGrowthRecord_duplicateCallsInvokeAddGrowthRecordOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val growthApi = FakeGrowthApi().apply {
+                addGrowthResponse = Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = GrowthRecordResponse(
+                            id = 1L,
+                            recordDate = LocalDate.now(businessZone).toString(),
+                            weightKg = 12.5,
+                            heightCm = 85.0
+                        ),
+                        message = "ok"
+                    )
+                )
+            }
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(profile = profile()), growthApi)
+
+            viewModel.onGrowthWeightChange("12.5")
+            viewModel.onGrowthHeightChange("85")
+
+            viewModel.saveGrowthRecord(10L)
+            viewModel.saveGrowthRecord(10L)
+            advanceUntilIdle()
+
+            assertEquals(1, growthApi.addGrowthCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadProfile_switchingProfileClearsGrowthDrafts() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            viewModel.onGrowthWeightChange("12.5")
+            viewModel.onGrowthHeightChange("85.0")
+            viewModel.onGrowthHeadCircumferenceChange("45.0")
+            viewModel.onGrowthNotesChange("Ghi chú")
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            assertEquals("12.5", viewModel.uiState.value.growthWeight)
+            assertEquals("85.0", viewModel.uiState.value.growthHeight)
+
+            viewModel.loadProfile(20L)
+            advanceUntilIdle()
+            assertEquals("", viewModel.uiState.value.growthWeight)
+            assertEquals("", viewModel.uiState.value.growthHeight)
+            assertEquals("", viewModel.uiState.value.growthHeadCircumference)
+            assertEquals("", viewModel.uiState.value.growthNotes)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_refreshDoesNotEnterFullScreenLoadingMode() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            val loadingStatesDuringSave = mutableListOf<Boolean>()
+            val collectorJob = launch {
+                viewModel.uiState.collect { state ->
+                    loadingStatesDuringSave.add(state.isLoading)
+                }
+            }
+
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+            collectorJob.cancel()
+
+            assertTrue(loadingStatesDuringSave.all { !it })
         } finally {
             Dispatchers.resetMain()
         }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
@@ -61,14 +62,29 @@ class UserMedicalViewModel(
     private val _uiState = MutableStateFlow(UserMedicalUiState())
     val uiState: StateFlow<UserMedicalUiState> = _uiState.asStateFlow()
 
-    fun loadProfile(profileId: Long, clearSuccessMessage: Boolean = true) {
+    private val isSavingMedical = AtomicBoolean(false)
+    private val isSavingGrowth = AtomicBoolean(false)
+    private var currentProfileId: Long? = null
+
+    fun loadProfile(
+        profileId: Long,
+        clearSuccessMessage: Boolean = true,
+        isRefresh: Boolean = false
+    ) {
+        val isProfileChanged = currentProfileId != null && currentProfileId != profileId
+        currentProfileId = profileId
+
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    isLoading = true,
+                    isLoading = if (isRefresh) false else true,
                     profileLoadError = null,
                     error = null,
-                    successMessage = if (clearSuccessMessage) null else it.successMessage
+                    successMessage = if (clearSuccessMessage) null else it.successMessage,
+                    growthWeight = if (isProfileChanged) "" else it.growthWeight,
+                    growthHeight = if (isProfileChanged) "" else it.growthHeight,
+                    growthHeadCircumference = if (isProfileChanged) "" else it.growthHeadCircumference,
+                    growthNotes = if (isProfileChanged) "" else it.growthNotes
                 )
             }
             val result = repository.getFamilyProfile(profileId)
@@ -207,6 +223,10 @@ class UserMedicalViewModel(
     }
 
     fun saveGrowthRecord(profileId: Long) {
+        if (!isSavingGrowth.compareAndSet(false, true)) {
+            return
+        }
+
         val state = _uiState.value
         val recordDate = runCatching { LocalDate.parse(state.growthRecordDate) }.getOrNull()
         val weight = state.growthWeight.toDoubleOrNull()
@@ -227,12 +247,13 @@ class UserMedicalViewModel(
 
         if (validationError != null) {
             _uiState.update { it.copy(growthError = validationError) }
+            isSavingGrowth.set(false)
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isGrowthSaving = true, growthError = null, successMessage = null) }
             try {
+                _uiState.update { it.copy(isGrowthSaving = true, growthError = null, successMessage = null) }
                 val response = growthApi.addGrowthRecord(
                     profileId,
                     GrowthRecordCreateRequest(
@@ -258,7 +279,7 @@ class UserMedicalViewModel(
                         )
                     }
                     loadGrowthData(profileId)
-                    loadProfile(profileId, clearSuccessMessage = false)
+                    loadProfile(profileId, clearSuccessMessage = false, isRefresh = true)
                 } else {
                     _uiState.update {
                         it.copy(
@@ -274,11 +295,17 @@ class UserMedicalViewModel(
                         growthError = e.userMessage("Lỗi kết nối khi lưu chỉ số tăng trưởng")
                     )
                 }
+            } finally {
+                isSavingGrowth.set(false)
             }
         }
     }
 
     fun saveMedicalProfile(profileId: Long) {
+        if (!isSavingMedical.compareAndSet(false, true)) {
+            return
+        }
+
         val state = _uiState.value
         val heightD = state.height.toDoubleOrNull()
         val weightD = state.weight.toDoubleOrNull()
@@ -303,41 +330,46 @@ class UserMedicalViewModel(
             _uiState.update {
                 it.copy(error = validationError)
             }
+            isSavingMedical.set(false)
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
-            val result = repository.updateProfile(
-                profileId = profileId,
-                fullName = fullName,
-                birthday = birthday,
-                gender = gender,
-                relationship = relationship,
-                height = heightD,
-                weight = weightD,
-                bloodType = state.bloodType,
-                allergy = state.allergies,
-                medicalHistory = state.chronicDiseases,
-                emergencyContactName = state.emergencyName.trim().ifBlank { null },
-                emergencyContactPhone = state.emergencyPhone.trim().ifBlank { null }
-            )
+            try {
+                _uiState.update { it.copy(isSaving = true, error = null, successMessage = null) }
+                val result = repository.updateProfile(
+                    profileId = profileId,
+                    fullName = fullName,
+                    birthday = birthday,
+                    gender = gender,
+                    relationship = relationship,
+                    height = heightD,
+                    weight = weightD,
+                    bloodType = state.bloodType,
+                    allergy = state.allergies,
+                    medicalHistory = state.chronicDiseases,
+                    emergencyContactName = state.emergencyName.trim().ifBlank { null },
+                    emergencyContactPhone = state.emergencyPhone.trim().ifBlank { null }
+                )
 
-            result.onSuccess {
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        successMessage = "Cập nhật hồ sơ sức khỏe thành công."
-                    )
+                result.onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            successMessage = "Cập nhật hồ sơ sức khỏe thành công."
+                        )
+                    }
+                    loadProfile(profileId, clearSuccessMessage = false, isRefresh = true)
+                }.onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            error = e.userMessage("Cap nhat that bai")
+                        )
+                    }
                 }
-                loadProfile(profileId, clearSuccessMessage = false)
-            }.onFailure { e ->
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        error = e.userMessage("Cap nhat that bai")
-                    )
-                }
+            } finally {
+                isSavingMedical.set(false)
             }
         }
     }
