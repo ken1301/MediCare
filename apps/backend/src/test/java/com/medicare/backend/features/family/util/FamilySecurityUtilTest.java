@@ -1,5 +1,6 @@
 package com.medicare.backend.features.family.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.anyCollection;
@@ -247,6 +248,20 @@ class FamilySecurityUtilTest {
         assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
                 () -> familySecurityUtil.getCurrentUser());
         verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void getFamilyIdsForProfile_removesDuplicateFamilyIdsFromLegacyMemberships() {
+        User owner = user(2L, "owner@example.com");
+        Family familyOne = family(100L);
+        Family familyTwo = family(200L);
+        HealthProfile profile = personalProfile(owner);
+        when(familyMemberRepository.findAllByUserId(2L)).thenReturn(List.of(
+                membership(familyOne, owner),
+                membership(familyOne, owner),
+                membership(familyTwo, owner)));
+
+        assertEquals(List.of(100L, 200L), familySecurityUtil.getFamilyIdsForProfile(profile));
     }
 
     @Test

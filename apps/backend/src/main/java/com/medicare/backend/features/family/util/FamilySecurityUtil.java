@@ -202,6 +202,6 @@ public class FamilySecurityUtil {
                 }
             }
         }
-        return familyIds;
+        return familyIds.stream().distinct().toList();
     }
 }
