@@ -180,6 +180,14 @@ jobs:
           export ALERTMANAGER_WEBHOOK_URL_FILE="$secret_dir/alertmanager_webhook_url"
           export AI_SERVICE_TOKEN=ci-ai-service-token
 
+          bash scripts/validate-monitoring-secrets.sh --structural-only
+          if bash scripts/validate-monitoring-secrets.sh; then
+            echo "Expected placeholder monitoring webhook to fail preflight" >&2
+            exit 1
+          fi
+          printf 'https://ci-alerts.medicare.local/webhook\n' > "$secret_dir/alertmanager_webhook_url"
+          bash scripts/validate-monitoring-secrets.sh
+
           test "$(grep -c '^ALERTMANAGER_WEBHOOK_URL_FILE=' .env.example)" -eq 1
           docker compose \
             -f infra/compose/docker-compose.yml \
