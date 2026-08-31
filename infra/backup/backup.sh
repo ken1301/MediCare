@@ -13,6 +13,10 @@ cd "$ROOT_DIR"
 : "${ENV_FILE:=.env}"
 : "${AGE_RECIPIENT_FILE:?AGE_RECIPIENT_FILE must point to an age recipient file}"
 : "${MEDIA_VOLUME_NAME:=medicare_media_data}"
+: "${BACKUP_DATABASE_URL:=}"
+: "${BACKUP_DATABASE_USERNAME:=}"
+: "${BACKUP_DATABASE_PASSWORD_FILE:=}"
+: "${BACKUP_DATABASE_NETWORK:=bridge}"
 
 if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
   echo "BACKUP_RETENTION_DAYS must be a positive decimal integer: $BACKUP_RETENTION_DAYS" >&2
@@ -21,7 +25,27 @@ fi
 
 [[ -f "$ENV_FILE" ]] || { echo "Missing env file: $ENV_FILE" >&2; exit 1; }
 [[ -s "$AGE_RECIPIENT_FILE" ]] || { echo "Missing age recipient file" >&2; exit 1; }
+validate_external_database_config() {
+  [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || {
+    echo "BACKUP_DATABASE_URL must be a PostgreSQL URI" >&2
+    exit 1
+  }
+  : "${BACKUP_DATABASE_USERNAME:?BACKUP_DATABASE_USERNAME must be set when BACKUP_DATABASE_URL is used}"
+  : "${BACKUP_DATABASE_PASSWORD_FILE:?BACKUP_DATABASE_PASSWORD_FILE must be set when BACKUP_DATABASE_URL is used}"
+  [[ -s "$BACKUP_DATABASE_PASSWORD_FILE" ]] || {
+    echo "Missing external database password file" >&2
+    exit 1
+  }
+  db_password="$(tr -d '\r\n' < "$BACKUP_DATABASE_PASSWORD_FILE")"
+  [[ -n "$db_password" ]] || {
+    echo "External database password file is empty" >&2
+    exit 1
+  }
+}
 
+if [[ -n "$BACKUP_DATABASE_URL" ]]; then
+  validate_external_database_config
+fi
 for command_name in age sha256sum docker; do
   command -v "$command_name" >/dev/null || {
     echo "Required command is unavailable: $command_name" >&2
@@ -59,9 +83,33 @@ compose=(docker compose --env-file "$ENV_FILE" -f infra/compose/docker-compose.y
 db_archive="$staging_dir/postgres.dump.age"
 media_archive="$staging_dir/media.tar.age"
 
-"${compose[@]}" exec -T medicare-db sh -c \
-  'pg_dump --format=custom --no-owner --no-privileges --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' \
-  | age -R "$AGE_RECIPIENT_FILE" -o "$db_archive"
+if [[ -n "$BACKUP_DATABASE_URL" ]]; then
+  [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || {
+    echo "BACKUP_DATABASE_URL must be a PostgreSQL URI" >&2
+    exit 1
+  }
+  : "${BACKUP_DATABASE_USERNAME:?BACKUP_DATABASE_USERNAME must be set when BACKUP_DATABASE_URL is used}"
+  : "${BACKUP_DATABASE_PASSWORD_FILE:?BACKUP_DATABASE_PASSWORD_FILE must be set when BACKUP_DATABASE_URL is used}"
+  [[ -s "$BACKUP_DATABASE_PASSWORD_FILE" ]] || {
+    echo "Missing external database password file" >&2
+    exit 1
+  }
+  db_password="$(tr -d '\r\n' < "$BACKUP_DATABASE_PASSWORD_FILE")"
+  [[ -n "$db_password" ]] || {
+    echo "External database password file is empty" >&2
+    exit 1
+  }
+  docker run --rm --network "$BACKUP_DATABASE_NETWORK" \
+    --env "PGPASSWORD=$db_password" \
+    postgres:16-alpine \
+    pg_dump --format=custom --no-owner --no-privileges \
+      --username "$BACKUP_DATABASE_USERNAME" --dbname "$BACKUP_DATABASE_URL" \
+    | age -R "$AGE_RECIPIENT_FILE" -o "$db_archive"
+else
+  "${compose[@]}" exec -T medicare-db sh -c \
+    'pg_dump --format=custom --no-owner --no-privileges --username "$POSTGRES_USER" --dbname "$POSTGRES_DB"' \
+    | age -R "$AGE_RECIPIENT_FILE" -o "$db_archive"
+fi
 
 docker run --rm --network none --volume "$MEDIA_VOLUME_NAME:/source:ro" alpine:3.20 \
   tar -C /source -cf - . \
