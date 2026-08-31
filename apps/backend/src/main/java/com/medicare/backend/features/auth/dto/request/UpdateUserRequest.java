@@ -23,5 +23,6 @@ public class UpdateUserRequest {
 
     private String gender;
 
+    @Size(max = 500, message = "Đường dẫn ảnh đại diện không được vượt quá 500 ký tự")
     private String avatarUrl;
 }
