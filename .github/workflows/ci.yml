@@ -221,6 +221,12 @@ jobs:
           touch "$test_env"
           printf 'dummy-identity\n' > "$test_identity"
 
+          if out_invalid_retention="$(BACKUP_RETENTION_DAYS=invalid AGE_RECIPIENT_FILE="$test_identity" bash infra/backup/backup.sh 2>&1)"; then
+            echo "Expected backup.sh to fail for invalid BACKUP_RETENTION_DAYS" >&2
+            exit 1
+          fi
+          echo "$out_invalid_retention" | grep -q "BACKUP_RETENTION_DAYS must be a positive decimal integer"
+
           invalid_ts_dir="$restore_test_dir/invalid-timestamp"
           mkdir -p "$invalid_ts_dir"
           touch "$invalid_ts_dir/postgres.dump.age" "$invalid_ts_dir/media.tar.age" "$invalid_ts_dir/SHA256SUMS"
@@ -239,7 +245,7 @@ jobs:
           fi
           echo "$out_old_ts" | grep -q "RPO_EXCEEDED"
 
-          valid_ts_dir="$restore_test_dir/20260101T000000Z"
+          valid_ts_dir="$restore_test_dir/$(date -u +%Y%m%dT%H%M%SZ)"
           mkdir -p "$valid_ts_dir"
           touch "$valid_ts_dir/postgres.dump.age" "$valid_ts_dir/media.tar.age" "$valid_ts_dir/SHA256SUMS"
           if out_invalid_uid="$(CONFIRM_RESTORE=YES BACKUP_DIR="$valid_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" MEDIA_OWNER_UID=invalid bash infra/backup/restore.sh 2>&1)"; then
