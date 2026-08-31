@@ -45,7 +45,7 @@ public class DataInitializer implements CommandLineRunner {
                     .isVerified(true)
                     .build();
             userRepository.save(admin);
-            log.info("Successfully created default dev ADMIN account: {}", email);
+            log.info("Successfully created default dev ADMIN account.");
         } else {
             log.info("Default dev ADMIN account already exists.");
         }

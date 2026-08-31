@@ -144,7 +144,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             stub.setIsChild(false);
             healthProfileRepository.save(stub);
             
-            log.info("Seeded account and profile stub: {} ({})", canonicalEmail, role.name());
+            log.info("Seeded account and profile stub for role={}", role.name());
             return saved;
         });
     }
@@ -162,7 +162,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         verification.setDocumentUrl("https://example.com/document.jpg");
         verification.setStatus(VerificationStatus.APPROVED);
         verificationRepository.save(verification);
-        log.info("Seeded verification for doctor: {}", doctor.getEmail());
+        log.info("Seeded verification for doctor account.");
     }
 
     private void seedGroupsAndMemberships(User patient1, User patient2, User doctor1, User qaModerator) {
