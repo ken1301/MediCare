@@ -164,7 +164,8 @@ jobs:
         run: |
           set -euo pipefail
           secret_dir="$(mktemp -d)"
-          trap 'rm -rf "$secret_dir"' EXIT
+          restore_test_dir="$(mktemp -d)"
+          trap 'rm -rf "$secret_dir" "$restore_test_dir"' EXIT
 
           printf 'ci-metrics-token\n' > "$secret_dir/metrics_scrape_token"
           printf 'ci-grafana-password\n' > "$secret_dir/grafana_admin_password"
@@ -208,6 +209,38 @@ jobs:
             >/dev/null
 
           bash -n infra/backup/backup.sh infra/backup/restore.sh
+
+          test_env="$restore_test_dir/env"
+          test_identity="$restore_test_dir/identity"
+          touch "$test_env"
+          printf 'dummy-identity\n' > "$test_identity"
+
+          invalid_ts_dir="$restore_test_dir/invalid-timestamp"
+          mkdir -p "$invalid_ts_dir"
+          touch "$invalid_ts_dir/postgres.dump.age" "$invalid_ts_dir/media.tar.age" "$invalid_ts_dir/SHA256SUMS"
+          if out_invalid_ts="$(CONFIRM_RESTORE=YES BACKUP_DIR="$invalid_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
+            echo "Expected restore.sh to fail for invalid timestamp format" >&2
+            exit 1
+          fi
+          echo "$out_invalid_ts" | grep -q "Invalid backup directory timestamp format"
+
+          old_ts_dir="$restore_test_dir/20000101T000000Z"
+          mkdir -p "$old_ts_dir"
+          touch "$old_ts_dir/postgres.dump.age" "$old_ts_dir/media.tar.age" "$old_ts_dir/SHA256SUMS"
+          if out_old_ts="$(CONFIRM_RESTORE=YES BACKUP_DIR="$old_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
+            echo "Expected restore.sh to fail for RPO_EXCEEDED" >&2
+            exit 1
+          fi
+          echo "$out_old_ts" | grep -q "RPO_EXCEEDED"
+
+          valid_ts_dir="$restore_test_dir/20260101T000000Z"
+          mkdir -p "$valid_ts_dir"
+          touch "$valid_ts_dir/postgres.dump.age" "$valid_ts_dir/media.tar.age" "$valid_ts_dir/SHA256SUMS"
+          if out_invalid_uid="$(CONFIRM_RESTORE=YES BACKUP_DIR="$valid_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" MEDIA_OWNER_UID=invalid bash infra/backup/restore.sh 2>&1)"; then
+            echo "Expected restore.sh to fail for invalid MEDIA_OWNER_UID" >&2
+            exit 1
+          fi
+          echo "$out_invalid_uid" | grep -q "MEDIA_OWNER_UID must be a positive decimal integer"
 
   docker-scout:
     runs-on: ubuntu-latest
