@@ -4,6 +4,7 @@ import com.medicare.backend.features.auth.enums.Gender;
 import com.medicare.backend.features.healthprofile.enums.BloodType;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
@@ -45,10 +46,12 @@ public class HealthProfileFullUpdateRequest {
 
     @DecimalMin(value = "30.0", message = "Chiều cao phải tối thiểu 30.0 cm")
     @DecimalMax(value = "250.0", message = "Chiều cao không được vượt quá 250.0 cm")
+    @Digits(integer = 3, fraction = 1, message = "Chiều cao chỉ được tối đa 1 chữ số thập phân")
     private BigDecimal height;
 
     @DecimalMin(value = "1.0", message = "Cân nặng phải tối thiểu 1.0 kg")
     @DecimalMax(value = "150.0", message = "Cân nặng không được vượt quá 150.0 kg")
+    @Digits(integer = 3, fraction = 2, message = "Cân nặng chỉ được tối đa 2 chữ số thập phân")
     private BigDecimal weight;
 
     private BloodType bloodType;

@@ -69,4 +69,21 @@ class GrowthRecordRequestValidationTest {
         assertFalse(violations.isEmpty());
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("notes")));
     }
+
+    @Test
+    @DisplayName("Growth measurements with database-incompatible precision fail validation")
+    void excessiveMeasurementPrecision_fails() {
+        GrowthRecordCreateRequest request = GrowthRecordCreateRequest.builder()
+                .recordDate(LocalDate.now())
+                .weightKg(new BigDecimal("12.345"))
+                .heightCm(new BigDecimal("85.01"))
+                .headCircumferenceCm(new BigDecimal("46.01"))
+                .build();
+
+        Set<ConstraintViolation<GrowthRecordCreateRequest>> violations = validator.validate(request);
+
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("weightKg")));
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("heightCm")));
+        assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("headCircumferenceCm")));
+    }
 }
