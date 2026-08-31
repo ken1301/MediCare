@@ -210,8 +210,8 @@ public class MediaCleanupProcessor {
         try {
             mediaStorage.deleteIfExists(media.getRelativePath());
         } catch (IOException | RuntimeException e) {
-            log.error("Failed storage delete for media id={}: exception={}", mediaId, e.getClass().getSimpleName());
-            throw new RuntimeException("Storage deletion failed for media ID " + mediaId, e);
+            log.error("Failed storage delete; exception={}", e.getClass().getSimpleName());
+            throw new RuntimeException("Storage deletion failed", e);
         }
 
         media.setStatus(MediaFileStatus.PURGED);

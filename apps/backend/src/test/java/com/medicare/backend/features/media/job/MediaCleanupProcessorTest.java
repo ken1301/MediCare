@@ -416,7 +416,7 @@ class MediaCleanupProcessorTest {
 
             assertThatThrownBy(() -> processor.processPendingDeleteMedia(300L))
                     .isInstanceOf(RuntimeException.class)
-                    .hasMessageContaining("Storage deletion failed for media ID 300");
+                    .hasMessage("Storage deletion failed");
 
             assertThat(media.getStatus()).isEqualTo(MediaFileStatus.PENDING_DELETE);
             assertThat(media.getPurgedAt()).isNull();

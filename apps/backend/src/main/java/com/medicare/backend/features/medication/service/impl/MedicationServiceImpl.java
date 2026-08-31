@@ -246,7 +246,7 @@ public class MedicationServiceImpl implements MedicationService {
             try {
                 generateLogsForMedication(medication);
             } catch (RuntimeException ex) {
-                log.warn("Medication schedule maintenance failed for id {}", medication.getId(), ex);
+                log.warn("Medication schedule maintenance failed (exception={})", ex.getClass().getSimpleName());
             }
         }
     }

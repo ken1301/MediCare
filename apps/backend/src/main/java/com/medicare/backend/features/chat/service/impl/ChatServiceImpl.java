@@ -72,7 +72,7 @@ public class ChatServiceImpl implements ChatService {
 
         ChatMessage saved = chatMessageRepository.save(message);
         notifyFamilyMessage(saved);
-        log.info("[Chat] Lưu tin nhắn: family={}, sender={}", familyId, senderId);
+        log.info("[Chat] Lưu tin nhắn thành công");
 
         return toResponse(saved);
     }
@@ -98,7 +98,7 @@ public class ChatServiceImpl implements ChatService {
 
         GroupChatMessage saved = groupChatMessageRepository.save(message);
         notifyGroupMessage(saved);
-        log.info("[GroupChat] Saved message: group={}, sender={}", groupId, senderId);
+        log.info("[GroupChat] Saved message successfully");
         return toResponse(saved);
     }
 

@@ -215,7 +215,7 @@ public class VaccinationServiceImpl implements VaccinationService {
 
                     LocalDate newScheduledDate = newBaseDate.plusDays(daysToAdd);
 
-                    log.info("Tịnh tiến Mũi {}: đổi lịch từ {} sang {}", dose.getDoseNumber(), dose.getScheduledDate(), newScheduledDate);
+                    log.info("Tịnh tiến lịch tiêm cho các mũi PENDING tiếp theo");
 
                     dose.setScheduledDate(newScheduledDate);
                     futureDosesToUpdate.add(dose);

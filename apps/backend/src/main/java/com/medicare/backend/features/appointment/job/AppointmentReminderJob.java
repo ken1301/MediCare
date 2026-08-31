@@ -53,7 +53,7 @@ public class AppointmentReminderJob {
                                     "job", "appointment_reminder",
                                     "outcome", "failed")
                             .increment();
-                    log.warn("Could not send reminder for appointment ID {}", appointment.getId(), ex);
+                    log.warn("Could not send appointment reminder; item skipped (exception={})", ex.getClass().getSimpleName());
                 }
             }
 

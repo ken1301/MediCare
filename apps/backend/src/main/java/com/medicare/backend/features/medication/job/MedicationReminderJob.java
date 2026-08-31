@@ -53,7 +53,7 @@ public class MedicationReminderJob {
                                     "job", "medication_reminder",
                                     "outcome", "failed")
                             .increment();
-                    log.warn("Không thể gửi nhắc thuốc cho log ID {}", logItem.getId(), ex);
+                    log.warn("Không thể gửi nhắc thuốc; item skipped (exception={})", ex.getClass().getSimpleName());
                 }
             }
 

@@ -145,7 +145,7 @@ public class MediaCleanupJob {
     }
 
     private void handleMediaFailure(String phase, Long id, Exception exception) {
-        log.error("{} failed for id={}: exception={}", phase, id, exception.getClass().getSimpleName());
+        log.error("{} failed; exception={}", phase, exception.getClass().getSimpleName());
         recordMetric(phase, "failure", exception.getClass().getSimpleName());
         if (retryService == null) {
             return;
@@ -154,17 +154,17 @@ public class MediaCleanupJob {
         try {
             int attempts = retryService.recordMediaFailure(id, Instant.now(), properties.getMaxCleanupAttempts());
             if (attempts >= properties.getMaxCleanupAttempts()) {
-                log.error("{} exhausted retry attempts for id={}", phase, id);
+                log.error("{} exhausted retry attempts", phase);
                 recordMetric(phase, "exhausted", null);
             }
         } catch (RuntimeException trackingException) {
-            log.error("{} could not persist retry state for id={}: exception={}",
-                    phase, id, trackingException.getClass().getSimpleName());
+            log.error("{} could not persist retry state; exception={}",
+                    phase, trackingException.getClass().getSimpleName());
         }
     }
 
     private void handleVerificationFailure(String phase, Long id, Exception exception) {
-        log.error("{} failed for id={}: exception={}", phase, id, exception.getClass().getSimpleName());
+        log.error("{} failed; exception={}", phase, exception.getClass().getSimpleName());
         recordMetric(phase, "failure", exception.getClass().getSimpleName());
         if (retryService == null) {
             return;
@@ -173,12 +173,12 @@ public class MediaCleanupJob {
         try {
             int attempts = retryService.recordVerificationFailure(id, Instant.now(), properties.getMaxCleanupAttempts());
             if (attempts >= properties.getMaxCleanupAttempts()) {
-                log.error("{} exhausted retry attempts for id={}", phase, id);
+                log.error("{} exhausted retry attempts", phase);
                 recordMetric(phase, "exhausted", null);
             }
         } catch (RuntimeException trackingException) {
-            log.error("{} could not persist retry state for id={}: exception={}",
-                    phase, id, trackingException.getClass().getSimpleName());
+            log.error("{} could not persist retry state; exception={}",
+                    phase, trackingException.getClass().getSimpleName());
         }
     }
 

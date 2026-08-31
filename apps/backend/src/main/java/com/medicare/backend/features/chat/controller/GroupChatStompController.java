@@ -39,7 +39,7 @@ public class GroupChatStompController {
 
         ChatMessageResponse saved = chatService.saveGroupMessage(groupId, sender.getId(), request.getContent());
         messagingTemplate.convertAndSend("/topic/group/" + groupId, saved);
-        log.info("[GroupChat] Broadcast successful: group={}, sender={}", groupId, sender.getId());
+        log.info("[GroupChat] Broadcast successful");
     }
 
     private User resolveUser(Principal principal) {
