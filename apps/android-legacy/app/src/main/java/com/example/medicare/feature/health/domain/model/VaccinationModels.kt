@@ -13,7 +13,7 @@ data class VaccinationRecordResponse(
 data class VaccinationDoseResponse(
     val id: Long,
     val doseNumber: Int,
-    val scheduledDate: String,
+    val scheduledDate: String?,
     val dateAdministered: String?,
     val location: String?,
     val administeredBy: String?,
