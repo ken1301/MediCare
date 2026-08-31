@@ -199,6 +199,12 @@ jobs:
             check rules /etc/prometheus/alerts.yml
 
           docker run --rm \
+            --entrypoint promtool \
+            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 \
+            test rules /etc/prometheus/alerts_test.yml
+
+          docker run --rm \
             --entrypoint amtool \
             -v "$GITHUB_WORKSPACE/infra/monitoring/alertmanager:/etc/alertmanager:ro" \
             prom/alertmanager:v0.27.0 \
