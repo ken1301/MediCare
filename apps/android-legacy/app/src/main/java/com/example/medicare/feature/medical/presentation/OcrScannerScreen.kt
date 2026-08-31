@@ -83,6 +83,14 @@ internal fun normalizeOcrStepState(step: Int, parsedMedications: List<ParsedMedi
     return if (step == 1 && parsedMedications.isEmpty()) 0 else step
 }
 
+internal fun mergeOcrMedicationNotes(dosage: String?, notes: String?): String? {
+    val values = listOfNotNull(
+        dosage?.trim()?.takeIf { it.isNotEmpty() },
+        notes?.trim()?.takeIf { it.isNotEmpty() }
+    )
+    return values.takeIf { it.isNotEmpty() }?.joinToString("\n")
+}
+
 @Composable
 fun OcrScannerScreen(
     dashboardViewModel: DashboardViewModel,
@@ -92,7 +100,7 @@ fun OcrScannerScreen(
     val context = LocalContext.current
     var rawStep by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
     var selectedImageUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
-    var rawText by remember { mutableStateOf("") }
+    var rawText by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -341,7 +349,7 @@ fun OcrScannerScreen(
                                     onSuccess = { results ->
                                         isLoading = false
                                         if (results.isEmpty()) {
-                                            errorMessage = "AI trả về kết quả rỗng. Vui lòng kiểm tra lại văn bản hoặc cấu hình API Key."
+                                            errorMessage = "AI chưa nhận diện được thông tin thuốc. Vui lòng kiểm tra lại nội dung và thử lại."
                                         } else {
                                             parsedMedications = results
                                             rawStep = 1
@@ -652,7 +660,7 @@ fun OcrScannerScreen(
                                             quantity = med.totalQuantity ?: 1,
                                             unit = med.unit ?: "viên",
                                             expiryDate = null,
-                                            notes = med.dosage,
+                                            notes = mergeOcrMedicationNotes(med.dosage, med.notes),
                                             onSuccess = {
                                                 savedCount++
                                                 saveNext(idx + 1)

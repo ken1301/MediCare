@@ -355,6 +355,12 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun mergeOcrMedicationNotes_preservesDosageAndOriginalNotes() {
+        assertEquals("1 vien / 8 gio\nUong sau an", mergeOcrMedicationNotes("1 vien / 8 gio", "Uong sau an"))
+        assertEquals("Uong sau an", mergeOcrMedicationNotes(null, "Uong sau an"))
+        assertEquals(null, mergeOcrMedicationNotes(" ", null))
+    }
+    @Test
     fun parsedMedicationListSaver_and_normalizeOcrStepState_preserveDataAndEnforceContract() {
         val originalList = listOf(
             ParsedMedicationDto(
