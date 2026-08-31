@@ -170,6 +170,8 @@ class FamilySecurityUtilTest {
 
         assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfileInFamily(profile, 100L));
 
+        verify(userRepository, times(1)).findByEmail(user.getEmail());
+
         verifyNoInteractions(healthProfileRepository, profilePrivacyGrantRepository);
     }
     @Test

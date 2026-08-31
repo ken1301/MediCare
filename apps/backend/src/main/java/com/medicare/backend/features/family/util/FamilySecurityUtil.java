@@ -44,7 +44,10 @@ public class FamilySecurityUtil {
     }
 
     public void checkUserBelongsToFamily(Long familyId) {
-        User currentUser = getCurrentUser();
+        checkUserBelongsToFamily(familyId, getCurrentUser());
+    }
+
+    private void checkUserBelongsToFamily(Long familyId, User currentUser) {
         boolean belongs = familyMemberRepository.findByFamilyIdAndUserId(familyId, currentUser.getId()).isPresent();
         if (!belongs) {
             throw new AccessDeniedException("Bạn không có quyền truy cập gia đình này");
@@ -103,7 +106,7 @@ public class FamilySecurityUtil {
         }
 
         User currentUser = getCurrentUser();
-        checkUserBelongsToFamily(familyId);
+        checkUserBelongsToFamily(familyId, currentUser);
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
         checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
@@ -115,7 +118,7 @@ public class FamilySecurityUtil {
         }
 
         User currentUser = getCurrentUser();
-        checkUserBelongsToFamily(familyId);
+        checkUserBelongsToFamily(familyId, currentUser);
         checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
     }
 
