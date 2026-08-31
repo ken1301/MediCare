@@ -37,6 +37,7 @@ import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
+import com.example.medicare.feature.health.domain.model.UpdateScheduledDoseRequest
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -235,13 +236,10 @@ fun AddVaccinationScheduleScreen(
                                     onSuccess = {}
                                 )
                             } else {
-                                viewModel.createVaccinationPlan(
-                                    profileId = profileId,
-                                    request = CreateVaccinationRequest(
-                                        vaccineName = group.stageLabel,
-                                        doseNumber = selectedDose,
-                                        status = "PENDING",
-                                        date = dateStr,
+                                viewModel.updateScheduledDose(
+                                    doseId = currentDoseId,
+                                    request = UpdateScheduledDoseRequest(
+                                        scheduledDate = dateStr,
                                         location = trimmedClinicName,
                                         notes = trimmedNotes
                                     ),

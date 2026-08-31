@@ -7,6 +7,7 @@ import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.vaccination.dto.request.AdministerDoseRequest;
 import com.medicare.backend.features.vaccination.dto.request.CreateVaccinationRequest;
+import com.medicare.backend.features.vaccination.dto.request.UpdateScheduledDoseRequest;
 import com.medicare.backend.features.vaccination.dto.response.VaccinationRecordResponse;
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
 import com.medicare.backend.features.vaccination.entity.VaccinationRecord;
@@ -127,6 +128,32 @@ public class VaccinationServiceImpl implements VaccinationService {
         // 3. Trả về toàn bộ các mũi tiêm thuộc record này để đồng bộ hóa danh sách UI
         List<VaccinationDose> doses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
         return vaccinationMapper.toRecordResponseWithDoses(record, doses);
+    }
+
+    @Override
+    @Transactional
+    public VaccinationRecordResponse updateScheduledDose(Long doseId, UpdateScheduledDoseRequest request) {
+        VaccinationDose dose = vaccinationDoseRepository.findById(doseId)
+                .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
+        VaccinationRecord record = dose.getVaccinationRecord();
+        familySecurityUtil.checkCanWriteHealthProfile(record.getHealthProfile().getId());
+
+        if (dose.getStatus() == DoseStatus.COMPLETED) {
+            throw new BadRequestException("Mũi tiêm đã hoàn thành và không thể sửa lịch.");
+        }
+        if (request.getScheduledDate().isBefore(LocalDate.now(BUSINESS_ZONE))) {
+            throw new BadRequestException("Ngày dự kiến không được ở quá khứ");
+        }
+
+        dose.setScheduledDate(request.getScheduledDate());
+        dose.setLocation(request.getLocation());
+        dose.setNotes(request.getNotes());
+        vaccinationDoseRepository.save(dose);
+
+        List<VaccinationDose> updatedDoses = vaccinationDoseRepository
+                .findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
+        evictDashboardCache(record.getHealthProfile());
+        return vaccinationMapper.toRecordResponseWithDoses(record, updatedDoses);
     }
 
     @Override

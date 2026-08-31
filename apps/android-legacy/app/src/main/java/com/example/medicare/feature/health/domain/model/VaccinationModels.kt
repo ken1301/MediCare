@@ -30,6 +30,12 @@ data class CreateVaccinationRequest(
     val notes: String? = null
 )
 
+data class UpdateScheduledDoseRequest(
+    val scheduledDate: String,
+    val location: String? = null,
+    val notes: String? = null
+)
+
 data class AdministerDoseRequest(
     val dateAdministered: String,
     val location: String? = null,

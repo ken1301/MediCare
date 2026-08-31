@@ -3,6 +3,7 @@ package com.medicare.backend.features.vaccination.controller;
 import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.features.vaccination.dto.request.AdministerDoseRequest;
 import com.medicare.backend.features.vaccination.dto.request.CreateVaccinationRequest;
+import com.medicare.backend.features.vaccination.dto.request.UpdateScheduledDoseRequest;
 import com.medicare.backend.features.vaccination.dto.response.VaccinationRecordResponse;
 import com.medicare.backend.features.vaccination.service.VaccinationService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -49,6 +50,20 @@ public class VaccinationController {
     public com.medicare.backend.core.api.ApiResponse<List<VaccinationRecordResponse>> getVaccinationHistory(@PathVariable("profileId") Long profileId) {
         List<VaccinationRecordResponse> response = vaccinationService.getVaccinationHistory(profileId);
         return ApiResponse.success(response);
+    }
+
+    @PutMapping("/vaccination-doses/{doseId}")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Cập nhật lịch mũi tiêm chưa hoàn thành")
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Cập nhật lịch thành công"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Mũi tiêm đã hoàn thành hoặc ngày không hợp lệ"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy mũi tiêm")
+    })
+    public com.medicare.backend.core.api.ApiResponse<VaccinationRecordResponse> updateScheduledDose(
+            @PathVariable("doseId") Long doseId,
+            @Valid @RequestBody UpdateScheduledDoseRequest request) {
+        VaccinationRecordResponse response = vaccinationService.updateScheduledDose(doseId, request);
+        return ApiResponse.success("Cập nhật lịch mũi tiêm thành công", response);
     }
 
     @PutMapping("/vaccination-doses/{doseId}/administer")

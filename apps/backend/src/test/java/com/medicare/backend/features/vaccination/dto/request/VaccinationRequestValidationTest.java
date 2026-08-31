@@ -224,4 +224,30 @@ class VaccinationRequestValidationTest {
         assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("location")));
         assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("administeredBy")));
     }
+
+    @Test
+    @DisplayName("UpdateScheduledDoseRequest validates required date and field boundaries")
+    void updateScheduledDoseRequest_validatesContract() {
+        UpdateScheduledDoseRequest validRequest = UpdateScheduledDoseRequest.builder()
+                .scheduledDate(LocalDate.now())
+                .location("a".repeat(200))
+                .notes("b".repeat(2000))
+                .build();
+        assertTrue(validator.validate(validRequest).isEmpty());
+
+        UpdateScheduledDoseRequest missingDate = UpdateScheduledDoseRequest.builder().build();
+        Set<ConstraintViolation<UpdateScheduledDoseRequest>> missingDateViolations = validator.validate(missingDate);
+        assertFalse(missingDateViolations.isEmpty());
+        assertTrue(missingDateViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("scheduledDate")));
+
+        UpdateScheduledDoseRequest oversized = UpdateScheduledDoseRequest.builder()
+                .scheduledDate(LocalDate.now())
+                .location("a".repeat(201))
+                .notes("b".repeat(2001))
+                .build();
+        Set<ConstraintViolation<UpdateScheduledDoseRequest>> oversizedViolations = validator.validate(oversized);
+        assertFalse(oversizedViolations.isEmpty());
+        assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("location")));
+        assertTrue(oversizedViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("notes")));
+    }
 }

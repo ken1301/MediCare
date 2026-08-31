@@ -5,6 +5,7 @@ import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.vaccination.dto.request.AdministerDoseRequest;
 import com.medicare.backend.features.vaccination.dto.request.CreateVaccinationRequest;
+import com.medicare.backend.features.vaccination.dto.request.UpdateScheduledDoseRequest;
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
 import com.medicare.backend.features.vaccination.entity.VaccinationRecord;
 import com.medicare.backend.features.vaccination.enums.DoseStatus;
@@ -156,6 +157,47 @@ public class VaccinationServiceImplTest {
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
                 () -> vaccinationService.administerDose(1L, request));
         verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
+    }
+
+    @Test
+    void updateScheduledDose_updatesPendingDoseByStableIdAndPreservesStatus() {
+        LocalDate newScheduledDate = LocalDate.now(BUSINESS_ZONE).plusDays(7);
+        UpdateScheduledDoseRequest request = UpdateScheduledDoseRequest.builder()
+                .scheduledDate(newScheduledDate)
+                .location("New clinic")
+                .notes("Bring vaccination book")
+                .build();
+
+        when(vaccinationDoseRepository.findById(2L)).thenReturn(Optional.of(dose2));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(vaccinationDoseRepository.save(dose2)).thenReturn(dose2);
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(1L))
+                .thenReturn(Arrays.asList(dose1, dose2, dose3));
+
+        vaccinationService.updateScheduledDose(2L, request);
+
+        assertEquals(DoseStatus.PENDING, dose2.getStatus());
+        assertEquals(newScheduledDate, dose2.getScheduledDate());
+        assertEquals("New clinic", dose2.getLocation());
+        assertEquals("Bring vaccination book", dose2.getNotes());
+        verify(vaccinationDoseRepository).save(dose2);
+    }
+
+    @Test
+    void updateScheduledDose_rejectsCompletedDoseWithoutMutation() {
+        UpdateScheduledDoseRequest request = UpdateScheduledDoseRequest.builder()
+                .scheduledDate(LocalDate.now(BUSINESS_ZONE).plusDays(1))
+                .build();
+        dose2.setStatus(DoseStatus.COMPLETED);
+        dose2.setDateAdministered(LocalDate.now(BUSINESS_ZONE));
+
+        when(vaccinationDoseRepository.findById(2L)).thenReturn(Optional.of(dose2));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.updateScheduledDose(2L, request));
+        verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
+        assertEquals(DoseStatus.COMPLETED, dose2.getStatus());
     }
 
     @Test

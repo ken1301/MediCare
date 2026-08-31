@@ -5,6 +5,7 @@ import com.example.medicare.feature.health.data.remote.VaccinationApi
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
 import com.example.medicare.feature.health.domain.model.VaccinationRecordResponse
+import com.example.medicare.feature.health.domain.model.UpdateScheduledDoseRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -272,19 +273,57 @@ class VaccinationViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun updateScheduledDose_updatesThroughStableDoseEndpoint() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+        val api = FakeVaccinationApi().apply {
+            updateScheduledDoseCompletable = CompletableDeferred(
+                Response.success(
+                    ApiResponse(
+                        true,
+                        VaccinationRecordResponse(30L, 1L, "BCG", 1, null, null, emptyList()),
+                        "ok"
+                    )
+                )
+            )
+        }
+        val viewModel = VaccinationViewModel(api)
+        var callbackCalled = false
+
+        viewModel.updateScheduledDose(
+            doseId = 22L,
+            request = UpdateScheduledDoseRequest(scheduledDate = "2026-09-15"),
+            onSuccess = { callbackCalled = true }
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, api.updateScheduledDoseCallCount)
+        assertTrue(callbackCalled)
+        assertTrue(viewModel.uiState.value.submitSuccess)
+        assertFalse(viewModel.uiState.value.isSubmitting)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeVaccinationApi : VaccinationApi {
     var getVaccinationsException: Throwable? = null
     var createVaccinationPlanException: Throwable? = null
     var administerDoseException: Throwable? = null
+    var updateScheduledDoseException: Throwable? = null
     var createVaccinationPlanCallCount = 0
     var administerDoseCallCount = 0
+    var updateScheduledDoseCallCount = 0
     val recordsForProfile = mutableMapOf<Long, List<VaccinationRecordResponse>>()
     val profileDelays = mutableMapOf<Long, Long>()
 
     var createVaccinationPlanCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
     var administerDoseCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
+    var updateScheduledDoseCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
 
     override suspend fun getVaccinations(profileId: Long): Response<ApiResponse<List<VaccinationRecordResponse>>> {
         getVaccinationsException?.let { throw it }
@@ -310,6 +349,16 @@ private class FakeVaccinationApi : VaccinationApi {
         administerDoseException?.let { throw it }
         administerDoseCallCount++
         administerDoseCompletable?.let { return it.await() }
+        throw UnsupportedOperationException("Not configured")
+    }
+
+    override suspend fun updateScheduledDose(
+        doseId: Long,
+        request: UpdateScheduledDoseRequest
+    ): Response<ApiResponse<VaccinationRecordResponse>> {
+        updateScheduledDoseException?.let { throw it }
+        updateScheduledDoseCallCount++
+        updateScheduledDoseCompletable?.let { return it.await() }
         throw UnsupportedOperationException("Not configured")
     }
 }

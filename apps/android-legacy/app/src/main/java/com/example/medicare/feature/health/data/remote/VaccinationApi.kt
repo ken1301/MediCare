@@ -4,6 +4,7 @@ import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
 import com.example.medicare.feature.health.domain.model.VaccinationRecordResponse
+import com.example.medicare.feature.health.domain.model.UpdateScheduledDoseRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -21,6 +22,12 @@ interface VaccinationApi {
     suspend fun createVaccinationPlan(
         @Path("profileId") profileId: Long,
         @Body request: CreateVaccinationRequest
+    ): Response<ApiResponse<VaccinationRecordResponse>>
+
+    @PUT("/api/v1/vaccination-doses/{doseId}")
+    suspend fun updateScheduledDose(
+        @Path("doseId") doseId: Long,
+        @Body request: UpdateScheduledDoseRequest
     ): Response<ApiResponse<VaccinationRecordResponse>>
 
     @PUT("/api/v1/vaccination-doses/{doseId}/administer")

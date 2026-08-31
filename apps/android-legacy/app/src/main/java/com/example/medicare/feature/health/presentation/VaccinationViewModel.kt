@@ -11,6 +11,7 @@ import com.example.medicare.feature.health.data.remote.VaccinationApi
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
 import com.example.medicare.feature.health.domain.model.VaccinationRecordResponse
+import com.example.medicare.feature.health.domain.model.UpdateScheduledDoseRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -169,6 +170,44 @@ class VaccinationViewModel(
                 } else {
                     _uiState.update {
                         it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật mũi tiêm"))
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
+                }
+            }
+        }
+    }
+
+    fun updateScheduledDose(doseId: Long, request: UpdateScheduledDoseRequest, onSuccess: () -> Unit) {
+        var acquired = false
+        _uiState.update { current ->
+            if (current.isSubmitting) {
+                current
+            } else {
+                acquired = true
+                current.copy(isSubmitting = true, error = null, submitSuccess = false)
+            }
+        }
+        if (!acquired) return
+
+        viewModelScope.launch {
+            try {
+                val response = vaccinationApi.updateScheduledDose(doseId, request)
+                if (response.isSuccessful) {
+                    val record = response.requireData("Không thể cập nhật lịch tiêm")
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            submitSuccess = true,
+                            vaccinationGroups = it.vaccinationGroups.upsert(record)
+                        )
+                    }
+                    onSuccess()
+                } else {
+                    _uiState.update {
+                        it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật lịch tiêm"))
                     }
                 }
             } catch (e: Exception) {
