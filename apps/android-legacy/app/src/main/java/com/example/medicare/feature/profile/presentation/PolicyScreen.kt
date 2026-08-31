@@ -117,7 +117,7 @@ fun PolicyScreen(
                 content = "MediCare áp dụng các biện pháp bảo vệ dữ liệu tiên tiến để giảm thiểu rủi ro bị mất mát, lạm dụng hoặc truy cập trái phép:\n" +
                         "• Mã hóa dữ liệu truyền tải sử dụng giao thức HTTPS bảo mật.\n" +
                         "• Lưu trữ mã xác thực (Token) và thông tin phiên làm việc một cách an toàn trên thiết bị thông qua hệ thống lưu trữ bảo mật (Encrypted Shared Preferences/DataStore).\n" +
-                        "• Dữ liệu y tế của bạn được coi là thông tin mật tuyệt đối và không chia sẻ cho bên thứ ba khi chưa có sự đồng ý rõ ràng."
+                        "• Dữ liệu y tế của bạn được bảo vệ; hồ sơ cá nhân chỉ hiển thị trong phạm vi gia đình được cấp quyền và không công khai cho người ngoài."
             )
 
             // Section 4: Quyền lợi người dùng
@@ -125,7 +125,7 @@ fun PolicyScreen(
                 title = "4. Quyền của bạn đối với dữ liệu",
                 content = "Bạn có toàn quyền kiểm soát thông tin của mình trên MediCare:\n" +
                         "• Xem, chỉnh sửa hoặc cập nhật hồ sơ y tế của bạn bất cứ lúc nào.\n" +
-                        "• Rút lại sự đồng ý hoặc gửi yêu cầu xóa tài khoản cùng toàn bộ thông tin đi kèm ra khỏi hệ thống.\n" +
+                        "• Từ chối từng yêu cầu xử lý dữ liệu bằng AI; mỗi lần dùng AI đều cần xác nhận riêng, hoặc gửi yêu cầu xóa tài khoản và dữ liệu liên quan.\n" +
                         "• Báo cáo sự cố hoặc khiếu nại thông qua Trung tâm hỗ trợ của MediCare."
             )
 
@@ -135,7 +135,7 @@ fun PolicyScreen(
                 content = "Bằng cách sử dụng MediCare, bạn đồng ý:\n" +
                         "• Cung cấp thông tin chính xác, trung thực khi cập nhật hồ sơ sức khỏe và xác minh chứng chỉ bác sĩ.\n" +
                         "• Tự chịu trách nhiệm bảo mật thông tin đăng nhập tài khoản của mình.\n" +
-                        "• MediCare là công cụ hỗ trợ theo dõi sức khỏe và lịch trình y tế, không thể thay thế hoàn toàn cho chẩn đoán hoặc điều trị trực tiếp từ các bác sĩ chuyên khoa có chuyên môn cao."
+                        "• MediCare là công cụ hỗ trợ theo dõi sức khỏe và lịch trình y tế, không thay thế chẩn đoán hoặc điều trị trực tiếp. Nếu có dấu hiệu nghiêm trọng hoặc cấp cứu, hãy liên hệ cơ sở y tế và số cấp cứu địa phương."
             )
 
             Spacer(modifier = Modifier.height(16.dp))

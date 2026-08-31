@@ -9,12 +9,21 @@ import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.auth.service.AccountDeletionService;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
+import com.medicare.backend.features.appointment.entity.Appointment;
+import com.medicare.backend.features.appointment.enums.AppointmentStatus;
+import com.medicare.backend.features.appointment.repository.AppointmentRepository;
+import com.medicare.backend.features.booking.entity.BookingRequest;
+import com.medicare.backend.features.booking.enums.BookingStatus;
+import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import com.medicare.backend.features.medication.entity.Medication;
+import com.medicare.backend.features.medication.enums.MedicationStatus;
+import com.medicare.backend.features.medication.repository.MedicationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -23,6 +32,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Slf4j
@@ -40,6 +50,9 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
     private final UserGroupMembershipRepository userGroupMembershipRepository;
     private final HealthProfileRepository healthProfileRepository;
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    private final AppointmentRepository appointmentRepository;
+    private final BookingRequestRepository bookingRequestRepository;
+    private final MedicationRepository medicationRepository;
     private final RefreshTokenSessionService refreshTokenSessionService;
 
     @Override
@@ -68,6 +81,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         List<HealthProfile> profiles = healthProfileRepository.findAllByUserId(user.getId());
         for (HealthProfile profile : profiles) {
             if (profile.getFamily() == null) {
+                cancelPersonalOperationalDependencies(profile.getId());
                 profile.setDeletedAt(now);
                 profile.setUser(null);
                 profile.setFullName("Deleted profile");
@@ -103,5 +117,46 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         user.setResetPasswordExpiry(null);
         userRepository.save(user);
         log.info("Account anonymized and access revoked");
+    }
+
+    private void cancelPersonalOperationalDependencies(Long profileId) {
+        List<Appointment> appointments = appointmentRepository.findAllByHealthProfileId(profileId);
+        List<Appointment> changedAppointments = new ArrayList<>();
+        for (Appointment appointment : appointments) {
+            if (appointment.getStatus() == AppointmentStatus.SCHEDULED) {
+                appointment.setStatus(AppointmentStatus.CANCELLED);
+                changedAppointments.add(appointment);
+            }
+        }
+        if (!changedAppointments.isEmpty()) {
+            appointmentRepository.saveAll(changedAppointments);
+        }
+
+        List<BookingRequest> bookings = bookingRequestRepository.findAllByHealthProfileId(profileId);
+        List<BookingRequest> changedBookings = new ArrayList<>();
+        for (BookingRequest booking : bookings) {
+            BookingStatus status = booking.getStatus();
+            if (status == BookingStatus.PENDING || status == BookingStatus.APPROVED
+                    || status == BookingStatus.ACTIVE || status == BookingStatus.RESTRICTED) {
+                booking.setStatus(BookingStatus.CANCELLED);
+                booking.setCancellationReason("Hồ sơ sức khỏe đã bị xóa");
+                changedBookings.add(booking);
+            }
+        }
+        if (!changedBookings.isEmpty()) {
+            bookingRequestRepository.saveAll(changedBookings);
+        }
+
+        List<Medication> medications = medicationRepository.findAllByHealthProfileId(profileId);
+        List<Medication> changedMedications = new ArrayList<>();
+        for (Medication medication : medications) {
+            if (medication.getStatus() == MedicationStatus.ACTIVE) {
+                medication.setStatus(MedicationStatus.CANCELLED);
+                changedMedications.add(medication);
+            }
+        }
+        if (!changedMedications.isEmpty()) {
+            medicationRepository.saveAll(changedMedications);
+        }
     }
 }

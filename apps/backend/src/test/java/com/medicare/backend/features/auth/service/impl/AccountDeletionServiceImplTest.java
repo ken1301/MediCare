@@ -7,6 +7,12 @@ import com.medicare.backend.features.auth.enums.AuthProvider;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
+import com.medicare.backend.features.appointment.entity.Appointment;
+import com.medicare.backend.features.appointment.enums.AppointmentStatus;
+import com.medicare.backend.features.appointment.repository.AppointmentRepository;
+import com.medicare.backend.features.booking.entity.BookingRequest;
+import com.medicare.backend.features.booking.enums.BookingStatus;
+import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
@@ -14,6 +20,9 @@ import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import com.medicare.backend.features.medication.entity.Medication;
+import com.medicare.backend.features.medication.enums.MedicationStatus;
+import com.medicare.backend.features.medication.repository.MedicationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,6 +62,12 @@ class AccountDeletionServiceImplTest {
     private HealthProfileRepository healthProfileRepository;
     @Mock
     private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+    @Mock
+    private AppointmentRepository appointmentRepository;
+    @Mock
+    private BookingRequestRepository bookingRequestRepository;
+    @Mock
+    private MedicationRepository medicationRepository;
     @Mock
     private RefreshTokenSessionService refreshTokenSessionService;
 
@@ -113,6 +128,41 @@ class AccountDeletionServiceImplTest {
         verify(userGroupMembershipRepository, never()).deleteAllByUserId(42L);
         verify(refreshTokenSessionService, never()).revokeAll(any());
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteCurrentUser_cancelsOnlyPersonalOperationalDependencies() {
+        User user = user(42L, "person@example.com");
+        user.setPasswordHash("encoded-password");
+        user.setAuthProvider(AuthProvider.LOCAL);
+        HealthProfile personal = HealthProfile.builder().user(user).isChild(false).build();
+        personal.setId(11L);
+        Appointment scheduledAppointment = Appointment.builder().healthProfile(personal).status(AppointmentStatus.SCHEDULED).build();
+        Appointment completedAppointment = Appointment.builder().healthProfile(personal).status(AppointmentStatus.COMPLETED).build();
+        BookingRequest pendingBooking = BookingRequest.builder().healthProfile(personal).status(BookingStatus.PENDING).build();
+        BookingRequest completedBooking = BookingRequest.builder().healthProfile(personal).status(BookingStatus.COMPLETED).build();
+        Medication activeMedication = Medication.builder().healthProfile(personal).status(MedicationStatus.ACTIVE).build();
+        Medication completedMedication = Medication.builder().healthProfile(personal).status(MedicationStatus.COMPLETED).build();
+
+        authenticateAs(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
+        when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of(personal));
+        when(appointmentRepository.findAllByHealthProfileId(11L)).thenReturn(List.of(scheduledAppointment, completedAppointment));
+        when(bookingRequestRepository.findAllByHealthProfileId(11L)).thenReturn(List.of(pendingBooking, completedBooking));
+        when(medicationRepository.findAllByHealthProfileId(11L)).thenReturn(List.of(activeMedication, completedMedication));
+
+        service.deleteCurrentUser(request("current-password"));
+
+        assertEquals(AppointmentStatus.CANCELLED, scheduledAppointment.getStatus());
+        assertEquals(AppointmentStatus.COMPLETED, completedAppointment.getStatus());
+        assertEquals(BookingStatus.CANCELLED, pendingBooking.getStatus());
+        assertEquals(BookingStatus.COMPLETED, completedBooking.getStatus());
+        assertEquals(MedicationStatus.CANCELLED, activeMedication.getStatus());
+        assertEquals(MedicationStatus.COMPLETED, completedMedication.getStatus());
+        verify(appointmentRepository).saveAll(List.of(scheduledAppointment));
+        verify(bookingRequestRepository).saveAll(List.of(pendingBooking));
+        verify(medicationRepository).saveAll(List.of(activeMedication));
     }
 
     @Test
