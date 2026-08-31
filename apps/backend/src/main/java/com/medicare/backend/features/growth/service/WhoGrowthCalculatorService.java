@@ -63,7 +63,7 @@ public class WhoGrowthCalculatorService {
 
             log.info("WHO Growth Standards data loaded successfully.");
         } catch (Exception e) {
-            log.error("Failed to load WHO Growth Standards data", e);
+            log.error("Failed to load WHO Growth Standards data (exception={})", e.getClass().getSimpleName());
         }
     }
 
