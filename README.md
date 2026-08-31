@@ -253,4 +253,12 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 - Không bật QA seed hoặc AI/OCR trong production nếu chưa cung cấp đầy đủ credential và kiểm soát truy cập.
 - Android release build yêu cầu `RELEASE_BACKEND_URL` dùng HTTPS; không dùng endpoint HTTP local cho bản release.
 
+## Phát hành và đóng góp
+
+- Thay đổi phát hành phải đi qua pull request, review và toàn bộ CI bắt buộc; không đẩy trực tiếp code chưa kiểm chứng vào `main`.
+- Release candidate được kiểm tra trên môi trường staging tách biệt trước khi tạo tag theo dạng `vMAJOR.MINOR.PATCH`.
+- Chỉ công bố artifact được tạo từ commit/tag đã xác định; không đưa secret, dữ liệu người dùng, database dump, file build hoặc tài liệu vận hành nội bộ vào release.
+- Báo cáo lỗi bảo mật đi theo [SECURITY.md](SECURITY.md); không đăng thông tin nhạy cảm trong issue công khai.
+- Đóng góp mới phải giữ nguyên các contract API, phân quyền, kiểm soát dữ liệu và cảnh báo y tế đã mô tả trong README.
+
 Hướng dẫn chạy backend trực tiếp từ source nằm tại [apps/backend/README.md](apps/backend/README.md).
