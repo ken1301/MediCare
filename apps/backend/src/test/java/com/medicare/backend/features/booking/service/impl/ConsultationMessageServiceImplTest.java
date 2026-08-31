@@ -30,6 +30,7 @@ import org.springframework.security.access.AccessDeniedException;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -171,8 +172,9 @@ class ConsultationMessageServiceImplTest {
         when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
                 .thenReturn(false);
 
-        assertThrows(AccessDeniedException.class,
+        AccessDeniedException exception = assertThrows(AccessDeniedException.class,
                 () -> consultationMessageService.sendMessage(99L, new SendConsultationMessageRequest()));
+        assertEquals("Hồ sơ bác sĩ chưa được phê duyệt hoặc đã bị thu hồi", exception.getMessage());
 
         verifyNoInteractions(bookingRequestRepository, consultationMessageRepository, notificationService);
     }

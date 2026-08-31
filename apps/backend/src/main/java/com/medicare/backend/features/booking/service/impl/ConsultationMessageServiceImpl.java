@@ -114,10 +114,10 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
             return;
         }
         if (user.getRole() != Role.DOCTOR || !Boolean.TRUE.equals(user.getIsActive())) {
-            throw new AccessDeniedException("TÃ i khoáº£n bÃ¡c sÄ© khÃ´ng cÃ²n Ä‘Æ°á»£c phÃ©p nháº¯n tin");
+            throw new AccessDeniedException("Tài khoản bác sĩ không còn được phép nhắn tin");
         }
         if (!doctorVerificationRepository.existsByUserIdAndStatus(user.getId(), VerificationStatus.APPROVED)) {
-            throw new AccessDeniedException("Há»“ sÆ¡ bÃ¡c sÄ© chÆ°a Ä‘Æ°á»£c phÃª duyá»‡t hoáº·c Ä‘Ã£ bá»‹ thu há»“i");
+            throw new AccessDeniedException("Hồ sơ bác sĩ chưa được phê duyệt hoặc đã bị thu hồi");
         }
     }
 
