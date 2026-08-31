@@ -61,7 +61,7 @@ public class ConsultationStompController {
             sendError(principal, threadId, "CONSULTATION_MESSAGE_REJECTED",
                     "Không thể gửi tin nhắn trong phiên tư vấn hiện tại.", false);
         } catch (Exception e) {
-            log.error("[ConsultationChat] Failed to send message ({})", e.getClass().getSimpleName(), e);
+            log.error("[ConsultationChat] Failed to send message (exception={})", e.getClass().getSimpleName());
             sendError(principal, threadId, "CONSULTATION_INTERNAL_ERROR",
                     "Không thể gửi tin nhắn do lỗi hệ thống. Vui lòng thử lại sau.", true);
         }

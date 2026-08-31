@@ -75,7 +75,7 @@ public class FamilyChatStompController {
             messagingTemplate.convertAndSend(destination, saved);
             log.info("[FamilyChat] Broadcasted family message successfully");
         } catch (Exception e) {
-            log.error("[FamilyChat] Error processing/broadcasting family message ({})", e.getClass().getSimpleName(), e);
+            log.error("[FamilyChat] Error processing/broadcasting family message (exception={})", e.getClass().getSimpleName());
         }
     }
 }
