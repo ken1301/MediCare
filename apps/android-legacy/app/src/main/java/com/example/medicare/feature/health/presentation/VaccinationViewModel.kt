@@ -29,6 +29,7 @@ data class VaccinationDoseUiModel(
 )
 
 data class VaccinationTrackerGroup(
+    val recordId: Long,
     val stageLabel: String,
     val description: String,
     val vaccinations: List<VaccinationDoseUiModel>
@@ -188,6 +189,7 @@ class VaccinationViewModel(
 
     private fun VaccinationRecordResponse.toTrackerGroup(): VaccinationTrackerGroup {
         return VaccinationTrackerGroup(
+            recordId = id,
             stageLabel = vaccineName,
             description = "Tổng số $totalDoses mũi",
             vaccinations = doses.map { dose ->
@@ -209,7 +211,7 @@ class VaccinationViewModel(
         val updated = record.toTrackerGroup()
         val current = toMutableList()
         val index = current.indexOfFirst { group ->
-            group.vaccinations.any { it.recordId == record.id }
+            group.recordId == record.id
         }
         if (index >= 0) {
             current[index] = updated

@@ -197,6 +197,46 @@ class VaccinationViewModelTest {
     }
 
     @Test
+    fun createVaccinationPlan_updatesExistingEmptyRecordGroupWithoutAppendingDuplicate() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val existing = VaccinationRecordResponse(
+                id = 30L,
+                healthProfileId = 1L,
+                vaccineName = "BCG",
+                totalDoses = 1,
+                doseIntervalDays = null,
+                notes = null,
+                doses = emptyList()
+            )
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[1L] = listOf(existing)
+                createVaccinationPlanCompletable = CompletableDeferred(
+                    Response.success(ApiResponse(true, existing, "ok"))
+                )
+            }
+            val viewModel = VaccinationViewModel(api)
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+
+            viewModel.createVaccinationPlan(
+                profileId = 1L,
+                request = CreateVaccinationRequest(
+                    vaccineName = "BCG",
+                    doseNumber = 1,
+                    status = "PENDING",
+                    date = "2026-09-01"
+                )
+            ) { }
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.vaccinationGroups.size)
+            assertEquals(30L, viewModel.uiState.value.vaccinationGroups.single().recordId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     fun duplicateCreateVaccinationPlan_whilePending_invokesRepositoryOnce() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
