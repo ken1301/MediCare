@@ -40,10 +40,17 @@ for threshold_name in MAX_RPO_SECONDS MAX_RTO_SECONDS; do
   }
 done
 
-backup_created_at="$(stat -c %Y "$BACKUP_DIR" 2>/dev/null || stat -f %m "$BACKUP_DIR" 2>/dev/null)" || {
-  echo "Unable to determine backup creation time" >&2
+backup_dir_name="$(basename -- "$BACKUP_DIR")"
+if [[ "$backup_dir_name" =~ ^([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$ ]]; then
+  backup_iso="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}T${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}Z"
+  backup_created_at="$(date -u -d "$backup_iso" +%s 2>/dev/null || date -u -j -f "%Y%m%dT%H%M%SZ" "$backup_dir_name" +%s 2>/dev/null)" || {
+    echo "Invalid backup directory timestamp format" >&2
+    exit 1
+  }
+else
+  echo "Invalid backup directory timestamp format" >&2
   exit 1
-}
+fi
 started_at="$(date +%s)"
 backup_age_sec=$(( started_at - backup_created_at ))
 if (( backup_age_sec < 0 )); then
