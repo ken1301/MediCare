@@ -224,22 +224,37 @@ class GroupPostDetailViewModel(
     }
 
     fun deletePost(postId: Long) {
+        var acquired = false
+        _uiState.update { state ->
+            if (state.inFlightModerationPostIds.contains(postId)) {
+                state
+            } else {
+                acquired = true
+                state.copy(inFlightModerationPostIds = state.inFlightModerationPostIds + postId)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            runCatching {
-                communityRepository.deletePost(postId)
-            }.onSuccess {
-                _uiState.update { state ->
-                    state.copy(
-                        approvedPosts = state.approvedPosts.filterNot { it.id == postId },
-                        myPosts = state.myPosts.filterNot { it.id == postId },
-                        pendingPosts = state.pendingPosts.filterNot { it.id == postId },
-                        error = null,
-                        message = "Đã xóa bài viết"
-                    )
+            try {
+                runCatching {
+                    communityRepository.deletePost(postId)
+                }.onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            approvedPosts = state.approvedPosts.filterNot { it.id == postId },
+                            myPosts = state.myPosts.filterNot { it.id == postId },
+                            pendingPosts = state.pendingPosts.filterNot { it.id == postId },
+                            error = null,
+                            message = "Đã xóa bài viết"
+                        )
+                    }
+                    loadPosts()
+                }.onFailure { error ->
+                    _uiState.update { it.copy(error = error.userMessage("Không thể xóa bài viết")) }
                 }
-                loadPosts()
-            }.onFailure { error ->
-                _uiState.update { it.copy(error = error.userMessage("Không thể xóa bài viết")) }
+            } finally {
+                _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds - postId) }
             }
         }
     }
@@ -301,52 +316,84 @@ class GroupPostDetailViewModel(
     }
 
     fun kickMember(userId: Long) {
+        var acquired = false
+        _uiState.update { state ->
+            if (state.memberOperationUserId != null) {
+                state
+            } else {
+                acquired = true
+                state.copy(memberOperationUserId = userId, error = null)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(memberOperationUserId = userId, error = null) }
-            runCatching {
-                communityRepository.kickMember(groupId, userId, fallbackKickReason)
-            }.onSuccess {
-                _uiState.update { state ->
-                    state.copy(
-                        members = state.members.filterNot { it.userId == userId },
-                        memberOperationUserId = null,
-                        message = "Đã mời thành viên rời nhóm"
-                    )
+            try {
+                runCatching {
+                    communityRepository.kickMember(groupId, userId, fallbackKickReason)
+                }.onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            members = state.members.filterNot { it.userId == userId },
+                            memberOperationUserId = null,
+                            message = "Đã mời thành viên rời nhóm"
+                        )
+                    }
+                }.onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            memberOperationUserId = null,
+                            error = error.userMessage("Không thể mời thành viên rời nhóm")
+                        )
+                    }
                 }
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        memberOperationUserId = null,
-                        error = error.userMessage("Không thể mời thành viên rời nhóm")
-                    )
+            } finally {
+                _uiState.update { state ->
+                    if (state.memberOperationUserId == userId) state.copy(memberOperationUserId = null) else state
                 }
             }
         }
     }
 
     fun updateMemberRole(userId: Long, role: String) {
+        var acquired = false
+        _uiState.update { state ->
+            if (state.memberOperationUserId != null) {
+                state
+            } else {
+                acquired = true
+                state.copy(memberOperationUserId = userId, error = null)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            _uiState.update { it.copy(memberOperationUserId = userId, error = null) }
-            runCatching {
-                communityRepository.updateMemberRole(groupId, userId, role, fallbackRoleReason)
-            }.onSuccess { 
-                _uiState.update { state ->
-                    state.copy(
-                        members = state.members.map { member ->
-                            if (member.userId == userId) member.copy(role = role) else member
-                        },
-                        memberOperationUserId = null,
-                        message = "Đã cập nhật vai trò thành viên"
-                    )
+            try {
+                runCatching {
+                    communityRepository.updateMemberRole(groupId, userId, role, fallbackRoleReason)
+                }.onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            members = state.members.map { member ->
+                                if (member.userId == userId) member.copy(role = role) else member
+                            },
+                            memberOperationUserId = null,
+                            message = "Đã cập nhật vai trò thành viên"
+                        )
+                    }
+                    val myRole = if (userId == secureSessionManager.getUserId()) role else null
+                    if (myRole != null) checkRole(myRole, joined = true)
+                }.onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            memberOperationUserId = null,
+                            error = error.userMessage("Không thể cập nhật quyền thành viên")
+                        )
+                    }
                 }
-                val myRole = if (userId == secureSessionManager.getUserId()) role else null
-                if (myRole != null) checkRole(myRole, joined = true)
-            }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        memberOperationUserId = null,
-                        error = error.userMessage("Không thể cập nhật quyền thành viên")
-                    )
+            } finally {
+                _uiState.update { state ->
+                    if (state.memberOperationUserId == userId) state.copy(memberOperationUserId = null) else state
                 }
             }
         }

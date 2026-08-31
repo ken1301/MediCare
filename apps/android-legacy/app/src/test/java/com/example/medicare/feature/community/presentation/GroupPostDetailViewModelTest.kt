@@ -366,6 +366,44 @@ class GroupPostDetailViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun rapid_duplicateDelete_forSamePost_invokesRepositoryOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(1L, repository, createFakeSecureSessionManager())
+
+            viewModel.deletePost(10L)
+            viewModel.deletePost(10L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.deletePostCallCount)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun rapid_duplicateKick_forMember_invokesRepositoryOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(1L, repository, createFakeSecureSessionManager())
+
+            viewModel.kickMember(7L)
+            viewModel.kickMember(7L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.kickMemberCallCount)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeCommunityApi : CommunityApi {
@@ -373,6 +411,8 @@ private class FakeCommunityApi : CommunityApi {
     var updatePostCallCount = 0
     var likeGroupPostCallCount = 0
     var postsCallCount = 0
+    var deletePostCallCount = 0
+    var kickMemberCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
     var createCommentResult: Response<ApiResponse<GroupPostComment>>? = null
@@ -460,7 +500,7 @@ private class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, Unit, "ok"))
 
     override suspend fun kickMember(id: Long, userId: Long, reason: String): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { kickMemberCallCount++ }
 
     override suspend fun reportPost(id: Long, request: ReportPostRequest): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok"))
@@ -517,7 +557,7 @@ private class FakeCommunityApi : CommunityApi {
     }
 
     override suspend fun deletePost(id: Long): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { deletePostCallCount++ }
 }
 
 private class FakeMediaApi : MediaApi {
