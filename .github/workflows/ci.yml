@@ -218,6 +218,8 @@ jobs:
             prom/alertmanager:v0.27.0 \
             check-config /etc/alertmanager/alertmanager.yml
 
+          bash scripts/verify-alertmanager-delivery.sh
+
           python -m json.tool \
             infra/monitoring/grafana/dashboards/medicare-overview.json \
             >/dev/null
