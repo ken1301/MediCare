@@ -52,6 +52,7 @@ import com.example.medicare.feature.medical.presentation.MedicineViewModel
 import com.example.medicare.feature.medical.presentation.MedicineViewModelFactory
 import com.example.medicare.feature.chat.presentation.ChatScreen
 import android.widget.Toast
+import android.util.Log
 
 import kotlinx.coroutines.launch
 
@@ -380,8 +381,8 @@ fun MainNavigation() {
                       authViewModel.logout()
                       try {
                           GoogleAuthClient(application).signOut()
-                      } catch (e: Exception) {
-                          e.printStackTrace()
+                      } catch (_: Exception) {
+                          Log.w("MainNavigation", "Google sign-out failed")
                       }
                       backStack.clear()
                       backStack.add(Login)
@@ -408,8 +409,8 @@ fun MainNavigation() {
                   authViewModel.logout()
                   try {
                       GoogleAuthClient(application).signOut()
-                  } catch (e: Exception) {
-                      e.printStackTrace()
+                  } catch (_: Exception) {
+                      Log.w("MainNavigation", "Google sign-out failed")
                   }
                   backStack.clear()
                   backStack.add(Login)

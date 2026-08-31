@@ -2,6 +2,7 @@ package com.example.medicare.feature.auth.presentation
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -27,8 +28,8 @@ class GoogleAuthClient(private val context: Context) {
         return try {
             val account = task.getResult(ApiException::class.java)
             account.idToken
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
+            Log.w("GoogleAuthClient", "Google sign-in failed")
             null
         }
     }
