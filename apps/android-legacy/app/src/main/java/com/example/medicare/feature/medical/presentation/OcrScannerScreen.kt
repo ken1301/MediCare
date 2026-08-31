@@ -39,6 +39,8 @@ import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import java.io.File
 
+private const val MAX_OCR_TEXT_LENGTH = 10_000
+
 private val UriSaver = Saver<Uri?, String>(
     save = { it?.toString() },
     restore = { Uri.parse(it) }
@@ -330,7 +332,7 @@ fun OcrScannerScreen(
 
                         OutlinedTextField(
                             value = rawText,
-                            onValueChange = { rawText = it },
+                            onValueChange = { rawText = it.take(MAX_OCR_TEXT_LENGTH) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(160.dp),

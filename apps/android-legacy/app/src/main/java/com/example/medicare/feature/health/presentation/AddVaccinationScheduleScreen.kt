@@ -47,6 +47,10 @@ import java.time.ZoneId
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
+private const val MAX_VACCINE_NAME_LENGTH = 200
+private const val MAX_VACCINE_LOCATION_LENGTH = 200
+private const val MAX_VACCINE_NOTES_LENGTH = 2000
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddVaccinationScheduleScreen(
@@ -308,7 +312,7 @@ fun AddVaccinationScheduleScreen(
                         Text(stringResource(R.string.vaccination_name_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
                         OutlinedTextField(
                             value = vaccineName,
-                            onValueChange = { vaccineName = it },
+                            onValueChange = { vaccineName = it.take(MAX_VACCINE_NAME_LENGTH) },
                             modifier = Modifier.fillMaxWidth().height(56.dp).semantics {
                                 contentDescription = vaccineNameAccessibilityLabel
                             },
@@ -400,7 +404,7 @@ fun AddVaccinationScheduleScreen(
                     Text(stringResource(R.string.vaccination_location_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                     OutlinedTextField(
                         value = clinicName,
-                        onValueChange = { clinicName = it },
+                        onValueChange = { clinicName = it.take(MAX_VACCINE_LOCATION_LENGTH) },
                         modifier = Modifier.fillMaxWidth().height(56.dp).semantics {
                             contentDescription = clinicAccessibilityLabel
                         },
@@ -417,7 +421,7 @@ fun AddVaccinationScheduleScreen(
                     Text(stringResource(R.string.vaccination_notes_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
                     OutlinedTextField(
                         value = notes,
-                        onValueChange = { notes = it },
+                        onValueChange = { notes = it.take(MAX_VACCINE_NOTES_LENGTH) },
                         modifier = Modifier.fillMaxWidth().height(120.dp).semantics {
                             contentDescription = notesAccessibilityLabel
                         },
