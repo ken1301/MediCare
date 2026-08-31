@@ -170,6 +170,26 @@ class UserDataIsolationContractTest {
         assertDoesNotThrow(() -> familySecurityUtil.checkCanWriteHealthProfile(99L));
     }
 
+    @Test
+    void checkCanReadHealthProfileInFamily_rejectsDifferentFamilyEvenWhenMemberBelongsToBoth() {
+        Family requestedFamily = family(10L);
+        Family profileFamily = family(20L);
+        User profileOwner = User.builder()
+                .email("owner@example.com")
+                .fullName("Owner")
+                .passwordHash("hash")
+                .build();
+        profileOwner.setId(2L);
+        HealthProfile profile = profile(99L, profileFamily, profileOwner);
+
+        when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L))
+                .thenReturn(Optional.of(member(requestedFamily, currentUser)));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.of(profile));
+
+        assertThrows(AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfileInFamily(99L, 10L));
+    }
+
     private Family family(Long id) {
         Family family = Family.builder()
                 .name("Family " + id)

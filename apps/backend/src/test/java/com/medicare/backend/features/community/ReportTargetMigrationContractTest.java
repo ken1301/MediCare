@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReportTargetMigrationContractTest {
     private static final String MIGRATION = "/db/migration/V25__allow_chat_message_reports.sql";
+    private static final String COMMENT_MIGRATION = "/db/migration/V29__allow_group_post_comment_reports.sql";
 
     @Test
     void v25PreservesHistoricalTicketsWhileValidatingPendingTargets() throws IOException {
@@ -25,8 +26,23 @@ class ReportTargetMigrationContractTest {
         assertTrue(sql.contains("ADD CONSTRAINT chk_report_tickets_single_target"));
     }
 
+    @Test
+    void v29AddsCommentTargetAndExtendsSinglePendingTargetCheck() throws IOException {
+        String sql = readMigration(COMMENT_MIGRATION).replaceAll("\\s+", " ");
+
+        assertTrue(sql.contains("ADD COLUMN IF NOT EXISTS reported_comment_id BIGINT"));
+        assertTrue(sql.contains("fk_report_tickets_reported_comment"));
+        assertTrue(sql.contains("idx_report_tickets_comment"));
+        assertTrue(sql.contains("reported_comment_id IS NOT NULL"));
+        assertTrue(sql.contains("= 1"));
+    }
+
     private String readMigration() throws IOException {
-        try (InputStream input = getClass().getResourceAsStream(MIGRATION)) {
+        return readMigration(MIGRATION);
+    }
+
+    private String readMigration(String migration) throws IOException {
+        try (InputStream input = getClass().getResourceAsStream(migration)) {
             assertNotNull(input, "V25 migration must be available on the test classpath");
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
