@@ -43,6 +43,30 @@ class AiQuotaServiceTest {
     }
 
     @Test
+    void validateQuotaConfiguration_rejectsNonPositiveAndUnboundedValues() {
+        ReflectionTestUtils.setField(quotaService, "chatPerMinuteLimit", 0);
+        assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(quotaService, "validateQuotaConfiguration"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("chat per-minute");
+
+        ReflectionTestUtils.setField(quotaService, "chatPerMinuteLimit", 10);
+        ReflectionTestUtils.setField(quotaService, "ocrPerDayLimit", 1_000_001);
+        assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(quotaService, "validateQuotaConfiguration"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ocr per-day");
+    }
+
+    @Test
+    void validateQuotaConfiguration_acceptsConfiguredBounds() {
+        ReflectionTestUtils.setField(quotaService, "chatPerMinuteLimit", 1);
+        ReflectionTestUtils.setField(quotaService, "chatPerDayLimit", 1_000_000);
+        ReflectionTestUtils.setField(quotaService, "ocrPerMinuteLimit", 1);
+        ReflectionTestUtils.setField(quotaService, "ocrPerDayLimit", 1_000_000);
+
+        ReflectionTestUtils.invokeMethod(quotaService, "validateQuotaConfiguration");
+    }
+
+    @Test
     void checkQuota_allowsRequestWhenWithinLimits() {
         when(redisAtomicCounter.increment(any(), eq(Duration.ofMinutes(1)))).thenReturn(1L);
         when(redisAtomicCounter.increment(any(), eq(Duration.ofDays(1)))).thenReturn(1L);

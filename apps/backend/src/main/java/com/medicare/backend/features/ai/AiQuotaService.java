@@ -7,6 +7,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +21,7 @@ import java.time.Duration;
 public class AiQuotaService {
 
     private static final String METRIC_QUOTA_OUTCOME = "medicare.ai.quota.outcome";
+    private static final int MAX_QUOTA_LIMIT = 1_000_000;
     private static final String TAG_OPERATION = "operation";
     private static final String TAG_OUTCOME = "outcome";
 
@@ -44,6 +46,20 @@ public class AiQuotaService {
 
     @Value("${app.ai.quota.ocr.per-day:30}")
     private int ocrPerDayLimit = 30;
+
+    @PostConstruct
+    void validateQuotaConfiguration() {
+        validateLimit("chat per-minute", chatPerMinuteLimit);
+        validateLimit("chat per-day", chatPerDayLimit);
+        validateLimit("ocr per-minute", ocrPerMinuteLimit);
+        validateLimit("ocr per-day", ocrPerDayLimit);
+    }
+
+    private void validateLimit(String name, int value) {
+        if (value <= 0 || value > MAX_QUOTA_LIMIT) {
+            throw new IllegalStateException("AI quota " + name + " must be between 1 and " + MAX_QUOTA_LIMIT);
+        }
+    }
 
     public void checkQuota(Long userId, String rawOperation) {
         if (userId == null) {
