@@ -12,7 +12,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
@@ -77,6 +77,7 @@ fun AddVaccinationScheduleScreen(
     var selectedDate by remember { mutableStateOf(Date()) }
     var clinicName by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    val dateAccessibilityLabel = stringResource(if (isCompleted) R.string.vaccination_completed_date_label else R.string.vaccination_planned_date_label)
 
     val dateFormat = remember {
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
@@ -188,7 +189,7 @@ fun AddVaccinationScheduleScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = PrimaryBlue)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = PrimaryBlue)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -225,9 +226,7 @@ fun AddVaccinationScheduleScreen(
                         val trimmedNotes = notes.trim().ifBlank { null }
                         
                         if (isEdit) {
-                            val dose = editingDose ?: return@Button
-                            val group = editingGroup ?: return@Button
-                            val currentDoseId = doseId ?: return@Button
+                            val currentDoseId = editingDose?.doseId ?: return@Button
 
                             if (isCompleted) {
                                 viewModel.administerDose(
@@ -393,7 +392,13 @@ fun AddVaccinationScheduleScreen(
                     
                     Text(stringResource(if (isCompleted) R.string.vaccination_completed_date_label else R.string.vaccination_planned_date_label), fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = Color(0xFF64748B), modifier = Modifier.padding(bottom = 10.dp))
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF1F5F9)).clickable { showDatePicker() }.padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFF1F5F9))
+                            .clickable { showDatePicker() }
+                            .semantics {
+                                contentDescription = dateAccessibilityLabel
+                                role = Role.Button
+                            }
+                            .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.DateRange, contentDescription = null, tint = Color(0xFF64748B))
