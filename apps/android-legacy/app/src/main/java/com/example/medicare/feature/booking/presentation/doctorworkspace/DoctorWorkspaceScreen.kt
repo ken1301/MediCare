@@ -65,6 +65,7 @@ import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.BookingStatus
+import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -231,7 +232,13 @@ private fun ConfirmScheduleDialog(
     val scheduledAtLocal = LocalDateTime.of(selectedDate, selectedTime)
     val isScheduledInPast = !scheduledAtLocal.isAfter(LocalDateTime.now())
     val requiresLocation = booking.requestType == BookingRequestType.OFFLINE_CLINIC
-    val canConfirm = !isScheduledInPast && (!requiresLocation || confirmedLocation.isNotBlank())
+    val scheduleValidationError = BookingScheduleValidation.validate(
+        scheduledAtIso = scheduledAtLocal.atZone(zoneId).toInstant().toString(),
+        requestType = booking.requestType,
+        confirmedLocation = confirmedLocation,
+        confirmedNote = confirmedNote
+    )
+    val canConfirm = scheduleValidationError == null
 
     val datePickerDialog = remember(selectedDate) {
         DatePickerDialog(
@@ -299,7 +306,9 @@ private fun ConfirmScheduleDialog(
 
                 OutlinedTextField(
                     value = confirmedLocation,
-                    onValueChange = { confirmedLocation = it },
+                    onValueChange = {
+                        confirmedLocation = it.take(BookingScheduleValidation.MAX_LOCATION_LENGTH + 1)
+                    },
                     label = {
                         Text(
                             if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
@@ -318,7 +327,8 @@ private fun ConfirmScheduleDialog(
                             }
                         )
                     },
-                    isError = requiresLocation && confirmedLocation.isBlank(),
+                    isError = (requiresLocation && confirmedLocation.isBlank())
+                        || confirmedLocation.length > BookingScheduleValidation.MAX_LOCATION_LENGTH,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (requiresLocation && confirmedLocation.isBlank()) {
@@ -328,14 +338,31 @@ private fun ConfirmScheduleDialog(
                         fontSize = 12.sp
                     )
                 }
+                if (confirmedLocation.length > BookingScheduleValidation.MAX_LOCATION_LENGTH) {
+                    Text(
+                        BookingScheduleValidation.LOCATION_TOO_LONG_MESSAGE,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
 
                 OutlinedTextField(
                     value = confirmedNote,
-                    onValueChange = { confirmedNote = it },
+                    onValueChange = {
+                        confirmedNote = it.take(BookingScheduleValidation.MAX_NOTE_LENGTH + 1)
+                    },
                     label = { Text("Hướng dẫn thêm") },
                     minLines = 2,
+                    isError = confirmedNote.length > BookingScheduleValidation.MAX_NOTE_LENGTH,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (confirmedNote.length > BookingScheduleValidation.MAX_NOTE_LENGTH) {
+                    Text(
+                        BookingScheduleValidation.NOTE_TOO_LONG_MESSAGE,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
                 if (isScheduledInPast) {
                     Text(
                         "Thời gian hẹn phải nằm trong tương lai.",
@@ -351,8 +378,8 @@ private fun ConfirmScheduleDialog(
                     val scheduledAt = scheduledAtLocal.atZone(zoneId).toInstant().toString()
                     onConfirm(
                         scheduledAt,
-                        confirmedLocation.takeIf { it.isNotBlank() },
-                        confirmedNote.takeIf { it.isNotBlank() }
+                        confirmedLocation.trim().takeIf { it.isNotBlank() },
+                        confirmedNote.trim().takeIf { it.isNotBlank() }
                     )
                 },
                 enabled = canConfirm

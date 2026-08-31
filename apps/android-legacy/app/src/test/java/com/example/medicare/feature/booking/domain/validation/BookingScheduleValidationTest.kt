@@ -59,4 +59,31 @@ class BookingScheduleValidationTest {
             )
         )
     }
+
+    @Test
+    fun validate_rejectsLocationLongerThanServerContract() {
+        assertEquals(
+            BookingScheduleValidation.LOCATION_TOO_LONG_MESSAGE,
+            BookingScheduleValidation.validate(
+                scheduledAtIso = "2026-08-30T10:01:00Z",
+                requestType = BookingRequestType.ONLINE_CHAT,
+                confirmedLocation = "x".repeat(BookingScheduleValidation.MAX_LOCATION_LENGTH + 1),
+                now = now
+            )
+        )
+    }
+
+    @Test
+    fun validate_rejectsNoteLongerThanServerContract() {
+        assertEquals(
+            BookingScheduleValidation.NOTE_TOO_LONG_MESSAGE,
+            BookingScheduleValidation.validate(
+                scheduledAtIso = "2026-08-30T10:01:00Z",
+                requestType = BookingRequestType.ONLINE_CHAT,
+                confirmedLocation = null,
+                confirmedNote = "x".repeat(BookingScheduleValidation.MAX_NOTE_LENGTH + 1),
+                now = now
+            )
+        )
+    }
 }

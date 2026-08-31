@@ -97,7 +97,8 @@ class DoctorWorkspaceViewModel(
         BookingScheduleValidation.validate(
             scheduledAtIso = scheduledAtIso,
             requestType = requestType,
-            confirmedLocation = confirmedLocation
+            confirmedLocation = confirmedLocation,
+            confirmedNote = confirmedNote
         )?.let { validationError ->
             _uiState.update { it.copy(error = validationError) }
             onError(validationError)

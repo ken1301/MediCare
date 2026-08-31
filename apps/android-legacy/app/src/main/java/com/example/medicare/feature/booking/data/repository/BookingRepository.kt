@@ -13,6 +13,7 @@ import com.example.medicare.feature.booking.domain.model.CreateBookingRequest
 import com.example.medicare.feature.booking.domain.model.DuplicateActiveConsultationException
 import com.example.medicare.feature.booking.domain.model.RejectBookingRequest
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
+import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import org.json.JSONObject
 
@@ -66,12 +67,17 @@ class BookingRepository(
         confirmedLocation: String?,
         confirmedNote: String?
     ): BookingResponse {
+        BookingScheduleValidation.validatePayload(
+            scheduledAtIso = scheduledAtIso,
+            confirmedLocation = confirmedLocation,
+            confirmedNote = confirmedNote
+        )?.let { throw IllegalStateException(it) }
         val response = bookingApi.confirmSchedule(
             id = bookingId,
             request = ConfirmBookingScheduleRequest(
                 scheduledAt = scheduledAtIso,
-                confirmedLocation = confirmedLocation?.takeIf { it.isNotBlank() },
-                confirmedNote = confirmedNote?.takeIf { it.isNotBlank() }
+                confirmedLocation = confirmedLocation?.trim()?.takeIf { it.isNotBlank() },
+                confirmedNote = confirmedNote?.trim()?.takeIf { it.isNotBlank() }
             )
         )
         return response.requireData(
