@@ -5,6 +5,8 @@ import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.entity.GroupPostComment;
+import com.medicare.backend.features.community.entity.ReportTicket;
+import com.medicare.backend.features.community.enums.ReportStatus;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
@@ -107,5 +109,25 @@ class AdminModerationControllerTest {
         assertThat(comment.getDeletedBy()).isSameAs(firstAdmin);
         verify(groupPostCommentRepository, org.mockito.Mockito.never()).save(comment);
         verify(groupPostCommentRepository, org.mockito.Mockito.never()).delete(comment);
+    }
+
+    @Test
+    void deleteGroupPostComment_resolvesLinkedPendingReportsAndClearsTarget() {
+        User admin = User.builder().fullName("Admin").build();
+        GroupPostComment comment = GroupPostComment.builder().content("unsafe").build();
+        ReportTicket report = ReportTicket.builder()
+                .reportedComment(comment)
+                .status(ReportStatus.PENDING)
+                .build();
+        when(groupPostCommentRepository.findById(42L)).thenReturn(Optional.of(comment));
+        when(reportTicketRepository.findAllByReportedCommentId(42L)).thenReturn(java.util.List.of(report));
+
+        controller.deleteGroupPostComment(42L, admin);
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        assertThat(report.getResolvedBy()).isSameAs(admin);
+        assertThat(report.getResolvedAt()).isNotNull();
+        assertThat(report.getReportedComment()).isNull();
+        verify(reportTicketRepository).save(report);
     }
 }

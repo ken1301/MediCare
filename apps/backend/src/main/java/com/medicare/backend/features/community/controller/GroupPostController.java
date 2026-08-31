@@ -30,4 +30,13 @@ public class GroupPostController {
         communityKnowledgeService.reportPost(postId, request);
         return ApiResponse.success("Đã gửi báo cáo vi phạm", null);
     }
+
+    @PostMapping("/comments/{commentId}/report")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<Void> reportComment(
+            @PathVariable("commentId") Long commentId,
+            @Valid @RequestBody ReportPostRequest request) {
+        communityKnowledgeService.reportComment(commentId, request);
+        return ApiResponse.success("Đã gửi báo cáo vi phạm", null);
+    }
 }

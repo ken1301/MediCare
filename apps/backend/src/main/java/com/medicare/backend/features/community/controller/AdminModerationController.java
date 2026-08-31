@@ -91,6 +91,7 @@ public class AdminModerationController {
             @AuthenticationPrincipal User currentAdmin) {
         GroupPostComment comment = groupPostCommentRepository.findById(commentId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
+        resolveCommentReports(commentId, currentAdmin);
         if (comment.getDeletedAt() == null) {
             comment.setDeletedAt(java.time.Instant.now());
             comment.setDeletedBy(currentAdmin);
@@ -147,28 +148,44 @@ public class AdminModerationController {
         return ApiResponse.success("Da mo khoa nhom", null);
     }
 
+    private void resolveCommentReports(Long commentId, User currentAdmin) {
+        reportTicketRepository.findAllByReportedCommentId(commentId).forEach(report -> {
+            if (report.getStatus() == ReportStatus.PENDING) {
+                report.setStatus(ReportStatus.RESOLVED);
+                report.setResolvedBy(currentAdmin);
+                report.setResolvedAt(java.time.Instant.now());
+            }
+            report.setReportedComment(null);
+            reportTicketRepository.save(report);
+        });
+    }
+
     private AdminReportSummaryResponse toResponse(ReportTicket ticket) {
         GroupPost post = ticket.getReportedPost();
         GroupChatMessage message = ticket.getReportedChatMessage();
+        GroupPostComment comment = ticket.getReportedComment();
         return AdminReportSummaryResponse.builder()
                 .id(ticket.getId())
                 .postId(post != null ? post.getId() : null)
                 .messageId(message != null ? message.getId() : null)
-                .commentId(null)
-                .contentType(message != null ? "MESSAGE" : "POST")
+                .commentId(comment != null ? comment.getId() : null)
+                .contentType(comment != null ? "COMMENT" : (message != null ? "MESSAGE" : "POST"))
                 .reporterId(ticket.getReporter() != null ? ticket.getReporter().getId() : null)
                 .reporterName(ticket.getReporter() != null ? ticket.getReporter().getFullName() : null)
                 .reporterEmail(ticket.getReporter() != null ? ticket.getReporter().getEmail() : null)
                 .reason(ticket.getReason())
-                .previewText(message != null ? message.getContent() : (post != null ? post.getContent() : null))
+                .previewText(comment != null ? comment.getContent() : (message != null ? message.getContent() : (post != null ? post.getContent() : null)))
                 .previewImageUrl(post != null ? post.getImageUrl() : null)
-                .contentAuthorName(resolveContentAuthorName(post, message))
+                .contentAuthorName(resolveContentAuthorName(post, message, comment))
                 .status(ticket.getStatus() != null ? ticket.getStatus().name() : ReportStatus.PENDING.name())
                 .createdAt(ticket.getCreatedAt())
                 .build();
     }
 
-    private String resolveContentAuthorName(GroupPost post, GroupChatMessage message) {
+    private String resolveContentAuthorName(GroupPost post, GroupChatMessage message, GroupPostComment comment) {
+        if (comment != null && comment.getAuthor() != null) {
+            return comment.getAuthor().getFullName();
+        }
         if (message != null && message.getSender() != null) {
             return message.getSender().getFullName();
         }

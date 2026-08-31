@@ -9,7 +9,9 @@ import com.medicare.backend.features.community.entity.Article;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupCreationRequest;
 import com.medicare.backend.features.community.entity.GroupPost;
+import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.entity.UserGroupMembership;
+import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.dto.response.ChatGroupResponse;
 import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 import com.medicare.backend.features.community.enums.GroupRole;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -179,6 +182,38 @@ class CommunityKnowledgeServiceImplTest {
         assertThatThrownBy(() -> service.reportPost(99L, request))
                 .isInstanceOf(BadRequestException.class);
         verify(reportTicketRepository, never()).save(any());
+    }
+
+    @Test
+    void reportComment_createsPendingReportForVisibleApprovedPostComment() {
+        CommunityKnowledgeServiceImpl service = service();
+        User reporter = user(2L, "reporter@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
+        GroupPostComment comment = GroupPostComment.builder()
+                .groupPost(post)
+                .author(user(4L, "commenter@example.com", Role.USER))
+                .content("unsafe")
+                .build();
+        comment.setId(77L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
+
+        when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
+        when(groupPostCommentRepository.findById(77L)).thenReturn(Optional.of(comment));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(reportTicketRepository.existsByReporterIdAndReportedCommentIdAndStatus(
+                2L, 77L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
+                .thenReturn(false);
+        ReportPostRequest request = new ReportPostRequest();
+        request.setReason("Nội dung không phù hợp");
+
+        service.reportComment(77L, request);
+
+        ArgumentCaptor<ReportTicket> captor = ArgumentCaptor.forClass(ReportTicket.class);
+        verify(reportTicketRepository).save(captor.capture());
+        assertThat(captor.getValue().getReportedComment()).isSameAs(comment);
+        assertThat(captor.getValue().getReporter()).isSameAs(reporter);
+        assertThat(captor.getValue().getReason()).isEqualTo("Nội dung không phù hợp");
     }
 
     @Test

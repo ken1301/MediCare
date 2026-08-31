@@ -73,6 +73,8 @@ public interface CommunityKnowledgeService {
 
     void reportPost(Long postId, ReportPostRequest request);
 
+    void reportComment(Long commentId, ReportPostRequest request);
+
     GroupPostInteractionResponse toggleGroupPostLike(Long postId);
 
     PageResponse<GroupPostCommentResponse> getGroupPostComments(Long postId, org.springframework.data.domain.Pageable pageable);

@@ -17,13 +17,17 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
             "reportedPost", 
             "reportedPost.author", 
             "reportedChatMessage", 
-            "reportedChatMessage.sender"
+            "reportedChatMessage.sender",
+            "reportedComment",
+            "reportedComment.author"
     })
     Page<ReportTicket> findAllByStatusOrderByCreatedAtDesc(ReportStatus status, Pageable pageable);
     List<ReportTicket> findAllByReportedPostId(Long reportedPostId);
     List<ReportTicket> findAllByReportedChatMessageId(Long reportedChatMessageId);
+    List<ReportTicket> findAllByReportedCommentId(Long reportedCommentId);
     boolean existsByReporterIdAndReportedPostIdAndStatus(Long reporterId, Long reportedPostId, ReportStatus status);
     boolean existsByReporterIdAndReportedChatMessageIdAndStatus(Long reporterId, Long reportedChatMessageId, ReportStatus status);
+    boolean existsByReporterIdAndReportedCommentIdAndStatus(Long reporterId, Long reportedCommentId, ReportStatus status);
     long countByStatus(ReportStatus status);
     boolean existsByReportedPostIdAndStatus(Long reportedPostId, ReportStatus status);
     void deleteAllByReportedPostId(Long reportedPostId);

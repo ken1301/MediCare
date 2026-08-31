@@ -25,6 +25,7 @@ import java.time.Instant;
 @Table(name = "report_tickets", indexes = {
         @Index(name = "idx_report_tickets_post", columnList = "reported_post_id"),
         @Index(name = "idx_report_tickets_chat_message", columnList = "reported_chat_message_id"),
+        @Index(name = "idx_report_tickets_comment", columnList = "reported_comment_id"),
         @Index(name = "idx_report_tickets_reporter", columnList = "reporter_id"),
         @Index(name = "idx_report_tickets_status", columnList = "status"),
         @Index(name = "idx_report_tickets_created_at", columnList = "created_at")
@@ -43,6 +44,10 @@ public class ReportTicket extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reported_chat_message_id")
     private GroupChatMessage reportedChatMessage;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_comment_id")
+    private GroupPostComment reportedComment;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reporter_id", nullable = false)

@@ -725,6 +725,35 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     @Override
+    @Transactional
+    public void reportComment(Long commentId, ReportPostRequest request) {
+        User currentUser = getCurrentUser();
+        GroupPostComment comment = groupPostCommentRepository.findById(commentId)
+                .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
+        if (comment.getDeletedAt() != null) {
+            throw new BadRequestException("Không thể báo cáo bình luận đã bị gỡ");
+        }
+
+        GroupPost post = comment.getGroupPost();
+        if (post == null || post.getChatGroup() == null) {
+            throw new ResourceNotFoundException("GroupPost", "commentId", commentId.toString());
+        }
+        if (post.getStatus() != PostStatus.APPROVED) {
+            throw new BadRequestException("Chỉ có thể báo cáo bình luận trên bài viết đã được duyệt");
+        }
+        ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
+        if (reportTicketRepository.existsByReporterIdAndReportedCommentIdAndStatus(
+                currentUser.getId(), commentId, ReportStatus.PENDING)) {
+            throw new BadRequestException("Bạn đã báo cáo bình luận này");
+        }
+
+        reportTicketRepository.save(ReportTicket.builder()
+                .reportedComment(comment)
+                .reporter(currentUser)
+                .reason(requireNormalizedText(request != null ? request.getReason() : null, "Lý do báo cáo không được để trống"))
+                .build());
+    }
+
     @Transactional(readOnly = true)
     public List<GroupMemberResponse> getGroupMembers(Long groupId) {
         User currentUser = getCurrentUser();
