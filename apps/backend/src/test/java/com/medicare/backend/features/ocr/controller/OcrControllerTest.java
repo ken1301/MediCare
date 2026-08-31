@@ -42,6 +42,7 @@ class OcrControllerTest {
     void parseOcrText_rejectsWhenOcrIsDisabledByDefault() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Paracetamol 500mg");
+        request.setConsentGiven(true);
 
         assertThrows(BadRequestException.class, () -> ocrController.parseOcrText(request));
         verifyNoInteractions(ocrService);
@@ -51,10 +52,29 @@ class OcrControllerTest {
     void parseOcrRequest_failsValidationWhenRawTextExceedsMaxLength() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("a".repeat(10001));
+        request.setConsentGiven(true);
 
         Set<ConstraintViolation<ParseOcrRequest>> violations = validator.validate(request);
         assertFalse(violations.isEmpty());
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("rawText")));
         assertTrue(violations.stream().anyMatch(v -> v.getMessage().equals("Văn bản OCR không được vượt quá 10000 ký tự")));
+    }
+
+    @Test
+    void parseOcrRequest_failsValidationWhenConsentMissingOrFalse() {
+        ParseOcrRequest falseConsentRequest = new ParseOcrRequest();
+        falseConsentRequest.setRawText("Paracetamol 500mg");
+        falseConsentRequest.setConsentGiven(false);
+
+        Set<ConstraintViolation<ParseOcrRequest>> falseViolations = validator.validate(falseConsentRequest);
+        assertFalse(falseViolations.isEmpty());
+        assertTrue(falseViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
+
+        ParseOcrRequest missingConsentRequest = new ParseOcrRequest();
+        missingConsentRequest.setRawText("Paracetamol 500mg");
+
+        Set<ConstraintViolation<ParseOcrRequest>> missingViolations = validator.validate(missingConsentRequest);
+        assertFalse(missingViolations.isEmpty());
+        assertTrue(missingViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
     }
 }

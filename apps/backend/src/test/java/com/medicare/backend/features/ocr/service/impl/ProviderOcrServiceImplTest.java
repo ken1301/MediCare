@@ -1,5 +1,6 @@
 package com.medicare.backend.features.ocr.service.impl;
 
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
@@ -57,6 +58,7 @@ class ProviderOcrServiceImplTest {
     void parseRawTextToMedications_mapsMedicineOnlyPayload() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Paracetamol 500mg, ngay 2 lan");
+        request.setConsentGiven(true);
         StructuredOcrMedicationItemDto item = StructuredOcrMedicationItemDto.builder()
                 .name("Paracetamol")
                 .strength("500mg")
@@ -99,6 +101,7 @@ class ProviderOcrServiceImplTest {
     void parseRawTextToMedications_keepsAmbiguousItemForReview() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Medicine A when needed; Medicine B after meals");
+        request.setConsentGiven(true);
         StructuredOcrMedicationItemDto known = StructuredOcrMedicationItemDto.builder()
                 .name("Medicine A")
                 .frequency("PRN")
@@ -129,6 +132,7 @@ class ProviderOcrServiceImplTest {
     void parseRawTextToMedications_enforcesQuotaBeforeCallingAiGateway() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Medication X 10mg");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
@@ -146,6 +150,7 @@ class ProviderOcrServiceImplTest {
     void parseRawTextToMedications_quotaExceeded_throwsExceptionAndDoesNotCallGateway() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Medication X 10mg");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         doThrow(new RateLimitExceededException("Quota exceeded"))
@@ -154,6 +159,23 @@ class ProviderOcrServiceImplTest {
         assertThrows(RateLimitExceededException.class, () -> service.parseRawTextToMedications(request));
 
         verify(aiQuotaService).checkQuota(42L, "ocr");
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void parseRawTextToMedications_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
+        ParseOcrRequest falseConsentRequest = new ParseOcrRequest();
+        falseConsentRequest.setRawText("Medication X 10mg");
+        falseConsentRequest.setConsentGiven(false);
+
+        assertThrows(BadRequestException.class, () -> service.parseRawTextToMedications(falseConsentRequest));
+
+        ParseOcrRequest nullConsentRequest = new ParseOcrRequest();
+        nullConsentRequest.setRawText("Medication X 10mg");
+
+        assertThrows(BadRequestException.class, () -> service.parseRawTextToMedications(nullConsentRequest));
+
+        verifyNoInteractions(aiQuotaService);
         verifyNoInteractions(aiGatewayClient);
     }
 }

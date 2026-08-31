@@ -8,7 +8,8 @@ import retrofit2.http.POST
 
 data class AiChatRequest(
     val message: String,
-    val conversationId: Long? = null
+    val conversationId: Long? = null,
+    val consentGiven: Boolean = false
 )
 
 data class AiChatAction(

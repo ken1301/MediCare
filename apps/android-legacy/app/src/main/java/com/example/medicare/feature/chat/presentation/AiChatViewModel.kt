@@ -37,9 +37,17 @@ class AiChatViewModel(
 
     private var conversationId: Long? = null
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String, consentGiven: Boolean = false) {
         val trimmed = text.trim()
         if (trimmed.isBlank() || _isTyping.value) return
+
+        if (!consentGiven) {
+            _messages.value = _messages.value + AiMessage(
+                "Bạn cần đồng ý cho phép xử lý dữ liệu y tế trước khi gửi tin nhắn cho AI.",
+                isUser = false
+            )
+            return
+        }
 
         _messages.value = _messages.value + AiMessage(trimmed, isUser = true)
         _isTyping.value = true
@@ -47,7 +55,7 @@ class AiChatViewModel(
         viewModelScope.launch {
             try {
                 val response = aiChatApi.chatWithAi(
-                    AiChatRequest(message = trimmed, conversationId = conversationId)
+                    AiChatRequest(message = trimmed, conversationId = conversationId, consentGiven = consentGiven)
                 )
                 if (response.isSuccessful) {
                     val envelope = response.body()

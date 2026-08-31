@@ -101,6 +101,7 @@ fun OcrScannerScreen(
     var rawStep by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
     var selectedImageUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
     var rawText by rememberSaveable { mutableStateOf("") }
+    var consentGiven by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -337,7 +338,28 @@ fun OcrScannerScreen(
                             placeholder = { Text("Nhập hoặc chỉnh sửa văn bản toa thuốc để gửi AI...") }
                         )
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = consentGiven,
+                                onCheckedChange = { consentGiven = it }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Tôi đồng ý gửi văn bản đơn thuốc cho AI xử lý và hiểu rằng kết quả AI không thay thế chẩn đoán y tế chuyên nghiệp.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF475569),
+                                lineHeight = 16.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         // Parse buttons
                         Button(
@@ -346,6 +368,7 @@ fun OcrScannerScreen(
                                 errorMessage = null
                                 medicineViewModel.parseOcrText(
                                     rawText = rawText,
+                                    consentGiven = consentGiven,
                                     onSuccess = { results ->
                                         isLoading = false
                                         if (results.isEmpty()) {
@@ -366,7 +389,7 @@ fun OcrScannerScreen(
                                 .height(52.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
                             shape = RoundedCornerShape(12.dp),
-                            enabled = rawText.isNotBlank() && !isLoading
+                            enabled = rawText.isNotBlank() && consentGiven && !isLoading
                         ) {
                             if (isLoading) {
                                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))

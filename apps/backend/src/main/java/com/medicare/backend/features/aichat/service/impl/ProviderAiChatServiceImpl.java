@@ -79,6 +79,10 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
     @Override
     public ChatResponse sendMessage(ChatRequest request, String idempotencyKey) {
+        if (request == null || !Boolean.TRUE.equals(request.getConsentGiven())) {
+            throw BadRequestException.internal("Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI");
+        }
+
         User currentUser = familySecurityUtil.getCurrentUser();
 
         if (idempotencyKey == null) {

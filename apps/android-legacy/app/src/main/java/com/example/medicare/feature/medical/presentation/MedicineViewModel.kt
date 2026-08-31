@@ -537,13 +537,18 @@ class MedicineViewModel(
 
     fun parseOcrText(
         rawText: String,
+        consentGiven: Boolean = false,
         onSuccess: (List<ParsedMedicationDto>) -> Unit,
         onError: (String) -> Unit
     ) {
+        if (!consentGiven) {
+            onError("Bạn cần đồng ý cho phép xử lý dữ liệu y tế bằng AI")
+            return
+        }
         viewModelScope.launch(ioDispatcher) {
             _isActionLoading.value = true
             try {
-                val response = medicineApi.parseOcrText(ParseOcrRequest(rawText))
+                val response = medicineApi.parseOcrText(ParseOcrRequest(rawText, consentGiven = consentGiven))
                 if (response.isSuccessful) {
                     val data = response.requireData("Không thể phân tích dữ liệu OCR")
                     withContext(Dispatchers.Main) {

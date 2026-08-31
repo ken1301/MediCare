@@ -1,5 +1,6 @@
 package com.medicare.backend.features.ocr.service.impl;
 
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.ai.AiQuotaService;
 import com.medicare.backend.features.auth.entity.User;
@@ -36,6 +37,9 @@ public class ProviderOcrServiceImpl implements OcrService {
 
     @Override
     public List<ParsedMedicationDto> parseRawTextToMedications(ParseOcrRequest request) {
+        if (request == null || !Boolean.TRUE.equals(request.getConsentGiven())) {
+            throw BadRequestException.internal("Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI");
+        }
         User currentUser = familySecurityUtil.getCurrentUser();
         aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_OCR);
         StructuredOcrMedicationPayloadDto payload = aiGatewayClient.parseMedicine(request.getRawText());

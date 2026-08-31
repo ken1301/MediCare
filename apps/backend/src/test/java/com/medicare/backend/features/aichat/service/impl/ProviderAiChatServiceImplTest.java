@@ -100,6 +100,7 @@ class ProviderAiChatServiceImplTest {
         savedSession.setId(77L);
         ChatRequest request = new ChatRequest();
         request.setMessage("Con toi bi sot nen lam gi?");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.empty());
@@ -139,6 +140,7 @@ class ProviderAiChatServiceImplTest {
         user.setId(10L);
         ChatRequest request = new ChatRequest();
         request.setMessage("Message");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         doThrow(new RateLimitExceededException("Rate limit exceeded"))
@@ -163,6 +165,7 @@ class ProviderAiChatServiceImplTest {
         user.setId(10L);
         ChatRequest request = new ChatRequest();
         request.setMessage("Message");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         doThrow(new UpstreamServiceException("Không thể xác thực giới hạn sử dụng AI. Vui lòng thử lại sau."))
@@ -188,6 +191,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Test message");
+        request.setConsentGiven(true);
 
         AiChatSession savedSession = AiChatSession.builder()
                 .user(user)
@@ -266,9 +270,11 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest originalRequest = new ChatRequest();
         originalRequest.setMessage("Original message");
+        originalRequest.setConsentGiven(true);
 
         ChatRequest mismatchedRequest = new ChatRequest();
         mismatchedRequest.setMessage("Mismatched message");
+        mismatchedRequest.setConsentGiven(true);
 
         String rawKey = "idempotency-key-456";
         String keyHash = sha256(rawKey);
@@ -310,6 +316,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Message in progress");
+        request.setConsentGiven(true);
 
         String rawKey = "idempotency-key-789";
         String keyHash = sha256(rawKey);
@@ -345,6 +352,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Test message");
+        request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
 
@@ -372,6 +380,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Message that will fail");
+        request.setConsentGiven(true);
 
         String rawKey = "fail-key";
         String keyHash = sha256(rawKey);
@@ -405,6 +414,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Provider failure message");
+        request.setConsentGiven(true);
 
         AiChatSession session = AiChatSession.builder()
                 .user(user)
@@ -455,6 +465,7 @@ class ProviderAiChatServiceImplTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Race condition message");
+        request.setConsentGiven(true);
 
         String rawKey = "race-key-999";
         String keyHash = sha256(rawKey);
@@ -492,6 +503,25 @@ class ProviderAiChatServiceImplTest {
         assertEquals(88L, response.getConversationId());
 
         verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(sessionRepository);
+        verifyNoInteractions(messageRepository);
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void sendMessage_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
+        ChatRequest falseConsentRequest = new ChatRequest();
+        falseConsentRequest.setMessage("Test message");
+        falseConsentRequest.setConsentGiven(false);
+
+        assertThrows(BadRequestException.class, () -> service.sendMessage(falseConsentRequest));
+
+        ChatRequest nullConsentRequest = new ChatRequest();
+        nullConsentRequest.setMessage("Test message");
+
+        assertThrows(BadRequestException.class, () -> service.sendMessage(nullConsentRequest));
+
+        verifyNoInteractions(aiQuotaService);
         verifyNoInteractions(sessionRepository);
         verifyNoInteractions(messageRepository);
         verifyNoInteractions(aiGatewayClient);

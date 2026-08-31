@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 
+import androidx.compose.material3.Checkbox
+
 @Composable
 fun AiChatPane() {
     val application = LocalContext.current.applicationContext as MediCareApplication
@@ -60,6 +62,7 @@ fun AiChatPane() {
     val isTyping by viewModel.isTyping.collectAsState()
     val listState = rememberLazyListState()
     var input by remember { mutableStateOf("") }
+    var consentGiven by remember { mutableStateOf(false) }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -97,6 +100,25 @@ fun AiChatPane() {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(CardBackground)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = consentGiven,
+                onCheckedChange = { consentGiven = it }
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "Tôi đồng ý gửi thông tin sức khỏe cho AI xử lý và hiểu rằng AI không thay thế chẩn đoán y tế.",
+                style = MediCareTextStyles.bodySm,
+                color = TextSecondary
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(CardBackground)
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -113,14 +135,14 @@ fun AiChatPane() {
                 onClick = {
                     val message = input
                     input = ""
-                    viewModel.sendMessage(message)
+                    viewModel.sendMessage(message, consentGiven = consentGiven)
                 },
-                enabled = input.isNotBlank() && !isTyping
+                enabled = input.isNotBlank() && !isTyping && consentGiven
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
                     contentDescription = "Gửi",
-                    tint = if (input.isNotBlank() && !isTyping) PrimaryBlue else TextSecondary
+                    tint = if (input.isNotBlank() && !isTyping && consentGiven) PrimaryBlue else TextSecondary
                 )
             }
         }

@@ -192,7 +192,8 @@ interface MedicineApi {
 }
 
 data class ParseOcrRequest(
-    val rawText: String
+    val rawText: String,
+    val consentGiven: Boolean = false
 )
 
 data class ParsedMedicationDto(

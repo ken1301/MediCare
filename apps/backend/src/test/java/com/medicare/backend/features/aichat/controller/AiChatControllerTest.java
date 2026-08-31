@@ -51,6 +51,7 @@ class AiChatControllerTest {
     void sendMessage_rejectsWhenAiChatIsDisabledByDefault() {
         ChatRequest request = new ChatRequest();
         request.setMessage("Xin chao");
+        request.setConsentGiven(true);
 
         assertThrows(BadRequestException.class, () -> aiChatController.sendMessage(request));
 
@@ -73,6 +74,7 @@ class AiChatControllerTest {
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Xin chao");
+        request.setConsentGiven(true);
         ChatResponse expectedResponse = ChatResponse.builder()
                 .reply("Phản hồi từ AI")
                 .conversationId(100L)
@@ -91,10 +93,29 @@ class AiChatControllerTest {
     void chatRequest_failsValidationWhenMessageExceedsMaxLength() {
         ChatRequest request = new ChatRequest();
         request.setMessage("a".repeat(4001));
+        request.setConsentGiven(true);
 
         Set<ConstraintViolation<ChatRequest>> violations = validator.validate(request);
         assertFalse(violations.isEmpty());
         assertTrue(violations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("message")));
         assertTrue(violations.stream().anyMatch(v -> v.getMessage().equals("Nội dung chat không được vượt quá 4000 ký tự")));
+    }
+
+    @Test
+    void chatRequest_failsValidationWhenConsentMissingOrFalse() {
+        ChatRequest falseConsentRequest = new ChatRequest();
+        falseConsentRequest.setMessage("Xin chao");
+        falseConsentRequest.setConsentGiven(false);
+
+        Set<ConstraintViolation<ChatRequest>> falseViolations = validator.validate(falseConsentRequest);
+        assertFalse(falseViolations.isEmpty());
+        assertTrue(falseViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
+
+        ChatRequest missingConsentRequest = new ChatRequest();
+        missingConsentRequest.setMessage("Xin chao");
+
+        Set<ConstraintViolation<ChatRequest>> missingViolations = validator.validate(missingConsentRequest);
+        assertFalse(missingViolations.isEmpty());
+        assertTrue(missingViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
     }
 }

@@ -390,6 +390,73 @@ class MedicineViewModelTest {
         assertEquals(1, normalizeOcrStepState(step = 1, parsedMedications = originalList))
         assertEquals(0, normalizeOcrStepState(step = 0, parsedMedications = emptyList()))
     }
+
+    @Test
+    fun parseOcrText_withConsent_callsApiAndDeliversResult() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                parseOcrResponse = Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = listOf(ParsedMedicationDto(medicineName = "Paracetamol 500mg"))
+                    )
+                )
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            var result: List<ParsedMedicationDto>? = null
+            var error: String? = null
+
+            viewModel.parseOcrText(
+                rawText = "Paracetamol 500mg",
+                consentGiven = true,
+                onSuccess = { result = it },
+                onError = { error = it }
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, api.parseOcrCalls.size)
+            assertTrue(api.parseOcrCalls.first().consentGiven)
+            assertEquals("Paracetamol 500mg", api.parseOcrCalls.first().rawText)
+            org.junit.Assert.assertNotNull(result)
+            assertEquals(1, result?.size)
+            assertNull(error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun parseOcrText_withoutConsent_refusesApiCallAndReturnsError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            var result: List<ParsedMedicationDto>? = null
+            var error: String? = null
+
+            viewModel.parseOcrText(
+                rawText = "Paracetamol 500mg",
+                consentGiven = false,
+                onSuccess = { result = it },
+                onError = { error = it }
+            )
+            advanceUntilIdle()
+
+            assertEquals(0, api.parseOcrCalls.size)
+            assertNull(result)
+            org.junit.Assert.assertNotNull(error)
+            assertTrue(error!!.contains("đồng ý"))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeMedicineApi : MedicineApi {
@@ -429,6 +496,11 @@ private class FakeMedicineApi : MedicineApi {
         MedicationLogResponse(id = 55L, medicineName = "Med", status = "PENDING", scheduledTime = "08:00")
     )
     var checkInLambda: (suspend (Long, CheckInRequest) -> Response<ApiResponse<Unit>>)? = null
+
+    val parseOcrCalls = mutableListOf<ParseOcrRequest>()
+    var parseOcrResponse: Response<ApiResponse<List<ParsedMedicationDto>>> = Response.success(
+        ApiResponse(success = true, data = emptyList())
+    )
 
     override suspend fun getCabinet(familyId: String): Response<ApiResponse<CabinetResponse>> {
         cabinetError?.let { throw it }
@@ -486,7 +558,10 @@ private class FakeMedicineApi : MedicineApi {
 
     override suspend fun deleteMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
     override suspend fun completeMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
-    override suspend fun parseOcrText(request: ParseOcrRequest): Response<ApiResponse<List<ParsedMedicationDto>>> = TODO("Not implemented")
+    override suspend fun parseOcrText(request: ParseOcrRequest): Response<ApiResponse<List<ParsedMedicationDto>>> {
+        parseOcrCalls.add(request)
+        return parseOcrResponse
+    }
 }
 
 private fun createFakeSecureSessionManager(
