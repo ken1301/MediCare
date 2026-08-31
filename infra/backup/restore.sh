@@ -16,6 +16,8 @@ cd "$ROOT_DIR"
 : "${ENV_FILE:=.env}"
 : "${AGE_IDENTITY_FILE:?AGE_IDENTITY_FILE must point to an age identity file}"
 : "${MEDIA_VOLUME_NAME:=medicare_media_data}"
+: "${MEDIA_OWNER_UID:=65532}"
+: "${MEDIA_OWNER_GID:=65532}"
 # Release operations contract: RPO <= 15 minutes and RTO <= 4 hours.
 : "${MAX_RPO_SECONDS:=900}"
 : "${MAX_RTO_SECONDS:=14400}"
@@ -32,10 +34,10 @@ cd "$ROOT_DIR"
 }
 [[ -f "$BACKUP_DIR/SHA256SUMS" ]] || { echo "Missing SHA256SUMS" >&2; exit 1; }
 
-for threshold_name in MAX_RPO_SECONDS MAX_RTO_SECONDS; do
-  threshold_value="${!threshold_name}"
-  [[ "$threshold_value" =~ ^[1-9][0-9]*$ ]] || {
-    echo "$threshold_name must be a positive decimal integer: $threshold_value" >&2
+for var_name in MAX_RPO_SECONDS MAX_RTO_SECONDS MEDIA_OWNER_UID MEDIA_OWNER_GID; do
+  var_value="${!var_name}"
+  [[ "$var_value" =~ ^[1-9][0-9]*$ ]] || {
+    echo "$var_name must be a positive decimal integer: $var_value" >&2
     exit 1
   }
 done
@@ -176,6 +178,8 @@ docker run --rm --network none --interactive --volume "$restore_volume:/restore:
 # Extract into a staging directory inside the media volume. Existing media is
 # removed only after the full tar has been validated and extracted successfully.
 docker run --rm --network none \
+  --env MEDIA_OWNER_UID="$MEDIA_OWNER_UID" \
+  --env MEDIA_OWNER_GID="$MEDIA_OWNER_GID" \
   --volume "$restore_volume:/restore:ro" \
   --volume "$MEDIA_VOLUME_NAME:/target" \
   alpine:3.20 \
@@ -193,6 +197,7 @@ docker run --rm --network none \
     done
     find "$stage" -mindepth 1 -maxdepth 1 -exec mv {} /target/ \;
     trap - EXIT
-    rm -rf "$stage"'
+    rm -rf "$stage"
+    chown -R "$MEDIA_OWNER_UID:$MEDIA_OWNER_GID" /target'
 
 restore_succeeded=true
