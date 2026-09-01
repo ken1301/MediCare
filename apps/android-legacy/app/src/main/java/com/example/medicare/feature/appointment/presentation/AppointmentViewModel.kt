@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicLong
 
 private const val INVALID_PROFILE_MESSAGE = "Chưa chọn hồ sơ sức khỏe hợp lệ"
 private const val LOAD_APPOINTMENTS_ERROR = "Không thể tải lịch hẹn"
@@ -78,17 +79,24 @@ class AppointmentViewModel(
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
+    private val appointmentRequestToken = AtomicLong(0L)
+
     fun fetchAppointments(profileId: Long) {
+        val requestToken = appointmentRequestToken.incrementAndGet()
         viewModelScope.launch(ioDispatcher) {
             _actionError.value = null
             if (profileId <= 0L) {
-                _appointmentState.value = AppointmentState.Error(INVALID_PROFILE_MESSAGE)
+                if (appointmentRequestToken.get() == requestToken) {
+                    _appointmentState.value = AppointmentState.Error(INVALID_PROFILE_MESSAGE)
+                }
                 return@launch
             }
 
+            if (appointmentRequestToken.get() != requestToken) return@launch
             _appointmentState.value = AppointmentState.Loading
             try {
                 val responses = api.getAppointments(profileId).requireList(LOAD_APPOINTMENTS_ERROR)
+                if (appointmentRequestToken.get() != requestToken) return@launch
                 if (responses.isEmpty()) {
                     _appointmentState.value = AppointmentState.Empty
                     return@launch
@@ -134,6 +142,7 @@ class AppointmentViewModel(
                 val sortedUpcoming = upcoming.sortedBy { it.second }.map { it.first }
                 val sortedHistory = history.sortedByDescending { it.second }.map { it.first }
 
+                if (appointmentRequestToken.get() != requestToken) return@launch
                 _appointmentState.value = if (sortedUpcoming.isEmpty() && sortedHistory.isEmpty()) {
                     AppointmentState.Empty
                 } else {
@@ -143,7 +152,9 @@ class AppointmentViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _appointmentState.value = AppointmentState.Error(e.userMessage(LOAD_APPOINTMENTS_ERROR))
+                if (appointmentRequestToken.get() == requestToken) {
+                    _appointmentState.value = AppointmentState.Error(e.userMessage(LOAD_APPOINTMENTS_ERROR))
+                }
             }
         }
     }

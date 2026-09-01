@@ -5,10 +5,12 @@ import com.example.medicare.feature.appointment.data.remote.AppointmentApi
 import com.example.medicare.feature.appointment.data.remote.AppointmentResponse
 import com.example.medicare.feature.appointment.data.remote.CreateAppointmentRequest
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -132,6 +134,58 @@ class AppointmentViewModelTest {
         }
     }
 
+
+    @Test
+    fun fetchAppointments_ignoresStaleResponseAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleResponse = CompletableDeferred<Response<ApiResponse<List<AppointmentResponse>>>>()
+            val currentAppointment = AppointmentResponse(
+                id = 20L,
+                healthProfileId = 20L,
+                doctorName = "Doctor B",
+                hospitalName = "Hospital B",
+                address = "Address B",
+                appointmentDate = "2029-09-01T10:00:00+07:00",
+                status = "SCHEDULED",
+                notes = null,
+                resultNotes = null,
+                createdAt = null,
+                updatedAt = null
+            )
+            val api = FakeAppointmentApi().apply {
+                getAppointmentsHandler = { profileId ->
+                    if (profileId == 10L) staleResponse.await()
+                    else Response.success(ApiResponse(success = true, data = listOf(currentAppointment)))
+                }
+            }
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.fetchAppointments(10L)
+            runCurrent()
+            viewModel.fetchAppointments(20L)
+            advanceUntilIdle()
+
+            val currentState = viewModel.appointmentState.value as AppointmentState.Success
+            assertEquals(listOf(20L), currentState.upcomingAppointments.map { it.id })
+
+            staleResponse.complete(
+                Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = listOf(currentAppointment.copy(id = 10L, healthProfileId = 10L))
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            val finalState = viewModel.appointmentState.value as AppointmentState.Success
+            assertEquals(listOf(20L), finalState.upcomingAppointments.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun fetchAppointments_sortsByParsedTemporalInstantNotLexicographically() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -185,10 +239,12 @@ private class FakeAppointmentApi(
     private val cancelResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
     private val completeResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
 ) : AppointmentApi {
+    var getAppointmentsHandler: (suspend (Long) -> Response<ApiResponse<List<AppointmentResponse>>>)? = null
     override suspend fun getAppointments(
         profileId: Long,
     ): Response<ApiResponse<List<AppointmentResponse>>> {
         getAppointmentsError?.let { throw it }
+        getAppointmentsHandler?.let { return it(profileId) }
         return Response.success(ApiResponse(success = true, data = appointments))
     }
 
