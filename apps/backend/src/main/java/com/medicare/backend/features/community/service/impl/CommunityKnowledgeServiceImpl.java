@@ -707,11 +707,14 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void reportPost(Long postId, ReportPostRequest request) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         ChatGroup group = post.getChatGroup();
         if (group == null) {
             throw new ResourceNotFoundException("ChatGroup", "postId", postId.toString());
+        }
+        if (post.getStatus() != PostStatus.APPROVED) {
+            throw new BadRequestException("Chỉ có thể báo cáo bài viết đã được duyệt");
         }
         ensureCanEnterGroup(group.getId(), currentUser);
         if (reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(

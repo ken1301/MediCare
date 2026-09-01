@@ -171,10 +171,11 @@ class CommunityKnowledgeServiceImplTest {
         CommunityKnowledgeServiceImpl service = service();
         User reporter = user(2L, "reporter@example.com", Role.USER);
         GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
         SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
 
         when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
                 2L, 99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
@@ -187,6 +188,26 @@ class CommunityKnowledgeServiceImplTest {
         verify(reportTicketRepository, never()).save(any());
     }
 
+    @Test
+    void reportPost_rejectsUnapprovedPostBeforeSavingReport() {
+        CommunityKnowledgeServiceImpl service = service();
+        User reporter = user(2L, "reporter@example.com", Role.USER);
+        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
+
+        when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
+
+        ReportPostRequest request = new ReportPostRequest();
+        request.setReason("Nội dung không phù hợp");
+
+        assertThatThrownBy(() -> service.reportPost(99L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("đã được duyệt");
+
+        verify(reportTicketRepository, never()).save(any());
+        verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
+    }
     @Test
     void reportComment_createsPendingReportForVisibleApprovedPostComment() {
         CommunityKnowledgeServiceImpl service = service();
@@ -705,10 +726,11 @@ class CommunityKnowledgeServiceImplTest {
         CommunityKnowledgeServiceImpl service = service();
         User reporter = user(2L, "reporter@example.com", Role.USER);
         GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        post.setStatus(PostStatus.APPROVED);
         SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
 
         when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
                 2L, 99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
