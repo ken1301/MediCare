@@ -612,6 +612,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5)))

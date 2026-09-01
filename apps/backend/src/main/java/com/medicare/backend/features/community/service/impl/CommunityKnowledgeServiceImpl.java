@@ -976,13 +976,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
+        ChatGroup group = getChatGroupForUpdate(post.getChatGroup().getId());
         if (post.getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Chỉ có thể bình luận trên bài viết đã được duyệt");
         }
-        ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
-        ensureGroupWritable(post.getChatGroup(), "binh luan");
-        enforceSlowMode(post.getChatGroup().getId(), currentUser);
-
+        ensureCanEnterGroup(group.getId(), currentUser);
+        ensureGroupWritable(group, "binh luan");
+        enforceSlowMode(group.getId(), currentUser);
         String trimmedContent = normalizeOptionalText(request.getContent());
         if (trimmedContent == null) {
             throw new BadRequestException("Nội dung bình luận không được để trống");
