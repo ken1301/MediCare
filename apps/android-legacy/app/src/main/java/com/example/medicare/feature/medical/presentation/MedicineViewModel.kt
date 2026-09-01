@@ -27,6 +27,7 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,8 @@ class MedicineViewModel(
 ) : ViewModel() {
 
     private val fetchCabinetGeneration = AtomicLong(0L)
+    private val fetchScheduleGeneration = AtomicLong(0L)
+    private val actionInFlight = AtomicBoolean(false)
 
     private val _cabinetState = MutableStateFlow<CabinetState>(CabinetState.Loading)
     val cabinetState: StateFlow<CabinetState> = _cabinetState.asStateFlow()
@@ -100,6 +103,17 @@ class MedicineViewModel(
 
     private var currentScheduleProfileId: Long? = null
     private val toggleMutex = Mutex()
+
+    private fun beginAction(): Boolean {
+        if (!actionInFlight.compareAndSet(false, true)) return false
+        _isActionLoading.value = true
+        return true
+    }
+
+    private fun endAction() {
+        actionInFlight.set(false)
+        _isActionLoading.value = false
+    }
 
     init {
         viewModelScope.launch {
@@ -174,8 +188,8 @@ class MedicineViewModel(
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
+        if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
-            _isActionLoading.value = true
             try {
                 val currentState = _cabinetState.value as? CabinetState.Success ?: run {
                     _isActionLoading.value = false
@@ -242,7 +256,7 @@ class MedicineViewModel(
                     onError(errorMsg)
                 }
             } finally {
-                _isActionLoading.value = false
+                endAction()
             }
         }
     }
@@ -269,8 +283,8 @@ class MedicineViewModel(
     }
 
     fun updateMedicineQuantity(medicineId: Long, newQuantity: Double) {
+        if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
-            _isActionLoading.value = true
             try {
                 val cabinetId = (cabinetState.value as? CabinetState.Success)?.cabinetId ?: return@launch
                 val response = medicineApi.updateCabinetMedicine(
@@ -283,7 +297,7 @@ class MedicineViewModel(
             } catch (e: Exception) {
                 _actionMessage.value = e.userMessage("Không thể cập nhật số lượng thuốc")
             } finally {
-                _isActionLoading.value = false
+                endAction()
             }
         }
     }
@@ -293,8 +307,7 @@ class MedicineViewModel(
     }
 
     fun deleteMedicine(medicineId: Long) {
-        if (_isActionLoading.value) return
-        _isActionLoading.value = true
+        if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
                 val cabinetId = (cabinetState.value as? CabinetState.Success)?.cabinetId ?: return@launch
@@ -304,7 +317,7 @@ class MedicineViewModel(
             } catch (e: Exception) {
                 _actionMessage.value = e.userMessage("Không thể xóa thuốc")
             } finally {
-                _isActionLoading.value = false
+                endAction()
             }
         }
     }
@@ -340,17 +353,24 @@ class MedicineViewModel(
 
     fun fetchTodaySchedule(profileId: Long) {
         currentScheduleProfileId = profileId
+        val requestId = fetchScheduleGeneration.incrementAndGet()
         viewModelScope.launch(ioDispatcher) {
-            fetchTodayScheduleInternal(profileId, showLoading = true)
+            fetchTodayScheduleInternal(profileId, showLoading = true, requestId = requestId)
         }
     }
 
-    private suspend fun fetchTodayScheduleInternal(profileId: Long, showLoading: Boolean = false) {
+    private suspend fun fetchTodayScheduleInternal(
+        profileId: Long,
+        showLoading: Boolean = false,
+        requestId: Long = fetchScheduleGeneration.get()
+    ) {
+        if (fetchScheduleGeneration.get() != requestId || currentScheduleProfileId != profileId) return
         if (showLoading) {
             _scheduleState.value = ScheduleState.Loading
         }
         try {
             val response = medicineApi.getTodayLogs(profileId)
+            if (fetchScheduleGeneration.get() != requestId || currentScheduleProfileId != profileId) return
             if (response.isSuccessful) {
                 val logs = response.requireList("Không thể tải lịch thuốc")
                 if (logs.isEmpty()) {
@@ -471,8 +491,8 @@ class MedicineViewModel(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
-            _isActionLoading.value = true
             try {
                 val timeSlots = when (timesPerDay) {
                     1 -> listOf("08:00")
@@ -512,7 +532,7 @@ class MedicineViewModel(
                     onError(errorMsg)
                 }
             } finally {
-                _isActionLoading.value = false
+                endAction()
             }
         }
     }

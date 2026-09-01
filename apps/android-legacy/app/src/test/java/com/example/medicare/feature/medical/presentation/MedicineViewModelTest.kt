@@ -96,6 +96,37 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun addMedicine_ignoresDuplicateCallWhileFirstRequestIsInFlight() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi().apply {
+                addMedicineGate = gate
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            viewModel.addMedicine(name = "Paracetamol", quantity = 1.0, unit = "viên", expiryDate = null)
+            testScheduler.runCurrent()
+
+            assertTrue(viewModel.isActionLoading.value)
+            assertEquals(1, api.addMedicineCalls.size)
+
+            viewModel.addMedicine(name = "Paracetamol", quantity = 1.0, unit = "viên", expiryDate = null)
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.addMedicineCalls.size)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.isActionLoading.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun refreshCabinet_failure_preservesLastSuccessfulData() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -113,6 +144,41 @@ class MedicineViewModelTest {
             assertEquals(1, state.medicines.size)
             assertEquals("Initial Medicine", state.medicines.first().medicineName)
             assertEquals("Lỗi kết nối", state.refreshError)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun fetchTodaySchedule_ignoresStaleResponseAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val firstRequestGate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi().apply {
+                getTodayLogsLambda = { profileId ->
+                    if (profileId == 1L) firstRequestGate.await()
+                    Response.success(ApiResponse(success = true, data = listOf(
+                        MedicationLogResponse(id = profileId, medicineName = "Profile $profileId", status = "PENDING", scheduledTime = "08:00")
+                    )))
+                }
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            viewModel.fetchTodaySchedule(1L)
+            testScheduler.runCurrent()
+            viewModel.fetchTodaySchedule(2L)
+            advanceUntilIdle()
+
+            val profileTwoState = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals("Profile 2", profileTwoState.sections.single().items.single().medicineName)
+
+            firstRequestGate.complete(Unit)
+            advanceUntilIdle()
+
+            val finalState = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals("Profile 2", finalState.sections.single().items.single().medicineName)
         } finally {
             Dispatchers.resetMain()
         }
@@ -473,6 +539,7 @@ private class FakeMedicineApi : MedicineApi {
         )
     )
     val addMedicineCalls = mutableListOf<CreateCabinetMedicineRequest>()
+    var addMedicineGate: CompletableDeferred<Unit>? = null
     var addMedicineResponse: Response<ApiResponse<CabinetMedicineResponse>> = Response.success(
         ApiResponse(
             success = true,
@@ -496,6 +563,7 @@ private class FakeMedicineApi : MedicineApi {
         MedicationLogResponse(id = 55L, medicineName = "Med", status = "PENDING", scheduledTime = "08:00")
     )
     var checkInLambda: (suspend (Long, CheckInRequest) -> Response<ApiResponse<Unit>>)? = null
+    var getTodayLogsLambda: (suspend (Long) -> Response<ApiResponse<List<MedicationLogResponse>>>)? = null
 
     val parseOcrCalls = mutableListOf<ParseOcrRequest>()
     var parseOcrResponse: Response<ApiResponse<List<ParsedMedicationDto>>> = Response.success(
@@ -512,6 +580,7 @@ private class FakeMedicineApi : MedicineApi {
         request: CreateCabinetMedicineRequest
     ): Response<ApiResponse<CabinetMedicineResponse>> {
         addMedicineCalls.add(request)
+        addMedicineGate?.await()
         return addMedicineResponse
     }
 
@@ -535,6 +604,7 @@ private class FakeMedicineApi : MedicineApi {
 
     override suspend fun getTodayLogs(profileId: Long): Response<ApiResponse<List<MedicationLogResponse>>> {
         getTodayLogsCalls.add(profileId)
+        getTodayLogsLambda?.let { return it(profileId) }
         return Response.success(ApiResponse(success = true, data = todayLogs))
     }
 
