@@ -247,6 +247,44 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun onCreateDependentSubmit_rejectsMissingNameBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("  ", "5/7/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertEquals("Họ và tên không được để trống", viewModel.uiState.value.error)
+            assertTrue(repository.createDependentCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun onCreateDependentSubmit_rejectsOversizedRelationshipBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("Child Name", "5/7/2020", "Nam", "x".repeat(51))
+            advanceUntilIdle()
+
+            assertEquals("Mối quan hệ không được vượt quá 50 ký tự", viewModel.uiState.value.error)
+            assertTrue(repository.createDependentCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun onCreateDependentSubmit_convertsDateFormatToIso() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

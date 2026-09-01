@@ -160,6 +160,69 @@ class UserMedicalViewModelTest {
     }
 
     @Test
+    fun saveMedicalProfile_rejectsOversizedNameBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            viewModel.onFullNameChange("x".repeat(101))
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("Họ và tên không được vượt quá 100 ký tự", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_rejectsInvalidEmergencyPhoneBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            viewModel.onEmergencyPhoneChange("not-a-phone")
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("Số điện thoại liên hệ khẩn cấp không đúng định dạng", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveMedicalProfile_rejectsOutOfRangeHeightBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+
+            viewModel.onHeightChange("29")
+            viewModel.saveMedicalProfile(10L)
+            advanceUntilIdle()
+
+            assertEquals("Chiều cao phải trong khoảng 30 - 250 cm", viewModel.uiState.value.error)
+            assertEquals(0, repository.updateProfileCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadProfile_exposesRetryableProfileLoadErrorWithoutFakeProfileData() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -535,7 +598,6 @@ class UserMedicalViewModelTest {
             Dispatchers.resetMain()
         }
     }
-
 
     @Test
     fun loadProfile_ignoresStaleResponseAfterProfileSwitch() = runTest {

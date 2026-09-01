@@ -27,6 +27,10 @@ import kotlinx.coroutines.withContext
 
 private val FAMILY_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
+private const val MAX_DEPENDENT_NAME_LENGTH = 100
+private const val MAX_DEPENDENT_RELATIONSHIP_LENGTH = 50
+private val DEPENDENT_GENDER_OPTIONS = setOf("Nam", "Nữ", "Khác")
+
 data class FamilyUiState(
     val isLoading: Boolean = false,
     val isInvitationsLoading: Boolean = false,
@@ -447,6 +451,23 @@ class FamilyViewModel(
 
     fun onCreateDependentSubmit(name: String, dob: String, gender: String, relation: String) {
         val familyId = _uiState.value.activeFamilyId ?: return
+        val normalizedName = name.trim()
+        val normalizedRelation = relation.trim()
+
+        val textValidationError = when {
+            normalizedName.isEmpty() -> "Họ và tên không được để trống"
+            normalizedName.length > MAX_DEPENDENT_NAME_LENGTH ->
+                "Họ và tên không được vượt quá $MAX_DEPENDENT_NAME_LENGTH ký tự"
+            normalizedRelation.isEmpty() -> "Mối quan hệ không được để trống"
+            normalizedRelation.length > MAX_DEPENDENT_RELATIONSHIP_LENGTH ->
+                "Mối quan hệ không được vượt quá $MAX_DEPENDENT_RELATIONSHIP_LENGTH ký tự"
+            gender !in DEPENDENT_GENDER_OPTIONS -> "Vui lòng chọn giới tính"
+            else -> null
+        }
+        if (textValidationError != null) {
+            _uiState.update { it.copy(error = textValidationError) }
+            return
+        }
         
         val parsedDob = runCatching {
             LocalDate.parse(
@@ -465,11 +486,11 @@ class FamilyViewModel(
         }
         val formattedDob = parsedDob.toString()
         
-        // Convert Gender
         val genderEnum = when (gender) {
             "Nam" -> "MALE"
             "Nữ" -> "FEMALE"
-            else -> "OTHER"
+            "Khác" -> "OTHER"
+            else -> error("validated gender is not supported")
         }
 
         if (!tryAcquireBusy()) return
@@ -477,10 +498,10 @@ class FamilyViewModel(
             _uiState.update { it.copy(message = null) }
             val request = com.example.medicare.feature.family.domain.model.CreateDependentRequest(
                 familyId = familyId,
-                fullName = name,
+                fullName = normalizedName,
                 dateOfBirth = formattedDob,
                 gender = genderEnum,
-                relationship = relation
+                relationship = normalizedRelation
             )
             
             val result = repository.createDependentProfile(request)

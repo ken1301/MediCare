@@ -18,11 +18,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
+
+private const val MAX_FULL_NAME_LENGTH = 100
+private const val MAX_RELATIONSHIP_LENGTH = 50
+private const val MAX_MEDICAL_TEXT_LENGTH = 2000
+private const val MAX_EMERGENCY_NAME_LENGTH = 100
+private const val MAX_HEIGHT_FRACTION_DIGITS = 1
+private const val MAX_WEIGHT_FRACTION_DIGITS = 2
+private val MIN_HEIGHT_CM = BigDecimal("30.0")
+private val MAX_HEIGHT_CM = BigDecimal("250.0")
+private val MIN_WEIGHT_KG = BigDecimal("1.0")
+private val MAX_WEIGHT_KG = BigDecimal("150.0")
+private val EMERGENCY_PHONE_PATTERN = Regex("^$|^(?=.*[0-9])\\+?[0-9\\s\\-\\(\\)]{7,20}$")
 
 data class UserMedicalUiState(
     val isLoading: Boolean = false,
@@ -358,18 +371,50 @@ class UserMedicalViewModel(
         }
 
         val state = _uiState.value
-        val heightD = state.height.toDoubleOrNull()
-        val weightD = state.weight.toDoubleOrNull()
+        val heightText = state.height.trim()
+        val weightText = state.weight.trim()
+        val heightValue = parseDecimal(heightText)
+        val weightValue = parseDecimal(weightText)
+        val heightD = heightValue?.toDouble()
+        val weightD = weightValue?.toDouble()
         val fullName = state.fullName.trim()
         val birthday = state.birthday?.trim().orEmpty()
         val gender = state.gender?.trim().orEmpty()
         val relationship = state.relationship.trim()
+        val allergies = state.allergies.trim()
+        val chronicDiseases = state.chronicDiseases.trim()
+        val emergencyName = state.emergencyName.trim()
+        val emergencyPhone = state.emergencyPhone.trim()
 
         val parsedBirthday = runCatching { LocalDate.parse(birthday) }.getOrNull()
 
         val validationError = when {
             fullName.isEmpty() || birthday.isEmpty() || gender.isEmpty() ->
                 "Vui lòng nhập đầy đủ họ tên, ngày sinh và giới tính"
+            fullName.length > MAX_FULL_NAME_LENGTH ->
+                "Họ và tên không được vượt quá $MAX_FULL_NAME_LENGTH ký tự"
+            relationship.length > MAX_RELATIONSHIP_LENGTH ->
+                "Quan hệ không được vượt quá $MAX_RELATIONSHIP_LENGTH ký tự"
+            allergies.length > MAX_MEDICAL_TEXT_LENGTH ->
+                "Tiền sử dị ứng không được vượt quá $MAX_MEDICAL_TEXT_LENGTH ký tự"
+            chronicDiseases.length > MAX_MEDICAL_TEXT_LENGTH ->
+                "Bệnh mãn tính không được vượt quá $MAX_MEDICAL_TEXT_LENGTH ký tự"
+            emergencyName.length > MAX_EMERGENCY_NAME_LENGTH ->
+                "Tên người liên hệ khẩn cấp không được vượt quá $MAX_EMERGENCY_NAME_LENGTH ký tự"
+            emergencyPhone.isNotEmpty() && !EMERGENCY_PHONE_PATTERN.matches(emergencyPhone) ->
+                "Số điện thoại liên hệ khẩn cấp không đúng định dạng"
+            heightText.isNotEmpty() && heightValue == null ->
+                "Chiều cao không hợp lệ"
+            heightValue != null && heightValue.scale() > MAX_HEIGHT_FRACTION_DIGITS ->
+                "Chiều cao chỉ được tối đa $MAX_HEIGHT_FRACTION_DIGITS chữ số thập phân"
+            heightValue != null && (heightValue < MIN_HEIGHT_CM || heightValue > MAX_HEIGHT_CM) ->
+                "Chiều cao phải trong khoảng 30 - 250 cm"
+            weightText.isNotEmpty() && weightValue == null ->
+                "Cân nặng không hợp lệ"
+            weightValue != null && weightValue.scale() > MAX_WEIGHT_FRACTION_DIGITS ->
+                "Cân nặng chỉ được tối đa $MAX_WEIGHT_FRACTION_DIGITS chữ số thập phân"
+            weightValue != null && (weightValue < MIN_WEIGHT_KG || weightValue > MAX_WEIGHT_KG) ->
+                "Cân nặng phải trong khoảng 1 - 150 kg"
             parsedBirthday == null ->
                 "Ngày sinh không hợp lệ"
             parsedBirthday.isAfter(LocalDate.now(BUSINESS_ZONE)) ->
@@ -397,10 +442,10 @@ class UserMedicalViewModel(
                     height = heightD,
                     weight = weightD,
                     bloodType = state.bloodType,
-                    allergy = state.allergies,
-                    medicalHistory = state.chronicDiseases,
-                    emergencyContactName = state.emergencyName.trim().ifBlank { null },
-                    emergencyContactPhone = state.emergencyPhone.trim().ifBlank { null }
+                    allergy = allergies.ifBlank { null },
+                    medicalHistory = chronicDiseases.ifBlank { null },
+                    emergencyContactName = emergencyName.ifBlank { null },
+                    emergencyContactPhone = emergencyPhone.ifBlank { null }
                 )
 
                 result.onSuccess {
@@ -431,6 +476,9 @@ class UserMedicalViewModel(
         _uiState.update { it.copy(error = null, successMessage = null) }
     }
 }
+
+private fun parseDecimal(value: String): BigDecimal? =
+    if (value.isBlank()) null else runCatching { BigDecimal(value) }.getOrNull()
 
 class UserMedicalViewModelFactory(
     private val repository: MedicalProfileDataSource,

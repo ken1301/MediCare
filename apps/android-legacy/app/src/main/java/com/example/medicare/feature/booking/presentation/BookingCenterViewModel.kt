@@ -152,7 +152,8 @@ class BookingCenterViewModel(
         BookingScheduleValidation.validate(
             scheduledAtIso = scheduledAtIso,
             requestType = requestType,
-            confirmedLocation = confirmedLocation
+            confirmedLocation = confirmedLocation,
+            confirmedNote = confirmedNote
         )?.let { validationError ->
             _uiState.update { it.copy(isSubmitting = false, error = validationError, message = null) }
             return
