@@ -58,7 +58,7 @@ public class AdminModerationController {
         }
         ReportStatus reportStatus = parseStatus(status);
         List<AdminReportSummaryResponse> reports = reportTicketRepository
-                .findAllByStatusOrderByCreatedAtDesc(reportStatus, PageRequest.of(page, size))
+                .findAllByStatusOrderByCreatedAtDescIdDesc(reportStatus, PageRequest.of(page, size))
                 .getContent()
                 .stream()
                 .map(this::toResponse)

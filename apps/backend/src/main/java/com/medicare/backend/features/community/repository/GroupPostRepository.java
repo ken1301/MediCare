@@ -16,7 +16,7 @@ import java.util.List;
 
 @Repository
 public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
-    Page<GroupPost> findAllByChatGroupIdOrderByCreatedAtDesc(Long chatGroupId, Pageable pageable);
+    Page<GroupPost> findAllByChatGroupIdOrderByCreatedAtDescIdDesc(Long chatGroupId, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select post from GroupPost post join fetch post.chatGroup where post.id = :postId")
@@ -62,7 +62,7 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
             Pageable pageable
     );
 
-    Optional<GroupPost> findFirstByChatGroupIdAndStatusOrderByCreatedAtDesc(Long chatGroupId, PostStatus status);
+    Optional<GroupPost> findFirstByChatGroupIdAndStatusOrderByCreatedAtDescIdDesc(Long chatGroupId, PostStatus status);
 
     @Query("""
             select post from GroupPost post

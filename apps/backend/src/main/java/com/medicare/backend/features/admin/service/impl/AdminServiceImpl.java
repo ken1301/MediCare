@@ -80,7 +80,9 @@ public class AdminServiceImpl implements AdminService {
         if (page < 0 || size < 1 || size > MAX_USER_PAGE_SIZE) {
             throw new BadRequestException("Tham số phân trang không hợp lệ");
         }
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+                        .and(Sort.by(Sort.Direction.DESC, "id")));
         Page<User> userPage;
         if (search == null || search.isBlank()) {
             userPage = userRepository.findAll(pageable);

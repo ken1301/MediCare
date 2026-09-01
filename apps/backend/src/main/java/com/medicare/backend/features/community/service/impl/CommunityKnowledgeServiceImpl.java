@@ -1511,7 +1511,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId, Boolean joinedOverride) {
         User leadDoctor = group.getLeadDoctor();
-        GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdAndStatusOrderByCreatedAtDesc(group.getId(), PostStatus.APPROVED).orElse(null);
+        GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdAndStatusOrderByCreatedAtDescIdDesc(group.getId(), PostStatus.APPROVED).orElse(null);
         return ChatGroupResponse.builder()
                 .id(group.getId())
                 .name(group.getName())
