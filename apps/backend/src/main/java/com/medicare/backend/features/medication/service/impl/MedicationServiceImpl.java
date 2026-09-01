@@ -111,7 +111,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public MedicationResponse updateMedication(Long medicationId, UpdateMedicationRequest request) {
-        Medication medication = medicationRepository.findById(medicationId)
+        Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
         familySecurityUtil.checkCanWriteHealthProfile(medication.getHealthProfile().getId());
@@ -209,7 +209,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void completeMedication(Long medicationId) {
-        Medication medication = medicationRepository.findById(medicationId)
+        Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
         familySecurityUtil.checkCanWriteHealthProfile(medication.getHealthProfile().getId());
@@ -562,7 +562,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void deleteMedication(Long medicationId) {
-        Medication medication = medicationRepository.findById(medicationId)
+        Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
         familySecurityUtil.checkCanWriteHealthProfile(medication.getHealthProfile().getId());

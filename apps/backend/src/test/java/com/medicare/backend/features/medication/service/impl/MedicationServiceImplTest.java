@@ -166,7 +166,7 @@ public class MedicationServiceImplTest {
                 .build();
         existingMedication.setId(1L);
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(existingMedication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(existingMedication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(any());
         when(medicationRepository.save(any())).thenReturn(existingMedication);
         when(medicationMapper.stringToList("08:00")).thenReturn(Arrays.asList("08:00"));
@@ -195,7 +195,7 @@ public class MedicationServiceImplTest {
                 .status(MedicationStatus.ACTIVE)
                 .build();
         medication.setId(1L);
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
         when(medicationLogRepository.findAllByMedicationId(1L)).thenReturn(List.of());
         when(medicationRepository.save(medication)).thenReturn(medication);
 
@@ -213,7 +213,7 @@ public class MedicationServiceImplTest {
                 .status(MedicationStatus.COMPLETED)
                 .build();
         medication.setId(1L);
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
 
         medicationService.completeMedication(1L);
 
@@ -228,7 +228,7 @@ public class MedicationServiceImplTest {
                 .status(MedicationStatus.CANCELLED)
                 .build();
         medication.setId(1L);
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
                 () -> medicationService.completeMedication(1L));
@@ -251,7 +251,7 @@ public class MedicationServiceImplTest {
         UpdateMedicationRequest request = UpdateMedicationRequest.builder()
                 .frequency(MedicationFrequency.WEEKLY)
                 .build();
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
                 () -> medicationService.updateMedication(1L, request));
@@ -272,7 +272,7 @@ public class MedicationServiceImplTest {
         UpdateMedicationRequest request = UpdateMedicationRequest.builder()
                 .endDate(LocalDate.now().plusDays(10))
                 .build();
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
                 () -> medicationService.updateMedication(1L, request));
@@ -292,7 +292,7 @@ public class MedicationServiceImplTest {
         medication.setId(1L);
         UpdateMedicationRequest request = UpdateMedicationRequest.builder()
                 .notes("Bổ sung ghi chú").build();
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
         when(medicationRepository.save(medication)).thenReturn(medication);
 
         medicationService.updateMedication(1L, request);
@@ -443,7 +443,7 @@ public class MedicationServiceImplTest {
                 .build();
         existingMedication.setId(1L);
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(existingMedication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(existingMedication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -464,7 +464,7 @@ public class MedicationServiceImplTest {
                 .build();
         existingMedication.setId(1L);
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(existingMedication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(existingMedication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -1298,7 +1298,7 @@ public class MedicationServiceImplTest {
                 .timesPerDay(3)
                 .build();
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -1363,7 +1363,7 @@ public class MedicationServiceImplTest {
                 .timeSlots(List.of())
                 .build();
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -1388,7 +1388,7 @@ public class MedicationServiceImplTest {
                 .notes("Updated notes")
                 .build();
 
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medication));
+        when(medicationRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(medication));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(medicationRepository.save(medication)).thenReturn(medication);
 
