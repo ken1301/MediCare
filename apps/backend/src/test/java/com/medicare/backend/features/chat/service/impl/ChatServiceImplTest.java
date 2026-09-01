@@ -67,7 +67,7 @@ class ChatServiceImplTest {
         Family family = Family.builder().name("MediCare Home").owner(sender).build();
         family.setId(100L);
 
-        when(familyRepository.findById(100L)).thenReturn(Optional.of(family));
+        when(familyRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(family));
         when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
         when(familyMemberRepository.existsByFamilyIdAndUserId(100L, 1L)).thenReturn(true);
         when(chatMessageRepository.save(org.mockito.ArgumentMatchers.any(ChatMessage.class))).thenAnswer(invocation -> {
@@ -204,7 +204,7 @@ class ChatServiceImplTest {
         Family family = Family.builder().name("MediCare Home").owner(sender).build();
         family.setId(100L);
 
-        when(familyRepository.findById(100L)).thenReturn(Optional.of(family));
+        when(familyRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(family));
         when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
         when(familyMemberRepository.existsByFamilyIdAndUserId(100L, 1L)).thenReturn(true);
 

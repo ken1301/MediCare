@@ -52,7 +52,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ChatMessageResponse saveMessage(Long familyId, Long senderId, String content) {
-        Family family = familyRepository.findById(familyId)
+        Family family = familyRepository.findByIdForUpdate(familyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", familyId));
 
         User sender = userRepository.findById(senderId)
