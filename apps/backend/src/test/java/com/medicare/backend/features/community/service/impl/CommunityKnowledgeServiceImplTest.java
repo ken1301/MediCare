@@ -65,6 +65,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -788,6 +789,33 @@ class CommunityKnowledgeServiceImplTest {
         );
     }
 
+    @Test
+    void toggleArticleLike_usesArticleRowLockBeforeChangingLike() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(2L, "member@example.com", Role.USER);
+        Article article = Article.builder()
+                .title("Health article")
+                .content("Content")
+                .author(user(3L, "author@example.com", Role.USER))
+                .build();
+        article.setId(99L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(articleRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(article));
+        when(articleLikeRepository.findByArticleIdAndUserId(99L, 2L)).thenReturn(Optional.empty());
+        when(articleLikeRepository.countByArticleId(99L)).thenReturn(1L);
+
+        var response = service.toggleArticleLike(99L);
+
+        assertThat(response.isLikedByMe()).isTrue();
+        assertThat(response.getLikeCount()).isEqualTo(1L);
+        var inOrder = inOrder(articleRepository, articleLikeRepository);
+        inOrder.verify(articleRepository).findByIdForUpdate(99L);
+        inOrder.verify(articleLikeRepository).findByArticleIdAndUserId(99L, 2L);
+        inOrder.verify(articleLikeRepository).save(any());
+        verify(articleRepository, never()).findById(99L);
+    }
     @Test
     void toggleGroupPostLike_usesPostRowLockBeforeChangingLike() {
         CommunityKnowledgeServiceImpl service = service();

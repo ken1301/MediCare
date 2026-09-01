@@ -219,7 +219,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public ArticleLikeResponse toggleArticleLike(Long articleId) {
         User currentUser = getCurrentUser();
-        Article article = articleRepository.findById(articleId)
+        Article article = articleRepository.findByIdForUpdate(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
 
         boolean likedByMe;
