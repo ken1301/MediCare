@@ -120,7 +120,7 @@ class AppointmentServiceImplTest {
                 .appointmentDate(Instant.now().minusSeconds(60))
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
 
@@ -143,7 +143,7 @@ class AppointmentServiceImplTest {
                 .notes("Đã khám")
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
 
@@ -159,7 +159,7 @@ class AppointmentServiceImplTest {
         AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
                 .address("Địa chỉ mới")
                 .build();
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
 
@@ -174,7 +174,7 @@ class AppointmentServiceImplTest {
         AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
                 .address("Phòng khám A")
                 .build();
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         appointmentService.updateAppointment(11L, request);
 
@@ -185,7 +185,7 @@ class AppointmentServiceImplTest {
     @Test
     void cancelAppointment_whenAlreadyCancelled_isIdempotent() {
         Appointment appointment = appointment(AppointmentStatus.CANCELLED);
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         appointmentService.cancelAppointment(11L);
 
@@ -196,7 +196,7 @@ class AppointmentServiceImplTest {
     @Test
     void cancelAppointment_whenCompleted_rejectsTerminalTransition() {
         Appointment appointment = appointment(AppointmentStatus.COMPLETED);
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         assertThrows(BadRequestException.class, () -> appointmentService.cancelAppointment(11L));
 
@@ -208,7 +208,7 @@ class AppointmentServiceImplTest {
     @Test
     void completeAppointment_whenAlreadyCompleted_isIdempotent() {
         Appointment appointment = appointment(AppointmentStatus.COMPLETED);
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         appointmentService.completeAppointment(11L);
 
@@ -219,7 +219,7 @@ class AppointmentServiceImplTest {
     @Test
     void completeAppointment_whenCancelled_rejectsTerminalTransition() {
         Appointment appointment = appointment(AppointmentStatus.CANCELLED);
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
 
         assertThrows(BadRequestException.class, () -> appointmentService.completeAppointment(11L));
 
@@ -232,7 +232,7 @@ class AppointmentServiceImplTest {
     void updateNotes_whenCancelled_updatesNotesWithoutResurrectingAppointment() {
         Appointment appointment = appointment(AppointmentStatus.CANCELLED);
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Lý do hủy").build();
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
 
         appointmentService.updateNotes(11L, request);
@@ -247,7 +247,7 @@ class AppointmentServiceImplTest {
     void updateNotes_whenCompleted_updatesNotesWithoutChangingBooking() {
         Appointment appointment = appointment(AppointmentStatus.COMPLETED);
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bổ sung").build();
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
 
         appointmentService.updateNotes(11L, request);
@@ -264,7 +264,7 @@ class AppointmentServiceImplTest {
         doctor.setId(100L);
         BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Đã khám").build();
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
@@ -286,7 +286,7 @@ class AppointmentServiceImplTest {
         BookingRequest booking = BookingRequest.builder().doctor(doctor).patient(patient).status(BookingStatus.APPROVED).build();
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bệnh nhân tự ghi").build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
         when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
 
@@ -306,7 +306,7 @@ class AppointmentServiceImplTest {
         BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Bác sĩ ghi chú").build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
@@ -331,7 +331,7 @@ class AppointmentServiceImplTest {
         BookingRequest booking = BookingRequest.builder().doctor(doctor).status(BookingStatus.APPROVED).build();
         AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Admin ghi chú").build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
         when(familySecurityUtil.getCurrentUser()).thenReturn(admin);
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
@@ -439,7 +439,7 @@ class AppointmentServiceImplTest {
                 .healthProfileId(8L)
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetProfile));
 
         assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, request));
@@ -468,7 +468,7 @@ class AppointmentServiceImplTest {
                 .healthProfileId(8L)
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetProfile));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
 
@@ -502,7 +502,7 @@ class AppointmentServiceImplTest {
                 .healthProfileId(8L)
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(8L)).thenReturn(Optional.of(targetPersonalProfile));
 
         assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, request));
@@ -531,7 +531,7 @@ class AppointmentServiceImplTest {
                 .appointmentDate(newDate)
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
 
@@ -560,7 +560,7 @@ class AppointmentServiceImplTest {
                 .notes("Cập nhật ghi chú")
                 .build();
 
-        when(appointmentRepository.findById(11L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.empty());
 

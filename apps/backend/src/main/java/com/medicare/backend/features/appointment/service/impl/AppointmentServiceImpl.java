@@ -92,7 +92,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse updateAppointment(Long id, AppointmentUpdateRequest request) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
 
@@ -139,7 +139,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse cancelAppointment(Long id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
 
@@ -169,7 +169,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse completeAppointment(Long id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
 
@@ -197,7 +197,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse assignMember(Long id, AppointmentMemberRequest request) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
@@ -234,7 +234,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse updateNotes(Long id, AppointmentNotesRequest request) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
         assertCanWriteNotes(appointment, bookingOpt);
