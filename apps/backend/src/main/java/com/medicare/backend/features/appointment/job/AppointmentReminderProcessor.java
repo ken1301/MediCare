@@ -26,7 +26,7 @@ public class AppointmentReminderProcessor {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void process(Long appointmentId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId).orElse(null);
+        Appointment appointment = appointmentRepository.findByIdForUpdate(appointmentId).orElse(null);
         if (appointment == null
                 || Boolean.TRUE.equals(appointment.getReminderSent())
                 || appointment.getStatus() != AppointmentStatus.SCHEDULED) {

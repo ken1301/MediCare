@@ -45,7 +45,7 @@ class MedicationReminderProcessorTest {
     @Test
     void alreadyNotifiedLogIsIgnored() {
         MedicationLog logItem = log(true, MedicationLogStatus.PENDING);
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(logItem));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
 
         processor.process(1L);
 
@@ -59,7 +59,7 @@ class MedicationReminderProcessorTest {
         user.setId(9L);
         MedicationLog logItem = log(false, MedicationLogStatus.PENDING);
         logItem.getMedication().getHealthProfile().setUser(user);
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(logItem));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
 
         processor.process(1L);
 
@@ -72,7 +72,7 @@ class MedicationReminderProcessorTest {
     @Test
     void notificationFailurePropagatesForPerLogRollback() {
         MedicationLog logItem = log(false, MedicationLogStatus.PENDING);
-        when(medicationLogRepository.findById(1L)).thenReturn(Optional.of(logItem));
+        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
         doThrow(new IllegalStateException("notification failure"))
                 .when(notificationService).createMedicationReminderIfAbsent(
                         anyList(), anyString(), anyString(), eq(1L));

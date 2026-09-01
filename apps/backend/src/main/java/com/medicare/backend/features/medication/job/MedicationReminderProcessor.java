@@ -28,7 +28,7 @@ public class MedicationReminderProcessor {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void process(Long logId) {
-        MedicationLog logItem = medicationLogRepository.findById(logId).orElse(null);
+        MedicationLog logItem = medicationLogRepository.findByIdForUpdate(logId).orElse(null);
         if (logItem == null
                 || Boolean.TRUE.equals(logItem.getIsNotified())
                 || logItem.getStatus() != MedicationLogStatus.PENDING) {

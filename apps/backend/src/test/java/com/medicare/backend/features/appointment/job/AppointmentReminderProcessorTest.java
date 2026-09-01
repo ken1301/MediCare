@@ -44,7 +44,7 @@ class AppointmentReminderProcessorTest {
     @Test
     void alreadyRemindedAppointmentIsIgnoredBeforeMutation() {
         Appointment appointment = appointment(true, AppointmentStatus.SCHEDULED);
-        when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(appointment));
 
         processor.process(1L);
 
@@ -58,7 +58,7 @@ class AppointmentReminderProcessorTest {
         user.setId(9L);
         Appointment appointment = appointment(false, AppointmentStatus.SCHEDULED);
         appointment.getHealthProfile().setUser(user);
-        when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(appointment));
 
         processor.process(1L);
 
@@ -76,7 +76,7 @@ class AppointmentReminderProcessorTest {
         user.setId(9L);
         Appointment appointment = appointment(false, AppointmentStatus.SCHEDULED);
         appointment.getHealthProfile().setUser(user);
-        when(appointmentRepository.findById(1L)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(appointment));
         doThrow(new IllegalStateException("notification failure"))
                 .when(notificationService).createNotificationForUser(
                         eq(user), anyString(), anyString(), eq(NotificationType.APPOINTMENT),

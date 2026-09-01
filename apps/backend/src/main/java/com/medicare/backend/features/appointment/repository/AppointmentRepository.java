@@ -1,17 +1,23 @@
 package com.medicare.backend.features.appointment.repository;
 
+import jakarta.persistence.LockModeType;
 import com.medicare.backend.features.appointment.entity.Appointment;
 import com.medicare.backend.features.appointment.enums.AppointmentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT appointment FROM Appointment appointment JOIN FETCH appointment.healthProfile WHERE appointment.id = :id")
+    Optional<Appointment> findByIdForUpdate(@Param("id") Long id);
     List<Appointment> findByHealthProfileIdOrderByAppointmentDateDesc(Long healthProfileId);
 
     List<Appointment> findAllByHealthProfileId(Long healthProfileId);
