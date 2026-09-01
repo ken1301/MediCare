@@ -2,6 +2,7 @@ package com.medicare.backend.features.community.repository;
 
 import com.medicare.backend.features.community.entity.ChatGroup;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,6 +13,10 @@ import java.util.Optional;
 
 @Repository
 public interface ChatGroupRepository extends JpaRepository<ChatGroup, Long> {
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM ChatGroup g WHERE g.id = :groupId")
+    Optional<ChatGroup> findByIdForUpdate(@Param("groupId") Long groupId);
+
     List<ChatGroup> findAllByOrderByNameAsc();
 
     boolean existsByNameIgnoreCase(String name);

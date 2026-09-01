@@ -470,7 +470,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public ChatGroupPreviewResponse joinChatGroup(Long groupId) {
         User currentUser = getCurrentUser();
-        ChatGroup group = getChatGroupOrThrow(groupId);
+        ChatGroup group = getChatGroupForUpdate(groupId);
         ensureCanJoinGroup(group, currentUser);
         ensureGroupWritable(group, "tham gia");
 
@@ -488,6 +488,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void leaveChatGroup(Long groupId) {
         User currentUser = getCurrentUser();
+        getChatGroupForUpdate(groupId);
         UserGroupMembership membership = membershipRepository.findByGroupIdAndUserId(groupId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("UserGroupMembership", "groupId", groupId.toString()));
 
@@ -1025,6 +1026,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     private ChatGroup getChatGroupOrThrow(Long groupId) {
         return chatGroupRepository.findById(groupId)
+                .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
+    }
+
+    private ChatGroup getChatGroupForUpdate(Long groupId) {
+        return chatGroupRepository.findByIdForUpdate(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
     }
 

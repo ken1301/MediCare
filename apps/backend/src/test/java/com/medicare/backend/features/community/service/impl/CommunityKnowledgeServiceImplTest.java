@@ -396,6 +396,24 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void joinChatGroup_usesLockedGroupBeforeMembershipMutation() {
+        CommunityKnowledgeServiceImpl service = service();
+        User member = user(3L, "member@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
+        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 3L)).thenReturn(Optional.empty());
+        when(membershipRepository.save(any(UserGroupMembership.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(membershipRepository.countByGroupId(10L)).thenReturn(1L);
+
+        service.joinChatGroup(10L);
+
+        verify(chatGroupRepository).findByIdForUpdate(10L);
+        verify(membershipRepository).save(any(UserGroupMembership.class));
+    }
+
+    @Test
     void leaveChatGroup_rejectsSystemAdminWhenSoleHost() {
         CommunityKnowledgeServiceImpl service = service();
         User adminHost = user(1L, "admin@example.com", Role.ADMIN);
@@ -408,6 +426,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(adminHost.getEmail()));
         when(userRepository.findByEmail(adminHost.getEmail())).thenReturn(Optional.of(adminHost));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.findByGroupIdAndUserId(10L, 1L)).thenReturn(Optional.of(membership));
         when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(1L);
 
@@ -431,6 +450,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(adminHost.getEmail()));
         when(userRepository.findByEmail(adminHost.getEmail())).thenReturn(Optional.of(adminHost));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.findByGroupIdAndUserId(10L, 1L)).thenReturn(Optional.of(membership));
         when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(2L);
 
@@ -452,6 +472,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(host.getEmail()));
         when(userRepository.findByEmail(host.getEmail())).thenReturn(Optional.of(host));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L)).thenReturn(Optional.of(membership));
         when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(2L);
 
@@ -475,6 +496,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
         when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.findByGroupIdAndUserId(10L, 3L)).thenReturn(Optional.of(membership));
 
         service.leaveChatGroup(10L);
