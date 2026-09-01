@@ -669,7 +669,8 @@ private fun ConfirmScheduleDialog(
     val validationError = BookingScheduleValidation.validate(
         scheduledAtIso = scheduledAt.toString(),
         requestType = booking.requestType,
-        confirmedLocation = confirmedLocation
+        confirmedLocation = confirmedLocation,
+        confirmedNote = confirmedNote
     )
 
     val datePickerDialog = remember(selectedDate) {
