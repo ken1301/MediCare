@@ -13,6 +13,10 @@ import java.util.Optional;
 @Repository
 public interface FamilyRepository extends JpaRepository<Family, Long> {
     Optional<Family> findByJoinCode(String joinCode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select family from Family family where family.joinCode = :joinCode")
+    Optional<Family> findByJoinCodeForUpdate(@Param("joinCode") String joinCode);
     boolean existsByJoinCode(String joinCode);
     boolean existsByOwnerId(Long ownerId);
 

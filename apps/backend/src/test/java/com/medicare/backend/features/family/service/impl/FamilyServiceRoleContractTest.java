@@ -364,7 +364,7 @@ class FamilyServiceRoleContractTest {
 
     @Test
     void joinByCode_translatesConcurrentMembershipRaceToConflict() {
-        when(familyRepository.findByJoinCode("JOINCODE"))
+        when(familyRepository.findByJoinCodeForUpdate("JOINCODE"))
                 .thenReturn(Optional.of(family));
         when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
                 .thenReturn(false);
@@ -377,6 +377,8 @@ class FamilyServiceRoleContractTest {
                         .role(FamilyRole.MEMBER)
                         .build()
         ));
+        verify(familyRepository).findByJoinCodeForUpdate("JOINCODE");
+        verify(familyRepository, never()).findByJoinCode("JOINCODE");
     }
 
     @Test

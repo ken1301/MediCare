@@ -429,7 +429,7 @@ public class FamilyServiceImpl implements FamilyService {
         // Multi-family support: users may join additional families without restriction
         String joinCode = normalizeJoinCode(request.getJoinCode());
 
-        Family family = familyRepository.findByJoinCode(joinCode)
+        Family family = familyRepository.findByJoinCodeForUpdate(joinCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "joinCode", joinCode));
 
         if (family.getJoinCodeExpiresAt() != null && family.getJoinCodeExpiresAt().isBefore(Instant.now())) {
