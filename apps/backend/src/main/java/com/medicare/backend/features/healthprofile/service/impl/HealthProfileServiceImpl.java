@@ -106,7 +106,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createHealthProfile(Long userId, HealthProfileCreateRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));
         validateDateOfBirth(request.getDateOfBirth());
 

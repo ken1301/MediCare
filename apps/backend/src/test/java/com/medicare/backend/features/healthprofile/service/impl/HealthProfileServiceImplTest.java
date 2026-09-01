@@ -125,7 +125,7 @@ class HealthProfileServiceImplTest {
                 .relationship("Child")
                 .build();
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
         when(familyRepository.findById(10L)).thenReturn(Optional.of(family));
         when(healthProfileRepository.existsByUserIdAndFamilyIdAndDeletedAtIsNull(1L, 10L)).thenReturn(true);
@@ -141,7 +141,7 @@ class HealthProfileServiceImplTest {
                 .gender(Gender.OTHER)
                 .build();
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
 
         assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, request));
         verify(familyRepository, never()).findById(org.mockito.ArgumentMatchers.any());
@@ -157,7 +157,7 @@ class HealthProfileServiceImplTest {
                 .isChild(true)
                 .build();
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
 
         assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, request));
         verify(familyRepository, never()).findById(org.mockito.ArgumentMatchers.any());
@@ -172,7 +172,7 @@ class HealthProfileServiceImplTest {
                 .gender(Gender.OTHER)
                 .build();
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         doThrow(new org.springframework.dao.DataIntegrityViolationException("unique personal profile"))
                 .when(healthProfileRepository).save(org.mockito.ArgumentMatchers.any(HealthProfile.class));
 
@@ -901,7 +901,7 @@ class HealthProfileServiceImplTest {
                 .fullName("Personal Profile")
                 .build();
 
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         when(healthProfileRepository.existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(1L)).thenReturn(false);
         when(healthProfileRepository.save(any(HealthProfile.class))).thenReturn(savedProfile);
         when(healthProfileMapper.toResponse(savedProfile)).thenReturn(mappedResponse);
