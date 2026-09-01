@@ -808,7 +808,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public GroupMemberResponse updateGroupMemberRole(Long groupId, Long targetUserId, UpdateGroupMemberRoleRequest request) {
         User currentUser = getCurrentUser();
-        ChatGroup group = getChatGroupOrThrow(groupId);
+        ChatGroup group = getChatGroupForUpdate(groupId);
         ensureCanManageGroupMembers(group, currentUser);
         String normalizedReason = requireNormalizedText(request.getReason(), "Lý do thay đổi vai trò không được để trống");
 
@@ -850,7 +850,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void kickMember(Long groupId, Long targetUserId, String reason) {
         User currentUser = getCurrentUser();
-        ChatGroup group = getChatGroupOrThrow(groupId);
+        ChatGroup group = getChatGroupForUpdate(groupId);
         String normalizedReason = requireNormalizedText(reason, "Lý do mời thành viên rời nhóm không được để trống");
         UserGroupMembership targetMembership = membershipRepository.findByGroupIdAndUserId(groupId, targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("UserGroupMembership", "targetUserId", targetUserId.toString()));
@@ -897,7 +897,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         ensureAdminAccess(currentUser);
         String normalizedReason = requireNormalizedText(reason, "Lý do tạm khóa nhóm không được để trống");
-        ChatGroup group = getChatGroupOrThrow(groupId);
+        ChatGroup group = getChatGroupForUpdate(groupId);
         if (!group.isFrozen()) {
             group.setFrozen(true);
             chatGroupRepository.save(group);
@@ -911,7 +911,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         ensureAdminAccess(currentUser);
         String normalizedReason = requireNormalizedText(reason, "Lý do mở lại nhóm không được để trống");
-        ChatGroup group = getChatGroupOrThrow(groupId);
+        ChatGroup group = getChatGroupForUpdate(groupId);
         if (group.isFrozen()) {
             group.setFrozen(false);
             chatGroupRepository.save(group);

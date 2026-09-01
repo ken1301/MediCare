@@ -356,7 +356,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(host.getEmail()));
         when(userRepository.findByEmail(host.getEmail())).thenReturn(Optional.of(host));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserIdAndGroupRole(10L, 2L, GroupRole.HOST)).thenReturn(true);
         when(membershipRepository.findByGroupIdAndUserId(10L, 3L)).thenReturn(Optional.of(membership));
         when(membershipRepository.save(any(UserGroupMembership.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -383,7 +383,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
         when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L)).thenReturn(Optional.of(membership));
         when(membershipRepository.countByGroupIdAndGroupRole(10L, GroupRole.HOST)).thenReturn(1L);
 
@@ -512,7 +512,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
         when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(chatGroupRepository.save(any(ChatGroup.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.freezeGroup(10L, "Suspicious activity");
