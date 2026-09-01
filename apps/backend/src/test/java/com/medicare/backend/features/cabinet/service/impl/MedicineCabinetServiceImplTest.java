@@ -177,7 +177,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
         when(medicineRepository.save(medicine)).thenReturn(medicine);
 
         service.updateMedicine(10L, 30L, CabinetMedicineUpdateRequest.builder().quantity(new BigDecimal("5")).build());
@@ -202,7 +202,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
 
         assertThrows(BadRequestException.class, () -> service.updateMedicine(10L, 30L,
                 CabinetMedicineUpdateRequest.builder().inventoryUnit(MedicineUnit.TABLET).build()));
@@ -225,7 +225,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
         when(medicineRepository.save(medicine)).thenReturn(medicine);
 
         service.updateMedicine(10L, 30L,
@@ -250,7 +250,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
         when(medicineRepository.save(medicine)).thenReturn(medicine);
 
         service.updateMedicine(10L, 30L,
@@ -274,7 +274,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
 
         assertThrows(BadRequestException.class, () -> service.updateMedicine(10L, 30L,
                 CabinetMedicineUpdateRequest.builder().quantity(new BigDecimal("-1")).build()));
@@ -296,7 +296,7 @@ class MedicineCabinetServiceImplTest {
         conflict.setId(40L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
         when(medicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(10L, "Aspirin"))
                 .thenReturn(Optional.of(conflict));
 
@@ -317,7 +317,7 @@ class MedicineCabinetServiceImplTest {
         medicine.setId(30L);
 
         when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-        when(medicineRepository.findById(30L)).thenReturn(Optional.of(medicine));
+        when(medicineRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(medicine));
         when(medicineRepository.save(medicine)).thenReturn(medicine);
 
         service.updateMedicine(10L, 30L, CabinetMedicineUpdateRequest.builder()
@@ -360,7 +360,7 @@ class MedicineCabinetServiceImplTest {
                         .expiryDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1))
                         .build()));
 
-        verify(medicineRepository, never()).findById(30L);
+        verify(medicineRepository, never()).findByIdForUpdate(30L);
         verify(medicineRepository, never()).save(any());
     }
 

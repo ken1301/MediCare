@@ -154,7 +154,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         assertCabinetAccess(cabinet);
         validateExpiryDate(request.getExpiryDate());
 
-        CabinetMedicine medicine = medicineRepository.findById(medicineId)
+        CabinetMedicine medicine = medicineRepository.findByIdForUpdate(medicineId)
                 .orElseThrow(() -> new ResourceNotFoundException("CabinetMedicine", "id", medicineId.toString()));
 
         if (!medicine.getCabinet().getId().equals(cabinetId)) {
@@ -212,7 +212,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional
     public void removeMedicine(Long cabinetId, Long medicineId) {
-        CabinetMedicine medicine = medicineRepository.findById(medicineId)
+        CabinetMedicine medicine = medicineRepository.findByIdForUpdate(medicineId)
                 .orElseThrow(() -> new ResourceNotFoundException("CabinetMedicine", "id", medicineId.toString()));
         assertCabinetAccess(medicine.getCabinet());
 
