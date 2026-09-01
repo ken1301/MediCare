@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 import java.util.Date
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -40,6 +41,8 @@ class NotificationsCenterViewModel(
 
     private val _uiState = MutableStateFlow(NotificationsUiState())
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
+
+    private val inFlightReadIds = ConcurrentHashMap.newKeySet<Long>()
 
     fun loadNotifications(_profileId: Long?) {
         viewModelScope.launch {
@@ -96,7 +99,7 @@ class NotificationsCenterViewModel(
 
     fun markAsRead(notificationId: Long) {
         val target = _uiState.value.notifications.firstOrNull { it.id == notificationId }
-        if (target?.isRead == true) {
+        if (target?.isRead == true || !inFlightReadIds.add(notificationId)) {
             return
         }
 
@@ -140,6 +143,8 @@ class NotificationsCenterViewModel(
                         error = e.userMessage("Lỗi kết nối mạng")
                     )
                 }
+            } finally {
+                inFlightReadIds.remove(notificationId)
             }
         }
     }

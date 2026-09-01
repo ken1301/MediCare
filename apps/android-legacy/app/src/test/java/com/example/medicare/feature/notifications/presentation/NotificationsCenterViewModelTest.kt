@@ -5,10 +5,12 @@ import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.notifications.data.remote.NotificationApi
 import com.example.medicare.feature.notifications.data.remote.UnreadCountResponse
 import com.example.medicare.feature.notifications.domain.model.NotificationItem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -120,6 +122,39 @@ class NotificationsCenterViewModelTest {
         }
     }
 
+
+    @Test
+    fun duplicateMarkAsRead_whileFirstRequestIsPending_callsApiOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val pendingResponse = CompletableDeferred<Response<ApiResponse<NotificationItem>>>()
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                unreadCountResponses += successUnreadCount(0)
+                markAsReadCompletable = pendingResponse
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+            viewModel.markAsRead(1L)
+            viewModel.markAsRead(1L)
+            runCurrent()
+
+            assertEquals(1, api.markAsReadCallCount)
+
+            pendingResponse.complete(successNotification(first.copy(isRead = true)))
+            advanceUntilIdle()
+
+            assertEquals(1, api.markAsReadCallCount)
+            assertTrue(viewModel.uiState.value.notifications.single().isRead)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun markAsRead_updatesItemAndUsesFallbackUnreadCountWhenRefreshFails() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -299,6 +334,8 @@ private class FakeNotificationApi : NotificationApi {
     val unreadCountResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
     val markAllResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
     val markAsReadResponses = mutableMapOf<Long, ArrayDeque<Response<ApiResponse<NotificationItem>>>>()
+    var markAsReadCompletable: CompletableDeferred<Response<ApiResponse<NotificationItem>>>? = null
+    var markAsReadCallCount = 0
 
     var getNotificationsThrowable: Throwable? = null
     var getUnreadCountThrowable: Throwable? = null
@@ -315,7 +352,9 @@ private class FakeNotificationApi : NotificationApi {
     }
 
     override suspend fun markAsRead(id: Long): Response<ApiResponse<NotificationItem>> {
+        markAsReadCallCount++
         markAsReadThrowable?.let { throw it }
+        markAsReadCompletable?.let { return it.await() }
         return markAsReadResponses[id]?.removeFirst()
             ?: error("Missing markAsRead response for notification $id")
     }
