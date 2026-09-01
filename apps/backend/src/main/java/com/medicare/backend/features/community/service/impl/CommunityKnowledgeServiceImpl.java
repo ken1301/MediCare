@@ -1139,6 +1139,17 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         });
         groupPostRepository.clearRepliesByPostId(postId);
         groupPostLikeRepository.deleteAllByGroupPostId(postId);
+        groupPostCommentRepository.findAllByGroupPostId(postId).forEach(comment ->
+                reportTicketRepository.findAllByReportedCommentId(comment.getId()).forEach(report -> {
+                    if (report.getStatus() == ReportStatus.PENDING) {
+                        report.setStatus(ReportStatus.RESOLVED);
+                        report.setResolvedBy(resolvedBy);
+                        report.setResolvedAt(Instant.now());
+                    }
+                    report.setReportedComment(null);
+                    reportTicketRepository.save(report);
+                })
+        );
         groupPostCommentRepository.deleteAllByGroupPostId(postId);
     }
 

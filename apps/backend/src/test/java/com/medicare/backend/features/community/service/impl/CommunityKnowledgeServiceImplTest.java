@@ -122,6 +122,47 @@ class CommunityKnowledgeServiceImplTest {
         verify(groupPostRepository).delete(post);
     }
 
+
+    @Test
+    void deleteGroupPost_resolvesAndDetachesCommentReportsBeforeDeletingComments() {
+        CommunityKnowledgeServiceImpl service = service();
+        User moderator = user(2L, "moderator@example.com", Role.USER);
+        User author = user(3L, "author@example.com", Role.USER);
+        ChatGroup group = group(10L);
+        GroupPost post = post(99L, group, author);
+        GroupPostComment comment = GroupPostComment.builder()
+                .groupPost(post)
+                .author(author)
+                .content("Reported comment")
+                .build();
+        comment.setId(50L);
+        ReportTicket report = ReportTicket.builder()
+                .reportedComment(comment)
+                .reporter(moderator)
+                .reason("Vi pham")
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
+
+        when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
+        when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
+                .thenReturn(Optional.of(UserGroupMembership.builder()
+                        .group(group)
+                        .user(moderator)
+                        .groupRole(GroupRole.MODERATOR)
+                        .build()));
+        when(reportTicketRepository.findAllByReportedPostId(99L)).thenReturn(List.of());
+        when(groupPostCommentRepository.findAllByGroupPostId(99L)).thenReturn(List.of(comment));
+        when(reportTicketRepository.findAllByReportedCommentId(50L)).thenReturn(List.of(report));
+
+        service.deleteGroupPost(99L);
+
+        assertThat(report.getStatus()).isEqualTo(com.medicare.backend.features.community.enums.ReportStatus.RESOLVED);
+        assertThat(report.getReportedComment()).isNull();
+        verify(reportTicketRepository).save(report);
+        verify(groupPostCommentRepository).deleteAllByGroupPostId(99L);
+    }
+
     @Test
     void deleteGroupPost_rejectsAuthorWhenPendingReportExists() {
         CommunityKnowledgeServiceImpl service = service();

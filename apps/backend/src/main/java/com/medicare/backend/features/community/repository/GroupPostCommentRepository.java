@@ -38,5 +38,6 @@ public interface GroupPostCommentRepository extends JpaRepository<GroupPostComme
 
     @Query("select c.groupPost.id as postId, count(c.id) as count from GroupPostComment c where c.groupPost.id in :postIds and c.deletedAt is null group by c.groupPost.id")
     List<GroupPostCountProjection> countByGroupPostIdIn(@Param("postIds") Collection<Long> postIds);
+    List<GroupPostComment> findAllByGroupPostId(Long groupPostId);
     void deleteAllByGroupPostId(Long groupPostId);
 }
