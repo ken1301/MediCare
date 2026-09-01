@@ -45,6 +45,7 @@ class NotificationsCenterViewModel(
 
     private val inFlightReadIds = ConcurrentHashMap.newKeySet<Long>()
     private val notificationLoadToken = AtomicLong(0L)
+    private val markAllInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun loadNotifications(_profileId: Long?) {
         val requestToken = notificationLoadToken.incrementAndGet()
@@ -160,7 +161,7 @@ class NotificationsCenterViewModel(
 
     fun markAllAsRead() {
         val unreadNotifications = _uiState.value.notifications.filter { !it.isRead }
-        if (unreadNotifications.isEmpty()) {
+        if (unreadNotifications.isEmpty() || !markAllInFlight.compareAndSet(false, true)) {
             return
         }
 
@@ -187,6 +188,8 @@ class NotificationsCenterViewModel(
                     isActionLoading = false,
                     error = e.userMessage("Lỗi kết nối mạng")
                 )
+            } finally {
+                markAllInFlight.set(false)
             }
         }
     }

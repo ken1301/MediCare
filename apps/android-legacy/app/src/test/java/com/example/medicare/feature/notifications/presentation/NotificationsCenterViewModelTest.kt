@@ -248,6 +248,38 @@ class NotificationsCenterViewModelTest {
         }
     }
 
+
+    @Test
+    fun duplicateMarkAllAsRead_whileFirstRequestIsPending_callsApiOnce() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val pendingResponse = CompletableDeferred<Response<ApiResponse<UnreadCountResponse>>>()
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                markAllAsReadCompletable = pendingResponse
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+            viewModel.markAllAsRead()
+            viewModel.markAllAsRead()
+            runCurrent()
+
+            assertEquals(1, api.markAllAsReadCallCount)
+
+            pendingResponse.complete(successUnreadCount(0))
+            advanceUntilIdle()
+
+            assertEquals(1, api.markAllAsReadCallCount)
+            assertTrue(viewModel.uiState.value.notifications.single().isRead)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun markAllAsRead_restoresPreviousStateWhenRequestFails() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -370,6 +402,8 @@ private class FakeNotificationApi : NotificationApi {
     var getNotificationsHandler: (suspend () -> Response<ApiResponse<PageResponse<NotificationItem>>>)? = null
     val markAllResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
     val markAsReadResponses = mutableMapOf<Long, ArrayDeque<Response<ApiResponse<NotificationItem>>>>()
+    var markAllAsReadCompletable: CompletableDeferred<Response<ApiResponse<UnreadCountResponse>>>? = null
+    var markAllAsReadCallCount = 0
     var markAsReadCompletable: CompletableDeferred<Response<ApiResponse<NotificationItem>>>? = null
     var markAsReadCallCount = 0
 
@@ -397,7 +431,9 @@ private class FakeNotificationApi : NotificationApi {
     }
 
     override suspend fun markAllAsRead(): Response<ApiResponse<UnreadCountResponse>> {
+        markAllAsReadCallCount++
         markAllAsReadThrowable?.let { throw it }
+        markAllAsReadCompletable?.let { return it.await() }
         return markAllResponses.removeFirst()
     }
 
