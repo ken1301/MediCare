@@ -1,6 +1,7 @@
 package com.medicare.backend.features.ocr.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.ai.AiQuotaService;
 import com.medicare.backend.features.auth.entity.User;
@@ -43,8 +44,16 @@ public class ProviderOcrServiceImpl implements OcrService {
         User currentUser = familySecurityUtil.getCurrentUser();
         aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_OCR);
         StructuredOcrMedicationPayloadDto payload = aiGatewayClient.parseMedicine(request.getRawText());
+        if (payload == null || payload.getMedications() == null) {
+            throw new UpstreamServiceException("Dịch vụ OCR trả về dữ liệu không hợp lệ.");
+        }
         return payload.getMedications().stream()
-                .map(this::toParsedMedication)
+                .map(item -> {
+                    if (item == null) {
+                        throw new UpstreamServiceException("Dịch vụ OCR trả về thuốc không hợp lệ.");
+                    }
+                    return toParsedMedication(item);
+                })
                 .toList();
     }
 
@@ -76,10 +85,15 @@ public class ProviderOcrServiceImpl implements OcrService {
     }
 
     private String joinName(String name, String strength) {
-        if (strength == null || strength.isBlank()) {
-            return name;
+        String normalizedName = name == null || name.isBlank() ? null : name.trim();
+        String normalizedStrength = strength == null || strength.isBlank() ? null : strength.trim();
+        if (normalizedName == null) {
+            return normalizedStrength;
         }
-        return name + " " + strength;
+        if (normalizedStrength == null) {
+            return normalizedName;
+        }
+        return normalizedName + " " + normalizedStrength;
     }
 
     private FrequencyMapping mapFrequency(String frequency) {

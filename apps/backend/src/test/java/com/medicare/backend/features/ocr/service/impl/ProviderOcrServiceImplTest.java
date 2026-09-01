@@ -163,6 +163,54 @@ class ProviderOcrServiceImplTest {
     }
 
     @Test
+    void parseRawTextToMedications_nullPayload_throwsUpstreamServiceException() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Medication X 10mg");
+        request.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(null);
+
+        assertThrows(UpstreamServiceException.class, () -> service.parseRawTextToMedications(request));
+
+        verify(aiQuotaService).checkQuota(42L, "ocr");
+        verify(aiGatewayClient).parseMedicine(request.getRawText());
+    }
+
+    @Test
+    void parseRawTextToMedications_nullMedicationList_throwsUpstreamServiceException() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Medication X 10mg");
+        request.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder().build());
+
+        assertThrows(UpstreamServiceException.class, () -> service.parseRawTextToMedications(request));
+    }
+
+    @Test
+    void parseRawTextToMedications_missingName_doesNotCreateLiteralNullPrefix() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("500mg");
+        request.setConsentGiven(true);
+        StructuredOcrMedicationItemDto item = StructuredOcrMedicationItemDto.builder()
+                .strength("500mg")
+                .frequency("daily")
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder()
+                        .medications(List.of(item))
+                        .build());
+
+        List<ParsedMedicationDto> result = service.parseRawTextToMedications(request);
+
+        assertEquals("500mg", result.get(0).getMedicineName());
+    }
+    @Test
     void parseRawTextToMedications_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
         ParseOcrRequest falseConsentRequest = new ParseOcrRequest();
         falseConsentRequest.setRawText("Medication X 10mg");
