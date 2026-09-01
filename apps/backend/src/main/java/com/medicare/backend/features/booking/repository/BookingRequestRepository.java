@@ -63,6 +63,11 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByOrderByCreatedAtDesc();
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
+    @Query("SELECT b FROM BookingRequest b WHERE b.id = :bookingId")
+    Optional<BookingRequest> findByIdForUpdate(@Param("bookingId") Long bookingId);
+
     @Override
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     Optional<BookingRequest> findById(Long id);

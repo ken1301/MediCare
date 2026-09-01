@@ -92,7 +92,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
 
@@ -110,7 +110,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
 
@@ -128,7 +128,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         BadRequestException ex = assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
         assertEquals("Không thể xác nhận lịch cho yêu cầu hiện tại", ex.getMessage());
@@ -148,7 +148,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         BadRequestException ex = assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
         assertEquals("Không thể xác nhận lịch cho yêu cầu hiện tại", ex.getMessage());
@@ -170,7 +170,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
         when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
                 eq(10L),
@@ -204,7 +204,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
         when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
                 eq(10L),
@@ -238,7 +238,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
         when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
                 eq(10L),
@@ -269,7 +269,7 @@ class BookingServiceImplTest {
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(doctor);
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, booking.getPatient()));
         when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
                 eq(10L),
@@ -342,7 +342,7 @@ class BookingServiceImplTest {
 
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
                 eq(20L),
                 eq(10L),
@@ -374,7 +374,7 @@ class BookingServiceImplTest {
         CancelBookingRequest request = new CancelBookingRequest();
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(1L, request));
 
@@ -391,7 +391,7 @@ class BookingServiceImplTest {
         CancelBookingRequest request = new CancelBookingRequest();
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
 
         bookingService.cancelBooking(1L, request);
 
@@ -407,7 +407,7 @@ class BookingServiceImplTest {
 
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
         );
@@ -425,7 +425,7 @@ class BookingServiceImplTest {
 
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findById(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
         );

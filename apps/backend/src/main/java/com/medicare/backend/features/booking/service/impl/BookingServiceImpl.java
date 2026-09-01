@@ -399,7 +399,7 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse cancelBooking(Long bookingId, CancelBookingRequest request) {
         User currentUser = familySecurityUtil.getCurrentUser();
-        BookingRequest booking = bookingRequestRepository.findById(bookingId)
+        BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
 
         boolean canCancel = currentUser.getRole() == Role.ADMIN
@@ -439,7 +439,7 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         ensureDoctorIsApproved(doctor);
 
-        BookingRequest request = bookingRequestRepository.findById(id)
+        BookingRequest request = bookingRequestRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", id.toString()));
 
         if (!request.getDoctor().getId().equals(doctor.getId())) {
@@ -477,7 +477,7 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         ensureDoctorIsApproved(doctor);
 
-        BookingRequest request = bookingRequestRepository.findById(id)
+        BookingRequest request = bookingRequestRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", id.toString()));
 
         if (!request.getDoctor().getId().equals(doctor.getId())) {
@@ -506,7 +506,7 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         ensureDoctorIsApproved(doctor);
 
-        BookingRequest request = bookingRequestRepository.findById(id)
+        BookingRequest request = bookingRequestRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", id.toString()));
 
         if (!request.getDoctor().getId().equals(doctor.getId())) {
@@ -533,7 +533,7 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         ensureDoctorIsApproved(doctor);
 
-        BookingRequest request = bookingRequestRepository.findById(bookingId)
+        BookingRequest request = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
 
         if (!request.getDoctor().getId().equals(doctor.getId())) {
@@ -555,7 +555,7 @@ public class BookingServiceImpl implements BookingService {
             ensureDoctorIsApproved(currentUser);
         }
 
-        BookingRequest booking = bookingRequestRepository.findById(bookingId)
+        BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
 
         if (currentUser.getRole() == Role.DOCTOR && !booking.getDoctor().getId().equals(currentUser.getId())) {
