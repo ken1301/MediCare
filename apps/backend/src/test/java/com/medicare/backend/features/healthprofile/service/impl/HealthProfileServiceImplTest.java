@@ -204,6 +204,7 @@ class HealthProfileServiceImplTest {
                 .role(FamilyRole.MEMBER)
                 .build();
 
+        when(familyRepository.findByIdForUpdate(10L)).thenReturn(java.util.Optional.of(family));
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
         when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(member));
 
@@ -233,7 +234,7 @@ class HealthProfileServiceImplTest {
 
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
         when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(owner));
-        when(familyRepository.findById(10L)).thenReturn(java.util.Optional.of(family));
+        when(familyRepository.findByIdForUpdate(10L)).thenReturn(java.util.Optional.of(family));
         when(healthProfileRepository.save(org.mockito.ArgumentMatchers.any())).thenReturn(saved);
 
         healthProfileService.createDependentProfile(1L, request);
@@ -255,12 +256,13 @@ class HealthProfileServiceImplTest {
                 .role(FamilyRole.OWNER)
                 .build();
 
+        when(familyRepository.findByIdForUpdate(10L)).thenReturn(java.util.Optional.of(family));
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
         when(familyMemberRepository.findByFamilyIdAndUserId(10L, 1L)).thenReturn(java.util.Optional.of(owner));
 
         assertThrows(BadRequestException.class,
                 () -> healthProfileService.createDependentProfile(1L, request));
-        verify(familyRepository, never()).findById(10L);
+        verify(familyRepository).findByIdForUpdate(10L);
         verify(healthProfileRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 

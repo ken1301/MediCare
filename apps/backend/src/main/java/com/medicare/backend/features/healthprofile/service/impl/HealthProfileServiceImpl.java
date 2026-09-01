@@ -75,6 +75,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createDependentProfile(Long userId, com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request) {
+        Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
+
         familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
 
         FamilyMember requester = familyMemberRepository.findByFamilyIdAndUserId(request.getFamilyId(), userId)
@@ -85,9 +88,6 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request.getDateOfBirth() != null && request.getDateOfBirth().isAfter(LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Date of birth cannot be in the future");
         }
-        
-        Family family = familyRepository.findById(request.getFamilyId())
-                .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
 
         HealthProfile dependentProfile = HealthProfile.builder()
                 .user(null)
