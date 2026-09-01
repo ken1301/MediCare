@@ -48,7 +48,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     public MedicineCabinetResponse createCabinet(CabinetCreateRequest request) {
         familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
 
-        Family family = familyRepository.findById(request.getFamilyId())
+        Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
 
         Optional<MedicineCabinet> existing = cabinetRepository.findByFamilyId(request.getFamilyId());

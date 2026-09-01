@@ -1,6 +1,7 @@
 package com.medicare.backend.features.cabinet.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.features.cabinet.dto.request.CabinetCreateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineUpdateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineRequest;
 import com.medicare.backend.features.cabinet.entity.CabinetMedicine;
@@ -48,6 +49,26 @@ class MedicineCabinetServiceImplTest {
 
     @InjectMocks
     private MedicineCabinetServiceImpl service;
+
+    @Test
+    void createCabinetLocksFamilyBeforeDuplicateCheck() {
+        Family family = new Family();
+        family.setId(20L);
+        when(familyRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(family));
+        when(cabinetRepository.findByFamilyId(20L)).thenReturn(Optional.empty());
+        when(cabinetRepository.save(any(MedicineCabinet.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.createCabinet(CabinetCreateRequest.builder()
+                .familyId(20L)
+                .name("Tủ thuốc gia đình")
+                .build());
+
+        verify(familyRepository).findByIdForUpdate(20L);
+        verify(familyRepository, never()).findById(20L);
+        verify(cabinetRepository).findByFamilyId(20L);
+        verify(cabinetRepository).save(any(MedicineCabinet.class));
+    }
 
     @Test
     void addMedicineLocksCabinetBeforeMergingSameMedicine() {
