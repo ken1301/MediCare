@@ -580,7 +580,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void approveGroupPost(Long postId) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         
         ensureCanModerate(post.getChatGroup(), currentUser);
@@ -610,7 +610,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Lý do từ chối không được để trống");
         }
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
         
         ensureCanModerate(post.getChatGroup(), currentUser);
@@ -663,7 +663,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public GroupPostResponse updateGroupPost(Long postId, CreateGroupPostRequest request) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         ensureAuthorOwnsPost(post, currentUser);
@@ -690,7 +690,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void deleteGroupPost(Long postId) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         ensureCanDeletePost(post, currentUser);
@@ -972,7 +972,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public GroupPostCommentResponse createGroupPostComment(Long postId, CreateGroupPostCommentRequest request) {
         User currentUser = getCurrentUser();
-        GroupPost post = groupPostRepository.findById(postId)
+        GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         if (post.getStatus() != PostStatus.APPROVED) {

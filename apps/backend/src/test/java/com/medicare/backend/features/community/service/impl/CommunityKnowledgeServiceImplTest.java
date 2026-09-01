@@ -105,7 +105,7 @@ class CommunityKnowledgeServiceImplTest {
         );
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(group)
@@ -131,7 +131,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(author.getEmail()));
 
         when(userRepository.findByEmail(author.getEmail())).thenReturn(Optional.of(author));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 3L)).thenReturn(true);
         when(reportTicketRepository.existsByReportedPostIdAndStatus(99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
                 .thenReturn(true);
@@ -153,7 +153,7 @@ class CommunityKnowledgeServiceImplTest {
         );
 
         when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 4L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(group)
@@ -250,7 +250,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(author.getEmail()));
 
         when(userRepository.findByEmail(author.getEmail())).thenReturn(Optional.of(author));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 3L)).thenReturn(true);
         CreateGroupPostRequest request = new CreateGroupPostRequest();
         request.setTitle("Updated title");
@@ -566,7 +566,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5)))
                 .thenReturn(2L);
@@ -590,7 +590,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5)))
                 .thenReturn(2L);
@@ -659,7 +659,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(post.getChatGroup())
@@ -683,7 +683,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(post.getChatGroup())
@@ -706,7 +706,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(post.getChatGroup())
@@ -752,7 +752,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(group)
@@ -787,7 +787,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
         when(userRepository.findByEmail(moderator.getEmail())).thenReturn(Optional.of(moderator));
-        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(post));
+        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
         when(membershipRepository.findByGroupIdAndUserId(10L, 2L))
                 .thenReturn(Optional.of(UserGroupMembership.builder()
                         .group(group)
