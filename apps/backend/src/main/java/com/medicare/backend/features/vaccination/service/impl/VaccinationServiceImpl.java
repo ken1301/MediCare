@@ -136,7 +136,7 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse updateScheduledDose(Long doseId, UpdateScheduledDoseRequest request) {
-        VaccinationDose dose = vaccinationDoseRepository.findById(doseId)
+        VaccinationDose dose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
         VaccinationRecord record = dose.getVaccinationRecord();
         familySecurityUtil.checkCanWriteHealthProfile(record.getHealthProfile().getId());
@@ -162,7 +162,7 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse administerDose(Long doseId, AdministerDoseRequest request) {
-        VaccinationDose currentDose = vaccinationDoseRepository.findById(doseId)
+        VaccinationDose currentDose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
 
         VaccinationRecord record = currentDose.getVaccinationRecord();

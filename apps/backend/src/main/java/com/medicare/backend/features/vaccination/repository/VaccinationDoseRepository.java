@@ -1,7 +1,9 @@
 package com.medicare.backend.features.vaccination.repository;
 
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -11,6 +13,10 @@ import java.util.Optional;
 
 @Repository
 public interface VaccinationDoseRepository extends JpaRepository<VaccinationDose, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM VaccinationDose v JOIN FETCH v.vaccinationRecord r JOIN FETCH r.healthProfile hp WHERE v.id = :doseId")
+    Optional<VaccinationDose> findByIdForUpdate(@Param("doseId") Long doseId);
+
     List<VaccinationDose> findAllByVaccinationRecordIdOrderByDoseNumberAsc(Long vaccinationRecordId);
 
     @Query("SELECT v FROM VaccinationDose v " +

@@ -116,7 +116,7 @@ public class VaccinationServiceImplTest {
         LocalDate actualDate = LocalDate.of(2026, 1, 6);
         request.setDateAdministered(actualDate);
 
-        when(vaccinationDoseRepository.findById(1L)).thenReturn(Optional.of(dose1));
+        when(vaccinationDoseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(dose1));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(any());
         when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(1L))
                 .thenReturn(Arrays.asList(dose1, dose2, dose3));
@@ -151,7 +151,7 @@ public class VaccinationServiceImplTest {
         AdministerDoseRequest request = new AdministerDoseRequest();
         request.setDateAdministered(LocalDate.now(BUSINESS_ZONE).plusDays(1));
 
-        when(vaccinationDoseRepository.findById(1L)).thenReturn(Optional.of(dose1));
+        when(vaccinationDoseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(dose1));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -168,7 +168,7 @@ public class VaccinationServiceImplTest {
                 .notes("Bring vaccination book")
                 .build();
 
-        when(vaccinationDoseRepository.findById(2L)).thenReturn(Optional.of(dose2));
+        when(vaccinationDoseRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(dose2));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationDoseRepository.save(dose2)).thenReturn(dose2);
         when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(1L))
@@ -181,6 +181,7 @@ public class VaccinationServiceImplTest {
         assertEquals("New clinic", dose2.getLocation());
         assertEquals("Bring vaccination book", dose2.getNotes());
         verify(vaccinationDoseRepository).save(dose2);
+        verify(vaccinationDoseRepository).findByIdForUpdate(2L);
     }
 
     @Test
@@ -191,7 +192,7 @@ public class VaccinationServiceImplTest {
         dose2.setStatus(DoseStatus.COMPLETED);
         dose2.setDateAdministered(LocalDate.now(BUSINESS_ZONE));
 
-        when(vaccinationDoseRepository.findById(2L)).thenReturn(Optional.of(dose2));
+        when(vaccinationDoseRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(dose2));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
