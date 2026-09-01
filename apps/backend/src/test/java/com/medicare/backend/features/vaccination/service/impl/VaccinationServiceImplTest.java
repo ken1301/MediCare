@@ -211,7 +211,7 @@ public class VaccinationServiceImplTest {
                         .date(LocalDate.now(BUSINESS_ZONE).plusDays(1))
                         .build();
 
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(record.getHealthProfile()));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(record.getHealthProfile()));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -229,7 +229,7 @@ public class VaccinationServiceImplTest {
                 .date(LocalDate.now(BUSINESS_ZONE).minusDays(1))
                 .build();
 
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(record.getHealthProfile()));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(record.getHealthProfile()));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
 
         assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
@@ -249,7 +249,7 @@ public class VaccinationServiceImplTest {
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "New Vaccine"))
                 .thenReturn(Optional.empty());
@@ -263,6 +263,7 @@ public class VaccinationServiceImplTest {
                 .thenReturn(List.of(dose1));
 
         vaccinationService.createVaccinationPlan(1L, request);
+        verify(healthProfileRepository).findByIdForUpdateAndDeletedAtIsNull(1L);
 
         ArgumentCaptor<VaccinationRecord> recordCaptor = ArgumentCaptor.forClass(VaccinationRecord.class);
         verify(vaccinationRecordRepository).save(recordCaptor.capture());
@@ -280,7 +281,7 @@ public class VaccinationServiceImplTest {
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
                 .thenReturn(Optional.of(record));
@@ -311,7 +312,7 @@ public class VaccinationServiceImplTest {
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
                 .thenReturn(Optional.of(record));
@@ -338,7 +339,7 @@ public class VaccinationServiceImplTest {
         dose1.setStatus(DoseStatus.COMPLETED);
         dose1.setDateAdministered(LocalDate.of(2026, 1, 1));
 
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(record.getHealthProfile()));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(record.getHealthProfile()));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
                 .thenReturn(Optional.of(record));
@@ -389,7 +390,7 @@ public class VaccinationServiceImplTest {
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
                 .thenReturn(Optional.of(record));
@@ -416,7 +417,7 @@ public class VaccinationServiceImplTest {
                 .build();
 
         HealthProfile profile = record.getHealthProfile();
-        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
         when(vaccinationRecordRepository.findByHealthProfileIdAndVaccineNameIgnoreCase(1L, "Test Vaccine"))
                 .thenReturn(Optional.of(record));

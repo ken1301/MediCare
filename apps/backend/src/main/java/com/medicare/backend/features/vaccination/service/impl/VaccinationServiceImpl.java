@@ -58,7 +58,7 @@ public class VaccinationServiceImpl implements VaccinationService {
     public VaccinationRecordResponse createVaccinationPlan(Long profileId, CreateVaccinationRequest request) {
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
-        HealthProfile profile = healthProfileRepository.findById(profileId)
+        HealthProfile profile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", profileId));
 
         // 1. Tìm hoặc tạo mới VaccinationRecord theo vaccineName (không phân biệt hoa thường)
