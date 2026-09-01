@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,7 +86,12 @@ fun AiChatPane() {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(messages) { message ->
-                AiMessageBubble(message = message)
+                AiMessageBubble(
+                    message = message,
+                    onRetry = message.retryText?.let { retryText ->
+                        { viewModel.retryMessage(retryText, consentGiven) }
+                    }
+                )
             }
             if (isTyping) {
                 item {
@@ -150,7 +156,7 @@ fun AiChatPane() {
 }
 
 @Composable
-private fun AiMessageBubble(message: AiMessage) {
+private fun AiMessageBubble(message: AiMessage, onRetry: (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start
@@ -175,6 +181,11 @@ private fun AiMessageBubble(message: AiMessage) {
                     style = MediCareTextStyles.bodyMd,
                     color = if (message.isUser) Color.White else TextPrimary
                 )
+                if (onRetry != null) {
+                    TextButton(onClick = onRetry) {
+                        Text("Thử lại")
+                    }
+                }
             }
         }
     }

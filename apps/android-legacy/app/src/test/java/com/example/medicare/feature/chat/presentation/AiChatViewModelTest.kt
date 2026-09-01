@@ -73,4 +73,47 @@ class AiChatViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun retryMessage_retriesFailedRequestWithoutDuplicatingUserMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            var calls = 0
+            val api = object : AiChatApi {
+                override suspend fun chatWithAi(
+                    request: AiChatRequest
+                ): Response<ApiResponse<AiChatReply>> {
+                    calls++
+                    if (calls == 1) throw IllegalStateException("temporary network failure")
+                    return Response.success(
+                        ApiResponse(
+                            success = true,
+                            message = null,
+                            data = AiChatReply(
+                                reply = "Đã kết nối lại",
+                                conversationId = 42L
+                            )
+                        )
+                    )
+                }
+            }
+            val viewModel = AiChatViewModel(api)
+
+            viewModel.sendMessage("  Tôi cần trợ giúp  ", consentGiven = true)
+            advanceUntilIdle()
+            assertEquals(1, viewModel.messages.value.count { it.isUser })
+            assertTrue(viewModel.messages.value.any { it.retryText == "Tôi cần trợ giúp" })
+
+            viewModel.retryMessage("Tôi cần trợ giúp", consentGiven = true)
+            advanceUntilIdle()
+
+            assertEquals(2, calls)
+            assertEquals(1, viewModel.messages.value.count { it.isUser })
+            assertEquals("Đã kết nối lại", viewModel.messages.value.last().text)
+            assertTrue(viewModel.messages.value.none { it.retryText == "Tôi cần trợ giúp" })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }

@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
 data class AiMessage(
     val text: String,
     val isUser: Boolean,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val retryText: String? = null
 )
 
 class AiChatViewModel(
@@ -50,6 +51,21 @@ class AiChatViewModel(
         }
 
         _messages.value = _messages.value + AiMessage(trimmed, isUser = true)
+        requestMessage(trimmed, consentGiven)
+    }
+
+    fun retryMessage(text: String, consentGiven: Boolean) {
+        val trimmed = text.trim()
+        if (trimmed.isBlank() || _isTyping.value || !consentGiven) return
+
+        val retryIndex = _messages.value.indexOfLast { it.retryText == trimmed }
+        if (retryIndex < 0) return
+
+        _messages.value = _messages.value.toMutableList().also { it.removeAt(retryIndex) }
+        requestMessage(trimmed, consentGiven)
+    }
+
+    private fun requestMessage(trimmed: String, consentGiven: Boolean) {
         _isTyping.value = true
 
         viewModelScope.launch {
@@ -67,13 +83,15 @@ class AiChatViewModel(
                 } else {
                     _messages.value = _messages.value + AiMessage(
                         response.errorMessage("Hệ thống AI đang gặp sự cố."),
-                        isUser = false
+                        isUser = false,
+                        retryText = trimmed
                     )
                 }
             } catch (e: Exception) {
                 _messages.value = _messages.value + AiMessage(
                     "Không thể kết nối đến máy chủ AI. Vui lòng thử lại sau.",
-                    isUser = false
+                    isUser = false,
+                    retryText = trimmed
                 )
             } finally {
                 _isTyping.value = false
