@@ -35,7 +35,7 @@ public class GroupChatController {
     public ApiResponse<PageResponse<ChatMessageResponse>> getGroupMessages(
             @PathVariable("groupId") Long groupId,
             @AuthenticationPrincipal User user,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return ApiResponse.success(PageResponse.of(chatService.getGroupMessages(groupId, user.getId(), pageable)));
     }
 

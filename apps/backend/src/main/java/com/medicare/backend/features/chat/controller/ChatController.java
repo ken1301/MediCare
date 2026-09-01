@@ -34,7 +34,7 @@ public class ChatController {
     public ApiResponse<Page<ChatMessageResponse>> getMessages(
             @PathVariable("familyId") Long familyId,
             @AuthenticationPrincipal User user,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
 
         Page<ChatMessageResponse> page = chatService.getFamilyMessages(familyId, user.getId(), pageable);
         return ApiResponse.success("Lấy lịch sử tin nhắn thành công", page);
