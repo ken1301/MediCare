@@ -93,6 +93,8 @@ class UserMedicalViewModel(
                     growthRecords = if (isProfileChanged) emptyList() else it.growthRecords,
                     growthChart = if (isProfileChanged) emptyList() else it.growthChart,
                     isGrowthLoading = if (isProfileChanged) false else it.isGrowthLoading,
+                    isSaving = if (isProfileChanged) false else it.isSaving,
+                    isGrowthSaving = if (isProfileChanged) false else it.isGrowthSaving,
                     growthError = if (isProfileChanged) null else it.growthError,
                     growthWeight = if (isProfileChanged) "" else it.growthWeight,
                     growthHeight = if (isProfileChanged) "" else it.growthHeight,
@@ -256,6 +258,14 @@ class UserMedicalViewModel(
         if (!isSavingGrowth.compareAndSet(false, true)) {
             return
         }
+        if (currentProfileId == null) {
+            currentProfileId = profileId
+        }
+        val requestToken = profileRequestToken.get()
+        if (!isCurrentProfileRequest(requestToken, profileId)) {
+            isSavingGrowth.set(false)
+            return
+        }
 
         val state = _uiState.value
         val recordDate = runCatching { LocalDate.parse(state.growthRecordDate) }.getOrNull()
@@ -296,6 +306,7 @@ class UserMedicalViewModel(
                 )
                 if (response.isSuccessful) {
                     response.requireData("Không thể lưu chỉ số tăng trưởng")
+                    if (!isCurrentProfileRequest(requestToken, profileId)) return@launch
                     _uiState.update {
                         it.copy(
                             isGrowthSaving = false,
@@ -311,6 +322,7 @@ class UserMedicalViewModel(
                     loadProfile(profileId, clearSuccessMessage = false, isRefresh = true)
                     loadGrowthData(profileId)
                 } else {
+                    if (!isCurrentProfileRequest(requestToken, profileId)) return@launch
                     _uiState.update {
                         it.copy(
                             isGrowthSaving = false,
@@ -319,6 +331,7 @@ class UserMedicalViewModel(
                     }
                 }
             } catch (e: Exception) {
+                if (!isCurrentProfileRequest(requestToken, profileId)) return@launch
                 _uiState.update {
                     it.copy(
                         isGrowthSaving = false,
@@ -333,6 +346,14 @@ class UserMedicalViewModel(
 
     fun saveMedicalProfile(profileId: Long) {
         if (!isSavingMedical.compareAndSet(false, true)) {
+            return
+        }
+        if (currentProfileId == null) {
+            currentProfileId = profileId
+        }
+        val requestToken = profileRequestToken.get()
+        if (!isCurrentProfileRequest(requestToken, profileId)) {
+            isSavingMedical.set(false)
             return
         }
 
@@ -383,6 +404,7 @@ class UserMedicalViewModel(
                 )
 
                 result.onSuccess {
+                    if (!isCurrentProfileRequest(requestToken, profileId)) return@onSuccess
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -391,6 +413,7 @@ class UserMedicalViewModel(
                     }
                     loadProfile(profileId, clearSuccessMessage = false, isRefresh = true)
                 }.onFailure { e ->
+                    if (!isCurrentProfileRequest(requestToken, profileId)) return@onFailure
                     _uiState.update {
                         it.copy(
                             isSaving = false,

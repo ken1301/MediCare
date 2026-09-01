@@ -610,6 +610,41 @@ class UserMedicalViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun saveMedicalProfile_ignoresStaleResultAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val firstProfile = profile().copy(id = 10L, name = "Hồ sơ A")
+            val secondProfile = profile().copy(id = 20L, name = "Hồ sơ B")
+            val updateResponse = CompletableDeferred<Result<Unit>>()
+            val repository = FakeMedicalProfileDataSource().apply {
+                getProfileHandler = { profileId ->
+                    if (profileId == 10L) Result.success(firstProfile)
+                    else Result.success(secondProfile)
+                }
+                updateProfileHandler = { updateResponse.await() }
+            }
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.saveMedicalProfile(10L)
+            runCurrent()
+
+            viewModel.loadProfile(20L)
+            advanceUntilIdle()
+            updateResponse.complete(Result.success(Unit))
+            advanceUntilIdle()
+
+            assertEquals("Hồ sơ B", viewModel.uiState.value.profileData?.name)
+            assertNull(viewModel.uiState.value.successMessage)
+            assertNull(viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     private fun profile(): HealthProfile {
         return HealthProfile(
             id = 10L,
@@ -658,6 +693,7 @@ private class FakeMedicalProfileDataSource(
     var getFamilyProfileCalls = 0
     var updateProfileCalls = 0
     var getProfileHandler: (suspend (Long) -> Result<HealthProfile>)? = null
+    var updateProfileHandler: (suspend (Long) -> Result<Unit>)? = null
 
     override suspend fun getFamilyProfile(profileId: Long): Result<HealthProfile> {
         getFamilyProfileCalls += 1
@@ -680,6 +716,7 @@ private class FakeMedicalProfileDataSource(
         emergencyContactPhone: String?
     ): Result<Unit> {
         updateProfileCalls += 1
+        updateProfileHandler?.let { return it(profileId) }
         return updateResult
     }
 }
