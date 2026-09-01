@@ -628,7 +628,7 @@ private class FakeMedicineApi : MedicineApi {
 
     override suspend fun deleteMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
     override suspend fun completeMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
-    override suspend fun parseOcrText(request: ParseOcrRequest): Response<ApiResponse<List<ParsedMedicationDto>>> {
+    override suspend fun parseOcrText(request: ParseOcrRequest, idempotencyKey: String?): Response<ApiResponse<List<ParsedMedicationDto>>> {
         parseOcrCalls.add(request)
         return parseOcrResponse
     }

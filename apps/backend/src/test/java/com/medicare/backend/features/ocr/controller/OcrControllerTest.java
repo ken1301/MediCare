@@ -44,7 +44,7 @@ class OcrControllerTest {
         request.setRawText("Paracetamol 500mg");
         request.setConsentGiven(true);
 
-        assertThrows(BadRequestException.class, () -> ocrController.parseOcrText(request));
+        assertThrows(BadRequestException.class, () -> ocrController.parseOcrText(request, null));
         verifyNoInteractions(ocrService);
     }
 

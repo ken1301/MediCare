@@ -1,6 +1,9 @@
 package com.medicare.backend.features.ocr.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.features.aichat.entity.AiChatIdempotencyRecord;
+import com.medicare.backend.features.aichat.repository.AiChatIdempotencyRecordRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
@@ -17,12 +20,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
@@ -41,12 +48,15 @@ class ProviderOcrServiceImplTest {
     @Mock
     private AiQuotaService aiQuotaService;
 
+    @Mock
+    private AiChatIdempotencyRecordRepository idempotencyRecordRepository;
+
     private ProviderOcrServiceImpl service;
     private User user;
 
     @BeforeEach
     void setUp() {
-        service = new ProviderOcrServiceImpl(aiGatewayClient, familySecurityUtil, aiQuotaService);
+        service = new ProviderOcrServiceImpl(aiGatewayClient, familySecurityUtil, aiQuotaService, idempotencyRecordRepository, new ObjectMapper());
         user = User.builder()
                 .email("user@example.test")
                 .fullName("User")
@@ -210,6 +220,74 @@ class ProviderOcrServiceImplTest {
 
         assertEquals("500mg", result.get(0).getMedicineName());
     }
+
+    @Test
+    void parseRawTextToMedications_reusesCompletedKeyedResponseWithoutQuotaOrGatewayCall() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Paracetamol 500mg");
+        request.setConsentGiven(true);
+        StructuredOcrMedicationItemDto item = StructuredOcrMedicationItemDto.builder()
+                .name("Paracetamol")
+                .strength("500mg")
+                .frequency("daily")
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+
+        when(idempotencyRecordRepository.saveAndFlush(any(AiChatIdempotencyRecord.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder().medications(List.of(item)).build());
+
+        List<ParsedMedicationDto> first = service.parseRawTextToMedications(request, "ocr-key");
+        ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor =
+                ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
+        verify(idempotencyRecordRepository).saveAndFlush(claimCaptor.capture());
+
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(
+                42L,
+                claimCaptor.getValue().getKeyHash()
+        )).thenReturn(Optional.of(claimCaptor.getValue()));
+        clearInvocations(aiQuotaService, aiGatewayClient);
+
+        List<ParsedMedicationDto> second = service.parseRawTextToMedications(request, "ocr-key");
+
+        assertEquals(first, second);
+        verifyNoInteractions(aiQuotaService);
+        verifyNoInteractions(aiGatewayClient);
+    }
+
+    @Test
+    void parseRawTextToMedications_rejectsKeyedRequestWithDifferentPayload() {
+        ParseOcrRequest firstRequest = new ParseOcrRequest();
+        firstRequest.setRawText("Paracetamol 500mg");
+        firstRequest.setConsentGiven(true);
+        ParseOcrRequest secondRequest = new ParseOcrRequest();
+        secondRequest.setRawText("Ibuprofen 200mg");
+        secondRequest.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+
+        when(idempotencyRecordRepository.saveAndFlush(any(AiChatIdempotencyRecord.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(aiGatewayClient.parseMedicine(firstRequest.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder().medications(List.of()).build());
+
+        service.parseRawTextToMedications(firstRequest, "ocr-key");
+        ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor =
+                ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
+        verify(idempotencyRecordRepository).saveAndFlush(claimCaptor.capture());
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(
+                42L,
+                claimCaptor.getValue().getKeyHash()
+        )).thenReturn(Optional.of(claimCaptor.getValue()));
+        clearInvocations(aiQuotaService);
+
+        assertThrows(BadRequestException.class,
+                () -> service.parseRawTextToMedications(secondRequest, "ocr-key"));
+        verifyNoInteractions(aiQuotaService);
+    }
+
     @Test
     void parseRawTextToMedications_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
         ParseOcrRequest falseConsentRequest = new ParseOcrRequest();

@@ -22,6 +22,7 @@ import com.example.medicare.feature.medical.data.remote.UpdateCabinetMedicineReq
 import com.example.medicare.feature.medical.data.remote.ParseOcrRequest
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import java.time.Instant
+import java.util.UUID
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
@@ -568,7 +569,7 @@ class MedicineViewModel(
         viewModelScope.launch(ioDispatcher) {
             _isActionLoading.value = true
             try {
-                val response = medicineApi.parseOcrText(ParseOcrRequest(rawText, consentGiven = consentGiven))
+                val response = medicineApi.parseOcrText(ParseOcrRequest(rawText, consentGiven = consentGiven), UUID.randomUUID().toString())
                 if (response.isSuccessful) {
                     val data = response.requireData("Không thể phân tích dữ liệu OCR")
                     withContext(Dispatchers.Main) {

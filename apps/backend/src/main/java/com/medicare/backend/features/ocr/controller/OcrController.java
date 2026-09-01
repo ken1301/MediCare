@@ -41,12 +41,16 @@ public class OcrController {
     })
     @PostMapping("/parse")
     public ResponseEntity<ApiResponse<List<ParsedMedicationDto>>> parseOcrText(
-            @RequestBody @Valid ParseOcrRequest request) {
+            @RequestBody @Valid ParseOcrRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(
+                    name = "X-Idempotency-Key",
+                    required = false
+            ) String idempotencyKey) {
         if (!ocrEnabled) {
             throw BadRequestException.internal("OCR is disabled. Enable OCR and configure the AI provider before use.");
         }
 
-        List<ParsedMedicationDto> medications = ocrService.parseRawTextToMedications(request);
+        List<ParsedMedicationDto> medications = ocrService.parseRawTextToMedications(request, idempotencyKey);
         return ResponseEntity.ok(ApiResponse.success("OCR medication parsing completed", medications));
     }
 }

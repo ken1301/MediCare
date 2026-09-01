@@ -11,4 +11,11 @@ public interface OcrService {
      * Hàm này stateless và không lưu dữ liệu.
      */
     List<ParsedMedicationDto> parseRawTextToMedications(ParseOcrRequest request);
+
+    default List<ParsedMedicationDto> parseRawTextToMedications(
+            ParseOcrRequest request,
+            String idempotencyKey
+    ) {
+        return parseRawTextToMedications(request);
+    }
 }
