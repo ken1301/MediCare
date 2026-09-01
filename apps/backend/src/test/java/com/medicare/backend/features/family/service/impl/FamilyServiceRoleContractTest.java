@@ -6,6 +6,7 @@ import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.family.dto.request.CreateFamilyRequest;
+import com.medicare.backend.features.family.dto.request.InviteMemberRequest;
 import com.medicare.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.medicare.backend.features.family.dto.request.UpdateRoleRequest;
 import com.medicare.backend.features.family.dto.request.UpdateInvitationRequest;
@@ -608,6 +609,35 @@ class FamilyServiceRoleContractTest {
         assertEquals(FamilyLifecycleAction.INVITATION_ACCEPTED, audit.getAction());
     }
 
+    @Test
+    void inviteMember_serializesDuplicateChecksBehindFamilyLock() {
+        FamilyMember ownerMembership = member(1L, requester, FamilyRole.OWNER);
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(ownerMembership));
+        when(userRepository.findByEmail(targetUser.getEmail())).thenReturn(Optional.of(targetUser));
+        when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, targetUser.getId()))
+                .thenReturn(false);
+        when(familyInvitationRepository.existsByFamily_IdAndRecipientEmailIgnoreCaseAndStatusAndExpiresAtAfter(
+                eq(FAMILY_ID), eq(targetUser.getEmail()), eq(InvitationStatus.PENDING), any(Instant.class)))
+                .thenReturn(false);
+        when(familyInvitationRepository.save(any(FamilyInvitation.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        familyService.inviteMember(FAMILY_ID, InviteMemberRequest.builder()
+                .email(targetUser.getEmail())
+                .role(FamilyRole.MEMBER)
+                .build());
+
+        InOrder order = inOrder(userRepository, familyRepository, familyMemberRepository, familyInvitationRepository);
+        order.verify(userRepository).findByEmail(REQUESTER_EMAIL);
+        order.verify(familyRepository).findByIdForUpdate(FAMILY_ID);
+        order.verify(familyMemberRepository).findByFamilyIdAndUserId(FAMILY_ID, requester.getId());
+        order.verify(userRepository).findByEmail(targetUser.getEmail());
+        order.verify(familyMemberRepository).existsByFamilyIdAndUserId(FAMILY_ID, targetUser.getId());
+        order.verify(familyInvitationRepository).existsByFamily_IdAndRecipientEmailIgnoreCaseAndStatusAndExpiresAtAfter(
+                eq(FAMILY_ID), eq(targetUser.getEmail()), eq(InvitationStatus.PENDING), any(Instant.class));
+        order.verify(familyInvitationRepository).save(any(FamilyInvitation.class));
+    }
     @Test
     void getMyFamilies_batchesMemberCounts() {
         Family secondFamily = Family.builder()

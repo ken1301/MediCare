@@ -275,8 +275,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void inviteMember(Long familyId, InviteMemberRequest request) {
         User currentUser = getCurrentUser();
-        Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Family", familyId));
+        Family family = lockFamily(familyId);
 
         assertCanManageFamily(familyId, currentUser.getId());
 
