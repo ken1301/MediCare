@@ -72,7 +72,6 @@ public class DashboardServiceImpl implements DashboardService {
                     throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình này");
                 }
             } else if (familyId != null && profile.getFamily() == null) {
-                familySecurityUtil.checkUserBelongsToFamily(familyId);
                 if (profile.getUser() == null) {
                     throw new AccessDeniedException("Hồ sơ không hợp lệ");
                 }

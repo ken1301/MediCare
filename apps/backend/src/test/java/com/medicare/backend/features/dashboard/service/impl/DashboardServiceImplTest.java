@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.when;
 
@@ -120,6 +121,7 @@ class DashboardServiceImplTest {
 
         assertNotNull(response);
         verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L), any(User.class));
+        verify(familySecurityUtil, never()).checkUserBelongsToFamily(100L);
     }
 
     @Test
