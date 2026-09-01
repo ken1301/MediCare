@@ -285,6 +285,68 @@ class GroupPostDetailViewModelTest {
         }
     }
 
+
+    @Test
+    fun openingAnotherPost_ignoresStaleCommentsResponse() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleResponse = CompletableDeferred<Response<ApiResponse<PageResponse<GroupPostComment>>>>()
+            val currentComment = GroupPostComment(
+                id = 900L,
+                groupPostId = 99L,
+                content = "Bình luận bài hiện tại",
+                authorName = "Current"
+            )
+            val api = FakeCommunityApi().apply {
+                commentsHandler = { postId ->
+                    if (postId == 10L) staleResponse.await()
+                    else Response.success(
+                        ApiResponse(
+                            success = true,
+                            data = PageResponse(listOf(currentComment), 0, 10, 1, 1, true),
+                            message = "ok"
+                        )
+                    )
+                }
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(
+                groupId = 1L,
+                communityRepository = repository,
+                secureSessionManager = createFakeSecureSessionManager()
+            )
+
+            viewModel.openCommentSheet(10L)
+            testScheduler.runCurrent()
+            viewModel.openCommentSheet(99L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(900L), viewModel.uiState.value.commentsList.map { it.id })
+
+            staleResponse.complete(
+                Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = PageResponse(
+                            listOf(GroupPostComment(id = 901L, groupPostId = 10L, content = "Cũ")),
+                            0,
+                            10,
+                            1,
+                            1,
+                            true
+                        ),
+                        message = "ok"
+                    )
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(listOf(900L), viewModel.uiState.value.commentsList.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun rapid_duplicateLike_forSamePost_invokesRepositoryOnce() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -425,6 +487,7 @@ private class FakeCommunityApi : CommunityApi {
 
     var likeGroupPostCompletable: CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>? = null
     var likeGroupPostResult: Response<ApiResponse<GroupPostInteractionResponse>>? = null
+    var commentsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPostComment>>>)? = null
 
     override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
@@ -463,8 +526,10 @@ private class FakeCommunityApi : CommunityApi {
             ?: Response.success(ApiResponse(true, GroupPostInteractionResponse(id, true, 1L), "ok"))
     }
 
-    override suspend fun getGroupPostComments(id: Long): Response<ApiResponse<PageResponse<GroupPostComment>>> =
-        Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
+    override suspend fun getGroupPostComments(id: Long): Response<ApiResponse<PageResponse<GroupPostComment>>> {
+        commentsHandler?.let { return it(id) }
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
+    }
 
     override suspend fun createGroupPostComment(
         id: Long,

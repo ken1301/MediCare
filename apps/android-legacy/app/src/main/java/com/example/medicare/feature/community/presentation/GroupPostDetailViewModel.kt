@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 enum class GroupPostTab(val label: String) {
     APPROVED("Bài viết"),
@@ -76,6 +77,7 @@ class GroupPostDetailViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GroupPostDetailState())
+    private val commentRequestToken = AtomicLong(0L)
     val uiState: StateFlow<GroupPostDetailState> = _uiState.asStateFlow()
 
     private val fallbackKickReason = "Điều phối thành viên từ màn bài viết nhóm"
@@ -469,7 +471,8 @@ class GroupPostDetailViewModel(
     }
 
     fun openCommentSheet(postId: Long) {
-        _uiState.update { 
+        val requestToken = commentRequestToken.incrementAndGet()
+        _uiState.update {
             it.copy(
                 isCommentSheetVisible = true,
                 selectedPostIdForComments = postId,
@@ -478,32 +481,39 @@ class GroupPostDetailViewModel(
                 commentError = null
             )
         }
-        loadCommentsForPost(postId)
+        loadCommentsForPost(postId, requestToken)
     }
 
     fun closeCommentSheet() {
         if (_uiState.value.isSubmittingComment) return
-        _uiState.update { 
+        commentRequestToken.incrementAndGet()
+        _uiState.update {
             it.copy(
                 isCommentSheetVisible = false,
-                selectedPostIdForComments = null
+                selectedPostIdForComments = null,
+                commentsList = emptyList(),
+                isCommentsLoading = false
             )
         }
     }
 
-    private fun loadCommentsForPost(postId: Long) {
+    private fun loadCommentsForPost(postId: Long, requestToken: Long) {
         viewModelScope.launch {
             val result = communityRepository.getGroupPostComments(postId)
-            if (result.isSuccess) {
-                _uiState.update { 
-                    it.copy(
+            _uiState.update { state ->
+                if (
+                    commentRequestToken.get() != requestToken ||
+                    state.selectedPostIdForComments != postId ||
+                    !state.isCommentSheetVisible
+                ) {
+                    state
+                } else if (result.isSuccess) {
+                    state.copy(
                         commentsList = result.getOrNull() ?: emptyList(),
                         isCommentsLoading = false
                     )
-                }
-            } else {
-                _uiState.update { 
-                    it.copy(
+                } else {
+                    state.copy(
                         commentError = (result.exceptionOrNull() ?: Exception()).userMessage("Lỗi tải bình luận"),
                         isCommentsLoading = false
                     )
