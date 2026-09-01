@@ -131,13 +131,15 @@ class VaccinationViewModel(
                     }
                     if (_uiState.value.profileId == profileId) onSuccess()
                 } else {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, error = response.errorMessage("Không thể tạo lịch tiêm"))
+                    _uiState.update { current ->
+                        if (!isCurrentProfile(current, profileId)) current.copy(isSubmitting = false)
+                        else current.copy(isSubmitting = false, error = response.errorMessage("Không thể tạo lịch tiêm"))
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
+                _uiState.update { current ->
+                    if (!isCurrentProfile(current, profileId)) current.copy(isSubmitting = false)
+                    else current.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }

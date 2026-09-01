@@ -313,6 +313,39 @@ class VaccinationViewModelTest {
     }
 
     @Test
+    fun staleCreateFailure_doesNotOverwriteNewlySelectedProfileError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completable = CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>()
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[2L] = emptyList()
+                createVaccinationPlanCompletable = completable
+            }
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+            viewModel.createVaccinationPlan(
+                profileId = 1L,
+                request = CreateVaccinationRequest("BCG", 1, "PENDING", "2026-09-01")
+            ) { }
+            testScheduler.runCurrent()
+
+            viewModel.loadVaccinations(2L)
+            advanceUntilIdle()
+            completable.completeExceptionally(IOException("stale request failed"))
+            advanceUntilIdle()
+
+            assertEquals(2L, viewModel.uiState.value.profileId)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+            assertEquals(null, viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun updateScheduledDose_updatesThroughStableDoseEndpoint() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
