@@ -52,7 +52,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public DashboardResponse getDashboardOverview(Long familyId, Long profileId) {
-        Long userId = familySecurityUtil.getCurrentUser().getId();
+        var currentUser = familySecurityUtil.getCurrentUser();
+        Long userId = currentUser.getId();
 
         if (profileId != null) {
             Long requestedProfileId = profileId;
@@ -61,9 +62,9 @@ public class DashboardServiceImpl implements DashboardService {
                             "HealthProfile", "id", requestedProfileId.toString()));
 
             if (familyId != null) {
-                familySecurityUtil.checkCanReadHealthProfileInFamily(profile, familyId);
+                familySecurityUtil.checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
             } else {
-                familySecurityUtil.checkCanReadHealthProfile(profileId);
+                familySecurityUtil.checkCanReadHealthProfile(profile, currentUser);
             }
 
             if (profile.getFamily() != null) {

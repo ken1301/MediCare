@@ -62,10 +62,17 @@ public class FamilySecurityUtil {
         User currentUser = getCurrentUser();
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
+        return checkCanReadHealthProfile(profile, currentUser);
+    }
+
+    /** Authorizes an already loaded profile without repeating user/profile queries. */
+    public HealthProfile checkCanReadHealthProfile(HealthProfile profile, User currentUser) {
+        if (profile == null || currentUser == null) {
+            throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
+        }
 
         // Relax check to allow cross-family navigation for members belonging to both families
         // and prevent mismatch errors with globally active family ID in request headers.
-
         if (profile.getFamily() != null) {
             boolean belongs = familyMemberRepository
                     .findByFamilyIdAndUserId(profile.getFamily().getId(), currentUser.getId())
@@ -92,7 +99,7 @@ public class FamilySecurityUtil {
                 .toList();
 
         boolean hasActiveGrant = !familyIds.isEmpty() && profilePrivacyGrantRepository
-                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(profileId, familyIds);
+                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(profile.getId(), familyIds);
 
         if (!hasActiveGrant) {
             throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe cá nhân này");
@@ -106,7 +113,6 @@ public class FamilySecurityUtil {
         }
 
         User currentUser = getCurrentUser();
-        checkUserBelongsToFamily(familyId, currentUser);
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", String.valueOf(profileId)));
         checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
@@ -117,12 +123,20 @@ public class FamilySecurityUtil {
             throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
-        User currentUser = getCurrentUser();
-        checkUserBelongsToFamily(familyId, currentUser);
-        checkCanReadHealthProfileInFamily(profile, familyId, currentUser);
+        checkCanReadHealthProfileInFamily(profile, familyId, getCurrentUser());
     }
 
-    private void checkCanReadHealthProfileInFamily(
+    /** Authorizes a preloaded profile using the already resolved principal. */
+    public void checkCanReadHealthProfileInFamily(HealthProfile profile, Long familyId, User currentUser) {
+        if (profile == null || familyId == null || currentUser == null) {
+            throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
+        }
+
+        checkUserBelongsToFamily(familyId, currentUser);
+        checkCanReadHealthProfileInFamilyRules(profile, familyId, currentUser);
+    }
+
+    private void checkCanReadHealthProfileInFamilyRules(
             HealthProfile profile,
             Long familyId,
             User currentUser) {

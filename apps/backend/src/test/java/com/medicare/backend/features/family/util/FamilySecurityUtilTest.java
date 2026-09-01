@@ -158,6 +158,15 @@ class FamilySecurityUtilTest {
 
 
     @Test
+    void checkCanReadHealthProfile_loadedProfileAndPrincipal_reuseWithoutRepositoryQueries() {
+        User user = user(1L, "user@example.com");
+        HealthProfile profile = personalProfile(user);
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(profile, user));
+
+        verifyNoInteractions(userRepository, healthProfileRepository, familyMemberRepository, profilePrivacyGrantRepository);
+    }
+    @Test
     void checkCanReadHealthProfileInFamily_reusesLoadedProfileWithoutProfileQuery() {
         User user = user(1L, "user@example.com");
         Family family = family(100L);
@@ -341,6 +350,7 @@ class FamilySecurityUtilTest {
 
     private static HealthProfile personalProfile(User owner) {
         HealthProfile profile = new HealthProfile();
+        profile.setId(10L);
         profile.setUser(owner);
         profile.setFamily(null);
         return profile;

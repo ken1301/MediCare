@@ -119,7 +119,7 @@ class DashboardServiceImplTest {
         DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
 
         assertNotNull(response);
-        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
+        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L), any(User.class));
     }
 
     @Test
@@ -145,7 +145,7 @@ class DashboardServiceImplTest {
         DashboardResponse response = dashboardService.getDashboardOverview(null, 10L);
 
         assertNotNull(response);
-        verify(familySecurityUtil).checkCanReadHealthProfile(10L);
+        verify(familySecurityUtil).checkCanReadHealthProfile(same(profile), any(User.class));
     }
 
     @Test
@@ -159,7 +159,7 @@ class DashboardServiceImplTest {
         DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
 
         assertNotNull(response);
-        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
+        verify(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L), any(User.class));
     }
 
     @Test
@@ -168,7 +168,7 @@ class DashboardServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
                 .thenReturn(Optional.of(profile));
         doThrow(new AccessDeniedException("denied"))
-                .when(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L));
+                .when(familySecurityUtil).checkCanReadHealthProfileInFamily(same(profile), eq(100L), any(User.class));
 
         assertThrows(AccessDeniedException.class,
                 () -> dashboardService.getDashboardOverview(100L, 10L));
