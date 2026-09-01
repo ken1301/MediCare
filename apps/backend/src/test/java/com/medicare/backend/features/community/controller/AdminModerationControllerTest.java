@@ -112,7 +112,7 @@ class AdminModerationControllerTest {
     }
 
     @Test
-    void deleteGroupPostComment_resolvesLinkedPendingReportsAndClearsTarget() {
+    void deleteGroupPostComment_resolvesLinkedPendingReportsAndRetainsAuditTarget() {
         User admin = User.builder().fullName("Admin").build();
         GroupPostComment comment = GroupPostComment.builder().content("unsafe").build();
         ReportTicket report = ReportTicket.builder()
@@ -127,7 +127,7 @@ class AdminModerationControllerTest {
         assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
         assertThat(report.getResolvedBy()).isSameAs(admin);
         assertThat(report.getResolvedAt()).isNotNull();
-        assertThat(report.getReportedComment()).isNull();
+        assertThat(report.getReportedComment()).isSameAs(comment);
         verify(reportTicketRepository).save(report);
     }
 }

@@ -155,7 +155,6 @@ public class AdminModerationController {
                 report.setResolvedBy(currentAdmin);
                 report.setResolvedAt(java.time.Instant.now());
             }
-            report.setReportedComment(null);
             reportTicketRepository.save(report);
         });
     }
