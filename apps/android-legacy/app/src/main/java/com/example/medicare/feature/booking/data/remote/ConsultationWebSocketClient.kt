@@ -49,7 +49,7 @@ class ConsultationWebSocketClient(
                         Log.e("ConsultationChat", "WebSocket error")
                         onEvent(
                             ConsultationSocketEvent.Disconnected(
-                                null ?: "Mất kết nối phòng tư vấn"
+                                "Mất kết nối phòng tư vấn"
                             )
                         )
                     }
@@ -114,8 +114,10 @@ class ConsultationWebSocketClient(
             val json = JSONObject(payload)
             val threadId = json.optLong("threadId", -1L)
             val code = json.optString("code").takeIf { it.isNotBlank() } ?: return@runCatching null
-            val message = json.optString("message").takeIf { it.isNotBlank() }
-                ?: "Không thể gửi tin nhắn. Vui lòng thử lại sau."
+            val message = com.example.medicare.core.data.network.safeUserMessage(
+                json.optString("message"),
+                "Không thể gửi tin nhắn. Vui lòng thử lại sau."
+            )
             if (threadId != activeThreadId) return@runCatching null
             ConsultationSocketEvent.ErrorReceived(
                 threadId = threadId,

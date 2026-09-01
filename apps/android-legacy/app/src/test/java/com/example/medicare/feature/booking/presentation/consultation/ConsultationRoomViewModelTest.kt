@@ -217,6 +217,38 @@ class ConsultationRoomViewModelTest {
         }
     }
 
+
+    @Test
+    fun errorReceived_masksTechnicalServerMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val thread = thread(status = BookingStatus.ACTIVE)
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread),
+                messagesResult = Result.success(emptyList())
+            )
+            val socket = FakeConsultationSocketGateway()
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+            viewModel.loadRoom(bookingId = 703L)
+            advanceUntilIdle()
+
+            socket.emit(
+                ConsultationSocketEvent.ErrorReceived(
+                    threadId = thread.id,
+                    code = "CONSULTATION_INTERNAL_ERROR",
+                    message = "Failed at com.example.Service.run(Service.kt:10)",
+                    retryable = false,
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals("Không thể gửi tin nhắn. Vui lòng thử lại sau.", viewModel.state.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun thread(status: BookingStatus): ConsultationThreadResponse {
         return ConsultationThreadResponse(
             id = 900L,

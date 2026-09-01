@@ -112,13 +112,28 @@ class ConsultationRoomViewModel(
                 }
 
                 is ConsultationSocketEvent.Disconnected -> {
-                    _state.update { it.copy(isConnected = false, error = event.message) }
+                    _state.update {
+                        it.copy(
+                            isConnected = false,
+                            error = com.example.medicare.core.data.network.safeUserMessage(
+                                event.message,
+                                "Mất kết nối phòng tư vấn"
+                            )
+                        )
+                    }
                     scheduleReconnect(threadId)
                 }
 
                 is ConsultationSocketEvent.ErrorReceived -> {
                     if (event.threadId == threadId) {
-                        _state.update { it.copy(error = event.message) }
+                        _state.update {
+                            it.copy(
+                                error = com.example.medicare.core.data.network.safeUserMessage(
+                                    event.message,
+                                    "Không thể gửi tin nhắn. Vui lòng thử lại sau."
+                                )
+                            )
+                        }
                     }
                 }
 

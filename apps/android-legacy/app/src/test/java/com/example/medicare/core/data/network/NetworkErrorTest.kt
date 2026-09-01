@@ -197,4 +197,13 @@ class NetworkErrorTest {
         val okSuccessEnvelope = ApiResponse<Unit>(success = true)
         okSuccessEnvelope.requireSuccess(defaultFallback)
     }
+
+    @Test
+    fun safeUserMessage_masksTechnicalOrOversizedSocketMessages() {
+        val fallback = "Không thể gửi tin nhắn"
+
+        assertEquals(fallback, safeUserMessage("Failed to connect to https://internal.api", fallback))
+        assertEquals(fallback, safeUserMessage("x".repeat(241), fallback))
+        assertEquals("Phiên tư vấn đang bị hạn chế.", safeUserMessage("  Phiên tư vấn đang bị hạn chế.  ", fallback))
+    }
 }

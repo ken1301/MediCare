@@ -86,6 +86,11 @@ fun safeServerMessage(rawError: String?, fallback: String): String {
     return parsedMessage?.takeIf { it.isNotBlank() && isSafeUserMessage(it) } ?: fallback
 }
 
+fun safeUserMessage(rawMessage: String?, fallback: String): String {
+    val message = rawMessage?.trim()?.takeIf { it.length <= MAX_USER_MESSAGE_LENGTH }
+    return message?.takeIf(::isSafeUserMessage) ?: fallback
+}
+
 fun Throwable.userMessage(fallback: String): String {
     if (this is IOException) {
         return fallback
@@ -105,11 +110,7 @@ fun Throwable.userMessage(fallback: String): String {
     val rawMsg = localizedMessage?.takeIf { it.isNotBlank() }
         ?: message?.takeIf { it.isNotBlank() }
 
-    if (rawMsg.isNullOrBlank() || !isSafeUserMessage(rawMsg)) {
-        return fallback
-    }
-
-    return rawMsg
+    return safeUserMessage(rawMsg, fallback)
 }
 
 fun Throwable.userException(fallback: String): Exception {
@@ -156,5 +157,7 @@ private fun isSafeUserMessage(msg: String): Boolean {
     if (msg.contains("\tat ") || STACK_TRACE_REGEX.containsMatchIn(msg)) return false
     return true
 }
+
+private const val MAX_USER_MESSAGE_LENGTH = 240
 
 private val STACK_TRACE_REGEX = Regex("""\bat\s+([a-zA-Z_][a-zA-Z0-9_]*\.)+[a-zA-Z_][a-zA-Z0-9_]*\s*\(""")
