@@ -117,7 +117,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         Family family = null;
         if (request.getFamilyId() != null) {
             familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
-            family = familyRepository.findById(request.getFamilyId())
+            family = familyRepository.findByIdForUpdate(request.getFamilyId())
                     .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
             if (!Boolean.TRUE.equals(request.getIsChild()) && healthProfileRepository.existsByUserIdAndFamilyIdAndDeletedAtIsNull(userId, request.getFamilyId())) {
                 throw new DuplicateResourceException("HealthProfile", "userId/familyId", userId + "/" + request.getFamilyId());

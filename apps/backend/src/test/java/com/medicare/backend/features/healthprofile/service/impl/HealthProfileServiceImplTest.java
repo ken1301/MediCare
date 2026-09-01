@@ -127,7 +127,7 @@ class HealthProfileServiceImplTest {
 
         when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
         doNothing().when(familySecurityUtil).checkUserBelongsToFamily(10L);
-        when(familyRepository.findById(10L)).thenReturn(Optional.of(family));
+        when(familyRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(family));
         when(healthProfileRepository.existsByUserIdAndFamilyIdAndDeletedAtIsNull(1L, 10L)).thenReturn(true);
 
         assertThrows(DuplicateResourceException.class, () -> healthProfileService.createHealthProfile(1L, request));
