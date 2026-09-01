@@ -8,12 +8,14 @@ import com.example.medicare.feature.health.domain.model.GrowthRecordResponse
 import com.example.medicare.feature.profile.domain.port.MedicalProfileDataSource
 import com.example.medicare.model.HealthProfile
 import com.example.medicare.model.MedicalCondition
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.MediaType.Companion.toMediaType
@@ -534,6 +536,80 @@ class UserMedicalViewModelTest {
         }
     }
 
+
+    @Test
+    fun loadProfile_ignoresStaleResponseAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val firstProfile = profile().copy(id = 10L, name = "Hồ sơ A")
+            val secondProfile = profile().copy(id = 20L, name = "Hồ sơ B")
+            val firstResponse = CompletableDeferred<Result<HealthProfile>>()
+            val repository = FakeMedicalProfileDataSource().apply {
+                getProfileHandler = { profileId ->
+                    if (profileId == 10L) firstResponse.await()
+                    else Result.success(secondProfile)
+                }
+            }
+            val viewModel = UserMedicalViewModel(repository, FakeGrowthApi())
+
+            viewModel.loadProfile(10L)
+            runCurrent()
+            viewModel.loadProfile(20L)
+            advanceUntilIdle()
+
+            assertEquals("Hồ sơ B", viewModel.uiState.value.profileData?.name)
+
+            firstResponse.complete(Result.success(firstProfile))
+            advanceUntilIdle()
+
+            assertEquals("Hồ sơ B", viewModel.uiState.value.profileData?.name)
+            assertEquals("Hồ sơ B", viewModel.uiState.value.fullName)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadGrowthData_ignoresStaleResponseAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val firstRecordsResponse = CompletableDeferred<Response<ApiResponse<List<GrowthRecordResponse>>>>()
+            val growthApi = FakeGrowthApi().apply {
+                getGrowthRecordsHandler = { profileId ->
+                    if (profileId == 10L) firstRecordsResponse.await()
+                    else Response.success(ApiResponse(success = true, data = listOf(record())))
+                }
+                chartResponse = Response.success(ApiResponse(success = true, data = listOf(chartPoint())))
+            }
+            val repository = FakeMedicalProfileDataSource(
+                profile = profile().copy(id = 10L, name = "Hồ sơ A")
+            )
+            val viewModel = UserMedicalViewModel(repository, growthApi)
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.loadGrowthData(10L)
+            runCurrent()
+
+            viewModel.loadProfile(20L)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.growthRecords.isEmpty())
+            assertTrue(viewModel.uiState.value.growthChart.isEmpty())
+
+            firstRecordsResponse.complete(
+                Response.success(ApiResponse(success = true, data = listOf(record())))
+            )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.growthRecords.isEmpty())
+            assertTrue(viewModel.uiState.value.growthChart.isEmpty())
+            assertEquals(false, viewModel.uiState.value.isGrowthLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     private fun profile(): HealthProfile {
         return HealthProfile(
             id = 10L,
@@ -581,9 +657,11 @@ private class FakeMedicalProfileDataSource(
 ) : MedicalProfileDataSource {
     var getFamilyProfileCalls = 0
     var updateProfileCalls = 0
+    var getProfileHandler: (suspend (Long) -> Result<HealthProfile>)? = null
 
     override suspend fun getFamilyProfile(profileId: Long): Result<HealthProfile> {
         getFamilyProfileCalls += 1
+        getProfileHandler?.let { return it(profileId) }
         return getProfileResult ?: profile?.let { Result.success(it) } ?: Result.failure(IllegalStateException("profile not configured"))
     }
 
@@ -620,6 +698,7 @@ private class FakeGrowthApi : GrowthApi {
     var addGrowthCalls = 0
     var getGrowthRecordsError: Throwable? = null
     var addGrowthError: Throwable? = null
+    var getGrowthRecordsHandler: (suspend (Long) -> Response<ApiResponse<List<GrowthRecordResponse>>>)? = null
 
     override suspend fun addGrowthRecord(
         profileId: Long,
@@ -632,6 +711,7 @@ private class FakeGrowthApi : GrowthApi {
 
     override suspend fun getGrowthRecords(profileId: Long): Response<ApiResponse<List<GrowthRecordResponse>>> {
         getGrowthRecordsError?.let { throw it }
+        getGrowthRecordsHandler?.let { return it(profileId) }
         return recordsResponse
     }
 

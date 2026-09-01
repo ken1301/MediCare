@@ -64,6 +64,10 @@ class UserMedicalViewModel(
 
     private val isSavingMedical = AtomicBoolean(false)
     private val isSavingGrowth = AtomicBoolean(false)
+    private val profileRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+    private val growthRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+
+    @Volatile
     private var currentProfileId: Long? = null
 
     fun loadProfile(
@@ -71,8 +75,12 @@ class UserMedicalViewModel(
         clearSuccessMessage: Boolean = true,
         isRefresh: Boolean = false
     ) {
-        val isProfileChanged = currentProfileId != null && currentProfileId != profileId
+        val requestToken = profileRequestToken.incrementAndGet()
+        val isProfileChanged = currentProfileId != profileId
         currentProfileId = profileId
+        if (isProfileChanged) {
+            growthRequestToken.incrementAndGet()
+        }
 
         viewModelScope.launch {
             _uiState.update {
@@ -81,6 +89,11 @@ class UserMedicalViewModel(
                     profileLoadError = null,
                     error = null,
                     successMessage = if (clearSuccessMessage) null else it.successMessage,
+                    profileData = if (isProfileChanged) null else it.profileData,
+                    growthRecords = if (isProfileChanged) emptyList() else it.growthRecords,
+                    growthChart = if (isProfileChanged) emptyList() else it.growthChart,
+                    isGrowthLoading = if (isProfileChanged) false else it.isGrowthLoading,
+                    growthError = if (isProfileChanged) null else it.growthError,
                     growthWeight = if (isProfileChanged) "" else it.growthWeight,
                     growthHeight = if (isProfileChanged) "" else it.growthHeight,
                     growthHeadCircumference = if (isProfileChanged) "" else it.growthHeadCircumference,
@@ -88,7 +101,10 @@ class UserMedicalViewModel(
                 )
             }
             val result = repository.getFamilyProfile(profileId)
+            if (!isCurrentProfileRequest(requestToken, profileId)) return@launch
+
             result.onSuccess { profile ->
+                if (!isCurrentProfileRequest(requestToken, profileId)) return@onSuccess
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -108,6 +124,7 @@ class UserMedicalViewModel(
                     )
                 }
             }.onFailure { e ->
+                if (!isCurrentProfileRequest(requestToken, profileId)) return@onFailure
                 val message = e.userMessage("Không thể tải hồ sơ sức khỏe")
                 _uiState.update {
                     it.copy(
@@ -121,15 +138,20 @@ class UserMedicalViewModel(
     }
 
     fun loadGrowthData(profileId: Long) {
+        val requestToken = growthRequestToken.incrementAndGet()
         viewModelScope.launch {
+            if (!isCurrentGrowthRequest(requestToken)) return@launch
             _uiState.update { it.copy(isGrowthLoading = true, growthError = null) }
             try {
                 val recordsResponse = growthApi.getGrowthRecords(profileId)
+                if (!isCurrentGrowthRequest(requestToken)) return@launch
                 val chartResponse = growthApi.getGrowthChart(profileId)
+                if (!isCurrentGrowthRequest(requestToken)) return@launch
 
                 if (recordsResponse.isSuccessful && chartResponse.isSuccessful) {
                     val records = recordsResponse.requireList("Không thể tải dữ liệu tăng trưởng")
                     val chart = chartResponse.requireList("Không thể tải biểu đồ tăng trưởng")
+                    if (!isCurrentGrowthRequest(requestToken)) return@launch
                     _uiState.update {
                         it.copy(
                             isGrowthLoading = false,
@@ -144,6 +166,7 @@ class UserMedicalViewModel(
                     } else {
                         recordsResponse.errorMessage("Không thể tải dữ liệu tăng trưởng")
                     }
+                    if (!isCurrentGrowthRequest(requestToken)) return@launch
                     _uiState.update {
                         it.copy(
                             isGrowthLoading = false,
@@ -152,6 +175,7 @@ class UserMedicalViewModel(
                     }
                 }
             } catch (e: Exception) {
+                if (!isCurrentGrowthRequest(requestToken)) return@launch
                 _uiState.update {
                     it.copy(
                         isGrowthLoading = false,
@@ -161,6 +185,12 @@ class UserMedicalViewModel(
             }
         }
     }
+
+    private fun isCurrentProfileRequest(requestToken: Long, profileId: Long): Boolean =
+        profileRequestToken.get() == requestToken && currentProfileId == profileId
+
+    private fun isCurrentGrowthRequest(requestToken: Long): Boolean =
+        growthRequestToken.get() == requestToken
 
     fun onFullNameChange(value: String) {
         _uiState.update { it.copy(fullName = value) }
@@ -278,8 +308,8 @@ class UserMedicalViewModel(
                             growthError = null
                         )
                     }
-                    loadGrowthData(profileId)
                     loadProfile(profileId, clearSuccessMessage = false, isRefresh = true)
+                    loadGrowthData(profileId)
                 } else {
                     _uiState.update {
                         it.copy(
