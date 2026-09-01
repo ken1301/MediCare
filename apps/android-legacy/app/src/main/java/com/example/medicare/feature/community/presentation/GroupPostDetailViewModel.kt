@@ -78,6 +78,7 @@ class GroupPostDetailViewModel(
 
     private val _uiState = MutableStateFlow(GroupPostDetailState())
     private val commentRequestToken = AtomicLong(0L)
+    private val postLoadToken = AtomicLong(0L)
     val uiState: StateFlow<GroupPostDetailState> = _uiState.asStateFlow()
 
     private val fallbackKickReason = "Điều phối thành viên từ màn bài viết nhóm"
@@ -124,30 +125,39 @@ class GroupPostDetailViewModel(
     }
 
     fun loadPosts() {
+        val requestedTab = _uiState.value.activeTab
+        val requestToken = postLoadToken.incrementAndGet()
         viewModelScope.launch {
+            if (!isCurrentPostLoad(requestedTab, requestToken)) return@launch
             _uiState.update { it.copy(isLoading = true, postLoadError = null) }
             try {
-                when (_uiState.value.activeTab) {
-                    GroupPostTab.APPROVED -> {
-                        val posts = communityRepository.posts(groupId)
-                        _uiState.update { it.copy(approvedPosts = posts) }
-                    }
-                    GroupPostTab.MY_POSTS -> {
-                        val posts = communityRepository.myPosts(groupId)
-                        _uiState.update { it.copy(myPosts = posts) }
-                    }
-                    GroupPostTab.PENDING -> {
-                        val posts = communityRepository.pendingPosts(groupId)
-                        _uiState.update { it.copy(pendingPosts = posts) }
+                val posts = when (requestedTab) {
+                    GroupPostTab.APPROVED -> communityRepository.posts(groupId)
+                    GroupPostTab.MY_POSTS -> communityRepository.myPosts(groupId)
+                    GroupPostTab.PENDING -> communityRepository.pendingPosts(groupId)
+                }
+                if (!isCurrentPostLoad(requestedTab, requestToken)) return@launch
+                _uiState.update { state ->
+                    when (requestedTab) {
+                        GroupPostTab.APPROVED -> state.copy(approvedPosts = posts)
+                        GroupPostTab.MY_POSTS -> state.copy(myPosts = posts)
+                        GroupPostTab.PENDING -> state.copy(pendingPosts = posts)
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(postLoadError = e.userMessage("Đã có lỗi xảy ra")) }
+                if (isCurrentPostLoad(requestedTab, requestToken)) {
+                    _uiState.update { it.copy(postLoadError = e.userMessage("Đã có lỗi xảy ra")) }
+                }
             } finally {
-                _uiState.update { it.copy(isLoading = false) }
+                if (isCurrentPostLoad(requestedTab, requestToken)) {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
+
+    private fun isCurrentPostLoad(requestedTab: GroupPostTab, requestToken: Long): Boolean =
+        requestToken == postLoadToken.get() && _uiState.value.activeTab == requestedTab
 
     fun approvePost(postId: Long) {
         if (_uiState.value.inFlightModerationPostIds.contains(postId)) return

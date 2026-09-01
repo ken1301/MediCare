@@ -94,6 +94,51 @@ class GroupPostDetailViewModelTest {
     }
 
     @Test
+    fun rapidTabSwitch_ignoresStalePostResponseAndLoadingState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val approvedGate = CompletableDeferred<Response<ApiResponse<PageResponse<GroupPost>>>>()
+            val myPostsGate = CompletableDeferred<Response<ApiResponse<PageResponse<GroupPost>>>>()
+            val approvedPost = GroupPost(id = 10L, socialGroupId = 1L, content = "Approved")
+            val myPost = GroupPost(id = 20L, socialGroupId = 1L, content = "My post")
+            val api = FakeCommunityApi().apply {
+                postsHandler = { approvedGate.await() }
+                myPostsHandler = { myPostsGate.await() }
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(1L, repository, createFakeSecureSessionManager())
+
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isLoading)
+
+            viewModel.setTab(GroupPostTab.MY_POSTS)
+            testScheduler.runCurrent()
+            assertEquals(GroupPostTab.MY_POSTS, viewModel.uiState.value.activeTab)
+            assertTrue(viewModel.uiState.value.isLoading)
+
+            approvedGate.complete(
+                Response.success(ApiResponse(true, PageResponse(listOf(approvedPost), 0, 10, 1, 1, true), "ok"))
+            )
+            testScheduler.runCurrent()
+
+            assertTrue(viewModel.uiState.value.isLoading)
+            assertTrue(viewModel.uiState.value.approvedPosts.isEmpty())
+
+            myPostsGate.complete(
+                Response.success(ApiResponse(true, PageResponse(listOf(myPost), 0, 10, 1, 1, true), "ok"))
+            )
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(listOf(myPost), viewModel.uiState.value.myPosts)
+            assertTrue(viewModel.uiState.value.approvedPosts.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun clearTransientMessage_preservesPostLoadError() {
         val state = GroupPostDetailState(
             postLoadError = "Đã có lỗi xảy ra",
@@ -484,6 +529,8 @@ private class FakeCommunityApi : CommunityApi {
 
     var postsResult: Response<ApiResponse<PageResponse<GroupPost>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
+    var postsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPost>>>)? = null
+    var myPostsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPost>>>)? = null
 
     var likeGroupPostCompletable: CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>? = null
     var likeGroupPostResult: Response<ApiResponse<GroupPostInteractionResponse>>? = null
@@ -501,11 +548,15 @@ private class FakeCommunityApi : CommunityApi {
     override suspend fun join(id: Long): Response<ApiResponse<ChatGroupPreview>> =
         Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group"), "ok"))
 
-    override suspend fun posts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
-        postsResult.also { postsCallCount++ }
+    override suspend fun posts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> {
+        postsHandler?.let { return it(id) }
+        return postsResult.also { postsCallCount++ }
+    }
 
-    override suspend fun myPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
-        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+    override suspend fun myPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> {
+        myPostsHandler?.let { return it(id) }
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+    }
 
     override suspend fun pendingPosts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
