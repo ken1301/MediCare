@@ -135,7 +135,7 @@ public class ChatServiceImpl implements ChatService {
     public void reportGroupMessage(Long messageId, Long reporterId, String reason) {
         User reporter = userRepository.findById(reporterId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", reporterId));
-        GroupChatMessage message = groupChatMessageRepository.findById(messageId)
+        GroupChatMessage message = groupChatMessageRepository.findByIdForUpdate(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupChatMessage", messageId));
         ChatGroup group = message.getGroup();
         if (group == null) {

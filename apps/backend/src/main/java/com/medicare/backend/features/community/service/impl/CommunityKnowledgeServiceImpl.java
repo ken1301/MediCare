@@ -733,7 +733,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void reportComment(Long commentId, ReportPostRequest request) {
         User currentUser = getCurrentUser();
-        GroupPostComment comment = groupPostCommentRepository.findById(commentId)
+        GroupPostComment comment = groupPostCommentRepository.findByIdForUpdate(commentId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
         if (comment.getDeletedAt() != null) {
             throw new BadRequestException("Không thể báo cáo bình luận đã bị gỡ");

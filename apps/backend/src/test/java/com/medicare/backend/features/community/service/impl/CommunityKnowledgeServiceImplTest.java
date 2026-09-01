@@ -223,7 +223,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
 
         when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
-        when(groupPostCommentRepository.findById(77L)).thenReturn(Optional.of(comment));
+        when(groupPostCommentRepository.findByIdForUpdate(77L)).thenReturn(Optional.of(comment));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(reportTicketRepository.existsByReporterIdAndReportedCommentIdAndStatus(
                 2L, 77L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))

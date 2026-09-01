@@ -160,7 +160,7 @@ class ChatServiceImplTest {
         message.setId(600L);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(reporter));
-        when(groupChatMessageRepository.findById(600L)).thenReturn(Optional.of(message));
+        when(groupChatMessageRepository.findByIdForUpdate(600L)).thenReturn(Optional.of(message));
         when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
 
         chatService.reportGroupMessage(600L, 1L, "Nội dung không phù hợp");
@@ -185,7 +185,7 @@ class ChatServiceImplTest {
         message.setId(600L);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(reporter));
-        when(groupChatMessageRepository.findById(600L)).thenReturn(Optional.of(message));
+        when(groupChatMessageRepository.findByIdForUpdate(600L)).thenReturn(Optional.of(message));
         when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
         when(reportTicketRepository.existsByReporterIdAndReportedChatMessageIdAndStatus(
                 1L, 600L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
