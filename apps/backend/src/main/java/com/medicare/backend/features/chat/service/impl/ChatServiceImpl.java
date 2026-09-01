@@ -80,7 +80,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ChatMessageResponse saveGroupMessage(Long groupId, Long senderId, String content) {
-        ChatGroup group = chatGroupRepository.findById(groupId)
+        ChatGroup group = chatGroupRepository.findByIdForUpdate(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", senderId));

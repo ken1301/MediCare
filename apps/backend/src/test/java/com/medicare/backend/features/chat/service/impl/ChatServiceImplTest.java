@@ -101,7 +101,7 @@ class ChatServiceImplTest {
                 .build();
         group.setId(22L);
 
-        when(chatGroupRepository.findById(22L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(group));
         when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
         when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
 
@@ -119,7 +119,7 @@ class ChatServiceImplTest {
                 .build();
         group.setId(22L);
 
-        when(chatGroupRepository.findById(22L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(group));
         when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
         when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
         when(groupChatMessageRepository.save(org.mockito.ArgumentMatchers.any(GroupChatMessage.class))).thenAnswer(invocation -> {
@@ -136,6 +136,8 @@ class ChatServiceImplTest {
                 .thenReturn(List.of(m1, m2));
 
         chatService.saveGroupMessage(22L, 1L, "Xin chào nhóm");
+
+        verify(chatGroupRepository).findByIdForUpdate(22L);
 
         verify(notificationService).createNotificationForUsers(
                 argThat(users -> users.size() == 1 && users.get(0).getId().equals(2L)),
@@ -223,7 +225,7 @@ class ChatServiceImplTest {
                 .build();
         group.setId(22L);
 
-        when(chatGroupRepository.findById(22L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(group));
         when(userRepository.findById(1L)).thenReturn(Optional.of(sender));
         when(userGroupMembershipRepository.existsByGroupIdAndUserId(22L, 1L)).thenReturn(true);
 
