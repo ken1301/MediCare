@@ -10,6 +10,6 @@ import java.util.List;
 @Repository
 public interface ArticleRepository extends JpaRepository<Article, Long> {
     @EntityGraph(attributePaths = "author")
-    List<Article> findAllByOrderByCreatedAtDesc();
+    List<Article> findTop100ByOrderByCreatedAtDesc();
 }
 

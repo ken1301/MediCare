@@ -931,7 +931,7 @@ class CommunityKnowledgeServiceImplTest {
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
         when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
-        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2));
+        when(articleRepository.findTop100ByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2));
 
         ArticleLikeRepository.ArticleCountProjection likeSummary = org.mockito.Mockito.mock(ArticleLikeRepository.ArticleCountProjection.class);
         when(likeSummary.getArticleId()).thenReturn(101L);
@@ -971,7 +971,7 @@ class CommunityKnowledgeServiceImplTest {
     @Test
     void getArticles_returnsEmptyListWithoutCallingBatchQueriesWhenNoArticles() {
         CommunityKnowledgeServiceImpl service = service();
-        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+        when(articleRepository.findTop100ByOrderByCreatedAtDesc()).thenReturn(List.of());
 
         var response = service.getArticles();
 
@@ -1048,7 +1048,7 @@ class CommunityKnowledgeServiceImplTest {
                 .build();
         publicGroupTim.setId(402L);
 
-        when(articleRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2, article3));
+        when(articleRepository.findTop100ByOrderByCreatedAtDesc()).thenReturn(List.of(article1, article2, article3));
 
         when(articleLikeRepository.countByArticleIdIn(any())).thenReturn(List.of());
         when(articleCommentRepository.countByArticleIdIn(any())).thenReturn(List.of());

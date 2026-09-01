@@ -110,7 +110,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public List<ArticleResponse> getArticles() {
-        List<Article> articles = articleRepository.findAllByOrderByCreatedAtDesc();
+        List<Article> articles = articleRepository.findTop100ByOrderByCreatedAtDesc();
         if (articles.isEmpty()) {
             return List.of();
         }
