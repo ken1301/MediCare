@@ -638,7 +638,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public GroupPostResponse createGroupPost(Long groupId, CreateGroupPostRequest request) {
         User currentUser = getCurrentUser();
-        ChatGroup chatGroup = getChatGroupOrThrow(groupId);
+        ChatGroup chatGroup = getChatGroupForUpdate(groupId);
         ensureCanEnterGroup(groupId, currentUser);
         ensureGroupWritable(chatGroup, "dang bai");
         enforceSlowMode(groupId, currentUser);

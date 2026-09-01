@@ -558,7 +558,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5))).thenReturn(1L);
         when(groupPostRepository.save(any(GroupPost.class))).thenAnswer(invocation -> {
@@ -632,7 +632,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(user.getEmail()));
 
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
         when(redisAtomicCounter.increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5))).thenReturn(2L);
 
@@ -654,7 +654,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(doctor.getEmail()));
 
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
-        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(chatGroupRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 6L)).thenReturn(true);
         when(groupPostRepository.save(any(GroupPost.class))).thenAnswer(invocation -> {
             GroupPost saved = invocation.getArgument(0);
