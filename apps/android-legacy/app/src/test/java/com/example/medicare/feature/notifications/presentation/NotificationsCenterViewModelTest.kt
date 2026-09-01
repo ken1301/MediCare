@@ -28,6 +28,41 @@ import java.util.ArrayDeque
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationsCenterViewModelTest {
 
+
+    @Test
+    fun refresh_ignoresStaleNotificationResponse() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleResponse = CompletableDeferred<Response<ApiResponse<PageResponse<NotificationItem>>>>()
+            var serveStale = true
+            val current = notification(id = 2L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val api = FakeNotificationApi().apply {
+                getNotificationsHandler = {
+                    if (serveStale) staleResponse.await()
+                    else successPage(listOf(current))
+                }
+                unreadCountResponses += successUnreadCount(1)
+                unreadCountResponses += successUnreadCount(1)
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            runCurrent()
+            serveStale = false
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.uiState.value.notifications.map { it.id })
+
+            staleResponse.complete(successPage(listOf(notification(1L, false, "2026-06-17T08:00:00Z"))))
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.uiState.value.notifications.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun loadNotifications_fallsBackToDerivedUnreadCountWhenCountRequestFails() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -332,6 +367,7 @@ class NotificationsCenterViewModelTest {
 private class FakeNotificationApi : NotificationApi {
     val notificationsResponses = ArrayDeque<Response<ApiResponse<PageResponse<NotificationItem>>>>()
     val unreadCountResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
+    var getNotificationsHandler: (suspend () -> Response<ApiResponse<PageResponse<NotificationItem>>>)? = null
     val markAllResponses = ArrayDeque<Response<ApiResponse<UnreadCountResponse>>>()
     val markAsReadResponses = mutableMapOf<Long, ArrayDeque<Response<ApiResponse<NotificationItem>>>>()
     var markAsReadCompletable: CompletableDeferred<Response<ApiResponse<NotificationItem>>>? = null
@@ -348,6 +384,7 @@ private class FakeNotificationApi : NotificationApi {
         size: Int
     ): Response<ApiResponse<PageResponse<NotificationItem>>> {
         getNotificationsThrowable?.let { throw it }
+        getNotificationsHandler?.let { return it() }
         return notificationsResponses.removeFirst()
     }
 

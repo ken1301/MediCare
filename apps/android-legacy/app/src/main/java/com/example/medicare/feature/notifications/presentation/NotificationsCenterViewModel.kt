@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import java.util.Date
 import java.util.LinkedHashMap
 import java.util.Locale
@@ -43,14 +44,18 @@ class NotificationsCenterViewModel(
     val uiState: StateFlow<NotificationsUiState> = _uiState.asStateFlow()
 
     private val inFlightReadIds = ConcurrentHashMap.newKeySet<Long>()
+    private val notificationLoadToken = AtomicLong(0L)
 
     fun loadNotifications(_profileId: Long?) {
+        val requestToken = notificationLoadToken.incrementAndGet()
         viewModelScope.launch {
+            if (notificationLoadToken.get() != requestToken) return@launch
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
                 val (listResponse, countResponse) = withContext(ioDispatcher) {
                     notificationApi.getNotifications() to notificationApi.getUnreadCount()
                 }
+                if (notificationLoadToken.get() != requestToken) return@launch
                 if (listResponse.isSuccessful) {
                     val list = listResponse.requireData("Không thể tải danh sách thông báo").content
                     val sortedList = list.sortedByDescending { parseIsoDate(it.createdAt)?.time ?: 0L }
@@ -69,6 +74,7 @@ class NotificationsCenterViewModel(
                         countError = countResponse.errorMessage("Không thể tải số thông báo chưa đọc")
                         sortedList.count { notification -> !notification.isRead }
                     }
+                    if (notificationLoadToken.get() != requestToken) return@launch
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -79,6 +85,7 @@ class NotificationsCenterViewModel(
                         )
                     }
                 } else {
+                    if (notificationLoadToken.get() != requestToken) return@launch
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -87,11 +94,13 @@ class NotificationsCenterViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = e.userMessage("Lỗi kết nối mạng")
-                    )
+                if (notificationLoadToken.get() == requestToken) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = e.userMessage("Lỗi kết nối mạng")
+                        )
+                    }
                 }
             }
         }
