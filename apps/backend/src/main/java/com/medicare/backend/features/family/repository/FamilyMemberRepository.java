@@ -14,7 +14,7 @@ import java.util.Optional;
 @Repository
 public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long> {
     List<FamilyMember> findAllByFamilyId(Long familyId);
-    @Query("SELECT fm FROM FamilyMember fm JOIN FETCH fm.user WHERE fm.family.id = :familyId")
+    @Query("SELECT fm FROM FamilyMember fm JOIN FETCH fm.user WHERE fm.family.id = :familyId ORDER BY fm.joinedAt ASC, fm.id ASC")
     List<FamilyMember> findAllByFamilyIdWithUser(@Param("familyId") Long familyId);
     @Query("SELECT fm.family.id AS familyId, COUNT(fm.id) AS count FROM FamilyMember fm WHERE fm.family.id IN :familyIds GROUP BY fm.family.id")
     List<FamilyMemberCountProjection> countByFamilyIdIn(@Param("familyIds") Collection<Long> familyIds);

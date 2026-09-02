@@ -27,6 +27,7 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
                 AND grant.revokedAt IS NULL
             WHERE hp.deletedAt IS NULL
               AND (hp.family.id = :familyId OR grant.id IS NOT NULL)
+            ORDER BY hp.createdAt ASC, hp.id ASC
             """)
     List<HealthProfile> findReadableByFamilyIdAndDeletedAtIsNull(@Param("familyId") Long familyId);
     @EntityGraph(attributePaths = {"family"})
@@ -44,7 +45,15 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     boolean existsByUserIdAndFamilyIdAndDeletedAtIsNull(Long userId, Long familyId);
     boolean existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(Long userId);
     Optional<HealthProfile> findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(Long userId);
-    List<HealthProfile> findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(Long familyId);
+    @Query("""
+            SELECT hp
+            FROM HealthProfile hp
+            WHERE hp.family.id = :familyId
+              AND hp.isChild = true
+              AND hp.deletedAt IS NULL
+            ORDER BY hp.createdAt ASC, hp.id ASC
+            """)
+    List<HealthProfile> findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(@Param("familyId") Long familyId);
     @Query("""
             SELECT DISTINCT hp
             FROM HealthProfile hp
