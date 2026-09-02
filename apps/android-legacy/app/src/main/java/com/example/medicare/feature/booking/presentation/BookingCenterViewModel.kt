@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class BookingCenterUiState(
     val isLoading: Boolean = false,
@@ -39,6 +40,7 @@ class BookingCenterViewModel(
 
     private val _uiState = MutableStateFlow(BookingCenterUiState())
     val uiState: StateFlow<BookingCenterUiState> = _uiState.asStateFlow()
+    private val submissionInFlight = AtomicBoolean(false)
 
     fun refresh(canAccessDoctorWorkspace: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -98,11 +100,11 @@ class BookingCenterViewModel(
     fun createBooking(profileId: Long?, canAccessDoctorWorkspace: Boolean) {
         val snapshot = _uiState.value
         val doctorId = snapshot.selectedDoctorId
-        if (profileId == null) {
+        if (profileId == null || profileId <= 0L) {
             _uiState.update { it.copy(error = "Hãy chọn đúng hồ sơ sức khỏe trước khi gửi yêu cầu") }
             return
         }
-        if (doctorId == null) {
+        if (doctorId == null || doctorId <= 0L) {
             _uiState.update { it.copy(error = "Vui lòng chọn bác sĩ") }
             return
         }
@@ -111,6 +113,7 @@ class BookingCenterViewModel(
             return
         }
 
+        if (!submissionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
@@ -137,6 +140,8 @@ class BookingCenterViewModel(
                         error = e.userMessage("Không thể gửi yêu cầu đặt lịch")
                     )
                 }
+            } finally {
+                submissionInFlight.set(false)
             }
         }
     }
@@ -149,6 +154,10 @@ class BookingCenterViewModel(
         canAccessDoctorWorkspace: Boolean,
         requestType: BookingRequestType
     ) {
+        if (bookingId <= 0L) {
+            _uiState.update { it.copy(isSubmitting = false, error = "Yêu cầu đặt lịch không hợp lệ", message = null) }
+            return
+        }
         BookingScheduleValidation.validate(
             scheduledAtIso = scheduledAtIso,
             requestType = requestType,
@@ -158,6 +167,7 @@ class BookingCenterViewModel(
             _uiState.update { it.copy(isSubmitting = false, error = validationError, message = null) }
             return
         }
+        if (!submissionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
@@ -176,6 +186,8 @@ class BookingCenterViewModel(
                         error = e.userMessage("Không thể xác nhận lịch")
                     )
                 }
+            } finally {
+                submissionInFlight.set(false)
             }
         }
     }
@@ -185,10 +197,15 @@ class BookingCenterViewModel(
         rejectionReason: String,
         canAccessDoctorWorkspace: Boolean
     ) {
+        if (bookingId <= 0L) {
+            _uiState.update { it.copy(isSubmitting = false, error = "Yêu cầu đặt lịch không hợp lệ", message = null) }
+            return
+        }
         if (rejectionReason.isBlank()) {
             _uiState.update { it.copy(error = "Lý do từ chối không được để trống") }
             return
         }
+        if (!submissionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
@@ -202,6 +219,8 @@ class BookingCenterViewModel(
                         error = e.userMessage("Không thể từ chối yêu cầu")
                     )
                 }
+            } finally {
+                submissionInFlight.set(false)
             }
         }
     }
@@ -211,6 +230,11 @@ class BookingCenterViewModel(
         cancellationReason: String,
         canAccessDoctorWorkspace: Boolean
     ) {
+        if (bookingId <= 0L) {
+            _uiState.update { it.copy(isSubmitting = false, error = "Yêu cầu đặt lịch không hợp lệ", message = null) }
+            return
+        }
+        if (!submissionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
@@ -224,6 +248,8 @@ class BookingCenterViewModel(
                         error = e.userMessage("Không thể hủy yêu cầu")
                     )
                 }
+            } finally {
+                submissionInFlight.set(false)
             }
         }
     }
