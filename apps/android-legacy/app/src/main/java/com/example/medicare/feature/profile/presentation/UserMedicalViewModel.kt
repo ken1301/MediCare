@@ -264,7 +264,7 @@ class UserMedicalViewModel(
     }
 
     fun onGrowthNotesChange(value: String) {
-        _uiState.update { it.copy(growthNotes = value, growthError = null) }
+        _uiState.update { it.copy(growthNotes = value.take(MAX_MEDICAL_TEXT_LENGTH), growthError = null) }
     }
 
     fun saveGrowthRecord(profileId: Long) {
@@ -285,16 +285,28 @@ class UserMedicalViewModel(
         val weight = state.growthWeight.toDoubleOrNull()
         val height = state.growthHeight.toDoubleOrNull()
         val headCircumference = state.growthHeadCircumference.toDoubleOrNull()
+        val profileBirthDate = state.profileData?.dateOfBirth
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
         val validationError = when {
             recordDate == null -> "Vui lòng chọn ngày ghi nhận"
             recordDate.isAfter(LocalDate.now(BUSINESS_ZONE)) -> "Ngày ghi nhận không được ở tương lai"
+            profileBirthDate != null && recordDate.isBefore(profileBirthDate) ->
+                "Ngày ghi nhận không được trước ngày sinh"
             weight == null -> "Vui lòng nhập cân nặng"
             weight < 1.0 || weight > 150.0 -> "Cân nặng phải trong khoảng 1 - 150 kg"
+            state.growthWeight.toBigDecimalOrNull()?.scale()?.let { it > MAX_WEIGHT_FRACTION_DIGITS } == true ->
+                "Cân nặng chỉ được tối đa $MAX_WEIGHT_FRACTION_DIGITS chữ số thập phân"
             height == null -> "Vui lòng nhập chiều cao"
             height < 30.0 || height > 250.0 -> "Chiều cao phải trong khoảng 30 - 250 cm"
+            state.growthHeight.toBigDecimalOrNull()?.scale()?.let { it > MAX_HEIGHT_FRACTION_DIGITS } == true ->
+                "Chiều cao chỉ được tối đa $MAX_HEIGHT_FRACTION_DIGITS chữ số thập phân"
             headCircumference != null && (headCircumference < 20.0 || headCircumference > 70.0) ->
                 "Vòng đầu phải trong khoảng 20 - 70 cm"
+            state.growthHeadCircumference.toBigDecimalOrNull()?.scale()?.let { it > MAX_HEIGHT_FRACTION_DIGITS } == true ->
+                "Vòng đầu chỉ được tối đa $MAX_HEIGHT_FRACTION_DIGITS chữ số thập phân"
+            state.growthNotes.length > MAX_MEDICAL_TEXT_LENGTH ->
+                "Ghi chú không được vượt quá $MAX_MEDICAL_TEXT_LENGTH ký tự"
             else -> null
         }
 

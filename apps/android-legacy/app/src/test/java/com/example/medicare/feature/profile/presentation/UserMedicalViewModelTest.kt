@@ -58,6 +58,53 @@ class UserMedicalViewModelTest {
     }
 
     @Test
+    fun saveGrowthRecord_rejectsDateBeforeProfileBirthDateBeforeCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val growthApi = FakeGrowthApi()
+            val viewModel = UserMedicalViewModel(repository, growthApi)
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.onGrowthRecordDateChange("2022-06-17")
+            viewModel.onGrowthWeightChange("12.5")
+            viewModel.onGrowthHeightChange("85")
+            viewModel.saveGrowthRecord(profileId = 10L)
+            advanceUntilIdle()
+
+            assertEquals("Ngày ghi nhận không được trước ngày sinh", viewModel.uiState.value.growthError)
+            assertEquals(0, growthApi.addGrowthCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun saveGrowthRecord_rejectsBackendIncompatiblePrecisionBeforeCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource(profile = profile())
+            val growthApi = FakeGrowthApi()
+            val viewModel = UserMedicalViewModel(repository, growthApi)
+
+            viewModel.loadProfile(10L)
+            advanceUntilIdle()
+            viewModel.onGrowthWeightChange("12.345")
+            viewModel.onGrowthHeightChange("85")
+            viewModel.saveGrowthRecord(profileId = 10L)
+            advanceUntilIdle()
+
+            assertEquals("Cân nặng chỉ được tối đa 2 chữ số thập phân", viewModel.uiState.value.growthError)
+            assertEquals(0, growthApi.addGrowthCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun saveGrowthRecord_clearsDraftAndReloadsOnSuccess() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
