@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.medicare.core.presentation.theme.CardBackground
@@ -181,6 +184,7 @@ fun PostCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onLikeClick(post) }
+                        .semantics(mergeDescendants = true) { role = Role.Button }
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -204,6 +208,7 @@ fun PostCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { onCommentClick(post) }
+                        .semantics(mergeDescendants = true) { role = Role.Button }
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
@@ -69,6 +70,7 @@ fun PostDetailScreen(
     val comments = viewModel.commentsFlow.collectAsLazyPagingItems()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     var inputText by remember { mutableStateOf("") }
     var replyingToComment by remember { mutableStateOf<Comment?>(null) }
@@ -150,7 +152,7 @@ fun PostDetailScreen(
         ) {
             val refreshState = comments.loadState.refresh
 
-            LazyColumn(
+            LazyColumn(state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 12.dp),
@@ -194,7 +196,9 @@ fun PostDetailScreen(
                                 }
                             }
                         },
-                        onCommentClick = {},
+                        onCommentClick = {
+                            scope.launch { listState.animateScrollToItem(index = 2) }
+                        },
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
