@@ -1,14 +1,19 @@
 package com.medicare.backend.features.cabinet.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.cabinet.dto.request.CabinetCreateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineUpdateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineRequest;
 import com.medicare.backend.features.cabinet.entity.CabinetMedicine;
+import com.medicare.backend.features.cabinet.entity.CabinetMedicineIdempotencyRecord;
 import com.medicare.backend.features.cabinet.entity.MedicineCabinet;
+import com.medicare.backend.features.cabinet.dto.response.CabinetMedicineResponse;
 import com.medicare.backend.features.cabinet.mapper.CabinetMapper;
 import com.medicare.backend.features.cabinet.repository.CabinetMedicineRepository;
+import com.medicare.backend.features.cabinet.repository.CabinetMedicineIdempotencyRecordRepository;
 import com.medicare.backend.features.cabinet.repository.MedicineCabinetRepository;
+import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
@@ -17,9 +22,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
@@ -29,8 +36,12 @@ import java.util.TimeZone;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,6 +57,10 @@ class MedicineCabinetServiceImplTest {
     private CabinetMapper cabinetMapper;
     @Mock
     private FamilySecurityUtil familySecurityUtil;
+    @Mock
+    private CabinetMedicineIdempotencyRecordRepository idempotencyRecordRepository;
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
     private MedicineCabinetServiceImpl service;
@@ -96,6 +111,98 @@ class MedicineCabinetServiceImplTest {
         verify(cabinetRepository, never()).findById(10L);
         assertEquals(new BigDecimal("7"), existing.getQuantity());
         verify(medicineRepository).save(existing);
+    }
+
+    @Test
+    void addMedicineWithSameIdempotencyKeyReplaysWithoutAddingQuantityTwice() throws Exception {
+        Family family = new Family();
+        family.setId(20L);
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(10L);
+        CabinetMedicine saved = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Paracetamol")
+                .quantity(new BigDecimal("5"))
+                .build();
+        User user = User.builder().email("member@example.com").build();
+        user.setId(99L);
+        CabinetMedicineResponse response = CabinetMedicineResponse.builder()
+                .id(30L)
+                .medicineName("Paracetamol")
+                .quantity(new BigDecimal("5"))
+                .build();
+        CabinetMedicineIdempotencyRecord record = CabinetMedicineIdempotencyRecord.builder()
+                .user(user)
+                .cabinetId(10L)
+                .status("IN_PROGRESS")
+                .expiresAt(Instant.now().plusSeconds(3600))
+                .build();
+
+        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(anyLong(), anyString()))
+                .thenReturn(Optional.empty(), Optional.of(record), Optional.of(record));
+        when(idempotencyRecordRepository.tryClaim(
+                anyLong(), anyLong(), anyString(), anyString(), any(Instant.class)))
+                .thenAnswer(invocation -> {
+                    record.setRequestHash(invocation.getArgument(3, String.class));
+                    return 1;
+                });
+        when(medicineRepository.findByCabinetIdAndMedicineNameIgnoreCase(10L, "Paracetamol"))
+                .thenReturn(Optional.empty());
+        when(medicineRepository.save(any(CabinetMedicine.class))).thenReturn(saved);
+        when(cabinetMapper.toMedicineResponse(saved)).thenReturn(response);
+
+        CabinetMedicineRequest request = CabinetMedicineRequest.builder()
+                .medicineName("Paracetamol")
+                .quantity(new BigDecimal("5"))
+                .build();
+
+        CabinetMedicineResponse first = service.addMedicine(10L, request, "ocr-batch-item-1");
+        CabinetMedicineResponse replay = service.addMedicine(10L, request, "ocr-batch-item-1");
+
+        assertEquals(response, first);
+        assertEquals(response, replay);
+        assertEquals("COMPLETED", record.getStatus());
+        verify(medicineRepository, times(1))
+                .findByCabinetIdAndMedicineNameIgnoreCase(10L, "Paracetamol");
+        verify(medicineRepository, times(1)).save(any(CabinetMedicine.class));
+        verify(idempotencyRecordRepository, times(1)).save(record);
+    }
+
+    @Test
+    void addMedicineRejectsIdempotencyKeyReuseWithDifferentPayload() {
+        Family family = new Family();
+        family.setId(20L);
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(10L);
+        User user = User.builder().email("member@example.com").build();
+        user.setId(99L);
+        CabinetMedicineIdempotencyRecord record = CabinetMedicineIdempotencyRecord.builder()
+                .user(user)
+                .cabinetId(10L)
+                .requestHash("different-payload")
+                .status("COMPLETED")
+                .expiresAt(Instant.now().plusSeconds(3600))
+                .build();
+
+        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(anyLong(), anyString()))
+                .thenReturn(Optional.of(record));
+
+        assertThrows(BadRequestException.class, () -> service.addMedicine(
+                10L,
+                CabinetMedicineRequest.builder()
+                        .medicineName("Paracetamol")
+                        .quantity(new BigDecimal("5"))
+                        .build(),
+                "ocr-batch-item-1"
+        ));
+
+        verifyNoInteractions(medicineRepository, cabinetMapper);
+        verify(idempotencyRecordRepository, never()).tryClaim(
+                anyLong(), anyLong(), anyString(), anyString(), any(Instant.class));
     }
 
     @Test

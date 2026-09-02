@@ -96,6 +96,31 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun addMedicine_forwardsIdempotencyKeyToCabinetRequest() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            viewModel.addMedicine(
+                name = "Paracetamol",
+                quantity = 1,
+                unit = "viên",
+                expiryDate = null,
+                idempotencyKey = "ocr-batch:item-0"
+            )
+            advanceUntilIdle()
+
+            assertEquals(listOf("ocr-batch:item-0"), api.addMedicineIdempotencyKeys)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun addMedicine_ignoresDuplicateCallWhileFirstRequestIsInFlight() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -576,6 +601,7 @@ private class FakeMedicineApi : MedicineApi {
         )
     )
     val addMedicineCalls = mutableListOf<CreateCabinetMedicineRequest>()
+    val addMedicineIdempotencyKeys = mutableListOf<String?>()
     var addMedicineGate: CompletableDeferred<Unit>? = null
     var addMedicineResponse: Response<ApiResponse<CabinetMedicineResponse>> = Response.success(
         ApiResponse(
@@ -614,9 +640,11 @@ private class FakeMedicineApi : MedicineApi {
 
     override suspend fun addMedicineToCabinet(
         cabinetId: Long,
-        request: CreateCabinetMedicineRequest
+        request: CreateCabinetMedicineRequest,
+        idempotencyKey: String?
     ): Response<ApiResponse<CabinetMedicineResponse>> {
         addMedicineCalls.add(request)
+        addMedicineIdempotencyKeys.add(idempotencyKey)
         addMedicineGate?.await()
         return addMedicineResponse
     }

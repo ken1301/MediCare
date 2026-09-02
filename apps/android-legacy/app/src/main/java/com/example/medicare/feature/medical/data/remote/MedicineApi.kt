@@ -138,7 +138,8 @@ interface MedicineApi {
     @POST("/api/v1/cabinets/{cabinetId}/medicines")
     suspend fun addMedicineToCabinet(
         @Path("cabinetId") cabinetId: Long,
-        @Body request: CreateCabinetMedicineRequest
+        @Body request: CreateCabinetMedicineRequest,
+        @Header("X-Idempotency-Key") idempotencyKey: String? = null
     ): Response<ApiResponse<CabinetMedicineResponse>>
 
     @PUT("/api/v1/cabinets/{cabinetId}/medicines/{medicineId}")

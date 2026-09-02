@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,8 +49,9 @@ public class MedicineCabinetController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CabinetMedicineResponse> addMedicine(
             @PathVariable("id") Long id,
-            @Valid @RequestBody CabinetMedicineRequest request) {
-        CabinetMedicineResponse response = medicineCabinetService.addMedicine(id, request);
+            @Valid @RequestBody CabinetMedicineRequest request,
+            @RequestHeader(name = "X-Idempotency-Key", required = false) String idempotencyKey) {
+        CabinetMedicineResponse response = medicineCabinetService.addMedicine(id, request, idempotencyKey);
         return ApiResponse.success("Đã thêm thuốc vào tủ thuốc", response);
     }
 

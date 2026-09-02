@@ -1,6 +1,8 @@
 package com.medicare.backend.features.cabinet.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.DuplicateResourceException;
+import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.cabinet.dto.request.CabinetCreateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineRequest;
@@ -8,14 +10,18 @@ import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineUpdateRe
 import com.medicare.backend.features.cabinet.dto.response.CabinetMedicineResponse;
 import com.medicare.backend.features.cabinet.dto.response.MedicineCabinetResponse;
 import com.medicare.backend.features.cabinet.entity.CabinetMedicine;
+import com.medicare.backend.features.cabinet.entity.CabinetMedicineIdempotencyRecord;
 import com.medicare.backend.features.cabinet.entity.MedicineCabinet;
 import com.medicare.backend.features.cabinet.mapper.CabinetMapper;
 import com.medicare.backend.features.cabinet.repository.CabinetMedicineRepository;
+import com.medicare.backend.features.cabinet.repository.CabinetMedicineIdempotencyRecordRepository;
 import com.medicare.backend.features.cabinet.repository.MedicineCabinetRepository;
 import com.medicare.backend.features.cabinet.service.MedicineCabinetService;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.auth.entity.User;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.medicare.backend.features.medication.enums.MedicineUnit;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -36,12 +47,16 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
+    private static final String IDEMPOTENCY_NAMESPACE = "cabinet-medicine:";
+    private static final Duration IDEMPOTENCY_RETENTION = Duration.ofHours(24);
 
     private final MedicineCabinetRepository cabinetRepository;
     private final CabinetMedicineRepository medicineRepository;
     private final FamilyRepository familyRepository;
     private final CabinetMapper cabinetMapper;
     private final FamilySecurityUtil familySecurityUtil;
+    private final CabinetMedicineIdempotencyRecordRepository idempotencyRecordRepository;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
@@ -88,24 +103,88 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional
     public CabinetMedicineResponse addMedicine(Long cabinetId, CabinetMedicineRequest request) {
+        return addMedicine(cabinetId, request, null);
+    }
+
+    @Override
+    @Transactional
+    public CabinetMedicineResponse addMedicine(
+            Long cabinetId,
+            CabinetMedicineRequest request,
+            String idempotencyKey
+    ) {
         MedicineCabinet cabinet = cabinetRepository.findByIdForUpdate(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);
-        validateExpiryDate(request.getExpiryDate());
+        validateAddRequest(request);
 
-        if (request.getMedicineName() == null || request.getMedicineName().trim().isEmpty()) {
-            throw new BadRequestException("Tên thuốc không được để trống");
-        }
-        if (request.getQuantity() == null || request.getQuantity().compareTo(new BigDecimal("0.001")) < 0) {
-            throw new BadRequestException("Số lượng phải lớn hơn hoặc bằng 0.001");
-        }
-        if (request.getQuantity().stripTrailingZeros().scale() > 3) {
-            throw new BadRequestException("Số lượng không được vượt quá 3 chữ số thập phân");
-        }
-        if (request.getQuantity().compareTo(MAX_QUANTITY) > 0) {
-            throw new BadRequestException("Số lượng không được vượt quá 999999999.999");
+        if (idempotencyKey == null || idempotencyRecordRepository == null) {
+            return addMedicineInternal(cabinetId, cabinet, request);
         }
 
+        User currentUser = familySecurityUtil.getCurrentUser();
+        String trimmedKey = idempotencyKey.trim();
+        if (trimmedKey.isEmpty() || trimmedKey.length() > 128) {
+            throw BadRequestException.internal("X-Idempotency-Key must be non-blank and at most 128 characters");
+        }
+
+        String keyHash = sha256Hex(IDEMPOTENCY_NAMESPACE + trimmedKey);
+        String requestHash = hashAddRequest(cabinetId, request);
+        Optional<CabinetMedicineIdempotencyRecord> existing =
+                idempotencyRecordRepository.findByUserIdAndKeyHash(currentUser.getId(), keyHash);
+        if (existing.isPresent()) {
+            Optional<CabinetMedicineResponse> cached = evaluateIdempotencyRecord(
+                    existing.get(), cabinetId, requestHash);
+            if (cached.isPresent()) {
+                return cached.get();
+            }
+        }
+
+        Instant expiresAt = Instant.now().plus(IDEMPOTENCY_RETENTION);
+        int claimed = idempotencyRecordRepository.tryClaim(
+                currentUser.getId(), cabinetId, keyHash, requestHash, expiresAt);
+        if (claimed == 0) {
+            Optional<CabinetMedicineIdempotencyRecord> raced =
+                    idempotencyRecordRepository.findByUserIdAndKeyHash(currentUser.getId(), keyHash);
+            if (raced.isPresent()) {
+                Optional<CabinetMedicineResponse> cached = evaluateIdempotencyRecord(
+                        raced.get(), cabinetId, requestHash);
+                if (cached.isPresent()) {
+                    return cached.get();
+                }
+            }
+            throw new DuplicateResourceException("Yêu cầu thêm thuốc đang được xử lý, vui lòng thử lại sau.");
+        }
+
+        CabinetMedicineIdempotencyRecord claim = idempotencyRecordRepository
+                .findByUserIdAndKeyHash(currentUser.getId(), keyHash)
+                .orElseThrow(() -> new IllegalStateException("Idempotency claim was not persisted"));
+
+        try {
+            CabinetMedicineResponse response = addMedicineInternal(cabinetId, cabinet, request);
+            try {
+                claim.setResponseJson(jsonMapper().writeValueAsString(response));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException serializationException) {
+                throw new UpstreamServiceException("Không thể lưu kết quả thêm thuốc.", serializationException);
+            }
+            claim.setStatus("COMPLETED");
+            idempotencyRecordRepository.save(claim);
+            return response;
+        } catch (Exception ex) {
+            try {
+                idempotencyRecordRepository.delete(claim);
+            } catch (Exception ignored) {
+                // The outer transaction will roll back the claim when the operation fails.
+            }
+            throw ex;
+        }
+    }
+
+    private CabinetMedicineResponse addMedicineInternal(
+            Long cabinetId,
+            MedicineCabinet cabinet,
+            CabinetMedicineRequest request
+    ) {
         String normalizedName = request.getMedicineName().trim();
 
         Optional<CabinetMedicine> existing = medicineRepository
@@ -146,6 +225,86 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         return cabinetMapper.toMedicineResponse(saved);
     }
 
+    private void validateAddRequest(CabinetMedicineRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Dữ liệu thuốc không được để trống");
+        }
+        validateExpiryDate(request.getExpiryDate());
+        if (request.getMedicineName() == null || request.getMedicineName().trim().isEmpty()) {
+            throw new BadRequestException("Tên thuốc không được để trống");
+        }
+        if (request.getQuantity() == null || request.getQuantity().compareTo(new BigDecimal("0.001")) < 0) {
+            throw new BadRequestException("Số lượng phải lớn hơn hoặc bằng 0.001");
+        }
+        if (request.getQuantity().stripTrailingZeros().scale() > 3) {
+            throw new BadRequestException("Số lượng không được vượt quá 3 chữ số thập phân");
+        }
+        if (request.getQuantity().compareTo(MAX_QUANTITY) > 0) {
+            throw new BadRequestException("Số lượng không được vượt quá 999999999.999");
+        }
+    }
+
+    private Optional<CabinetMedicineResponse> evaluateIdempotencyRecord(
+            CabinetMedicineIdempotencyRecord record,
+            Long cabinetId,
+            String requestHash
+    ) {
+        if (record.getExpiresAt() != null && !record.getExpiresAt().isAfter(Instant.now())) {
+            idempotencyRecordRepository.delete(record);
+            idempotencyRecordRepository.flush();
+            return Optional.empty();
+        }
+        if ("COMPLETED".equals(record.getStatus())) {
+            if (!cabinetId.equals(record.getCabinetId()) || !requestHash.equals(record.getRequestHash())) {
+                throw BadRequestException.internal("Payload hash mismatch for idempotency key");
+            }
+            try {
+                return Optional.of(jsonMapper().readValue(
+                        record.getResponseJson(), CabinetMedicineResponse.class));
+            } catch (Exception ex) {
+                throw new UpstreamServiceException("Dữ liệu thêm thuốc đã lưu không hợp lệ.", ex);
+            }
+        }
+        if ("IN_PROGRESS".equals(record.getStatus())) {
+            throw new DuplicateResourceException("Yêu cầu thêm thuốc đang được xử lý, vui lòng thử lại sau.");
+        }
+        return Optional.empty();
+    }
+
+    private String hashAddRequest(Long cabinetId, CabinetMedicineRequest request) {
+        StringBuilder payload = new StringBuilder();
+        appendCanonical(payload, cabinetId);
+        appendCanonical(payload, request.getMedicineName() == null ? null : request.getMedicineName().trim());
+        appendCanonical(payload, request.getQuantity().stripTrailingZeros().toPlainString());
+        appendCanonical(payload, request.getUnit());
+        appendCanonical(payload, request.getInventoryUnit() == null ? null : request.getInventoryUnit().name());
+        appendCanonical(payload, request.getExpiryDate());
+        appendCanonical(payload, request.getNotes());
+        return sha256Hex(payload.toString());
+    }
+
+    private void appendCanonical(StringBuilder payload, Object value) {
+        String normalized = value == null ? "<null>" : value.toString();
+        payload.append(normalized.length()).append(':').append(normalized).append('|');
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte item : digest) {
+                hex.append(String.format("%02x", item));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
+    }
+
+    private ObjectMapper jsonMapper() {
+        return objectMapper != null ? objectMapper : new ObjectMapper();
+    }
     @Override
     @Transactional
     public CabinetMedicineResponse updateMedicine(Long cabinetId, Long medicineId, CabinetMedicineUpdateRequest request) {

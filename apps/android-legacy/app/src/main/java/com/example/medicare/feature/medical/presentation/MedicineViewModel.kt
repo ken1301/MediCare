@@ -188,6 +188,7 @@ class MedicineViewModel(
         inventoryUnit: MedicineUnit? = null,
         expiryDate: String?,
         notes: String? = null,
+        idempotencyKey: String? = null,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -225,7 +226,8 @@ class MedicineViewModel(
                         inventoryUnit = inventoryUnit,
                         expiryDate = expiryDate?.ifBlank { null },
                         notes = notes?.ifBlank { null }
-                    )
+                    ),
+                    idempotencyKey
                 )
                 if (response.isSuccessful) {
                     response.requireData("Thêm thuốc thất bại", "Không nhận được thuốc đã thêm")
@@ -257,6 +259,7 @@ class MedicineViewModel(
         unit: String,
         expiryDate: String?,
         notes: String? = null,
+        idempotencyKey: String? = null,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -267,6 +270,7 @@ class MedicineViewModel(
             inventoryUnit = null,
             expiryDate = expiryDate,
             notes = notes,
+            idempotencyKey = idempotencyKey,
             onSuccess = onSuccess,
             onError = onError
         )

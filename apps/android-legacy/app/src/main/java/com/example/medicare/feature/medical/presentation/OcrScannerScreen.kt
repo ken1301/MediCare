@@ -38,6 +38,7 @@ import coil.compose.AsyncImage
 import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import java.io.File
+import java.util.UUID
 
 private const val MAX_OCR_TEXT_LENGTH = 10_000
 
@@ -106,6 +107,7 @@ fun OcrScannerScreen(
     var consentGiven by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var ocrBatchId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var parsedMedications by rememberSaveable(stateSaver = ParsedMedicationListSaver) {
         mutableStateOf<List<ParsedMedicationDto>>(emptyList())
@@ -376,6 +378,7 @@ fun OcrScannerScreen(
                                         if (results.isEmpty()) {
                                             errorMessage = "AI chưa nhận diện được thông tin thuốc. Vui lòng kiểm tra lại nội dung và thử lại."
                                         } else {
+                                            ocrBatchId = UUID.randomUUID().toString()
                                             parsedMedications = results
                                             rawStep = 1
                                         }
@@ -686,6 +689,7 @@ fun OcrScannerScreen(
                                             unit = med.unit ?: "viên",
                                             expiryDate = null,
                                             notes = mergeOcrMedicationNotes(med.dosage, med.notes),
+                                            idempotencyKey = "$ocrBatchId:$idx",
                                             onSuccess = {
                                                 savedCount++
                                                 saveNext(idx + 1)

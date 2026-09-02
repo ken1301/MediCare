@@ -12,6 +12,7 @@ public interface MedicineCabinetService {
     MedicineCabinetResponse createCabinet(CabinetCreateRequest request);
     MedicineCabinetResponse getFamilyCabinet(Long familyId);
     CabinetMedicineResponse addMedicine(Long cabinetId, CabinetMedicineRequest request);
+    CabinetMedicineResponse addMedicine(Long cabinetId, CabinetMedicineRequest request, String idempotencyKey);
     CabinetMedicineResponse updateMedicine(Long cabinetId, Long medicineId, CabinetMedicineUpdateRequest request);
     void removeMedicine(Long cabinetId, Long medicineId);
     List<CabinetMedicineResponse> getMedicines(Long cabinetId, String status);
