@@ -37,7 +37,6 @@ data class ProfileState(
     val fullName: String = "",
     val email: String = "",
     val phone: String = "",
-    val emergencyPhone: String = "",
     val birthday: String = "",
     val age: String = "",
     val gender: String = "OTHER",
@@ -115,7 +114,6 @@ class ProfileViewModel(
             is ProfileEvent.FullNameChanged -> _state.update { it.copy(fullName = event.name.take(MAX_PROFILE_NAME_LENGTH)) }
             is ProfileEvent.EmailChanged -> _state.update { it.copy(email = event.email) }
             is ProfileEvent.PhoneChanged -> _state.update { it.copy(phone = event.phone.take(MAX_PROFILE_PHONE_LENGTH)) }
-            is ProfileEvent.EmergencyPhoneChanged -> _state.update { it.copy(emergencyPhone = event.phone) }
             is ProfileEvent.BirthdayChanged -> {
                 val age = event.birthday.completedAgeFromDisplayDate()?.toString().orEmpty()
                 _state.update { it.copy(birthday = event.birthday, age = age) }
@@ -310,7 +308,6 @@ sealed interface ProfileEvent {
     data class FullNameChanged(val name: String) : ProfileEvent
     data class EmailChanged(val email: String) : ProfileEvent
     data class PhoneChanged(val phone: String) : ProfileEvent
-    data class EmergencyPhoneChanged(val phone: String) : ProfileEvent
     data class BirthdayChanged(val birthday: String) : ProfileEvent
     data class GenderChanged(val gender: String) : ProfileEvent
     data class BloodTypeChanged(val bloodType: String) : ProfileEvent

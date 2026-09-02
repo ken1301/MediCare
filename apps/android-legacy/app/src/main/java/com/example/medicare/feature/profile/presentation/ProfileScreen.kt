@@ -312,11 +312,9 @@ fun ProfileScreen(
                 Column {
                     InputField(icon = Icons.Default.Person, label = "Họ và tên", value = state.fullName, onValueChange = { viewModel.onEvent(ProfileEvent.FullNameChanged(it)) }, editable = state.isEditing)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    InputField(icon = Icons.Default.Mail, label = "Email", value = state.email, onValueChange = { viewModel.onEvent(ProfileEvent.EmailChanged(it)) }, editable = state.isEditing, keyboardType = KeyboardType.Email)
+                    InputField(icon = Icons.Default.Mail, label = "Email", value = state.email, onValueChange = {}, editable = false, keyboardType = KeyboardType.Email)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
                     InputField(icon = Icons.Default.Phone, label = "Số điện thoại", value = state.phone, onValueChange = { viewModel.onEvent(ProfileEvent.PhoneChanged(it)) }, editable = state.isEditing, keyboardType = KeyboardType.Phone)
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
-                    InputField(icon = Icons.Default.Phone, label = "Số điện thoại khẩn cấp", value = state.emergencyPhone, onValueChange = { viewModel.onEvent(ProfileEvent.EmergencyPhoneChanged(it)) }, editable = state.isEditing, placeholder = "Để trống nếu chưa có")
                     HorizontalDivider(color = Color(0xFFF1F5F9))
 
                     Row(
