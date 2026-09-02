@@ -16,11 +16,47 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppointmentViewModelTest {
+    @Test
+    fun createAppointmentValidation_rejectsPastOrMalformedInput() {
+        val now = java.time.Instant.parse("2026-09-02T10:00:00Z")
+
+
+        assertEquals(
+            "Thời gian hẹn không hợp lệ",
+            validateAppointmentCreateInput(42L, "Hospital", "Doctor", "not-a-timestamp", null, null, now)
+        )
+        assertEquals(
+            "Thời gian hẹn phải nằm trong tương lai",
+            validateAppointmentCreateInput(42L, "Hospital", "Doctor", "2026-09-02T10:00:00Z", null, null, now)
+        )
+    }
+
+    @Test
+    fun createAppointmentValidation_acceptsValidInputAndRejectsOversizedPayload() {
+        val now = java.time.Instant.parse("2026-09-02T10:00:00Z")
+        assertNull(
+            validateAppointmentCreateInput(
+                profileId = 42L,
+                hospitalName = " Hospital ",
+                doctorName = " Doctor ",
+                isoDate = "2026-09-02T11:00:00Z",
+                address = " Room 2 ",
+                notes = " Follow up ",
+                now = now,
+            )
+        )
+        assertEquals(
+            "Địa chỉ không được vượt quá 500 ký tự",
+            validateAppointmentCreateInput(42L, "Hospital", "Doctor", "2026-09-02T11:00:00Z", "x".repeat(501), null, now)
+        )
+    }
+
     @Test
     fun cancelAppointment_exposesFailureInsteadOfSilentlyKeepingStaleState() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -104,7 +140,7 @@ class AppointmentViewModelTest {
                 profileId = 42L,
                 hospitalName = "Bệnh viện A",
                 doctorName = "Bác sĩ B",
-                isoDate = "2026-09-01T10:00:00Z",
+                isoDate = "2029-09-01T10:00:00Z",
                 address = "123 Street",
                 notes = null,
                 onSuccess = { successCalled = true },
@@ -126,7 +162,7 @@ class AppointmentViewModelTest {
         Dispatchers.setMain(dispatcher)
         try {
             val viewModel = AppointmentViewModel(FakeAppointmentApi(createError = IllegalStateException("create failed")), dispatcher)
-            viewModel.createAppointment(42L, "Hospital", "Doctor", "2026-09-01T10:00:00Z", null, null, {}, {})
+            viewModel.createAppointment(42L, "Hospital", "Doctor", "2029-09-01T10:00:00Z", null, null, {}, {})
             advanceUntilIdle()
             assertEquals("create failed", viewModel.actionError.value)
         } finally {

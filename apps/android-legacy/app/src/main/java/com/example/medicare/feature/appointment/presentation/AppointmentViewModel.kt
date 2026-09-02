@@ -26,6 +26,38 @@ private const val CANCEL_APPOINTMENT_ERROR = "Không thể hủy lịch hẹn"
 private const val COMPLETE_APPOINTMENT_ERROR = "Không thể cập nhật trạng thái"
 private const val DEFAULT_APPOINTMENT_TITLE = "Khám bệnh"
 
+private const val MAX_APPOINTMENT_NAME_LENGTH = 200
+private const val MAX_APPOINTMENT_ADDRESS_LENGTH = 500
+private const val MAX_APPOINTMENT_NOTES_LENGTH = 2000
+
+internal fun validateAppointmentCreateInput(
+    profileId: Long,
+    hospitalName: String,
+    doctorName: String,
+    isoDate: String,
+    address: String?,
+    notes: String?,
+    now: Instant = Instant.now(),
+): String? {
+    if (profileId <= 0L) return INVALID_PROFILE_MESSAGE
+    if (hospitalName.trim().isEmpty() || doctorName.trim().isEmpty()) {
+        return "Vui lòng nhập đầy đủ cơ sở và bác sĩ"
+    }
+    if (hospitalName.trim().length > MAX_APPOINTMENT_NAME_LENGTH || doctorName.trim().length > MAX_APPOINTMENT_NAME_LENGTH) {
+        return "Tên cơ sở và bác sĩ không được vượt quá 200 ký tự"
+    }
+    val scheduledAt = runCatching { Instant.parse(isoDate) }.getOrNull()
+        ?: return "Thời gian hẹn không hợp lệ"
+    if (!scheduledAt.isAfter(now)) return "Thời gian hẹn phải nằm trong tương lai"
+    if (address?.trim()?.length ?: 0 > MAX_APPOINTMENT_ADDRESS_LENGTH) {
+        return "Địa chỉ không được vượt quá 500 ký tự"
+    }
+    if (notes?.trim()?.length ?: 0 > MAX_APPOINTMENT_NOTES_LENGTH) {
+        return "Ghi chú không được vượt quá 2000 ký tự"
+    }
+    return null
+}
+
 sealed class AppointmentState {
     data object Loading : AppointmentState()
     data class Error(val message: String) : AppointmentState()
@@ -170,6 +202,19 @@ class AppointmentViewModel(
         onError: (String) -> Unit
     ) {
         viewModelScope.launch(ioDispatcher) {
+            val validationError = validateAppointmentCreateInput(
+                profileId = profileId,
+                hospitalName = hospitalName.trim(),
+                doctorName = doctorName.trim(),
+                isoDate = isoDate,
+                address = address?.trim()?.takeIf { it.isNotBlank() },
+                notes = notes?.trim()?.takeIf { it.isNotBlank() },
+            )
+            if (validationError != null) {
+                _actionError.value = validationError
+                kotlinx.coroutines.withContext(Dispatchers.Main) { onError(validationError) }
+                return@launch
+            }
             if (profileId <= 0L) {
                 onError(INVALID_PROFILE_MESSAGE)
                 return@launch
@@ -181,11 +226,11 @@ class AppointmentViewModel(
                 api.createAppointment(
                     CreateAppointmentRequest(
                         healthProfileId = profileId,
-                        hospitalName = hospitalName,
-                        doctorName = doctorName,
+                        hospitalName = hospitalName.trim(),
+                        doctorName = doctorName.trim(),
                         appointmentDate = isoDate,
-                        address = address,
-                        notes = notes
+                        address = address?.trim()?.takeIf { it.isNotBlank() },
+                        notes = notes?.trim()?.takeIf { it.isNotBlank() }
                     )
                 ).requireData(CREATE_APPOINTMENT_ERROR)
                 kotlinx.coroutines.withContext(Dispatchers.Main) {
