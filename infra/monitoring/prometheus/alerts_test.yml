@@ -70,7 +70,27 @@ tests:
         alertname: MediCareBackendHigh5xxRate
         exp_alerts: []
 
-  # 3. MediCareAiGatewayFailures: fires when failure rate > 0.1 for 5m, resolves when rate drops
+  # 3. MediCareBackendMetricsUnavailable: also fires when the scrape target disappears
+  - interval: 1m
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: MediCareBackendMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backend
+              job: medicare-backend
+            exp_annotations:
+              summary: MediCare backend metrics are unavailable
+              description: Prometheus cannot scrape the protected backend metrics endpoint.
+
+  # 4. MediCareAiGatewayFailures: fires when failure rate > 0.1 for 5m, resolves when rate drops
   - interval: 1m
     input_series:
       - series: 'medicare_ai_gateway_outcome_total{job="medicare-backend",outcome="error"}'
@@ -95,7 +115,7 @@ tests:
         alertname: MediCareAiGatewayFailures
         exp_alerts: []
 
-  # 4. MediCareAiGatewayLatencyHigh: fires when p95 latency > 3s for 5m, resolves when latency drops
+  # 5. MediCareAiGatewayLatencyHigh: fires when p95 latency > 3s for 5m, resolves when latency drops
   - interval: 1m
     input_series:
       - series: 'medicare_ai_gateway_request_seconds_bucket{job="medicare-backend",le="1"}'

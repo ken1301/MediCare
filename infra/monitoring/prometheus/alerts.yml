@@ -3,7 +3,9 @@ groups:
     interval: 30s
     rules:
       - alert: MediCareBackendMetricsUnavailable
-        expr: up{job="medicare-backend"} == 0
+        expr: |
+          absent(up{job="medicare-backend"})
+          or up{job="medicare-backend"} == 0
         for: 2m
         labels:
           severity: critical
