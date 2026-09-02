@@ -511,6 +511,34 @@ class GroupPostDetailViewModelTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test
+    fun rapid_duplicateLeave_invokesRepositoryOnce_andReleasesGuard() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val leaveCompletable = CompletableDeferred<Response<ApiResponse<Unit>>>()
+            val api = FakeCommunityApi().apply {
+                this.leaveCompletable = leaveCompletable
+            }
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(1L, repository, createFakeSecureSessionManager())
+
+            viewModel.leaveGroup {}
+            viewModel.leaveGroup {}
+            testScheduler.runCurrent()
+
+            assertEquals(1, api.leaveCallCount)
+            assertTrue(viewModel.uiState.value.isLeavingGroup)
+
+            leaveCompletable.complete(Response.success(ApiResponse(true, Unit, "ok")))
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isLeavingGroup)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeCommunityApi : CommunityApi {
@@ -520,6 +548,7 @@ private class FakeCommunityApi : CommunityApi {
     var postsCallCount = 0
     var deletePostCallCount = 0
     var kickMemberCallCount = 0
+    var leaveCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
     var createCommentResult: Response<ApiResponse<GroupPostComment>>? = null
@@ -535,6 +564,7 @@ private class FakeCommunityApi : CommunityApi {
     var likeGroupPostCompletable: CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>? = null
     var likeGroupPostResult: Response<ApiResponse<GroupPostInteractionResponse>>? = null
     var commentsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPostComment>>>)? = null
+    var leaveCompletable: CompletableDeferred<Response<ApiResponse<Unit>>>? = null
 
     override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
@@ -612,8 +642,11 @@ private class FakeCommunityApi : CommunityApi {
     override suspend fun createArticleComment(id: Long, request: com.example.medicare.feature.community.domain.model.CreateArticleCommentRequest): Response<ApiResponse<ArticleComment>> =
         Response.success(ApiResponse(true, ArticleComment(id = 1L, articleId = id, content = request.content), "ok"))
 
-    override suspend fun leave(id: Long): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+    override suspend fun leave(id: Long): Response<ApiResponse<Unit>> {
+        leaveCallCount++
+        leaveCompletable?.let { return it.await() }
+        return Response.success(ApiResponse(true, Unit, "ok"))
+    }
 
     override suspend fun kickMember(id: Long, userId: Long, reason: String): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok")).also { kickMemberCallCount++ }

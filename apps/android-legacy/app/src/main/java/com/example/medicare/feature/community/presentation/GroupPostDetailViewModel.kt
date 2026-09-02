@@ -51,6 +51,7 @@ data class GroupPostDetailState(
     val isMembersSheetVisible: Boolean = false,
     val isMembersLoading: Boolean = false,
     val memberOperationUserId: Long? = null,
+    val isLeavingGroup: Boolean = false,
     val message: String? = null
 )
 internal fun applyGroupPostLikeResult(
@@ -315,14 +316,29 @@ class GroupPostDetailViewModel(
     }
 
     fun leaveGroup(onSuccess: () -> Unit) {
+        var acquired = false
+        _uiState.update { state ->
+            if (state.isLeavingGroup) {
+                state
+            } else {
+                acquired = true
+                state.copy(isLeavingGroup = true, error = null)
+            }
+        }
+        if (!acquired) return
+
         viewModelScope.launch {
-            runCatching {
-                communityRepository.leave(groupId)
-            }.onSuccess {
-                _uiState.update { it.copy(message = "Đã rời nhóm") }
-                onSuccess()
-            }.onFailure { error ->
-                _uiState.update { it.copy(error = error.userMessage("Không thể rời nhóm")) }
+            try {
+                runCatching {
+                    communityRepository.leave(groupId)
+                }.onSuccess {
+                    _uiState.update { it.copy(message = "Đã rời nhóm") }
+                    onSuccess()
+                }.onFailure { error ->
+                    _uiState.update { it.copy(error = error.userMessage("Không thể rời nhóm")) }
+                }
+            } finally {
+                _uiState.update { it.copy(isLeavingGroup = false) }
             }
         }
     }
