@@ -40,7 +40,7 @@ class ConsultationWebSocketClient(
             client.lifecycle().subscribe({ event ->
                 when (event.type) {
                     LifecycleEvent.Type.OPENED -> {
-                        Log.d("ConsultationChat", "WebSocket connected for thread=$threadId")
+                        Log.d("ConsultationChat", "WebSocket connected")
                         subscribeToTopic(client, threadId, onEvent)
                         onEvent(ConsultationSocketEvent.Connected)
                     }
@@ -55,7 +55,7 @@ class ConsultationWebSocketClient(
                     }
 
                     LifecycleEvent.Type.CLOSED -> {
-                        Log.w("ConsultationChat", "WebSocket closed for thread=$threadId")
+                        Log.w("ConsultationChat", "WebSocket closed")
                         onEvent(ConsultationSocketEvent.Disconnected("Đang kết nối lại..."))
                     }
 

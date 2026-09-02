@@ -26,7 +26,7 @@ class FamilyChatWebSocketClient(
             client.lifecycle().subscribe({ event ->
                 when (event.type) {
                     LifecycleEvent.Type.OPENED -> {
-                        Log.d("FamilyChatWS", "WebSocket connected for family=$familyId")
+                        Log.d("FamilyChatWS", "WebSocket connected")
                         subscribeToTopic(client, familyId, onEvent)
                         onEvent(ChatSocketEvent.Connected)
                     }
@@ -41,7 +41,7 @@ class FamilyChatWebSocketClient(
                     }
 
                     LifecycleEvent.Type.CLOSED -> {
-                        Log.w("FamilyChatWS", "WebSocket closed for family=$familyId")
+                        Log.w("FamilyChatWS", "WebSocket closed")
                         onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại..."))
                     }
 
@@ -63,7 +63,7 @@ class FamilyChatWebSocketClient(
     fun send(payload: String, onError: (Throwable) -> Unit): Boolean {
         val client = stompClient ?: return false
         val publishDestination = "/app/chat.sendMessage"
-        Log.d("FamilyChatWS", "Publishing message to: $publishDestination")
+        Log.d("FamilyChatWS", "Publishing family chat message")
         disposables.add(
             client.send(publishDestination, payload).subscribe({
                 Log.d("FamilyChatWS", "Message sent successfully to STOMP server.")
@@ -91,7 +91,7 @@ class FamilyChatWebSocketClient(
         if (subscribedFamilyId == familyId) return
         subscribedFamilyId = familyId
         val topicDestination = "/topic/family/$familyId"
-        Log.d("FamilyChatWS", "Subscribing to topic: $topicDestination")
+        Log.d("FamilyChatWS", "Subscribing to family chat topic")
         disposables.add(
             client.topic(topicDestination).subscribe({ message ->
                 onEvent(ChatSocketEvent.MessageReceived(message.payload))

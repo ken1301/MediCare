@@ -32,7 +32,7 @@ class ChatWebSocketClient(
             client.lifecycle().subscribe({ event ->
                 when (event.type) {
                     LifecycleEvent.Type.OPENED -> {
-                        Log.d("GroupChat", "WebSocket connected for group=$groupId")
+                        Log.d("GroupChat", "WebSocket connected")
                         subscribeToTopic(client, groupId, onEvent)
                         onEvent(ChatSocketEvent.Connected)
                     }
@@ -47,7 +47,7 @@ class ChatWebSocketClient(
                     }
 
                     LifecycleEvent.Type.CLOSED -> {
-                        Log.w("GroupChat", "WebSocket closed for group=$groupId")
+                        Log.w("GroupChat", "WebSocket closed")
                         onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại..."))
                     }
 
