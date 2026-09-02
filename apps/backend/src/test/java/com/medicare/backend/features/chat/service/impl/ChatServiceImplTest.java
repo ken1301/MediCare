@@ -135,7 +135,7 @@ class ChatServiceImplTest {
         UserGroupMembership m2 = mock(UserGroupMembership.class);
         when(m1.getUser()).thenReturn(sender);
         when(m2.getUser()).thenReturn(recipient);
-        when(userGroupMembershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(22L))
+        when(userGroupMembershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(22L))
                 .thenReturn(List.of(m1, m2));
 
         chatService.saveGroupMessage(22L, 1L, "Xin chào nhóm");

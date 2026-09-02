@@ -212,7 +212,7 @@ public class ChatServiceImpl implements ChatService {
 
     private void notifyGroupMessage(GroupChatMessage message) {
         List<User> recipients = userGroupMembershipRepository
-                .findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(message.getGroup().getId()).stream()
+                .findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(message.getGroup().getId()).stream()
                 .map(UserGroupMembership::getUser)
                 .filter(user -> user != null && !user.getId().equals(message.getSender().getId()))
                 .toList();

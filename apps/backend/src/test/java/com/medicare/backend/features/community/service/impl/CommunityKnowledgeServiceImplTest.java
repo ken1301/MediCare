@@ -1233,7 +1233,7 @@ class CommunityKnowledgeServiceImplTest {
         when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
         when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
-        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+        when(membershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(10L))
                 .thenReturn(List.of(membership));
 
         List<GroupMemberResponse> members = service.getGroupMembers(10L);
@@ -1265,7 +1265,7 @@ class CommunityKnowledgeServiceImplTest {
         when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
         when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
         when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
-        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+        when(membershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(10L))
                 .thenReturn(List.of(membership));
 
         List<GroupMemberResponse> members = service.getGroupMembers(10L);
@@ -1292,7 +1292,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
         when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
-        when(membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(10L))
+        when(membershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(10L))
                 .thenReturn(List.of(membership));
 
         List<GroupMemberResponse> members = service.getGroupMembers(10L);

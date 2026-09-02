@@ -296,7 +296,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     public List<ChatGroupResponse> getMyChatGroups(String search) {
         User currentUser = getCurrentUser();
         String keyword = normalizeOptionalText(search);
-        List<ChatGroup> groups = membershipRepository.findAllByUserIdOrderByJoinedAtDesc(currentUser.getId())
+        List<ChatGroup> groups = membershipRepository.findAllByUserIdWithGroupOrderByJoinedAtDesc(currentUser.getId())
                 .stream()
                 .map(UserGroupMembership::getGroup)
                 .filter(group -> matchesGroupSearch(group, keyword))
@@ -766,7 +766,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         getChatGroupOrThrow(groupId);
         ensureCanEnterGroup(groupId, currentUser);
 
-        return membershipRepository.findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(groupId)
+        return membershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(groupId)
                 .stream()
                 .map(membership -> toGroupMemberResponse(membership, currentUser))
                 .toList();

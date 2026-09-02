@@ -25,6 +25,12 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
 
     List<UserGroupMembership> findAllByUserIdOrderByJoinedAtDesc(Long userId);
 
+    @Query("select membership from UserGroupMembership membership join fetch membership.group where membership.user.id = :userId order by membership.joinedAt desc")
+    List<UserGroupMembership> findAllByUserIdWithGroupOrderByJoinedAtDesc(@Param("userId") Long userId);
+
+    @Query("select membership from UserGroupMembership membership join fetch membership.user where membership.group.id = :groupId order by membership.groupRole desc, membership.joinedAt asc")
+    List<UserGroupMembership> findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(@Param("groupId") Long groupId);
+
     List<UserGroupMembership> findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(Long groupId);
 
     @Query("select membership.group.id from UserGroupMembership membership where membership.user.id = :userId and membership.group.id in :groupIds")
