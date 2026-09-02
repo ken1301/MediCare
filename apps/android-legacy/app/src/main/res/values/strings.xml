@@ -185,6 +185,13 @@
     <string name="family_rotate_code_loading">Đang tạo lại...</string>
     <string name="family_rotate_code">Tạo lại mã mời</string>
     <string name="family_pending_invitations_title">Lời mời đang chờ</string>
+    <string name="family_picker_title">Gia đình của tôi</string>
+    <string name="family_add_action">Thêm gia đình</string>
+    <string name="family_joined_section">ĐANG THAM GIA</string>
+    <string name="family_default_label">Gia đình</string>
+    <string name="family_invitation_from">Từ: %1$s</string>
+    <string name="family_invitation_accept">Đồng ý</string>
+    <string name="family_invitation_reject">Từ chối</string>
     <string name="family_no_invitations">Chưa có lời mời nào</string>
     <string name="family_edit_profile">Chỉnh sửa hồ sơ</string>
     <string name="family_role_owner">Chủ hộ</string>

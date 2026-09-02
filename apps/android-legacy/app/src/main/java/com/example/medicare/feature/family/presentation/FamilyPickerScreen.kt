@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,7 +102,7 @@ fun FamilyPickerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Gia đình của tôi",
+                    text = stringResource(R.string.family_picker_title),
                     style = MediCareTextStyles.titleXl,
                     color = TextPrimary,
                 )
@@ -112,7 +114,7 @@ fun FamilyPickerScreen(
                         .clickable { showBottomSheet = true },
                     contentAlignment = Alignment.Center,
                 ) {
-                    MediCareIcon(name = "add", contentDescription = "Thêm", tint = Color.White)
+                    MediCareIcon(name = "add", contentDescription = stringResource(R.string.family_add_action), tint = Color.White)
                 }
             }
         },
@@ -170,7 +172,7 @@ fun FamilyPickerScreen(
                         if (uiState.myFamilies.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "ĐANG THAM GIA",
+                                    text = stringResource(R.string.family_joined_section),
                                     style = MediCareTextStyles.overline,
                                     color = Color(0xFF94A3B8),
                                     modifier = Modifier.padding(bottom = AppSpacing.md),
@@ -210,7 +212,7 @@ fun FamilyPickerScreen(
                                     )
                                     Spacer(modifier = Modifier.width(AppSpacing.sm))
                                     Text(
-                                        text = "Thêm gia đình",
+                                        text = stringResource(R.string.family_add_action),
                                         style = MediCareTextStyles.labelMd,
                                         color = PrimaryBlue,
                                     )
@@ -222,7 +224,7 @@ fun FamilyPickerScreen(
                             item {
                                 Spacer(modifier = Modifier.height(AppSpacing.x2))
                                 Text(
-                                    text = "LỜI MỜI ĐANG CHỜ",
+                                    text = stringResource(R.string.family_pending_invitations_title),
                                     style = MediCareTextStyles.overline,
                                     color = Color(0xFF94A3B8),
                                     modifier = Modifier.padding(bottom = AppSpacing.md),
@@ -246,13 +248,13 @@ fun FamilyPickerScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                invite.name ?: "Gia đình",
+                                                invite.name ?: stringResource(R.string.family_default_label),
                                                 style = MediCareTextStyles.labelLg,
                                                 color = TextPrimary
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                "Từ: ${invite.senderEmail ?: ""}",
+                                                stringResource(R.string.family_invitation_from, invite.senderEmail.orEmpty()),
                                                 style = MediCareTextStyles.bodySm,
                                                 color = TextSecondary
                                             )
@@ -266,7 +268,7 @@ fun FamilyPickerScreen(
                                                 contentPadding = PaddingValues(horizontal = AppSpacing.md, vertical = 0.dp),
                                                 shape = RoundedCornerShape(AppRadius.md)
                                             ) {
-                                                Text("Đồng ý", color = Color.White, style = MediCareTextStyles.labelSm)
+                                                Text(stringResource(R.string.family_invitation_accept), color = Color.White, style = MediCareTextStyles.labelSm)
                                             }
                                             OutlinedButton(
                                                 onClick = { viewModel.handleInvitation(invite.inviteId, false) },
@@ -275,7 +277,7 @@ fun FamilyPickerScreen(
                                                 shape = RoundedCornerShape(AppRadius.md),
                                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
                                             ) {
-                                                Text("Từ chối", style = MediCareTextStyles.labelSm, color = TextSecondary)
+                                                Text(stringResource(R.string.family_invitation_reject), style = MediCareTextStyles.labelSm, color = TextSecondary)
                                             }
                                         }
                                     }
@@ -301,7 +303,7 @@ fun FamilyPickerScreen(
                         .padding(bottom = AppSpacing.x2),
                 ) {
                     Text(
-                        text = "Thêm gia đình",
+                        text = stringResource(R.string.family_add_action),
                         style = MediCareTextStyles.titleLg,
                         color = TextPrimary,
                         modifier = Modifier.padding(bottom = AppSpacing.lg),
