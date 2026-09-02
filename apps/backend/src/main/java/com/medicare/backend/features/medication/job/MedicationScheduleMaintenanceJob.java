@@ -26,7 +26,7 @@ public class MedicationScheduleMaintenanceJob {
             medicationService.maintainOpenEndedMedicationSchedules();
             outcome = "success";
         } catch (RuntimeException ex) {
-            log.error("Medication schedule maintenance failed", ex);
+            log.error("Medication schedule maintenance failed (exception={})", ex.getClass().getSimpleName());
             throw ex;
         } finally {
             sample.stop(meterRegistry.timer(
