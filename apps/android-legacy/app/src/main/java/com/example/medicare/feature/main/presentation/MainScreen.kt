@@ -288,6 +288,7 @@ fun MainScreen(
                     onOpenFamilyChat = { family ->
                         onNavigateToFamilyChat(family.id, family.name, family.memberCount)
                     },
+                    onNavigateToMedicalRecord = onNavigateToMedicalRecord,
                     modifier = Modifier.fillMaxSize(),
                 )
 

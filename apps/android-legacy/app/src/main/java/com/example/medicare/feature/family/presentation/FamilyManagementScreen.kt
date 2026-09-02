@@ -107,6 +107,7 @@ fun FamilyManagementScreen(
     mode: String?,
     onBack: () -> Unit,
     canManageFamily: Boolean,
+    onNavigateToMedicalRecord: (Long) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
@@ -166,7 +167,7 @@ fun FamilyManagementScreen(
             when (currentMode) {
                 "create" -> CreateFamilyContent(viewModel, onDone = { currentMode = null })
                 "join" -> JoinFamilyContent(viewModel, onDone = { currentMode = null })
-                else -> ManagementContent(viewModel, canManageFamily)
+                else -> ManagementContent(viewModel, canManageFamily, onNavigateToMedicalRecord)
             }
         }
     }
@@ -366,7 +367,7 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
 }
 
 @Composable
-fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
+fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNavigateToMedicalRecord: (Long) -> Unit) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
     val uiState by viewModel.uiState.collectAsState()
@@ -396,7 +397,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
             color = TextSecondary,
             modifier = Modifier.padding(bottom = AppSpacing.lg),
         )
-        uiState.activeFamily?.members?.forEach { member -> FamilyMemberRow(member) }
+        uiState.activeFamily?.members?.forEach { member -> FamilyMemberRow(member, onEdit = onNavigateToMedicalRecord) }
         return
     }
 
@@ -433,14 +434,14 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
         }
     }
     adultMembers.forEach { member ->
-        FamilyMemberRow(member)
+        FamilyMemberRow(member, onEdit = onNavigateToMedicalRecord)
     }
 
     if (dependentMembers.isNotEmpty()) {
         Spacer(modifier = Modifier.height(AppSpacing.md))
         Text("Người phụ thuộc / Trẻ em (${dependentMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
         dependentMembers.forEach { member ->
-            FamilyMemberRow(member)
+            FamilyMemberRow(member, onEdit = onNavigateToMedicalRecord)
         }
     }
     Spacer(modifier = Modifier.height(AppSpacing.x2))
@@ -613,8 +614,13 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
     }
 }
 
+internal fun editableProfileId(member: FamilyMemberSummary): Long? {
+    if (!member.isEditable) return null
+    return member.profileId?.takeIf { it > 0L }
+}
+
 @Composable
-fun FamilyMemberRow(member: FamilyMemberSummary) {
+fun FamilyMemberRow(member: FamilyMemberSummary, onEdit: (Long) -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.sm),
         shape = RoundedCornerShape(AppRadius.lg),
@@ -640,13 +646,15 @@ fun FamilyMemberRow(member: FamilyMemberSummary) {
                 Text(member.fullName, style = MediCareTextStyles.labelLg.copy(fontSize = 15.sp), color = TextPrimary)
                 Text(familyRoleLabel(member.role), style = MediCareTextStyles.bodySm.copy(fontSize = 13.sp), color = TextSecondary)
             }
-            if (member.isEditable) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Chỉnh sửa",
-                    tint = PrimaryBlue,
-                    modifier = Modifier.size(20.dp)
-                )
+            val editableProfileId = editableProfileId(member)
+            if (editableProfileId != null) {
+                IconButton(onClick = { onEdit(editableProfileId) }) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Chỉnh sửa hồ sơ",
+                        tint = PrimaryBlue,
+                    )
+                }
             }
         }
     }

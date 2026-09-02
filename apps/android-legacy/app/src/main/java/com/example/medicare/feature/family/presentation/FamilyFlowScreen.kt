@@ -90,6 +90,7 @@ fun FamilyFlowScreen(
     onNavigateToAddSchedule: () -> Unit = {},
     onNavigateToOcrScanner: () -> Unit = {},
     onOpenFamilyChat: (FamilySummary) -> Unit = {},
+    onNavigateToMedicalRecord: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -208,6 +209,7 @@ fun FamilyFlowScreen(
                             viewModel = familyViewModel,
                             mode = managementMode,
                             canManageFamily = canManageFamily,
+                            onNavigateToMedicalRecord = onNavigateToMedicalRecord,
                             onBack = { currentScreen = "picker" },
                         )
                     }

@@ -35,6 +35,20 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun editableProfileId_requiresEditableMemberAndPositiveProfileId() {
+        val editable = FamilyMemberSummary(
+            id = 1L, familyMemberId = 1L, profileId = 42L, userId = 7L,
+            fullName = "Member", role = "MEMBER", avatarUrl = null, isEditable = true
+        )
+        val notEditable = editable.copy(isEditable = false)
+        val invalidId = editable.copy(profileId = 0L)
+
+        assertEquals(42L, editableProfileId(editable))
+        assertEquals(null, editableProfileId(notEditable))
+        assertEquals(null, editableProfileId(invalidId))
+    }
+
+    @Test
     fun createFamily_rejectsShortNameBeforeCallingRepository() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
