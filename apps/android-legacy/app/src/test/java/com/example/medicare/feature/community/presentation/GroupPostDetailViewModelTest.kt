@@ -539,6 +539,24 @@ class GroupPostDetailViewModelTest {
             Dispatchers.resetMain()
         }
     }
+    @Test
+    fun invalidMemberRole_isRejectedBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val repository = CommunityRepository(api, FakeMediaApi())
+            val viewModel = GroupPostDetailViewModel(1L, repository, createFakeSecureSessionManager())
+
+            viewModel.updateMemberRole(userId = 7L, role = "OWNER")
+            advanceUntilIdle()
+
+            assertEquals(0, api.updateMemberRoleCallCount)
+            assertEquals("Vai trò thành viên không hợp lệ", viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeCommunityApi : CommunityApi {
@@ -549,6 +567,7 @@ private class FakeCommunityApi : CommunityApi {
     var deletePostCallCount = 0
     var kickMemberCallCount = 0
     var leaveCallCount = 0
+    var updateMemberRoleCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
     var createCommentResult: Response<ApiResponse<GroupPostComment>>? = null
@@ -682,7 +701,7 @@ private class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, Unit, "ok"))
 
     override suspend fun updateMemberRole(id: Long, userId: Long, request: UpdateGroupRoleRequest): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { updateMemberRoleCallCount++ }
 
     override suspend fun groupMessages(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.data.remote.ChatMessageResponseDto>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))

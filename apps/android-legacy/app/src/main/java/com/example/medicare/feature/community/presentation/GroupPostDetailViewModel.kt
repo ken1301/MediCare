@@ -84,6 +84,7 @@ class GroupPostDetailViewModel(
 
     private val fallbackKickReason = "Điều phối thành viên từ màn bài viết nhóm"
     private val fallbackRoleReason = "Cập nhật vai trò từ màn bài viết nhóm"
+    private val allowedGroupRoles = setOf("MEMBER", "MODERATOR", "HOST")
 
     init {
         _uiState.update { it.copy(currentUserId = secureSessionManager.getUserId()) }
@@ -384,6 +385,12 @@ class GroupPostDetailViewModel(
     }
 
     fun updateMemberRole(userId: Long, role: String) {
+        val normalizedRole = role.trim().uppercase()
+        if (normalizedRole !in allowedGroupRoles) {
+            _uiState.update { it.copy(error = "Vai trò thành viên không hợp lệ") }
+            return
+        }
+
         var acquired = false
         _uiState.update { state ->
             if (state.memberOperationUserId != null) {
@@ -398,18 +405,18 @@ class GroupPostDetailViewModel(
         viewModelScope.launch {
             try {
                 runCatching {
-                    communityRepository.updateMemberRole(groupId, userId, role, fallbackRoleReason)
+                    communityRepository.updateMemberRole(groupId, userId, normalizedRole, fallbackRoleReason)
                 }.onSuccess {
                     _uiState.update { state ->
                         state.copy(
                             members = state.members.map { member ->
-                                if (member.userId == userId) member.copy(role = role) else member
+                                if (member.userId == userId) member.copy(role = normalizedRole) else member
                             },
                             memberOperationUserId = null,
                             message = "Đã cập nhật vai trò thành viên"
                         )
                     }
-                    val myRole = if (userId == secureSessionManager.getUserId()) role else null
+                    val myRole = if (userId == secureSessionManager.getUserId()) normalizedRole else null
                     if (myRole != null) checkRole(myRole, joined = true)
                 }.onFailure { error ->
                     _uiState.update {
