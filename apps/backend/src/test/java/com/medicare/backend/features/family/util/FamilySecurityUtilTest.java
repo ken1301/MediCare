@@ -99,7 +99,7 @@ class FamilySecurityUtilTest {
         authenticate(viewer.getEmail());
         when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
-        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+        when(familyMemberRepository.findAllByUserIdWithFamily(viewer.getId()))
                 .thenReturn(List.of(membership(family1, viewer), membership(family2, viewer)));
         when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L)))
                 .thenReturn(false);
@@ -123,7 +123,7 @@ class FamilySecurityUtilTest {
         authenticate(viewer.getEmail());
         when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
-        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+        when(familyMemberRepository.findAllByUserIdWithFamily(viewer.getId()))
                 .thenReturn(List.of(membership(family1, viewer), membership(family2, viewer)));
         when(profilePrivacyGrantRepository.existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(10L, List.of(100L, 200L)))
                 .thenReturn(true);
@@ -144,7 +144,7 @@ class FamilySecurityUtilTest {
         authenticate(viewer.getEmail());
         when(userRepository.findByEmail(viewer.getEmail())).thenReturn(Optional.of(viewer));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(profile));
-        when(familyMemberRepository.findAllByUserId(viewer.getId()))
+        when(familyMemberRepository.findAllByUserIdWithFamily(viewer.getId()))
                 .thenReturn(List.of());
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
@@ -267,7 +267,7 @@ class FamilySecurityUtilTest {
         Family familyOne = family(100L);
         Family familyTwo = family(200L);
         HealthProfile profile = personalProfile(owner);
-        when(familyMemberRepository.findAllByUserId(2L)).thenReturn(List.of(
+        when(familyMemberRepository.findAllByUserIdWithFamily(2L)).thenReturn(List.of(
                 membership(familyOne, owner),
                 membership(familyOne, owner),
                 membership(familyTwo, owner)));

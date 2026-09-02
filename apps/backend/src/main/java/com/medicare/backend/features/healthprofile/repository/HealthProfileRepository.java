@@ -2,6 +2,7 @@ package com.medicare.backend.features.healthprofile.repository;
 
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -28,6 +29,7 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
               AND (hp.family.id = :familyId OR grant.id IS NOT NULL)
             """)
     List<HealthProfile> findReadableByFamilyIdAndDeletedAtIsNull(@Param("familyId") Long familyId);
+    @EntityGraph(attributePaths = {"family"})
     List<HealthProfile> findByUserIdAndDeletedAtIsNull(Long userId);
     List<HealthProfile> findAllByUserId(Long userId);
     List<HealthProfile> findByFamilyId(Long familyId);

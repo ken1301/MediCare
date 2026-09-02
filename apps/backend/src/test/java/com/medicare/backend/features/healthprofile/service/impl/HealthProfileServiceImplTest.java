@@ -907,7 +907,7 @@ class HealthProfileServiceImplTest {
         when(healthProfileRepository.existsByUserIdAndFamilyIsNullAndDeletedAtIsNull(1L)).thenReturn(false);
         when(healthProfileRepository.save(any(HealthProfile.class))).thenReturn(savedProfile);
         when(healthProfileMapper.toResponse(savedProfile)).thenReturn(mappedResponse);
-        when(familyMemberRepository.findAllByUserId(1L)).thenReturn(List.of(member1, member2));
+        when(familyMemberRepository.findAllByUserIdWithFamily(1L)).thenReturn(List.of(member1, member2));
         when(profilePrivacyGrantRepository.findAllByProfileIdAndFamilyIdIn(eq(100L), any()))
                 .thenReturn(List.of());
 

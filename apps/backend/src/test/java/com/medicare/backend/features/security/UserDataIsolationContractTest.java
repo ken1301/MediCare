@@ -109,7 +109,7 @@ class UserDataIsolationContractTest {
         HealthProfile profile = profile(99L, null, profileOwner);
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.of(profile));
-        when(familyMemberRepository.findAllByUserId(1L))
+        when(familyMemberRepository.findAllByUserIdWithFamily(1L))
                 .thenReturn(java.util.List.of(member(family, currentUser)));
         when(profilePrivacyGrantRepository
                 .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(99L, List.of(10L)))
@@ -130,7 +130,7 @@ class UserDataIsolationContractTest {
         HealthProfile profile = profile(99L, null, profileOwner);
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.of(profile));
-        when(familyMemberRepository.findAllByUserId(1L))
+        when(familyMemberRepository.findAllByUserIdWithFamily(1L))
                 .thenReturn(java.util.List.of(member(family, currentUser)));
         when(profilePrivacyGrantRepository
                 .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(99L, List.of(10L)))

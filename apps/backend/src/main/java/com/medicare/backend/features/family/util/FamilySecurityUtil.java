@@ -92,7 +92,7 @@ public class FamilySecurityUtil {
         }
 
         // Allow if currentUser and profile.getUser() share any family
-        List<Long> familyIds = familyMemberRepository.findAllByUserId(currentUser.getId()).stream()
+        List<Long> familyIds = familyMemberRepository.findAllByUserIdWithFamily(currentUser.getId()).stream()
                 .filter(fm -> fm.getFamily() != null && fm.getFamily().getId() != null)
                 .map(fm -> fm.getFamily().getId())
                 .distinct()
@@ -213,7 +213,7 @@ public class FamilySecurityUtil {
         if (profile.getFamily() != null) {
             familyIds.add(profile.getFamily().getId());
         } else if (profile.getUser() != null) {
-            for (FamilyMember familyMember : familyMemberRepository.findAllByUserId(profile.getUser().getId())) {
+            for (FamilyMember familyMember : familyMemberRepository.findAllByUserIdWithFamily(profile.getUser().getId())) {
                 if (familyMember.getFamily() != null && familyMember.getFamily().getId() != null) {
                     familyIds.add(familyMember.getFamily().getId());
                 }

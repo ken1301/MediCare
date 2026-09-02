@@ -363,7 +363,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     }
 
     private void provisionViewGrants(HealthProfile profile, User owner) {
-        List<Family> ownerFamilies = familyMemberRepository.findAllByUserId(owner.getId()).stream()
+        List<Family> ownerFamilies = familyMemberRepository.findAllByUserIdWithFamily(owner.getId()).stream()
                 .map(FamilyMember::getFamily)
                 .filter(family -> family != null && family.getId() != null)
                 .collect(Collectors.toMap(
