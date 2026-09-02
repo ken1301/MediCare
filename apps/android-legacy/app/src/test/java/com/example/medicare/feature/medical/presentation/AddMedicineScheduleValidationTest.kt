@@ -1,5 +1,7 @@
 package com.example.medicare.feature.medical.presentation
 
+import com.example.medicare.feature.dashboard.domain.model.Member
+
 import com.example.medicare.feature.medical.data.remote.MedicineUnit
 import com.example.medicare.feature.medical.formatQuantity
 import com.example.medicare.feature.medical.hasValidDecimalScale
@@ -296,5 +298,32 @@ class AddMedicineScheduleValidationTest {
         assertEquals(MedicineUnit.BOTTLE, parseMedicineUnit("chai"))
         assertEquals(MedicineUnit.PATCH, parseMedicineUnit("miếng dán"))
         assertEquals(MedicineUnit.DOSE, parseMedicineUnit("liều"))
+    }
+    @Test
+    fun resolvesHealthProfileIdNotFamilyMemberId() {
+        val member = Member(
+            selectorId = "profile:900",
+            memberId = 12L,
+            userId = 44L,
+            profileId = 900L,
+            name = "Member",
+        )
+
+        assertEquals(900L, resolveMedicationProfileId(member))
+    }
+
+    @Test
+    fun rejectsMissingOrNonPositiveHealthProfileId() {
+        val missing = Member(
+            selectorId = "member:12",
+            memberId = 12L,
+            userId = 44L,
+            profileId = null,
+            name = "Member",
+        )
+        val invalid = missing.copy(profileId = 0L)
+
+        assertNull(resolveMedicationProfileId(missing))
+        assertNull(resolveMedicationProfileId(invalid))
     }
 }

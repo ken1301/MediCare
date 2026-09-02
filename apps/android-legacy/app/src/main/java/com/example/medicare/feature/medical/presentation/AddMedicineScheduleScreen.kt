@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.dashboard.presentation.DashboardState
+import com.example.medicare.feature.dashboard.domain.model.Member
 import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
 import com.example.medicare.feature.medical.PRACTICAL_MEDICINE_UNITS
 import com.example.medicare.feature.medical.data.remote.MedicineUnit
@@ -73,6 +74,8 @@ import com.example.medicare.feature.medical.sanitizeDecimalInput
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+internal fun resolveMedicationProfileId(member: Member): Long? = member.profileId?.takeIf { it > 0L }
 
 @Composable
 fun AddMedicineScheduleScreen(
@@ -87,12 +90,13 @@ fun AddMedicineScheduleScreen(
 
     val members = remember(dashboardState) {
         (dashboardState as? DashboardState.Success)?.data?.members.orEmpty()
+            .filter { resolveMedicationProfileId(it) != null }
     }
     val medicines = remember(cabinetState) {
         (cabinetState as? CabinetState.Success)?.medicines.orEmpty()
     }
 
-    var selectedMemberId by remember { mutableStateOf(members.firstOrNull()?.memberId?.toString() ?: "") }
+    var selectedMemberId by remember { mutableStateOf(members.firstOrNull()?.profileId?.toString() ?: "") }
     var selectedMedicineId by remember { mutableStateOf(medicines.firstOrNull()?.id ?: -1L) }
     var doseQuantity by remember { mutableStateOf("1") }
     var selectedDoseUnit by remember {
@@ -101,8 +105,8 @@ fun AddMedicineScheduleScreen(
     }
 
     LaunchedEffect(members) {
-        if (members.none { it.memberId.toString() == selectedMemberId }) {
-            selectedMemberId = members.firstOrNull()?.memberId?.toString() ?: ""
+        if (members.none { it.profileId?.toString() == selectedMemberId }) {
+            selectedMemberId = members.firstOrNull()?.profileId?.toString() ?: ""
         }
     }
 
@@ -218,7 +222,7 @@ fun AddMedicineScheduleScreen(
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(members) { member ->
-                            val safeId = member.memberId.toString()
+                            val safeId = member.profileId?.toString() ?: return@items
                             val selected = safeId == selectedMemberId
                             Column(
                                 modifier = Modifier
