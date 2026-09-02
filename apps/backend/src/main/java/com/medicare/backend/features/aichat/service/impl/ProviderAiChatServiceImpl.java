@@ -252,7 +252,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         sessionRepository.findByIdAndUserId(sessionId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", sessionId));
         Page<AiChatMessageResponse> page = messageRepository
-                .findBySessionIdOrderByCreatedAtDesc(sessionId, pageable)
+                .findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, pageable)
                 .map(this::toResponse);
         return PageResponse.of(page);
     }

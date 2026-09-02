@@ -97,7 +97,7 @@ public class CommunityController {
     @GetMapping("/{id}/posts")
     public ApiResponse<PageResponse<GroupPostResponse>> getGroupPosts(
             @PathVariable("id") Long id,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return ApiResponse.success(communityKnowledgeService.getGroupPosts(id, pageable));
     }
 
@@ -112,14 +112,14 @@ public class CommunityController {
     @GetMapping("/{id}/posts/my")
     public ApiResponse<PageResponse<GroupPostResponse>> getMyGroupPosts(
             @PathVariable("id") Long id,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return ApiResponse.success(communityKnowledgeService.getMyGroupPosts(id, pageable));
     }
 
     @GetMapping("/{id}/posts/pending")
     public ApiResponse<PageResponse<GroupPostResponse>> getPendingGroupPosts(
             @PathVariable("id") Long id,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return ApiResponse.success(communityKnowledgeService.getPendingGroupPosts(id, pageable));
     }
 
@@ -158,7 +158,7 @@ public class CommunityController {
     @GetMapping("/posts/{postId}/comments")
     public ApiResponse<PageResponse<GroupPostCommentResponse>> getGroupPostComments(
             @PathVariable("postId") Long postId,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return ApiResponse.success(communityKnowledgeService.getGroupPostComments(postId, pageable));
     }
 

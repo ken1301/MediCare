@@ -74,8 +74,8 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional(readOnly = true)
     public Page<NotificationResponse> getUserNotifications(Long userId, NotificationType type, Pageable pageable) {
         Page<Notification> page = type != null
-                ? notificationRepository.findByUserIdAndTypeOrderByCreatedAtDesc(userId, type, pageable)
-                : notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable);
+                ? notificationRepository.findByUserIdAndTypeOrderByCreatedAtDescIdDesc(userId, type, pageable)
+                : notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable);
         return page.map(this::toResponse);
     }
 

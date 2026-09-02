@@ -11,5 +11,5 @@ import java.util.List;
 @Repository
 public interface AiChatMessageRepository extends JpaRepository<AiChatMessage, Long> {
     List<AiChatMessage> findBySessionIdOrderByCreatedAtAsc(Long sessionId);
-    Page<AiChatMessage> findBySessionIdOrderByCreatedAtDesc(Long sessionId, Pageable pageable);
+    Page<AiChatMessage> findBySessionIdOrderByCreatedAtDescIdDesc(Long sessionId, Pageable pageable);
 }

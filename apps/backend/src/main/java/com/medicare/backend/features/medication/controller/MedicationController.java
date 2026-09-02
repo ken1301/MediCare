@@ -61,7 +61,7 @@ public class MedicationController {
     })
     public ApiResponse<PageResponse<MedicationResponse>> getMedicationsByProfile(
             @PathVariable("profileId") Long profileId,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         PageResponse<MedicationResponse> response = medicationService.getMedicationsByProfile(profileId, pageable);
         return ApiResponse.success(response);
     }

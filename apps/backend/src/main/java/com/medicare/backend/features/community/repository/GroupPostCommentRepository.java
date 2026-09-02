@@ -25,7 +25,7 @@ public interface GroupPostCommentRepository extends JpaRepository<GroupPostComme
                     JOIN FETCH c.groupPost
                     WHERE c.groupPost.id = :groupPostId
                       AND c.deletedAt IS NULL
-                    ORDER BY c.createdAt DESC
+                    ORDER BY c.createdAt DESC, c.id DESC
                     """,
             countQuery = """
                     SELECT COUNT(c) FROM GroupPostComment c

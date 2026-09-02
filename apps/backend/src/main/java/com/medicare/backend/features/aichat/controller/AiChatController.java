@@ -48,7 +48,7 @@ public class AiChatController {
     @GetMapping("/sessions/{sessionId}/messages")
     public ApiResponse<PageResponse<AiChatMessageResponse>> getSessionMessages(
             @PathVariable("sessionId") Long sessionId,
-            @PageableDefault(size = 30, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         ensureAiChatEnabled();
         return ApiResponse.success(aiChatService.getSessionMessages(sessionId, pageable));
     }

@@ -129,7 +129,7 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("JOIN FETCH c.author"));
         assertTrue(query.value().contains("JOIN FETCH c.groupPost"));
         assertTrue(query.value().contains("c.deletedAt IS NULL"));
-        assertTrue(query.value().contains("ORDER BY c.createdAt DESC"));
+        assertTrue(query.value().contains("ORDER BY c.createdAt DESC, c.id DESC"));
         assertTrue(query.countQuery().contains("COUNT(c)"));
         assertFalse(query.countQuery().contains("FETCH"));
         assertTrue(query.countQuery().contains("c.groupPost.id = :groupPostId"));
