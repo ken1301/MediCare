@@ -421,6 +421,43 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun addMedicine_completionCallback_canStartNextRequest_forOcrBatch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            var completed = 0
+            lateinit var saveNext: (Int) -> Unit
+            saveNext = { index ->
+                if (index < 2) {
+                    viewModel.addMedicine(
+                        name = "OCR medicine $index",
+                        quantity = 1,
+                        unit = "viên",
+                        expiryDate = null,
+                        onSuccess = {
+                            completed++
+                            saveNext(index + 1)
+                        }
+                    )
+                }
+            }
+
+            saveNext(0)
+            advanceUntilIdle()
+
+            assertEquals(2, api.addMedicineCalls.size)
+            assertEquals(2, completed)
+            assertFalse(viewModel.isActionLoading.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun mergeOcrMedicationNotes_preservesDosageAndOriginalNotes() {
         assertEquals("1 vien / 8 gio\nUong sau an", mergeOcrMedicationNotes("1 vien / 8 gio", "Uong sau an"))
         assertEquals("Uong sau an", mergeOcrMedicationNotes(null, "Uong sau an"))

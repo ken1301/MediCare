@@ -40,6 +40,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+private class MedicineActionException(message: String) : RuntimeException(message)
+
 sealed class CabinetState {
     data object Loading : CabinetState()
     data class Success(
@@ -191,30 +193,16 @@ class MedicineViewModel(
     ) {
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
+            lateinit var completion: () -> Unit
             try {
-                val currentState = _cabinetState.value as? CabinetState.Success ?: run {
-                    _isActionLoading.value = false
-                    withContext(Dispatchers.Main) {
-                        onError("Không thể lấy thông tin tủ thuốc hiện tại")
-                    }
-                    return@launch
-                }
+                val currentState = _cabinetState.value as? CabinetState.Success
+                    ?: throw MedicineActionException("Không thể lấy thông tin tủ thuốc hiện tại")
                 var cabinetId = currentState.cabinetId
                 if (cabinetId == 0L) {
-                    val fid = secureSessionManager.familyIdFlow.value ?: run {
-                        _isActionLoading.value = false
-                        withContext(Dispatchers.Main) {
-                            onError("Chưa chọn gia đình")
-                        }
-                        return@launch
-                    }
-                    val familyIdLong = fid.toLongOrNull() ?: run {
-                        _isActionLoading.value = false
-                        withContext(Dispatchers.Main) {
-                            onError("Mã gia đình không hợp lệ")
-                        }
-                        return@launch
-                    }
+                    val fid = secureSessionManager.familyIdFlow.value
+                        ?: throw MedicineActionException("Chưa chọn gia đình")
+                    val familyIdLong = fid.toLongOrNull()
+                        ?: throw MedicineActionException("Mã gia đình không hợp lệ")
                     val createResponse = medicineApi.createCabinet(
                         CreateCabinetRequest(familyId = familyIdLong, name = "Tủ thuốc gia đình")
                     )
@@ -242,22 +230,23 @@ class MedicineViewModel(
                 if (response.isSuccessful) {
                     response.requireData("Thêm thuốc thất bại", "Không nhận được thuốc đã thêm")
                     fetchCabinet()
-                    withContext(Dispatchers.Main) {
-                        onSuccess()
-                    }
+                    completion = onSuccess
                 } else {
                     val errorMsg = response.errorMessage("Thêm thuốc thất bại")
-                    withContext(Dispatchers.Main) {
-                        onError(errorMsg)
-                    }
+                    completion = { onError(errorMsg) }
                 }
             } catch (e: Exception) {
-                val errorMsg = e.userMessage("Lỗi kết nối mạng")
-                withContext(Dispatchers.Main) {
-                    onError(errorMsg)
+                val errorMsg = if (e is MedicineActionException) {
+                    e.message ?: "Không thể cập nhật tủ thuốc"
+                } else {
+                    e.userMessage("Lỗi kết nối mạng")
                 }
+                completion = { onError(errorMsg) }
             } finally {
                 endAction()
+            }
+            withContext(Dispatchers.Main) {
+                completion()
             }
         }
     }
