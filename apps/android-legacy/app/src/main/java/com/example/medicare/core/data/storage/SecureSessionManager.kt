@@ -98,6 +98,11 @@ class SecureSessionManager(private val context: Context) {
     )
     val activeProfileIdFlow: StateFlow<Long?> = _activeProfileIdFlow
 
+    private val _userIdFlow = MutableStateFlow(
+        encryptedPrefs.getLong(USER_ID_KEY, -1L).takeIf { it > 0 }
+    )
+    val userIdFlow: StateFlow<Long?> = _userIdFlow
+
     private val _userRoleFlow = MutableStateFlow(encryptedPrefs.getString(USER_ROLE_KEY, null))
     val userRoleFlow: StateFlow<String?> = _userRoleFlow
 
@@ -161,6 +166,7 @@ class SecureSessionManager(private val context: Context) {
 
     fun saveUserIdSync(userId: Long) {
         encryptedPrefs.edit().putLong(USER_ID_KEY, userId).apply()
+        _userIdFlow.value = userId
     }
 
     fun saveUserRoleSync(role: String?) {
@@ -286,6 +292,7 @@ class SecureSessionManager(private val context: Context) {
         _refreshTokenFlow.value = null
         _familyIdFlow.value = null
         _activeProfileIdFlow.value = null
+        _userIdFlow.value = null
         _userRoleFlow.value = null
         _userEmailFlow.value = null
         _userNameFlow.value = null
