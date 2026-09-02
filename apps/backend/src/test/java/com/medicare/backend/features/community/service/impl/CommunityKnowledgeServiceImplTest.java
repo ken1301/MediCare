@@ -835,7 +835,7 @@ class CommunityKnowledgeServiceImplTest {
                 "Bài viết của bạn trong nhóm đã được phê duyệt",
                 NotificationType.SYSTEM,
                 "GROUP_POST",
-                99L
+                10L
         );
     }
 
@@ -871,7 +871,7 @@ class CommunityKnowledgeServiceImplTest {
                 "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
                 NotificationType.SYSTEM,
                 "GROUP_POST",
-                99L
+                10L
         );
     }
 

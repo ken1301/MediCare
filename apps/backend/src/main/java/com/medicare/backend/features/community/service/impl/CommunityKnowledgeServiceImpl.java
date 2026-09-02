@@ -599,7 +599,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                     "Bài viết của bạn trong nhóm đã được phê duyệt",
                     NotificationType.SYSTEM,
                     "GROUP_POST",
-                    post.getId()
+                    post.getChatGroup().getId()
             );
         }
     }
@@ -629,7 +629,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                     "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
                     NotificationType.SYSTEM,
                     "GROUP_POST",
-                    post.getId()
+                    post.getChatGroup().getId()
             );
         }
     }
