@@ -131,7 +131,7 @@ interface AdminApi {
         @Path("postId") postId: Long,
     ): Response<ApiResponse<Unit>>
 
-    @DELETE("/api/v1/admin/comments/{commentId}")
+    @DELETE("/api/v1/admin/group-post-comments/{commentId}")
     suspend fun deleteComment(
         @Path("commentId") commentId: Long,
     ): Response<ApiResponse<Unit>>
