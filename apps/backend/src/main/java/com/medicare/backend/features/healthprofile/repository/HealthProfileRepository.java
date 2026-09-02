@@ -26,7 +26,7 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
                 AND grant.family.id = :familyId
                 AND grant.revokedAt IS NULL
             WHERE hp.deletedAt IS NULL
-              AND (hp.family.id = :familyId OR grant.id IS NOT NULL)
+              AND (hp.family.id = :familyId OR (hp.family IS NULL AND grant.id IS NOT NULL))
             ORDER BY hp.createdAt ASC, hp.id ASC
             """)
     List<HealthProfile> findReadableByFamilyIdAndDeletedAtIsNull(@Param("familyId") Long familyId);
