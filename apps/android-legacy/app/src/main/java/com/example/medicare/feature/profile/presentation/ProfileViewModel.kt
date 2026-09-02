@@ -22,9 +22,13 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.ResolverStyle
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
-private val DISPLAY_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+private val DISPLAY_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT)
+internal const val MAX_PROFILE_NAME_LENGTH = 100
+private const val MAX_PROFILE_PHONE_LENGTH = 20
+private val PROFILE_PHONE_REGEX = Regex("^$|^(?=.*[0-9])\\+?[0-9\\s\\-\\(\\)]{7,20}$")
 
 data class ProfileState(
     val isEditing: Boolean = false,
@@ -46,6 +50,36 @@ data class ProfileState(
     val error: String? = null,
     val successMessage: String? = null
 )
+
+internal fun validateProfileUpdateInput(
+    fullName: String,
+    phone: String,
+    birthday: String,
+    today: LocalDate = LocalDate.now(BUSINESS_ZONE),
+): String? {
+    val normalizedName = fullName.trim()
+    when {
+        normalizedName.isEmpty() -> return "Họ và tên không được để trống"
+        normalizedName.length > MAX_PROFILE_NAME_LENGTH ->
+            return "Họ và tên không được vượt quá $MAX_PROFILE_NAME_LENGTH ký tự"
+    }
+
+    val normalizedPhone = phone.trim()
+    if (normalizedPhone.length > MAX_PROFILE_PHONE_LENGTH || !PROFILE_PHONE_REGEX.matches(normalizedPhone)) {
+        return "Số điện thoại không đúng định dạng"
+    }
+
+    val normalizedBirthday = birthday.trim()
+    if (normalizedBirthday.isNotEmpty()) {
+        val parsedBirthday = runCatching { LocalDate.parse(normalizedBirthday, DISPLAY_DATE_FORMAT) }.getOrNull()
+            ?: return "Ngày sinh không hợp lệ"
+        if (parsedBirthday.isAfter(today)) {
+            return "Ngày sinh không được ở tương lai"
+        }
+    }
+
+    return null
+}
 
 class ProfileViewModel(
     private val authApi: AuthApi,
@@ -78,9 +112,9 @@ class ProfileViewModel(
                 }
             }
 
-            is ProfileEvent.FullNameChanged -> _state.update { it.copy(fullName = event.name) }
+            is ProfileEvent.FullNameChanged -> _state.update { it.copy(fullName = event.name.take(MAX_PROFILE_NAME_LENGTH)) }
             is ProfileEvent.EmailChanged -> _state.update { it.copy(email = event.email) }
-            is ProfileEvent.PhoneChanged -> _state.update { it.copy(phone = event.phone) }
+            is ProfileEvent.PhoneChanged -> _state.update { it.copy(phone = event.phone.take(MAX_PROFILE_PHONE_LENGTH)) }
             is ProfileEvent.EmergencyPhoneChanged -> _state.update { it.copy(emergencyPhone = event.phone) }
             is ProfileEvent.BirthdayChanged -> {
                 val age = event.birthday.completedAgeFromDisplayDate()?.toString().orEmpty()
@@ -164,14 +198,19 @@ class ProfileViewModel(
 
     private suspend fun saveCurrentUser() {
         val current = _state.value
+        val validationError = validateProfileUpdateInput(current.fullName, current.phone, current.birthday)
+        if (validationError != null) {
+            _state.update { it.copy(isSaving = false, error = validationError, successMessage = null) }
+            return
+        }
         _state.update { it.copy(isSaving = true, error = null, successMessage = null) }
 
         runCatching {
             withContext(Dispatchers.IO) {
                 authApi.updateCurrentUser(
                     UpdateCurrentUserRequest(
-                        fullName = current.fullName.ifBlank { "Người dùng MediCare" },
-                        phone = current.phone.ifBlank { null },
+                        fullName = current.fullName.trim(),
+                        phone = current.phone.trim().ifBlank { null },
                         dateOfBirth = current.birthday.toApiDateOrNull(),
                         gender = current.gender.takeIf { it.isNotBlank() },
                         avatarUrl = current.avatarUri?.toString()
@@ -239,12 +278,8 @@ class ProfileViewModel(
     }
 
     private fun String.toApiDateOrNull(): String? {
-        val parts = split("/")
-        if (parts.size != 3) return null
-        val day = parts[0].padStart(2, '0')
-        val month = parts[1].padStart(2, '0')
-        val year = parts[2]
-        return if (year.length == 4) "$year-$month-$day" else null
+        val parsed = runCatching { LocalDate.parse(trim(), DISPLAY_DATE_FORMAT) }.getOrNull()
+        return parsed?.toString()
     }
 
     private fun String.toDisplayDate(): String {
