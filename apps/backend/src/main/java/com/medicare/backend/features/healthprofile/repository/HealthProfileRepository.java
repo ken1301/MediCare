@@ -31,6 +31,7 @@ public interface HealthProfileRepository extends JpaRepository<HealthProfile, Lo
     List<HealthProfile> findReadableByFamilyIdAndDeletedAtIsNull(@Param("familyId") Long familyId);
     @EntityGraph(attributePaths = {"family"})
     List<HealthProfile> findByUserIdAndDeletedAtIsNull(Long userId);
+    @EntityGraph(attributePaths = {"family"})
     List<HealthProfile> findAllByUserId(Long userId);
     List<HealthProfile> findByFamilyId(Long familyId);
     Optional<HealthProfile> findByIdAndDeletedAtIsNull(Long id);
