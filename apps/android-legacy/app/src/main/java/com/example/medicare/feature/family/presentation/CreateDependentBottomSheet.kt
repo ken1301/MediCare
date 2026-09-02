@@ -84,7 +84,7 @@ fun CreateDependentBottomSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { 
-                    name = it
+                    name = it.take(MAX_DEPENDENT_NAME_LENGTH)
                     nameError = null
                 },
                 label = { Text("Họ và tên") },
@@ -176,11 +176,8 @@ fun CreateDependentBottomSheet(
                     if (name.isBlank()) {
                         nameError = "Họ và tên không được để trống"
                         isValid = false
-                    } else if (name.length > 50) {
-                        nameError = "Họ và tên không được vượt quá 50 ký tự"
-                        isValid = false
-                    } else if (!name.matches(Regex("^[a-zA-ZÀ-Ỹà-ỹ\\s]+$"))) {
-                        nameError = "Họ và tên không được chứa số hoặc ký tự đặc biệt"
+                    } else if (name.length > MAX_DEPENDENT_NAME_LENGTH) {
+                        nameError = "Họ và tên không được vượt quá $MAX_DEPENDENT_NAME_LENGTH ký tự"
                         isValid = false
                     }
 

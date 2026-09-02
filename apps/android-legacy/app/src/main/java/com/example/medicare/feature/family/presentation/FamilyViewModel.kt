@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 
 private val FAMILY_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
-private const val MAX_DEPENDENT_NAME_LENGTH = 100
+internal const val MAX_DEPENDENT_NAME_LENGTH = 100
 private const val MAX_DEPENDENT_RELATIONSHIP_LENGTH = 50
 private val DEPENDENT_GENDER_OPTIONS = setOf("Nam", "Nữ", "Khác")
 

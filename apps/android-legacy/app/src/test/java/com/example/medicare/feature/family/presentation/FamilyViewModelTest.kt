@@ -266,6 +266,45 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun onCreateDependentSubmit_acceptsBackendMaximumNameLength() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("a".repeat(100), "5/7/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertEquals(1, repository.createDependentCalls.size)
+            assertEquals(100, repository.createDependentCalls.single().fullName.length)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun onCreateDependentSubmit_rejectsNameOverBackendMaximumLength() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "10")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("a".repeat(101), "5/7/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.error?.contains("100") == true)
+            assertTrue(repository.createDependentCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+
+    @Test
     fun onCreateDependentSubmit_rejectsOversizedRelationshipBeforeRepositoryCall() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
