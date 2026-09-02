@@ -104,7 +104,7 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional(readOnly = true)
     public List<AdminUserAuditLogResponse> getRecentUserAuditLogs() {
-        return adminUserAuditLogRepository.findTop20ByOrderByCreatedAtDesc()
+        return adminUserAuditLogRepository.findTop20WithUsersByOrderByCreatedAtDesc()
                 .stream()
                 .map(log -> AdminUserAuditLogResponse.builder()
                         .id(log.getId())

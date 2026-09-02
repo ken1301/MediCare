@@ -787,7 +787,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new AccessDeniedException("Bạn không có quyền xem nhật ký quản trị của nhóm này");
         }
 
-        return groupGovernanceAuditLogRepository.findTop20ByGroupIdOrderByCreatedAtDesc(groupId)
+        return groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(groupId)
                 .stream()
                 .map(log -> GroupGovernanceAuditLogResponse.builder()
                         .id(log.getId())
