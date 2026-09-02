@@ -36,24 +36,22 @@ public class FamilyChatStompController {
             return;
         }
 
-        log.info("[FamilyChat] STOMP Principal resolved type: {}", principal.getClass().getName());
-
         User user = null;
         if (principal instanceof UsernamePasswordAuthenticationToken) {
             Object principalObj = ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
             if (principalObj instanceof User) {
                 user = (User) principalObj;
-                log.info("[FamilyChat] UsernamePasswordAuthenticationToken principal resolved direct User object.");
+                log.debug("[FamilyChat] Authentication principal resolved as application user.");
             } else if (principalObj instanceof org.springframework.security.core.userdetails.UserDetails) {
                 String email = ((org.springframework.security.core.userdetails.UserDetails) principalObj).getUsername();
-                log.info("[FamilyChat] Principal is UserDetails; looking up authenticated user.");
+                log.debug("[FamilyChat] Authentication principal requires user lookup.");
                 user = userRepository.findByEmail(email).orElse(null);
             }
         }
 
         if (user == null) {
             String email = principal.getName();
-            log.info("[FamilyChat] Fallback: looking up authenticated user by principal name.");
+            log.debug("[FamilyChat] Falling back to authenticated principal lookup.");
             user = userRepository.findByEmail(email).orElse(null);
         }
 
