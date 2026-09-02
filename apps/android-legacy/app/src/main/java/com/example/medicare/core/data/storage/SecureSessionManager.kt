@@ -74,7 +74,7 @@ class SecureSessionManager(private val context: Context) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     } catch (e: Exception) {
-        android.util.Log.e("SecureSessionManager", "Keystore-backed session storage is unavailable", e)
+        android.util.Log.e("SecureSessionManager", "Keystore-backed session storage is unavailable (exception=${e::class.simpleName})")
         throw IllegalStateException("Secure session storage is unavailable", e)
     }
 
@@ -268,13 +268,13 @@ class SecureSessionManager(private val context: Context) {
         val onboardingDone = runCatching {
             encryptedPrefs.getString(ONBOARDING_DONE_KEY, null)
         }.onFailure {
-            android.util.Log.e("SecureSessionManager", "Failed to get onboarding state during clearAll", it)
+            android.util.Log.e("SecureSessionManager", "Failed to get onboarding state during clearAll (exception=${it::class.simpleName})")
         }.getOrNull()
 
         runCatching {
             encryptedPrefs.edit().clear().apply()
         }.onFailure {
-            android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed", it)
+            android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed (exception=${it::class.simpleName})")
         }
 
         if (onboardingDone != null) {
