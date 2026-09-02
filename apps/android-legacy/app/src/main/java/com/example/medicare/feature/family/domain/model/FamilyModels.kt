@@ -11,7 +11,7 @@ data class FamilySummary(
 )
 
 data class FamilyMemberSummary(
-    val id: Long,
+    val id: Long?,
     val familyMemberId: Long? = null,
     val profileId: Long?,
     val userId: Long? = null,

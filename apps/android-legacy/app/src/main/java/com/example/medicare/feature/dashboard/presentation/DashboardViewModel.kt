@@ -271,8 +271,9 @@ class DashboardViewModel(
                     memberCount = summary.memberCount
                 )
             }
-            val mappedMembers = familyDetail.members.map { member ->
-                val familyMemberId = member.familyMemberId ?: member.id
+            val mappedMembers = familyDetail.members.mapNotNull { member ->
+                val familyMemberId = member.familyMemberId ?: member.id ?: member.profileId
+                if (familyMemberId == null || familyMemberId <= 0L) return@mapNotNull null
                 Member(
                     selectorId = dashboardMemberSelectorId(member.profileId, familyMemberId),
                     memberId = familyMemberId,

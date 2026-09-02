@@ -1,5 +1,7 @@
 package com.example.medicare.feature.family.data.repository
 
+import com.example.medicare.feature.family.domain.model.FamilyDetailResponse
+import com.example.medicare.feature.family.domain.model.FamilyMemberSummary
 import com.example.medicare.feature.family.domain.model.UpdateProfileDetailsRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,6 +23,30 @@ class FamilyRepositoryContractTest {
         }
     }
 
+    @Test
+    fun normalized_dependentDoesNotInventFamilyMemberIdZero() {
+        val response = FamilyDetailResponse(
+            id = 10L,
+            name = "Family",
+            ownerId = 1L,
+            members = listOf(
+                FamilyMemberSummary(
+                    id = null,
+                    familyMemberId = null,
+                    profileId = 42L,
+                    fullName = "Dependent",
+                    role = "MEMBER",
+                    avatarUrl = null,
+                    isChild = true,
+                )
+            )
+        )
+
+        val normalized = response.normalized().members.single()
+
+        assertNull(normalized.familyMemberId)
+        assertEquals(42L, normalized.profileId)
+    }
     @Test
     fun profileUpdate_omitsProfileTypeChangeByDefault() {
         val request = UpdateProfileDetailsRequest(

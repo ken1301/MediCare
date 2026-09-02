@@ -377,16 +377,18 @@ class FamilyRepository(
         }
     }
 
-    private fun FamilyDetailResponse.normalized(): FamilyDetailResponse {
-        val normalizedMembers = members.map { member ->
-            member.copy(
-                familyMemberId = member.familyMemberId ?: member.id,
-                userId = member.userId ?: member.user?.id
-            )
-        }
-        return copy(
-            memberCount = if (memberCount > 0) memberCount else normalizedMembers.size,
-            members = normalizedMembers
+}
+
+internal fun FamilyDetailResponse.normalized(): FamilyDetailResponse {
+    val normalizedMembers = members.map { member ->
+        member.copy(
+            familyMemberId = member.familyMemberId?.takeIf { it > 0L }
+                ?: member.id?.takeIf { it > 0L },
+            userId = member.userId ?: member.user?.id
         )
     }
+    return copy(
+        memberCount = if (memberCount > 0) memberCount else normalizedMembers.size,
+        members = normalizedMembers
+    )
 }
