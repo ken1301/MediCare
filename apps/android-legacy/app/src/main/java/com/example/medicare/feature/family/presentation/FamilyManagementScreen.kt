@@ -67,6 +67,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -304,6 +308,10 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
                         .clip(RoundedCornerShape(AppRadius.full))
                         .background(if (isSelected) PrimaryBlue else SurfaceHigh)
                         .clickable { selectedRole = role.second }
+                        .semantics {
+                            this.role = Role.RadioButton
+                            selected = isSelected
+                        }
                         .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
                 ) {
                     Text(
@@ -474,6 +482,10 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean) {
                             .clip(RoundedCornerShape(AppRadius.xl))
                             .background(if (isSelected) PrimaryFixed else SurfaceHigh)
                             .clickable { selectedRole = role.second }
+                            .semantics {
+                                this.role = Role.RadioButton
+                                selected = isSelected
+                            }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
