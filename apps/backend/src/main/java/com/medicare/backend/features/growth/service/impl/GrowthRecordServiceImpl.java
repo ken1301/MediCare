@@ -270,7 +270,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         Family family = profile.getFamily();
         if (family != null) {
-            List<User> targetUsers = familyMemberRepository.findAllByFamilyId(family.getId())
+            List<User> targetUsers = familyMemberRepository.findAllByFamilyIdWithUser(family.getId())
                     .stream().map(FamilyMember::getUser).toList();
             notificationService.createNotificationForUsers(targetUsers, title, message.toString(), NotificationType.GROWTH, "GROWTH_RECORD", recordId);
         } else if (profile.getUser() != null) {

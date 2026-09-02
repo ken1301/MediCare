@@ -44,7 +44,7 @@ public class AppointmentReminderProcessor {
 
         Family family = appointment.getHealthProfile().getFamily();
         if (family != null) {
-            List<User> targetUsers = familyMemberRepository.findAllByFamilyId(family.getId())
+            List<User> targetUsers = familyMemberRepository.findAllByFamilyIdWithUser(family.getId())
                     .stream().map(FamilyMember::getUser).toList();
             notificationService.createNotificationForUsers(
                     targetUsers, title, message, NotificationType.APPOINTMENT,

@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,12 +76,14 @@ class ChatServiceImplTest {
             message.setId(500L);
             return message;
         });
-        when(familyMemberRepository.findAllByFamilyId(100L)).thenReturn(List.of(
+        when(familyMemberRepository.findAllByFamilyIdWithUser(100L)).thenReturn(List.of(
                 FamilyMember.builder().family(family).user(sender).build(),
                 FamilyMember.builder().family(family).user(recipient).build()
         ));
 
         chatService.saveMessage(100L, 1L, "Xin chào MediCare");
+        verify(familyMemberRepository).findAllByFamilyIdWithUser(100L);
+        verify(familyMemberRepository, never()).findAllByFamilyId(100L);
 
         verify(notificationService).createNotificationForUsers(
                 argThat(users -> users.size() == 1 && users.get(0).getId().equals(2L)),

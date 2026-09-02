@@ -56,7 +56,7 @@ public class MedicationReminderProcessor {
     private List<User> getNotificationTargets(HealthProfile profile) {
         Family family = profile.getFamily();
         if (family != null) {
-            return familyMemberRepository.findAllByFamilyId(family.getId()).stream()
+            return familyMemberRepository.findAllByFamilyIdWithUser(family.getId()).stream()
                     .map(FamilyMember::getUser)
                     .collect(Collectors.toList());
         }

@@ -195,7 +195,7 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private void notifyFamilyMessage(ChatMessage message) {
-        List<User> recipients = familyMemberRepository.findAllByFamilyId(message.getFamily().getId()).stream()
+        List<User> recipients = familyMemberRepository.findAllByFamilyIdWithUser(message.getFamily().getId()).stream()
                 .map(FamilyMember::getUser)
                 .filter(user -> !user.getId().equals(message.getSender().getId()))
                 .toList();
