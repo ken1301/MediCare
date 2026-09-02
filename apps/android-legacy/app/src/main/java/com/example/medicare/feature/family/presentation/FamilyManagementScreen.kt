@@ -76,6 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.AppElevation
 import com.example.medicare.core.presentation.theme.AppRadius
 import com.example.medicare.core.presentation.theme.AppSpacing
@@ -91,13 +93,13 @@ import com.example.medicare.core.presentation.theme.TextSecondary
 import com.example.medicare.feature.family.domain.model.FamilyMemberSummary
 
 val JOIN_ROLE_OPTIONS = listOf(
-    "Thành viên" to "MEMBER",
-    "Bố" to "FATHER",
-    "Mẹ" to "MOTHER",
-    "Anh" to "OLDER_BROTHER",
-    "Chị" to "OLDER_SISTER",
-    "Em" to "YOUNGER",
-    "Khác" to "OTHER"
+    R.string.family_role_member to "MEMBER",
+    R.string.family_role_father to "FATHER",
+    R.string.family_role_mother to "MOTHER",
+    R.string.family_role_older_brother to "OLDER_BROTHER",
+    R.string.family_role_older_sister to "OLDER_SISTER",
+    R.string.family_role_younger to "YOUNGER",
+    R.string.family_role_other to "OTHER"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,9 +129,9 @@ fun FamilyManagementScreen(
                 title = {
                     Text(
                         text = when (currentMode) {
-                            "create" -> "Tạo gia đình"
-                            "join" -> "Tham gia gia đình"
-                            else -> "Quản lý thành viên"
+                            "create" -> stringResource(R.string.family_create_title)
+                            "join" -> stringResource(R.string.family_join_title)
+                            else -> stringResource(R.string.family_manage_title)
                         },
                         style = MediCareTextStyles.titleLg,
                         color = TextPrimary
@@ -141,7 +143,7 @@ fun FamilyManagementScreen(
                     }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(R.string.common_back),
                             tint = TextPrimary
                         )
                     }
@@ -201,7 +203,7 @@ private fun FamilyFeedback(
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = if (isError) onDismissError else onDismissMessage) {
-                Text("Ẩn")
+                Text(stringResource(R.string.common_hide))
             }
         }
     }
@@ -225,18 +227,18 @@ fun CreateFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
     }
 
     Column {
-        Text("Tên gia đình", style = MediCareTextStyles.labelMd, color = TextPrimary)
+        Text(stringResource(R.string.family_name_label), style = MediCareTextStyles.labelMd, color = TextPrimary)
         Spacer(modifier = Modifier.height(AppSpacing.sm))
         OutlinedTextField(
             value = familyName,
             onValueChange = { familyName = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Ví dụ: Tổ ấm thân thương", style = MediCareTextStyles.bodyMd) },
+            placeholder = { Text(stringResource(R.string.family_name_placeholder), style = MediCareTextStyles.bodyMd) },
             shape = RoundedCornerShape(AppRadius.lg)
         )
         if (familyName.isNotBlank() && familyName.trim().length < 2) {
             Text(
-                text = "Tên gia đình cần tối thiểu 2 ký tự",
+                text = stringResource(R.string.family_name_min_length),
                 style = MediCareTextStyles.bodySm,
                 color = Color(0xFFBE123C),
                 modifier = Modifier.padding(top = AppSpacing.xs)
@@ -251,7 +253,7 @@ fun CreateFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
             enabled = canSubmit
         ) {
             Text(
-                if (uiState.isBusy) "Đang tạo..." else "Tạo gia đình",
+                if (uiState.isBusy) stringResource(R.string.family_create_loading) else stringResource(R.string.family_create_title),
                 style = MediCareTextStyles.labelLg,
                 color = Color.White
             )
@@ -286,20 +288,20 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Icon(Icons.Default.People, contentDescription = null, modifier = Modifier.size(64.dp), tint = PrimaryBlue)
         Spacer(modifier = Modifier.height(AppSpacing.lg))
-        Text("Tham gia gia đình", style = MediCareTextStyles.titleXl, color = TextPrimary)
-        Text("Nhập mã để tham gia", style = MediCareTextStyles.bodyMd, color = TextSecondary, modifier = Modifier.padding(bottom = AppSpacing.x2))
+        Text(stringResource(R.string.family_join_title), style = MediCareTextStyles.titleXl, color = TextPrimary)
+        Text(stringResource(R.string.family_join_description), style = MediCareTextStyles.bodyMd, color = TextSecondary, modifier = Modifier.padding(bottom = AppSpacing.x2))
 
         OutlinedTextField(
             value = joinCode,
             onValueChange = { joinCode = it.filterNot(Char::isWhitespace).uppercase().take(12) },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Nhập mã gia đình", style = MediCareTextStyles.bodyMd) },
+            placeholder = { Text(stringResource(R.string.family_join_code_placeholder), style = MediCareTextStyles.bodyMd) },
             leadingIcon = { Icon(Icons.Default.Key, contentDescription = null) },
             shape = RoundedCornerShape(AppRadius.lg)
         )
         Spacer(modifier = Modifier.height(AppSpacing.lg))
 
-        Text("Vai trò của bạn", style = MediCareTextStyles.labelMd, color = TextPrimary, modifier = Modifier.align(Alignment.Start))
+        Text(stringResource(R.string.family_role_label), style = MediCareTextStyles.labelMd, color = TextPrimary, modifier = Modifier.align(Alignment.Start))
         Spacer(modifier = Modifier.height(AppSpacing.sm))
         LazyRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
             items(JOIN_ROLE_OPTIONS) { role ->
@@ -316,7 +318,7 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
                         .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
                 ) {
                     Text(
-                        text = role.first,
+                        text = stringResource(role.first),
                         style = MediCareTextStyles.labelMd,
                         color = if (isSelected) Color.White else TextSecondary
                     )
@@ -333,14 +335,14 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
             enabled = canSubmit
         ) {
             Text(
-                if (uiState.isBusy) "Đang tham gia..." else "Tham gia",
+                if (uiState.isBusy) stringResource(R.string.family_join_loading) else stringResource(R.string.family_join_action),
                 style = MediCareTextStyles.labelLg,
                 color = Color.White
             )
         }
 
         Spacer(modifier = Modifier.height(AppSpacing.lg))
-        Text("HOẶC", style = MediCareTextStyles.overline, color = Outline)
+        Text(stringResource(R.string.family_or), style = MediCareTextStyles.overline, color = Outline)
         Spacer(modifier = Modifier.height(AppSpacing.lg))
 
         OutlinedButton(
@@ -358,7 +360,7 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
                 Icon(Icons.Default.QrCode, contentDescription = null)
                 Spacer(modifier = Modifier.width(AppSpacing.sm))
                 Text(
-                    if (uiState.isBusy) "Đang xử lý..." else "Chọn ảnh QR để tham gia",
+                    if (uiState.isBusy) stringResource(R.string.family_qr_loading) else stringResource(R.string.family_join_qr_action),
                     style = MediCareTextStyles.labelMd
                 )
             }
@@ -392,7 +394,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
     }
     if (!canManageFamily) {
         Text(
-            text = "Bạn có thể xem thành viên. Chỉ chủ hộ hoặc quản trị viên mới có thể gửi lời mời, tạo người phụ thuộc và quản lý mã tham gia.",
+            text = stringResource(R.string.family_view_only_notice),
             style = MediCareTextStyles.bodyMd,
             color = TextSecondary,
             modifier = Modifier.padding(bottom = AppSpacing.lg),
@@ -411,7 +413,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
             color = SurfaceHigh
         ) {
             Text(
-                text = "Chọn hoặc tạo gia đình để quản lý thành viên và mã mời.",
+                text = stringResource(R.string.family_select_or_create_notice),
                 style = MediCareTextStyles.bodyMd,
                 color = TextSecondary,
                 modifier = Modifier.padding(AppSpacing.lg)
@@ -428,9 +430,9 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Thành viên (${adultMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary)
+        Text(stringResource(R.string.family_adult_members_count, adultMembers.size), style = MediCareTextStyles.titleMd, color = TextPrimary)
         OutlinedButton(onClick = { showCreateDependentSheet = true }) {
-            Text("+ Thêm người phụ thuộc", fontSize = 12.sp)
+            Text(stringResource(R.string.family_add_dependent), fontSize = 12.sp)
         }
     }
     adultMembers.forEach { member ->
@@ -439,7 +441,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
 
     if (dependentMembers.isNotEmpty()) {
         Spacer(modifier = Modifier.height(AppSpacing.md))
-        Text("Người phụ thuộc / Trẻ em (${dependentMembers.size})", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
+        Text(stringResource(R.string.family_dependent_members_count, dependentMembers.size), style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
         dependentMembers.forEach { member ->
             FamilyMemberRow(member, onEdit = onNavigateToMedicalRecord)
         }
@@ -454,7 +456,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(AppSpacing.lg)) {
-            Text("THÊM THÀNH VIÊN", style = MediCareTextStyles.overline, color = Outline)
+            Text(stringResource(R.string.family_invite_section_title), style = MediCareTextStyles.overline, color = Outline)
             Spacer(modifier = Modifier.height(AppSpacing.md))
 
             OutlinedTextField(
@@ -468,7 +470,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 isError = inviteEmailInvalid,
                 supportingText = {
                     if (inviteEmailInvalid) {
-                        Text("Email không đúng định dạng")
+                        Text(stringResource(R.string.family_invalid_email))
                     }
                 },
                 enabled = uiState.activeFamilyId != null && !uiState.isBusy
@@ -490,7 +492,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = role.first,
+                            text = stringResource(role.first),
                             style = MediCareTextStyles.labelSm,
                             color = if (isSelected) PrimaryBlue else TextSecondary
                         )
@@ -507,7 +509,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 enabled = canInvite
             ) {
                 Text(
-                    if (uiState.isBusy) "Đang gửi..." else "Gửi lời mời",
+                    if (uiState.isBusy) stringResource(R.string.family_invite_loading) else stringResource(R.string.family_invite_action),
                     style = MediCareTextStyles.labelLg,
                     color = Color.White
                 )
@@ -519,7 +521,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 Spacer(modifier = Modifier.height(AppSpacing.x2))
                 HorizontalDivider()
                 Spacer(modifier = Modifier.height(AppSpacing.lg))
-                Text("QR tham gia", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(stringResource(R.string.family_qr_title), style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(modifier = Modifier.height(AppSpacing.sm))
 
                 if (!codeInfo.qrCodeBase64.isNullOrEmpty()) {
@@ -528,7 +530,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                     bitmap?.let {
                         Image(
                             bitmap = it.asImageBitmap(),
-                            contentDescription = "QR Code",
+                            contentDescription = stringResource(R.string.family_qr_content_description),
                             modifier = Modifier.size(150.dp).align(Alignment.CenterHorizontally)
                         )
                     }
@@ -547,7 +549,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 OutlinedButton(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(codeInfo.joinCode))
-                        Toast.makeText(context, "Đã sao chép mã mời", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.family_invite_code_copied), Toast.LENGTH_SHORT).show()
                     },
                     enabled = !uiState.isBusy,
                     modifier = Modifier
@@ -557,7 +559,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 ) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(AppSpacing.sm))
-                    Text("Sao chép mã mời")
+                    Text(stringResource(R.string.family_copy_invite_code))
                 }
                 OutlinedButton(
                     onClick = { viewModel.rotateJoinCode() },
@@ -567,7 +569,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                         .padding(top = AppSpacing.sm),
                     shape = RoundedCornerShape(AppRadius.lg)
                 ) {
-                    Text(if (uiState.isBusy) "Đang tạo lại..." else "Tạo lại mã mời")
+                    Text(if (uiState.isBusy) stringResource(R.string.family_rotate_code_loading) else stringResource(R.string.family_rotate_code))
                 }
             }
         }
@@ -575,9 +577,9 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
 
     Spacer(modifier = Modifier.height(AppSpacing.x2))
 
-    Text("Lời mời đang chờ", style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
+    Text(stringResource(R.string.family_pending_invitations_title), style = MediCareTextStyles.titleMd, color = TextPrimary, modifier = Modifier.padding(bottom = AppSpacing.sm))
     if (uiState.sentInvitations.isEmpty()) {
-        Text("Chưa có lời mời nào", style = MediCareTextStyles.bodyMd, color = TextSecondary, modifier = Modifier.padding(bottom = AppSpacing.lg))
+        Text(stringResource(R.string.family_no_invitations), style = MediCareTextStyles.bodyMd, color = TextSecondary, modifier = Modifier.padding(bottom = AppSpacing.lg))
     } else {
         uiState.sentInvitations.forEach { invite ->
             Row(
@@ -651,7 +653,7 @@ fun FamilyMemberRow(member: FamilyMemberSummary, onEdit: (Long) -> Unit) {
                 IconButton(onClick = { onEdit(editableProfileId) }) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Chỉnh sửa hồ sơ",
+                        contentDescription = stringResource(R.string.family_edit_profile),
                         tint = PrimaryBlue,
                     )
                 }
@@ -660,28 +662,30 @@ fun FamilyMemberRow(member: FamilyMemberSummary, onEdit: (Long) -> Unit) {
     }
 }
 
+@Composable
 private fun familyRoleLabel(role: String?): String {
     return when (role) {
-        "OWNER" -> "Chủ hộ"
-        "ADMIN" -> "Quản trị viên"
-        "FATHER" -> "Bố"
-        "MOTHER" -> "Mẹ"
-        "OLDER_BROTHER" -> "Anh"
-        "OLDER_SISTER" -> "Chị"
-        "YOUNGER" -> "Em"
-        "OTHER" -> "Khác"
-        "MEMBER" -> "Thành viên"
-        else -> "Thành viên"
+        "OWNER" -> stringResource(R.string.family_role_owner)
+        "ADMIN" -> stringResource(R.string.family_role_admin)
+        "FATHER" -> stringResource(R.string.family_role_father)
+        "MOTHER" -> stringResource(R.string.family_role_mother)
+        "OLDER_BROTHER" -> stringResource(R.string.family_role_older_brother)
+        "OLDER_SISTER" -> stringResource(R.string.family_role_older_sister)
+        "YOUNGER" -> stringResource(R.string.family_role_younger)
+        "OTHER" -> stringResource(R.string.family_role_other)
+        "MEMBER" -> stringResource(R.string.family_role_member)
+        else -> stringResource(R.string.family_role_member)
     }
 }
 
+@Composable
 private fun invitationStatusLabel(status: String?): String {
     return when (status) {
-        "PENDING" -> "Đang chờ xác nhận"
-        "ACCEPTED" -> "Đã chấp nhận"
-        "REJECTED" -> "Đã từ chối"
-        "EXPIRED" -> "Đã hết hạn"
-        else -> "Đã xử lý"
+        "PENDING" -> stringResource(R.string.family_invitation_pending)
+        "ACCEPTED" -> stringResource(R.string.family_invitation_accepted)
+        "REJECTED" -> stringResource(R.string.family_invitation_rejected)
+        "EXPIRED" -> stringResource(R.string.family_invitation_expired)
+        else -> stringResource(R.string.family_invitation_processed)
     }
 }
 
