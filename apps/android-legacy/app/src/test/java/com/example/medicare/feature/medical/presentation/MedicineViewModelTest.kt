@@ -489,6 +489,21 @@ class MedicineViewModelTest {
         assertEquals(null, mergeOcrMedicationNotes(" ", null))
     }
     @Test
+    fun ocrSaveStatusSaver_recoversInterruptedRows_andNormalizesBatchSize() {
+        val saverScope = object : androidx.compose.runtime.saveable.SaverScope {
+            override fun canBeSaved(value: Any): Boolean = true
+        }
+
+        val saved = with(OcrSaveStatusListSaver) {
+            saverScope.save(listOf(0, 1, 2, 3))
+        }
+        val restored = OcrSaveStatusListSaver.restore(saved!!)
+
+        assertEquals(listOf(0, 3, 2, 3), restored)
+        assertEquals(listOf(0, 3, 2), normalizeOcrSaveStatuses(restored!!, 3))
+        assertEquals(listOf(0, 3, 2, 3, 0), normalizeOcrSaveStatuses(restored, 5))
+    }
+    @Test
     fun parsedMedicationListSaver_and_normalizeOcrStepState_preserveDataAndEnforceContract() {
         val originalList = listOf(
             ParsedMedicationDto(

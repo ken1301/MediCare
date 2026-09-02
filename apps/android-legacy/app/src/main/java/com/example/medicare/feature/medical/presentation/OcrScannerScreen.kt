@@ -41,6 +41,10 @@ import java.io.File
 import java.util.UUID
 
 private const val MAX_OCR_TEXT_LENGTH = 10_000
+private const val OCR_SAVE_PENDING = 0
+private const val OCR_SAVE_IN_PROGRESS = 1
+private const val OCR_SAVE_SUCCEEDED = 2
+private const val OCR_SAVE_FAILED = 3
 
 private val UriSaver = Saver<Uri?, String>(
     save = { it?.toString() },
@@ -93,6 +97,21 @@ internal fun mergeOcrMedicationNotes(dosage: String?, notes: String?): String? {
     )
     return values.takeIf { it.isNotEmpty() }?.joinToString("\n")
 }
+internal val OcrSaveStatusListSaver = Saver<List<Int>, ArrayList<Int>>(
+    save = { ArrayList(it) },
+    restore = { statuses ->
+        // An interrupted request must be retryable after process death.
+        ArrayList(statuses.map { status ->
+            if (status == OCR_SAVE_IN_PROGRESS) OCR_SAVE_FAILED else status
+        })
+    }
+)
+
+internal fun normalizeOcrSaveStatuses(statuses: List<Int>, itemCount: Int): List<Int> {
+    return statuses.take(itemCount).let { current ->
+        current + List(itemCount - current.size) { OCR_SAVE_PENDING }
+    }
+}
 
 @Composable
 fun OcrScannerScreen(
@@ -108,6 +127,9 @@ fun OcrScannerScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var ocrBatchId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var ocrSaveStatuses by rememberSaveable(stateSaver = OcrSaveStatusListSaver) {
+        mutableStateOf(emptyList())
+    }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var parsedMedications by rememberSaveable(stateSaver = ParsedMedicationListSaver) {
         mutableStateOf<List<ParsedMedicationDto>>(emptyList())
@@ -380,6 +402,7 @@ fun OcrScannerScreen(
                                         } else {
                                             ocrBatchId = UUID.randomUUID().toString()
                                             parsedMedications = results
+                                            ocrSaveStatuses = emptyList()
                                             rawStep = 1
                                         }
                                     },
@@ -452,6 +475,8 @@ fun OcrScannerScreen(
                         }
 
                         itemsIndexed(parsedMedications) { index, med ->
+                            val saveStatus = ocrSaveStatuses.getOrNull(index) ?: OCR_SAVE_PENDING
+                            val itemIsSaved = saveStatus == OCR_SAVE_SUCCEEDED
                             Card(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -474,11 +499,12 @@ fun OcrScannerScreen(
                                         )
                                         IconButton(
                                             onClick = {
-                                                if (!isSaving) {
+                                                if (!isSaving && !itemIsSaved) {
                                                     parsedMedications = parsedMedications.filterIndexed { i, _ -> i != index }
+                                                    ocrSaveStatuses = ocrSaveStatuses.filterIndexed { i, _ -> i != index }
                                                 }
                                             },
-                                            enabled = !isSaving
+                                            enabled = !isSaving && !itemIsSaved
                                         ) {
                                             Icon(
                                                 Icons.Default.Delete,
@@ -494,7 +520,7 @@ fun OcrScannerScreen(
                                     OutlinedTextField(
                                         value = med.medicineName,
                                         onValueChange = { newName ->
-                                            if (!isSaving) {
+                                            if (!isSaving && !itemIsSaved) {
                                                 parsedMedications = parsedMedications.mapIndexed { i, m ->
                                                     if (i == index) m.copy(medicineName = newName) else m
                                                 }
@@ -503,7 +529,7 @@ fun OcrScannerScreen(
                                         label = { Text("Tên thuốc") },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
-                                        enabled = !isSaving
+                                        enabled = !isSaving && !itemIsSaved
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -516,7 +542,7 @@ fun OcrScannerScreen(
                                         OutlinedTextField(
                                             value = (med.totalQuantity ?: "").toString(),
                                             onValueChange = { qtyStr ->
-                                                if (!isSaving) {
+                                                if (!isSaving && !itemIsSaved) {
                                                     val newQty = qtyStr.toIntOrNull()
                                                     parsedMedications = parsedMedications.mapIndexed { i, m ->
                                                         if (i == index) m.copy(totalQuantity = newQty) else m
@@ -527,14 +553,14 @@ fun OcrScannerScreen(
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             modifier = Modifier.weight(1f),
                                             singleLine = true,
-                                            enabled = !isSaving
+                                            enabled = !isSaving && !itemIsSaved
                                         )
 
                                         // Unit
                                         OutlinedTextField(
                                             value = med.unit ?: "",
                                             onValueChange = { newUnit ->
-                                                if (!isSaving) {
+                                                if (!isSaving && !itemIsSaved) {
                                                     parsedMedications = parsedMedications.mapIndexed { i, m ->
                                                         if (i == index) m.copy(unit = newUnit) else m
                                                     }
@@ -543,7 +569,7 @@ fun OcrScannerScreen(
                                             label = { Text("Đơn vị") },
                                             modifier = Modifier.weight(1f),
                                             singleLine = true,
-                                            enabled = !isSaving
+                                            enabled = !isSaving && !itemIsSaved
                                         )
                                     }
 
@@ -553,7 +579,7 @@ fun OcrScannerScreen(
                                     OutlinedTextField(
                                         value = med.dosage ?: "",
                                         onValueChange = { newDosage ->
-                                            if (!isSaving) {
+                                            if (!isSaving && !itemIsSaved) {
                                                 parsedMedications = parsedMedications.mapIndexed { i, m ->
                                                     if (i == index) m.copy(dosage = newDosage) else m
                                                 }
@@ -562,7 +588,7 @@ fun OcrScannerScreen(
                                         label = { Text("Liều dùng / Cách dùng") },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
-                                        enabled = !isSaving
+                                        enabled = !isSaving && !itemIsSaved
                                     )
 
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -578,6 +604,7 @@ fun OcrScannerScreen(
                                         Icon(
                                             imageVector = if (med.frequencyRequiresReview) {
                                                 Icons.Default.ReportProblem
+
                                             } else {
                                                 Icons.Default.Schedule
                                             },
@@ -604,6 +631,19 @@ fun OcrScannerScreen(
                                             fontSize = 13.sp,
                                             lineHeight = 18.sp
                                         )
+                                    if (saveStatus != OCR_SAVE_PENDING) {
+                                        Text(
+                                            text = when (saveStatus) {
+                                                OCR_SAVE_SUCCEEDED -> "Đã lưu vào tủ thuốc"
+                                                OCR_SAVE_IN_PROGRESS -> "Đang lưu..."
+                                                else -> "Chưa lưu được; có thể thử lại"
+                                            },
+                                            color = if (itemIsSaved) Color(0xFF047857) else Color(0xFFB45309),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(top = 8.dp)
+                                        )
+                                    }
                                     }
                                 }
                             }
@@ -619,6 +659,7 @@ fun OcrScannerScreen(
                                             unit = "viên",
                                             dosage = ""
                                         )
+                                        ocrSaveStatuses = normalizeOcrSaveStatuses(ocrSaveStatuses, parsedMedications.size)
                                     }
                                 },
                                 modifier = Modifier
@@ -661,28 +702,37 @@ fun OcrScannerScreen(
                                         return@Button
                                     }
 
-                                    isSaving = true
-                                    var savedCount = 0
-                                    val failedItems = mutableListOf<ParsedMedicationDto>()
                                     val saveSnapshot = parsedMedications.toList()
+                                    ocrSaveStatuses = normalizeOcrSaveStatuses(ocrSaveStatuses, saveSnapshot.size)
+                                    isSaving = true
 
                                     fun saveNext(idx: Int) {
                                         if (idx >= saveSnapshot.size) {
+                                            val finalStatuses = normalizeOcrSaveStatuses(ocrSaveStatuses, saveSnapshot.size)
+                                            val savedCount = finalStatuses.count { it == OCR_SAVE_SUCCEEDED }
+                                            val failedCount = finalStatuses.count { it == OCR_SAVE_FAILED }
+                                            ocrSaveStatuses = finalStatuses
                                             isSaving = false
-                                            if (failedItems.isEmpty()) {
+                                            if (failedCount == 0 && savedCount == saveSnapshot.size) {
                                                 Toast.makeText(context, "Đã lưu thành công $savedCount thuốc vào tủ thuốc!", Toast.LENGTH_LONG).show()
                                                 onBack()
                                             } else {
-                                                parsedMedications = failedItems.toList()
                                                 Toast.makeText(
                                                     context,
-                                                    "Đã lưu $savedCount thuốc; ${failedItems.size} thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.",
+                                                    "Đã lưu $savedCount thuốc; $failedCount thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.",
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                             }
                                             return
                                         }
+                                        if (ocrSaveStatuses.getOrNull(idx) == OCR_SAVE_SUCCEEDED) {
+                                            saveNext(idx + 1)
+                                            return
+                                        }
                                         val med = saveSnapshot[idx]
+                                        ocrSaveStatuses = ocrSaveStatuses.mapIndexed { i, status ->
+                                            if (i == idx) OCR_SAVE_IN_PROGRESS else status
+                                        }
                                         medicineViewModel.addMedicine(
                                             name = med.medicineName,
                                             quantity = med.totalQuantity ?: 1,
@@ -691,11 +741,15 @@ fun OcrScannerScreen(
                                             notes = mergeOcrMedicationNotes(med.dosage, med.notes),
                                             idempotencyKey = "$ocrBatchId:$idx",
                                             onSuccess = {
-                                                savedCount++
+                                                ocrSaveStatuses = ocrSaveStatuses.mapIndexed { i, status ->
+                                                    if (i == idx) OCR_SAVE_SUCCEEDED else status
+                                                }
                                                 saveNext(idx + 1)
                                             },
                                             onError = {
-                                                failedItems += med
+                                                ocrSaveStatuses = ocrSaveStatuses.mapIndexed { i, status ->
+                                                    if (i == idx) OCR_SAVE_FAILED else status
+                                                }
                                                 saveNext(idx + 1)
                                             }
                                         )
@@ -715,7 +769,14 @@ fun OcrScannerScreen(
                                 } else {
                                     Icon(Icons.Default.Save, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Lưu Toàn Bộ Vào Tủ Thuốc", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = if (ocrSaveStatuses.any { it == OCR_SAVE_FAILED || it == OCR_SAVE_SUCCEEDED }) {
+                                            "Thử lưu lại thuốc chưa lưu"
+                                        } else {
+                                            "Lưu Toàn Bộ Vào Tủ Thuốc"
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }
