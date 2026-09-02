@@ -50,7 +50,7 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
         ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
         ensureDoctorCanMessage(thread, currentUser);
 
-        return consultationMessageRepository.findAllByThreadIdOrderByCreatedAtAsc(thread.getId())
+        return consultationMessageRepository.findAllByThreadIdOrderByCreatedAtAscIdAsc(thread.getId())
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());

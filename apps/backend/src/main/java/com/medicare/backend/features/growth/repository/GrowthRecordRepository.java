@@ -15,17 +15,17 @@ import java.util.Optional;
 @Repository
 public interface GrowthRecordRepository extends JpaRepository<GrowthRecord, Long> {
 
-    List<GrowthRecord> findByHealthProfileIdOrderByRecordDateDesc(Long healthProfileId);
+    List<GrowthRecord> findByHealthProfileIdOrderByRecordDateDescIdDesc(Long healthProfileId);
 
-    Page<GrowthRecord> findByHealthProfileIdOrderByRecordDateDesc(Long healthProfileId, Pageable pageable);
+    Page<GrowthRecord> findByHealthProfileIdOrderByRecordDateDescIdDesc(Long healthProfileId, Pageable pageable);
 
-    List<GrowthRecord> findByHealthProfileIdOrderByRecordDateAsc(Long healthProfileId);
+    List<GrowthRecord> findByHealthProfileIdOrderByRecordDateAscIdAsc(Long healthProfileId);
 
     Optional<GrowthRecord> findByHealthProfileIdAndRecordDate(Long healthProfileId, java.time.LocalDate recordDate);
 
-    Optional<GrowthRecord> findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(Long healthProfileId);
+    Optional<GrowthRecord> findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDescIdDesc(Long healthProfileId);
 
-    Optional<GrowthRecord> findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(Long healthProfileId);
+    Optional<GrowthRecord> findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDescIdDesc(Long healthProfileId);
     @Query("""
             SELECT growth FROM GrowthRecord growth
             WHERE growth.healthProfile.id IN :profileIds

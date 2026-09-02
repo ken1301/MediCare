@@ -117,7 +117,7 @@ public class BookingServiceImpl implements BookingService {
 
         // Check for active consultations if ONLINE_CHAT while locks are held
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 patient.getId(),
                 doctor.getId(),
                 BookingRequestType.ONLINE_CHAT,
@@ -175,9 +175,9 @@ public class BookingServiceImpl implements BookingService {
 
         List<BookingRequest> requests;
         if (doctor.getRole() == Role.ADMIN) {
-            requests = bookingRequestRepository.findAllByOrderByCreatedAtDesc();
+            requests = bookingRequestRepository.findAllByOrderByCreatedAtDescIdDesc();
         } else {
-            requests = bookingRequestRepository.findAllByDoctorIdOrderByCreatedAtDesc(doctor.getId());
+            requests = bookingRequestRepository.findAllByDoctorIdOrderByCreatedAtDescIdDesc(doctor.getId());
         }
         return requests.stream()
                 .map(this::mapToResponse)
@@ -191,7 +191,7 @@ public class BookingServiceImpl implements BookingService {
         User patient = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
-        List<BookingRequest> requests = bookingRequestRepository.findAllByPatientIdOrderByCreatedAtDesc(patient.getId());
+        List<BookingRequest> requests = bookingRequestRepository.findAllByPatientIdOrderByCreatedAtDescIdDesc(patient.getId());
         return requests.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -213,7 +213,7 @@ public class BookingServiceImpl implements BookingService {
         Map<Long, BookingRequest> latestBookingsByThreadId = new HashMap<>();
         if (!threadIds.isEmpty()) {
             for (BookingRequest booking : bookingRequestRepository
-                    .findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+                    .findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                             threadIds,
                             BookingRequestType.ONLINE_CHAT,
                             List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.COMPLETED, BookingStatus.RESTRICTED)
@@ -256,7 +256,7 @@ public class BookingServiceImpl implements BookingService {
 
         // Guard: block if an APPROVED, ACTIVE or RESTRICTED online chat session already exists for this patient-doctor pair
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 request.getPatient().getId(),
                 request.getDoctor().getId(),
                 BookingRequestType.ONLINE_CHAT,
@@ -323,7 +323,7 @@ public class BookingServiceImpl implements BookingService {
 
         // Apply same guard as approveBooking for ONLINE_CHAT
         if (booking.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 booking.getPatient().getId(),
                 booking.getDoctor().getId(),
                 BookingRequestType.ONLINE_CHAT,

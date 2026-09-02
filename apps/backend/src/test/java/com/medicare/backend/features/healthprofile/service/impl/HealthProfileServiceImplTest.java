@@ -499,7 +499,7 @@ class HealthProfileServiceImplTest {
         assertNull(saved.getWeightKg());
         assertNull(saved.getBmi());
         assertEquals(today, saved.getRecordDate());
-        verify(growthRecordRepository, never()).findByHealthProfileIdOrderByRecordDateDesc(org.mockito.ArgumentMatchers.anyLong());
+        verify(growthRecordRepository, never()).findByHealthProfileIdOrderByRecordDateDescIdDesc(org.mockito.ArgumentMatchers.anyLong());
     }
 
     @Test
@@ -593,9 +593,9 @@ class HealthProfileServiceImplTest {
         assertNull(responses.get(1).getHeight());
         assertEquals(new java.math.BigDecimal("35.0"), responses.get(1).getWeight());
         verify(growthRecordRepository, never())
-                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(any());
+                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDescIdDesc(any());
         verify(growthRecordRepository, never())
-                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(any());
+                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDescIdDesc(any());
     }
     @Test
     void enrichWithHeightAndWeight_independentLatestMetricEnrichment() {
@@ -627,9 +627,9 @@ class HealthProfileServiceImplTest {
 
         when(familySecurityUtil.checkCanReadHealthProfile(203L)).thenReturn(profile);
         when(healthProfileMapper.toResponse(profile)).thenReturn(mapped);
-        when(growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(203L))
+        when(growthRecordRepository.findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDescIdDesc(203L))
                 .thenReturn(Optional.of(latestHeightRecord));
-        when(growthRecordRepository.findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(203L))
+        when(growthRecordRepository.findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDescIdDesc(203L))
                 .thenReturn(Optional.of(latestWeightRecord));
 
         HealthProfileResponse response = healthProfileService.getHealthProfileById(203L);

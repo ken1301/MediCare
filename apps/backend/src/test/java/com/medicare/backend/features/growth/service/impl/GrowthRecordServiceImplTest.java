@@ -183,7 +183,7 @@ class GrowthRecordServiceImplTest {
                 .build();
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateAsc(1L)).thenReturn(List.of(record));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().build());
 
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(
@@ -398,14 +398,14 @@ class GrowthRecordServiceImplTest {
         record.setId(10L);
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L))
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L))
                 .thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(10L).build());
 
         List<GrowthRecordResponse> result = growthRecordService.getGrowthRecords(1L);
 
         org.junit.jupiter.api.Assertions.assertEquals(1, result.size());
-        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDesc(1L);
+        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDescIdDesc(1L);
     }
 
     @Test
@@ -420,7 +420,7 @@ class GrowthRecordServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
         org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
                 org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(org.mockito.ArgumentMatchers.eq(1L), pageableCaptor.capture()))
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(org.mockito.ArgumentMatchers.eq(1L), pageableCaptor.capture()))
                 .thenReturn(new PageImpl<>(List.of(record), org.springframework.data.domain.PageRequest.of(2, 20), 41));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(12L).build());
 
@@ -457,12 +457,12 @@ class GrowthRecordServiceImplTest {
         GrowthRecordController controller = new GrowthRecordController(growthRecordService);
         HealthProfile profile = HealthProfile.builder().build();
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of());
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of());
 
         ApiResponse<?> response = controller.getGrowthRecords(1L, null, null);
 
         org.junit.jupiter.api.Assertions.assertNotNull(response);
-        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDesc(1L);
+        verify(growthRecordRepository).findByHealthProfileIdOrderByRecordDateDescIdDesc(1L);
     }
 
     @Test
@@ -470,7 +470,7 @@ class GrowthRecordServiceImplTest {
         GrowthRecordController controller = new GrowthRecordController(growthRecordService);
         HealthProfile profile = HealthProfile.builder().build();
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(1, 10), 21));
@@ -517,7 +517,7 @@ class GrowthRecordServiceImplTest {
         WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of(record));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(100L).build());
 
         when(whoGrowthCalculatorService.getBmiParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(bmiParam);
@@ -559,7 +559,7 @@ class GrowthRecordServiceImplTest {
         WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
 
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
-        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(1L)).thenReturn(List.of(record));
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(101L).build());
 
         when(whoGrowthCalculatorService.getBmiParameter(org.mockito.ArgumentMatchers.eq(120), org.mockito.ArgumentMatchers.any())).thenReturn(bmiParam);

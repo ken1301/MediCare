@@ -70,7 +70,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     public List<AppointmentResponse> getProfileAppointments(Long profileId) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
-        List<Appointment> appointments = appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDesc(profileId);
+        List<Appointment> appointments = appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDescIdDesc(profileId);
         return appointments.stream()
                 .map(appointmentMapper::toResponse)
                 .collect(Collectors.toList());
@@ -82,7 +82,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         List<Appointment> appointments = appointmentRepository
-                .findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+                .findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAscIdAsc(
                         profileId, AppointmentStatus.SCHEDULED, Instant.now());
         return appointments.stream()
                 .map(appointmentMapper::toResponse)

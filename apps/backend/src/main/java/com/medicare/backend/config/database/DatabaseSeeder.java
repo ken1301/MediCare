@@ -516,7 +516,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     }
 
     private void ensureManualAppointmentScenario(HealthProfile babyNa) {
-        boolean exists = appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDesc(babyNa.getId()).stream()
+        boolean exists = appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDescIdDesc(babyNa.getId()).stream()
             .anyMatch(appointment ->
                 "Bac si Nguyen Van An".equals(appointment.getDoctorName()) &&
                 "Benh vien Nhi Trung Uong".equals(appointment.getHospitalName())
@@ -628,7 +628,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     }
 
     private Appointment getOrCreateSyncedAppointment(HealthProfile profile, User doctor) {
-        return appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDesc(profile.getId()).stream()
+        return appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDescIdDesc(profile.getId()).stream()
             .filter(appointment ->
                 doctor.getFullName().equals(appointment.getDoctorName()) &&
                 appointment.getStatus() == AppointmentStatus.COMPLETED &&
@@ -682,7 +682,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         Appointment appointment,
         String confirmedLocation
     ) {
-        boolean exists = bookingRequestRepository.findAllByOrderByCreatedAtDesc().stream()
+        boolean exists = bookingRequestRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
             .anyMatch(booking ->
                 booking.getPatient().getId().equals(patient.getId()) &&
                 booking.getDoctor().getId().equals(doctor.getId()) &&

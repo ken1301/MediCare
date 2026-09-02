@@ -26,34 +26,34 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
         @Param("statuses") Collection<BookingStatus> statuses
     );
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
-    List<BookingRequest> findAllByDoctorIdOrderByCreatedAtDesc(Long doctorId);
+    List<BookingRequest> findAllByDoctorIdOrderByCreatedAtDescIdDesc(Long doctorId);
 
 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
-    List<BookingRequest> findAllByPatientIdOrderByCreatedAtDesc(Long patientId);
+    List<BookingRequest> findAllByPatientIdOrderByCreatedAtDescIdDesc(Long patientId);
 
     List<BookingRequest> findAllByHealthProfileId(Long healthProfileId);
 
-    java.util.Optional<BookingRequest> findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+    java.util.Optional<BookingRequest> findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
         Long patientId, Long doctorId, BookingRequestType requestType, List<BookingStatus> statuses
     );
 
-    java.util.Optional<BookingRequest> findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+    java.util.Optional<BookingRequest> findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
         Long threadId, BookingRequestType requestType, List<BookingStatus> statuses
     );
 
-    List<BookingRequest> findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+    List<BookingRequest> findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
         Collection<Long> threadIds, BookingRequestType requestType, Collection<BookingStatus> statuses
     );
 
-    @Query("SELECT b FROM BookingRequest b WHERE b.thread.id = :threadId AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.createdAt DESC")
+    @Query("SELECT b FROM BookingRequest b WHERE b.thread.id = :threadId AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.createdAt DESC, b.id DESC")
     java.util.Optional<BookingRequest> findLatestThreadBookingForMessageGate(
         @Param("threadId") Long threadId,
         @Param("requestType") BookingRequestType requestType,
         @Param("statuses") List<BookingStatus> statuses
     );
 
-    @Query("SELECT b FROM BookingRequest b WHERE (b.patient.id = :userId OR b.doctor.id = :userId) AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.updatedAt DESC")
+    @Query("SELECT b FROM BookingRequest b WHERE (b.patient.id = :userId OR b.doctor.id = :userId) AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.updatedAt DESC, b.id DESC")
     List<BookingRequest> findConsultationInboxForUser(
         @Param("userId") Long userId,
         @Param("requestType") BookingRequestType requestType,
@@ -61,7 +61,7 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     );
 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
-    List<BookingRequest> findAllByOrderByCreatedAtDesc();
+    List<BookingRequest> findAllByOrderByCreatedAtDescIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})

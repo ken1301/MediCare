@@ -337,10 +337,10 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     private HealthProfileResponse enrichWithHeightAndWeight(HealthProfileResponse response) {
         if (response == null) return null;
         GrowthRecord latestHeight = growthRecordRepository
-                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDesc(response.getId())
+                .findFirstByHealthProfileIdAndHeightCmIsNotNullOrderByRecordDateDescIdDesc(response.getId())
                 .orElse(null);
         GrowthRecord latestWeight = growthRecordRepository
-                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDesc(response.getId())
+                .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDescIdDesc(response.getId())
                 .orElse(null);
         applyLatestMetrics(response, latestHeight, latestWeight);
         return response;

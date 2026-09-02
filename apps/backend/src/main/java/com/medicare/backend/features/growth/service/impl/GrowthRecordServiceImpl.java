@@ -125,7 +125,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
 
-        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId)
+        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(profileId)
                 .stream()
                 .map(record -> enrichWithPercentilesAndAnomalies(record, profile))
                 .collect(Collectors.toList());
@@ -157,7 +157,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "recordDate").and(Sort.by(Sort.Direction.DESC, "id")));
 
-        return PageResponse.of(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDesc(profileId, pageable)
+        return PageResponse.of(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(profileId, pageable)
                 .map(record -> enrichWithPercentilesAndAnomalies(record, profile)));
     }
 
@@ -169,7 +169,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
         HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
 
-        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateAsc(profileId)
+        return growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(profileId)
                 .stream()
                 .map(record -> {
                     GrowthRecordResponse enriched = enrichWithPercentilesAndAnomalies(record, profile);

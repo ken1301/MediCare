@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface ConsultationMessageRepository extends JpaRepository<ConsultationMessage, Long> {
-    List<ConsultationMessage> findAllByThreadIdOrderByCreatedAtAsc(Long threadId);
+    List<ConsultationMessage> findAllByThreadIdOrderByCreatedAtAscIdAsc(Long threadId);
 }

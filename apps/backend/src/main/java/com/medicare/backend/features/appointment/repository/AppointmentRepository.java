@@ -18,11 +18,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT appointment FROM Appointment appointment JOIN FETCH appointment.healthProfile WHERE appointment.id = :id")
     Optional<Appointment> findByIdForUpdate(@Param("id") Long id);
-    List<Appointment> findByHealthProfileIdOrderByAppointmentDateDesc(Long healthProfileId);
+    List<Appointment> findByHealthProfileIdOrderByAppointmentDateDescIdDesc(Long healthProfileId);
 
     List<Appointment> findAllByHealthProfileId(Long healthProfileId);
 
-    List<Appointment> findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAsc(
+    List<Appointment> findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAscIdAsc(
             Long healthProfileId, AppointmentStatus status, Instant date);
 
     @Query("""
@@ -46,7 +46,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "AND a.status = :status " +
            "AND a.appointmentDate >= :startOfDay " +
            "AND a.appointmentDate < :endOfDay " +
-           "ORDER BY a.appointmentDate ASC")
+           "ORDER BY a.appointmentDate ASC, a.id ASC")
     List<Appointment> findScheduledAppointmentsForFamilyToday(
             @Param("familyId") Long familyId,
             @Param("status") AppointmentStatus status,
@@ -60,7 +60,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
            "AND a.status = :status " +
            "AND a.appointmentDate >= :startOfDay " +
            "AND a.appointmentDate < :endOfDay " +
-           "ORDER BY a.appointmentDate ASC")
+           "ORDER BY a.appointmentDate ASC, a.id ASC")
     List<Appointment> findScheduledAppointmentsForProfileToday(
             @Param("profileId") Long profileId,
             @Param("status") AppointmentStatus status,

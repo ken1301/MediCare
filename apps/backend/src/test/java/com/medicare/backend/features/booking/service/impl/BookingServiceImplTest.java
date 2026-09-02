@@ -329,7 +329,7 @@ class BookingServiceImplTest {
 
         assertThrows(AccessDeniedException.class, () -> bookingService.getDoctorBookings());
 
-        verify(bookingRequestRepository, never()).findAllByDoctorIdOrderByCreatedAtDesc(any());
+        verify(bookingRequestRepository, never()).findAllByDoctorIdOrderByCreatedAtDescIdDesc(any());
     }
 
     @Test
@@ -343,7 +343,7 @@ class BookingServiceImplTest {
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
         when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(20L),
                 eq(10L),
                 eq(BookingRequestType.ONLINE_CHAT),
@@ -464,7 +464,7 @@ class BookingServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
         )).thenReturn(Optional.empty());
         when(consultationThreadRepository.findByPatientAndDoctor(patient, doctor)).thenReturn(Optional.empty());
@@ -483,7 +483,7 @@ class BookingServiceImplTest {
         InOrder inOrder = inOrder(userRepository, doctorVerificationRepository, bookingRequestRepository, notificationService);
         inOrder.verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L));
         inOrder.verify(doctorVerificationRepository).existsByUserIdAndStatus(10L, VerificationStatus.APPROVED);
-        inOrder.verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        inOrder.verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
         );
         inOrder.verify(bookingRequestRepository).saveAndFlush(any(BookingRequest.class));
@@ -529,7 +529,7 @@ class BookingServiceImplTest {
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(5L, 10L))).thenReturn(List.of(patient, doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(5L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
         )).thenReturn(Optional.of(activeBooking));
 
@@ -586,7 +586,7 @@ class BookingServiceImplTest {
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(consultationThreadRepository.findAllByPatientIdOrDoctorId(doctor.getId(), doctor.getId()))
                 .thenReturn(List.of(firstThread, secondThread));
-        when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(List.of(100L, 101L)),
                 eq(BookingRequestType.ONLINE_CHAT),
                 any()
@@ -599,7 +599,7 @@ class BookingServiceImplTest {
         assertEquals(BookingStatus.ACTIVE, response.get(0).getStatus());
         assertEquals(3L, response.get(1).getLatestBookingId());
         assertEquals(BookingStatus.COMPLETED, response.get(1).getStatus());
-        verify(bookingRequestRepository, never()).findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDesc(
+        verify(bookingRequestRepository, never()).findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 any(), any(), any()
         );
     }
