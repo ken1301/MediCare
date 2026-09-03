@@ -60,7 +60,8 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
            "WHERE (hp.family.id = :familyId OR (hp.family IS NULL AND EXISTS (SELECT 1 FROM ProfilePrivacyGrant g WHERE g.profile = hp AND g.family.id = :familyId AND g.revokedAt IS NULL))) " +
            "AND hp.deletedAt IS NULL " +
            "AND m.status = :status " +
-           "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
+           "AND m.scheduledTime >= :startOfDay " +
+           "AND m.scheduledTime < :endOfDay " +
            "ORDER BY m.scheduledTime ASC")
     List<MedicationLog> findPendingTasksForFamilyToday(
             @Param("familyId") Long familyId,
@@ -74,7 +75,8 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
            "WHERE hp.id = :profileId " +
            "AND hp.deletedAt IS NULL " +
            "AND m.status = :status " +
-           "AND m.scheduledTime BETWEEN :startOfDay AND :endOfDay " +
+           "AND m.scheduledTime >= :startOfDay " +
+           "AND m.scheduledTime < :endOfDay " +
            "ORDER BY m.scheduledTime ASC")
     List<MedicationLog> findPendingTasksForProfileToday(
             @Param("profileId") Long profileId,
