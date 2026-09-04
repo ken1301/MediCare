@@ -1,6 +1,7 @@
 package com.medicare.backend.features.community.repository;
 
 import com.medicare.backend.features.community.entity.ChatGroup;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -27,12 +28,15 @@ public interface ChatGroupRepository extends JpaRepository<ChatGroup, Long> {
 
     Optional<ChatGroup> findByLeadDoctorIdAndIsPrivateTrue(Long leadDoctorId);
 
+    @EntityGraph(attributePaths = {"leadDoctor"})
     @Query("SELECT g FROM ChatGroup g WHERE g.isPrivate = true AND g.leadDoctor.id IN :leadDoctorIds")
     List<ChatGroup> findByLeadDoctorIdInAndIsPrivateTrue(@Param("leadDoctorIds") Collection<Long> leadDoctorIds);
 
+    @EntityGraph(attributePaths = {"leadDoctor"})
     @Query("SELECT g FROM ChatGroup g WHERE g.isPrivate = false AND LOWER(g.category) IN :categories ORDER BY g.id ASC")
     List<ChatGroup> findByIsPrivateFalseAndCategoryInIgnoreCase(@Param("categories") Collection<String> categories);
 
+    @EntityGraph(attributePaths = {"leadDoctor"})
     @Query("""
             SELECT g FROM ChatGroup g
             WHERE (:keyword IS NULL

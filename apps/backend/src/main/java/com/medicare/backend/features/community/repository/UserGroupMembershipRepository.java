@@ -2,6 +2,7 @@ package com.medicare.backend.features.community.repository;
 
 import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.enums.GroupRole;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +26,7 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
 
     List<UserGroupMembership> findAllByUserIdOrderByJoinedAtDesc(Long userId);
 
+    @EntityGraph(attributePaths = {"group.leadDoctor"})
     @Query("select membership from UserGroupMembership membership join fetch membership.group where membership.user.id = :userId order by membership.joinedAt desc")
     List<UserGroupMembership> findAllByUserIdWithGroupOrderByJoinedAtDesc(@Param("userId") Long userId);
 
