@@ -179,8 +179,9 @@ public class BookingServiceImpl implements BookingService {
         } else {
             requests = bookingRequestRepository.findAllByDoctorIdOrderByCreatedAtDescIdDesc(doctor.getId());
         }
+        Map<Long, DoctorVerification> verificationsByUserId = loadDoctorVerifications(requests);
         return requests.stream()
-                .map(this::mapToResponse)
+                .map(request -> mapToResponse(request, verificationsByUserId))
                 .collect(Collectors.toList());
     }
 
@@ -192,8 +193,9 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
         List<BookingRequest> requests = bookingRequestRepository.findAllByPatientIdOrderByCreatedAtDescIdDesc(patient.getId());
+        Map<Long, DoctorVerification> verificationsByUserId = loadDoctorVerifications(requests);
         return requests.stream()
-                .map(this::mapToResponse)
+                .map(request -> mapToResponse(request, verificationsByUserId))
                 .collect(Collectors.toList());
     }
 
@@ -691,8 +693,34 @@ public class BookingServiceImpl implements BookingService {
         }
     }
 
+    private Map<Long, DoctorVerification> loadDoctorVerifications(List<BookingRequest> requests) {
+        List<Long> doctorIds = requests.stream()
+                .map(BookingRequest::getDoctor)
+                .filter(java.util.Objects::nonNull)
+                .map(User::getId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (doctorIds.isEmpty()) {
+            return Map.of();
+        }
+        return doctorVerificationRepository.findAllByUserIdIn(doctorIds).stream()
+                .filter(verification -> verification.getUser() != null && verification.getUser().getId() != null)
+                .collect(Collectors.toMap(
+                        verification -> verification.getUser().getId(),
+                        verification -> verification,
+                        (first, ignored) -> first
+                ));
+    }
+
     private BookingResponse mapToResponse(BookingRequest request) {
-        DoctorVerification verification = doctorVerificationRepository.findByUserId(request.getDoctor().getId()).orElse(null);
+        return mapToResponse(request, null);
+    }
+
+    private BookingResponse mapToResponse(BookingRequest request, Map<Long, DoctorVerification> preloadedVerifications) {
+        DoctorVerification verification = preloadedVerifications == null
+                ? doctorVerificationRepository.findByUserId(request.getDoctor().getId()).orElse(null)
+                : preloadedVerifications.get(request.getDoctor().getId());
         return BookingResponse.builder()
                 .id(request.getId())
                 .patientId(request.getPatient().getId())

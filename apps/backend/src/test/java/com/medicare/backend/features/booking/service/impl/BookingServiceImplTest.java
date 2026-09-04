@@ -333,6 +333,43 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void getPatientBookings_batchesDoctorVerificationLookups() {
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        User secondDoctor = doctor();
+        secondDoctor.setId(11L);
+        secondDoctor.setEmail("second-doctor@example.com");
+
+        BookingRequest first = pendingBooking(doctor(), BookingRequestType.ONLINE_CHAT);
+        first.setId(1L);
+        BookingRequest second = pendingBooking(secondDoctor, BookingRequestType.OFFLINE_CLINIC);
+        second.setId(2L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+        );
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(bookingRequestRepository.findAllByPatientIdOrderByCreatedAtDescIdDesc(20L))
+                .thenReturn(List.of(first, second));
+        when(doctorVerificationRepository.findAllByUserIdIn(List.of(10L, 11L)))
+                .thenReturn(List.of(
+                        approvedVerification(first.getDoctor(), "CERT-DOCTOR"),
+                        approvedVerification(secondDoctor, "CERT-SECOND")
+                ));
+
+        List<BookingResponse> response = bookingService.getPatientBookings();
+
+        assertEquals(2, response.size());
+        assertEquals("Pediatrics", response.get(0).getDoctorSpecialty());
+        assertEquals("Pediatrics", response.get(1).getDoctorSpecialty());
+        verify(doctorVerificationRepository).findAllByUserIdIn(List.of(10L, 11L));
+        verify(doctorVerificationRepository, never()).findByUserId(any());
+    }
+    @Test
     void approveBooking_notifiesPatientWhenOnlineChatIsAccepted() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
