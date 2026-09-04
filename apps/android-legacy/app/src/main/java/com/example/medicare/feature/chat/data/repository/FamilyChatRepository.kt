@@ -14,13 +14,20 @@ import com.google.gson.Gson
 import java.time.Instant
 import java.util.UUID
 
+interface FamilyChatDataSource {
+    suspend fun loadHistory(familyId: Long, page: Int = 0, size: Int = 20): FamilyChatPageResponse
+    fun mapToChatMessages(pageResponse: FamilyChatPageResponse): List<ChatMessage>
+    fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit)
+    fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean
+    fun disconnect()
+}
 class FamilyChatRepository(
     private val api: FamilyApi,
     private val webSocketClient: FamilyChatWebSocketClient,
     private val secureSessionManager: SecureSessionManager,
     private val gson: Gson = Gson()
-) {
-    suspend fun loadHistory(familyId: Long, page: Int = 0, size: Int = 20): FamilyChatPageResponse {
+) : FamilyChatDataSource {
+    override suspend fun loadHistory(familyId: Long, page: Int, size: Int): FamilyChatPageResponse {
         val response = api.getChatHistory(familyId, page, size)
         if (!response.isSuccessful) {
             throw IllegalStateException(response.errorMessage("Không thể tải lịch sử tin nhắn gia đình"))
@@ -31,12 +38,12 @@ class FamilyChatRepository(
         )
     }
 
-    fun mapToChatMessages(pageResponse: FamilyChatPageResponse): List<ChatMessage> {
+    override fun mapToChatMessages(pageResponse: FamilyChatPageResponse): List<ChatMessage> {
         val currentUserId = secureSessionManager.getUserId()
         return pageResponse.content.map { it.toChatMessage(currentUserId) }
     }
 
-    fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
+    override fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
         webSocketClient.connect(familyId) { event ->
             when (event) {
                 ChatSocketEvent.Connected -> onEvent(ChatRepositoryEvent.Connected)
@@ -50,7 +57,7 @@ class FamilyChatRepository(
         }
     }
 
-    fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean {
+    override fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean {
         val payloadMap = mapOf(
             "familyId" to familyId,
             "content" to content
@@ -59,7 +66,7 @@ class FamilyChatRepository(
         return webSocketClient.send(jsonPayload, onError)
     }
 
-    fun disconnect() = webSocketClient.disconnect()
+    override fun disconnect() = webSocketClient.disconnect()
 
     private fun parseIncomingMessage(payload: String): ChatMessage {
         val currentUserId = secureSessionManager.getUserId()

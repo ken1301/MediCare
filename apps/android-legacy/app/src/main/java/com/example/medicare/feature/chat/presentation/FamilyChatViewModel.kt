@@ -6,8 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.AlwaysOnlineNetworkStateProvider
 import com.example.medicare.core.data.network.NetworkStateProvider
 import com.example.medicare.feature.chat.data.repository.ChatRepositoryEvent
-import com.example.medicare.feature.chat.data.repository.FamilyChatRepository
+import com.example.medicare.feature.chat.data.repository.FamilyChatDataSource
 import com.example.medicare.feature.chat.domain.model.ChatMessage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 data class FamilyChatUiState(
     val isLoading: Boolean = false,
@@ -35,13 +37,16 @@ data class FamilyChatUiState(
 )
 
 class FamilyChatViewModel(
-    private val repository: FamilyChatRepository,
+    private val repository: FamilyChatDataSource,
     private val networkStateProvider: NetworkStateProvider = AlwaysOnlineNetworkStateProvider(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(FamilyChatUiState())
     val uiState: StateFlow<FamilyChatUiState> = _uiState.asStateFlow()
 
-    private var boundFamilyId: Long? = null
+    @Volatile private var boundFamilyId: Long? = null
+    private val sessionGeneration = AtomicLong(0L)
+    private val historyLoadToken = AtomicLong(0L)
     private var reconnectJob: Job? = null
     private var reconnectAttempt = 0
     private var loadedFamilyId: Long? = null
@@ -76,6 +81,8 @@ class FamilyChatViewModel(
             return
         }
 
+        sessionGeneration.incrementAndGet()
+        historyLoadToken.incrementAndGet()
         disconnect()
         reconnectAttempt = 0
         boundFamilyId = familyId
@@ -97,6 +104,10 @@ class FamilyChatViewModel(
     }
 
     fun unbind() {
+        sessionGeneration.incrementAndGet()
+        historyLoadToken.incrementAndGet()
+        boundFamilyId = null
+        loadedFamilyId = null
         disconnect()
         reconnectJob?.cancel()
         reconnectJob = null
@@ -126,6 +137,7 @@ class FamilyChatViewModel(
 
     fun sendMessage() {
         val familyId = boundFamilyId ?: return
+        val generation = sessionGeneration.get()
         val content = _uiState.value.inputText.trim()
         if (content.isBlank() || _uiState.value.isSending) return
 
@@ -146,7 +158,8 @@ class FamilyChatViewModel(
         )
         _uiState.update { it.copy(messages = listOf(optimistic) + it.messages) }
 
-        val sent = repository.send(familyId, content) { throwable ->
+        val sent = repository.send(familyId, content) error@{ _ ->
+            if (!isCurrentFamily(familyId, generation)) return@error
             _uiState.update { current ->
                 current.copy(
                     isSending = false,
@@ -157,6 +170,7 @@ class FamilyChatViewModel(
             }
         }
 
+        if (!isCurrentFamily(familyId, generation)) return
         if (sent) {
             _uiState.update { it.copy(isSending = false, error = null) }
         } else {
@@ -179,7 +193,10 @@ class FamilyChatViewModel(
     }
 
     private fun loadHistory(familyId: Long, page: Int) {
+        val requestToken = historyLoadToken.incrementAndGet()
+        val generation = sessionGeneration.get()
         viewModelScope.launch {
+            if (!isCurrentFamily(familyId, generation)) return@launch
             if (page == 0) {
                 _uiState.update { it.copy(isLoading = true, error = null) }
             } else {
@@ -187,8 +204,9 @@ class FamilyChatViewModel(
             }
 
             runCatching {
-                withContext(Dispatchers.IO) { repository.loadHistory(familyId, page = page) }
+                withContext(ioDispatcher) { repository.loadHistory(familyId, page = page) }
             }.onSuccess { response ->
+                if (!isCurrentFamily(familyId, generation) || historyLoadToken.get() != requestToken) return@onSuccess
                 val mapped = repository.mapToChatMessages(response)
                 _uiState.update { current ->
                     current.copy(
@@ -200,10 +218,11 @@ class FamilyChatViewModel(
                         error = null,
                     )
                 }
-                if (page == 0) {
+                if (page == 0 && isCurrentFamily(familyId, generation)) {
                     loadedFamilyId = familyId
                 }
-            }.onFailure { throwable ->
+            }.onFailure {
+                if (!isCurrentFamily(familyId, generation) || historyLoadToken.get() != requestToken) return@onFailure
                 _uiState.update { current ->
                     current.copy(
                         isLoading = false,
@@ -215,8 +234,13 @@ class FamilyChatViewModel(
         }
     }
 
+    private fun isCurrentFamily(familyId: Long, generation: Long): Boolean =
+        boundFamilyId == familyId && sessionGeneration.get() == generation
+
     private fun connect(familyId: Long) {
-        repository.connect(familyId) { event ->
+        val generation = sessionGeneration.get()
+        repository.connect(familyId) event@{ event ->
+            if (!isCurrentFamily(familyId, generation)) return@event
             when (event) {
                 ChatRepositoryEvent.Connected -> {
                     reconnectAttempt = 0
@@ -290,7 +314,7 @@ class FamilyChatViewModel(
 }
 
 class FamilyChatViewModelFactory(
-    private val repository: FamilyChatRepository,
+    private val repository: FamilyChatDataSource,
     private val networkStateProvider: NetworkStateProvider = AlwaysOnlineNetworkStateProvider(),
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
