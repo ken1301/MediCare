@@ -50,11 +50,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.medical.data.remote.MedicationLogResponse
 
@@ -78,10 +80,10 @@ private val DEFAULT_SESSION_CONFIG = SessionConfig(
 )
 
 private val SESSION_LABELS = mapOf(
-    "MORNING" to "Buổi sáng",
-    "NOON" to "Buổi trưa",
-    "EVENING" to "Buổi tối",
-    "UNSCHEDULED" to "Chưa xác định",
+    "MORNING" to R.string.medicine_schedule_session_morning,
+    "NOON" to R.string.medicine_schedule_session_noon,
+    "EVENING" to R.string.medicine_schedule_session_evening,
+    "UNSCHEDULED" to R.string.medicine_schedule_session_unscheduled,
 )
 
 @Composable
@@ -129,7 +131,7 @@ fun MedicineScheduleScreen(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "Bạn chưa có hồ sơ y tế cá nhân. Vui lòng cập nhật hồ sơ để sử dụng tính năng này.",
+                    text = stringResource(R.string.medicine_schedule_no_profile),
                     fontSize = 16.sp,
                     color = Color(0xFF475569),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -140,7 +142,7 @@ fun MedicineScheduleScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Quay lại", color = Color.White)
+                    Text(stringResource(R.string.common_back), color = Color.White)
                 }
             }
         } else {
@@ -158,9 +160,9 @@ fun MedicineScheduleScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = PrimaryBlue)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = PrimaryBlue)
                     }
-                    Text(text = "Lịch uống thuốc", color = Color(0xFF0F172A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.medicine_schedule_title), color = Color(0xFF0F172A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -189,14 +191,12 @@ fun MedicineScheduleScreen(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            resolvedProfileId?.let { safeProfileId ->
-                                Button(
-                                    onClick = { viewModel.fetchTodaySchedule(safeProfileId) },
-                                    shape = RoundedCornerShape(999.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-                                ) {
-                                    Text("Thử lại", color = Color.White)
-                                }
+                            Button(
+                                onClick = { viewModel.fetchTodaySchedule(resolvedProfileId) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
+                            ) {
+                                Text(stringResource(R.string.common_retry), color = Color.White)
                             }
                         }
                     }
@@ -218,7 +218,7 @@ fun MedicineScheduleScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(
-                                text = "Chưa có lịch thuốc nào cho hồ sơ đang chọn.",
+                                text = stringResource(R.string.medicine_schedule_empty),
                                 color = Color(0xFF64748B),
                                 fontSize = 13.sp,
                             )
@@ -227,7 +227,7 @@ fun MedicineScheduleScreen(
                                 shape = RoundedCornerShape(999.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                             ) {
-                                Text("Tạo lịch đầu tiên", color = Color.White)
+                                Text(stringResource(R.string.medicine_schedule_create_first), color = Color.White)
                             }
                         }
                     }
@@ -249,7 +249,7 @@ fun MedicineScheduleScreen(
                                 Text(state.profileName, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    "${state.takenCount}/${state.totalCount} lần uống đã hoàn thành",
+                                    stringResource(R.string.medicine_schedule_progress, state.takenCount, state.totalCount),
                                     color = Color.White.copy(alpha = 0.88f),
                                     fontSize = 13.sp,
                                 )
@@ -270,7 +270,7 @@ fun MedicineScheduleScreen(
 
                     state.sections.forEach { section ->
                         val config = SESSION_CONFIGS[section.session] ?: DEFAULT_SESSION_CONFIG
-                        val label = SESSION_LABELS[section.session] ?: section.session
+                        val labelResId = SESSION_LABELS[section.session] ?: R.string.medicine_schedule_session_unknown
 
                         item {
                             Row(
@@ -289,7 +289,7 @@ fun MedicineScheduleScreen(
                                     Icon(config.icon, contentDescription = null, tint = config.iconTint, modifier = Modifier.size(18.dp))
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(label, color = Color(0xFF0F172A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(labelResId), color = Color(0xFF0F172A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -333,7 +333,7 @@ fun MedicineScheduleScreen(
             containerColor = PrimaryBlue,
             contentColor = Color.White,
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Thêm lịch")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.medicine_schedule_add_content_description))
         }
     }
     }
@@ -392,7 +392,7 @@ private fun ScheduleRow(
         ) {
             Icon(
                 Icons.Default.Delete,
-                contentDescription = if (canDelete) "Xóa" else "Không thể xóa",
+                contentDescription = stringResource(if (canDelete) R.string.medicine_schedule_delete else R.string.medicine_schedule_delete_unavailable),
                 tint = if (canDelete) Color(0xFFDC2626) else Color(0xFF94A3B8)
             )
         }
