@@ -61,9 +61,9 @@ fun ForgotPasswordScreen(
     onNavigateToLogin: () -> Unit
 ) {
     var email by rememberSaveable { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    var otp by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var confirmPassword by rememberSaveable { mutableStateOf("") }
 
     val forgotState by viewModel.forgotPasswordState.collectAsState()
     val isLoading = when (val state = forgotState) {
