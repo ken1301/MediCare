@@ -67,6 +67,8 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 class CreateGroupRequestViewModel(
     private val repository: CommunityRepository
@@ -74,22 +76,27 @@ class CreateGroupRequestViewModel(
 
     private val _uiState = MutableStateFlow(CreateGroupRequestUiState())
     val uiState: StateFlow<CreateGroupRequestUiState> = _uiState.asStateFlow()
+    private val requestLoadToken = AtomicLong(0L)
+    private val submitInFlight = AtomicBoolean(false)
 
     init {
         refreshRequests()
     }
 
     fun refreshRequests() {
+        val loadToken = requestLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val requests = repository.getMyGroupRequests()
+                if (requestLoadToken.get() != loadToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     requests = requests,
                     error = null
                 )
             } catch (e: Exception) {
+                if (requestLoadToken.get() != loadToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.userMessage("Không thể tải trạng thái yêu cầu")
@@ -99,11 +106,14 @@ class CreateGroupRequestViewModel(
     }
 
     fun submitRequest(request: CreateGroupCreationRequest, onSubmitted: () -> Unit) {
+        if (!submitInFlight.compareAndSet(false, true)) return
+        val submitToken = requestLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isSubmitting = true, error = null, message = null)
             try {
                 repository.createGroupRequest(request)
                 val requests = repository.getMyGroupRequests()
+                if (requestLoadToken.get() != submitToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     requests = requests,
@@ -111,10 +121,14 @@ class CreateGroupRequestViewModel(
                 )
                 onSubmitted()
             } catch (e: Exception) {
+                if (requestLoadToken.get() != submitToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     error = e.userMessage("Không thể gửi yêu cầu tạo nhóm")
                 )
+            } finally {
+                _uiState.value = _uiState.value.copy(isSubmitting = false)
+                submitInFlight.set(false)
             }
         }
     }
