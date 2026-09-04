@@ -708,6 +708,52 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void getFamilyById_prefersFamilyProfileOverSharedPersonalProfile() {
+        FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember targetMember = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findAllByFamilyIdWithUser(FAMILY_ID))
+                .thenReturn(List.of(requesterMember, targetMember));
+        when(familyMapper.toFamilyDetailResponse(family)).thenReturn(new FamilyDetailResponse());
+        when(familyMapper.toFamilyMemberResponse(any(FamilyMember.class)))
+                .thenAnswer(invocation -> {
+                    FamilyMember member = invocation.getArgument(0);
+                    FamilyMemberResponse response = new FamilyMemberResponse();
+                    response.setId(member.getId());
+                    response.setFullName(member.getUser().getFullName());
+                    return response;
+                });
+        when(healthProfileRepository.findByFamilyIdAndIsChildTrueAndDeletedAtIsNull(FAMILY_ID))
+                .thenReturn(List.of());
+
+        HealthProfile personalProfile = HealthProfile.builder()
+                .fullName("Shared personal profile")
+                .user(targetUser)
+                .family(null)
+                .build();
+        personalProfile.setId(201L);
+
+        HealthProfile familyProfile = HealthProfile.builder()
+                .fullName("Family-specific profile")
+                .user(targetUser)
+                .family(family)
+                .build();
+        familyProfile.setId(202L);
+
+        when(healthProfileRepository.findReadableMemberProfiles(
+                FAMILY_ID, List.of(requester.getId(), targetUser.getId())))
+                .thenReturn(List.of(personalProfile, familyProfile));
+
+        FamilyDetailResponse response = familyService.getFamilyById(FAMILY_ID);
+
+        FamilyMemberResponse targetResponse = response.getMembers().stream()
+                .filter(member -> TARGET_MEMBER_ID == member.getId())
+                .findFirst()
+                .orElseThrow();
+        assertEquals(202L, targetResponse.getProfileId());
+        assertEquals("Family-specific profile", targetResponse.getFullName());
+    }
+    @Test
     void getFamilyById_hidesPersonalProfileIdAndMetadataWhenGrantMissingOrRevoked() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
