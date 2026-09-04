@@ -42,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -378,7 +381,7 @@ fun StructuredGroupPostCard(
                     .fillMaxWidth()
                     .then(
                         if (isDoctor && post.authorId != null && onDoctorClick != null) {
-                            Modifier.clickable { onDoctorClick(post.authorId) }
+                            Modifier.clickable(role = Role.Button) { onDoctorClick(post.authorId) }
                         } else {
                             Modifier
                         },
@@ -542,7 +545,8 @@ fun StructuredGroupPostCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onLikeClick?.invoke(post.id) }
+                            .clickable(role = Role.Button) { onLikeClick?.invoke(post.id) }
+                            .semantics(mergeDescendants = true) { role = Role.Button }
                             .heightIn(min = 48.dp)
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
@@ -559,7 +563,8 @@ fun StructuredGroupPostCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onCommentClick?.invoke(post.id) }
+                            .clickable(role = Role.Button) { onCommentClick?.invoke(post.id) }
+                            .semantics(mergeDescendants = true) { role = Role.Button }
                             .heightIn(min = 48.dp)
                             .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
