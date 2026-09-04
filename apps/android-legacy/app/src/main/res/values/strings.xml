@@ -298,4 +298,23 @@
     <string name="medicine_add_success">Đã thêm thuốc thành công</string>
     <string name="medicine_add_error">Lỗi: %1$s</string>
     <string name="medicine_add_action">Thêm vào tủ thuốc</string>
+    <string name="appointment_create_title">Lịch hẹn mới</string>
+    <string name="appointment_missing_profile_message">Bạn chưa có hồ sơ y tế cá nhân. Vui lòng cập nhật hồ sơ để sử dụng tính năng này.</string>
+    <string name="appointment_save_success">Đã lưu lịch hẹn</string>
+    <string name="appointment_section_label">ĐIỀU PHỐI LỊCH KHÁM</string>
+    <string name="appointment_create_heading">Tạo lịch hẹn mới</string>
+    <string name="appointment_create_description">Sắp xếp các buổi khám của gia đình với dữ liệu thật từ hệ thống MediCare.</string>
+    <string name="appointment_facility_label">PHÒNG KHÁM / BỆNH VIỆN</string>
+    <string name="appointment_facility_placeholder">Tên phòng khám...</string>
+    <string name="appointment_doctor_label">BÁC SĨ CHUYÊN KHOA</string>
+    <string name="appointment_doctor_placeholder">Tên bác sĩ...</string>
+    <string name="appointment_date_label">NGÀY KHÁM</string>
+    <string name="appointment_time_label">GIỜ KHÁM</string>
+    <string name="appointment_address_label">ĐỊA CHỈ</string>
+    <string name="appointment_address_placeholder">Địa chỉ phòng khám...</string>
+    <string name="appointment_notes_label">GHI CHÚ THÊM</string>
+    <string name="appointment_notes_placeholder">Ghi chú triệu chứng hoặc điều cần hỏi bác sĩ...</string>
+    <string name="appointment_profile_required">Vui lòng chọn hoặc tạo hồ sơ sức khỏe trước khi lưu lịch hẹn.</string>
+    <string name="appointment_future_required">Thời gian lịch hẹn phải ở tương lai.</string>
+    <string name="appointment_save_action">Lưu lịch hẹn</string>
 </resources>

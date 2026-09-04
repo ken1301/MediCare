@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
 import com.example.medicare.core.presentation.theme.PrimaryBlue
@@ -144,12 +146,12 @@ fun AddAppointmentScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Quay lại",
+                    contentDescription = stringResource(R.string.common_back),
                     tint = PrimaryBlue
                 )
             }
             Text(
-                text = "Lịch hẹn mới",
+                text = stringResource(R.string.appointment_create_title),
                 color = Color(0xFF0F172A),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -174,7 +176,7 @@ fun AddAppointmentScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Bạn chưa có hồ sơ y tế cá nhân. Vui lòng cập nhật hồ sơ để sử dụng tính năng này.",
+                        text = stringResource(R.string.appointment_missing_profile_message),
                         fontSize = 16.sp,
                         color = Color(0xFF475569),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -185,7 +187,7 @@ fun AddAppointmentScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Quay lại", color = Color.White)
+                        Text(stringResource(R.string.common_back), color = Color.White)
                     }
                 }
             }
@@ -217,7 +219,7 @@ fun AddAppointmentScreen(
                         address = address.takeIf { it.isNotBlank() },
                         notes = notes.takeIf { it.isNotBlank() },
                         onSuccess = {
-                            android.widget.Toast.makeText(context, "Đã lưu lịch hẹn", android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.appointment_save_success), android.widget.Toast.LENGTH_SHORT).show()
                             onBack()
                         },
                         onError = { message ->
@@ -260,21 +262,21 @@ private fun ColumnScope.ScrollViewContent(
     ) {
         Column {
             Text(
-                "ĐIỀU PHỐI LỊCH KHÁM",
+                stringResource(R.string.appointment_section_label),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = PrimaryBlue,
                 letterSpacing = 1.sp
             )
             Text(
-                "Tạo lịch hẹn mới",
+                stringResource(R.string.appointment_create_heading),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF0F172A),
                 modifier = Modifier.padding(top = 8.dp)
             )
             Text(
-                "Sắp xếp các buổi khám của gia đình với dữ liệu thật từ hệ thống MediCare.",
+                stringResource(R.string.appointment_create_description),
                 fontSize = 13.sp,
                 color = Color(0xFF64748B),
                 modifier = Modifier.padding(top = 8.dp)
@@ -282,7 +284,7 @@ private fun ColumnScope.ScrollViewContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("PHÒNG KHÁM / BỆNH VIỆN", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+            Text(stringResource(R.string.appointment_facility_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -297,7 +299,7 @@ private fun ColumnScope.ScrollViewContent(
                 OutlinedTextField(
                     value = facility,
                     onValueChange = onFacilityChange,
-                    placeholder = { Text("Tên phòng khám...", color = Color(0xFF94A3B8)) },
+                    placeholder = { Text(stringResource(R.string.appointment_facility_placeholder), color = Color(0xFF94A3B8)) },
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
@@ -312,7 +314,7 @@ private fun ColumnScope.ScrollViewContent(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text("BÁC SĨ CHUYÊN KHOA", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+            Text(stringResource(R.string.appointment_doctor_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -327,7 +329,7 @@ private fun ColumnScope.ScrollViewContent(
                 OutlinedTextField(
                     value = doctor,
                     onValueChange = onDoctorChange,
-                    placeholder = { Text("Tên bác sĩ...", color = Color(0xFF94A3B8)) },
+                    placeholder = { Text(stringResource(R.string.appointment_doctor_placeholder), color = Color(0xFF94A3B8)) },
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
@@ -344,7 +346,7 @@ private fun ColumnScope.ScrollViewContent(
 
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("NGÀY KHÁM", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+                Text(stringResource(R.string.appointment_date_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -365,7 +367,7 @@ private fun ColumnScope.ScrollViewContent(
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("GIỜ KHÁM", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+                Text(stringResource(R.string.appointment_time_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -388,7 +390,7 @@ private fun ColumnScope.ScrollViewContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("ĐỊA CHỈ", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+            Text(stringResource(R.string.appointment_address_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -403,7 +405,7 @@ private fun ColumnScope.ScrollViewContent(
                 OutlinedTextField(
                     value = address,
                     onValueChange = onAddressChange,
-                    placeholder = { Text("Địa chỉ phòng khám...", color = Color(0xFF94A3B8)) },
+                    placeholder = { Text(stringResource(R.string.appointment_address_placeholder), color = Color(0xFF94A3B8)) },
                     modifier = Modifier
                         .weight(1f)
                         .height(56.dp),
@@ -419,11 +421,11 @@ private fun ColumnScope.ScrollViewContent(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("GHI CHÚ THÊM", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
+            Text(stringResource(R.string.appointment_notes_label), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF475569))
             OutlinedTextField(
                 value = notes,
                 onValueChange = onNotesChange,
-                placeholder = { Text("Ghi chú triệu chứng hoặc điều cần hỏi bác sĩ...", color = Color(0xFF94A3B8)) },
+                placeholder = { Text(stringResource(R.string.appointment_notes_placeholder), color = Color(0xFF94A3B8)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(120.dp),
@@ -440,14 +442,14 @@ private fun ColumnScope.ScrollViewContent(
 
         if (!hasActiveProfile) {
             Text(
-                text = "Vui lòng chọn hoặc tạo hồ sơ sức khỏe trước khi lưu lịch hẹn.",
+                text = stringResource(R.string.appointment_profile_required),
                 color = Color(0xFFC62828),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
         } else if (!isFutureSchedule) {
             Text(
-                text = "Thời gian lịch hẹn phải ở tương lai.",
+                text = stringResource(R.string.appointment_future_required),
                 color = Color(0xFFC62828),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
@@ -469,7 +471,7 @@ private fun ColumnScope.ScrollViewContent(
             if (isActionLoading) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                Text("Lưu lịch hẹn", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(stringResource(R.string.appointment_save_action), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
         }
 
