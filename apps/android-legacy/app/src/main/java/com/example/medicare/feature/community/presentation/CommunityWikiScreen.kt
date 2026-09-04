@@ -85,6 +85,14 @@ import com.example.medicare.feature.chat.domain.model.ChatGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
+
+internal fun isCurrentWikiCommentRequest(
+    requestToken: Long,
+    currentToken: Long,
+    requestedArticleId: Long,
+    selectedArticleId: Long?,
+): Boolean = requestToken == currentToken && requestedArticleId == selectedArticleId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +126,8 @@ fun CommunityWikiScreen(
     var uploadingImage by remember { mutableStateOf(false) }
     var savingArticle by remember { mutableStateOf(false) }
     val likingMap = remember { mutableStateMapOf<Long, Boolean>() }
+    val articleLoadToken = remember { AtomicLong(0L) }
+    val commentLoadToken = remember { AtomicLong(0L) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
@@ -135,29 +145,51 @@ fun CommunityWikiScreen(
     }
 
     suspend fun loadArticles() {
+        val requestToken = articleLoadToken.incrementAndGet()
         isLoading = true
         articleLoadError = null
         try {
-            articles = withContext(Dispatchers.IO) { repository.getArticles() }
+            val loadedArticles = withContext(Dispatchers.IO) { repository.getArticles() }
+            if (articleLoadToken.get() == requestToken) {
+                articles = loadedArticles
+            }
         } catch (e: Exception) {
-            articleLoadError = e.userMessage("Không thể tải bài viết")
+            if (articleLoadToken.get() == requestToken) {
+                articleLoadError = e.userMessage("Không thể tải bài viết")
+            }
         } finally {
-            isLoading = false
+            if (articleLoadToken.get() == requestToken) {
+                isLoading = false
+            }
         }
     }
-
     suspend fun loadComments(articleId: Long) {
+        val requestToken = commentLoadToken.incrementAndGet()
         commentsLoading = true
         commentsLoadError = null
         try {
-            comments = withContext(Dispatchers.IO) { repository.getArticleComments(articleId) }
+            val loadedComments = withContext(Dispatchers.IO) { repository.getArticleComments(articleId) }
+            if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), articleId, selectedArticle?.id)) {
+                comments = loadedComments
+            }
         } catch (e: Exception) {
-            commentsLoadError = e.userMessage("Không thể tải bình luận")
+            if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), articleId, selectedArticle?.id)) {
+                commentsLoadError = e.userMessage("Không thể tải bình luận")
+            }
         } finally {
-            commentsLoading = false
+            if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), articleId, selectedArticle?.id)) {
+                commentsLoading = false
+            }
         }
     }
 
+    fun closeComments() {
+        commentLoadToken.incrementAndGet()
+        selectedArticle = null
+        comments = emptyList()
+        commentsLoadError = null
+        commentsLoading = false
+    }
     fun resetCreateForm() {
         title = ""
         tags = ""
@@ -277,6 +309,8 @@ fun CommunityWikiScreen(
                             onOpenComments = {
                                 selectedArticle = article
                                 commentDraft = ""
+                                comments = emptyList()
+                                commentsLoadError = null
                                 scope.launch {
                                     loadComments(article.id)
                                 }
@@ -312,7 +346,7 @@ fun CommunityWikiScreen(
     if (selectedArticle != null) {
         val article = selectedArticle ?: return
         ModalBottomSheet(
-            onDismissRequest = { selectedArticle = null },
+            onDismissRequest = ::closeComments,
             containerColor = Color.White,
             sheetState = commentSheetState,
         ) {
@@ -331,7 +365,7 @@ fun CommunityWikiScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Bình luận", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                    IconButton(onClick = { selectedArticle = null }) {
+                    IconButton(onClick = ::closeComments) {
                         Icon(Icons.Default.Close, contentDescription = "Đóng", tint = Color(0xFF0F172A))
                     }
                 }
@@ -417,6 +451,7 @@ fun CommunityWikiScreen(
                     Button(
                         onClick = {
                             val commentContent = commentDraft.trim()
+                            val requestToken = commentLoadToken.get()
                             if (commentContent.isNotBlank() && !sendingComment) {
                                 sendingComment = true
                                 scope.launch {
@@ -424,11 +459,13 @@ fun CommunityWikiScreen(
                                         val created = withContext(Dispatchers.IO) {
                                             repository.createArticleComment(article.id, commentContent)
                                         }
-                                        comments = comments + created
+                                        if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), article.id, selectedArticle?.id)) {
+                                            comments = comments + created
+                                            commentDraft = ""
+                                        }
                                         articles = articles.map {
                                             if (it.id == article.id) it.copy(commentCount = it.commentCount + 1) else it
                                         }
-                                        commentDraft = ""
                                     } catch (e: Exception) {
                                         android.widget.Toast.makeText(context, e.userMessage("Không thể gửi bình luận"), android.widget.Toast.LENGTH_SHORT).show()
                                     } finally {
