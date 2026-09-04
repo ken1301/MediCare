@@ -266,6 +266,7 @@ fun ForgotPasswordScreen(
                             horizontalArrangement = Arrangement.Center
                         ) {
                             TextButton(
+                                enabled = !isLoading,
                                 onClick = { viewModel.forgotPassword(email) }
                             ) {
                                 Text(

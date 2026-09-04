@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 
 sealed class AuthState {
     data object Idle : AuthState()
@@ -36,6 +37,17 @@ sealed class ForgotPasswordState {
     data class OtpSent(val error: String? = null, val isLoading: Boolean = false) : ForgotPasswordState()
     data object ResetSuccess : ForgotPasswordState()
     data class EmailError(val error: String) : ForgotPasswordState()
+}
+
+
+internal class AuthRequestGate {
+    private val inFlight = AtomicBoolean(false)
+
+    fun tryAcquire(): Boolean = inFlight.compareAndSet(false, true)
+
+    fun release() {
+        inFlight.set(false)
+    }
 }
 
 class AuthViewModel(
@@ -53,6 +65,7 @@ class AuthViewModel(
     val currentUser: StateFlow<UserInfo?> = _currentUser.asStateFlow()
 
     private val _currentUserRole = MutableStateFlow(secureSessionManager.getUserRole().toAppRole())
+    private val forgotPasswordGate = AuthRequestGate()
     val currentUserRole: StateFlow<AppRole?> = _currentUserRole.asStateFlow()
 
     init {
@@ -169,8 +182,14 @@ class AuthViewModel(
     }
 
     fun forgotPassword(email: String) {
+        if (!forgotPasswordGate.tryAcquire()) return
+        val otpFlowActive = _forgotPasswordState.value is ForgotPasswordState.OtpSent
         viewModelScope.launch {
-            _forgotPasswordState.value = ForgotPasswordState.Loading
+            _forgotPasswordState.value = if (otpFlowActive) {
+                ForgotPasswordState.OtpSent(isLoading = true)
+            } else {
+                ForgotPasswordState.Loading
+            }
             try {
                 val response = withContext(Dispatchers.IO) {
                     authApi.forgotPassword(ForgotPasswordRequest(email))
@@ -179,12 +198,22 @@ class AuthViewModel(
                     response.requireSuccess("Gửi mã thất bại")
                     _forgotPasswordState.value = ForgotPasswordState.OtpSent()
                 } else {
-                    _forgotPasswordState.value = ForgotPasswordState.EmailError(
-                        response.errorMessage("Gửi mã thất bại")
-                    )
+                    val error = response.errorMessage("Gửi mã thất bại")
+                    _forgotPasswordState.value = if (otpFlowActive) {
+                        ForgotPasswordState.OtpSent(error = error)
+                    } else {
+                        ForgotPasswordState.EmailError(error)
+                    }
                 }
             } catch (e: Exception) {
-                _forgotPasswordState.value = ForgotPasswordState.EmailError(e.userMessage("Lỗi kết nối"))
+                val error = e.userMessage("Lỗi kết nối")
+                _forgotPasswordState.value = if (otpFlowActive) {
+                    ForgotPasswordState.OtpSent(error = error)
+                } else {
+                    ForgotPasswordState.EmailError(error)
+                }
+            } finally {
+                forgotPasswordGate.release()
             }
         }
     }
