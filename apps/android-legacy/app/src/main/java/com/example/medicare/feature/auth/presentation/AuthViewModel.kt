@@ -65,6 +65,7 @@ class AuthViewModel(
     val currentUser: StateFlow<UserInfo?> = _currentUser.asStateFlow()
 
     private val _currentUserRole = MutableStateFlow(secureSessionManager.getUserRole().toAppRole())
+    private val authRequestGate = AuthRequestGate()
     private val forgotPasswordGate = AuthRequestGate()
     val currentUserRole: StateFlow<AppRole?> = _currentUserRole.asStateFlow()
 
@@ -77,6 +78,7 @@ class AuthViewModel(
     }
 
     fun login(email: String, password: String) {
+        if (!authRequestGate.tryAcquire()) return
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
@@ -108,10 +110,11 @@ class AuthViewModel(
             } catch (e: Exception) {
                 _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
-        }
+        }.invokeOnCompletion { authRequestGate.release() }
     }
 
     fun loginWithGoogle(idToken: String) {
+        if (!authRequestGate.tryAcquire()) return
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
@@ -143,10 +146,11 @@ class AuthViewModel(
             } catch (e: Exception) {
                 _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
-        }
+        }.invokeOnCompletion { authRequestGate.release() }
     }
 
     fun register(email: String, password: String, fullName: String, phoneNumber: String) {
+        if (!authRequestGate.tryAcquire()) return
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
@@ -178,7 +182,7 @@ class AuthViewModel(
             } catch (e: Exception) {
                 _authState.value = AuthState.Error(e.userMessage("Lỗi kết nối"))
             }
-        }
+        }.invokeOnCompletion { authRequestGate.release() }
     }
 
     fun forgotPassword(email: String) {
