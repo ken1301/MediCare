@@ -540,6 +540,45 @@ class GroupPostDetailViewModelTest {
         }
     }
     @Test
+    fun reopeningMembersSheet_ignoresStaleResponse() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = CompletableDeferred<Response<ApiResponse<List<GroupMember>>>>()
+            var memberRequestCount = 0
+            val freshMember = GroupMember(22L, "Fresh member", null, "MEMBER", "2026-09-04T00:00:00Z")
+            val api = FakeCommunityApi().apply {
+                membersHandler = {
+                    memberRequestCount++
+                    if (memberRequestCount == 1) {
+                        staleGate.await()
+                    } else {
+                        Response.success(ApiResponse(true, listOf(freshMember), "ok"))
+                    }
+                }
+            }
+            val viewModel = GroupPostDetailViewModel(1L, CommunityRepository(api, FakeMediaApi()), createFakeSecureSessionManager())
+
+            viewModel.openMembersSheet()
+            testScheduler.runCurrent()
+            viewModel.openMembersSheet()
+            advanceUntilIdle()
+
+            assertEquals(listOf(freshMember), viewModel.uiState.value.members)
+
+            staleGate.complete(
+                Response.success(
+                    ApiResponse(true, listOf(GroupMember(11L, "Stale member", null, "MEMBER", "2026-09-03T00:00:00Z")), "ok")
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(listOf(freshMember), viewModel.uiState.value.members)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun invalidMemberRole_isRejectedBeforeRepositoryCall() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -583,6 +622,7 @@ private class FakeCommunityApi : CommunityApi {
     var likeGroupPostCompletable: CompletableDeferred<Response<ApiResponse<GroupPostInteractionResponse>>>? = null
     var likeGroupPostResult: Response<ApiResponse<GroupPostInteractionResponse>>? = null
     var commentsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPostComment>>>)? = null
+    var membersHandler: (suspend (Long) -> Response<ApiResponse<List<GroupMember>>>)? = null
     var leaveCompletable: CompletableDeferred<Response<ApiResponse<Unit>>>? = null
 
     override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
@@ -688,8 +728,10 @@ private class FakeCommunityApi : CommunityApi {
     override suspend fun rejectGroupRequest(id: Long, reason: String): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok"))
 
-    override suspend fun getMembers(id: Long): Response<ApiResponse<List<GroupMember>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
+    override suspend fun getMembers(id: Long): Response<ApiResponse<List<GroupMember>>> {
+        membersHandler?.let { return it(id) }
+        return Response.success(ApiResponse(true, emptyList(), "ok"))
+    }
 
     override suspend fun getGovernanceAuditLogs(id: Long): Response<ApiResponse<List<GroupGovernanceAuditEntry>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))

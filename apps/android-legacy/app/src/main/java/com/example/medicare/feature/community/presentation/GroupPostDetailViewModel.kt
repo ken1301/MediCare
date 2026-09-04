@@ -80,6 +80,7 @@ class GroupPostDetailViewModel(
     private val _uiState = MutableStateFlow(GroupPostDetailState())
     private val commentRequestToken = AtomicLong(0L)
     private val postLoadToken = AtomicLong(0L)
+    private val membersRequestToken = AtomicLong(0L)
     val uiState: StateFlow<GroupPostDetailState> = _uiState.asStateFlow()
 
     private val fallbackKickReason = "Điều phối thành viên từ màn bài viết nhóm"
@@ -295,22 +296,36 @@ class GroupPostDetailViewModel(
     }
 
     fun closeMembersSheet() {
+        membersRequestToken.incrementAndGet()
         _uiState.update { it.copy(isMembersSheetVisible = false) }
     }
 
     fun loadMembers() {
+        val requestToken = membersRequestToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.update { it.copy(isMembersLoading = true, error = null) }
-            runCatching {
+            val result = runCatching {
                 communityRepository.getMembers(groupId)
-            }.onSuccess { members ->
-                _uiState.update { it.copy(members = members, isMembersLoading = false) }
+            }
+            if (membersRequestToken.get() != requestToken) return@launch
+            result.onSuccess { members ->
+                _uiState.update { state ->
+                    if (membersRequestToken.get() == requestToken) {
+                        state.copy(members = members, isMembersLoading = false)
+                    } else {
+                        state
+                    }
+                }
             }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        isMembersLoading = false,
-                        error = error.userMessage("Không thể tải danh sách thành viên")
-                    )
+                _uiState.update { state ->
+                    if (membersRequestToken.get() == requestToken) {
+                        state.copy(
+                            isMembersLoading = false,
+                            error = error.userMessage("Không thể tải danh sách thành viên")
+                        )
+                    } else {
+                        state
+                    }
                 }
             }
         }
