@@ -598,6 +598,47 @@ class HealthProfileServiceImplTest {
                 .findFirstByHealthProfileIdAndWeightKgIsNotNullOrderByRecordDateDescIdDesc(any());
     }
     @Test
+    void getFamilyHealthProfiles_prefersFamilyProfileOverSharedPersonalProfileForSameMember() {
+        HealthProfile personalProfile = HealthProfile.builder()
+                .user(user)
+                .fullName("Shared personal profile")
+                .isChild(false)
+                .build();
+        personalProfile.setId(303L);
+
+        HealthProfile familyProfile = HealthProfile.builder()
+                .user(user)
+                .family(family)
+                .fullName("Family profile")
+                .isChild(false)
+                .build();
+        familyProfile.setId(304L);
+
+        HealthProfile dependent = HealthProfile.builder()
+                .family(family)
+                .fullName("Dependent")
+                .isChild(true)
+                .build();
+        dependent.setId(305L);
+
+        HealthProfileResponse familyResponse = HealthProfileResponse.builder().id(304L).build();
+        HealthProfileResponse dependentResponse = HealthProfileResponse.builder().id(305L).build();
+
+        when(healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(10L))
+                .thenReturn(List.of(personalProfile, familyProfile, dependent));
+        when(healthProfileMapper.toResponse(familyProfile)).thenReturn(familyResponse);
+        when(healthProfileMapper.toResponse(dependent)).thenReturn(dependentResponse);
+        when(growthRecordRepository.findLatestHeightByHealthProfileIds(List.of(304L, 305L)))
+                .thenReturn(List.of());
+        when(growthRecordRepository.findLatestWeightByHealthProfileIds(List.of(304L, 305L)))
+                .thenReturn(List.of());
+
+        List<HealthProfileResponse> responses = healthProfileService.getFamilyHealthProfiles(10L);
+
+        assertEquals(List.of(304L, 305L), responses.stream().map(HealthProfileResponse::getId).toList());
+        verify(healthProfileMapper, never()).toResponse(personalProfile);
+    }
+    @Test
     void enrichWithHeightAndWeight_independentLatestMetricEnrichment() {
         HealthProfile profile = HealthProfile.builder()
                 .fullName("Child")

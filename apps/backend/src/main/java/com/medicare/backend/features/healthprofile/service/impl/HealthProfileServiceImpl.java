@@ -48,6 +48,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -158,7 +159,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public List<HealthProfileResponse> getFamilyHealthProfiles(Long familyId) {
         familySecurityUtil.checkUserBelongsToFamily(familyId);
 
-        List<HealthProfile> profiles = healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(familyId);
+        List<HealthProfile> profiles = deduplicateMemberProfiles(
+                healthProfileRepository.findReadableByFamilyIdAndDeletedAtIsNull(familyId), familyId);
         List<HealthProfileResponse> responses = profiles.stream()
                 .map(healthProfileMapper::toResponse)
                 .collect(Collectors.toList());
@@ -184,6 +186,30 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         return responses;
     }
 
+    private List<HealthProfile> deduplicateMemberProfiles(List<HealthProfile> profiles, Long familyId) {
+        Map<Long, HealthProfile> selectedByUserId = new LinkedHashMap<>();
+        List<HealthProfile> result = new ArrayList<>();
+
+        for (HealthProfile profile : profiles) {
+            User profileUser = profile.getUser();
+            if (profileUser == null || profileUser.getId() == null || Boolean.TRUE.equals(profile.getIsChild())) {
+                result.add(profile);
+                continue;
+            }
+
+            Long userId = profileUser.getId();
+            HealthProfile selected = selectedByUserId.get(userId);
+            if (selected == null) {
+                selectedByUserId.put(userId, profile);
+                result.add(profile);
+            } else if (selected.getFamily() == null && profile.getFamily() != null
+                    && java.util.Objects.equals(familyId, profile.getFamily().getId())) {
+                selectedByUserId.put(userId, profile);
+                result.set(result.indexOf(selected), profile);
+            }
+        }
+        return result;
+    }
     @Override
     @Transactional(readOnly = true)
     public HealthProfileResponse getHealthProfileById(Long id) {
