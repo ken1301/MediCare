@@ -35,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.example.medicare.R
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Error
@@ -71,7 +73,7 @@ fun SocialFeedScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Bảng tin nhóm",
+                        text = stringResource(R.string.social_feed_title),
                         style = MediCareTextStyles.titleLg,
                         color = PrimaryBlue
                     )
@@ -80,7 +82,7 @@ fun SocialFeedScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(R.string.common_back),
                             tint = PrimaryBlue
                         )
                     }
@@ -110,7 +112,7 @@ fun SocialFeedScreen(
                 }
 
                 refreshState is LoadState.Error -> {
-                    val errorMessage = refreshState.error.userMessage("Đã xảy ra lỗi khi tải bảng tin.")
+                    val errorMessage = refreshState.error.userMessage(stringResource(R.string.social_feed_load_error))
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -121,7 +123,7 @@ fun SocialFeedScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Warning,
-                            contentDescription = "Cảnh báo lỗi",
+                            contentDescription = stringResource(R.string.social_feed_error_content_description),
                             tint = Error,
                             modifier = Modifier.size(48.dp)
                         )
@@ -138,7 +140,7 @@ fun SocialFeedScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
                         ) {
                             Text(
-                                text = "Thử lại",
+                                text = stringResource(R.string.common_retry),
                                 style = MediCareTextStyles.labelMd,
                                 color = Color.White
                             )
@@ -156,7 +158,7 @@ fun SocialFeedScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Chưa có bài viết nào trong nhóm này.",
+                                text = stringResource(R.string.social_feed_empty),
                                 style = MediCareTextStyles.bodyLg,
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center
@@ -210,7 +212,7 @@ fun SocialFeedScreen(
                                                     postOverrides[postId] = Pair(wasLiked, originalLikeCount)
                                                     Toast.makeText(
                                                         context,
-                                                        "Không thể cập nhật lượt thích",
+                                                        context.getString(R.string.social_feed_like_error),
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
@@ -249,14 +251,14 @@ fun SocialFeedScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
-                                                text = "Không thể tải thêm bài viết.",
+                                                text = stringResource(R.string.social_feed_load_more_error),
                                                 style = MediCareTextStyles.bodySm,
                                                 color = Error,
                                                 modifier = Modifier.weight(1f)
                                             )
                                             TextButton(onClick = { posts.retry() }) {
                                                 Text(
-                                                    text = "Thử lại",
+                                                    text = stringResource(R.string.common_retry),
                                                     style = MediCareTextStyles.labelSm,
                                                     color = PrimaryBlue
                                                 )

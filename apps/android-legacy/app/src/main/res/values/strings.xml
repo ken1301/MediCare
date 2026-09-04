@@ -61,6 +61,12 @@
     <string name="common_cancel">Hủy</string>
     <string name="common_save">Lưu</string>
     <string name="common_close">Đóng</string>
+    <string name="social_feed_title">Bảng tin nhóm</string>
+    <string name="social_feed_load_error">Đã xảy ra lỗi khi tải bảng tin.</string>
+    <string name="social_feed_error_content_description">Cảnh báo lỗi</string>
+    <string name="social_feed_empty">Chưa có bài viết nào trong nhóm này.</string>
+    <string name="social_feed_like_error">Không thể cập nhật lượt thích</string>
+    <string name="social_feed_load_more_error">Không thể tải thêm bài viết.</string>
     <string name="medicine_filter_all">Tất cả</string>
     <string name="medicine_filter_expired">Hết hạn</string>
     <string name="medicine_filter_expiring">Sắp hết hạn</string>
