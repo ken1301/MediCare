@@ -13,11 +13,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.launch
 
 private const val APPROVE_EMPTY_RESPONSE_MESSAGE = "Thiếu dữ liệu phản hồi khi chấp nhận yêu cầu"
 private const val DOCTOR_WORKSPACE_FALLBACK_ERROR = "Có lỗi xảy ra"
 private const val CONFIRM_SCHEDULE_ERROR = "Không thể xác nhận lịch"
+private const val INVALID_BOOKING_ID_MESSAGE = "Yêu cầu đặt lịch không hợp lệ"
 
 data class DoctorWorkspaceUiState(
     val bookings: List<BookingResponse> = emptyList(),
@@ -32,6 +34,7 @@ class DoctorWorkspaceViewModel(
 
     private val _uiState = MutableStateFlow(DoctorWorkspaceUiState())
     val uiState: StateFlow<DoctorWorkspaceUiState> = _uiState.asStateFlow()
+    private val actionClaims = ConcurrentHashMap.newKeySet<Long>()
 
     init {
         loadBookings()
@@ -56,35 +59,48 @@ class DoctorWorkspaceViewModel(
     }
 
     fun approveBooking(id: Long, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (id <= 0L) {
+            _uiState.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            onError(INVALID_BOOKING_ID_MESSAGE)
+            return
+        }
+        if (!actionClaims.add(id)) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyBookingIds = it.busyBookingIds + id, error = null) }
-            val result = repository.approveBooking(id)
-            if (result.isSuccess) {
-                val approved = result.getOrNull()
-                    ?: run {
-                        _uiState.update {
-                            it.copy(error = APPROVE_EMPTY_RESPONSE_MESSAGE, busyBookingIds = it.busyBookingIds - id)
+            try {
+                val result = repository.approveBooking(id)
+                if (result.isSuccess) {
+                    val approved = result.getOrNull()
+                        ?: run {
+                            _uiState.update {
+                                it.copy(error = APPROVE_EMPTY_RESPONSE_MESSAGE, busyBookingIds = it.busyBookingIds - id)
+                            }
+                            onError(APPROVE_EMPTY_RESPONSE_MESSAGE)
+                            return@launch
                         }
-                        onError(APPROVE_EMPTY_RESPONSE_MESSAGE)
-                        return@launch
-                    }
 
-                val updatedBookings = _uiState.value.bookings.map {
-                    if (it.id == id) approved else it
+                    val updatedBookings = _uiState.value.bookings.map {
+                        if (it.id == id) approved else it
+                    }
+                    _uiState.update {
+                        it.copy(bookings = updatedBookings, busyBookingIds = it.busyBookingIds - id, error = null)
+                    }
+                    onSuccess()
+                } else {
+                    val message = result.exceptionOrNull()?.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
+                        ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
+                    _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
+                    onError(message)
                 }
-                _uiState.update {
-                    it.copy(bookings = updatedBookings, busyBookingIds = it.busyBookingIds - id, error = null)
-                }
-                onSuccess()
-            } else {
-                val message = result.exceptionOrNull()?.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
-                    ?: DOCTOR_WORKSPACE_FALLBACK_ERROR
+            } catch (e: Exception) {
+                val message = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
+            } finally {
+                actionClaims.remove(id)
             }
         }
     }
-
     fun confirmSchedule(
         id: Long,
         scheduledAtIso: String,
@@ -94,6 +110,11 @@ class DoctorWorkspaceViewModel(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (id <= 0L) {
+            _uiState.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            onError(INVALID_BOOKING_ID_MESSAGE)
+            return
+        }
         BookingScheduleValidation.validate(
             scheduledAtIso = scheduledAtIso,
             requestType = requestType,
@@ -104,6 +125,7 @@ class DoctorWorkspaceViewModel(
             onError(validationError)
             return
         }
+        if (!actionClaims.add(id)) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyBookingIds = it.busyBookingIds + id, error = null) }
             try {
@@ -124,11 +146,18 @@ class DoctorWorkspaceViewModel(
                 val message = e.userMessage(CONFIRM_SCHEDULE_ERROR)
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
+            } finally {
+                actionClaims.remove(id)
             }
         }
     }
-
     fun rejectBooking(id: Long, reason: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (id <= 0L) {
+            _uiState.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            onError(INVALID_BOOKING_ID_MESSAGE)
+            return
+        }
+        if (!actionClaims.add(id)) return
         viewModelScope.launch {
             _uiState.update { it.copy(busyBookingIds = it.busyBookingIds + id, error = null) }
             try {
@@ -144,10 +173,11 @@ class DoctorWorkspaceViewModel(
                 val message = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
                 _uiState.update { it.copy(error = message, busyBookingIds = it.busyBookingIds - id) }
                 onError(message)
+            } finally {
+                actionClaims.remove(id)
             }
         }
     }
-
     class Factory(private val repository: BookingDataSource) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {

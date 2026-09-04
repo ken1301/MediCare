@@ -315,6 +315,82 @@ class DoctorWorkspaceViewModelTest {
         assertEquals(2, result.size)
     }
 
+    @Test
+    fun approveBooking_ignoresDuplicateSubmissionForSameBooking() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = booking(5L, 10L, BookingRequestType.ONLINE_CHAT, BookingStatus.PENDING)
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                doctorBookings = listOf(pending),
+                approveResult = Result.success(pending.copy(status = BookingStatus.APPROVED))
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.approveBooking(5L, onSuccess = {}, onError = { error(it) })
+            viewModel.approveBooking(5L, onSuccess = {}, onError = { error(it) })
+            advanceUntilIdle()
+
+            assertEquals(1, repository.approveCalls)
+            assertTrue(viewModel.uiState.value.busyBookingIds.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun confirmSchedule_rejectsNonPositiveBookingIdBeforeValidationOrNetwork() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeDoctorWorkspaceBookingDataSource()
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+            var callbackMessage: String? = null
+
+            viewModel.confirmSchedule(
+                id = 0L,
+                scheduledAtIso = "not-a-timestamp",
+                confirmedLocation = null,
+                confirmedNote = null,
+                requestType = BookingRequestType.OFFLINE_CLINIC,
+                onSuccess = { error("unexpected success") },
+                onError = { callbackMessage = it }
+            )
+
+            assertEquals("Yêu cầu đặt lịch không hợp lệ", callbackMessage)
+            assertEquals("Yêu cầu đặt lịch không hợp lệ", viewModel.uiState.value.error)
+            assertEquals(0, repository.confirmScheduleCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun approveBooking_releasesActionClaimWhenRepositoryFails() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pending = booking(9L, 10L, BookingRequestType.ONLINE_CHAT, BookingStatus.PENDING)
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                doctorBookings = listOf(pending),
+                approveError = IllegalStateException("temporary")
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.approveBooking(9L, onSuccess = { error("unexpected success") }, onError = {})
+            advanceUntilIdle()
+            viewModel.approveBooking(9L, onSuccess = { error("unexpected success") }, onError = {})
+            advanceUntilIdle()
+
+            assertEquals(2, repository.approveCalls)
+            assertTrue(viewModel.uiState.value.busyBookingIds.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     private fun booking(
         id: Long,
         patientId: Long,
@@ -342,6 +418,7 @@ private class FakeDoctorWorkspaceBookingDataSource(
     private val doctorBookings: List<BookingResponse> = emptyList(),
     private val getDoctorBookingsError: Exception? = null,
     private val approveResult: Result<BookingResponse> = Result.failure(IllegalStateException("approve not configured")),
+    private val approveError: Exception? = null,
     private val confirmScheduleResult: BookingResponse? = null,
     private val confirmScheduleError: Exception? = null,
     private val rejectResult: BookingResponse? = null,
@@ -353,13 +430,21 @@ private class FakeDoctorWorkspaceBookingDataSource(
         getDoctorBookingsError?.let { throw it }
         return doctorBookings
     }
-    override suspend fun approveBooking(bookingId: Long): Result<BookingResponse> = approveResult
+    var approveCalls = 0
+    var confirmScheduleCalls = 0
+
+    override suspend fun approveBooking(bookingId: Long): Result<BookingResponse> {
+        approveCalls++
+        approveError?.let { throw it }
+        return approveResult
+    }
     override suspend fun confirmSchedule(
         bookingId: Long,
         scheduledAtIso: String,
         confirmedLocation: String?,
         confirmedNote: String?
     ): BookingResponse {
+        confirmScheduleCalls++
         confirmScheduleError?.let { throw it }
         return confirmScheduleResult ?: error("confirmSchedule not configured")
     }
