@@ -58,7 +58,7 @@ fun ConsultationInboxPane(
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as MediCareApplication
-    val currentUserId = application.secureSessionManager.getUserId() ?: -1L
+    val currentUserId = application.secureSessionManager.getUserId()
     val viewModel: ConsultationInboxViewModel = viewModel(
         factory = ConsultationInboxViewModel.Factory(application.bookingRepository)
     )
@@ -234,10 +234,10 @@ fun SectionHeader(label: String, color: Color) {
 @Composable
 fun ConsultationThreadCard(
     thread: ConsultationThreadInboxResponse,
-    currentUserId: Long,
+    currentUserId: Long?,
     onClick: () -> Unit
 ) {
-    val isPatient = thread.patientId == currentUserId
+    val isPatient = currentUserId != null && thread.patientId == currentUserId
     val counterpartName = if (isPatient) {
         thread.doctorFullName.ifBlank { "Bác sĩ MediCare" }.let { "BS. $it" }
     } else {
