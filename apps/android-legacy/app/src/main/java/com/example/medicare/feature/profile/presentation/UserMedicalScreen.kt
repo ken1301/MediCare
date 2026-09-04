@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.health.domain.model.GrowthChartPointResponse
 import com.example.medicare.feature.health.domain.model.GrowthRecordResponse
@@ -310,7 +312,7 @@ private fun InfoTabContent(
                     value = state.fullName,
                     onValueChange = { viewModel.onFullNameChange(it) },
                     label = { Text("Họ và tên") },
-                    placeholder = { Text("Ví dụ: Nguyễn Văn A") },
+                    placeholder = { stringResource(R.string.medical_full_name_placeholder) },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -402,7 +404,7 @@ private fun InfoTabContent(
                         value = state.height,
                         onValueChange = { viewModel.onHeightChange(it) },
                         label = { Text("Chiều cao (cm)") },
-                        placeholder = { Text("Ví dụ: 170") },
+                        placeholder = { stringResource(R.string.medical_height_placeholder) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
@@ -413,7 +415,7 @@ private fun InfoTabContent(
                         value = state.weight,
                         onValueChange = { viewModel.onWeightChange(it) },
                         label = { Text("Cân nặng (kg)") },
-                        placeholder = { Text("Ví dụ: 65") },
+                        placeholder = { stringResource(R.string.medical_weight_placeholder) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f),
@@ -480,7 +482,7 @@ private fun InfoTabContent(
                     value = state.allergies,
                     onValueChange = { viewModel.onAllergiesChange(it) },
                     label = { Text("Dị ứng") },
-                    placeholder = { Text("Ví dụ: Phấn hoa, Hải sản") },
+                    placeholder = { stringResource(R.string.medical_allergies_placeholder) },
                     leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -493,7 +495,7 @@ private fun InfoTabContent(
                     value = state.chronicDiseases,
                     onValueChange = { viewModel.onChronicDiseasesChange(it) },
                     label = { Text("Tiền sử bệnh lý") },
-                    placeholder = { Text("Ví dụ: Huyết áp cao, Tiểu đường") },
+                    placeholder = { stringResource(R.string.medical_chronic_diseases_placeholder) },
                     leadingIcon = { Icon(Icons.Default.MedicalServices, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -514,7 +516,7 @@ private fun InfoTabContent(
                     value = state.emergencyName,
                     onValueChange = { viewModel.onEmergencyNameChange(it) },
                     label = { Text("Tên người liên hệ") },
-                    placeholder = { Text("Ví dụ: Vợ, Bố, Mẹ") },
+                    placeholder = { stringResource(R.string.medical_emergency_name_placeholder) },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
@@ -526,7 +528,7 @@ private fun InfoTabContent(
                     value = state.emergencyPhone,
                     onValueChange = { viewModel.onEmergencyPhoneChange(it) },
                     label = { Text("Số điện thoại khẩn cấp") },
-                    placeholder = { Text("Ví dụ: 0987654321") },
+                    placeholder = { stringResource(R.string.medical_emergency_phone_placeholder) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -664,7 +666,7 @@ private fun GrowthTabContent(
                     value = state.growthNotes,
                     onValueChange = { viewModel.onGrowthNotesChange(it) },
                     label = { Text("Ghi chú") },
-                    placeholder = { Text("Ví dụ: đo buổi sáng, sau ăn 2 giờ...") },
+                    placeholder = { stringResource(R.string.growth_notes_placeholder) },
                     leadingIcon = { Icon(Icons.Default.Notes, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),

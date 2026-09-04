@@ -274,4 +274,12 @@
     <string name="family_member_owner_summary">%1$d thành viên • %2$s</string>
     <string name="community_tab_wiki">Cẩm nang</string>
     <string name="community_tab_groups">Hội nhóm</string>
+    <string name="medical_full_name_placeholder">Ví dụ: Nguyễn Văn A</string>
+    <string name="medical_height_placeholder">Ví dụ: 170</string>
+    <string name="medical_weight_placeholder">Ví dụ: 65</string>
+    <string name="medical_allergies_placeholder">Ví dụ: Phấn hoa, Hải sản</string>
+    <string name="medical_chronic_diseases_placeholder">Ví dụ: Huyết áp cao, Tiểu đường</string>
+    <string name="medical_emergency_name_placeholder">Ví dụ: Vợ, Bố, Mẹ</string>
+    <string name="medical_emergency_phone_placeholder">Ví dụ: 0987654321</string>
+    <string name="growth_notes_placeholder">Ví dụ: đo buổi sáng, sau ăn 2 giờ...</string>
 </resources>
