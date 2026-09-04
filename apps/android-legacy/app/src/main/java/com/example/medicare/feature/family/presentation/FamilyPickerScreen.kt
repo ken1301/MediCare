@@ -111,7 +111,7 @@ fun FamilyPickerScreen(
                         .size(40.dp)
                         .clip(CircleShape)
                         .background(PrimaryBlue)
-                        .clickable { showBottomSheet = true },
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { showBottomSheet = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     MediCareIcon(name = "add", contentDescription = stringResource(R.string.family_add_action), tint = Color.White)
@@ -197,7 +197,7 @@ fun FamilyPickerScreen(
                                     .fillMaxWidth()
                                     .padding(top = AppSpacing.xs)
                                     .clip(RoundedCornerShape(AppRadius.xl))
-                                    .clickable { showBottomSheet = true }
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { showBottomSheet = true }
                                     .background(Color.Transparent)
                                     .border(1.5.dp, Color(0xFFE2E8F0), RoundedCornerShape(AppRadius.xl))
                                     .padding(vertical = AppSpacing.lg),
@@ -313,8 +313,8 @@ fun FamilyPickerScreen(
                         iconName = "home",
                         iconBgColor = PrimaryFixed,
                         iconColor = PrimaryBlue,
-                        title = "Tạo gia đình mới",
-                        subtitle = "Bạn sẽ là chủ hộ của gia đình này",
+                        title = stringResource(R.string.family_create_option_title),
+                        subtitle = stringResource(R.string.family_create_option_subtitle),
                         onClick = {
                             scope.launch {
                                 sheetState.hide()
@@ -330,8 +330,8 @@ fun FamilyPickerScreen(
                         iconName = "qr_code",
                         iconBgColor = Color(0xFFF0FDF4),
                         iconColor = Color(0xFF16A34A),
-                        title = "Tham gia bằng mã",
-                        subtitle = "Nhập code hoặc quét QR từ chủ hộ",
+                        title = stringResource(R.string.family_join_code_option_title),
+                        subtitle = stringResource(R.string.family_join_code_option_subtitle),
                         onClick = {
                             scope.launch {
                                 sheetState.hide()
@@ -375,7 +375,7 @@ private fun FamilyPickerErrorState(
         }
         Spacer(modifier = Modifier.height(AppSpacing.xl))
         Text(
-            text = "Không thể tải danh sách gia đình",
+            text = stringResource(R.string.family_load_error_title),
             style = MediCareTextStyles.titleLg,
             color = TextPrimary,
             textAlign = TextAlign.Center,
@@ -394,7 +394,7 @@ private fun FamilyPickerErrorState(
             shape = RoundedCornerShape(AppRadius.xl),
             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
         ) {
-            Text("Thử lại", style = MediCareTextStyles.labelLg, color = Color.White)
+            Text(stringResource(R.string.common_retry), style = MediCareTextStyles.labelLg, color = Color.White)
         }
         Spacer(modifier = Modifier.height(AppSpacing.sm))
         OutlinedButton(
@@ -402,7 +402,7 @@ private fun FamilyPickerErrorState(
             shape = RoundedCornerShape(AppRadius.xl),
             border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
         ) {
-            Text("Tạo hoặc tham gia gia đình", style = MediCareTextStyles.labelLg, color = PrimaryBlue)
+            Text(stringResource(R.string.family_create_or_join_action), style = MediCareTextStyles.labelLg, color = PrimaryBlue)
         }
     }
 }
@@ -424,7 +424,7 @@ private fun InlineFamilyErrorCard(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
         ) {
             Text(
-                text = "Lần tải gần nhất chưa thành công.",
+                text = stringResource(R.string.family_last_load_failed),
                 style = MediCareTextStyles.labelLg,
                 color = Color(0xFFB91C1C),
             )
@@ -438,7 +438,7 @@ private fun InlineFamilyErrorCard(
                 shape = RoundedCornerShape(AppRadius.full),
                 border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
             ) {
-                Text("Tải lại danh sách", color = Color(0xFFB91C1C))
+                Text(stringResource(R.string.family_reload_list), color = Color(0xFFB91C1C))
             }
         }
     }
@@ -469,13 +469,13 @@ fun FamilyPickerEmptyState(onStart: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(AppSpacing.xl))
         Text(
-            text = "Chưa có gia đình nào",
+            text = stringResource(R.string.family_empty_title),
             style = MediCareTextStyles.titleLg,
             color = TextPrimary,
         )
         Spacer(modifier = Modifier.height(AppSpacing.sm))
         Text(
-            text = "Tạo gia đình mới hoặc tham gia bằng mã mời từ chủ hộ.",
+            text = stringResource(R.string.family_empty_description),
             style = MediCareTextStyles.bodyMd,
             color = TextSecondary,
             textAlign = TextAlign.Center,
@@ -487,7 +487,7 @@ fun FamilyPickerEmptyState(onStart: () -> Unit) {
             shape = RoundedCornerShape(AppRadius.xl),
             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
         ) {
-            Text("Bắt đầu ngay", style = MediCareTextStyles.labelLg, color = Color.White)
+            Text(stringResource(R.string.family_start_action), style = MediCareTextStyles.labelLg, color = Color.White)
         }
     }
 }
@@ -503,7 +503,7 @@ fun FamilyCard(item: FamilySummary, isActive: Boolean, onPress: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = AppSpacing.md)
-            .clickable { onPress() },
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onPress() },
         shape = RoundedCornerShape(20.dp),
         color = bgColor,
         border = BorderStroke(1.5.dp, borderColor),
@@ -531,7 +531,7 @@ fun FamilyCard(item: FamilySummary, isActive: Boolean, onPress: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(AppSpacing.xs))
                 Text(
-                    text = "${item.memberCount} thành viên • ${item.ownerName}",
+                    text = stringResource(R.string.family_member_owner_summary, item.memberCount, item.ownerName),
                     style = MediCareTextStyles.bodySm,
                     color = TextSecondary,
                 )
@@ -553,13 +553,13 @@ fun FamilyCard(item: FamilySummary, isActive: Boolean, onPress: () -> Unit) {
 fun RoleBadge(role: String) {
     val isOwner = role == "OWNER"
     val label = when (role) {
-        "OWNER" -> "Chủ hộ"
-        "FATHER" -> "Bố"
-        "MOTHER" -> "Mẹ"
-        "OLDER_BROTHER" -> "Anh"
-        "OLDER_SISTER" -> "Chị"
-        "YOUNGER" -> "Em"
-        else -> "Thành viên"
+        "OWNER" -> stringResource(R.string.family_role_owner)
+        "FATHER" -> stringResource(R.string.family_role_father)
+        "MOTHER" -> stringResource(R.string.family_role_mother)
+        "OLDER_BROTHER" -> stringResource(R.string.family_role_older_brother)
+        "OLDER_SISTER" -> stringResource(R.string.family_role_older_sister)
+        "YOUNGER" -> stringResource(R.string.family_role_younger)
+        else -> stringResource(R.string.family_role_member)
     }
 
     Box(
@@ -588,7 +588,7 @@ fun BottomSheetOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() }
             .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

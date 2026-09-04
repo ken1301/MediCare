@@ -258,4 +258,15 @@
     <string name="notifications_group_today">HÔM NAY</string>
     <string name="notifications_group_yesterday">HÔM QUA</string>
     <string name="notifications_group_this_week">TUẦN NÀY</string>
-    <string name="notifications_group_older">CŨ HƠN</string></resources>
+    <string name="notifications_group_older">CŨ HƠN</string>    <string name="family_create_option_title">Tạo gia đình mới</string>
+    <string name="family_create_option_subtitle">Bạn sẽ là chủ hộ của gia đình này</string>
+    <string name="family_join_code_option_title">Tham gia bằng mã</string>
+    <string name="family_join_code_option_subtitle">Nhập code hoặc quét QR từ chủ hộ</string>
+    <string name="family_load_error_title">Không thể tải danh sách gia đình</string>
+    <string name="family_create_or_join_action">Tạo hoặc tham gia gia đình</string>
+    <string name="family_last_load_failed">Lần tải gần nhất chưa thành công.</string>
+    <string name="family_reload_list">Tải lại danh sách</string>
+    <string name="family_empty_title">Chưa có gia đình nào</string>
+    <string name="family_empty_description">Tạo gia đình mới hoặc tham gia bằng mã mời từ chủ hộ.</string>
+    <string name="family_start_action">Bắt đầu ngay</string>
+    <string name="family_member_owner_summary">%1$d thành viên • %2$s</string></resources>
