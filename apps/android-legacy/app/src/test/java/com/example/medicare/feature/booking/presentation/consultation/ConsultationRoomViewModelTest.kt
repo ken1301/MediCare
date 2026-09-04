@@ -9,11 +9,13 @@ import com.example.medicare.feature.booking.domain.model.ConsultationThreadRespo
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
 import com.example.medicare.feature.booking.domain.port.ConsultationSocketGateway
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import java.io.IOException
@@ -53,6 +55,38 @@ class ConsultationRoomViewModelTest {
             assertEquals(listOf(11L, 12L), state.messages.map { it.id })
             assertEquals(700L, repository.provisionBookingId)
             assertEquals(thread.id, socket.connectedThreadId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadRoom_ignoresStaleProvisionAfterOpeningAnotherRoom() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = CompletableDeferred<Result<ConsultationThreadResponse>>()
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread(status = BookingStatus.ACTIVE, id = 901L)),
+                messagesResult = Result.success(emptyList())
+            ).apply {
+                provisionHandler = { bookingId ->
+                    if (bookingId == 700L) staleGate.await() else Result.success(thread(status = BookingStatus.ACTIVE, id = 901L))
+                }
+            }
+            val socket = FakeConsultationSocketGateway()
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+
+            viewModel.loadRoom(700L)
+            runCurrent()
+            viewModel.loadRoom(701L)
+            advanceUntilIdle()
+
+            assertEquals(901L, viewModel.state.value.thread?.id)
+            staleGate.complete(Result.success(thread(status = BookingStatus.ACTIVE, id = 900L)))
+            advanceUntilIdle()
+
+            assertEquals(901L, viewModel.state.value.thread?.id)
         } finally {
             Dispatchers.resetMain()
         }
@@ -249,9 +283,9 @@ class ConsultationRoomViewModelTest {
         }
     }
 
-    private fun thread(status: BookingStatus): ConsultationThreadResponse {
+    private fun thread(status: BookingStatus, id: Long = 900L): ConsultationThreadResponse {
         return ConsultationThreadResponse(
-            id = 900L,
+            id = id,
             bookingRequestId = 700L,
             patientId = 10L,
             patientFullName = "Patient",
@@ -302,6 +336,7 @@ private class FakeConsultationBookingDataSource(
     var completeResult: Result<BookingResponse> = Result.failure(IllegalStateException("complete not configured")),
 ) : BookingDataSource {
     var provisionBookingId: Long? = null
+    var provisionHandler: (suspend (Long) -> Result<ConsultationThreadResponse>)? = null
 
     override suspend fun getDoctors(): List<DoctorSummary> = emptyList()
     override suspend fun getMyBookings(): List<BookingResponse> = emptyList()
@@ -317,7 +352,7 @@ private class FakeConsultationBookingDataSource(
         error("rejectBooking not expected")
     override suspend fun provisionConsultationThread(bookingId: Long): Result<ConsultationThreadResponse> {
         provisionBookingId = bookingId
-        return provisionResult
+        return provisionHandler?.invoke(bookingId) ?: provisionResult
     }
     override suspend fun getConsultationMessages(threadId: Long): Result<List<ConsultationMessage>> = messagesResult
     override suspend fun completeConsultation(bookingId: Long): Result<BookingResponse> = completeResult

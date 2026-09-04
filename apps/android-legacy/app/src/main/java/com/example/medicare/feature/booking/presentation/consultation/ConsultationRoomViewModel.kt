@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 
 data class ConsultationRoomState(
     val isLoading: Boolean = true,
@@ -44,6 +45,8 @@ class ConsultationRoomViewModel(
 
     private var reconnectJob: Job? = null
     private var reconnectAttempt = 0
+    private val sessionGeneration = AtomicLong(0L)
+    private val messageLoadToken = AtomicLong(0L)
 
     companion object {
         private const val MAX_RECONNECT_ATTEMPTS = 5
@@ -61,7 +64,7 @@ class ConsultationRoomViewModel(
                         reconnectJob?.cancel()
                         reconnectJob = null
                         reconnectAttempt = 0
-                        connectWebSocket(threadId)
+                        connectWebSocket(threadId, sessionGeneration.get())
                     }
                 }
             }
@@ -69,17 +72,31 @@ class ConsultationRoomViewModel(
     }
 
     fun loadRoom(bookingId: Long) {
+        val generation = sessionGeneration.incrementAndGet()
+        messageLoadToken.incrementAndGet()
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempt = 0
+        webSocketClient.disconnect()
+        _state.update {
+            it.copy(
+                isLoading = true,
+                error = null,
+                thread = null,
+                messages = emptyList(),
+                isConnected = false,
+                actionSuccess = null
+            )
+        }
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
             val result = repository.provisionConsultationThread(bookingId)
             result.onSuccess { thread ->
-                reconnectJob?.cancel()
-                reconnectJob = null
-                reconnectAttempt = 0
+                if (sessionGeneration.get() != generation) return@onSuccess
                 _state.update { it.copy(thread = thread) }
-                loadMessages(thread.id)
-                connectWebSocket(thread.id)
+                loadMessages(thread.id, generation)
+                connectWebSocket(thread.id, generation)
             }.onFailure { e ->
+                if (sessionGeneration.get() != generation) return@onFailure
                 _state.update { it.copy(isLoading = false, error = e.userMessage("Lỗi khi vào phòng tư vấn")) }
             }
         }
@@ -87,33 +104,47 @@ class ConsultationRoomViewModel(
 
     fun retryMessages() {
         val threadId = _state.value.thread?.id ?: return
-        loadMessages(threadId)
+        loadMessages(threadId, sessionGeneration.get())
     }
 
-    private fun loadMessages(threadId: Long) {
+    private fun loadMessages(threadId: Long, generation: Long) {
+        val requestToken = messageLoadToken.incrementAndGet()
         viewModelScope.launch {
             val result = repository.getConsultationMessages(threadId)
+            if (sessionGeneration.get() != generation || messageLoadToken.get() != requestToken) return@launch
             result.onSuccess { messages ->
-                _state.update { it.copy(isLoading = false, messages = messages, error = null) }
+                if (sessionGeneration.get() != generation || messageLoadToken.get() != requestToken) return@onSuccess
+                _state.update { current ->
+                    if (current.thread?.id != threadId) current
+                    else current.copy(isLoading = false, messages = messages, error = null)
+                }
             }.onFailure { e ->
-                _state.update { it.copy(isLoading = false, error = e.userMessage("Lỗi khi tải tin nhắn")) }
+                if (sessionGeneration.get() != generation || messageLoadToken.get() != requestToken) return@onFailure
+                _state.update { current ->
+                    if (current.thread?.id != threadId) current
+                    else current.copy(isLoading = false, error = e.userMessage("Lỗi khi tải tin nhắn"))
+                }
             }
         }
     }
 
-    private fun connectWebSocket(threadId: Long) {
-        webSocketClient.connect(threadId) { event ->
+    private fun connectWebSocket(threadId: Long, generation: Long) {
+        if (sessionGeneration.get() != generation || _state.value.thread?.id != threadId) return
+        webSocketClient.connect(threadId) event@{ event ->
+            if (sessionGeneration.get() != generation || _state.value.thread?.id != threadId) return@event
             when (event) {
                 is ConsultationSocketEvent.Connected -> {
                     reconnectAttempt = 0
                     reconnectJob?.cancel()
                     reconnectJob = null
-                    _state.update { it.copy(isConnected = true, error = null) }
+                    _state.update { current ->
+                        if (current.thread?.id != threadId) current else current.copy(isConnected = true, error = null)
+                    }
                 }
 
                 is ConsultationSocketEvent.Disconnected -> {
-                    _state.update {
-                        it.copy(
+                    _state.update { current ->
+                        if (current.thread?.id != threadId) current else current.copy(
                             isConnected = false,
                             error = com.example.medicare.core.data.network.safeUserMessage(
                                 event.message,
@@ -121,13 +152,13 @@ class ConsultationRoomViewModel(
                             )
                         )
                     }
-                    scheduleReconnect(threadId)
+                    scheduleReconnect(threadId, generation)
                 }
 
                 is ConsultationSocketEvent.ErrorReceived -> {
                     if (event.threadId == threadId) {
-                        _state.update {
-                            it.copy(
+                        _state.update { current ->
+                            if (current.thread?.id != threadId) current else current.copy(
                                 error = com.example.medicare.core.data.network.safeUserMessage(
                                     event.message,
                                     "Không thể gửi tin nhắn. Vui lòng thử lại sau."
@@ -140,12 +171,16 @@ class ConsultationRoomViewModel(
                 is ConsultationSocketEvent.MessageReceived -> {
                     try {
                         val newMessage = gson.fromJson(event.payload, ConsultationMessage::class.java)
-                        _state.update {
-                            val newList = it.messages.toMutableList()
-                            if (newList.none { msg -> msg.id == newMessage.id }) {
-                                newList.add(newMessage)
+                        _state.update { current ->
+                            if (current.thread?.id != threadId || sessionGeneration.get() != generation) {
+                                current
+                            } else {
+                                val newList = current.messages.toMutableList()
+                                if (newList.none { msg -> msg.id == newMessage.id }) {
+                                    newList.add(newMessage)
+                                }
+                                current.copy(messages = newList)
                             }
-                            it.copy(messages = newList)
                         }
                     } catch (_: Exception) {
                     }
@@ -154,7 +189,7 @@ class ConsultationRoomViewModel(
         }
     }
 
-    private fun scheduleReconnect(threadId: Long) {
+    private fun scheduleReconnect(threadId: Long, generation: Long) {
         if (!networkStateProvider.isOnline.value) return
         if (reconnectJob?.isActive == true || reconnectAttempt >= MAX_RECONNECT_ATTEMPTS) {
             return
@@ -164,8 +199,8 @@ class ConsultationRoomViewModel(
         val delayMs = BASE_RECONNECT_DELAY_MS * (1L shl (reconnectAttempt - 1))
         reconnectJob = viewModelScope.launch {
             delay(delayMs)
-            if (_state.value.thread?.id == threadId && !_state.value.isConnected) {
-                connectWebSocket(threadId)
+            if (sessionGeneration.get() == generation && _state.value.thread?.id == threadId && !_state.value.isConnected) {
+                connectWebSocket(threadId, generation)
             }
         }
     }
@@ -181,10 +216,13 @@ class ConsultationRoomViewModel(
             _state.update { it.copy(error = "Phòng tư vấn đang mất kết nối, vui lòng thử lại sau") }
             return false
         }
+        val generation = sessionGeneration.get()
         val request = SendConsultationMessageRequest(content = normalized)
         val payload = gson.toJson(request)
-        val queued = webSocketClient.send(threadId, payload) { error ->
-            _state.update { it.copy(error = error.userMessage("Không thể gửi tin nhắn")) }
+        val queued = webSocketClient.send(threadId, payload) error@{ error ->
+            if (sessionGeneration.get() == generation && _state.value.thread?.id == threadId) {
+                _state.update { it.copy(error = error.userMessage("Không thể gửi tin nhắn")) }
+            }
         }
         if (!queued) {
             _state.update { it.copy(error = "Phòng tư vấn chưa sẵn sàng để gửi tin nhắn") }
@@ -256,6 +294,8 @@ class ConsultationRoomViewModel(
     }
 
     override fun onCleared() {
+        sessionGeneration.incrementAndGet()
+        messageLoadToken.incrementAndGet()
         reconnectJob?.cancel()
         super.onCleared()
         webSocketClient.disconnect()
