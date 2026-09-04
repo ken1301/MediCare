@@ -38,6 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -433,15 +434,16 @@ private fun AuditLogRow(log: AdminUserAuditLogItem) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AssistChip(
-                    onClick = {},
-                    enabled = false,
-                    label = { Text(stringResource(log.action.adminAuditLabelRes())) },
-                    colors = AssistChipDefaults.assistChipColors(
-                        disabledContainerColor = log.action.adminAuditColor().copy(alpha = 0.12f),
-                        disabledLabelColor = log.action.adminAuditColor()
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = log.action.adminAuditColor().copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        text = stringResource(log.action.adminAuditLabelRes()),
+                        color = log.action.adminAuditColor(),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
-                )
+                }
                 log.createdAt?.let { createdAt ->
                     Text(
                         text = createdAt,
@@ -561,11 +563,16 @@ private fun AdminUserRow(
                         )
                     }
                     if (isCurrentAdmin) {
-                        AssistChip(
-                            onClick = {},
-                            enabled = false,
-                            label = { Text(stringResource(com.example.medicare.R.string.admin_current_user), maxLines = 1) }
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                text = stringResource(com.example.medicare.R.string.admin_current_user),
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
