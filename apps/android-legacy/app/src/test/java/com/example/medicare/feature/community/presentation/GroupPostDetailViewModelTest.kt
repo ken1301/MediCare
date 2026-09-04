@@ -598,7 +598,7 @@ class GroupPostDetailViewModelTest {
     }
 }
 
-private class FakeCommunityApi : CommunityApi {
+internal class FakeCommunityApi : CommunityApi {
     var createCommentCallCount = 0
     var updatePostCallCount = 0
     var likeGroupPostCallCount = 0
@@ -606,6 +606,8 @@ private class FakeCommunityApi : CommunityApi {
     var deletePostCallCount = 0
     var kickMemberCallCount = 0
     var leaveCallCount = 0
+    var myGroupsCallCount = 0
+    var joinCallCount = 0
     var updateMemberRoleCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
@@ -624,9 +626,14 @@ private class FakeCommunityApi : CommunityApi {
     var commentsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPostComment>>>)? = null
     var membersHandler: (suspend (Long) -> Response<ApiResponse<List<GroupMember>>>)? = null
     var leaveCompletable: CompletableDeferred<Response<ApiResponse<Unit>>>? = null
+    var myGroupsHandler: (suspend (String?) -> Response<ApiResponse<List<ChatGroup>>>)? = null
+    var joinHandler: (suspend (Long) -> Response<ApiResponse<ChatGroupPreview>>)? = null
 
-    override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
+    override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> {
+        myGroupsCallCount++
+        myGroupsHandler?.let { return it(search) }
+        return Response.success(ApiResponse(true, emptyList(), "ok"))
+    }
 
     override suspend fun discoverGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
@@ -634,8 +641,11 @@ private class FakeCommunityApi : CommunityApi {
     override suspend fun preview(id: Long): Response<ApiResponse<ChatGroupPreview>> =
         Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group", myRole = "MEMBER", joined = true), "ok"))
 
-    override suspend fun join(id: Long): Response<ApiResponse<ChatGroupPreview>> =
-        Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group"), "ok"))
+    override suspend fun join(id: Long): Response<ApiResponse<ChatGroupPreview>> {
+        joinCallCount++
+        joinHandler?.let { return it(id) }
+        return Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group"), "ok"))
+    }
 
     override suspend fun posts(id: Long, page: Int, size: Int): Response<ApiResponse<PageResponse<GroupPost>>> {
         postsHandler?.let { return it(id) }
@@ -770,7 +780,7 @@ private class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, Unit, "ok")).also { deletePostCallCount++ }
 }
 
-private class FakeMediaApi : MediaApi {
+internal class FakeMediaApi : MediaApi {
     override suspend fun upload(
         file: MultipartBody.Part,
         category: String?

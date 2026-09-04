@@ -7,6 +7,7 @@ import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.chat.domain.model.ChatGroup
 import com.example.medicare.feature.chat.domain.model.ChatGroupPreview
 import com.example.medicare.feature.community.data.repository.CommunityRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.withContext
 
 data class ChatGroupDirectoryUiState(
@@ -31,12 +34,17 @@ data class ChatGroupDirectoryUiState(
 
 @OptIn(FlowPreview::class)
 class ChatGroupDirectoryViewModel(
-    private val repository: CommunityRepository
+    private val repository: CommunityRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatGroupDirectoryUiState())
     val uiState: StateFlow<ChatGroupDirectoryUiState> = _uiState.asStateFlow()
     private val searchMineFlow = MutableStateFlow("")
     private val searchDiscoverFlow = MutableStateFlow("")
+    private val mineLoadToken = AtomicLong(0L)
+    private val discoverLoadToken = AtomicLong(0L)
+    private val previewLoadToken = AtomicLong(0L)
+    private val joinInFlight = AtomicBoolean(false)
 
     init {
         viewModelScope.launch {
@@ -65,6 +73,7 @@ class ChatGroupDirectoryViewModel(
     }
 
     fun loadGroupPreview(groupId: Long) {
+        val previewToken = previewLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isPreviewLoading = true,
@@ -73,14 +82,16 @@ class ChatGroupDirectoryViewModel(
                 previewGroup = null
             )
             try {
-                val preview = withContext(Dispatchers.IO) {
+                val preview = withContext(ioDispatcher) {
                     repository.preview(groupId)
                 }
+                if (previewLoadToken.get() != previewToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isPreviewLoading = false,
                     previewGroup = preview
                 )
             } catch (e: Exception) {
+                if (previewLoadToken.get() != previewToken) return@launch
                 _uiState.value = _uiState.value.copy(
                     isPreviewLoading = false,
                     error = e.userMessage("Không thể tải chi tiết nhóm")
@@ -90,7 +101,8 @@ class ChatGroupDirectoryViewModel(
     }
 
     fun clearPreview() {
-        _uiState.value = _uiState.value.copy(previewGroup = null)
+        previewLoadToken.incrementAndGet()
+        _uiState.value = _uiState.value.copy(previewGroup = null, isPreviewLoading = false)
     }
 
     fun clearError() {
@@ -98,10 +110,13 @@ class ChatGroupDirectoryViewModel(
     }
 
     fun join(group: ChatGroup, onSuccess: (ChatGroup) -> Unit = {}) {
+        if (!joinInFlight.compareAndSet(false, true)) return
+        mineLoadToken.incrementAndGet()
+        discoverLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(joiningGroupId = group.id, error = null)
             try {
-                val preview = withContext(Dispatchers.IO) {
+                val preview = withContext(ioDispatcher) {
                     repository.join(group.id)
                 }
                 val joinedGroup = group.toJoinedGroup(preview)
@@ -118,15 +133,21 @@ class ChatGroupDirectoryViewModel(
                     joiningGroupId = null,
                     error = e.userMessage("Không thể tham gia nhóm")
                 )
+            } finally {
+                _uiState.value = _uiState.value.copy(joiningGroupId = null)
+                joinInFlight.set(false)
             }
         }
     }
 
     fun joinFromPreview(preview: ChatGroupPreview, onSuccess: (ChatGroup) -> Unit = {}) {
+        if (!joinInFlight.compareAndSet(false, true)) return
+        mineLoadToken.incrementAndGet()
+        discoverLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(joiningGroupId = preview.id, error = null)
             try {
-                val updatedPreview = withContext(Dispatchers.IO) {
+                val updatedPreview = withContext(ioDispatcher) {
                     repository.join(preview.id)
                 }
                 val joinedGroup = preview.toJoinedGroup(updatedPreview)
@@ -144,11 +165,15 @@ class ChatGroupDirectoryViewModel(
                     joiningGroupId = null,
                     error = e.userMessage("Không thể tham gia nhóm")
                 )
+            } finally {
+                _uiState.value = _uiState.value.copy(joiningGroupId = null)
+                joinInFlight.set(false)
             }
         }
     }
 
     private suspend fun loadMineGroups(search: String) {
+        val loadToken = mineLoadToken.incrementAndGet()
         val currentState = _uiState.value
         _uiState.value = currentState.copy(
             isLoading = true,
@@ -157,9 +182,10 @@ class ChatGroupDirectoryViewModel(
         )
         try {
             val query = search.ifBlank { null }
-            val mine = withContext(Dispatchers.IO) {
+            val mine = withContext(ioDispatcher) {
                 repository.myGroups(query)
             }
+            if (mineLoadToken.get() != loadToken) return
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 myGroups = mine,
@@ -167,8 +193,9 @@ class ChatGroupDirectoryViewModel(
                 hasBlockingError = false
             )
         } catch (e: Exception) {
-            val hadPreviousData = currentState.myGroups.isNotEmpty() || currentState.discoverGroups.isNotEmpty()
-            _uiState.value = currentState.copy(
+            if (mineLoadToken.get() != loadToken) return
+            val hadPreviousData = _uiState.value.myGroups.isNotEmpty() || _uiState.value.discoverGroups.isNotEmpty()
+            _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 error = e.userMessage("Không thể tải danh sách nhóm của tôi"),
                 hasBlockingError = !hadPreviousData
@@ -177,6 +204,7 @@ class ChatGroupDirectoryViewModel(
     }
 
     private suspend fun loadDiscoverGroups(search: String) {
+        val loadToken = discoverLoadToken.incrementAndGet()
         val currentState = _uiState.value
         _uiState.value = currentState.copy(
             isLoading = true,
@@ -185,9 +213,10 @@ class ChatGroupDirectoryViewModel(
         )
         try {
             val query = search.ifBlank { null }
-            val discover = withContext(Dispatchers.IO) {
+            val discover = withContext(ioDispatcher) {
                 repository.discoverGroups(query)
             }
+            if (discoverLoadToken.get() != loadToken) return
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 discoverGroups = discover,
@@ -195,8 +224,9 @@ class ChatGroupDirectoryViewModel(
                 hasBlockingError = false
             )
         } catch (e: Exception) {
-            val hadPreviousData = currentState.myGroups.isNotEmpty() || currentState.discoverGroups.isNotEmpty()
-            _uiState.value = currentState.copy(
+            if (discoverLoadToken.get() != loadToken) return
+            val hadPreviousData = _uiState.value.myGroups.isNotEmpty() || _uiState.value.discoverGroups.isNotEmpty()
+            _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 error = e.userMessage("Không thể tải danh sách nhóm tất cả"),
                 hasBlockingError = !hadPreviousData
