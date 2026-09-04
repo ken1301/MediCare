@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -350,7 +351,7 @@ private fun ColumnScope.ScrollViewContent(
                         .height(56.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0x66E2E8F0))
-                        .clickable(onClick = onDateClick)
+                        .clickable(role = Role.Button, onClick = onDateClick)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -371,7 +372,7 @@ private fun ColumnScope.ScrollViewContent(
                         .height(56.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0x66E2E8F0))
-                        .clickable(onClick = onTimeClick)
+                        .clickable(role = Role.Button, onClick = onTimeClick)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
