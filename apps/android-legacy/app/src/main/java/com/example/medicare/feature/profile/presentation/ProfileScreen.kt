@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -278,7 +279,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .shadow(2.dp, RoundedCornerShape(24.dp))
                         .background(Color.White, RoundedCornerShape(24.dp))
-                        .clickable { onNavigateToMedicalRecord() }
+                        .clickable(role = Role.Button) { onNavigateToMedicalRecord() }
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -320,7 +321,7 @@ fun ProfileScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = state.isEditing) { datePickerDialog.show() }
+                            .clickable(enabled = state.isEditing, role = Role.Button) { datePickerDialog.show() }
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -439,7 +440,7 @@ fun ProfileScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFFFEF2F2), RoundedCornerShape(24.dp))
-                        .clickable { onLogout() }
+                        .clickable(role = Role.Button) { onLogout() }
                         .padding(vertical = 18.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
@@ -540,7 +541,7 @@ fun SelectField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = editable) { expanded = true }
+            .clickable(enabled = editable, role = Role.Button) { expanded = true }
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -605,7 +606,7 @@ fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onClick() }
+            .clickable(enabled = enabled, role = Role.Button) { onClick() }
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
