@@ -41,10 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.example.medicare.R
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Error as ThemeError
@@ -84,7 +86,7 @@ fun PostDetailScreen(
     LaunchedEffect(mutationState) {
         when (mutationState) {
             is CommentMutationState.Success -> {
-                Toast.makeText(context, "Gửi thành công!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.social_post_detail_success), Toast.LENGTH_SHORT).show()
                 inputText = ""
                 replyingToComment = null
                 localCommentCount += 1
@@ -108,7 +110,7 @@ fun PostDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Chi tiết bài viết",
+                        text = stringResource(R.string.social_post_detail_title),
                         style = MediCareTextStyles.titleLg,
                         color = PrimaryBlue
                     )
@@ -117,7 +119,7 @@ fun PostDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(R.string.common_back),
                             tint = PrimaryBlue
                         )
                     }
@@ -190,7 +192,7 @@ fun PostDetailScreen(
                                     localLikeCount = originalLikeCount
                                     Toast.makeText(
                                         context,
-                                        "Không thể cập nhật lượt thích",
+                                        context.getString(R.string.social_post_detail_like_error),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -212,7 +214,7 @@ fun PostDetailScreen(
 
                 item {
                     Text(
-                        text = "Bình luận ($localCommentCount)",
+                        text = stringResource(R.string.social_post_detail_comments_count, localCommentCount),
                         style = MediCareTextStyles.labelMd,
                         color = TextSecondary,
                         modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -247,13 +249,13 @@ fun PostDetailScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Warning,
-                                    contentDescription = "Lỗi",
+                                    contentDescription = stringResource(R.string.social_post_detail_error_content_description),
                                     tint = ThemeError,
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = refreshState.error.userMessage("Lỗi tải bình luận."),
+                                    text = refreshState.error.userMessage(stringResource(R.string.social_post_detail_comments_load_error)),
                                     style = MediCareTextStyles.bodyMd,
                                     color = TextPrimary,
                                     textAlign = TextAlign.Center
@@ -261,7 +263,7 @@ fun PostDetailScreen(
                                 Spacer(modifier = Modifier.height(12.dp))
                                 TextButton(onClick = { comments.retry() }) {
                                     Text(
-                                        text = "Thử lại",
+                                        text = stringResource(R.string.common_retry),
                                         style = MediCareTextStyles.labelMd,
                                         color = PrimaryBlue
                                     )
@@ -279,7 +281,7 @@ fun PostDetailScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Chưa có bình luận nào. Hãy là người đầu tiên bình luận!",
+                                    text = stringResource(R.string.social_post_detail_empty_comments),
                                     style = MediCareTextStyles.bodyMd,
                                     color = TextSecondary,
                                     textAlign = TextAlign.Center
@@ -329,14 +331,14 @@ fun PostDetailScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = "Không thể tải thêm bình luận.",
+                                            text = stringResource(R.string.social_post_detail_load_more_error),
                                             style = MediCareTextStyles.bodySm,
                                             color = ThemeError,
                                             modifier = Modifier.weight(1f)
                                         )
                                         TextButton(onClick = { comments.retry() }) {
                                             Text(
-                                                text = "Thử lại",
+                                                text = stringResource(R.string.common_retry),
                                                 style = MediCareTextStyles.labelSm,
                                                 color = PrimaryBlue
                                             )
