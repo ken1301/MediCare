@@ -6,9 +6,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.AlwaysOnlineNetworkStateProvider
 import com.example.medicare.core.data.network.NetworkStateProvider
 import com.example.medicare.core.data.network.userMessage
-import com.example.medicare.feature.chat.data.repository.ChatRepository
+import com.example.medicare.feature.chat.data.repository.ChatDataSource
 import com.example.medicare.feature.chat.data.repository.ChatRepositoryEvent
 import com.example.medicare.feature.chat.domain.model.ChatMessage
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 data class ChatUiState(
     val isLoading: Boolean = true,
@@ -36,14 +38,18 @@ data class ChatUiState(
 
 class ChatViewModel(
     private val groupId: Long,
-    private val repository: ChatRepository,
+    private val repository: ChatDataSource,
     private val networkStateProvider: NetworkStateProvider = AlwaysOnlineNetworkStateProvider(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private var reconnectJob: Job? = null
     private var countdownJob: Job? = null
     private var reconnectAttempt = 0
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+    private val historyLoadToken = AtomicLong(0)
+    private val previewLoadToken = AtomicLong(0)
+    private val connectionGeneration = AtomicLong(0)
 
     init {
         viewModelScope.launch {
@@ -64,6 +70,9 @@ class ChatViewModel(
     fun onInputChange(value: String) = _uiState.update { it.copy(inputText = value) }
 
     fun retryInitialLoad() {
+        reconnectJob?.cancel()
+        reconnectJob = null
+        reconnectAttempt = 0
         loadGroupPreview()
         loadHistory()
         if (networkStateProvider.isOnline.value) connect()
@@ -79,14 +88,14 @@ class ChatViewModel(
 
         viewModelScope.launch {
             if (socketReady) {
-                sendWithSocket(content)
+                sendWithSocket(content, connectionGeneration.get())
             } else {
                 sendWithRestFallback(content, "Đã lưu tin nhắn. Realtime đang kết nối lại.")
             }
         }
     }
 
-    private suspend fun sendWithSocket(content: String) {
+    private suspend fun sendWithSocket(content: String, sendGeneration: Long) {
         val optimistic = ChatMessage(
             id = "local-${java.util.UUID.randomUUID()}",
             text = content,
@@ -95,13 +104,15 @@ class ChatViewModel(
             timestamp = System.currentTimeMillis(),
         )
 
-        val sent = withContext(Dispatchers.IO) {
+        val sent = withContext(ioDispatcher) {
             repository.sendOverSocket(groupId, content) {
-                _uiState.update { current ->
-                    current.copy(
-                        isSending = false,
-                        error = "Không thể gửi realtime. Đang thử kết nối dự phòng.",
-                    )
+                if (connectionGeneration.get() == sendGeneration) {
+                    _uiState.update { current ->
+                        current.copy(
+                            isSending = false,
+                            error = "Không thể gửi realtime. Đang thử kết nối dự phòng.",
+                        )
+                    }
                 }
             }
         }
@@ -152,15 +163,18 @@ class ChatViewModel(
     }
 
     private fun loadHistory() {
+        val requestToken = historyLoadToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     repository.loadHistory(groupId)
                 }
             }.onSuccess { messages ->
+                if (historyLoadToken.get() != requestToken) return@onSuccess
                 _uiState.update { it.copy(isLoading = false, messages = messages) }
             }.onFailure { error ->
+                if (historyLoadToken.get() != requestToken) return@onFailure
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -172,20 +186,24 @@ class ChatViewModel(
     }
 
     private fun loadGroupPreview() {
+        val requestToken = previewLoadToken.incrementAndGet()
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     repository.loadGroupPreview(groupId)
                 }
             }.onSuccess { preview ->
+                if (previewLoadToken.get() != requestToken) return@onSuccess
                 _uiState.update { it.copy(memberCount = preview.memberCount, myRole = preview.myRole) }
             }
         }
     }
 
     private fun connect() {
-        viewModelScope.launch(Dispatchers.IO) {
+        val generation = connectionGeneration.incrementAndGet()
+        viewModelScope.launch(ioDispatcher) {
             repository.connect(groupId) { event ->
+                if (connectionGeneration.get() != generation) return@connect
                 when (event) {
                     ChatRepositoryEvent.Connected -> {
                         reconnectAttempt = 0
@@ -305,6 +323,9 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
+        historyLoadToken.incrementAndGet()
+        previewLoadToken.incrementAndGet()
+        connectionGeneration.incrementAndGet()
         countdownJob?.cancel()
         reconnectJob?.cancel()
         repository.disconnect()
@@ -314,7 +335,7 @@ class ChatViewModel(
 
 class ChatViewModelFactory(
     private val groupId: Long,
-    private val repository: ChatRepository,
+    private val repository: ChatDataSource,
     private val networkStateProvider: NetworkStateProvider = AlwaysOnlineNetworkStateProvider(),
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
