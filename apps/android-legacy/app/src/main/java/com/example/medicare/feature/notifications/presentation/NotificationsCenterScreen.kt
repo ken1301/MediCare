@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +85,7 @@ fun NotificationsCenterScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Trung tâm thông báo",
+                        text = stringResource(com.example.medicare.R.string.notifications_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E3A8A)
@@ -94,7 +95,7 @@ fun NotificationsCenterScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(com.example.medicare.R.string.common_back),
                             tint = Color(0xFF1E293B)
                         )
                     }
@@ -104,7 +105,7 @@ fun NotificationsCenterScreen(
                         onClick = { viewModel.loadNotifications(profileId) },
                         enabled = !state.isActionLoading
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Tải lại", tint = PrimaryBlue)
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(com.example.medicare.R.string.notifications_refresh), tint = PrimaryBlue)
                     }
                     if (state.unreadCount > 0) {
                         TextButton(
@@ -112,7 +113,7 @@ fun NotificationsCenterScreen(
                             enabled = !state.isActionLoading
                         ) {
                             Text(
-                                text = if (state.isActionLoading) "Đang xử lý" else "Đọc tất cả",
+                                text = stringResource(if (state.isActionLoading) com.example.medicare.R.string.notifications_processing else com.example.medicare.R.string.notifications_mark_all_read),
                                 color = PrimaryBlue,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
@@ -185,7 +186,7 @@ private fun EmptyNotificationState(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = if (error == null) "Không có thông báo nào" else "Không thể tải thông báo",
+            text = stringResource(if (error == null) com.example.medicare.R.string.notifications_empty_title else com.example.medicare.R.string.notifications_load_error),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF64748B),
@@ -193,7 +194,7 @@ private fun EmptyNotificationState(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = error ?: "MediCare sẽ cập nhật tại đây khi có lịch hẹn, lời mời gia đình hoặc nhắc nhở mới.",
+            text = error ?: stringResource(com.example.medicare.R.string.notifications_empty_description),
             fontSize = 14.sp,
             color = Color(0xFF94A3B8),
             textAlign = TextAlign.Center
@@ -201,7 +202,7 @@ private fun EmptyNotificationState(
         if (error != null) {
             Spacer(modifier = Modifier.height(12.dp))
             TextButton(onClick = onRetry) {
-                Text("Thử lại", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                Text(stringResource(com.example.medicare.R.string.common_retry), color = PrimaryBlue, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -217,7 +218,7 @@ private fun NotificationsList(
             InlineStatusBanner(message = error, isError = true)
         }
         if (state.unreadCount > 0) {
-            InlineStatusBanner(message = "Bạn có ${state.unreadCount} thông báo chưa đọc")
+            InlineStatusBanner(message = stringResource(com.example.medicare.R.string.notifications_unread_count, state.unreadCount))
         }
 
         LazyColumn(
@@ -289,7 +290,7 @@ fun NotificationRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(rowBg)
-            .clickable { onClick() }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) { onClick() }
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -357,12 +358,13 @@ fun NotificationRow(
     }
 }
 
+@Composable
 private fun groupTitle(groupKey: String): String {
     return when (groupKey) {
-        "today" -> "HÔM NAY"
-        "yesterday" -> "HÔM QUA"
-        "this_week" -> "TUẦN NÀY"
-        "older" -> "CŨ HƠN"
+        "today" -> stringResource(com.example.medicare.R.string.notifications_group_today)
+        "yesterday" -> stringResource(com.example.medicare.R.string.notifications_group_yesterday)
+        "this_week" -> stringResource(com.example.medicare.R.string.notifications_group_this_week)
+        "older" -> stringResource(com.example.medicare.R.string.notifications_group_older)
         else -> groupKey.uppercase()
     }
 }

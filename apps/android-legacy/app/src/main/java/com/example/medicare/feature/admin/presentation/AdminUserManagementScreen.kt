@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,7 +119,7 @@ fun AdminUserManagementScreen(
                 Icon(Icons.Default.Search, contentDescription = null)
             },
             placeholder = {
-                Text("Tìm theo email hoặc tên người dùng")
+                Text(stringResource(com.example.medicare.R.string.admin_users_search_placeholder))
             },
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
@@ -140,7 +141,7 @@ fun AdminUserManagementScreen(
             users.loadState.refresh is LoadState.Error -> {
                 val error = (users.loadState.refresh as LoadState.Error).error
                 com.example.medicare.feature.admin.presentation.components.AdminErrorState(
-                    message = error.userMessage("Không thể tải danh sách người dùng"),
+                    message = error.userMessage(stringResource(com.example.medicare.R.string.admin_users_load_error)),
                     onRetry = { users.retry() }
                 )
             }
@@ -148,7 +149,7 @@ fun AdminUserManagementScreen(
             users.itemCount == 0 -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "Không tìm thấy người dùng phù hợp",
+                        text = stringResource(com.example.medicare.R.string.admin_users_empty),
                         color = Color(0xFF64748B),
                         style = MaterialTheme.typography.bodyLarge
                     )
@@ -206,7 +207,7 @@ fun AdminUserManagementScreen(
             onDismissRequest = { roleDialogState.value = null },
             title = {
                 Text(
-                    text = if (targetRole == "ADMIN") "Cấp quyền admin" else "Gỡ quyền admin",
+                    text = stringResource(if (targetRole == "ADMIN") com.example.medicare.R.string.admin_role_grant_title else com.example.medicare.R.string.admin_role_revoke_title),
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -214,9 +215,9 @@ fun AdminUserManagementScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (targetRole == "ADMIN") {
-                            "Người dùng này sẽ có quyền truy cập khu vực quản trị. Chỉ cấp quyền cho tài khoản vận hành đáng tin cậy."
+                            stringResource(com.example.medicare.R.string.admin_role_grant_description)
                         } else {
-                            "Người dùng này sẽ mất quyền truy cập khu vực quản trị. Hệ thống vẫn chặn thao tác nếu đây là admin hoạt động cuối cùng."
+                            stringResource(com.example.medicare.R.string.admin_role_revoke_description)
                         },
                         color = Color(0xFF475569)
                     )
@@ -226,13 +227,13 @@ fun AdminUserManagementScreen(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         maxLines = 5,
-                        label = { Text("Lý do thao tác") },
+                        label = { Text(stringResource(com.example.medicare.R.string.admin_reason_label)) },
                         placeholder = {
                             Text(
                                 if (targetRole == "ADMIN") {
-                                    "Ví dụ: bổ sung người trực vận hành cuối tuần"
+                                    stringResource(com.example.medicare.R.string.admin_role_grant_reason_hint)
                                 } else {
-                                    "Ví dụ: bàn giao lại quyền quản trị"
+                                    stringResource(com.example.medicare.R.string.admin_role_revoke_reason_hint)
                                 }
                             )
                         }
@@ -247,7 +248,7 @@ fun AdminUserManagementScreen(
                     },
                     enabled = reason.trim().isNotEmpty()
                 ) {
-                    Text(if (targetRole == "ADMIN") "Cấp quyền" else "Gỡ quyền")
+                    Text(stringResource(if (targetRole == "ADMIN") com.example.medicare.R.string.admin_grant_action else com.example.medicare.R.string.admin_revoke_action))
                 }
             },
             dismissButton = {
@@ -265,7 +266,7 @@ fun AdminUserManagementScreen(
             onDismissRequest = { statusDialogState.value = null },
             title = {
                 Text(
-                    text = if (isUnlocking) "Mở lại tài khoản" else "Khóa tài khoản",
+                    text = stringResource(if (isUnlocking) com.example.medicare.R.string.admin_reactivate_title else com.example.medicare.R.string.admin_ban_title),
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -273,9 +274,9 @@ fun AdminUserManagementScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (isUnlocking) {
-                            "Người dùng sẽ có thể đăng nhập và sử dụng MediCare trở lại ngay sau khi xác nhận."
+                            stringResource(com.example.medicare.R.string.admin_reactivate_description)
                         } else {
-                            "Người dùng sẽ không thể đăng nhập hoặc sử dụng MediCare cho đến khi tài khoản được mở lại."
+                            stringResource(com.example.medicare.R.string.admin_ban_description)
                         },
                         color = Color(0xFF475569)
                     )
@@ -285,13 +286,13 @@ fun AdminUserManagementScreen(
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3,
                         maxLines = 5,
-                        label = { Text("Lý do thao tác") },
+                        label = { Text(stringResource(com.example.medicare.R.string.admin_reason_label)) },
                         placeholder = {
                             Text(
                                 if (isUnlocking) {
-                                    "Ví dụ: đã xử lý xong khiếu nại tài khoản"
+                                    stringResource(com.example.medicare.R.string.admin_reactivate_reason_hint)
                                 } else {
-                                    "Ví dụ: tài khoản vi phạm chính sách vận hành"
+                                    stringResource(com.example.medicare.R.string.admin_ban_reason_hint)
                                 }
                             )
                         }
@@ -306,7 +307,7 @@ fun AdminUserManagementScreen(
                     },
                     enabled = reason.trim().isNotEmpty()
                 ) {
-                    Text(if (isUnlocking) "Mở lại" else "Khóa")
+                    Text(stringResource(if (isUnlocking) com.example.medicare.R.string.admin_reactivate_action else com.example.medicare.R.string.admin_ban_action))
                 }
             },
             dismissButton = {
@@ -366,12 +367,12 @@ private fun UserAuditLogCard(
                     )
                     Column {
                         Text(
-                            text = "Nhật ký override gần đây",
+                            text = stringResource(com.example.medicare.R.string.admin_audit_title),
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            text = "Mọi thay đổi role hoặc trạng thái đều phải có lý do và xuất hiện tại đây.",
+                            text = stringResource(com.example.medicare.R.string.admin_audit_description),
                             color = Color(0xFF64748B),
                             fontSize = 12.sp,
                             lineHeight = 17.sp
@@ -379,7 +380,7 @@ private fun UserAuditLogCard(
                     }
                 }
                 TextButton(onClick = onRefresh, enabled = !isLoading) {
-                    Text("Làm mới")
+                    Text(stringResource(com.example.medicare.R.string.admin_audit_refresh))
                 }
             }
 
@@ -397,7 +398,7 @@ private fun UserAuditLogCard(
 
                 logs.isEmpty() -> {
                     Text(
-                        text = "Chưa có lịch sử override nào trong phiên dữ liệu hiện tại.",
+                        text = stringResource(com.example.medicare.R.string.admin_audit_empty),
                         color = Color(0xFF64748B),
                         fontSize = 13.sp,
                         lineHeight = 18.sp
@@ -435,7 +436,7 @@ private fun AuditLogRow(log: AdminUserAuditLogItem) {
                 AssistChip(
                     onClick = {},
                     enabled = false,
-                    label = { Text(log.action.adminAuditLabel()) },
+                    label = { Text(stringResource(log.action.adminAuditLabelRes())) },
                     colors = AssistChipDefaults.assistChipColors(
                         disabledContainerColor = log.action.adminAuditColor().copy(alpha = 0.12f),
                         disabledLabelColor = log.action.adminAuditColor()
@@ -459,13 +460,13 @@ private fun AuditLogRow(log: AdminUserAuditLogItem) {
                 lineHeight = 20.sp
             )
             Text(
-                text = log.targetUserEmail ?: "Không có email mục tiêu",
+                text = log.targetUserEmail ?: stringResource(com.example.medicare.R.string.admin_audit_missing_target_email),
                 color = Color(0xFF64748B),
                 fontSize = 12.sp
             )
             log.reason?.takeIf { it.isNotBlank() }?.let { reason ->
                 Text(
-                    text = "Lý do: $reason",
+                    text = stringResource(com.example.medicare.R.string.admin_audit_reason, reason),
                     color = Color(0xFF475569),
                     fontSize = 13.sp,
                     lineHeight = 18.sp
@@ -513,7 +514,7 @@ private fun AdminUserRow(
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user.fullName?.takeIf { it.isNotBlank() } ?: "Người dùng MediCare",
+                    text = user.fullName?.takeIf { it.isNotBlank() } ?: stringResource(com.example.medicare.R.string.admin_user_fallback),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF0F172A),
@@ -554,7 +555,7 @@ private fun AdminUserRow(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isBanned) "Đã khóa" else "Hoạt động",
+                            text = stringResource(if (isBanned) com.example.medicare.R.string.admin_status_banned else com.example.medicare.R.string.admin_status_active),
                             color = if (isBanned) Color(0xFFB91C1C) else Color(0xFF047857),
                             fontSize = 14.sp
                         )
@@ -563,7 +564,7 @@ private fun AdminUserRow(
                         AssistChip(
                             onClick = {},
                             enabled = false,
-                            label = { Text("Bạn", maxLines = 1) }
+                            label = { Text(stringResource(com.example.medicare.R.string.admin_current_user), maxLines = 1) }
                         )
                     }
                 }
@@ -577,7 +578,7 @@ private fun AdminUserRow(
                 } else {
                     Icon(
                         imageVector = if (isBanned) Icons.Default.CheckCircle else Icons.Default.Block,
-                        contentDescription = if (isBanned) "Mở khóa người dùng" else "Khóa người dùng",
+                        contentDescription = stringResource(if (isBanned) com.example.medicare.R.string.admin_unlock_user else com.example.medicare.R.string.admin_lock_user),
                         tint = if (isBanned) Color(0xFF047857) else Color(0xFFB91C1C)
                     )
                 }
@@ -586,13 +587,13 @@ private fun AdminUserRow(
     }
 }
 
-private fun String?.adminAuditLabel(): String {
+private fun String?.adminAuditLabelRes(): Int {
     return when (this) {
-        "USER_BANNED" -> "Khóa tài khoản"
-        "USER_REACTIVATED" -> "Mở lại tài khoản"
-        "ADMIN_ROLE_GRANTED" -> "Cấp quyền admin"
-        "ADMIN_ROLE_REVOKED" -> "Gỡ quyền admin"
-        else -> "Override người dùng"
+        "USER_BANNED" -> com.example.medicare.R.string.admin_ban_title
+        "USER_REACTIVATED" -> com.example.medicare.R.string.admin_reactivate_title
+        "ADMIN_ROLE_GRANTED" -> com.example.medicare.R.string.admin_role_grant_title
+        "ADMIN_ROLE_REVOKED" -> com.example.medicare.R.string.admin_role_revoke_title
+        else -> com.example.medicare.R.string.admin_override_label
     }
 }
 
@@ -605,14 +606,19 @@ private fun String?.adminAuditColor(): Color {
     }
 }
 
+@Composable
 private fun buildAuditHeadline(log: AdminUserAuditLogItem): String {
-    val actor = log.actorName ?: "Quản trị viên"
-    val target = log.targetUserName ?: "người dùng"
-    return when (log.action) {
-        "USER_BANNED" -> "$actor đã khóa tài khoản của $target."
-        "USER_REACTIVATED" -> "$actor đã mở lại tài khoản của $target."
-        "ADMIN_ROLE_GRANTED" -> "$actor đã cấp quyền admin cho $target."
-        "ADMIN_ROLE_REVOKED" -> "$actor đã gỡ quyền admin của $target."
-        else -> "$actor đã thực hiện một thao tác override với $target."
-    }
+    val actor = log.actorName ?: stringResource(com.example.medicare.R.string.admin_actor_fallback)
+    val target = log.targetUserName ?: stringResource(com.example.medicare.R.string.admin_target_fallback)
+    return stringResource(
+        when (log.action) {
+            "USER_BANNED" -> com.example.medicare.R.string.admin_audit_banned
+            "USER_REACTIVATED" -> com.example.medicare.R.string.admin_audit_reactivated
+            "ADMIN_ROLE_GRANTED" -> com.example.medicare.R.string.admin_audit_role_granted
+            "ADMIN_ROLE_REVOKED" -> com.example.medicare.R.string.admin_audit_role_revoked
+            else -> com.example.medicare.R.string.admin_audit_override
+        },
+        actor,
+        target
+    )
 }
