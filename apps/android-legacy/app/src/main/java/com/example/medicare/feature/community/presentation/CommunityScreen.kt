@@ -25,7 +25,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Outline
@@ -34,9 +36,9 @@ import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.chat.domain.model.ChatGroup
 import com.example.medicare.feature.main.presentation.ChatGroupDirectoryPane
 
-private enum class CommunityTopTab(val label: String) {
-    WIKI("Cẩm nang"),
-    GROUPS("Hội nhóm"),
+private enum class CommunityTopTab(val labelRes: Int) {
+    WIKI(R.string.community_tab_wiki),
+    GROUPS(R.string.community_tab_groups),
 }
 
 @Composable
@@ -81,7 +83,7 @@ fun CommunityScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = tab.label,
+                            text = stringResource(tab.labelRes),
                             style = MediCareTextStyles.labelMd,
                             color = if (activeTab == tab) PrimaryBlue else Outline,
                         )

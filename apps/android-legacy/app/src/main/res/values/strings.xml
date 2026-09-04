@@ -247,7 +247,8 @@
     <string name="admin_audit_reactivated">%1$s đã mở lại tài khoản của %2$s.</string>
     <string name="admin_audit_role_granted">%1$s đã cấp quyền admin cho %2$s.</string>
     <string name="admin_audit_role_revoked">%1$s đã gỡ quyền admin của %2$s.</string>
-    <string name="admin_audit_override">%1$s đã thực hiện một thao tác override với %2$s.</string>    <string name="notifications_title">Trung tâm thông báo</string>
+    <string name="admin_audit_override">%1$s đã thực hiện một thao tác override với %2$s.</string>
+    <string name="notifications_title">Trung tâm thông báo</string>
     <string name="notifications_refresh">Tải lại</string>
     <string name="notifications_processing">Đang xử lý</string>
     <string name="notifications_mark_all_read">Đọc tất cả</string>
@@ -258,7 +259,8 @@
     <string name="notifications_group_today">HÔM NAY</string>
     <string name="notifications_group_yesterday">HÔM QUA</string>
     <string name="notifications_group_this_week">TUẦN NÀY</string>
-    <string name="notifications_group_older">CŨ HƠN</string>    <string name="family_create_option_title">Tạo gia đình mới</string>
+    <string name="notifications_group_older">CŨ HƠN</string>
+    <string name="family_create_option_title">Tạo gia đình mới</string>
     <string name="family_create_option_subtitle">Bạn sẽ là chủ hộ của gia đình này</string>
     <string name="family_join_code_option_title">Tham gia bằng mã</string>
     <string name="family_join_code_option_subtitle">Nhập code hoặc quét QR từ chủ hộ</string>
@@ -269,4 +271,7 @@
     <string name="family_empty_title">Chưa có gia đình nào</string>
     <string name="family_empty_description">Tạo gia đình mới hoặc tham gia bằng mã mời từ chủ hộ.</string>
     <string name="family_start_action">Bắt đầu ngay</string>
-    <string name="family_member_owner_summary">%1$d thành viên • %2$s</string></resources>
+    <string name="family_member_owner_summary">%1$d thành viên • %2$s</string>
+    <string name="community_tab_wiki">Cẩm nang</string>
+    <string name="community_tab_groups">Hội nhóm</string>
+</resources>
