@@ -71,6 +71,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+internal fun isCurrentGovernanceLoad(requestToken: Long, currentToken: Long): Boolean =
+    requestToken == currentToken
 
 data class GroupGovernanceState(
     val members: List<GroupMember> = emptyList(),
@@ -105,6 +109,7 @@ class GroupGovernanceViewModel(
     private val sessionManager: SecureSessionManager
 ) : ViewModel() {
 
+    private val governanceLoadToken = AtomicLong(0L)
     private val _uiState = MutableStateFlow(
         GroupGovernanceState(
             currentUserId = sessionManager.getUserId(),
@@ -118,29 +123,41 @@ class GroupGovernanceViewModel(
     }
 
     fun loadData() {
+        val requestToken = governanceLoadToken.incrementAndGet()
         viewModelScope.launch {
+            if (!isCurrentGovernanceLoad(requestToken, governanceLoadToken.get())) return@launch
             _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching {
+            val result = runCatching {
                 val members = repository.getMembers(groupId)
                 val preview = repository.preview(groupId)
                 val auditLogs = repository.getGovernanceAuditLogs(groupId)
                 Triple(members, preview, auditLogs)
-            }.onSuccess { (members, preview, auditLogs) ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        members = members,
-                        auditLogs = auditLogs,
-                        currentGroupRole = preview.myRole?.uppercase(),
-                        isGroupFrozen = preview.isFrozen
-                    )
+            }
+            if (!isCurrentGovernanceLoad(requestToken, governanceLoadToken.get())) return@launch
+            result.onSuccess { (members, preview, auditLogs) ->
+                _uiState.update { state ->
+                    if (isCurrentGovernanceLoad(requestToken, governanceLoadToken.get())) {
+                        state.copy(
+                            isLoading = false,
+                            members = members,
+                            auditLogs = auditLogs,
+                            currentGroupRole = preview.myRole?.uppercase(),
+                            isGroupFrozen = preview.isFrozen
+                        )
+                    } else {
+                        state
+                    }
                 }
             }.onFailure { error ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = error.userMessage("Không thể tải dữ liệu quản trị nhóm")
-                    )
+                _uiState.update { state ->
+                    if (isCurrentGovernanceLoad(requestToken, governanceLoadToken.get())) {
+                        state.copy(
+                            isLoading = false,
+                            error = error.userMessage("Không thể tải dữ liệu quản trị nhóm")
+                        )
+                    } else {
+                        state
+                    }
                 }
             }
         }
