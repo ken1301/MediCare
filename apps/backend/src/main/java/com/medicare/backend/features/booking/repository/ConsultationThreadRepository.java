@@ -13,6 +13,7 @@ import java.util.Optional;
 @Repository
 public interface ConsultationThreadRepository extends JpaRepository<ConsultationThread, Long> {
     Optional<ConsultationThread> findByPatientAndDoctor(User patient, User doctor);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"patient", "doctor"})
     java.util.List<ConsultationThread> findAllByPatientIdOrDoctorId(Long patientId, Long doctorId);
 
     @Query("SELECT CASE WHEN COUNT(t) > 0 THEN true ELSE false END FROM ConsultationThread t WHERE t.id = :threadId AND (t.patient.id = :userId OR t.doctor.id = :userId)")

@@ -42,6 +42,7 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
         Long threadId, BookingRequestType requestType, List<BookingStatus> statuses
     );
 
+    @EntityGraph(attributePaths = {"patient", "healthProfile", "thread"})
     List<BookingRequest> findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
         Collection<Long> threadIds, BookingRequestType requestType, Collection<BookingStatus> statuses
     );
