@@ -15,6 +15,7 @@ public interface GroupChatMessageRepository extends JpaRepository<GroupChatMessa
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select message from GroupChatMessage message join fetch message.group where message.id = :messageId")
     java.util.Optional<GroupChatMessage> findByIdForUpdate(@Param("messageId") Long messageId);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "sender")
     Page<GroupChatMessage> findByGroupId(Long groupId, Pageable pageable);
     List<GroupChatMessage> findAllByGroupId(Long groupId);
 }

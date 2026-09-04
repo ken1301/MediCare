@@ -8,5 +8,6 @@ import java.util.List;
 
 @Repository
 public interface ConsultationMessageRepository extends JpaRepository<ConsultationMessage, Long> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "sender")
     List<ConsultationMessage> findAllByThreadIdOrderByCreatedAtAscIdAsc(Long threadId);
 }

@@ -9,5 +9,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "sender")
     Page<ChatMessage> findByFamilyId(Long familyId, Pageable pageable);
 }
