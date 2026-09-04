@@ -55,6 +55,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.medical.PRACTICAL_MEDICINE_UNITS
 import com.example.medicare.feature.medical.hasValidDecimalScale
@@ -127,10 +133,10 @@ fun AddMedicineScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
             }
             Text(
-                text = "Thêm thuốc vào tủ",
+                text = stringResource(R.string.medicine_add_title),
                 color = Color(0xFF181C1F),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -150,6 +156,7 @@ fun AddMedicineScreen(
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color(0xFFF1F5F9))
                     .clickable(onClick = onOpenOcrScanner)
+                    .semantics { role = Role.Button }
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -165,20 +172,20 @@ fun AddMedicineScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Quét toa thuốc tự động",
+                        text = stringResource(R.string.medicine_scan_auto_title),
                         color = Color(0xFF64748B),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Quét ảnh đơn thuốc để tự động điền thông tin.",
+                        text = stringResource(R.string.medicine_scan_auto_description),
                         color = Color(0xFF64748B),
                         fontSize = 12.sp,
                     )
                 }
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Mở thông tin OCR",
+                    contentDescription = stringResource(R.string.medicine_open_ocr),
                     tint = Color(0xFF94A3B8),
                 )
             }
@@ -188,7 +195,7 @@ fun AddMedicineScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFBFC7D3)))
-                Text("hoặc nhập tay", color = Color(0xFF404751), fontSize = 12.sp)
+                Text(stringResource(R.string.medicine_manual_entry_divider), color = Color(0xFF404751), fontSize = 12.sp)
                 Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFBFC7D3)))
             }
 
@@ -204,8 +211,8 @@ fun AddMedicineScreen(
                         value = name,
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Tên thuốc *") },
-                        placeholder = { Text("VD: Panadol Extra") },
+                        label = { Text(stringResource(R.string.medicine_name_required_label)) },
+                        placeholder = { Text(stringResource(R.string.medicine_name_placeholder)) },
                         leadingIcon = { Icon(Icons.Default.Medication, contentDescription = null) },
                         singleLine = true,
                     )
@@ -213,19 +220,19 @@ fun AddMedicineScreen(
                         value = quantity,
                         onValueChange = { quantity = sanitizeDecimalInput(it) },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Số lượng *") },
-                        placeholder = { Text("1") },
+                        label = { Text(stringResource(R.string.medicine_quantity_required_label)) },
+                        placeholder = { Text(stringResource(R.string.medicine_quantity_placeholder)) },
                         leadingIcon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null) },
                         singleLine = true,
                         isError = quantity.isNotBlank() && !isQuantityValid,
                         supportingText = {
                             if (quantity.isNotBlank() && !isQuantityValid) {
-                                Text("Số lượng phải lớn hơn 0 và tối đa 3 chữ số thập phân")
+                                Text(stringResource(R.string.medicine_quantity_invalid))
                             }
                         },
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Đơn vị", color = Color(0xFF404751), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.medicine_unit_label), color = Color(0xFF404751), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -237,6 +244,7 @@ fun AddMedicineScreen(
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) PrimaryBlue else Color(0xFFE5E8EC))
                                         .clickable { selectedUnitOption = item }
+                                        .semantics { role = Role.Button; this.selected = selected }
                                         .padding(horizontal = 14.dp, vertical = 8.dp),
                                 ) {
                                     Text(
@@ -254,8 +262,8 @@ fun AddMedicineScreen(
                             value = expiryDate,
                             onValueChange = {},
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Hạn sử dụng *") },
-                            placeholder = { Text("Chọn ngày") },
+                            label = { Text(stringResource(R.string.medicine_expiry_required_label)) },
+                            placeholder = { Text(stringResource(R.string.medicine_expiry_placeholder)) },
                             leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
                             readOnly = true,
                             singleLine = true,
@@ -268,7 +276,7 @@ fun AddMedicineScreen(
                         )
                     }
                     Text(
-                        text = "Chọn ngày bằng lịch để tránh sai định dạng. Hạn dùng không được nằm trong quá khứ.",
+                        text = stringResource(R.string.medicine_expiry_hint),
                         color = Color(0xFF64748B),
                         fontSize = 12.sp,
                     )
@@ -292,11 +300,11 @@ fun AddMedicineScreen(
                         inventoryUnit = selectedUnitOption.unit,
                         expiryDate = expiryDate,
                         onSuccess = {
-                            Toast.makeText(context, "Đã thêm thuốc thành công", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.medicine_add_success), Toast.LENGTH_SHORT).show()
                             onBack()
                         },
                         onError = { error ->
-                            Toast.makeText(context, "Lỗi: $error", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.medicine_add_error, error), Toast.LENGTH_LONG).show()
                         },
                     )
                 },
@@ -315,7 +323,7 @@ fun AddMedicineScreen(
                 } else {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Thêm vào tủ thuốc", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.medicine_add_action), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

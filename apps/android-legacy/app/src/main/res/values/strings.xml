@@ -282,4 +282,20 @@
     <string name="medical_emergency_name_placeholder">Ví dụ: Vợ, Bố, Mẹ</string>
     <string name="medical_emergency_phone_placeholder">Ví dụ: 0987654321</string>
     <string name="growth_notes_placeholder">Ví dụ: đo buổi sáng, sau ăn 2 giờ...</string>
+    <string name="medicine_add_title">Thêm thuốc vào tủ</string>
+    <string name="medicine_scan_auto_title">Quét toa thuốc tự động</string>
+    <string name="medicine_scan_auto_description">Quét ảnh đơn thuốc để tự động điền thông tin.</string>
+    <string name="medicine_manual_entry_divider">hoặc nhập tay</string>
+    <string name="medicine_name_required_label">Tên thuốc *</string>
+    <string name="medicine_name_placeholder">VD: Panadol Extra</string>
+    <string name="medicine_quantity_required_label">Số lượng *</string>
+    <string name="medicine_quantity_placeholder">1</string>
+    <string name="medicine_quantity_invalid">Số lượng phải lớn hơn 0 và tối đa 3 chữ số thập phân</string>
+    <string name="medicine_unit_label">Đơn vị</string>
+    <string name="medicine_expiry_required_label">Hạn sử dụng *</string>
+    <string name="medicine_expiry_placeholder">Chọn ngày</string>
+    <string name="medicine_expiry_hint">Chọn ngày bằng lịch để tránh sai định dạng. Hạn dùng không được nằm trong quá khứ.</string>
+    <string name="medicine_add_success">Đã thêm thuốc thành công</string>
+    <string name="medicine_add_error">Lỗi: %1$s</string>
+    <string name="medicine_add_action">Thêm vào tủ thuốc</string>
 </resources>
