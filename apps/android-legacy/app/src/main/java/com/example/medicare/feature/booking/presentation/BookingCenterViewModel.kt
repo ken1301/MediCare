@@ -10,6 +10,7 @@ import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 data class BookingCenterUiState(
     val isLoading: Boolean = false,
@@ -35,15 +37,19 @@ data class BookingCenterUiState(
 
 class BookingCenterViewModel(
     private val bookingRepository: BookingRepository,
-    private val secureSessionManager: SecureSessionManager
+    private val secureSessionManager: SecureSessionManager,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookingCenterUiState())
     val uiState: StateFlow<BookingCenterUiState> = _uiState.asStateFlow()
     private val submissionInFlight = AtomicBoolean(false)
+    private val refreshRequestToken = AtomicLong(0L)
 
     fun refresh(canAccessDoctorWorkspace: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        val requestToken = refreshRequestToken.incrementAndGet()
+        viewModelScope.launch(ioDispatcher) {
+            if (refreshRequestToken.get() != requestToken) return@launch
             _uiState.update { it.copy(isLoading = true, error = null, message = null) }
             try {
                 val doctorsDeferred = async { bookingRepository.getDoctors() }
@@ -61,6 +67,7 @@ class BookingCenterViewModel(
                 val patientBookings = patientBookingsDeferred.await()
                 val doctorBookings = doctorBookingsDeferred?.await().orEmpty()
 
+                if (refreshRequestToken.get() != requestToken) return@launch
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -71,6 +78,7 @@ class BookingCenterViewModel(
                     )
                 }
             } catch (e: Exception) {
+                if (refreshRequestToken.get() != requestToken) return@launch
                 _uiState.update {
                     it.copy(
                         isLoading = false,

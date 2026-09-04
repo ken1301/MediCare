@@ -6,17 +6,21 @@ import com.example.medicare.feature.booking.data.remote.BookingApi
 import com.example.medicare.feature.booking.data.repository.BookingRepository
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
+import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
+import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import java.lang.reflect.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.MediaType.Companion.toMediaType
@@ -107,6 +111,69 @@ class BookingCenterViewModelTest {
             Dispatchers.resetMain()
         }
     }
+    @Test
+    fun refresh_ignoresStalePatientBookingResponse() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val firstStarted = CountDownLatch(1)
+        val staleGate = CountDownLatch(1)
+        val secondFinished = CountDownLatch(1)
+        val patientCalls = AtomicInteger(0)
+        try {
+            val stale = booking(1L)
+            val fresh = booking(2L)
+            val bookingApi = Proxy.newProxyInstance(
+                BookingApi::class.java.classLoader,
+                arrayOf(BookingApi::class.java)
+            ) { _, method, _ ->
+                when (method.name) {
+                    "getDoctors" -> Response.success<ApiResponse<List<DoctorSummary>>>(ApiResponse(success = true, data = emptyList<DoctorSummary>()))
+                    "getPatientBookings" -> if (patientCalls.incrementAndGet() == 1) {
+                        firstStarted.countDown()
+                        staleGate.await(2, TimeUnit.SECONDS)
+                        ApiResponse<List<BookingResponse>>(success = true, data = listOf(stale))
+                    } else {
+                        secondFinished.countDown()
+                        ApiResponse<List<BookingResponse>>(success = true, data = listOf(fresh))
+                    }
+                    else -> error("Unexpected BookingApi method: ${method.name}")
+                }
+            } as BookingApi
+            val viewModel = BookingCenterViewModel(
+                BookingRepository(bookingApi),
+                unusedSessionManager()
+            )
+
+            viewModel.refresh(canAccessDoctorWorkspace = false)
+            assertEquals(true, firstStarted.await(2, TimeUnit.SECONDS))
+            viewModel.refresh(canAccessDoctorWorkspace = false)
+            assertEquals(true, secondFinished.await(2, TimeUnit.SECONDS))
+
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (viewModel.uiState.value.patientBookings.map { it.id } != listOf(fresh.id) && System.nanoTime() < deadline) {
+                Thread.sleep(10)
+            }
+            assertEquals(listOf(fresh.id), viewModel.uiState.value.patientBookings.map { it.id })
+
+            staleGate.countDown()
+            Thread.sleep(50)
+            assertEquals(listOf(fresh.id), viewModel.uiState.value.patientBookings.map { it.id })
+        } finally {
+            staleGate.countDown()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun booking(id: Long) = BookingResponse(
+        id = id,
+        patientId = 10L,
+        patientFullName = "Patient",
+        patientAvatarUrl = null,
+        doctorId = 20L,
+        requestType = BookingRequestType.OFFLINE_CLINIC,
+        status = BookingStatus.PENDING,
+        note = "Need care"
+    )
 }
 
 private fun unusedSessionManager(): SecureSessionManager {
