@@ -736,7 +736,7 @@ private fun ConfirmScheduleDialog(
                     readOnly = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { datePickerDialog.show() }
+                        .clickable(role = Role.Button) { datePickerDialog.show() }
                 )
                 OutlinedTextField(
                     value = selectedTime.format(DateTimeFormatter.ofPattern("HH:mm")),
@@ -745,7 +745,7 @@ private fun ConfirmScheduleDialog(
                     readOnly = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { timePickerDialog.show() }
+                        .clickable(role = Role.Button) { timePickerDialog.show() }
                 )
                 OutlinedTextField(
                     value = confirmedLocation,
