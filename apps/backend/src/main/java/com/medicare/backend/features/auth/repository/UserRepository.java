@@ -37,6 +37,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByCreatedAtBefore(Instant dateTime);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE User u SET u.resetPasswordToken = NULL, u.resetPasswordExpiry = NULL WHERE u.resetPasswordExpiry < :cutoff")
+    @Query("UPDATE User u SET u.resetPasswordToken = NULL, u.resetPasswordExpiry = NULL WHERE u.resetPasswordExpiry <= :cutoff")
     int clearExpiredResetPasswordTokens(@Param("cutoff") Instant cutoff);
 }
