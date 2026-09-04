@@ -220,6 +220,80 @@ class ConsultationRoomViewModelTest {
     }
 
     @Test
+    fun completeConsultation_ignoresDuplicateSubmission() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val thread = thread(status = BookingStatus.ACTIVE)
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread),
+                messagesResult = Result.success(emptyList()),
+                completeResult = Result.success(booking(status = BookingStatus.COMPLETED))
+            )
+            val viewModel = ConsultationRoomViewModel(repository, FakeConsultationSocketGateway())
+            viewModel.loadRoom(702L)
+            advanceUntilIdle()
+
+            viewModel.completeConsultation(702L) {}
+            viewModel.completeConsultation(702L) {}
+            advanceUntilIdle()
+
+            assertEquals(1, repository.completeCalls)
+            assertFalse(viewModel.state.value.isActionLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun restrictMessaging_rejectsInvalidBookingIdWithoutRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread(status = BookingStatus.ACTIVE)),
+                messagesResult = Result.success(emptyList())
+            )
+            val viewModel = ConsultationRoomViewModel(repository, FakeConsultationSocketGateway())
+
+            viewModel.restrictMessaging(0L)
+
+            assertEquals("Yêu cầu đặt lịch không hợp lệ", viewModel.state.value.error)
+            assertEquals(0, repository.restrictCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun completeConsultation_releasesActionClaimAfterThrownException() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread(status = BookingStatus.ACTIVE)),
+                messagesResult = Result.success(emptyList()),
+                completeResult = Result.success(booking(status = BookingStatus.COMPLETED))
+            ).apply {
+                completeException = IllegalStateException("temporary failure")
+            }
+            val viewModel = ConsultationRoomViewModel(repository, FakeConsultationSocketGateway())
+            viewModel.loadRoom(702L)
+            advanceUntilIdle()
+
+            viewModel.completeConsultation(702L) {}
+            advanceUntilIdle()
+            repository.completeException = null
+            viewModel.completeConsultation(702L) {}
+            advanceUntilIdle()
+
+            assertEquals(2, repository.completeCalls)
+            assertEquals("Phiên tư vấn đã kết thúc.", viewModel.state.value.actionSuccess)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun completeConsultation_userMessage_masksIOExceptionWithUrlAndPreservesShortDomainError() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -337,6 +411,9 @@ private class FakeConsultationBookingDataSource(
 ) : BookingDataSource {
     var provisionBookingId: Long? = null
     var provisionHandler: (suspend (Long) -> Result<ConsultationThreadResponse>)? = null
+    var completeCalls = 0
+    var restrictCalls = 0
+    var completeException: Throwable? = null
 
     override suspend fun getDoctors(): List<DoctorSummary> = emptyList()
     override suspend fun getMyBookings(): List<BookingResponse> = emptyList()
@@ -355,9 +432,15 @@ private class FakeConsultationBookingDataSource(
         return provisionHandler?.invoke(bookingId) ?: provisionResult
     }
     override suspend fun getConsultationMessages(threadId: Long): Result<List<ConsultationMessage>> = messagesResult
-    override suspend fun completeConsultation(bookingId: Long): Result<BookingResponse> = completeResult
-    override suspend fun restrictMessaging(bookingId: Long): Result<BookingResponse> =
-        error("restrictMessaging not expected")
+    override suspend fun completeConsultation(bookingId: Long): Result<BookingResponse> {
+        completeCalls++
+        completeException?.let { throw it }
+        return completeResult
+    }
+    override suspend fun restrictMessaging(bookingId: Long): Result<BookingResponse> {
+        restrictCalls++
+        return error("restrictMessaging not expected")
+    }
     override suspend fun unrestrictMessaging(bookingId: Long): Result<BookingResponse> =
         error("unrestrictMessaging not expected")
 }

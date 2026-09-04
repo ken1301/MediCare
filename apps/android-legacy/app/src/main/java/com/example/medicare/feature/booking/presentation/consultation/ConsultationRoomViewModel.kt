@@ -21,7 +21,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+
+private const val INVALID_BOOKING_ID_MESSAGE = "Yêu cầu đặt lịch không hợp lệ"
 
 data class ConsultationRoomState(
     val isLoading: Boolean = true,
@@ -47,6 +50,7 @@ class ConsultationRoomViewModel(
     private var reconnectAttempt = 0
     private val sessionGeneration = AtomicLong(0L)
     private val messageLoadToken = AtomicLong(0L)
+    private val actionInFlight = AtomicBoolean(false)
 
     companion object {
         private const val MAX_RECONNECT_ATTEMPTS = 5
@@ -85,6 +89,7 @@ class ConsultationRoomViewModel(
                 thread = null,
                 messages = emptyList(),
                 isConnected = false,
+                isActionLoading = false,
                 actionSuccess = null
             )
         }
@@ -231,56 +236,113 @@ class ConsultationRoomViewModel(
     }
 
     fun completeConsultation(bookingId: Long, onDone: () -> Unit) {
+        if (bookingId <= 0L) {
+            _state.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            return
+        }
+        if (!actionInFlight.compareAndSet(false, true)) return
+        val generation = sessionGeneration.get()
         viewModelScope.launch {
             _state.update { it.copy(isActionLoading = true, error = null) }
-            val result = repository.completeConsultation(bookingId)
-            result.onSuccess { updated ->
-                _state.update {
-                    it.copy(
-                        thread = it.thread?.copy(status = updated.status),
-                        isActionLoading = false,
-                        actionSuccess = "Phiên tư vấn đã kết thúc."
-                    )
+            try {
+                val result = repository.completeConsultation(bookingId)
+                result.onSuccess { updated ->
+                    if (sessionGeneration.get() != generation) return@onSuccess
+                    _state.update {
+                        it.copy(
+                            thread = it.thread?.copy(status = updated.status),
+                            isActionLoading = false,
+                            actionSuccess = "Phiên tư vấn đã kết thúc."
+                        )
+                    }
+                    onDone()
+                }.onFailure { e ->
+                    if (sessionGeneration.get() != generation) return@onFailure
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể kết thúc phiên tư vấn")) }
                 }
-                onDone()
-            }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể kết thúc phiên tư vấn")) }
+            } catch (e: Exception) {
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể kết thúc phiên tư vấn")) }
+                }
+            } finally {
+                actionInFlight.set(false)
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false) }
+                }
             }
         }
     }
 
     fun restrictMessaging(bookingId: Long) {
+        if (bookingId <= 0L) {
+            _state.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            return
+        }
+        if (!actionInFlight.compareAndSet(false, true)) return
+        val generation = sessionGeneration.get()
         viewModelScope.launch {
             _state.update { it.copy(isActionLoading = true, error = null) }
-            val result = repository.restrictMessaging(bookingId)
-            result.onSuccess { updated ->
-                _state.update {
-                    it.copy(
-                        thread = it.thread?.copy(status = updated.status),
-                        isActionLoading = false,
-                        actionSuccess = "Đã hạn chế nhắn tin trong phiên này."
-                    )
+            try {
+                val result = repository.restrictMessaging(bookingId)
+                result.onSuccess { updated ->
+                    if (sessionGeneration.get() != generation) return@onSuccess
+                    _state.update {
+                        it.copy(
+                            thread = it.thread?.copy(status = updated.status),
+                            isActionLoading = false,
+                            actionSuccess = "Đã hạn chế nhắn tin trong phiên này."
+                        )
+                    }
+                }.onFailure { e ->
+                    if (sessionGeneration.get() != generation) return@onFailure
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hạn chế nhắn tin")) }
                 }
-            }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hạn chế nhắn tin")) }
+            } catch (e: Exception) {
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hạn chế nhắn tin")) }
+                }
+            } finally {
+                actionInFlight.set(false)
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false) }
+                }
             }
         }
     }
 
     fun unrestrictMessaging(bookingId: Long) {
+        if (bookingId <= 0L) {
+            _state.update { it.copy(error = INVALID_BOOKING_ID_MESSAGE) }
+            return
+        }
+        if (!actionInFlight.compareAndSet(false, true)) return
+        val generation = sessionGeneration.get()
         viewModelScope.launch {
             _state.update { it.copy(isActionLoading = true, error = null) }
-            val result = repository.unrestrictMessaging(bookingId)
-            result.onSuccess { updated ->
-                _state.update {
-                    it.copy(
-                        thread = it.thread?.copy(status = updated.status),
-                        isActionLoading = false,
-                        actionSuccess = "Đã hủy hạn chế nhắn tin thành công."
-                    )
+            try {
+                val result = repository.unrestrictMessaging(bookingId)
+                result.onSuccess { updated ->
+                    if (sessionGeneration.get() != generation) return@onSuccess
+                    _state.update {
+                        it.copy(
+                            thread = it.thread?.copy(status = updated.status),
+                            isActionLoading = false,
+                            actionSuccess = "Đã hủy hạn chế nhắn tin thành công."
+                        )
+                    }
+                }.onFailure { e ->
+                    if (sessionGeneration.get() != generation) return@onFailure
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hủy hạn chế nhắn tin")) }
                 }
-            }.onFailure { e ->
-                _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hủy hạn chế nhắn tin")) }
+            } catch (e: Exception) {
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false, error = e.userMessage("Không thể hủy hạn chế nhắn tin")) }
+                }
+            } finally {
+                actionInFlight.set(false)
+                if (sessionGeneration.get() == generation) {
+                    _state.update { it.copy(isActionLoading = false) }
+                }
             }
         }
     }
