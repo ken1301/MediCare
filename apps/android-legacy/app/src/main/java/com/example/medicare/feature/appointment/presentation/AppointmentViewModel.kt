@@ -18,6 +18,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val INVALID_PROFILE_MESSAGE = "Chưa chọn hồ sơ sức khỏe hợp lệ"
 private const val LOAD_APPOINTMENTS_ERROR = "Không thể tải lịch hẹn"
@@ -112,6 +113,7 @@ class AppointmentViewModel(
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
     private val appointmentRequestToken = AtomicLong(0L)
+    private val actionInFlight = AtomicBoolean(false)
 
     fun fetchAppointments(profileId: Long) {
         val requestToken = appointmentRequestToken.incrementAndGet()
@@ -201,28 +203,25 @@ class AppointmentViewModel(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (!actionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(ioDispatcher) {
-            val validationError = validateAppointmentCreateInput(
-                profileId = profileId,
-                hospitalName = hospitalName.trim(),
-                doctorName = doctorName.trim(),
-                isoDate = isoDate,
-                address = address?.trim()?.takeIf { it.isNotBlank() },
-                notes = notes?.trim()?.takeIf { it.isNotBlank() },
-            )
-            if (validationError != null) {
-                _actionError.value = validationError
-                kotlinx.coroutines.withContext(Dispatchers.Main) { onError(validationError) }
-                return@launch
-            }
-            if (profileId <= 0L) {
-                onError(INVALID_PROFILE_MESSAGE)
-                return@launch
-            }
-
-            _isActionLoading.value = true
-            _actionError.value = null
             try {
+                val validationError = validateAppointmentCreateInput(
+                    profileId = profileId,
+                    hospitalName = hospitalName.trim(),
+                    doctorName = doctorName.trim(),
+                    isoDate = isoDate,
+                    address = address?.trim()?.takeIf { it.isNotBlank() },
+                    notes = notes?.trim()?.takeIf { it.isNotBlank() },
+                )
+                if (validationError != null) {
+                    _actionError.value = validationError
+                    kotlinx.coroutines.withContext(Dispatchers.Main) { onError(validationError) }
+                    return@launch
+                }
+
+                _isActionLoading.value = true
+                _actionError.value = null
                 api.createAppointment(
                     CreateAppointmentRequest(
                         healthProfileId = profileId,
@@ -244,48 +243,46 @@ class AppointmentViewModel(
                 }
             } finally {
                 _isActionLoading.value = false
+                actionInFlight.set(false)
             }
         }
     }
-
     fun cancelAppointment(appointmentId: Long, profileId: Long) {
+        if (!actionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(ioDispatcher) {
-            if (profileId <= 0L) {
-                return@launch
-            }
-
-            _isActionLoading.value = true
-            _actionError.value = null
             try {
+                if (profileId <= 0L) return@launch
+
+                _isActionLoading.value = true
+                _actionError.value = null
                 api.cancelAppointment(appointmentId).requireData(CANCEL_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
                 _actionError.value = e.userMessage(CANCEL_APPOINTMENT_ERROR)
             } finally {
                 _isActionLoading.value = false
+                actionInFlight.set(false)
             }
         }
     }
-
     fun completeAppointment(appointmentId: Long, profileId: Long) {
+        if (!actionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(ioDispatcher) {
-            if (profileId <= 0L) {
-                return@launch
-            }
-
-            _isActionLoading.value = true
-            _actionError.value = null
             try {
+                if (profileId <= 0L) return@launch
+
+                _isActionLoading.value = true
+                _actionError.value = null
                 api.completeAppointment(appointmentId).requireData(COMPLETE_APPOINTMENT_ERROR)
                 fetchAppointments(profileId)
             } catch (e: Exception) {
                 _actionError.value = e.userMessage(COMPLETE_APPOINTMENT_ERROR)
             } finally {
                 _isActionLoading.value = false
+                actionInFlight.set(false)
             }
         }
     }
-
     private fun parseAppointmentDate(value: String): ZonedDateTime? {
         return runCatching { ZonedDateTime.parse(value).withZoneSameInstant(ZoneId.systemDefault()) }.getOrNull()
             ?: runCatching { Instant.parse(value).atZone(ZoneId.systemDefault()) }.getOrNull()

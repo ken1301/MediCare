@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import retrofit2.Response
@@ -82,6 +83,32 @@ class AppointmentViewModelTest {
         }
     }
 
+    @Test
+    fun duplicateCancel_whileFirstRequestIsPending_callsApiOnceAndReleasesGuard() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val pendingResponse = CompletableDeferred<Response<ApiResponse<AppointmentResponse>>>()
+            val api = FakeAppointmentApi().apply {
+                cancelCompletable = pendingResponse
+            }
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.cancelAppointment(appointmentId = 11L, profileId = 42L)
+            viewModel.cancelAppointment(appointmentId = 11L, profileId = 42L)
+            runCurrent()
+
+            assertEquals(1, api.cancelCallCount)
+            assertTrue(viewModel.isActionLoading.value)
+
+            pendingResponse.complete(successResponse())
+            advanceUntilIdle()
+
+            assertFalse(viewModel.isActionLoading.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun completeAppointment_exposesFailureInsteadOfSilentlyKeepingStaleState() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -275,6 +302,8 @@ private class FakeAppointmentApi(
     private val cancelResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
     private val completeResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
 ) : AppointmentApi {
+    var cancelCallCount = 0
+    var cancelCompletable: CompletableDeferred<Response<ApiResponse<AppointmentResponse>>>? = null
     var getAppointmentsHandler: (suspend (Long) -> Response<ApiResponse<List<AppointmentResponse>>>)? = null
     override suspend fun getAppointments(
         profileId: Long,
@@ -293,7 +322,11 @@ private class FakeAppointmentApi(
 
     override suspend fun cancelAppointment(
         appointmentId: Long,
-    ): Response<ApiResponse<AppointmentResponse>> = cancelResponse
+    ): Response<ApiResponse<AppointmentResponse>> {
+        cancelCallCount++
+        cancelCompletable?.let { return it.await() }
+        return cancelResponse
+    }
 
     override suspend fun completeAppointment(
         appointmentId: Long,
