@@ -182,7 +182,7 @@ class GrowthRecordServiceImplTest {
                 .weightKg(new java.math.BigDecimal("20.0"))
                 .build();
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().build());
 
@@ -397,7 +397,7 @@ class GrowthRecordServiceImplTest {
                 .build();
         record.setId(10L);
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L))
                 .thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(10L).build());
@@ -417,7 +417,7 @@ class GrowthRecordServiceImplTest {
                 .build();
         record.setId(12L);
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         org.mockito.ArgumentCaptor<org.springframework.data.domain.Pageable> pageableCaptor =
                 org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(org.mockito.ArgumentMatchers.eq(1L), pageableCaptor.capture()))
@@ -456,7 +456,7 @@ class GrowthRecordServiceImplTest {
     void controller_getGrowthRecords_withoutQueryParams_callsUnpagedServicePath() {
         GrowthRecordController controller = new GrowthRecordController(growthRecordService);
         HealthProfile profile = HealthProfile.builder().build();
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of());
 
         ApiResponse<?> response = controller.getGrowthRecords(1L, null, null);
@@ -469,7 +469,7 @@ class GrowthRecordServiceImplTest {
     void controller_getGrowthRecords_withPageAndSize_returnsPaginationMetadata() {
         GrowthRecordController controller = new GrowthRecordController(growthRecordService);
         HealthProfile profile = HealthProfile.builder().build();
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(
                 org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.any(Pageable.class)))
@@ -516,7 +516,7 @@ class GrowthRecordServiceImplTest {
         WhoGrowthCalculatorService.LmsParameter bmiParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 15.0, 0.1);
         WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(100L).build());
 
@@ -558,7 +558,7 @@ class GrowthRecordServiceImplTest {
         WhoGrowthCalculatorService.LmsParameter bmiParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 15.0, 0.1);
         WhoGrowthCalculatorService.LmsParameter lhfaParam = new WhoGrowthCalculatorService.LmsParameter(120, 1.0, 138.0, 0.1);
 
-        when(healthProfileRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(Optional.of(profile));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
         when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(1L)).thenReturn(List.of(record));
         when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().id(101L).build());
 

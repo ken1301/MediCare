@@ -120,10 +120,8 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<GrowthRecordResponse> getGrowthRecords(Long profileId) {
-        familySecurityUtil.checkCanReadHealthProfile(profileId);
 
-        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+        HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         return growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(profileId)
                 .stream()
@@ -140,7 +138,6 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<GrowthRecordResponse> getGrowthRecordsPage(Long profileId, int page, int size) {
-        familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         if (page < 0) {
             throw new BadRequestException("Số trang không được âm");
@@ -152,8 +149,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
             throw new BadRequestException("Kích thước trang không được vượt quá " + MAX_PAGE_SIZE);
         }
 
-        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+        HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "recordDate").and(Sort.by(Sort.Direction.DESC, "id")));
 
@@ -164,10 +160,8 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<GrowthChartResponse> getGrowthChartData(Long profileId) {
-        familySecurityUtil.checkCanReadHealthProfile(profileId);
 
-        HealthProfile profile = healthProfileRepository.findByIdAndDeletedAtIsNull(profileId)
-                .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", profileId.toString()));
+        HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         return growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(profileId)
                 .stream()
