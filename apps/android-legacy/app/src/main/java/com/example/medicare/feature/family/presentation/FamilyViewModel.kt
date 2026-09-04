@@ -56,6 +56,7 @@ class FamilyViewModel(
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
     private val detailRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+    private val invitationsRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
     private val joinCodeRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
     private fun tryAcquireBusy(): Boolean {
         var acquired = false
@@ -111,6 +112,7 @@ class FamilyViewModel(
 
     fun selectFamily(familyId: Long) {
         val token = detailRequestToken.incrementAndGet()
+        invitationsRequestToken.incrementAndGet()
         joinCodeRequestToken.incrementAndGet()
         _uiState.update { it.copy(joinCodeInfo = null, isBusy = false) }
 
@@ -118,6 +120,7 @@ class FamilyViewModel(
             it.copy(
                 activeFamilyId = familyId,
                 activeFamily = null,
+                isInvitationsLoading = false,
                 sentInvitations = emptyList(),
                 error = null,
                 joinCodeInfo = null
@@ -178,10 +181,13 @@ class FamilyViewModel(
 
     fun loadInvitations() {
         val requestedFamilyId = _uiState.value.activeFamilyId
+        val requestToken = invitationsRequestToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.update { it.copy(isInvitationsLoading = true, invitationError = null) }
             val receivedRes = repository.getReceivedInvitations()
             val sentRes = repository.getSentInvitations()
+
+            if (requestToken != invitationsRequestToken.get()) return@launch
 
             val received = receivedRes.getOrNull()?.filter { it.status == "PENDING" }
             val sent = sentRes.getOrNull()
@@ -196,7 +202,7 @@ class FamilyViewModel(
                 sentRes.exceptionOrNull()?.toSafeUserMessage("Không thể tải lời mời gia đình"),
             )
             _uiState.update { current ->
-                if (current.activeFamilyId != requestedFamilyId) {
+                if (current.activeFamilyId != requestedFamilyId || requestToken != invitationsRequestToken.get()) {
                     return@update current
                 }
 

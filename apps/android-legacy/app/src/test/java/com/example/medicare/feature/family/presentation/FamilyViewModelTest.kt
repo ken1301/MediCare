@@ -561,6 +561,55 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun loadInvitations_ignoresStaleResponseAfterInvitationActionRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            var receivedCalls = 0
+            var sentCalls = 0
+            val invitation = FamilyInvitationItem(
+                inviteId = 9L, id = 9L, familyId = 10L, name = "Family 10",
+                senderEmail = "owner@example.com", receiverEmail = "member@example.com",
+                status = "PENDING", createdAt = null
+            )
+            val repository = FakeFamilyDataSource(
+                getReceivedInvitationsHandler = {
+                    if (receivedCalls++ == 0) Result.success(listOf(invitation))
+                    else Result.success(emptyList())
+                },
+                getSentInvitationsHandler = {
+                    if (sentCalls++ == 1) {
+                        staleGate.await()
+                        Result.success(listOf(invitation))
+                    } else {
+                        Result.success(emptyList())
+                    }
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.loadInvitations()
+            advanceUntilIdle()
+            assertEquals(listOf(invitation), viewModel.uiState.value.receivedInvitations)
+
+            viewModel.loadInvitations()
+            testScheduler.runCurrent()
+            viewModel.handleInvitation(invitation.inviteId, accept = true)
+            advanceUntilIdle()
+
+            assertEquals(1, repository.acceptCalls.size)
+            assertTrue(viewModel.uiState.value.receivedInvitations.isEmpty())
+
+            staleGate.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.receivedInvitations.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun loadInvitations_filtersSentInvitationsByActiveFamilyId_andClearsWhenNoActiveFamily() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
