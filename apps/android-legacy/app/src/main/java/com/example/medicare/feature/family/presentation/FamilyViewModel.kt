@@ -56,6 +56,7 @@ class FamilyViewModel(
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
     private val detailRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
+    private val familiesRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
     private val invitationsRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
     private val joinCodeRequestToken = java.util.concurrent.atomic.AtomicLong(0L)
     private fun tryAcquireBusy(): Boolean {
@@ -99,13 +100,27 @@ class FamilyViewModel(
     }
 
     fun loadFamilies() {
+        val requestToken = familiesRequestToken.incrementAndGet()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = repository.getMyFamilyList()
+            if (requestToken != familiesRequestToken.get()) return@launch
             result.onSuccess { families ->
-                _uiState.update { it.copy(isLoading = false, myFamilies = families) }
+                _uiState.update { current ->
+                    if (requestToken == familiesRequestToken.get()) {
+                        current.copy(isLoading = false, myFamilies = families)
+                    } else {
+                        current
+                    }
+                }
             }.onFailure { e ->
-                _uiState.update { it.copy(isLoading = false, error = e.toSafeUserMessage("Không thể tải danh sách gia đình")) }
+                _uiState.update { current ->
+                    if (requestToken == familiesRequestToken.get()) {
+                        current.copy(isLoading = false, error = e.toSafeUserMessage("Không thể tải danh sách gia đình"))
+                    } else {
+                        current
+                    }
+                }
             }
         }
     }

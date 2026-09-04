@@ -219,6 +219,45 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun loadFamilies_ignoresStaleResponseAfterNewerRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            var calls = 0
+            val staleFamily = FamilySummary(
+                id = 1L, name = "Stale family", memberCount = 1,
+                myRole = "MEMBER", ownerName = "Old owner"
+            )
+            val freshFamily = FamilySummary(
+                id = 2L, name = "Fresh family", memberCount = 2,
+                myRole = "OWNER", ownerName = "New owner"
+            )
+            val repository = FakeFamilyDataSource(
+                getFamilyListHandler = {
+                    if (calls++ == 0) {
+                        staleGate.await()
+                        Result.success(listOf(staleFamily))
+                    } else {
+                        Result.success(listOf(freshFamily))
+                    }
+                }
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.loadFamilies()
+            advanceUntilIdle()
+            assertEquals(listOf(freshFamily), viewModel.uiState.value.myFamilies)
+
+            staleGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(freshFamily), viewModel.uiState.value.myFamilies)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun loadFamilies_masksIOExceptionWithUrlAndPreservesShortDomainMessage() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -793,6 +832,7 @@ class FamilyViewModelTest {
 private class FakeFamilyDataSource(
     private val familyList: List<FamilySummary> = emptyList(),
     private val familyListResult: Result<List<FamilySummary>> = Result.success(familyList),
+    private val getFamilyListHandler: (suspend () -> Result<List<FamilySummary>>)? = null,
     private val activeFamilyId: String? = null,
     private val activeFamilyDetail: FamilyDetailResponse? = null,
     private val joinFamilyResult: Result<FamilyDetailResponse> = Result.failure(IllegalStateException("join not configured")),
@@ -814,7 +854,10 @@ private class FakeFamilyDataSource(
     var savedActiveFamilyId: String? = null
     var lastJoinCode: String? = null
 
-    override suspend fun getMyFamilyList(): Result<List<FamilySummary>> = familyListResult
+    override suspend fun getMyFamilyList(): Result<List<FamilySummary>> {
+        getFamilyListHandler?.let { return it() }
+        return familyListResult
+    }
     override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> {
         getFamilyByIdHandler?.let { return it(familyId) }
         return activeFamilyDetail?.let { Result.success(it) } ?: Result.failure(IllegalStateException("family not found"))
