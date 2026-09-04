@@ -25,8 +25,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.OutlineVariant
 import com.example.medicare.core.presentation.theme.PrimaryBlue
@@ -66,7 +68,7 @@ fun CommentInputBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Đang phản hồi $replyingToName",
+                        text = stringResource(R.string.social_comment_replying_to, replyingToName),
                         style = MediCareTextStyles.bodySm,
                         color = TextSecondary
                     )
@@ -75,7 +77,7 @@ fun CommentInputBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Hủy phản hồi",
+                            contentDescription = stringResource(R.string.social_comment_cancel_reply),
                             tint = TextSecondary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -93,7 +95,7 @@ fun CommentInputBar(
                     onValueChange = onValueChange,
                     placeholder = {
                         Text(
-                            text = if (replyingToName.isNullOrBlank()) "Viết bình luận..." else "Viết câu trả lời...",
+                            text = stringResource(if (replyingToName.isNullOrBlank()) R.string.social_comment_placeholder else R.string.social_comment_reply_placeholder),
                             style = MediCareTextStyles.bodyMd
                         )
                     },
@@ -123,7 +125,7 @@ fun CommentInputBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Gửi",
+                        contentDescription = stringResource(R.string.social_comment_send_content_description),
                         tint = if (value.isNotBlank()) PrimaryBlue else TextSecondary.copy(alpha = 0.5f)
                     )
                 }

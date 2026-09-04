@@ -24,8 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.OutlineVariant
 import com.example.medicare.core.presentation.theme.PrimaryBlue
@@ -52,7 +57,7 @@ fun CommentItem(
         if (!comment.authorAvatarUrl.isNullOrBlank()) {
             AsyncImage(
                 model = comment.authorAvatarUrl,
-                contentDescription = "Avatar of ${comment.authorName}",
+                contentDescription = stringResource(R.string.social_post_avatar_content_description, comment.authorName),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(32.dp)
@@ -103,7 +108,7 @@ fun CommentItem(
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.Filled.Verified,
-                                contentDescription = "Verified Doctor",
+                                contentDescription = stringResource(R.string.social_post_verified_doctor_content_description),
                                 tint = PrimaryBlue,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -131,12 +136,13 @@ fun CommentItem(
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Text(
-                    text = "Phản hồi",
+                    text = stringResource(R.string.social_comment_reply_label),
                     style = MediCareTextStyles.labelSm,
                     color = PrimaryBlue,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clickable { onReplyClick(comment) }
+                        .semantics { role = Role.Button }
                 )
             }
         }

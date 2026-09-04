@@ -35,8 +35,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Error as ThemeError
@@ -75,7 +77,7 @@ fun PostCard(
                 if (!post.authorAvatarUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = post.authorAvatarUrl,
-                        contentDescription = "Avatar of ${post.authorName}",
+                        contentDescription = stringResource(R.string.social_post_avatar_content_description, post.authorName),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(40.dp)
@@ -116,7 +118,7 @@ fun PostCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 imageVector = Icons.Filled.Verified,
-                                contentDescription = "Verified Doctor",
+                                contentDescription = stringResource(R.string.social_post_verified_doctor_content_description),
                                 tint = PrimaryBlue,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -144,7 +146,7 @@ fun PostCard(
                 if (post.imageUrls.size == 1) {
                     AsyncImage(
                         model = post.imageUrls[0],
-                        contentDescription = "Post Image",
+                        contentDescription = stringResource(R.string.social_post_image_content_description),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -159,7 +161,7 @@ fun PostCard(
                         items(post.imageUrls) { imageUrl ->
                             AsyncImage(
                                 model = imageUrl,
-                                contentDescription = "Post Image",
+                                contentDescription = stringResource(R.string.social_post_image_content_description),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .width(180.dp)
@@ -192,13 +194,13 @@ fun PostCard(
                 ) {
                     Icon(
                         imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Like Button",
+                        contentDescription = stringResource(R.string.social_post_like_content_description),
                         tint = if (isLiked) ThemeError else TextSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (post.likeCount > 0) "${post.likeCount}" else "Thích",
+                        text = if (post.likeCount > 0) "${post.likeCount}" else stringResource(R.string.social_post_like_label),
                         style = MediCareTextStyles.labelMd,
                         color = if (isLiked) ThemeError else TextSecondary
                     )
@@ -216,13 +218,13 @@ fun PostCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.ChatBubbleOutline,
-                        contentDescription = "Comment Button",
+                        contentDescription = stringResource(R.string.social_post_comment_content_description),
                         tint = TextSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (post.commentCount > 0) "${post.commentCount}" else "Bình luận",
+                        text = if (post.commentCount > 0) "${post.commentCount}" else stringResource(R.string.social_post_comment_label),
                         style = MediCareTextStyles.labelMd,
                         color = TextSecondary
                     )
