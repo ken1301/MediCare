@@ -505,7 +505,7 @@ fun GroupPostCommentItem(
             Row(
                 modifier = Modifier.then(
                     if (isDoctor && comment.authorId != null && onDoctorClick != null) {
-                        Modifier.clickable { onDoctorClick(comment.authorId) }
+                        Modifier.clickable(role = Role.Button) { onDoctorClick(comment.authorId) }
                     } else {
                         Modifier
                     },

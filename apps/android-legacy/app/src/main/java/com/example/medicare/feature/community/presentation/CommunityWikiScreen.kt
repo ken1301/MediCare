@@ -65,6 +65,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -664,7 +667,7 @@ private fun ArticleFeedCard(
                     .fillMaxWidth()
                     .then(
                         if (article.authorRole == "DOCTOR" && article.authorId != null) {
-                            Modifier.clickable { onDoctorClick(article) }
+                            Modifier.clickable(role = Role.Button) { onDoctorClick(article) }
                         } else Modifier
                     )
                     .padding(horizontal = 14.dp, vertical = 14.dp),
@@ -777,7 +780,8 @@ private fun ArticleFeedCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
                         .heightIn(min = 48.dp)
-                        .clickable(onClick = onLike)
+                        .clickable(role = Role.Button, onClick = onLike)
+                        .semantics(mergeDescendants = true) { role = Role.Button }
                         .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -801,7 +805,8 @@ private fun ArticleFeedCard(
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
                         .heightIn(min = 48.dp)
-                        .clickable(onClick = onOpenComments)
+                        .clickable(role = Role.Button, onClick = onOpenComments)
+                        .semantics(mergeDescendants = true) { role = Role.Button }
                         .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -844,7 +849,7 @@ private fun CommentRow(comment: ArticleComment, onDoctorClick: (Long) -> Unit) {
                 modifier = Modifier
                     .then(
                         if (comment.authorRole == "DOCTOR" && comment.authorId != null) {
-                            Modifier.clickable { onDoctorClick(comment.authorId) }
+                            Modifier.clickable(role = Role.Button) { onDoctorClick(comment.authorId) }
                         } else Modifier
                     ),
                 verticalAlignment = Alignment.CenterVertically
