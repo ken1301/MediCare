@@ -57,6 +57,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -529,7 +532,11 @@ private fun ScheduleInput(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = PrimaryBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
         Box(
-            modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier,
+            modifier = if (onClick != null) {
+                Modifier
+                    .clickable(role = Role.Button) { onClick() }
+                    .semantics { contentDescription = label }
+            } else Modifier,
         ) {
             OutlinedTextField(
                 value = value,
