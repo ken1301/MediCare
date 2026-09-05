@@ -250,6 +250,100 @@ class NotificationsCenterViewModelTest {
 
 
     @Test
+    fun markAsRead_rejectsInvalidOrUnknownNotificationWithoutCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            viewModel.markAsRead(0L)
+            viewModel.markAsRead(999L)
+            advanceUntilIdle()
+
+            assertEquals("Thông báo không hợp lệ", viewModel.uiState.value.error)
+            assertEquals(0, api.markAsReadCallCount)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun markAsRead_ignoresStaleResponseAfterRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val refreshed = notification(id = 2L, isRead = false, createdAt = "2026-06-18T09:00:00Z")
+            val pendingResponse = CompletableDeferred<Response<ApiResponse<NotificationItem>>>()
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                markAsReadCompletable = pendingResponse
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            viewModel.markAsRead(1L)
+            runCurrent()
+            api.notificationsResponses += successPage(listOf(refreshed))
+            api.unreadCountResponses += successUnreadCount(1)
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            pendingResponse.complete(successNotification(first.copy(isRead = true)))
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.uiState.value.notifications.map { it.id })
+            assertFalse(viewModel.uiState.value.notifications.single().isRead)
+            assertFalse(viewModel.uiState.value.isActionLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun markAllAsRead_ignoresStaleResponseAfterRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = notification(id = 1L, isRead = false, createdAt = "2026-06-18T08:00:00Z")
+            val refreshed = notification(id = 2L, isRead = false, createdAt = "2026-06-18T09:00:00Z")
+            val pendingResponse = CompletableDeferred<Response<ApiResponse<UnreadCountResponse>>>()
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(listOf(first))
+                unreadCountResponses += successUnreadCount(1)
+                markAllAsReadCompletable = pendingResponse
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            viewModel.markAllAsRead()
+            runCurrent()
+            api.notificationsResponses += successPage(listOf(refreshed))
+            api.unreadCountResponses += successUnreadCount(1)
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            pendingResponse.complete(successUnreadCount(0))
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.uiState.value.notifications.map { it.id })
+            assertFalse(viewModel.uiState.value.notifications.single().isRead)
+            assertFalse(viewModel.uiState.value.isActionLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun duplicateMarkAllAsRead_whileFirstRequestIsPending_callsApiOnce() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

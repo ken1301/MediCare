@@ -26,6 +26,8 @@ import java.util.LinkedHashMap
 import java.util.Locale
 import java.util.TimeZone
 
+private const val INVALID_NOTIFICATION_ID_MESSAGE = "Thông báo không hợp lệ"
+
 data class NotificationsUiState(
     val isLoading: Boolean = false,
     val isActionLoading: Boolean = false,
@@ -108,10 +110,15 @@ class NotificationsCenterViewModel(
     }
 
     fun markAsRead(notificationId: Long) {
-        val target = _uiState.value.notifications.firstOrNull { it.id == notificationId }
-        if (target?.isRead == true || !inFlightReadIds.add(notificationId)) {
+        if (notificationId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_NOTIFICATION_ID_MESSAGE) }
             return
         }
+        val target = _uiState.value.notifications.firstOrNull { it.id == notificationId } ?: return
+        if (target.isRead || !inFlightReadIds.add(notificationId)) {
+            return
+        }
+        val requestToken = notificationLoadToken.get()
 
         viewModelScope.launch {
             _uiState.update { it.copy(isActionLoading = true, error = null) }
@@ -119,11 +126,13 @@ class NotificationsCenterViewModel(
                 val response = withContext(ioDispatcher) {
                     notificationApi.markAsRead(notificationId)
                 }
+                if (notificationLoadToken.get() != requestToken) return@launch
                 if (response.isSuccessful) {
                     response.requireData("Không thể đánh dấu thông báo đã đọc")
                     val countResponse = withContext(ioDispatcher) {
                         notificationApi.getUnreadCount()
                     }
+                    if (notificationLoadToken.get() != requestToken) return@launch
                     val fallbackCount = (_uiState.value.unreadCount - 1).coerceAtLeast(0)
                     updateNotificationReadState(
                         notificationId = notificationId,
@@ -147,33 +156,39 @@ class NotificationsCenterViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isActionLoading = false,
-                        error = e.userMessage("Lỗi kết nối mạng")
-                    )
+                if (notificationLoadToken.get() == requestToken) {
+                    _uiState.update {
+                        it.copy(
+                            isActionLoading = false,
+                            error = e.userMessage("Lỗi kết nối mạng")
+                        )
+                    }
                 }
             } finally {
                 inFlightReadIds.remove(notificationId)
+                clearActionLoadingIfIdle()
             }
         }
     }
-
     fun markAllAsRead() {
         val unreadNotifications = _uiState.value.notifications.filter { !it.isRead }
         if (unreadNotifications.isEmpty() || !markAllInFlight.compareAndSet(false, true)) {
             return
         }
+        val requestToken = notificationLoadToken.get()
 
         viewModelScope.launch {
-            val previousState = _uiState.value
-            val updatedList = previousState.notifications.map { it.copy(isRead = true) }
-            applyNotificationList(updatedList, unreadCount = 0, isActionLoading = true, error = null)
-
+            var previousState: NotificationsUiState? = null
             try {
+                if (notificationLoadToken.get() != requestToken) return@launch
+                previousState = _uiState.value
+                val updatedList = previousState.notifications.map { it.copy(isRead = true) }
+                applyNotificationList(updatedList, unreadCount = 0, isActionLoading = true, error = null)
+
                 val response = withContext(ioDispatcher) {
                     notificationApi.markAllAsRead()
                 }
+                if (notificationLoadToken.get() != requestToken) return@launch
                 if (response.isSuccessful) {
                     response.requireSuccess("Không thể đánh dấu tất cả thông báo đã đọc")
                     applyNotificationList(updatedList, unreadCount = 0, isActionLoading = false, error = null)
@@ -184,16 +199,26 @@ class NotificationsCenterViewModel(
                     )
                 }
             } catch (e: Exception) {
-                _uiState.value = previousState.copy(
-                    isActionLoading = false,
-                    error = e.userMessage("Lỗi kết nối mạng")
-                )
+                if (notificationLoadToken.get() == requestToken) {
+                    val rollbackState = previousState
+                    _uiState.value = (rollbackState ?: _uiState.value).copy(
+                        isActionLoading = false,
+                        error = e.userMessage("Lỗi kết nối mạng")
+                    )
+                }
             } finally {
                 markAllInFlight.set(false)
+                clearActionLoadingIfIdle()
             }
         }
     }
-
+    private fun clearActionLoadingIfIdle() {
+        if (inFlightReadIds.isEmpty() && !markAllInFlight.get()) {
+            _uiState.update { state ->
+                if (state.isActionLoading) state.copy(isActionLoading = false) else state
+            }
+        }
+    }
     private fun updateNotificationReadState(notificationId: Long, unreadCount: Int?) {
         val updatedList = _uiState.value.notifications.map { item ->
             if (item.id == notificationId) item.copy(isRead = true) else item
