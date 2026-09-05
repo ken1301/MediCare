@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
+private const val INVALID_DOSE_ID_MESSAGE = "Mũi tiêm không hợp lệ"
+
 data class VaccinationDoseUiModel(
     val doseId: Long,
     val recordId: Long,
@@ -56,6 +59,18 @@ class VaccinationViewModel(
 
     fun loadVaccinations(profileId: Long) {
         val requestId = ++currentLoadRequestId
+        if (profileId <= 0L) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    error = INVALID_PROFILE_ID_MESSAGE,
+                    profileId = null,
+                    vaccinationGroups = emptyList(),
+                    submitSuccess = false
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             if (requestId != currentLoadRequestId) return@launch
             _uiState.update { current ->
@@ -104,6 +119,10 @@ class VaccinationViewModel(
     }
 
     fun createVaccinationPlan(profileId: Long, request: CreateVaccinationRequest, onSuccess: () -> Unit) {
+        if (profileId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_PROFILE_ID_MESSAGE) }
+            return
+        }
         var acquired = false
         _uiState.update { current ->
             if (current.isSubmitting) {
@@ -146,6 +165,11 @@ class VaccinationViewModel(
     }
 
     fun administerDose(doseId: Long, request: AdministerDoseRequest, onSuccess: () -> Unit) {
+        if (doseId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_DOSE_ID_MESSAGE) }
+            return
+        }
+        val actionProfileId = _uiState.value.profileId
         var acquired = false
         _uiState.update { current ->
             if (current.isSubmitting) {
@@ -172,19 +196,26 @@ class VaccinationViewModel(
                     }
                     if (_uiState.value.profileId == null || _uiState.value.profileId == record.healthProfileId) onSuccess()
                 } else {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật mũi tiêm"))
+                    _uiState.update { current ->
+                        if (actionProfileId != null && current.profileId != actionProfileId) current.copy(isSubmitting = false)
+                        else current.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật mũi tiêm"))
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
+                _uiState.update { current ->
+                    if (actionProfileId != null && current.profileId != actionProfileId) current.copy(isSubmitting = false)
+                    else current.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }
     }
 
     fun updateScheduledDose(doseId: Long, request: UpdateScheduledDoseRequest, onSuccess: () -> Unit) {
+        if (doseId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_DOSE_ID_MESSAGE) }
+            return
+        }
+        val actionProfileId = _uiState.value.profileId
         var acquired = false
         _uiState.update { current ->
             if (current.isSubmitting) {
@@ -211,13 +242,15 @@ class VaccinationViewModel(
                     }
                     if (_uiState.value.profileId == null || _uiState.value.profileId == record.healthProfileId) onSuccess()
                 } else {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật lịch tiêm"))
+                    _uiState.update { current ->
+                        if (actionProfileId != null && current.profileId != actionProfileId) current.copy(isSubmitting = false)
+                        else current.copy(isSubmitting = false, error = response.errorMessage("Không thể cập nhật lịch tiêm"))
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
+                _uiState.update { current ->
+                    if (actionProfileId != null && current.profileId != actionProfileId) current.copy(isSubmitting = false)
+                    else current.copy(isSubmitting = false, error = e.userMessage("Lỗi kết nối mạng"))
                 }
             }
         }

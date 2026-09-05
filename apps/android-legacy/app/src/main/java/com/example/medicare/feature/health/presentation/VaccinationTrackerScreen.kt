@@ -88,12 +88,14 @@ fun VaccinationTrackerScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { onAddVaccination(profileId) },
-                containerColor = PrimaryBlue,
-                contentColor = Color.White
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.vaccination_add_content_description))
+            if (profileId > 0L) {
+                FloatingActionButton(
+                    onClick = { onAddVaccination(profileId) },
+                    containerColor = PrimaryBlue,
+                    contentColor = Color.White
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.vaccination_add_content_description))
+                }
             }
         },
         containerColor = Color(0xFFF8FAFC)
@@ -102,8 +104,7 @@ fun VaccinationTrackerScreen(
         if (profileId <= 0L) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
+                    .fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -144,7 +145,6 @@ fun VaccinationTrackerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -162,7 +162,6 @@ fun VaccinationTrackerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -196,7 +195,6 @@ fun VaccinationTrackerScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(paddingValues)
                     .padding(horizontal = 16.dp),
                 contentPadding = PaddingValues(top = 10.dp, bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)

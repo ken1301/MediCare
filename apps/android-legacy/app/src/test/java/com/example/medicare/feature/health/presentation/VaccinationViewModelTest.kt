@@ -87,6 +87,67 @@ class VaccinationViewModelTest {
     }
 
     @Test
+    fun invalidProfileAndDoseIds_areRejectedWithoutCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeVaccinationApi()
+            val viewModel = VaccinationViewModel(api)
+            val request = CreateVaccinationRequest(
+                vaccineName = "BCG",
+                doseNumber = 1,
+                status = "PLANNED",
+                date = "2026-09-01"
+            )
+
+            viewModel.loadVaccinations(0L)
+            assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.error)
+            viewModel.createVaccinationPlan(0L, request) { }
+            viewModel.administerDose(0L, AdministerDoseRequest("2026-09-01", "Clinic")) { }
+            viewModel.updateScheduledDose(0L, UpdateScheduledDoseRequest("2026-09-01")) { }
+
+            assertEquals(0, api.createVaccinationPlanCallCount)
+            assertEquals(0, api.administerDoseCallCount)
+            assertEquals(0, api.updateScheduledDoseCallCount)
+            assertEquals("Mũi tiêm không hợp lệ", viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun staleAdministerFailure_doesNotOverwriteNewlySelectedProfileState() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val completable = CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>()
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[2L] = emptyList()
+                administerDoseCompletable = completable
+            }
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+            viewModel.administerDose(
+                doseId = 10L,
+                request = AdministerDoseRequest("2026-09-01", "Clinic")
+            ) { }
+            testScheduler.runCurrent()
+            viewModel.loadVaccinations(2L)
+            advanceUntilIdle()
+
+            completable.completeExceptionally(IOException("stale administer failure"))
+            advanceUntilIdle()
+
+            assertEquals(2L, viewModel.uiState.value.profileId)
+            assertEquals(null, viewModel.uiState.value.error)
+            assertFalse(viewModel.uiState.value.isSubmitting)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun createVaccinationPlan_userMessage_masksIOExceptionWithUrlAndDoesNotCallCallback() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
