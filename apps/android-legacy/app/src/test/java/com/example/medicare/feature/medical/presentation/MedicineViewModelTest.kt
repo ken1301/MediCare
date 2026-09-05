@@ -210,6 +210,34 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun toggleDose_rejectsInvalidOrUnknownLogWithoutMutatingStateOrCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val checkInCalls = mutableListOf<Long>()
+            api.checkInLambda = { logId, _ ->
+                checkInCalls += logId
+                Response.success(ApiResponse(success = true, data = Unit))
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            viewModel.fetchTodaySchedule(1L)
+            advanceUntilIdle()
+
+            viewModel.toggleDose(logId = 0L, currentTaken = false, targetProfileId = 1L)
+            viewModel.toggleDose(logId = 999L, currentTaken = false, targetProfileId = 1L)
+            advanceUntilIdle()
+
+            val state = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals(0, state.takenCount)
+            assertEquals("Lịch thuốc không hợp lệ", viewModel.actionMessage.value)
+            assertTrue(checkInCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun toggleDose_failureWithExplicitTargetProfile_callsGetTodayLogsWithTargetProfileId() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

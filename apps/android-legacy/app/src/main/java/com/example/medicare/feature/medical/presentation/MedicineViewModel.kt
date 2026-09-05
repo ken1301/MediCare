@@ -42,6 +42,8 @@ import kotlinx.coroutines.withContext
 
 private class MedicineActionException(message: String) : RuntimeException(message)
 
+private const val INVALID_MEDICATION_LOG_MESSAGE = "Lịch thuốc không hợp lệ"
+
 sealed class CabinetState {
     data object Loading : CabinetState()
     data class Success(
@@ -426,6 +428,10 @@ class MedicineViewModel(
         viewModelScope.launch(ioDispatcher) {
             toggleMutex.withLock {
                 val current = _scheduleState.value as? ScheduleState.Success ?: return@withLock
+                if (logId <= 0L || current.sections.none { section -> section.items.any { item -> item.id == logId } }) {
+                    _actionMessage.value = INVALID_MEDICATION_LOG_MESSAGE
+                    return@withLock
+                }
                 _scheduleState.value = current.copy(
                     sections = current.sections.map { section ->
                         section.copy(
