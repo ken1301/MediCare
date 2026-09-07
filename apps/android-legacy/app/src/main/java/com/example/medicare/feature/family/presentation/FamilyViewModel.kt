@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 private val FAMILY_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
 internal const val MAX_DEPENDENT_NAME_LENGTH = 100
+internal const val INVALID_FAMILY_ID_MESSAGE = "Gia đình không hợp lệ"
 private const val MAX_DEPENDENT_RELATIONSHIP_LENGTH = 50
 private val DEPENDENT_GENDER_OPTIONS = setOf("Nam", "Nữ", "Khác")
 
@@ -76,7 +77,7 @@ class FamilyViewModel(
     init {
         viewModelScope.launch {
             val activeIdStr = repository.getActiveFamilyId()
-            val id = activeIdStr?.toLongOrNull()
+            val id = activeIdStr?.toLongOrNull()?.takeIf { it > 0L }
             var shouldLoad = false
             _uiState.update { current ->
                 if (current.activeFamilyId != null) {
@@ -126,6 +127,10 @@ class FamilyViewModel(
     }
 
     fun selectFamily(familyId: Long) {
+        if (familyId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_FAMILY_ID_MESSAGE) }
+            return
+        }
         val token = detailRequestToken.incrementAndGet()
         invitationsRequestToken.incrementAndGet()
         joinCodeRequestToken.incrementAndGet()
@@ -148,6 +153,10 @@ class FamilyViewModel(
     }
 
     private fun loadActiveFamilyDetail(familyId: Long) {
+        if (familyId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_FAMILY_ID_MESSAGE) }
+            return
+        }
         val token = detailRequestToken.incrementAndGet()
         loadActiveFamilyDetailInternal(familyId, token)
     }
@@ -155,6 +164,10 @@ class FamilyViewModel(
     private fun loadActiveFamilyDetailInternal(familyId: Long, requestToken: Long) {
         viewModelScope.launch {
             if (requestToken != detailRequestToken.get()) return@launch
+            if (familyId <= 0L) {
+                _uiState.update { it.copy(isLoading = false, error = INVALID_FAMILY_ID_MESSAGE) }
+                return@launch
+            }
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result = repository.getFamilyById(familyId)
             if (requestToken != detailRequestToken.get()) return@launch

@@ -24,6 +24,15 @@ class FamilyRepositoryContractTest {
     }
 
     @Test
+    fun requireValidFamilyId_rejectsNonPositiveIds() {
+        listOf(0L, -1L).forEach { familyId ->
+            assertThrows(IllegalStateException::class.java) {
+                familyId.requireValidFamilyId("invalid family")
+            }
+        }
+    }
+
+    @Test
     fun normalized_dependentDoesNotInventFamilyMemberIdZero() {
         val response = FamilyDetailResponse(
             id = 10L,

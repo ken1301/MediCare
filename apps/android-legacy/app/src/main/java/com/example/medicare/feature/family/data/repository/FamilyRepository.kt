@@ -26,6 +26,9 @@ private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 internal fun Long?.requireValidProfileId(message: String): Long =
     this?.takeIf { it > 0L } ?: throw IllegalStateException(message)
 
+internal fun Long.requireValidFamilyId(message: String): Long =
+    takeIf { it > 0L } ?: throw IllegalStateException(message)
+
 class FamilyRepository(
     private val familyApi: FamilyApi,
     private val dataStoreManager: SecureSessionManager
@@ -41,6 +44,7 @@ class FamilyRepository(
 
     override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> {
         return try {
+            familyId.requireValidFamilyId("Family id must be positive")
             val response = familyApi.getFamilyById(familyId)
             Result.success(response.requireData("Không thể tải thông tin gia đình").normalized())
         } catch (e: Exception) {

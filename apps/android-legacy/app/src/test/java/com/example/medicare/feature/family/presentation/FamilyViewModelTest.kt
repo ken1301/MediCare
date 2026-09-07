@@ -120,6 +120,26 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun selectFamily_rejectsNonPositiveIdBeforeChangingContext() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource()
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.selectFamily(0L)
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.uiState.value.activeFamilyId)
+            assertEquals(INVALID_FAMILY_ID_MESSAGE, viewModel.uiState.value.error)
+            assertEquals(null, repository.savedActiveFamilyId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun createFamily_ignoresDuplicateSubmitWhileBusy() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
