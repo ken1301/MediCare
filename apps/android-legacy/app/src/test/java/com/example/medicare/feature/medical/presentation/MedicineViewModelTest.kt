@@ -307,6 +307,84 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun scheduleEntryPoints_rejectInvalidIdsWithoutCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            var createError: String? = null
+
+            viewModel.fetchTodaySchedule(0L)
+            viewModel.fetchSchedules(0L)
+            viewModel.createSchedule(
+                profileId = 0L,
+                medicineName = "Paracetamol",
+                dosage = "500mg",
+                timesPerDay = 1,
+                startDate = "2026-09-07",
+                endDate = "2026-09-07",
+                notes = null,
+                onSuccess = {},
+                onError = { createError = it }
+            )
+            viewModel.deleteSchedule(0L, profileId = 1L)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.scheduleState.value is ScheduleState.Error)
+            assertEquals("Hồ sơ sức khỏe không hợp lệ", createError)
+            assertTrue(api.getTodayLogsCalls.isEmpty())
+            assertEquals("Lịch thuốc không hợp lệ", viewModel.actionMessage.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun fetchSchedules_ignoresStaleResponseAfterProfileSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi().apply {
+                getMedicationSchedulesLambda = { profileId ->
+                    if (profileId == 1L) staleGate.await()
+                    Response.success(
+                        ApiResponse(
+                            success = true,
+                            data = PagedMedicationResponse(
+                                content = listOf(
+                                    MedicationScheduleResponse(
+                                        id = profileId,
+                                        healthProfileId = profileId,
+                                        medicineName = "Profile $profileId"
+                                    )
+                                )
+                            ),
+                            message = "ok"
+                        )
+                    )
+                }
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L)
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+
+            viewModel.fetchSchedules(1L)
+            testScheduler.runCurrent()
+            viewModel.fetchSchedules(2L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.schedules.value.map { it.id })
+            staleGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf(2L), viewModel.schedules.value.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun parseScheduledLocalTime_convertsIsoOffsetToSystemDefaultLocalTime_andPreservesUnzonedSemantics() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -661,6 +739,7 @@ private class FakeMedicineApi : MedicineApi {
     var deleteError: Throwable? = null
 
     val getTodayLogsCalls = mutableListOf<Long>()
+    var getMedicationSchedulesLambda: (suspend (Long) -> Response<ApiResponse<PagedMedicationResponse>>)? = null
     var checkInError: Throwable? = null
     var checkInResponse: Response<ApiResponse<Unit>> = Response.success(
         ApiResponse(success = true, data = Unit)
@@ -727,7 +806,8 @@ private class FakeMedicineApi : MedicineApi {
         page: Int,
         size: Int,
         sort: String
-    ): Response<ApiResponse<PagedMedicationResponse>> = TODO("Not implemented")
+    ): Response<ApiResponse<PagedMedicationResponse>> = getMedicationSchedulesLambda?.invoke(profileId)
+        ?: Response.success(ApiResponse(success = true, data = PagedMedicationResponse(), message = "ok"))
 
     override suspend fun createMedicationSchedule(
         profileId: Long,

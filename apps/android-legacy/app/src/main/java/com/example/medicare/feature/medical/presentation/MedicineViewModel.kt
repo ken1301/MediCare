@@ -43,6 +43,8 @@ import kotlinx.coroutines.withContext
 private class MedicineActionException(message: String) : RuntimeException(message)
 
 private const val INVALID_MEDICATION_LOG_MESSAGE = "Lịch thuốc không hợp lệ"
+private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
+private const val INVALID_SCHEDULE_ID_MESSAGE = "Lịch thuốc không hợp lệ"
 
 sealed class CabinetState {
     data object Loading : CabinetState()
@@ -83,6 +85,7 @@ class MedicineViewModel(
 
     private val fetchCabinetGeneration = AtomicLong(0L)
     private val fetchScheduleGeneration = AtomicLong(0L)
+    private val fetchScheduleListGeneration = AtomicLong(0L)
     private val actionInFlight = AtomicBoolean(false)
 
     private val _cabinetState = MutableStateFlow<CabinetState>(CabinetState.Loading)
@@ -107,6 +110,7 @@ class MedicineViewModel(
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
 
     private var currentScheduleProfileId: Long? = null
+    private var currentScheduleListProfileId: Long? = null
     private val toggleMutex = Mutex()
 
     private fun beginAction(): Boolean {
@@ -348,8 +352,13 @@ class MedicineViewModel(
     }
 
     fun fetchTodaySchedule(profileId: Long) {
-        currentScheduleProfileId = profileId
         val requestId = fetchScheduleGeneration.incrementAndGet()
+        if (profileId <= 0L) {
+            currentScheduleProfileId = null
+            _scheduleState.value = ScheduleState.Error(INVALID_PROFILE_ID_MESSAGE)
+            return
+        }
+        currentScheduleProfileId = profileId
         viewModelScope.launch(ioDispatcher) {
             fetchTodayScheduleInternal(profileId, showLoading = true, requestId = requestId)
         }
@@ -466,14 +475,24 @@ class MedicineViewModel(
     }
 
     fun fetchSchedules(profileId: Long) {
+        if (profileId <= 0L) {
+            _actionMessage.value = INVALID_PROFILE_ID_MESSAGE
+            return
+        }
+        currentScheduleListProfileId = profileId
+        val requestId = fetchScheduleListGeneration.incrementAndGet()
         viewModelScope.launch(ioDispatcher) {
+            if (fetchScheduleListGeneration.get() != requestId || currentScheduleListProfileId != profileId) return@launch
             try {
                 val response = medicineApi.getMedicationSchedules(profileId)
+                if (fetchScheduleListGeneration.get() != requestId || currentScheduleListProfileId != profileId) return@launch
                 if (response.isSuccessful) {
                     _schedules.value = response.requireData("Không thể tải lịch thuốc").content
                 }
             } catch (e: Exception) {
-                _actionMessage.value = e.userMessage("Không thể tải danh sách lịch thuốc")
+                if (fetchScheduleListGeneration.get() == requestId && currentScheduleListProfileId == profileId) {
+                    _actionMessage.value = e.userMessage("Không thể tải danh sách lịch thuốc")
+                }
             }
         }
     }
@@ -491,6 +510,10 @@ class MedicineViewModel(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
+        if (profileId <= 0L) {
+            onError(INVALID_PROFILE_ID_MESSAGE)
+            return
+        }
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -538,6 +561,10 @@ class MedicineViewModel(
     }
 
     fun deleteSchedule(scheduleId: Long, profileId: Long? = null) {
+        if (scheduleId <= 0L) {
+            _actionMessage.value = INVALID_SCHEDULE_ID_MESSAGE
+            return
+        }
         viewModelScope.launch(ioDispatcher) {
             try {
                 val deleteResponse = medicineApi.deleteMedicationSchedule(scheduleId)
