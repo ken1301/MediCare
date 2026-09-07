@@ -25,6 +25,7 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
     List<ReportTicket> findAllByReportedPostId(Long reportedPostId);
     List<ReportTicket> findAllByReportedChatMessageId(Long reportedChatMessageId);
     List<ReportTicket> findAllByReportedCommentId(Long reportedCommentId);
+    List<ReportTicket> findAllByReportedCommentIdIn(java.util.Collection<Long> reportedCommentIds);
     boolean existsByReporterIdAndReportedPostIdAndStatus(Long reporterId, Long reportedPostId, ReportStatus status);
     boolean existsByReporterIdAndReportedChatMessageIdAndStatus(Long reporterId, Long reportedChatMessageId, ReportStatus status);
     boolean existsByReporterIdAndReportedCommentIdAndStatus(Long reporterId, Long reportedCommentId, ReportStatus status);

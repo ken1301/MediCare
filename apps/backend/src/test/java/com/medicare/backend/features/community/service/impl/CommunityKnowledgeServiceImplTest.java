@@ -153,13 +153,15 @@ class CommunityKnowledgeServiceImplTest {
                         .build()));
         when(reportTicketRepository.findAllByReportedPostId(99L)).thenReturn(List.of());
         when(groupPostCommentRepository.findAllByGroupPostId(99L)).thenReturn(List.of(comment));
-        when(reportTicketRepository.findAllByReportedCommentId(50L)).thenReturn(List.of(report));
+        when(reportTicketRepository.findAllByReportedCommentIdIn(List.of(50L))).thenReturn(List.of(report));
 
         service.deleteGroupPost(99L);
 
         assertThat(report.getStatus()).isEqualTo(com.medicare.backend.features.community.enums.ReportStatus.RESOLVED);
         assertThat(report.getReportedComment()).isNull();
         verify(reportTicketRepository).save(report);
+        verify(reportTicketRepository).findAllByReportedCommentIdIn(List.of(50L));
+        verify(reportTicketRepository, never()).findAllByReportedCommentId(anyLong());
         verify(groupPostCommentRepository).deleteAllByGroupPostId(99L);
     }
 

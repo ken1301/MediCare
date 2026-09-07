@@ -1139,17 +1139,28 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         });
         groupPostRepository.clearRepliesByPostId(postId);
         groupPostLikeRepository.deleteAllByGroupPostId(postId);
-        groupPostCommentRepository.findAllByGroupPostId(postId).forEach(comment ->
-                reportTicketRepository.findAllByReportedCommentId(comment.getId()).forEach(report -> {
-                    if (report.getStatus() == ReportStatus.PENDING) {
-                        report.setStatus(ReportStatus.RESOLVED);
-                        report.setResolvedBy(resolvedBy);
-                        report.setResolvedAt(Instant.now());
-                    }
-                    report.setReportedComment(null);
-                    reportTicketRepository.save(report);
-                })
-        );
+        List<GroupPostComment> comments = groupPostCommentRepository.findAllByGroupPostId(postId);
+        List<Long> commentIds = comments.stream()
+                .map(GroupPostComment::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Map<Long, List<ReportTicket>> reportsByCommentId = commentIds.isEmpty()
+                ? Map.of()
+                : reportTicketRepository.findAllByReportedCommentIdIn(commentIds).stream()
+                .filter(report -> report.getReportedComment() != null
+                        && report.getReportedComment().getId() != null)
+                .collect(java.util.stream.Collectors.groupingBy(report -> report.getReportedComment().getId()));
+        for (GroupPostComment comment : comments) {
+            for (ReportTicket report : reportsByCommentId.getOrDefault(comment.getId(), List.of())) {
+                if (report.getStatus() == ReportStatus.PENDING) {
+                    report.setStatus(ReportStatus.RESOLVED);
+                    report.setResolvedBy(resolvedBy);
+                    report.setResolvedAt(Instant.now());
+                }
+                report.setReportedComment(null);
+                reportTicketRepository.save(report);
+            }
+        }
         groupPostCommentRepository.deleteAllByGroupPostId(postId);
     }
 
