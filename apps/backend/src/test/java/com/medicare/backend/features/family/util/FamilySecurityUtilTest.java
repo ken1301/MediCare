@@ -283,6 +283,21 @@ class FamilySecurityUtilTest {
     }
 
     @Test
+    void nonPositiveIds_failClosedWithoutRepositoryLookup() {
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkUserBelongsToFamily(0L));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(-1L));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanWriteHealthProfile(0L));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfileInFamily(0L, 1L));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> familySecurityUtil.checkHealthProfileBelongsToFamily(1L, 0L));
+        verifyNoInteractions(userRepository, familyMemberRepository, healthProfileRepository, profilePrivacyGrantRepository);
+    }
+
+    @Test
     void checkCanReadHealthProfile_familyMismatch_doesNotExposeInternalIds() {
         User viewer = user(1L, "viewer@example.com");
         Family family = family(100L);

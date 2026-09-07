@@ -44,10 +44,16 @@ public class FamilySecurityUtil {
     }
 
     public void checkUserBelongsToFamily(Long familyId) {
+        if (familyId == null || familyId <= 0L) {
+            throw new AccessDeniedException("Gia đình không hợp lệ");
+        }
         checkUserBelongsToFamily(familyId, getCurrentUser());
     }
 
     private void checkUserBelongsToFamily(Long familyId, User currentUser) {
+        if (familyId == null || familyId <= 0L) {
+            throw new AccessDeniedException("Gia đình không hợp lệ");
+        }
         boolean belongs = familyMemberRepository.findByFamilyIdAndUserId(familyId, currentUser.getId()).isPresent();
         if (!belongs) {
             throw new AccessDeniedException("Bạn không có quyền truy cập gia đình này");
@@ -55,7 +61,7 @@ public class FamilySecurityUtil {
     }
 
     public HealthProfile checkCanReadHealthProfile(Long profileId) {
-        if (profileId == null) {
+        if (profileId == null || profileId <= 0L) {
             throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
         }
 
@@ -121,7 +127,7 @@ public class FamilySecurityUtil {
     }
 
     public void checkCanReadHealthProfileInFamily(Long profileId, Long familyId) {
-        if (profileId == null || familyId == null) {
+        if (profileId == null || profileId <= 0L || familyId == null || familyId <= 0L) {
             throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
@@ -132,7 +138,7 @@ public class FamilySecurityUtil {
     }
 
     public void checkCanReadHealthProfileInFamily(HealthProfile profile, Long familyId) {
-        if (profile == null || familyId == null) {
+        if (profile == null || familyId == null || familyId <= 0L) {
             throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
@@ -141,7 +147,7 @@ public class FamilySecurityUtil {
 
     /** Authorizes a preloaded profile using the already resolved principal. */
     public void checkCanReadHealthProfileInFamily(HealthProfile profile, Long familyId, User currentUser) {
-        if (profile == null || familyId == null || currentUser == null) {
+        if (profile == null || familyId == null || familyId <= 0L || currentUser == null) {
             throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
@@ -173,7 +179,7 @@ public class FamilySecurityUtil {
     }
 
     public void checkCanWriteHealthProfile(Long profileId) {
-        if (profileId == null) {
+        if (profileId == null || profileId <= 0L) {
             throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
         }
 
@@ -206,7 +212,7 @@ public class FamilySecurityUtil {
     }
 
     public void checkHealthProfileBelongsToFamily(Long profileId, Long familyId) {
-        if (profileId == null || familyId == null) {
+        if (profileId == null || profileId <= 0L || familyId == null || familyId <= 0L) {
             throw new AccessDeniedException("Cần có thông tin gia đình và hồ sơ sức khỏe");
         }
 
