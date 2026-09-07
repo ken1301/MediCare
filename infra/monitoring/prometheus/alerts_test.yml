@@ -143,3 +143,70 @@ tests:
       - eval_time: 17m
         alertname: MediCareAiGatewayLatencyHigh
         exp_alerts: []
+  # 6. Backup availability: missing/failed runs fire, a successful run resolves the alert.
+  - interval: 1m
+    input_series:
+      - series: 'medicare_backup_available{job="medicare-backup",component="postgresql_media"}'
+        values: '1 1 0 0 0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: MediCareBackupUnavailable
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: MediCareBackupUnavailable
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MediCareBackupUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backup
+              job: medicare-backup
+              component: postgresql_media
+            exp_annotations:
+              summary: MediCare encrypted backup has no successful run
+              description: The backup exporter has not observed a successful PostgreSQL/media backup.
+      - eval_time: 8m
+        alertname: MediCareBackupUnavailable
+        exp_alerts: []
+
+  # 7. Backup freshness: an age beyond 26 hours remains critical until it recovers.
+  - interval: 1m
+    input_series:
+      - series: 'medicare_backup_age_seconds{job="medicare-backup",component="postgresql_media"}'
+        values: '100 100 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100 100'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: MediCareBackupStale
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: MediCareBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backup
+              job: medicare-backup
+              component: postgresql_media
+            exp_annotations:
+              summary: MediCare encrypted backup is stale
+              description: The last successful PostgreSQL/media backup is older than the 26-hour release threshold.
+      - eval_time: 18m
+        alertname: MediCareBackupStale
+        exp_alerts: []
+
+  # 8. Backup exporter target disappearance is visible as unavailable.
+  - interval: 1m
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: MediCareBackupUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: MediCareBackupUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backup
+              job: medicare-backup
+            exp_annotations:
+              summary: MediCare encrypted backup has no successful run
+              description: The backup exporter has not observed a successful PostgreSQL/media backup.

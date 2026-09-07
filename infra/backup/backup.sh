@@ -17,6 +17,7 @@ cd "$ROOT_DIR"
 : "${BACKUP_DATABASE_USERNAME:=}"
 : "${BACKUP_DATABASE_PASSWORD_FILE:=}"
 : "${BACKUP_DATABASE_NETWORK:=bridge}"
+: "${BACKUP_STATUS_FILE:=$BACKUP_DIR/status.env}"
 
 if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
   echo "BACKUP_RETENTION_DAYS must be a positive decimal integer: $BACKUP_RETENTION_DAYS" >&2
@@ -46,7 +47,7 @@ validate_external_database_config() {
 if [[ -n "$BACKUP_DATABASE_URL" ]]; then
   validate_external_database_config
 fi
-for command_name in age sha256sum docker; do
+for command_name in age sha256sum docker awk; do
   command -v "$command_name" >/dev/null || {
     echo "Required command is unavailable: $command_name" >&2
     exit 1
@@ -71,11 +72,41 @@ fi
 
 mkdir -p "$staging_dir"
 chmod 700 "$staging_dir"
+mkdir -p "$(dirname -- "$BACKUP_STATUS_FILE")"
+
+attempt_timestamp="$(date -u +%s)"
+write_status() {
+  local attempt_at="$1"
+  local success_at="${2:-}"
+  local previous_success=0
+  local status_tmp="${BACKUP_STATUS_FILE}.tmp.$$"
+
+  if [[ -z "$success_at" && -f "$BACKUP_STATUS_FILE" ]]; then
+    previous_success="$(awk -F= '$1 == "last_success_timestamp_seconds" { print $2; exit }' "$BACKUP_STATUS_FILE" 2>/dev/null || true)"
+    [[ "$previous_success" =~ ^[0-9]+$ ]] || previous_success=0
+    success_at="$previous_success"
+  fi
+  [[ "$success_at" =~ ^[0-9]+$ ]] || success_at=0
+
+  {
+    printf 'last_attempt_timestamp_seconds=%s\n' "$attempt_at"
+    printf 'last_success_timestamp_seconds=%s\n' "$success_at"
+  } > "$status_tmp"
+  chmod 600 "$status_tmp"
+  mv -f -- "$status_tmp" "$BACKUP_STATUS_FILE"
+}
 
 cleanup() {
+  local exit_status=$?
+  if (( exit_status == 0 )); then
+    write_status "$attempt_timestamp" "$(date -u +%s)" || true
+  else
+    write_status "$attempt_timestamp" || true
+  fi
   if [[ -d "$staging_dir" ]]; then
     rm -rf "$staging_dir"
   fi
+  exit "$exit_status"
 }
 trap cleanup EXIT
 

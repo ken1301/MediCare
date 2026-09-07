@@ -33,6 +33,7 @@ node_modules/
 out/
 
 # Docker and local runtime data
+/backups/
 docker-volumes/
 apps/backend/pgdata/
 /.secrets/

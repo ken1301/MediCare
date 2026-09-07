@@ -2,6 +2,27 @@ groups:
   - name: medicare-backend
     interval: 30s
     rules:
+      - alert: MediCareBackupUnavailable
+        expr: |
+          absent(medicare_backup_available{job="medicare-backup"})
+          or medicare_backup_available{job="medicare-backup"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          service: medicare-backup
+        annotations:
+          summary: MediCare encrypted backup has no successful run
+          description: The backup exporter has not observed a successful PostgreSQL/media backup.
+
+      - alert: MediCareBackupStale
+        expr: medicare_backup_age_seconds{job="medicare-backup"} > 93600
+        for: 15m
+        labels:
+          severity: critical
+          service: medicare-backup
+        annotations:
+          summary: MediCare encrypted backup is stale
+          description: The last successful PostgreSQL/media backup is older than the 26-hour release threshold.
       - alert: MediCareBackendMetricsUnavailable
         expr: |
           absent(up{job="medicare-backend"})

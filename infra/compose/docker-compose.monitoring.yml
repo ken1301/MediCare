@@ -24,6 +24,8 @@ services:
         condition: service_healthy
       medicare-alertmanager:
         condition: service_started
+      medicare-backup-exporter:
+        condition: service_started
     volumes:
       - ../monitoring/prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
@@ -52,6 +54,22 @@ services:
     networks:
       - medicare-network
 
+  medicare-backup-exporter:
+    build:
+      context: ../../infra/backup
+      dockerfile: Dockerfile.metrics
+    container_name: medicare-backup-exporter
+    restart: unless-stopped
+    profiles: [monitoring]
+    environment:
+      BACKUP_STATUS_FILE: /var/lib/medicare-backup/status.env
+    volumes:
+      # Mount only the non-sensitive status directory, never the encrypted archives or key.
+      - ${BACKUP_STATUS_DIR:-./backups}:/var/lib/medicare-backup:ro
+    expose:
+      - "9108"
+    networks:
+      - medicare-network
   medicare-grafana:
     image: grafana/grafana:11.2.0
     container_name: medicare-grafana
