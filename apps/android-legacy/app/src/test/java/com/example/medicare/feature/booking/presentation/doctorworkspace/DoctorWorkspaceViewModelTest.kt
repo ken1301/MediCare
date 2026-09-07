@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.CompletableDeferred
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DoctorWorkspaceViewModelTest {
@@ -155,6 +156,50 @@ class DoctorWorkspaceViewModelTest {
             assertEquals("Không thể từ chối lúc này", state.error)
             assertTrue(state.busyBookingIds.isEmpty())
             assertEquals(BookingStatus.PENDING, state.bookings.single().status)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadBookings_ignoresStaleResponseAfterNewerRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val staleGate = CompletableDeferred<Unit>()
+            var calls = 0
+            val stale = booking(
+                id = 1L,
+                patientId = 10L,
+                type = BookingRequestType.ONLINE_CHAT,
+                status = BookingStatus.PENDING
+            )
+            val fresh = booking(
+                id = 2L,
+                patientId = 11L,
+                type = BookingRequestType.ONLINE_CHAT,
+                status = BookingStatus.APPROVED
+            )
+            val repository = FakeDoctorWorkspaceBookingDataSource(
+                getDoctorBookingsHandler = {
+                    if (calls++ == 0) {
+                        staleGate.await()
+                        listOf(stale)
+                    } else {
+                        listOf(fresh)
+                    }
+                }
+            )
+            val viewModel = DoctorWorkspaceViewModel(repository)
+            testScheduler.runCurrent()
+
+            viewModel.loadBookings()
+            advanceUntilIdle()
+            assertEquals(listOf(fresh.id), viewModel.uiState.value.bookings.map { it.id })
+
+            staleGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(fresh.id), viewModel.uiState.value.bookings.map { it.id })
         } finally {
             Dispatchers.resetMain()
         }
@@ -416,6 +461,7 @@ class DoctorWorkspaceViewModelTest {
 
 private class FakeDoctorWorkspaceBookingDataSource(
     private val doctorBookings: List<BookingResponse> = emptyList(),
+    private val getDoctorBookingsHandler: (suspend () -> List<BookingResponse>)? = null,
     private val getDoctorBookingsError: Exception? = null,
     private val approveResult: Result<BookingResponse> = Result.failure(IllegalStateException("approve not configured")),
     private val approveError: Exception? = null,
@@ -427,6 +473,7 @@ private class FakeDoctorWorkspaceBookingDataSource(
     override suspend fun getDoctors(): List<DoctorSummary> = emptyList()
     override suspend fun getMyBookings(): List<BookingResponse> = emptyList()
     override suspend fun getDoctorBookings(): List<BookingResponse> {
+        getDoctorBookingsHandler?.let { return it() }
         getDoctorBookingsError?.let { throw it }
         return doctorBookings
     }

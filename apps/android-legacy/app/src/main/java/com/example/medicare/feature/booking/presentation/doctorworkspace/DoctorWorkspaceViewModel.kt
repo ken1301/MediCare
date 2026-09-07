@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.launch
 
 private const val APPROVE_EMPTY_RESPONSE_MESSAGE = "Thiếu dữ liệu phản hồi khi chấp nhận yêu cầu"
@@ -35,24 +36,37 @@ class DoctorWorkspaceViewModel(
     private val _uiState = MutableStateFlow(DoctorWorkspaceUiState())
     val uiState: StateFlow<DoctorWorkspaceUiState> = _uiState.asStateFlow()
     private val actionClaims = ConcurrentHashMap.newKeySet<Long>()
+    private val bookingsRequestToken = AtomicLong(0L)
 
     init {
         loadBookings()
     }
 
     fun loadBookings() {
+        val requestToken = bookingsRequestToken.incrementAndGet()
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
                 val bookings = repository.getDoctorBookings()
+                if (requestToken != bookingsRequestToken.get()) return@launch
                 val deduped = prioritizeDoctorWorkspaceBookings(bookings)
-                _uiState.update { it.copy(isLoading = false, bookings = deduped) }
+                _uiState.update { current ->
+                    if (requestToken == bookingsRequestToken.get()) {
+                        current.copy(isLoading = false, bookings = deduped)
+                    } else {
+                        current
+                    }
+                }
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
-                    )
+                _uiState.update { current ->
+                    if (requestToken == bookingsRequestToken.get()) {
+                        current.copy(
+                            isLoading = false,
+                            error = e.userMessage(DOCTOR_WORKSPACE_FALLBACK_ERROR)
+                        )
+                    } else {
+                        current
+                    }
                 }
             }
         }
