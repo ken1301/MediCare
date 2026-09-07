@@ -110,6 +110,39 @@ class AppointmentViewModelTest {
         }
     }
     @Test
+    fun cancelAndComplete_rejectInvalidIdsBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeAppointmentApi()
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.cancelAppointment(appointmentId = 0L, profileId = 42L)
+            advanceUntilIdle()
+
+            assertEquals(0, api.cancelCallCount)
+            assertEquals("Lịch hẹn không hợp lệ", viewModel.actionError.value)
+
+            viewModel.completeAppointment(appointmentId = 0L, profileId = 42L)
+            advanceUntilIdle()
+
+            assertEquals(0, api.completeCallCount)
+            assertEquals("Lịch hẹn không hợp lệ", viewModel.actionError.value)
+
+            viewModel.cancelAppointment(appointmentId = 11L, profileId = 0L)
+            advanceUntilIdle()
+            viewModel.completeAppointment(appointmentId = 11L, profileId = 0L)
+            advanceUntilIdle()
+
+            assertEquals(0, api.cancelCallCount)
+            assertEquals(0, api.completeCallCount)
+            assertEquals("Chưa chọn hồ sơ sức khỏe hợp lệ", viewModel.actionError.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun completeAppointment_exposesFailureInsteadOfSilentlyKeepingStaleState() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -303,6 +336,7 @@ private class FakeAppointmentApi(
     private val completeResponse: Response<ApiResponse<AppointmentResponse>> = successResponse(),
 ) : AppointmentApi {
     var cancelCallCount = 0
+    var completeCallCount = 0
     var cancelCompletable: CompletableDeferred<Response<ApiResponse<AppointmentResponse>>>? = null
     var getAppointmentsHandler: (suspend (Long) -> Response<ApiResponse<List<AppointmentResponse>>>)? = null
     override suspend fun getAppointments(
@@ -330,7 +364,10 @@ private class FakeAppointmentApi(
 
     override suspend fun completeAppointment(
         appointmentId: Long,
-    ): Response<ApiResponse<AppointmentResponse>> = completeResponse
+    ): Response<ApiResponse<AppointmentResponse>> {
+        completeCallCount++
+        return completeResponse
+    }
 }
 
 private fun successResponse(): Response<ApiResponse<AppointmentResponse>> = Response.success(

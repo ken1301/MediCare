@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val INVALID_PROFILE_MESSAGE = "Chưa chọn hồ sơ sức khỏe hợp lệ"
+private const val INVALID_APPOINTMENT_MESSAGE = "Lịch hẹn không hợp lệ"
 private const val LOAD_APPOINTMENTS_ERROR = "Không thể tải lịch hẹn"
 private const val CREATE_APPOINTMENT_ERROR = "Không thể tạo lịch hẹn"
 private const val CANCEL_APPOINTMENT_ERROR = "Không thể hủy lịch hẹn"
@@ -251,7 +252,14 @@ class AppointmentViewModel(
         if (!actionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(ioDispatcher) {
             try {
-                if (profileId <= 0L) return@launch
+                if (appointmentId <= 0L) {
+                    _actionError.value = INVALID_APPOINTMENT_MESSAGE
+                    return@launch
+                }
+                if (profileId <= 0L) {
+                    _actionError.value = INVALID_PROFILE_MESSAGE
+                    return@launch
+                }
 
                 _isActionLoading.value = true
                 _actionError.value = null
@@ -269,7 +277,14 @@ class AppointmentViewModel(
         if (!actionInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(ioDispatcher) {
             try {
-                if (profileId <= 0L) return@launch
+                if (appointmentId <= 0L) {
+                    _actionError.value = INVALID_APPOINTMENT_MESSAGE
+                    return@launch
+                }
+                if (profileId <= 0L) {
+                    _actionError.value = INVALID_PROFILE_MESSAGE
+                    return@launch
+                }
 
                 _isActionLoading.value = true
                 _actionError.value = null
