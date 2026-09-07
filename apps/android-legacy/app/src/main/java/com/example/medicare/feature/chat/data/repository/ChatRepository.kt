@@ -8,13 +8,10 @@ import com.example.medicare.feature.chat.data.remote.ChatSocketEvent
 import com.example.medicare.feature.chat.data.remote.ChatWebSocketClient
 import com.example.medicare.feature.chat.domain.model.ChatGroupPreview
 import com.example.medicare.feature.chat.domain.model.ChatMessage
-import com.example.medicare.feature.community.data.remote.ChatMessageResponseDto
 import com.example.medicare.feature.community.data.remote.CommunityApi
 import com.example.medicare.feature.community.data.remote.ReportPostRequest
 import com.example.medicare.feature.community.data.remote.SendGroupMessageRequest
 import com.google.gson.Gson
-import java.time.Instant
-import java.util.UUID
 
 sealed interface ChatRepositoryEvent {
     data object Connected : ChatRepositoryEvent
@@ -46,7 +43,7 @@ class ChatRepository(
         }
 
         val currentUserId = secureSessionManager.getUserId()
-        return response.requireData("Không thể tải lịch sử tin nhắn").content.map { it.toChatMessage(currentUserId) }
+        return response.requireData("Không thể tải lịch sử tin nhắn").content.mapNotNull { ChatMessagePayloadParser.mapGroup(it, currentUserId) }
     }
 
     override suspend fun loadGroupPreview(groupId: Long): ChatGroupPreview {
@@ -57,7 +54,7 @@ class ChatRepository(
     override suspend fun sendViaRest(groupId: Long, content: String): ChatMessage {
         val response = api.sendGroupMessage(groupId, SendGroupMessageRequest(content = content))
         val message = response.requireData("Không thể gửi tin nhắn", "Không nhận được tin nhắn mới")
-        return message.toChatMessage(secureSessionManager.getUserId())
+        return ChatMessagePayloadParser.mapGroup(message, secureSessionManager.getUserId()) ?: throw IllegalStateException("Không nhận được tin nhắn mới")
     }
 
     override fun connect(groupId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
@@ -96,21 +93,4 @@ class ChatRepository(
         response.requireSuccess("Không thể báo cáo tin nhắn")
     }
 
-    private fun ChatMessageResponseDto.toChatMessage(currentUserId: Long?): ChatMessage {
-        return ChatMessage(
-            id = id?.toString() ?: "remote-${UUID.randomUUID()}",
-            text = text.orEmpty(),
-            isMe = user?.userId != null && user.userId == currentUserId,
-            senderName = user?.name ?: "Thành viên",
-            senderId = user?.userId,
-            senderRole = user?.role,
-            timestamp = createdAt.toEpochMillisOrNow()
-        )
-    }
-
-    private fun String?.toEpochMillisOrNow(): Long {
-        if (this.isNullOrBlank()) return System.currentTimeMillis()
-        return runCatching { Instant.parse(this).toEpochMilli() }
-            .getOrDefault(System.currentTimeMillis())
-    }
 }

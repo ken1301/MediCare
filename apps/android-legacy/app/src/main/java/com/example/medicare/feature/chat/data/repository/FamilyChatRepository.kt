@@ -8,11 +8,8 @@ import com.example.medicare.feature.chat.data.remote.ChatSocketEvent
 import com.example.medicare.feature.chat.data.remote.FamilyChatWebSocketClient
 import com.example.medicare.feature.chat.domain.model.ChatMessage
 import com.example.medicare.feature.family.data.remote.FamilyApi
-import com.example.medicare.feature.family.domain.model.FamilyChatMessageResponse
 import com.example.medicare.feature.family.domain.model.FamilyChatPageResponse
 import com.google.gson.Gson
-import java.time.Instant
-import java.util.UUID
 
 interface FamilyChatDataSource {
     suspend fun loadHistory(familyId: Long, page: Int = 0, size: Int = 20): FamilyChatPageResponse
@@ -40,7 +37,7 @@ class FamilyChatRepository(
 
     override fun mapToChatMessages(pageResponse: FamilyChatPageResponse): List<ChatMessage> {
         val currentUserId = secureSessionManager.getUserId()
-        return pageResponse.content.map { it.toChatMessage(currentUserId) }
+        return pageResponse.content.mapNotNull { ChatMessagePayloadParser.mapFamily(it, currentUserId) }
     }
 
     override fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
@@ -70,23 +67,4 @@ class FamilyChatRepository(
 
     override fun disconnect() = webSocketClient.disconnect()
 
-    private fun FamilyChatMessageResponse.toChatMessage(currentUserId: Long?): ChatMessage {
-        val isMe = (user.id == currentUserId)
-        return ChatMessage(
-            id = id.toString(),
-            text = text,
-            isMe = isMe,
-            senderName = user.name,
-            senderId = user.id,
-            senderRole = "MEMBER",
-            replyPreview = null,
-            timestamp = createdAt.toEpochMillisOrNow()
-        )
-    }
-
-    private fun String?.toEpochMillisOrNow(): Long {
-        if (this.isNullOrBlank()) return System.currentTimeMillis()
-        return runCatching { Instant.parse(this).toEpochMilli() }
-            .getOrDefault(System.currentTimeMillis())
-    }
 }

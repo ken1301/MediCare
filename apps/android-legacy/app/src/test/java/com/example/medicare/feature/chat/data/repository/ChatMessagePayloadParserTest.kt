@@ -42,4 +42,15 @@ class ChatMessagePayloadParserTest {
         assertEquals("hello", result?.text)
         assertEquals(true, result?.isMe)
     }
+
+    @Test
+    fun parseGroup_rejectsNonPositiveMessageId() {
+        val result = ChatMessagePayloadParser.parseGroup(
+            payload = """{"id":0,"text":"hello","createdAt":"2026-09-07T00:00:00Z","user":{"userId":11,"fullName":"Member","role":"MEMBER"}}""",
+            currentUserId = 11L,
+            gson = gson,
+        )
+
+        assertNull(result)
+    }
 }
