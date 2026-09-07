@@ -162,9 +162,9 @@ fun AdminModerationScreen() {
         val contentLabel = report.normalizedContentType().moderationLabel()
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Xóa $contentLabel", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(com.example.medicare.R.string.admin_moderation_delete_title, contentLabel), fontWeight = FontWeight.Bold) },
             text = {
-                Text("Bạn có chắc muốn xóa $contentLabel bị báo cáo này không? Hành động này không thể hoàn tác.")
+                Text(stringResource(com.example.medicare.R.string.admin_moderation_delete_confirmation, contentLabel))
             },
             confirmButton = {
                 Button(
@@ -174,12 +174,12 @@ fun AdminModerationScreen() {
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Xóa $contentLabel", color = Color.White)
+                    Text(stringResource(com.example.medicare.R.string.admin_moderation_delete_action, contentLabel), color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Hủy")
+                    Text(stringResource(com.example.medicare.R.string.admin_moderation_cancel))
                 }
             },
         )
@@ -249,12 +249,12 @@ private fun ReportCard(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            Text("Lý do báo cáo", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
+            Text(stringResource(com.example.medicare.R.string.admin_moderation_reason_label), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
             Spacer(modifier = Modifier.height(4.dp))
             Text(report.reason, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
 
             Spacer(modifier = Modifier.height(14.dp))
-            Text("$contentTypeLabel bị báo cáo", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
+            Text(stringResource(com.example.medicare.R.string.admin_moderation_reported_content, contentTypeLabel), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
             Spacer(modifier = Modifier.height(6.dp))
             report.previewText?.takeIf { it.isNotBlank() }?.let {
                 Text(
@@ -271,7 +271,7 @@ private fun ReportCard(
                 report.previewImageUrl?.takeIf { it.isNotBlank() }?.let { imageUrl ->
                     AsyncImage(
                         model = imageUrl,
-                        contentDescription = "Ảnh xem trước",
+                        contentDescription = stringResource(com.example.medicare.R.string.admin_moderation_preview_content_description),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp),
@@ -307,14 +307,14 @@ private fun ReportCard(
                 ) {
                     androidx.compose.material3.Icon(Icons.Default.Delete, contentDescription = null, tint = Color.White)
                     Spacer(modifier = Modifier.size(8.dp))
-                    Text("Xóa $contentTypeLabel", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(com.example.medicare.R.string.admin_moderation_delete_action, contentTypeLabel), color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Bỏ qua", fontWeight = FontWeight.Bold)
+                    Text(stringResource(com.example.medicare.R.string.admin_moderation_dismiss_action), fontWeight = FontWeight.Bold)
                 }
             }
         }

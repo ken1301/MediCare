@@ -253,6 +253,14 @@
     <string name="admin_users_load_more_error">Không thể tải thêm người dùng</string>
     <string name="admin_users_empty">Không tìm thấy người dùng phù hợp</string>
     <string name="admin_moderation_load_more_error">Không thể tải thêm báo cáo</string>
+    <string name="admin_moderation_delete_title">Xóa %1$s</string>
+    <string name="admin_moderation_delete_confirmation">Bạn có chắc muốn xóa %1$s bị báo cáo này không? Hành động này không thể hoàn tác.</string>
+    <string name="admin_moderation_cancel">Hủy</string>
+    <string name="admin_moderation_reason_label">Lý do báo cáo</string>
+    <string name="admin_moderation_reported_content">%1$s bị báo cáo</string>
+    <string name="admin_moderation_preview_content_description">Ảnh xem trước</string>
+    <string name="admin_moderation_delete_action">Xóa %1$s</string>
+    <string name="admin_moderation_dismiss_action">Bỏ qua</string>
     <string name="admin_role_grant_title">Cấp quyền admin</string>
     <string name="admin_role_revoke_title">Gỡ quyền admin</string>
     <string name="admin_role_grant_description">Người dùng này sẽ có quyền truy cập khu vực quản trị. Chỉ cấp quyền cho tài khoản vận hành đáng tin cậy.</string>
