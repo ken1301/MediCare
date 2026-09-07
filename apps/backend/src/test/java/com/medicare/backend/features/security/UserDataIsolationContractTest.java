@@ -81,6 +81,54 @@ class UserDataIsolationContractTest {
     }
 
     @Test
+    void sharedPersonalProfile_activeFamilyScopesGrantLookup() {
+        Family activeFamily = family(10L);
+        Family otherFamily = family(20L);
+        User profileOwner = User.builder()
+                .email("owner@example.com")
+                .fullName("Owner")
+                .passwordHash("hash")
+                .build();
+        profileOwner.setId(2L);
+        HealthProfile profile = profile(99L, null, profileOwner);
+        FamilyRequestContext.set(activeFamily.getId(), FamilyRole.MEMBER);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findAllByUserIdWithFamily(1L))
+                .thenReturn(List.of(member(activeFamily, currentUser), member(otherFamily, currentUser)));
+        when(profilePrivacyGrantRepository
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(99L, 10L))
+                .thenReturn(true);
+
+        assertDoesNotThrow(() -> familySecurityUtil.checkCanReadHealthProfile(99L));
+    }
+
+    @Test
+    void sharedPersonalProfile_activeFamilyDoesNotUseGrantFromOtherFamily() {
+        Family activeFamily = family(10L);
+        Family otherFamily = family(20L);
+        User profileOwner = User.builder()
+                .email("owner@example.com")
+                .fullName("Owner")
+                .passwordHash("hash")
+                .build();
+        profileOwner.setId(2L);
+        HealthProfile profile = profile(99L, null, profileOwner);
+        FamilyRequestContext.set(activeFamily.getId(), FamilyRole.MEMBER);
+
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(99L)).thenReturn(Optional.of(profile));
+        when(familyMemberRepository.findAllByUserIdWithFamily(1L))
+                .thenReturn(List.of(member(activeFamily, currentUser), member(otherFamily, currentUser)));
+        when(profilePrivacyGrantRepository
+                .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(99L, 10L))
+                .thenReturn(false);
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familySecurityUtil.checkCanReadHealthProfile(99L));
+    }
+
+    @Test
     void familyProfilePair_deniesProfileFromDifferentFamilyEvenIfUserBelongsToBoth() {
         Family requestedFamily = family(10L);
         Family profileFamily = family(20L);

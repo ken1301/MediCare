@@ -71,9 +71,12 @@ public class FamilySecurityUtil {
             throw new AccessDeniedException("Hồ sơ sức khỏe không hợp lệ");
         }
 
-        // Relax check to allow cross-family navigation for members belonging to both families
-        // and prevent mismatch errors with globally active family ID in request headers.
+        Long activeFamilyId = FamilyRequestContext.getFamilyId();
         if (profile.getFamily() != null) {
+            if (activeFamilyId != null && !activeFamilyId.equals(profile.getFamily().getId())) {
+                throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe trong gia đình hiện tại");
+            }
+
             boolean belongs = familyMemberRepository
                     .findByFamilyIdAndUserId(profile.getFamily().getId(), currentUser.getId())
                     .isPresent();
@@ -91,15 +94,25 @@ public class FamilySecurityUtil {
             return profile;
         }
 
-        // Allow if currentUser and profile.getUser() share any family
+        // A selected family scopes shared personal-profile grants. Without a selected
+        // family, retain the legacy any-family behavior for backward compatibility.
         List<Long> familyIds = familyMemberRepository.findAllByUserIdWithFamily(currentUser.getId()).stream()
                 .filter(fm -> fm.getFamily() != null && fm.getFamily().getId() != null)
                 .map(fm -> fm.getFamily().getId())
                 .distinct()
                 .toList();
 
-        boolean hasActiveGrant = !familyIds.isEmpty() && profilePrivacyGrantRepository
-                .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(profile.getId(), familyIds);
+        boolean hasActiveGrant;
+        if (activeFamilyId != null) {
+            if (!familyIds.contains(activeFamilyId)) {
+                throw new AccessDeniedException("Bạn không thuộc gia đình hiện tại");
+            }
+            hasActiveGrant = profilePrivacyGrantRepository
+                    .existsByProfileIdAndFamilyIdAndRevokedAtIsNull(profile.getId(), activeFamilyId);
+        } else {
+            hasActiveGrant = !familyIds.isEmpty() && profilePrivacyGrantRepository
+                    .existsByProfileIdAndFamilyIdInAndRevokedAtIsNull(profile.getId(), familyIds);
+        }
 
         if (!hasActiveGrant) {
             throw new AccessDeniedException("Bạn không có quyền xem hồ sơ sức khỏe cá nhân này");
