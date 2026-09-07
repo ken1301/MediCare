@@ -44,6 +44,7 @@ private class MedicineActionException(message: String) : RuntimeException(messag
 
 private const val INVALID_MEDICATION_LOG_MESSAGE = "Lịch thuốc không hợp lệ"
 private const val OCR_IN_PROGRESS_MESSAGE = "Yêu cầu phân tích OCR khác đang được xử lý"
+private const val CABINET_CONTEXT_CHANGED_MESSAGE = "Tủ thuốc đã thay đổi, vui lòng tải lại trước khi thao tác"
 private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
 private const val INVALID_SCHEDULE_ID_MESSAGE = "Lịch thuốc không hợp lệ"
 
@@ -205,11 +206,15 @@ class MedicineViewModel(
             try {
                 val currentState = _cabinetState.value as? CabinetState.Success
                     ?: throw MedicineActionException("Không thể lấy thông tin tủ thuốc hiện tại")
+                val activeFamilyId = secureSessionManager.familyIdFlow.value
+                    ?: throw MedicineActionException("Chưa chọn gia đình")
+                if (currentState.familyId != activeFamilyId) {
+                    fetchCabinet(activeFamilyId)
+                    throw MedicineActionException(CABINET_CONTEXT_CHANGED_MESSAGE)
+                }
                 var cabinetId = currentState.cabinetId
                 if (cabinetId == 0L) {
-                    val fid = secureSessionManager.familyIdFlow.value
-                        ?: throw MedicineActionException("Chưa chọn gia đình")
-                    val familyIdLong = fid.toLongOrNull()
+                    val familyIdLong = currentState.familyId.toLongOrNull()
                         ?: throw MedicineActionException("Mã gia đình không hợp lệ")
                     val createResponse = medicineApi.createCabinet(
                         CreateCabinetRequest(familyId = familyIdLong, name = "Tủ thuốc gia đình")
@@ -221,7 +226,7 @@ class MedicineViewModel(
                     _cabinetState.value = CabinetState.Success(
                         cabinetId = cabinetId,
                         medicines = currentState.medicines,
-                        familyId = fid
+                        familyId = currentState.familyId
                     )
                 }
                 val response = medicineApi.addMedicineToCabinet(
@@ -287,7 +292,8 @@ class MedicineViewModel(
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
-                val cabinetId = (cabinetState.value as? CabinetState.Success)?.cabinetId ?: return@launch
+                val activeCabinet = cabinetStateForActiveFamily() ?: return@launch
+                val cabinetId = activeCabinet.cabinetId
                 val response = medicineApi.updateCabinetMedicine(
                     cabinetId,
                     medicineId,
@@ -311,7 +317,8 @@ class MedicineViewModel(
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
-                val cabinetId = (cabinetState.value as? CabinetState.Success)?.cabinetId ?: return@launch
+                val activeCabinet = cabinetStateForActiveFamily() ?: return@launch
+                val cabinetId = activeCabinet.cabinetId
                 val response = medicineApi.deleteCabinetMedicine(cabinetId, medicineId)
                 response.requireSuccess("Không thể xóa thuốc")
                 fetchCabinet()
@@ -321,6 +328,16 @@ class MedicineViewModel(
                 endAction()
             }
         }
+    }
+
+    private fun cabinetStateForActiveFamily(): CabinetState.Success? {
+        val state = cabinetState.value as? CabinetState.Success
+        val activeFamilyId = secureSessionManager.familyIdFlow.value
+        if (state == null || state.cabinetId <= 0L || state.familyId != activeFamilyId) {
+            _actionMessage.value = CABINET_CONTEXT_CHANGED_MESSAGE
+            return null
+        }
+        return state
     }
 
     fun onSearchQueryChanged(query: String) {

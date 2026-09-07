@@ -96,6 +96,43 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun addMedicine_rejectsStaleCabinetAfterActiveFamilyChanges() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val familyFlow = MutableStateFlow<String?>("10")
+            val cabinetRefreshGate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(
+                familyId = "10",
+                familyIdFlowOverride = familyFlow
+            )
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            var error: String? = null
+            api.getCabinetGate = cabinetRefreshGate
+            familyFlow.value = "20"
+            viewModel.addMedicine(
+                name = "Paracetamol",
+                quantity = 1.0,
+                unit = "viên",
+                expiryDate = null,
+                onError = { error = it }
+            )
+            testScheduler.runCurrent()
+
+            assertEquals(0, api.addMedicineCalls.size)
+            assertEquals("Tủ thuốc đã thay đổi, vui lòng tải lại trước khi thao tác", error)
+
+            cabinetRefreshGate.complete(Unit)
+            advanceUntilIdle()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun addMedicine_forwardsIdempotencyKeyToCabinetRequest() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -776,6 +813,7 @@ class MedicineViewModelTest {
 
 private class FakeMedicineApi : MedicineApi {
     var cabinetError: Throwable? = null
+    var getCabinetGate: CompletableDeferred<Unit>? = null
     var getCabinetResponse: Response<ApiResponse<CabinetResponse>> = Response.success(
         ApiResponse(
             success = true,
@@ -823,6 +861,7 @@ private class FakeMedicineApi : MedicineApi {
     )
 
     override suspend fun getCabinet(familyId: String): Response<ApiResponse<CabinetResponse>> {
+        getCabinetGate?.await()
         cabinetError?.let { throw it }
         return getCabinetResponse
     }
@@ -892,7 +931,8 @@ private class FakeMedicineApi : MedicineApi {
 
 private fun createFakeSecureSessionManager(
     familyId: String? = "10",
-    activeProfileId: Long? = 1L
+    activeProfileId: Long? = 1L,
+    familyIdFlowOverride: MutableStateFlow<String?>? = null
 ): SecureSessionManager {
     val unsafeField = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe")
     unsafeField.isAccessible = true
@@ -952,7 +992,7 @@ private fun createFakeSecureSessionManager(
         field.set(sessionManager, value)
     }
 
-    val familyFlow = MutableStateFlow(familyId)
+    val familyFlow = familyIdFlowOverride ?: MutableStateFlow(familyId)
     val activeProfileFlow = MutableStateFlow(activeProfileId)
     val tokenFlow = MutableStateFlow<String?>(null)
     val refreshTokenFlow = MutableStateFlow<String?>(null)
