@@ -88,7 +88,7 @@ fun UserMedicalScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color(0xFF1E293B))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = Color(0xFF1E293B))
                     }
                 },
                 actions = {
@@ -301,7 +301,7 @@ private fun InfoTabContent(
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         // Section: Personal Information
-        UserMedicalSectionLabel("Thông tin cá nhân")
+        UserMedicalSectionLabel(stringResource(R.string.medical_personal_section))
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -312,7 +312,7 @@ private fun InfoTabContent(
                 OutlinedTextField(
                     value = state.fullName,
                     onValueChange = { viewModel.onFullNameChange(it) },
-                    label = { Text("Họ và tên") },
+                    label = { Text(stringResource(R.string.medical_full_name_label)) },
                     placeholder = { stringResource(R.string.medical_full_name_placeholder) },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -322,7 +322,7 @@ private fun InfoTabContent(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "Ngày sinh",
+                    text = stringResource(R.string.medical_birthday_label),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
@@ -341,7 +341,7 @@ private fun InfoTabContent(
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = PrimaryBlue)
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = parsedBirthday?.format(birthdayDisplayFormatter) ?: "Chọn ngày sinh",
+                        text = parsedBirthday?.format(birthdayDisplayFormatter) ?: stringResource(R.string.medical_birthday_placeholder),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (state.birthday.isNullOrBlank() || parsedBirthday == null) Color(0xFF94A3B8) else Color(0xFF1E293B)
@@ -352,12 +352,12 @@ private fun InfoTabContent(
 
                 var expandedGender by remember { mutableStateOf(false) }
                 val genderOptions = listOf(
-                    "MALE" to "Nam",
-                    "FEMALE" to "Nữ",
-                    "OTHER" to "Khác"
+                    "MALE" to stringResource(R.string.medical_gender_male),
+                    "FEMALE" to stringResource(R.string.medical_gender_female),
+                    "OTHER" to stringResource(R.string.medical_gender_other)
                 )
                 val selectedGenderLabel = genderOptions.find { it.first == state.gender }?.second
-                    ?: if (state.gender.isNullOrBlank()) "Chọn giới tính" else state.gender.orEmpty()
+                    ?: if (state.gender.isNullOrBlank()) stringResource(R.string.medical_gender_placeholder) else state.gender.orEmpty()
 
                 ExposedDropdownMenuBox(
                     expanded = expandedGender,
@@ -367,7 +367,7 @@ private fun InfoTabContent(
                         value = selectedGenderLabel,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Giới tính") },
+                        label = { Text(stringResource(R.string.medical_gender_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedGender) },
                         leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -392,7 +392,7 @@ private fun InfoTabContent(
         }
 
         // Section: Vitals
-        UserMedicalSectionLabel("Chỉ số cơ thể")
+        UserMedicalSectionLabel(stringResource(R.string.medical_vitals_section))
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -404,7 +404,7 @@ private fun InfoTabContent(
                     OutlinedTextField(
                         value = state.height,
                         onValueChange = { viewModel.onHeightChange(it) },
-                        label = { Text("Chiều cao (cm)") },
+                        label = { Text(stringResource(R.string.medical_height_label)) },
                         placeholder = { stringResource(R.string.medical_height_placeholder) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
@@ -415,7 +415,7 @@ private fun InfoTabContent(
                     OutlinedTextField(
                         value = state.weight,
                         onValueChange = { viewModel.onWeightChange(it) },
-                        label = { Text("Cân nặng (kg)") },
+                        label = { Text(stringResource(R.string.medical_weight_label)) },
                         placeholder = { stringResource(R.string.medical_weight_placeholder) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
@@ -427,7 +427,7 @@ private fun InfoTabContent(
         }
 
         // Section: Health Information
-        UserMedicalSectionLabel("Thông tin sức khỏe")
+        UserMedicalSectionLabel(stringResource(R.string.medical_health_section))
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -454,7 +454,7 @@ private fun InfoTabContent(
                         value = selectedBloodLabel,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Nhóm máu") },
+                        label = { Text(stringResource(R.string.medical_blood_type_label)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedBloodType) },
                         leadingIcon = { Icon(Icons.Default.Bloodtype, contentDescription = null, tint = PrimaryBlue) },
                         modifier = Modifier.fillMaxWidth().menuAnchor(),
@@ -482,7 +482,7 @@ private fun InfoTabContent(
                 OutlinedTextField(
                     value = state.allergies,
                     onValueChange = { viewModel.onAllergiesChange(it) },
-                    label = { Text("Dị ứng") },
+                    label = { Text(stringResource(R.string.medical_allergies_label)) },
                     placeholder = { stringResource(R.string.medical_allergies_placeholder) },
                     leadingIcon = { Icon(Icons.Default.Warning, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -495,7 +495,7 @@ private fun InfoTabContent(
                 OutlinedTextField(
                     value = state.chronicDiseases,
                     onValueChange = { viewModel.onChronicDiseasesChange(it) },
-                    label = { Text("Tiền sử bệnh lý") },
+                    label = { Text(stringResource(R.string.medical_chronic_diseases_label)) },
                     placeholder = { stringResource(R.string.medical_chronic_diseases_placeholder) },
                     leadingIcon = { Icon(Icons.Default.MedicalServices, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -505,7 +505,7 @@ private fun InfoTabContent(
         }
 
         // Section: Emergency Contact Edit
-        UserMedicalSectionLabel("Liên hệ khẩn cấp")
+        UserMedicalSectionLabel(stringResource(R.string.medical_emergency_section))
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -516,7 +516,7 @@ private fun InfoTabContent(
                 OutlinedTextField(
                     value = state.emergencyName,
                     onValueChange = { viewModel.onEmergencyNameChange(it) },
-                    label = { Text("Tên người liên hệ") },
+                    label = { Text(stringResource(R.string.medical_emergency_name_label)) },
                     placeholder = { stringResource(R.string.medical_emergency_name_placeholder) },
                     leadingIcon = { Icon(Icons.Default.PersonOutline, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -528,7 +528,7 @@ private fun InfoTabContent(
                 OutlinedTextField(
                     value = state.emergencyPhone,
                     onValueChange = { viewModel.onEmergencyPhoneChange(it) },
-                    label = { Text("Số điện thoại khẩn cấp") },
+                    label = { Text(stringResource(R.string.medical_emergency_phone_label)) },
                     placeholder = { stringResource(R.string.medical_emergency_phone_placeholder) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = PrimaryBlue) },
@@ -550,7 +550,7 @@ private fun InfoTabContent(
             if (state.isSaving) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
             } else {
-                Text("Lưu thông tin hồ sơ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.medical_save_profile), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }
@@ -591,7 +591,7 @@ private fun GrowthTabContent(
             .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        UserMedicalSectionLabel("Ghi nhận chỉ số mới")
+        UserMedicalSectionLabel(stringResource(R.string.growth_new_record_section))
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp),
@@ -600,7 +600,7 @@ private fun GrowthTabContent(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    text = "Ngày ghi nhận",
+                    text = stringResource(R.string.growth_date_label),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
@@ -619,7 +619,7 @@ private fun GrowthTabContent(
                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = PrimaryBlue)
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = parseIsoDateToDate(state.growthRecordDate)?.let(displayFormat::format) ?: "Chọn ngày",
+                        text = parseIsoDateToDate(state.growthRecordDate)?.let(displayFormat::format) ?: stringResource(R.string.growth_date_placeholder),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF1E293B)
@@ -632,7 +632,7 @@ private fun GrowthTabContent(
                     OutlinedTextField(
                         value = state.growthWeight,
                         onValueChange = { viewModel.onGrowthWeightChange(it) },
-                        label = { Text("Cân nặng (kg)") },
+                        label = { Text(stringResource(R.string.medical_weight_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         leadingIcon = { Icon(Icons.Default.Scale, contentDescription = null, tint = PrimaryBlue) },
                         modifier = Modifier.weight(1f),
@@ -641,7 +641,7 @@ private fun GrowthTabContent(
                     OutlinedTextField(
                         value = state.growthHeight,
                         onValueChange = { viewModel.onGrowthHeightChange(it) },
-                        label = { Text("Chiều cao (cm)") },
+                        label = { Text(stringResource(R.string.medical_height_label)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         leadingIcon = { Icon(Icons.Default.Height, contentDescription = null, tint = PrimaryBlue) },
                         modifier = Modifier.weight(1f),
@@ -654,7 +654,7 @@ private fun GrowthTabContent(
                 OutlinedTextField(
                     value = state.growthHeadCircumference,
                     onValueChange = { viewModel.onGrowthHeadCircumferenceChange(it) },
-                    label = { Text("Vòng đầu (cm, tùy chọn)") },
+                    label = { Text(stringResource(R.string.growth_head_circumference_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     leadingIcon = { Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -666,7 +666,7 @@ private fun GrowthTabContent(
                 OutlinedTextField(
                     value = state.growthNotes,
                     onValueChange = { viewModel.onGrowthNotesChange(it) },
-                    label = { Text("Ghi chú") },
+                    label = { Text(stringResource(R.string.growth_notes_label)) },
                     placeholder = { stringResource(R.string.growth_notes_placeholder) },
                     leadingIcon = { Icon(Icons.Default.Notes, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
@@ -698,13 +698,13 @@ private fun GrowthTabContent(
                     } else {
                         Icon(Icons.Default.Save, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Lưu chỉ số", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.growth_save_action), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        UserMedicalSectionLabel("Theo dõi tăng trưởng")
+        UserMedicalSectionLabel(stringResource(R.string.growth_tracking_section))
         when {
             state.isGrowthLoading -> {
                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -754,7 +754,7 @@ private fun GrowthEmptyState(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = error ?: "Chưa có chỉ số tăng trưởng",
+                text = error ?: stringResource(R.string.growth_empty_title),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (error == null) Color(0xFF1E293B) else Color(0xFFB91C1C),
@@ -763,9 +763,9 @@ private fun GrowthEmptyState(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = if (error == null) {
-                    "Thêm lần đo đầu tiên để xem lịch sử cân nặng, chiều cao và BMI."
+                    stringResource(R.string.growth_empty_description)
                 } else {
-                    "Kiểm tra kết nối hoặc thử tải lại dữ liệu."
+                    stringResource(R.string.growth_error_description)
                 },
                 fontSize = 13.sp,
                 color = Color(0xFF64748B),
@@ -774,7 +774,7 @@ private fun GrowthEmptyState(
             if (error != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(14.dp)) {
-                    Text("Thử lại", fontWeight = FontWeight.Bold, color = PrimaryBlue)
+                    Text(stringResource(R.string.common_retry), fontWeight = FontWeight.Bold, color = PrimaryBlue)
                 }
             }
         }
@@ -793,7 +793,7 @@ private fun GrowthTrendPanel(points: List<GrowthChartPointResponse>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.TrendingUp, contentDescription = null, tint = PrimaryBlue)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Xu hướng", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
+                Text(stringResource(R.string.growth_trend_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
             }
             Spacer(modifier = Modifier.height(12.dp))
 
