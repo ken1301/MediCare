@@ -36,7 +36,9 @@ class FamilyRepository(
     override suspend fun getMyFamilyList(): Result<List<FamilySummary>> {
         return try {
             val response = familyApi.getMyFamilyList()
-            Result.success(response.requireList("Không thể tải danh sách gia đình"))
+            val families = response.requireList("Không thể tải danh sách gia đình")
+            families.forEach { it.id.requireValidFamilyId("Family response is missing a valid id") }
+            Result.success(families)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -46,12 +48,14 @@ class FamilyRepository(
         return try {
             familyId.requireValidFamilyId("Family id must be positive")
             val response = familyApi.getFamilyById(familyId)
-            Result.success(response.requireData("Không thể tải thông tin gia đình").normalized())
+            val family = response.requireData("Không thể tải thông tin gia đình").also {
+                it.id.requireValidFamilyId("Family response is missing a valid id")
+            }
+            Result.success(family.normalized())
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
     override suspend fun getFamilyProfile(profileId: Long): Result<HealthProfile> {
         return try {
             profileId.requireValidProfileId("Profile id must be positive")
@@ -168,12 +172,14 @@ class FamilyRepository(
         return try {
             val request = CreateFamilyRequest(name)
             val response = familyApi.createFamily(request)
-            Result.success(response.requireData("Không thể tạo gia đình"))
+            val family = response.requireData("Không thể tạo gia đình").also {
+                it.id.requireValidFamilyId("Family response is missing a valid id")
+            }
+            Result.success(family)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
     override suspend fun createDependentProfile(request: CreateDependentRequest): Result<HealthProfile> {
         return try {
             val response = familyApi.createDependentProfile(request)
@@ -223,23 +229,27 @@ class FamilyRepository(
     override suspend fun joinFamilyByCode(code: String, role: String?): Result<FamilyDetailResponse> {
         return try {
             val response = familyApi.joinFamilyByCode(JoinFamilyByCodeRequest(code, role))
-            Result.success(response.requireData("Không thể tham gia gia đình"))
+            val family = response.requireData("Không thể tham gia gia đình").also {
+                it.id.requireValidFamilyId("Family response is missing a valid id")
+            }
+            Result.success(family)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
     override suspend fun joinFamilyByQr(file: File, role: String): Result<FamilyDetailResponse> {
         return try {
             val reqFile = file.asRequestBody("image/*".toMediaTypeOrNull())
             val imagePart = MultipartBody.Part.createFormData("image", file.name, reqFile)
             val response = familyApi.joinFamilyByQr(imagePart, role)
-            Result.success(response.requireData("Không thể tham gia gia đình bằng QR"))
+            val family = response.requireData("Không thể tham gia gia đình bằng QR").also {
+                it.id.requireValidFamilyId("Family response is missing a valid id")
+            }
+            Result.success(family)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
-
     override suspend fun inviteMember(familyId: Long, email: String, role: String): Result<Unit> {
         return try {
             val response = familyApi.inviteMember(familyId, InviteMemberRequest(email, role))
@@ -291,7 +301,10 @@ class FamilyRepository(
     override suspend fun getFamilyJoinCode(): Result<FamilyJoinCodeResponse> {
         return try {
             val response = familyApi.getFamilyJoinCode()
-            Result.success(response.requireData("Không thể tải mã gia đình"))
+            val code = response.requireData("Không thể tải mã gia đình").also {
+                it.id.requireValidFamilyId("Family join-code response is missing a valid id")
+            }
+            Result.success(code)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -300,7 +313,10 @@ class FamilyRepository(
     override suspend fun rotateFamilyJoinCode(): Result<FamilyJoinCodeResponse> {
         return try {
             val response = familyApi.rotateFamilyJoinCode()
-            Result.success(response.requireData("Không thể tạo lại mã gia đình"))
+            val code = response.requireData("Không thể tạo lại mã gia đình").also {
+                it.id.requireValidFamilyId("Family join-code response is missing a valid id")
+            }
+            Result.success(code)
         } catch (e: Exception) {
             Result.failure(e)
         }
