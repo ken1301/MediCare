@@ -196,6 +196,27 @@ fun AdminUserManagementScreen(
                             }
                         }
                     }
+
+                    if (users.loadState.append is LoadState.Error) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(com.example.medicare.R.string.admin_users_load_more_error),
+                                    color = Color(0xFF64748B),
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                TextButton(onClick = { users.retry() }) {
+                                    Text(stringResource(com.example.medicare.R.string.common_retry))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
