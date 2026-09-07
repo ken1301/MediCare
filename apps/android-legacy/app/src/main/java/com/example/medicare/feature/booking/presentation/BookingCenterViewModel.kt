@@ -122,7 +122,7 @@ class BookingCenterViewModel(
         }
 
         if (!submissionInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
                 bookingRepository.createBooking(
@@ -176,7 +176,7 @@ class BookingCenterViewModel(
             return
         }
         if (!submissionInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
                 bookingRepository.confirmSchedule(
@@ -214,7 +214,7 @@ class BookingCenterViewModel(
             return
         }
         if (!submissionInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
                 bookingRepository.rejectBooking(bookingId, rejectionReason)
@@ -243,7 +243,7 @@ class BookingCenterViewModel(
             return
         }
         if (!submissionInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             _uiState.update { it.copy(isSubmitting = true, error = null, message = null) }
             try {
                 bookingRepository.cancelBooking(bookingId, cancellationReason.trim())
