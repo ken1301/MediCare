@@ -1,6 +1,7 @@
 package com.example.medicare.feature.appointment.presentation
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import java.time.Instant
 import java.time.ZoneId
@@ -67,10 +70,10 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class FilterKey(val label: String) {
-    ALL("Tất cả"),
-    UPCOMING("Sắp tới"),
-    PAST("Đã qua")
+private enum class FilterKey(val labelRes: Int) {
+    ALL(R.string.appointment_filter_all),
+    UPCOMING(R.string.appointment_filter_upcoming),
+    PAST(R.string.appointment_filter_past)
 }
 
 private data class AppointmentStatusUi(
@@ -99,6 +102,7 @@ fun AppointmentListScreen(
     var selectedFilter by remember { mutableStateOf(FilterKey.ALL) }
     val resolvedProfileId = remember(profileId) { profileId.takeIf { it > 0L } }
     val hasProfile = resolvedProfileId != null && resolvedProfileId > 0L
+    val profileRequiredMessage = stringResource(R.string.appointment_profile_required)
 
     LaunchedEffect(resolvedProfileId) {
         if (hasProfile) {
@@ -127,12 +131,12 @@ fun AppointmentListScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Quay lại",
+                            contentDescription = stringResource(R.string.common_back),
                             tint = PrimaryBlue
                         )
                     }
                     Text(
-                        text = "Lịch tái khám",
+                        text = stringResource(R.string.appointment_list_recheck_title),
                         color = Color(0xFF0F172A),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -159,7 +163,7 @@ fun AppointmentListScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
                             Text(
-                                text = filter.label,
+                                text = stringResource(filter.labelRes),
                                 color = if (isSelected) Color.White else Color(0xFF0F172A),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -189,7 +193,7 @@ fun AppointmentListScreen(
                         TextButton(
                             onClick = { resolvedProfileId?.let(vm::fetchAppointments) },
                         ) {
-                            Text("Tải lại", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.common_reload), color = PrimaryBlue, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -211,13 +215,13 @@ fun AppointmentListScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            "Chưa chọn hồ sơ sức khỏe",
+                            stringResource(R.string.appointment_profile_missing_title),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            "Vui lòng chọn hoặc tạo hồ sơ trước khi xem lịch tái khám.",
+                            stringResource(R.string.appointment_profile_missing_description),
                             fontSize = 13.sp,
                             color = Color(0xFF64748B)
                         )
@@ -252,15 +256,15 @@ fun AppointmentListScreen(
                             onClick = { vm.fetchAppointments(resolvedProfileId) },
                             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
                         ) {
-                            Text("Thử lại")
+                            Text(stringResource(R.string.common_retry))
                         }
                     }
                 }
 
                 is AppointmentState.Empty -> item {
                     EmptyAppointmentState(
-                        title = "Chưa có lịch tái khám",
-                        subtitle = "Các lịch được bác sĩ xác nhận từ luồng đặt khám sẽ hiển thị tại đây. Bạn cũng có thể tự thêm lịch thủ công bằng nút cộng."
+                        title = stringResource(R.string.appointment_empty_title),
+                        subtitle = stringResource(R.string.appointment_empty_description)
                     )
                 }
 
@@ -274,8 +278,8 @@ fun AppointmentListScreen(
                     if (filteredList.isEmpty()) {
                         item {
                             EmptyAppointmentState(
-                                title = "Không có lịch trong bộ lọc này",
-                                subtitle = "Hãy đổi bộ lọc để xem lại các lịch khác."
+                                title = stringResource(R.string.appointment_filter_empty_title),
+                                subtitle = stringResource(R.string.appointment_filter_empty_description)
                             )
                         }
                     } else {
@@ -295,19 +299,19 @@ fun AppointmentListScreen(
                             if (showCompleteDialog) {
                                 androidx.compose.material3.AlertDialog(
                                     onDismissRequest = { showCompleteDialog = false },
-                                    title = { Text("Đánh dấu hoàn thành") },
-                                    text = { Text("Bạn có chắc chắn muốn đánh dấu lịch khám này là đã hoàn thành không?") },
+                                    title = { Text(stringResource(R.string.appointment_complete_title)) },
+                                    text = { Text(stringResource(R.string.appointment_complete_confirmation)) },
                                     confirmButton = {
                                         androidx.compose.material3.TextButton(onClick = {
                                             showCompleteDialog = false
                                             vm.completeAppointment(item.id, resolvedProfileId)
                                         }, enabled = !isActionLoading) {
-                                            Text("Đồng ý", color = PrimaryBlue)
+                                            Text(stringResource(R.string.common_confirm), color = PrimaryBlue)
                                         }
                                     },
                                     dismissButton = {
                                         androidx.compose.material3.TextButton(onClick = { showCompleteDialog = false }) {
-                                            Text("Hủy", color = Color.Gray)
+                                            Text(stringResource(R.string.common_cancel), color = Color.Gray)
                                         }
                                     }
                                 )
@@ -316,19 +320,19 @@ fun AppointmentListScreen(
                             if (showCancelDialog) {
                                 androidx.compose.material3.AlertDialog(
                                     onDismissRequest = { showCancelDialog = false },
-                                    title = { Text("Hủy lịch khám") },
-                                    text = { Text("Bạn có chắc chắn muốn hủy bỏ lịch khám này không? Thao tác này không thể hoàn tác.") },
+                                    title = { Text(stringResource(R.string.appointment_cancel_title)) },
+                                    text = { Text(stringResource(R.string.appointment_cancel_confirmation)) },
                                     confirmButton = {
                                         androidx.compose.material3.TextButton(onClick = {
                                             showCancelDialog = false
                                             vm.cancelAppointment(item.id, resolvedProfileId)
                                         }, enabled = !isActionLoading) {
-                                            Text("Đồng ý", color = Color(0xFFC62828))
+                                            Text(stringResource(R.string.common_confirm), color = Color(0xFFC62828))
                                         }
                                     },
                                     dismissButton = {
                                         androidx.compose.material3.TextButton(onClick = { showCancelDialog = false }) {
-                                            Text("Hủy", color = Color.Gray)
+                                            Text(stringResource(R.string.common_cancel), color = Color.Gray)
                                         }
                                     }
                                 )
@@ -394,7 +398,7 @@ fun AppointmentListScreen(
                                                 color = Color(0xFF0F172A)
                                             )
                                             Text(
-                                                text = item.doctorName?.takeIf { it.isNotBlank() } ?: "Chưa cập nhật bác sĩ",
+                                                text = item.doctorName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.appointment_doctor_unknown),
                                                 fontSize = 13.sp,
                                                 color = Color(0xFF64748B)
                                             )
@@ -468,7 +472,7 @@ fun AppointmentListScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Delete,
-                                                    contentDescription = "Hủy lịch",
+                                                    contentDescription = stringResource(R.string.appointment_cancel_action),
                                                     tint = Color(0xFFDC2626),
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -483,7 +487,7 @@ fun AppointmentListScreen(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Check,
-                                                    contentDescription = "Hoàn thành",
+                                                    contentDescription = stringResource(R.string.appointment_complete_action),
                                                     tint = Color(0xFF16A34A),
                                                     modifier = Modifier.size(20.dp)
                                                 )
@@ -507,7 +511,7 @@ fun AppointmentListScreen(
                 } else {
                     Toast.makeText(
                         context,
-                        "Vui lòng chọn hoặc tạo hồ sơ sức khỏe trước.",
+                        profileRequiredMessage,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -520,7 +524,7 @@ fun AppointmentListScreen(
             containerColor = PrimaryBlue,
             contentColor = Color.White
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Thêm lịch hẹn")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.appointment_add_action))
         }
     }
 }
@@ -558,11 +562,12 @@ private fun EmptyAppointmentState(
     }
 }
 
+@Composable
 private fun appointmentStatusUi(status: String): AppointmentStatusUi {
     return when (status.uppercase()) {
-        "SCHEDULED" -> AppointmentStatusUi("Đã lên lịch", Color(0xFF1D4ED8), Color(0xFFDBEAFE))
-        "COMPLETED" -> AppointmentStatusUi("Hoàn tất", Color(0xFF475569), Color(0xFFF1F5F9))
-        "CANCELLED" -> AppointmentStatusUi("Đã hủy", Color(0xFFB91C1C), Color(0xFFFEE2E2))
+        "SCHEDULED" -> AppointmentStatusUi(stringResource(R.string.appointment_status_scheduled), Color(0xFF1D4ED8), Color(0xFFDBEAFE))
+        "COMPLETED" -> AppointmentStatusUi(stringResource(R.string.appointment_status_completed), Color(0xFF475569), Color(0xFFF1F5F9))
+        "CANCELLED" -> AppointmentStatusUi(stringResource(R.string.appointment_status_cancelled), Color(0xFFB91C1C), Color(0xFFFEE2E2))
         else -> AppointmentStatusUi(status, Color(0xFF334155), Color(0xFFE2E8F0))
     }
 }
