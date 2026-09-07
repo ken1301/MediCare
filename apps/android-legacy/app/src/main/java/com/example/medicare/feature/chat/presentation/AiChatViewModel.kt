@@ -9,13 +9,17 @@ import com.example.medicare.feature.chat.data.remote.AiChatRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 import kotlinx.coroutines.launch
+
+private const val MAX_AI_MESSAGE_LENGTH = 4000
 
 data class AiMessage(
     val text: String,
     val isUser: Boolean,
     val isLoading: Boolean = false,
-    val retryText: String? = null
+    val retryText: String? = null,
+    val retryKey: String? = null
 )
 
 class AiChatViewModel(
@@ -42,6 +46,14 @@ class AiChatViewModel(
         val trimmed = text.trim()
         if (trimmed.isBlank() || _isTyping.value) return
 
+        if (trimmed.length > MAX_AI_MESSAGE_LENGTH) {
+            _messages.value = _messages.value + AiMessage(
+                "Tin nhắn không được vượt quá $MAX_AI_MESSAGE_LENGTH ký tự.",
+                isUser = false
+            )
+            return
+        }
+
         if (!consentGiven) {
             _messages.value = _messages.value + AiMessage(
                 "Bạn cần đồng ý cho phép xử lý dữ liệu y tế trước khi gửi tin nhắn cho AI.",
@@ -50,28 +62,55 @@ class AiChatViewModel(
             return
         }
 
+        val idempotencyKey = UUID.randomUUID().toString()
         _messages.value = _messages.value + AiMessage(trimmed, isUser = true)
-        requestMessage(trimmed, consentGiven)
+        requestMessage(trimmed, consentGiven, idempotencyKey)
     }
 
-    fun retryMessage(text: String, consentGiven: Boolean) {
+    fun retryMessage(
+        text: String,
+        consentGiven: Boolean,
+        idempotencyKey: String? = null
+    ) {
         val trimmed = text.trim()
-        if (trimmed.isBlank() || _isTyping.value || !consentGiven) return
+        if (trimmed.isBlank() || _isTyping.value) return
 
-        val retryIndex = _messages.value.indexOfLast { it.retryText == trimmed }
+        if (!consentGiven) {
+            _messages.value = _messages.value + AiMessage(
+                "Bạn cần đồng ý cho phép xử lý dữ liệu y tế trước khi thử lại tin nhắn.",
+                isUser = false
+            )
+            return
+        }
+
+        val retryIndex = _messages.value.indexOfLast {
+            it.retryText == trimmed && (idempotencyKey == null || it.retryKey == idempotencyKey)
+        }
         if (retryIndex < 0) return
 
+        val retryKey = _messages.value[retryIndex].retryKey
+            ?: idempotencyKey
+            ?: UUID.randomUUID().toString()
         _messages.value = _messages.value.toMutableList().also { it.removeAt(retryIndex) }
-        requestMessage(trimmed, consentGiven)
+        requestMessage(trimmed, consentGiven, retryKey)
     }
 
-    private fun requestMessage(trimmed: String, consentGiven: Boolean) {
+    private fun requestMessage(
+        trimmed: String,
+        consentGiven: Boolean,
+        idempotencyKey: String
+    ) {
         _isTyping.value = true
 
         viewModelScope.launch {
             try {
                 val response = aiChatApi.chatWithAi(
-                    AiChatRequest(message = trimmed, conversationId = conversationId, consentGiven = consentGiven)
+                    request = AiChatRequest(
+                        message = trimmed,
+                        conversationId = conversationId,
+                        consentGiven = consentGiven
+                    ),
+                    idempotencyKey = idempotencyKey
                 )
                 if (response.isSuccessful) {
                     val envelope = response.body()
@@ -84,14 +123,16 @@ class AiChatViewModel(
                     _messages.value = _messages.value + AiMessage(
                         response.errorMessage("Hệ thống AI đang gặp sự cố."),
                         isUser = false,
-                        retryText = trimmed
+                        retryText = trimmed,
+                        retryKey = idempotencyKey
                     )
                 }
             } catch (e: Exception) {
                 _messages.value = _messages.value + AiMessage(
                     "Không thể kết nối đến máy chủ AI. Vui lòng thử lại sau.",
                     isUser = false,
-                    retryText = trimmed
+                    retryText = trimmed,
+                    retryKey = idempotencyKey
                 )
             } finally {
                 _isTyping.value = false

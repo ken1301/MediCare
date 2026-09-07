@@ -4,6 +4,7 @@ import com.example.medicare.core.data.network.ApiResponse
 import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.Header
 import retrofit2.http.POST
 
 data class AiChatRequest(
@@ -43,5 +44,5 @@ data class AiChatReply(
 
 interface AiChatApi {
     @POST("/api/v1/chat/send")
-    suspend fun chatWithAi(@Body request: AiChatRequest): Response<ApiResponse<AiChatReply>>
+    suspend fun chatWithAi(@Body request: AiChatRequest, @Header("X-Idempotency-Key") idempotencyKey: String): Response<ApiResponse<AiChatReply>>
 }

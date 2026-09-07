@@ -89,7 +89,7 @@ fun AiChatPane() {
                 AiMessageBubble(
                     message = message,
                     onRetry = message.retryText?.let { retryText ->
-                        { viewModel.retryMessage(retryText, consentGiven) }
+                        { viewModel.retryMessage(retryText, consentGiven, message.retryKey) }
                     }
                 )
             }
