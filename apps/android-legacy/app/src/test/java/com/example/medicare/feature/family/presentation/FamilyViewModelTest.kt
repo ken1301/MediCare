@@ -278,6 +278,37 @@ class FamilyViewModelTest {
         }
     }
     @Test
+    fun loadFamilies_clearsRevokedActiveFamilyAndInvalidatesItsDetailRequest() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(
+                familyList = listOf(
+                    FamilySummary(
+                        id = 10L,
+                        name = "Current family",
+                        memberCount = 2,
+                        myRole = "MEMBER",
+                        ownerName = "Current owner"
+                    )
+                ),
+                activeFamilyId = "99",
+                activeFamilyDetail = familyDetail(99L, "Revoked family")
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(null, state.activeFamilyId)
+            assertEquals(null, state.activeFamily)
+            assertEquals("", repository.savedActiveFamilyId)
+            assertEquals(listOf(10L), state.myFamilies.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadFamilies_masksIOExceptionWithUrlAndPreservesShortDomainMessage() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -916,6 +947,22 @@ private class FakeFamilyDataSource(
 
     override suspend fun getMyFamilyList(): Result<List<FamilySummary>> {
         getFamilyListHandler?.let { return it() }
+        if (familyListResult.isSuccess && familyList.isEmpty()) {
+            val configuredActiveId = activeFamilyId?.toLongOrNull()?.takeIf { it > 0L }
+            if (configuredActiveId != null) {
+                return Result.success(
+                    listOf(
+                        FamilySummary(
+                            id = configuredActiveId,
+                            name = "Configured test family",
+                            memberCount = 1,
+                            myRole = "MEMBER",
+                            ownerName = "Test owner"
+                        )
+                    )
+                )
+            }
+        }
         return familyListResult
     }
     override suspend fun getFamilyById(familyId: Long): Result<FamilyDetailResponse> {

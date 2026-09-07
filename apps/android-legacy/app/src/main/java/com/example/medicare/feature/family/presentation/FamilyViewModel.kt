@@ -108,12 +108,33 @@ class FamilyViewModel(
             val result = repository.getMyFamilyList()
             if (requestToken != familiesRequestToken.get()) return@launch
             result.onSuccess { families ->
+                var staleActiveFamily = false
                 _uiState.update { current ->
                     if (requestToken == familiesRequestToken.get()) {
-                        current.copy(isLoading = false, myFamilies = families)
+                        staleActiveFamily = current.activeFamilyId != null
+                            && families.none { it.id == current.activeFamilyId }
+                        if (staleActiveFamily) {
+                            current.copy(
+                                isLoading = false,
+                                myFamilies = families,
+                                activeFamilyId = null,
+                                activeFamily = null,
+                                isInvitationsLoading = false,
+                                sentInvitations = emptyList(),
+                                joinCodeInfo = null,
+                            )
+                        } else {
+                            current.copy(isLoading = false, myFamilies = families)
+                        }
                     } else {
                         current
                     }
+                }
+                if (staleActiveFamily) {
+                    detailRequestToken.incrementAndGet()
+                    invitationsRequestToken.incrementAndGet()
+                    joinCodeRequestToken.incrementAndGet()
+                    repository.saveActiveFamilyId("")
                 }
             }.onFailure { e ->
                 _uiState.update { current ->
