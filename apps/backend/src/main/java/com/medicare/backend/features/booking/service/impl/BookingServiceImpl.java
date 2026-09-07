@@ -250,6 +250,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse approveBooking(Long id) {
+        requirePositiveBookingId(id);
         BookingRequest request = getBookingForTriage(id);
 
         if (request.getRequestType() == BookingRequestType.OFFLINE_CLINIC) {
@@ -285,6 +286,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse confirmSchedule(Long bookingId, ConfirmBookingScheduleRequest requestPayload) {
+        requirePositiveBookingId(bookingId);
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = getBookingForDoctorAction(bookingId, currentUser);
 
@@ -375,6 +377,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse rejectBooking(Long id, RejectBookingRequest payload) {
+        requirePositiveBookingId(id);
         BookingRequest request = getBookingForTriage(id);
         request.setStatus(BookingStatus.REJECTED);
         request.setRejectReason(payload.getRejectionReason());
@@ -400,6 +403,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse cancelBooking(Long bookingId, CancelBookingRequest request) {
+        requirePositiveBookingId(bookingId);
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
@@ -436,6 +440,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse completeConsultation(Long id) {
+        requirePositiveBookingId(id);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User doctor = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
@@ -474,6 +479,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse restrictMessaging(Long id) {
+        requirePositiveBookingId(id);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User doctor = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
@@ -503,6 +509,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse unrestrictMessaging(Long id) {
+        requirePositiveBookingId(id);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User doctor = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
@@ -527,6 +534,12 @@ public class BookingServiceImpl implements BookingService {
                 "Bác sĩ " + resolveDoctorName(saved.getDoctor()) + " đã mở lại nhắn tin trong phiên tư vấn."
         );
         return mapToResponse(saved);
+    }
+
+    private void requirePositiveBookingId(Long bookingId) {
+        if (bookingId == null || bookingId <= 0) {
+            throw new BadRequestException("Booking id must be positive");
+        }
     }
 
     private BookingRequest getBookingForTriage(Long bookingId) {
@@ -570,6 +583,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public ConsultationThreadResponse provisionConsultationThread(Long bookingId) {
+        requirePositiveBookingId(bookingId);
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));

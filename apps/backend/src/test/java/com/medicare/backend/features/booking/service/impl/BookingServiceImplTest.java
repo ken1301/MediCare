@@ -8,6 +8,7 @@ import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
+import com.medicare.backend.features.booking.dto.request.RejectBookingRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
 import com.medicare.backend.features.booking.dto.response.BookingResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadInboxResponse;
@@ -41,6 +42,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,6 +82,31 @@ class BookingServiceImplTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void invalidBookingIds_failClosedBeforeAuthenticationOrRepositoryAccess() {
+        assertAll(
+                () -> assertThrows(BadRequestException.class, () -> bookingService.approveBooking(0L)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(0L, new ConfirmBookingScheduleRequest())),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.rejectBooking(0L, new RejectBookingRequest())),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(0L, new CancelBookingRequest())),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.completeConsultation(0L)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.restrictMessaging(0L)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.unrestrictMessaging(0L)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.provisionConsultationThread(0L))
+        );
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                consultationThreadRepository,
+                userRepository,
+                doctorVerificationRepository,
+                healthProfileRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
     }
 
     @Test
