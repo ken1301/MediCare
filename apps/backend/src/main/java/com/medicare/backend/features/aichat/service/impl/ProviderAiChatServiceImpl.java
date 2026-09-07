@@ -84,10 +84,13 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         }
 
         User currentUser = familySecurityUtil.getCurrentUser();
-        AiChatSession requestedSession = resolveRequestedSession(currentUser, request);
 
         if (idempotencyKey == null) {
-            return processUnkeyedChat(currentUser, request, requestedSession);
+            return processUnkeyedChat(
+                    currentUser,
+                    request,
+                    resolveRequestedSession(currentUser, request)
+            );
         }
 
         String trimmedKey = idempotencyKey.trim();
@@ -107,6 +110,8 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                 }
             }
         }
+
+        AiChatSession requestedSession = resolveRequestedSession(currentUser, request);
 
         AiChatIdempotencyRecord claim = null;
         if (idempotencyRecordRepository != null) {

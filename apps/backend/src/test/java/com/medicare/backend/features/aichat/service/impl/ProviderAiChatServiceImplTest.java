@@ -600,6 +600,52 @@ class ProviderAiChatServiceImplTest {
     }
 
     @Test
+    void sendMessage_replaysCompletedRequestBeforeRecheckingClosedSession() throws Exception {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Replay this response");
+        request.setConversationId(88L);
+        request.setConsentGiven(true);
+
+        String rawKey = "replay-closed-session-key";
+        String keyHash = sha256(rawKey);
+        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
+        canonicalPayload.put("message", request.getMessage());
+        canonicalPayload.put("conversationId", request.getConversationId());
+        String requestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+
+        AiChatIdempotencyRecord completedRecord = AiChatIdempotencyRecord.builder()
+                .user(user)
+                .keyHash(keyHash)
+                .requestHash(requestHash)
+                .status("COMPLETED")
+                .responseJson(objectMapper.writeValueAsString(ChatResponse.builder()
+                        .reply("Previously completed")
+                        .conversationId(88L)
+                        .build()))
+                .conversationId(88L)
+                .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                .build();
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash))
+                .thenReturn(Optional.of(completedRecord));
+
+        ChatResponse response = service.sendMessage(request, rawKey);
+
+        assertEquals("Previously completed", response.getReply());
+        assertEquals(88L, response.getConversationId());
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(sessionRepository, messageRepository, aiGatewayClient);
+    }
+    @Test
     void sendMessage_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
         ChatRequest falseConsentRequest = new ChatRequest();
         falseConsentRequest.setMessage("Test message");
