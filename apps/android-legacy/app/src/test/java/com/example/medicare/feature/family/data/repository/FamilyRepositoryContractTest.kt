@@ -1,6 +1,7 @@
 package com.example.medicare.feature.family.data.repository
 
 import com.example.medicare.feature.family.domain.model.FamilyDetailResponse
+import com.example.medicare.feature.auth.domain.model.UserInfo
 import com.example.medicare.feature.family.domain.model.FamilyMemberSummary
 import com.example.medicare.feature.family.domain.model.UpdateProfileDetailsRequest
 import org.junit.Assert.assertEquals
@@ -56,6 +57,36 @@ class FamilyRepositoryContractTest {
         assertNull(normalized.familyMemberId)
         assertEquals(42L, normalized.profileId)
     }
+    @Test
+    fun normalized_clearsNonPositiveProfileAndUserIds() {
+        val response = FamilyDetailResponse(
+            id = 10L,
+            name = "Family",
+            ownerId = 1L,
+            members = listOf(
+                FamilyMemberSummary(
+                    id = 8L,
+                    familyMemberId = 9L,
+                    profileId = 0L,
+                    userId = 0L,
+                    user = UserInfo(
+                        id = 0L,
+                        email = "invalid@example.test"
+                    ),
+                    fullName = "Invalid ids",
+                    role = "MEMBER",
+                    avatarUrl = null
+                )
+            )
+        )
+
+        val normalized = response.normalized().members.single()
+
+        assertNull(normalized.profileId)
+        assertNull(normalized.userId)
+        assertEquals(9L, normalized.familyMemberId)
+    }
+
     @Test
     fun profileUpdate_omitsProfileTypeChangeByDefault() {
         val request = UpdateProfileDetailsRequest(

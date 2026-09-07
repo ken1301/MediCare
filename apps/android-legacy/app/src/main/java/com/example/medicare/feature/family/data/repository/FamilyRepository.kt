@@ -404,7 +404,8 @@ internal fun FamilyDetailResponse.normalized(): FamilyDetailResponse {
         member.copy(
             familyMemberId = member.familyMemberId?.takeIf { it > 0L }
                 ?: member.id?.takeIf { it > 0L },
-            userId = member.userId ?: member.user?.id
+            profileId = member.profileId?.takeIf { it > 0L },
+            userId = (member.userId ?: member.user?.id)?.takeIf { it > 0L }
         )
     }
     return copy(

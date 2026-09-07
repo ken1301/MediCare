@@ -272,12 +272,14 @@ class DashboardViewModel(
                 )
             }
             val mappedMembers = familyDetail.members.mapNotNull { member ->
-                val familyMemberId = member.familyMemberId ?: member.id ?: member.profileId
-                if (familyMemberId == null || familyMemberId <= 0L) return@mapNotNull null
+                val familyMemberId = member.familyMemberId?.takeIf { it > 0L }
+                    ?: member.id?.takeIf { it > 0L }
+                    ?: member.profileId?.takeIf { it > 0L }
+                if (familyMemberId == null) return@mapNotNull null
                 Member(
                     selectorId = dashboardMemberSelectorId(member.profileId, familyMemberId),
                     memberId = familyMemberId,
-                    userId = member.userId ?: member.user?.id,
+                    userId = (member.userId ?: member.user?.id)?.takeIf { it > 0L },
                     profileId = member.profileId,
                     name = member.fullName,
                     avatarUrl = member.avatarUrl
@@ -373,6 +375,7 @@ class DashboardViewModel(
         return familyDetail.members
             .firstOrNull { it.userId == currentUserId || it.user?.id == currentUserId }
             ?.profileId
+            ?.takeIf { it > 0L }
     }
 
     private fun resolveActiveProfileId(
@@ -380,7 +383,7 @@ class DashboardViewModel(
         ownProfileId: Long?
     ): Long? {
         val savedProfileId = secureSessionManager.getActiveProfileId()
-        val validProfileIds = familyDetail.members.mapNotNull { it.profileId }
+        val validProfileIds = familyDetail.members.mapNotNull { it.profileId?.takeIf { profileId -> profileId > 0L } }
         return when {
             savedProfileId != null && validProfileIds.contains(savedProfileId) -> savedProfileId
             ownProfileId != null -> ownProfileId
