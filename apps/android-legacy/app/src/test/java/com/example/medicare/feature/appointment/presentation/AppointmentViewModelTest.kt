@@ -326,6 +326,40 @@ class AppointmentViewModelTest {
             Dispatchers.resetMain()
         }
     }
+    @Test
+    fun fetchAppointments_filtersInvalidAndCrossProfileRows() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val valid = AppointmentResponse(
+                id = 1L,
+                healthProfileId = 42L,
+                doctorName = "Doctor A",
+                hospitalName = "Hospital A",
+                address = "Address A",
+                appointmentDate = "2029-09-01T10:00:00+07:00",
+                status = "SCHEDULED",
+                notes = null,
+                resultNotes = null,
+                createdAt = null,
+                updatedAt = null,
+            )
+            val invalidId = valid.copy(id = 0L)
+            val crossProfile = valid.copy(id = 2L, healthProfileId = 99L)
+            val viewModel = AppointmentViewModel(
+                FakeAppointmentApi(appointments = listOf(invalidId, crossProfile, valid)),
+                dispatcher,
+            )
+
+            viewModel.fetchAppointments(profileId = 42L)
+            advanceUntilIdle()
+
+            val state = viewModel.appointmentState.value as AppointmentState.Success
+            assertEquals(listOf(1L), state.upcomingAppointments.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 private class FakeAppointmentApi(
@@ -368,6 +402,9 @@ private class FakeAppointmentApi(
         completeCallCount++
         return completeResponse
     }
+
+
+
 }
 
 private fun successResponse(): Response<ApiResponse<AppointmentResponse>> = Response.success(

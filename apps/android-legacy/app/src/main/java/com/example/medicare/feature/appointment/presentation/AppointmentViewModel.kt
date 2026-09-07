@@ -142,6 +142,7 @@ class AppointmentViewModel(
                 val history = mutableListOf<Pair<AppointmentItem.History, Instant>>()
 
                 for (res in responses) {
+                    if (res.id <= 0L || res.healthProfileId != profileId) continue
                     val date = parseAppointmentDate(res.appointmentDate)
                     val status = res.status.uppercase()
                     val title = res.hospitalName?.takeIf { it.isNotBlank() } ?: DEFAULT_APPOINTMENT_TITLE
