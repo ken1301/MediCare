@@ -329,6 +329,28 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun cabinetMedicineActions_rejectInvalidMedicineIdsWithoutCallingApi() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            viewModel.updateMedicineQuantity(medicineId = 0L, newQuantity = 1.0)
+            viewModel.deleteMedicine(medicineId = -1L)
+            advanceUntilIdle()
+
+            assertEquals(0, api.deleteCalls.size)
+            assertEquals("Thuốc không hợp lệ", viewModel.actionMessage.value)
+            assertFalse(viewModel.isActionLoading.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun deleteMedicine_ignoresDuplicateCallWhileInFlight_andResetsLoadingAfterCompletionAndFailure() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

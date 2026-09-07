@@ -47,6 +47,7 @@ private const val OCR_IN_PROGRESS_MESSAGE = "Yêu cầu phân tích OCR khác đ
 private const val CABINET_CONTEXT_CHANGED_MESSAGE = "Tủ thuốc đã thay đổi, vui lòng tải lại trước khi thao tác"
 private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
 private const val INVALID_SCHEDULE_ID_MESSAGE = "Lịch thuốc không hợp lệ"
+private const val INVALID_MEDICINE_ID_MESSAGE = "Thuốc không hợp lệ"
 
 sealed class CabinetState {
     data object Loading : CabinetState()
@@ -289,6 +290,10 @@ class MedicineViewModel(
     }
 
     fun updateMedicineQuantity(medicineId: Long, newQuantity: Double) {
+        if (medicineId <= 0L) {
+            _actionMessage.value = INVALID_MEDICINE_ID_MESSAGE
+            return
+        }
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
@@ -314,6 +319,10 @@ class MedicineViewModel(
     }
 
     fun deleteMedicine(medicineId: Long) {
+        if (medicineId <= 0L) {
+            _actionMessage.value = INVALID_MEDICINE_ID_MESSAGE
+            return
+        }
         if (!beginAction()) return
         viewModelScope.launch(ioDispatcher) {
             try {
