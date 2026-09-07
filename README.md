@@ -1,6 +1,6 @@
 # MediCare
 
-[![MediCare CI](https://github.com/ken1301/MediCare/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ken1301/MediCare/actions/workflows/ci.yml)
+
 [![Spring Boot 3.5.16](https://img.shields.io/badge/Spring_Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Kotlin 2.3.20](https://img.shields.io/badge/Kotlin-2.3.20-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![FastAPI 0.141.1](https://img.shields.io/badge/FastAPI-0.141.1-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -90,7 +90,7 @@ MediCare/
 |       |-- docker-compose.yml        Base stack
 |       `-- docker-compose.local.yml  Local host-port overrides
 |-- .env.example              Mẫu biến môi trường không chứa secret thật
-`-- .github/workflows/ci.yml  CI, secret scan và image scan
+`-- .github/workflows/ci.yml.disabled  Workflow CI/CD được giữ lại nhưng đang tạm vô hiệu hóa
 ```
 
 ## Công nghệ đã xác minh
@@ -237,7 +237,7 @@ cd ../android-legacy
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-CI trên GitHub chạy backend tests, AI tests, Android build, Gitleaks, dependency review cho pull request và Docker Scout cho cả backend lẫn AI image.
+Workflow CI/CD hiện được giữ lại dưới dạng `.github/workflows/ci.yml.disabled` và đang tạm vô hiệu hóa trong giai đoạn phát triển nội bộ. Trước khi mở lại, cần kiểm tra lại secret repository, dependency review và Docker Scout; các lệnh kiểm thử local bên trên vẫn là nguồn xác minh hiện tại.
 
 ## Dừng stack
 
@@ -256,7 +256,7 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 
 ## Phát hành và đóng góp
 
-- Thay đổi phát hành phải đi qua pull request, review và toàn bộ CI bắt buộc; không đẩy trực tiếp code chưa kiểm chứng vào `main`.
+- Khi CI/CD được kích hoạt lại, thay đổi phát hành phải đi qua pull request, review và toàn bộ kiểm tra bắt buộc; trong thời gian tạm vô hiệu hóa, phải chạy và lưu kết quả kiểm thử local trước khi cập nhật `main`.
 - Release candidate được kiểm tra trên môi trường staging tách biệt trước khi tạo tag theo dạng `vMAJOR.MINOR.PATCH`.
 - Chỉ công bố artifact được tạo từ commit/tag đã xác định; không đưa secret, dữ liệu người dùng, database dump, file build hoặc tài liệu vận hành nội bộ vào release.
 - Báo cáo lỗi bảo mật đi theo [SECURITY.md](SECURITY.md); không đăng thông tin nhạy cảm trong issue công khai.
