@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 private class MedicineActionException(message: String) : RuntimeException(message)
 
 private const val INVALID_MEDICATION_LOG_MESSAGE = "Lịch thuốc không hợp lệ"
+private const val OCR_IN_PROGRESS_MESSAGE = "Yêu cầu phân tích OCR khác đang được xử lý"
 private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
 private const val INVALID_SCHEDULE_ID_MESSAGE = "Lịch thuốc không hợp lệ"
 
@@ -592,8 +593,15 @@ class MedicineViewModel(
             onError("Bạn cần đồng ý cho phép xử lý dữ liệu y tế bằng AI")
             return
         }
+        if (rawText.isBlank()) {
+            onError("Nội dung OCR không được để trống")
+            return
+        }
+        if (!beginAction()) {
+            onError(OCR_IN_PROGRESS_MESSAGE)
+            return
+        }
         viewModelScope.launch(ioDispatcher) {
-            _isActionLoading.value = true
             try {
                 val response = medicineApi.parseOcrText(ParseOcrRequest(rawText, consentGiven = consentGiven), UUID.randomUUID().toString())
                 if (response.isSuccessful) {
@@ -613,7 +621,7 @@ class MedicineViewModel(
                     onError(errorMsg)
                 }
             } finally {
-                _isActionLoading.value = false
+                endAction()
             }
         }
     }

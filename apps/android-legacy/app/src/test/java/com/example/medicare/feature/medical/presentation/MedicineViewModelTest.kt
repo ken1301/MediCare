@@ -679,6 +679,72 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun parseOcrText_rejectsBlankTextWithoutApiCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi()
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            var error: String? = null
+            viewModel.parseOcrText(
+                rawText = "   ",
+                consentGiven = true,
+                onSuccess = {},
+                onError = { error = it }
+            )
+            advanceUntilIdle()
+
+            assertEquals(0, api.parseOcrCalls.size)
+            assertEquals("Nội dung OCR không được để trống", error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun parseOcrText_ignoresDuplicateCallWhileFirstRequestIsInFlight_andAllowsRetryAfterCompletion() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val gate = CompletableDeferred<Unit>()
+            val api = FakeMedicineApi().apply {
+                parseOcrGate = gate
+            }
+            val sessionManager = createFakeSecureSessionManager(familyId = "10")
+            val viewModel = MedicineViewModel(api, sessionManager, ioDispatcher = dispatcher)
+            advanceUntilIdle()
+
+            var duplicateError: String? = null
+            viewModel.parseOcrText("Paracetamol 500mg", true, {}, {})
+            testScheduler.runCurrent()
+            assertEquals(1, api.parseOcrCalls.size)
+            assertTrue(viewModel.isActionLoading.value)
+
+            viewModel.parseOcrText(
+                rawText = "Paracetamol 500mg",
+                consentGiven = true,
+                onSuccess = {},
+                onError = { duplicateError = it }
+            )
+            assertEquals(1, api.parseOcrCalls.size)
+            assertEquals("Yêu cầu phân tích OCR khác đang được xử lý", duplicateError)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.isActionLoading.value)
+
+            api.parseOcrGate = null
+            viewModel.parseOcrText("Paracetamol 500mg", true, {}, {})
+            advanceUntilIdle()
+            assertEquals(2, api.parseOcrCalls.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun parseOcrText_withoutConsent_refusesApiCallAndReturnsError() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -751,6 +817,7 @@ private class FakeMedicineApi : MedicineApi {
     var getTodayLogsLambda: (suspend (Long) -> Response<ApiResponse<List<MedicationLogResponse>>>)? = null
 
     val parseOcrCalls = mutableListOf<ParseOcrRequest>()
+    var parseOcrGate: CompletableDeferred<Unit>? = null
     var parseOcrResponse: Response<ApiResponse<List<ParsedMedicationDto>>> = Response.success(
         ApiResponse(success = true, data = emptyList())
     )
@@ -818,6 +885,7 @@ private class FakeMedicineApi : MedicineApi {
     override suspend fun completeMedicationSchedule(scheduleId: Long): Response<ApiResponse<Unit>> = TODO("Not implemented")
     override suspend fun parseOcrText(request: ParseOcrRequest, idempotencyKey: String?): Response<ApiResponse<List<ParsedMedicationDto>>> {
         parseOcrCalls.add(request)
+        parseOcrGate?.await()
         return parseOcrResponse
     }
 }
