@@ -52,6 +52,29 @@ class AdminGroupRequestsViewModelTest {
         }
     }
 
+    @Test
+    fun approveRequest_rejectsNonPositiveIdBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val harness = proxyCommunityApi()
+            val viewModel = AdminGroupRequestsViewModel(
+                CommunityRepository(harness.api, proxyMediaApi())
+            )
+            advanceUntilIdle()
+            harness.approveCalls.set(0)
+
+            viewModel.approveRequest(0L)
+            advanceUntilIdle()
+
+            assertEquals(0, harness.approveCalls.get())
+            assertEquals("Nhóm không hợp lệ", viewModel.uiState.value.error)
+            assertNull(viewModel.uiState.value.actingRequestId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun proxyCommunityApi(): ApiHarness {
         val request = GroupCreationRequest(
             id = 11L,

@@ -68,6 +68,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private const val INVALID_GROUP_ID_MESSAGE = "Nhóm không hợp lệ"
 class AdminGroupRequestsViewModel(
     private val repository: CommunityRepository,
 ) : ViewModel() {
@@ -106,6 +107,11 @@ class AdminGroupRequestsViewModel(
     }
 
     fun approveRequest(id: Long) {
+        if (id <= 0L) {
+            _uiState.value = _uiState.value.copy(error = INVALID_GROUP_ID_MESSAGE, message = null)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actingRequestId = id, error = null, message = null)
             try {
@@ -125,6 +131,11 @@ class AdminGroupRequestsViewModel(
     }
 
     fun rejectRequest(id: Long, reason: String) {
+        if (id <= 0L) {
+            _uiState.value = _uiState.value.copy(error = INVALID_GROUP_ID_MESSAGE, message = null)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actingRequestId = id, error = null, message = null)
             try {
@@ -144,6 +155,11 @@ class AdminGroupRequestsViewModel(
     }
 
     fun freezeGroup(groupId: Long, reason: String) {
+        if (groupId <= 0L) {
+            _uiState.value = _uiState.value.copy(error = INVALID_GROUP_ID_MESSAGE, message = null)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actingGroupId = groupId, error = null, message = null)
             try {
@@ -163,6 +179,11 @@ class AdminGroupRequestsViewModel(
     }
 
     fun unfreezeGroup(groupId: Long, reason: String) {
+        if (groupId <= 0L) {
+            _uiState.value = _uiState.value.copy(error = INVALID_GROUP_ID_MESSAGE, message = null)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(actingGroupId = groupId, error = null, message = null)
             try {
