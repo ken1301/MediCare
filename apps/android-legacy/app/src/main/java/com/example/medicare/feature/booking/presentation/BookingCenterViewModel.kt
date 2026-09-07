@@ -8,6 +8,7 @@ import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.booking.data.repository.BookingRepository
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
+import com.example.medicare.feature.booking.domain.validation.BookingRequestValidation
 import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import kotlinx.coroutines.CoroutineDispatcher
@@ -116,8 +117,11 @@ class BookingCenterViewModel(
             _uiState.update { it.copy(error = "Vui lòng chọn bác sĩ") }
             return
         }
-        if (snapshot.patientNote.isBlank()) {
-            _uiState.update { it.copy(error = "Vui lòng mô tả ngắn nhu cầu hoặc triệu chứng trước khi gửi") }
+        BookingRequestValidation.validate(
+            preferredSchedule = snapshot.preferredSchedule,
+            patientNote = snapshot.patientNote
+        )?.let { validationError ->
+            _uiState.update { it.copy(error = validationError) }
             return
         }
 

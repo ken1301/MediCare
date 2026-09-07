@@ -7,6 +7,7 @@ import com.example.medicare.feature.booking.data.repository.BookingRepository
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.BookingStatus
+import com.example.medicare.feature.booking.domain.validation.BookingRequestValidation
 import com.example.medicare.feature.booking.domain.validation.BookingScheduleValidation
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import java.lang.reflect.Proxy
@@ -72,6 +73,42 @@ class BookingCenterViewModelTest {
 
             release.countDown()
             assertEquals(true, completed.await(2, TimeUnit.SECONDS))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun createBooking_rejectsOversizedPayloadBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val bookingApi = Proxy.newProxyInstance(
+                BookingApi::class.java.classLoader,
+                arrayOf(BookingApi::class.java)
+            ) { _, _, _ ->
+                error("BookingApi should not be called for invalid booking input")
+            } as BookingApi
+            val viewModel = BookingCenterViewModel(
+                BookingRepository(bookingApi),
+                unusedSessionManager(),
+                ioDispatcher = dispatcher
+            )
+            viewModel.selectDoctor(9L)
+            viewModel.updatePatientNote("x".repeat(BookingRequestValidation.MAX_PATIENT_NOTE_LENGTH + 1))
+            viewModel.createBooking(profileId = 10L, canAccessDoctorWorkspace = false)
+            assertEquals(
+                BookingRequestValidation.PATIENT_NOTE_TOO_LONG_MESSAGE,
+                viewModel.uiState.value.error
+            )
+
+            viewModel.updatePatientNote("Cần tư vấn")
+            viewModel.updatePreferredSchedule("x".repeat(BookingRequestValidation.MAX_PREFERRED_SCHEDULE_LENGTH + 1))
+            viewModel.createBooking(profileId = 10L, canAccessDoctorWorkspace = false)
+            assertEquals(
+                BookingRequestValidation.PREFERRED_SCHEDULE_TOO_LONG_MESSAGE,
+                viewModel.uiState.value.error
+            )
         } finally {
             Dispatchers.resetMain()
         }
