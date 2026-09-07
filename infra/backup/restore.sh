@@ -26,6 +26,13 @@ cd "$ROOT_DIR"
 : "${BACKUP_DATABASE_USERNAME:=}"
 : "${BACKUP_DATABASE_PASSWORD_FILE:=}"
 : "${BACKUP_DATABASE_NETWORK:=bridge}"
+: "${MANAGE_APPLICATION_SERVICES:=true}"
+# Set false for an isolated external-database restore drill. Production restores
+# keep application stop/restart protection enabled by default.
+case "$MANAGE_APPLICATION_SERVICES" in
+  true|false) ;;
+  *) echo "MANAGE_APPLICATION_SERVICES must be true or false" >&2; exit 1 ;;
+esac
 
 validate_external_database_config() {
   [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || {
@@ -157,8 +164,10 @@ if [[ -z "$BACKUP_DATABASE_URL" ]]; then
     exit 1
   }
 fi
-backend_was_running="$(service_is_running medicare-backend && echo true || echo false)"
-ai_was_running="$(service_is_running medicare-ai && echo true || echo false)"
+if [[ "$MANAGE_APPLICATION_SERVICES" == "true" ]]; then
+  backend_was_running="$(service_is_running medicare-backend && echo true || echo false)"
+  ai_was_running="$(service_is_running medicare-ai && echo true || echo false)"
+fi
 
 docker volume create "$restore_volume" >/dev/null
 
