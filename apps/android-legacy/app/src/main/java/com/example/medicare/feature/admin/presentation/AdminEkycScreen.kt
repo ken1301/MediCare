@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,7 +87,7 @@ fun AdminEkycScreen() {
                     selectedTab = 0
                     viewModel.loadPending()
                 },
-                text = { Text("Chờ duyệt", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(com.example.medicare.R.string.admin_ekyc_pending_tab), fontWeight = FontWeight.Bold) },
             )
             Tab(
                 selected = selectedTab == 1,
@@ -94,7 +95,7 @@ fun AdminEkycScreen() {
                     selectedTab = 1
                     viewModel.loadDoctors()
                 },
-                text = { Text("Bác sĩ đã xác thực", fontWeight = FontWeight.Bold) },
+                text = { Text(stringResource(com.example.medicare.R.string.admin_ekyc_verified_doctors_tab), fontWeight = FontWeight.Bold) },
             )
         }
 
@@ -109,14 +110,14 @@ fun AdminEkycScreen() {
 
                     !state.pendingLoadError.isNullOrBlank() && state.pendingList.isEmpty() -> {
                         AdminVerificationErrorState(
-                            title = "Không thể tải danh sách chờ duyệt",
+                            title = stringResource(com.example.medicare.R.string.admin_ekyc_pending_load_error),
                             message = state.pendingLoadError.orEmpty(),
                             onRetry = viewModel::loadPending,
                         )
                     }
 
                     state.pendingList.isEmpty() -> {
-                        EmptyListPlaceholder("Không có hồ sơ nào đang chờ duyệt.")
+                        EmptyListPlaceholder(stringResource(com.example.medicare.R.string.admin_ekyc_pending_empty))
                     }
 
                     else -> {
@@ -150,14 +151,14 @@ fun AdminEkycScreen() {
 
                     !state.doctorLoadError.isNullOrBlank() && state.doctorList.isEmpty() -> {
                         AdminVerificationErrorState(
-                            title = "Không thể tải danh sách bác sĩ",
+                            title = stringResource(com.example.medicare.R.string.admin_ekyc_doctors_load_error),
                             message = state.doctorLoadError.orEmpty(),
                             onRetry = viewModel::loadDoctors,
                         )
                     }
 
                     state.doctorList.isEmpty() -> {
-                        EmptyListPlaceholder("Chưa có bác sĩ nào đã được xác thực.")
+                        EmptyListPlaceholder(stringResource(com.example.medicare.R.string.admin_ekyc_doctors_empty))
                     }
 
                     else -> {
@@ -181,11 +182,11 @@ fun AdminEkycScreen() {
     if (showRejectDialog) {
         AlertDialog(
             onDismissRequest = { showRejectDialog = false },
-            title = { Text("Lý do từ chối", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(com.example.medicare.R.string.admin_ekyc_rejection_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        text = "Nhập lý do từ chối để gửi lại cho bác sĩ.",
+                        text = stringResource(com.example.medicare.R.string.admin_ekyc_rejection_prompt),
                         color = Color(0xFF64748B),
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -193,7 +194,7 @@ fun AdminEkycScreen() {
                         value = rejectionReason,
                         onValueChange = { rejectionReason = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Ví dụ: ảnh chứng chỉ mờ hoặc thiếu thông tin.") },
+                        placeholder = { Text(stringResource(com.example.medicare.R.string.admin_ekyc_rejection_hint)) },
                     )
                 }
             },
@@ -208,12 +209,12 @@ fun AdminEkycScreen() {
                     enabled = rejectionReason.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Gửi")
+                    Text(stringResource(com.example.medicare.R.string.admin_ekyc_send_action))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRejectDialog = false }) {
-                    Text("Hủy")
+                    Text(stringResource(com.example.medicare.R.string.admin_ekyc_cancel_action))
                 }
             },
         )
@@ -247,7 +248,7 @@ private fun AdminVerificationErrorState(
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = onRetry) {
-            Text("Thử lại", color = Color(0xFF1E3A8A))
+            Text(stringResource(com.example.medicare.R.string.admin_ekyc_retry_action), color = Color(0xFF1E3A8A))
         }
     }
 }
