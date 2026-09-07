@@ -92,6 +92,36 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun moderationActions_rejectInvalidIdsAndBlankReasonsWithoutRepositoryCalls() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeChatDataSource()
+            val viewModel = ChatViewModel(7L, repository, ioDispatcher = dispatcher)
+            runCurrent()
+            val errors = mutableListOf<String>()
+
+            viewModel.kickMember(0L, "reason", onSuccess = {}, onError = errors::add)
+            viewModel.kickMember(8L, "   ", onSuccess = {}, onError = errors::add)
+            viewModel.reportMessage(0L, "reason", onSuccess = {}, onError = errors::add)
+            viewModel.reportMessage(9L, "   ", onSuccess = {}, onError = errors::add)
+
+            assertEquals(
+                listOf(
+                    "Thành viên không hợp lệ",
+                    "Lý do mời thành viên rời nhóm không được để trống",
+                    "Tin nhắn không hợp lệ",
+                    "Lý do báo cáo không được để trống"
+                ),
+                errors
+            )
+            assertEquals(0, repository.kickCalls)
+            assertEquals(0, repository.reportCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     private fun message(text: String) = ChatMessage(
         id = text,
         text = text,
@@ -110,6 +140,8 @@ class ChatViewModelTest {
 private class FakeChatDataSource : ChatDataSource {
     var historyCalls = 0
     var previewCalls = 0
+    var kickCalls = 0
+    var reportCalls = 0
     var historyHandler: suspend (Int) -> List<ChatMessage> = { emptyList() }
     var previewHandler: suspend (Int) -> ChatGroupPreview = { ChatGroupPreview(id = it.toLong(), name = "Group") }
 
@@ -127,7 +159,7 @@ private class FakeChatDataSource : ChatDataSource {
 
     override suspend fun leaveGroup(groupId: Long) = Unit
 
-    override suspend fun kickMember(groupId: Long, userId: Long, reason: String) = Unit
+    override suspend fun kickMember(groupId: Long, userId: Long, reason: String) { kickCalls++ }
 
-    override suspend fun reportMessage(messageId: Long, reason: String) = Unit
+    override suspend fun reportMessage(messageId: Long, reason: String) { reportCalls++ }
 }

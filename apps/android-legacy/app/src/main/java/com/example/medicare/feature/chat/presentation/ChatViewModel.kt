@@ -144,7 +144,7 @@ class ChatViewModel(
 
     private suspend fun sendWithRestFallback(content: String, successMessage: String) {
         runCatching {
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 repository.sendViaRest(groupId, content)
             }
         }.onSuccess { saved ->
@@ -294,7 +294,7 @@ class ChatViewModel(
     fun leaveGroup(onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     repository.leaveGroup(groupId)
                 }
             }.onSuccess {
@@ -306,10 +306,18 @@ class ChatViewModel(
     }
 
     fun kickMember(userId: Long, reason: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (userId <= 0L) {
+            onError("Thành viên không hợp lệ")
+            return
+        }
+        if (reason.isBlank()) {
+            onError("Lý do mời thành viên rời nhóm không được để trống")
+            return
+        }
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    repository.kickMember(groupId, userId, reason)
+                withContext(ioDispatcher) {
+                    repository.kickMember(groupId, userId, reason.trim())
                 }
             }.onSuccess {
                 onSuccess()
@@ -320,10 +328,18 @@ class ChatViewModel(
     }
 
     fun reportMessage(messageId: Long, reason: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (messageId <= 0L) {
+            onError("Tin nhắn không hợp lệ")
+            return
+        }
+        if (reason.isBlank()) {
+            onError("Lý do báo cáo không được để trống")
+            return
+        }
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    repository.reportMessage(messageId, reason)
+                withContext(ioDispatcher) {
+                    repository.reportMessage(messageId, reason.trim())
                 }
             }.onSuccess {
                 onSuccess()
