@@ -369,6 +369,10 @@
     <string name="medical_schedule_shortcuts">LỐI TẮT LỊCH TRÌNH</string>
     <string name="medical_schedule_medicine_description">Theo dõi giờ uống thuốc định kỳ của bạn</string>
     <string name="appointment_list_title">Lịch khám bệnh</string>
+    <string name="patient_booking_history_title">Lịch sử đặt khám</string>
+    <string name="patient_booking_empty_title">Chưa có lịch sử đặt khám</string>
+    <string name="patient_booking_empty_description">Bạn có thể đặt lịch từ hồ sơ bác sĩ. Khi có yêu cầu, trạng thái duyệt, lịch hẹn xác nhận và phòng tư vấn sẽ hiển thị tại đây.</string>
+    <string name="patient_booking_open_appointments">Mở lịch tái khám</string>
     <string name="medical_schedule_appointment_description">Danh sách lịch hẹn bác sĩ và tái khám</string>
     <string name="medical_schedule_vaccination_description">Thông tin vắc-xin và lộ trình tiêm phòng</string>
 </resources>

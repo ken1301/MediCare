@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
@@ -87,10 +89,10 @@ fun PatientBookingCenterScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Lịch sử đặt khám", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.patient_booking_history_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Trở về")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
@@ -119,7 +121,7 @@ fun PatientBookingCenterScreen(
                         Text(uiState.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { viewModel.loadBookings() }) {
-                            Text("Thử lại")
+                            Text(stringResource(R.string.common_retry))
                         }
                     }
                 }
@@ -164,14 +166,14 @@ private fun EmptyBookingHistoryState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Chưa có lịch sử đặt khám",
+            text = stringResource(R.string.patient_booking_empty_title),
             color = Color(0xFF0F172A),
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Bạn có thể đặt lịch từ hồ sơ bác sĩ. Khi có yêu cầu, trạng thái duyệt, lịch hẹn xác nhận và phòng tư vấn sẽ hiển thị tại đây.",
+            text = stringResource(R.string.patient_booking_empty_description),
             color = Color(0xFF64748B),
             fontSize = 13.sp,
             textAlign = TextAlign.Center
@@ -181,7 +183,7 @@ private fun EmptyBookingHistoryState(
             onClick = onFindDoctor,
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
         ) {
-            Text("Quay lại")
+            Text(stringResource(R.string.common_back))
         }
     }
 }
@@ -353,7 +355,7 @@ fun PatientBookingCard(
                     onClick = { onNavigateToAppointments(targetProfileId) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Mở lịch tái khám")
+                    Text(stringResource(R.string.patient_booking_open_appointments))
                 }
             }
         }
