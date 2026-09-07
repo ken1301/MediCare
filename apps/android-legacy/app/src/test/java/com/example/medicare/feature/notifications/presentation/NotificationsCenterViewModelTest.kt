@@ -105,6 +105,33 @@ class NotificationsCenterViewModelTest {
     }
 
     @Test
+    fun loadNotifications_filtersNonPositiveIdsBeforeRendering() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeNotificationApi().apply {
+                notificationsResponses += successPage(
+                    listOf(
+                        notification(id = 0L, isRead = false, createdAt = "2026-06-18T10:00:00Z"),
+                        notification(id = 2L, isRead = false, createdAt = "2026-06-18T09:00:00Z")
+                    )
+                )
+                unreadCountResponses += errorUnreadCount("count failed")
+            }
+            val viewModel = NotificationsCenterViewModel(api, dispatcher)
+
+            viewModel.loadNotifications(null)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals(listOf(2L), state.notifications.map { it.id })
+            assertEquals(1, state.unreadCount)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadNotifications_userMessage_masksIOExceptionWithUrlAndResetsLoadingState() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

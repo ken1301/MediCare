@@ -61,6 +61,7 @@ class NotificationsCenterViewModel(
                 if (notificationLoadToken.get() != requestToken) return@launch
                 if (listResponse.isSuccessful) {
                     val list = listResponse.requireData("Không thể tải danh sách thông báo").content
+                        .filter { it.id > 0L }
                     val sortedList = list.sortedByDescending { parseIsoDate(it.createdAt)?.time ?: 0L }
                     var countError: String? = null
                     val unreadCount = if (countResponse.isSuccessful) {
