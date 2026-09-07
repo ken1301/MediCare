@@ -55,12 +55,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
@@ -104,10 +106,10 @@ fun DoctorWorkspaceScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Phòng khám số", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.doctor_workspace_title), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Trở về")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.doctor_workspace_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
@@ -133,14 +135,14 @@ fun DoctorWorkspaceScreen(
                         Text(uiState.error.orEmpty(), color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(onClick = { viewModel.loadBookings() }) {
-                            Text("Thử lại")
+                            Text(stringResource(R.string.doctor_workspace_retry))
                         }
                     }
                 }
 
                 uiState.bookings.isEmpty() -> {
                     Text(
-                        text = "Chưa có yêu cầu khám nào",
+                        text = stringResource(R.string.doctor_workspace_empty),
                         color = Color(0xFF64748B),
                         modifier = Modifier.align(Alignment.Center)
                     )
@@ -159,7 +161,7 @@ fun DoctorWorkspaceScreen(
                                     viewModel.approveBooking(
                                         id = booking.id,
                                         onSuccess = {
-                                            scope.launch { snackbarHostState.showSnackbar("Đã chấp nhận yêu cầu") }
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_accept_success)) }
                                         },
                                         onError = { message ->
                                             scope.launch { snackbarHostState.showSnackbar(message) }
@@ -171,7 +173,7 @@ fun DoctorWorkspaceScreen(
                                         id = booking.id,
                                         reason = reason,
                                         onSuccess = {
-                                            scope.launch { snackbarHostState.showSnackbar("Đã từ chối yêu cầu") }
+                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_reject_success)) }
                                         },
                                         onError = { message ->
                                             scope.launch { snackbarHostState.showSnackbar(message) }
@@ -200,7 +202,7 @@ fun DoctorWorkspaceScreen(
                     confirmedNote = confirmedNote,
                     requestType = booking.requestType,
                     onSuccess = {
-                        scope.launch { snackbarHostState.showSnackbar("Đã xác nhận lịch khám") }
+                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_schedule_success)) }
                     },
                     onError = { message ->
                         scope.launch { snackbarHostState.showSnackbar(message) }
@@ -268,9 +270,9 @@ private fun ConfirmScheduleDialog(
         title = {
             Text(
                 if (booking.status == BookingStatus.APPROVED) {
-                    "Cập nhật lịch đã xác nhận"
+                    stringResource(R.string.doctor_workspace_update_schedule_title)
                 } else {
-                    "Xác nhận lịch cụ thể"
+                    stringResource(R.string.doctor_workspace_confirm_schedule_title)
                 }
             )
         },
@@ -279,7 +281,7 @@ private fun ConfirmScheduleDialog(
                 OutlinedTextField(
                     value = selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
                     onValueChange = {},
-                    label = { Text("Ngày hẹn") },
+                    label = { Text(stringResource(R.string.doctor_workspace_date_label)) },
                     readOnly = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -287,13 +289,13 @@ private fun ConfirmScheduleDialog(
                     onClick = { datePickerDialog.show() },
                     modifier = Modifier.align(Alignment.Start)
                 ) {
-                    Text("Chọn ngày")
+                    Text(stringResource(R.string.doctor_workspace_choose_date))
                 }
 
                 OutlinedTextField(
                     value = selectedTime.format(DateTimeFormatter.ofPattern("HH:mm")),
                     onValueChange = {},
-                    label = { Text("Giờ hẹn") },
+                    label = { Text(stringResource(R.string.doctor_workspace_time_label)) },
                     readOnly = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -301,7 +303,7 @@ private fun ConfirmScheduleDialog(
                     onClick = { timePickerDialog.show() },
                     modifier = Modifier.align(Alignment.Start)
                 ) {
-                    Text("Chọn giờ")
+                    Text(stringResource(R.string.doctor_workspace_choose_time))
                 }
 
                 OutlinedTextField(
@@ -312,18 +314,18 @@ private fun ConfirmScheduleDialog(
                     label = {
                         Text(
                             if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
-                                "Nền tảng / địa điểm"
+                                stringResource(R.string.doctor_workspace_online_location_label)
                             } else {
-                                "Địa điểm / phòng khám"
+                                stringResource(R.string.doctor_workspace_offline_location_label)
                             }
                         )
                     },
                     placeholder = {
                         Text(
                             if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
-                                "Ví dụ: Google Meet hoặc số phòng khám nếu khám trực tiếp sau tư vấn"
+                                stringResource(R.string.doctor_workspace_online_location_hint)
                             } else {
-                                "Ví dụ: Phòng khám Nhi, tầng 2"
+                                stringResource(R.string.doctor_workspace_offline_location_hint)
                             }
                         )
                     },
@@ -333,7 +335,7 @@ private fun ConfirmScheduleDialog(
                 )
                 if (requiresLocation && confirmedLocation.isBlank()) {
                     Text(
-                        "Khám trực tiếp cần có địa điểm hoặc phòng khám.",
+                        stringResource(R.string.doctor_workspace_offline_location_required),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp
                     )
@@ -351,7 +353,7 @@ private fun ConfirmScheduleDialog(
                     onValueChange = {
                         confirmedNote = it.take(BookingScheduleValidation.MAX_NOTE_LENGTH + 1)
                     },
-                    label = { Text("Hướng dẫn thêm") },
+                    label = { Text(stringResource(R.string.doctor_workspace_extra_guidance_label)) },
                     minLines = 2,
                     isError = confirmedNote.length > BookingScheduleValidation.MAX_NOTE_LENGTH,
                     modifier = Modifier.fillMaxWidth()
@@ -365,7 +367,7 @@ private fun ConfirmScheduleDialog(
                 }
                 if (isScheduledInPast) {
                     Text(
-                        "Thời gian hẹn phải nằm trong tương lai.",
+                        stringResource(R.string.doctor_workspace_future_required),
                         color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp
                     )
@@ -384,12 +386,12 @@ private fun ConfirmScheduleDialog(
                 },
                 enabled = canConfirm
             ) {
-                Text("Lưu lịch")
+                Text(stringResource(R.string.doctor_workspace_save_schedule))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Đóng")
+                Text(stringResource(R.string.doctor_workspace_close))
             }
         }
     )
@@ -410,12 +412,12 @@ fun BookingRequestCard(
         var rejectReason by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showRejectDialog = false },
-            title = { Text("Từ chối yêu cầu") },
+            title = { Text(stringResource(R.string.doctor_workspace_reject_title)) },
             text = {
                 OutlinedTextField(
                     value = rejectReason,
                     onValueChange = { rejectReason = it },
-                    placeholder = { Text("Nhập lý do từ chối...") },
+                    placeholder = { Text(stringResource(R.string.doctor_workspace_reject_reason_hint)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -429,12 +431,12 @@ fun BookingRequestCard(
                     },
                     enabled = rejectReason.isNotBlank() && !isBusy
                 ) {
-                    Text("Xác nhận")
+                    Text(stringResource(R.string.doctor_workspace_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRejectDialog = false }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.doctor_workspace_cancel))
                 }
             }
         )
@@ -442,9 +444,9 @@ fun BookingRequestCard(
 
     val badge = doctorBookingBadgeUi(booking.status)
     val requestTypeLabel = if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
-        "Tư vấn trực tuyến"
+        stringResource(R.string.doctor_workspace_online_visit)
     } else {
-        "Khám trực tiếp"
+        stringResource(R.string.doctor_workspace_offline_visit)
     }
 
     Card(
@@ -457,7 +459,7 @@ fun BookingRequestCard(
                 if (booking.patientAvatarUrl != null) {
                     AsyncImage(
                         model = booking.patientAvatarUrl,
-                        contentDescription = "Avatar bệnh nhân",
+                        contentDescription = stringResource(R.string.doctor_workspace_patient_avatar),
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape),
@@ -510,52 +512,52 @@ fun BookingRequestCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text("Lý do khám:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF334155))
+            Text(stringResource(R.string.doctor_workspace_reason_label), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF334155))
             Text(booking.note, fontSize = 14.sp, color = Color(0xFF0F172A))
 
             booking.healthProfileName?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Hồ sơ sức khỏe", it)
+                BookingInfoLine(stringResource(R.string.doctor_workspace_health_profile_label), it)
             }
 
             if (!booking.preferredTimeNote.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Thời gian mong muốn:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF334155))
+                Text(stringResource(R.string.doctor_workspace_preferred_time_label), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF334155))
                 Text(booking.preferredTimeNote, fontSize = 14.sp, color = Color(0xFF0F172A))
             }
 
             booking.scheduledAt?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Lịch đã xác nhận", compactIsoTime(it))
+                BookingInfoLine(stringResource(R.string.doctor_workspace_confirmed_schedule_label), compactIsoTime(it))
             }
 
             booking.confirmedLocation?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 BookingInfoLine(
-                    if (booking.requestType == BookingRequestType.ONLINE_CHAT) "Nền tảng / địa điểm" else "Địa điểm",
+                    if (booking.requestType == BookingRequestType.ONLINE_CHAT) stringResource(R.string.doctor_workspace_online_location_label) else stringResource(R.string.doctor_workspace_location_label),
                     it
                 )
             }
 
             booking.confirmedNote?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Ghi chú bác sĩ", it)
+                BookingInfoLine(stringResource(R.string.doctor_workspace_doctor_note_label), it)
             }
 
             if (booking.appointmentId != null && booking.status == BookingStatus.APPROVED) {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Đồng bộ lịch", "Đã ghi vào Lịch tái khám (#${booking.appointmentId})")
+                BookingInfoLine(stringResource(R.string.doctor_workspace_schedule_sync_label), stringResource(R.string.doctor_workspace_appointment_synced, booking.appointmentId))
             }
 
             if (booking.status == BookingStatus.REJECTED && !booking.rejectReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Lý do từ chối:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFEF4444))
+                Text(stringResource(R.string.doctor_workspace_reject_reason_label), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFEF4444))
                 Text(booking.rejectReason, fontSize = 14.sp, color = Color(0xFF0F172A))
             }
 
             if (booking.status == BookingStatus.CANCELLED && !booking.cancellationReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Lý do hủy:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFEF4444))
+                Text(stringResource(R.string.doctor_workspace_cancel_reason_label), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFEF4444))
                 Text(booking.cancellationReason, fontSize = 14.sp, color = Color(0xFF0F172A))
             }
 
@@ -565,7 +567,7 @@ fun BookingRequestCard(
                     TextButton(onClick = { showRejectDialog = true }, enabled = !isBusy) {
                         Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Từ chối", color = Color(0xFFEF4444))
+                        Text(stringResource(R.string.doctor_workspace_reject_action), color = Color(0xFFEF4444))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -588,23 +590,23 @@ fun BookingRequestCard(
                         } else {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (booking.requestType == BookingRequestType.OFFLINE_CLINIC) "Xác nhận lịch" else "Chấp nhận")
+                            Text(stringResource(if (booking.requestType == BookingRequestType.OFFLINE_CLINIC) R.string.doctor_workspace_confirm_schedule_action else R.string.doctor_workspace_accept_action))
                         }
                     }
                 }
             } else if (booking.status == BookingStatus.APPROVED && booking.requestType == BookingRequestType.OFFLINE_CLINIC) {
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
-                    value = "Lịch khám trực tiếp đã được chốt. Bệnh nhân sẽ thấy lịch này trong Lịch tái khám.",
+                    value = stringResource(R.string.doctor_workspace_confirmed_direct_visit_info),
                     onValueChange = {},
                     readOnly = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             } else if (booking.requestType == BookingRequestType.ONLINE_CHAT && booking.status.canOpenConsultationRoom()) {
                 val buttonText = if (booking.status == BookingStatus.APPROVED || booking.status == BookingStatus.ACTIVE) {
-                    "Vào phòng tư vấn riêng tư"
+                    stringResource(R.string.doctor_workspace_enter_consultation)
                 } else {
-                    "Xem lịch sử tư vấn"
+                    stringResource(R.string.doctor_workspace_view_consultation_history)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
@@ -619,15 +621,16 @@ fun BookingRequestCard(
     }
 }
 
+@Composable
 private fun doctorBookingBadgeUi(status: BookingStatus): DoctorBookingBadgeUi {
     return when (status) {
-        BookingStatus.PENDING -> DoctorBookingBadgeUi("Chờ duyệt", Color(0xFFEAB308), Color(0xFFFEF9C3))
-        BookingStatus.APPROVED -> DoctorBookingBadgeUi("Đã xác nhận", Color(0xFF22C55E), Color(0xFFDCFCE7))
-        BookingStatus.REJECTED -> DoctorBookingBadgeUi("Đã từ chối", Color(0xFFEF4444), Color(0xFFFEE2E2))
-        BookingStatus.ACTIVE -> DoctorBookingBadgeUi("Đang tư vấn", Color(0xFF3B82F6), Color(0xFFDBEAFE))
-        BookingStatus.COMPLETED -> DoctorBookingBadgeUi("Hoàn tất", Color(0xFF64748B), Color(0xFFF1F5F9))
-        BookingStatus.CANCELLED -> DoctorBookingBadgeUi("Đã hủy", Color(0xFFEF4444), Color(0xFFFEE2E2))
-        BookingStatus.RESTRICTED -> DoctorBookingBadgeUi("Bị hạn chế", Color(0xFFF59E0B), Color(0xFFFEF3C7))
+        BookingStatus.PENDING -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_pending), Color(0xFFEAB308), Color(0xFFFEF9C3))
+        BookingStatus.APPROVED -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_approved), Color(0xFF22C55E), Color(0xFFDCFCE7))
+        BookingStatus.REJECTED -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_rejected), Color(0xFFEF4444), Color(0xFFFEE2E2))
+        BookingStatus.ACTIVE -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_active), Color(0xFF3B82F6), Color(0xFFDBEAFE))
+        BookingStatus.COMPLETED -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_completed), Color(0xFF64748B), Color(0xFFF1F5F9))
+        BookingStatus.CANCELLED -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_cancelled), Color(0xFFEF4444), Color(0xFFFEE2E2))
+        BookingStatus.RESTRICTED -> DoctorBookingBadgeUi(stringResource(R.string.doctor_workspace_status_restricted), Color(0xFFF59E0B), Color(0xFFFEF3C7))
     }
 }
 
