@@ -22,6 +22,27 @@ import java.io.IOException
 class DoctorProfileViewModelTest {
 
     @Test
+    fun loadProfile_invalidDoctorId_failsClosedWithoutRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val fakeApi = FakeDoctorApi()
+            val repository = DoctorRepository(fakeApi)
+            val viewModel = DoctorProfileViewModel(doctorId = 0L, repository = repository)
+
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLoading)
+            assertNull(state.profile)
+            assertEquals("Không thể mở hồ sơ bác sĩ", state.error)
+            assertEquals(0, fakeApi.calls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadProfile_ioExceptionWithInternalUrl_resultsInIsLoadingFalseProfileNullAndErrorFallbackWithoutUrl() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -127,8 +148,10 @@ class DoctorProfileViewModelTest {
 private class FakeDoctorApi : DoctorApi {
     var response: Response<ApiResponse<DoctorPublicProfile>>? = null
     var throwable: Throwable? = null
+    var calls: Int = 0
 
     override suspend fun getDoctorProfile(id: Long): Response<ApiResponse<DoctorPublicProfile>> {
+        calls += 1
         throwable?.let { throw it }
         return response ?: error("Response not set in FakeDoctorApi")
     }

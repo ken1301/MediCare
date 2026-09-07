@@ -30,6 +30,15 @@ class DoctorProfileViewModel(
     }
 
     fun loadProfile() {
+        if (doctorId <= 0L) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                profile = null,
+                error = INVALID_DOCTOR_ID_MESSAGE
+            )
+            return
+        }
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
@@ -39,6 +48,10 @@ class DoctorProfileViewModel(
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.userMessage("Lỗi tải hồ sơ"))
             }
         }
+    }
+
+    private companion object {
+        const val INVALID_DOCTOR_ID_MESSAGE = "Không thể mở hồ sơ bác sĩ"
     }
 
     class Factory(
