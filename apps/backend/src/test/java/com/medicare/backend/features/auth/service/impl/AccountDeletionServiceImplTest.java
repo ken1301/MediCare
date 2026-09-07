@@ -100,7 +100,7 @@ class AccountDeletionServiceImplTest {
         DeleteAccountRequest request = request("current-password");
 
         authenticateAs(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
         when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of(personal, shared));
 
@@ -144,7 +144,7 @@ class AccountDeletionServiceImplTest {
                 .build();
 
         authenticateAs(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
         when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of());
         when(doctorVerificationRepository.findAllByUserIdIn(List.of(42L))).thenReturn(List.of(verification));
@@ -166,7 +166,7 @@ class AccountDeletionServiceImplTest {
         DeleteAccountRequest request = request("current-password");
 
         authenticateAs(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(familyRepository.existsByOwnerId(42L)).thenReturn(true);
 
         assertThrows(BadRequestException.class, () -> service.deleteCurrentUser(request));
@@ -192,7 +192,7 @@ class AccountDeletionServiceImplTest {
         Medication completedMedication = Medication.builder().healthProfile(personal).status(MedicationStatus.COMPLETED).build();
 
         authenticateAs(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
         when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of(personal));
         when(appointmentRepository.findAllByHealthProfileId(11L)).thenReturn(List.of(scheduledAppointment, completedAppointment));
@@ -219,7 +219,7 @@ class AccountDeletionServiceImplTest {
         user.setAuthProvider(AuthProvider.LOCAL);
 
         authenticateAs(user.getEmail());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong-password", "encoded-password")).thenReturn(false);
 
         assertThrows(BadRequestException.class, () -> service.deleteCurrentUser(request("wrong-password")));

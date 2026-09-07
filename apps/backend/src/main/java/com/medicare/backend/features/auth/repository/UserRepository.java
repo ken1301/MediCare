@@ -18,6 +18,10 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.email = :email")
+    Optional<User> findByEmailForUpdate(@Param("email") String email);
     boolean existsByEmail(String email);
     Optional<User> findByVerificationToken(String token);
     Optional<User> findByResetPasswordToken(String token);

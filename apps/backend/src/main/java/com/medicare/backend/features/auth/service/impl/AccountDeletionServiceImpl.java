@@ -70,7 +70,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         }
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw new BadRequestException("Account is already inactive");
