@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,6 +130,27 @@ fun AdminModerationScreen() {
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+
+                if (reports.loadState.append is LoadState.Error) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(com.example.medicare.R.string.admin_moderation_load_more_error),
+                                color = Color(0xFF64748B),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            TextButton(onClick = { reports.retry() }) {
+                                Text(stringResource(com.example.medicare.R.string.common_retry))
+                            }
                         }
                     }
                 }
