@@ -115,7 +115,7 @@ fun AdminModerationScreen() {
                     )
                 }
 
-                if (visibleReportCount == 0 && reports.loadState.append !is LoadState.Loading) {
+                if (visibleReportCount == 0 && reports.loadState.append !is LoadState.Loading && reports.loadState.append !is LoadState.Error) {
                     item {
                         EmptyModerationState()
                     }
