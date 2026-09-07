@@ -596,6 +596,38 @@ class GroupPostDetailViewModelTest {
             Dispatchers.resetMain()
         }
     }
+    @Test
+    fun invalidIds_areRejectedBeforeRepositoryCalls() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeCommunityApi()
+            val viewModel = GroupPostDetailViewModel(1L, CommunityRepository(api, FakeMediaApi()), createFakeSecureSessionManager())
+            advanceUntilIdle()
+
+            viewModel.approvePost(0L)
+            viewModel.rejectPost(0L, "reason")
+            viewModel.deletePost(0L)
+            viewModel.reportPost(0L, "reason")
+            viewModel.toggleLike(0L)
+            viewModel.openCommentSheet(0L)
+            viewModel.kickMember(0L)
+            viewModel.updateMemberRole(0L, "MEMBER")
+            advanceUntilIdle()
+
+            assertEquals(0, api.approvePostCallCount)
+            assertEquals(0, api.rejectPostCallCount)
+            assertEquals(0, api.deletePostCallCount)
+            assertEquals(0, api.reportPostCallCount)
+            assertEquals(0, api.likeGroupPostCallCount)
+            assertEquals(0, api.kickMemberCallCount)
+            assertEquals(0, api.updateMemberRoleCallCount)
+            assertEquals("Thành viên không hợp lệ", viewModel.uiState.value.error)
+            assertFalse(viewModel.uiState.value.isCommentSheetVisible)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
 
 internal class FakeCommunityApi : CommunityApi {
@@ -608,6 +640,9 @@ internal class FakeCommunityApi : CommunityApi {
     var leaveCallCount = 0
     var myGroupsCallCount = 0
     var joinCallCount = 0
+    var approvePostCallCount = 0
+    var rejectPostCallCount = 0
+    var reportPostCallCount = 0
     var updateMemberRoleCallCount = 0
 
     var createCommentCompletable: CompletableDeferred<Response<ApiResponse<GroupPostComment>>>? = null
@@ -661,10 +696,10 @@ internal class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
 
     override suspend fun approvePost(id: Long): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { approvePostCallCount++ }
 
     override suspend fun rejectPost(id: Long, reason: String): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { rejectPostCallCount++ }
 
     override suspend fun sendPost(id: Long, request: CreateGroupPostRequest): Response<ApiResponse<GroupPost>> =
         Response.success(ApiResponse(true, GroupPost(id = 1L, socialGroupId = id, content = request.content), "ok"))
@@ -721,7 +756,7 @@ internal class FakeCommunityApi : CommunityApi {
         Response.success(ApiResponse(true, Unit, "ok")).also { kickMemberCallCount++ }
 
     override suspend fun reportPost(id: Long, request: ReportPostRequest): Response<ApiResponse<Unit>> =
-        Response.success(ApiResponse(true, Unit, "ok"))
+        Response.success(ApiResponse(true, Unit, "ok")).also { reportPostCallCount++ }
 
     override suspend fun createGroupRequest(request: com.example.medicare.feature.community.domain.model.CreateGroupCreationRequest): Response<ApiResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>> =
         throw UnsupportedOperationException("Not implemented")

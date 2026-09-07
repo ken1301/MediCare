@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
+private const val INVALID_GROUP_POST_ID_MESSAGE = "Bài viết không hợp lệ"
+private const val INVALID_GROUP_MEMBER_ID_MESSAGE = "Thành viên không hợp lệ"
+
 enum class GroupPostTab(val label: String) {
     APPROVED("Bài viết"),
     MY_POSTS("Bài của tôi"),
@@ -102,6 +105,17 @@ class GroupPostDetailViewModel(
         loadPosts()
     }
 
+    private fun rejectInvalidPostId(postId: Long): Boolean {
+        if (postId > 0L) return false
+        _uiState.update { it.copy(error = INVALID_GROUP_POST_ID_MESSAGE) }
+        return true
+    }
+
+    private fun rejectInvalidMemberId(userId: Long): Boolean {
+        if (userId > 0L) return false
+        _uiState.update { it.copy(error = INVALID_GROUP_MEMBER_ID_MESSAGE) }
+        return true
+    }
     private fun checkRole(myRoleInGroup: String?, joined: Boolean = true) {
         val role = secureSessionManager.getUserRole()
         val normalizedAppRole = role?.removePrefix("ROLE_")?.uppercase()
@@ -163,6 +177,7 @@ class GroupPostDetailViewModel(
         requestToken == postLoadToken.get() && _uiState.value.activeTab == requestedTab
 
     fun approvePost(postId: Long) {
+        if (rejectInvalidPostId(postId)) return
         if (_uiState.value.inFlightModerationPostIds.contains(postId)) return
         _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds + postId) }
         viewModelScope.launch {
@@ -178,6 +193,7 @@ class GroupPostDetailViewModel(
     }
 
     fun rejectPost(postId: Long, reason: String) {
+        if (rejectInvalidPostId(postId)) return
         if (_uiState.value.inFlightModerationPostIds.contains(postId)) return
         _uiState.update { it.copy(inFlightModerationPostIds = it.inFlightModerationPostIds + postId) }
         viewModelScope.launch {
@@ -239,6 +255,7 @@ class GroupPostDetailViewModel(
     }
 
     fun deletePost(postId: Long) {
+        if (rejectInvalidPostId(postId)) return
         var acquired = false
         _uiState.update { state ->
             if (state.inFlightModerationPostIds.contains(postId)) {
@@ -275,6 +292,7 @@ class GroupPostDetailViewModel(
     }
 
     fun reportPost(postId: Long, reason: String) {
+        if (rejectInvalidPostId(postId)) return
         if (reason.isBlank()) {
             _uiState.update { it.copy(error = "Vui lòng nhập lý do báo cáo") }
             return
@@ -360,6 +378,7 @@ class GroupPostDetailViewModel(
     }
 
     fun kickMember(userId: Long) {
+        if (rejectInvalidMemberId(userId)) return
         var acquired = false
         _uiState.update { state ->
             if (state.memberOperationUserId != null) {
@@ -400,6 +419,7 @@ class GroupPostDetailViewModel(
     }
 
     fun updateMemberRole(userId: Long, role: String) {
+        if (rejectInvalidMemberId(userId)) return
         val normalizedRole = role.trim().uppercase()
         if (normalizedRole !in allowedGroupRoles) {
             _uiState.update { it.copy(error = "Vai trò thành viên không hợp lệ") }
@@ -450,6 +470,7 @@ class GroupPostDetailViewModel(
     }
 
     fun toggleLike(postId: Long) {
+        if (rejectInvalidPostId(postId)) return
         var acquired = false
         var originalApprovedPost: GroupPost? = null
         var originalMyPost: GroupPost? = null
@@ -519,6 +540,7 @@ class GroupPostDetailViewModel(
     }
 
     fun openCommentSheet(postId: Long) {
+        if (rejectInvalidPostId(postId)) return
         val requestToken = commentRequestToken.incrementAndGet()
         _uiState.update {
             it.copy(
@@ -571,7 +593,11 @@ class GroupPostDetailViewModel(
     }
 
     fun submitComment(content: String, onSuccess: (() -> Unit)? = null) {
-        val targetPostId = _uiState.value.selectedPostIdForComments ?: return
+        val targetPostId = _uiState.value.selectedPostIdForComments
+        if (targetPostId == null || targetPostId <= 0L) {
+            _uiState.update { it.copy(commentError = INVALID_GROUP_POST_ID_MESSAGE) }
+            return
+        }
         if (content.isBlank()) return
 
         var acquired = false
