@@ -51,7 +51,9 @@ class FamilyChatRepository(
                     onEvent(ChatRepositoryEvent.Disconnected(event.message))
                 }
                 is ChatSocketEvent.MessageReceived -> {
-                    onEvent(ChatRepositoryEvent.MessageReceived(parseIncomingMessage(event.payload)))
+                    ChatMessagePayloadParser
+                        .parseFamily(event.payload, secureSessionManager.getUserId(), gson)
+                        ?.let { onEvent(ChatRepositoryEvent.MessageReceived(it)) }
                 }
             }
         }
@@ -67,21 +69,6 @@ class FamilyChatRepository(
     }
 
     override fun disconnect() = webSocketClient.disconnect()
-
-    private fun parseIncomingMessage(payload: String): ChatMessage {
-        val currentUserId = secureSessionManager.getUserId()
-        return runCatching {
-            gson.fromJson(payload, FamilyChatMessageResponse::class.java).toChatMessage(currentUserId)
-        }.getOrElse {
-            ChatMessage(
-                id = "raw-${UUID.randomUUID()}",
-                text = payload,
-                isMe = false,
-                senderName = "Thành viên",
-                timestamp = System.currentTimeMillis()
-            )
-        }
-    }
 
     private fun FamilyChatMessageResponse.toChatMessage(currentUserId: Long?): ChatMessage {
         val isMe = (user.id == currentUserId)

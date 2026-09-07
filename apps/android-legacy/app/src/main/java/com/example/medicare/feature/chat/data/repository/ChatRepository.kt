@@ -66,7 +66,9 @@ class ChatRepository(
                 ChatSocketEvent.Connected -> onEvent(ChatRepositoryEvent.Connected)
                 is ChatSocketEvent.Disconnected -> onEvent(ChatRepositoryEvent.Disconnected(event.message))
                 is ChatSocketEvent.MessageReceived -> {
-                    onEvent(ChatRepositoryEvent.MessageReceived(parseIncomingMessage(event.payload)))
+                    ChatMessagePayloadParser
+                        .parseGroup(event.payload, secureSessionManager.getUserId(), gson)
+                        ?.let { onEvent(ChatRepositoryEvent.MessageReceived(it)) }
                 }
             }
         }
@@ -92,20 +94,6 @@ class ChatRepository(
     override suspend fun reportMessage(messageId: Long, reason: String) {
         val response = api.reportGroupMessage(messageId, ReportPostRequest(reason))
         response.requireSuccess("Không thể báo cáo tin nhắn")
-    }
-
-    private fun parseIncomingMessage(payload: String): ChatMessage {
-        val currentUserId = secureSessionManager.getUserId()
-        return runCatching { gson.fromJson(payload, ChatMessageResponseDto::class.java).toChatMessage(currentUserId) }
-            .getOrElse {
-                ChatMessage(
-                    id = "raw-${UUID.randomUUID()}",
-                    text = payload,
-                    isMe = false,
-                    senderName = "Thành viên",
-                    timestamp = System.currentTimeMillis()
-                )
-            }
     }
 
     private fun ChatMessageResponseDto.toChatMessage(currentUserId: Long?): ChatMessage {
