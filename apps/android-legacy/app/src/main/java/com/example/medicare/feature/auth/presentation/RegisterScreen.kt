@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -237,7 +238,7 @@ fun RegisterScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(top = 12.dp)
-                                .clickable(onClick = onNavigateToPolicy),
+                                .clickable(role = Role.Button, onClick = onNavigateToPolicy),
                         )
                     }
 
