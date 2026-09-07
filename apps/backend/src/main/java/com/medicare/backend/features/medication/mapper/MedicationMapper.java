@@ -22,6 +22,7 @@ public interface MedicationMapper {
     MedicationResponse toMedicationResponse(Medication medication);
 
     @Mapping(source = "medication.id", target = "medicationId")
+    @Mapping(source = "medication.healthProfile.id", target = "healthProfileId")
     @Mapping(source = "medication.medicineName", target = "medicineName")
     @Mapping(source = "medication.dosage", target = "dosage")
     MedicationLogResponse toMedicationLogResponse(MedicationLog medicationLog);

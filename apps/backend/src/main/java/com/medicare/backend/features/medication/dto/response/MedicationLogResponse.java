@@ -15,6 +15,7 @@ import java.time.Instant;
 public class MedicationLogResponse {
     private Long id;
     private Long medicationId;
+    private Long healthProfileId;
     private String medicineName;
     private String dosage;
     private Instant scheduledTime;

@@ -396,11 +396,14 @@ class MedicineViewModel(
             if (fetchScheduleGeneration.get() != requestId || currentScheduleProfileId != profileId) return
             if (response.isSuccessful) {
                 val logs = response.requireList("Không thể tải lịch thuốc")
-                if (logs.isEmpty()) {
+                val validLogs = logs.filter { log ->
+                    log.id > 0L && (log.healthProfileId == null || log.healthProfileId == profileId)
+                }
+                if (validLogs.isEmpty()) {
                     _scheduleState.value = ScheduleState.Empty
                     return
                 }
-                val sortedLogs = logs.sortedBy { parseScheduledLocalTime(it.scheduledTime) ?: LocalTime.MAX }
+                val sortedLogs = validLogs.sortedBy { parseScheduledLocalTime(it.scheduledTime) ?: LocalTime.MAX }
                 _scheduleState.value = ScheduleState.Success(
                     profileName = "Hôm nay",
                     sections = groupIntoSessions(sortedLogs),
@@ -505,7 +508,9 @@ class MedicineViewModel(
                 val response = medicineApi.getMedicationSchedules(profileId)
                 if (fetchScheduleListGeneration.get() != requestId || currentScheduleListProfileId != profileId) return@launch
                 if (response.isSuccessful) {
-                    _schedules.value = response.requireData("Không thể tải lịch thuốc").content
+                    _schedules.value = response.requireData("Không thể tải lịch thuốc").content.filter { schedule ->
+                        schedule.id > 0L && (schedule.healthProfileId == null || schedule.healthProfileId == profileId)
+                    }
                 }
             } catch (e: Exception) {
                 if (fetchScheduleListGeneration.get() == requestId && currentScheduleListProfileId == profileId) {

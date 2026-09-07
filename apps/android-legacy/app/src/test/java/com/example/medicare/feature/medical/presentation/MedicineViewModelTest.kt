@@ -212,6 +212,33 @@ class MedicineViewModelTest {
     }
 
     @Test
+    fun fetchTodaySchedule_filtersInvalidAndCrossProfileLogs() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                todayLogs = listOf(
+                    MedicationLogResponse(id = 0L, healthProfileId = 1L, medicineName = "Invalid"),
+                    MedicationLogResponse(id = 20L, healthProfileId = 2L, medicineName = "Other profile"),
+                    MedicationLogResponse(id = 10L, healthProfileId = 1L, medicineName = "Owned", scheduledTime = "08:00")
+                )
+            }
+            val viewModel = MedicineViewModel(
+                api,
+                createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L),
+                ioDispatcher = dispatcher
+            )
+
+            viewModel.fetchTodaySchedule(1L)
+            advanceUntilIdle()
+
+            val state = viewModel.scheduleState.value as ScheduleState.Success
+            assertEquals(listOf(10L), state.sections.flatMap { it.items }.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun fetchTodaySchedule_ignoresStaleResponseAfterProfileSwitch() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -378,6 +405,41 @@ class MedicineViewModelTest {
         }
     }
 
+    @Test
+    fun fetchSchedules_filtersInvalidAndCrossProfileRows() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeMedicineApi().apply {
+                getMedicationSchedulesLambda = {
+                    Response.success(
+                        ApiResponse(
+                            success = true,
+                            data = PagedMedicationResponse(
+                                content = listOf(
+                                    MedicationScheduleResponse(id = 0L, healthProfileId = 1L),
+                                    MedicationScheduleResponse(id = 20L, healthProfileId = 2L),
+                                    MedicationScheduleResponse(id = 10L, healthProfileId = 1L)
+                                )
+                            )
+                        )
+                    )
+                }
+            }
+            val viewModel = MedicineViewModel(
+                api,
+                createFakeSecureSessionManager(familyId = "10", activeProfileId = 1L),
+                ioDispatcher = dispatcher
+            )
+
+            viewModel.fetchSchedules(1L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(10L), viewModel.schedules.value.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
     @Test
     fun fetchSchedules_ignoresStaleResponseAfterProfileSwitch() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)

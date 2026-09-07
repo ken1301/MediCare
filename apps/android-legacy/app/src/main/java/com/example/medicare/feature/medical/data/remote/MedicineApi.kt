@@ -80,6 +80,7 @@ data class UpdateCabinetMedicineRequest(
 data class MedicationLogResponse(
     val id: Long = 0,
     val medicationId: Long? = null,
+    val healthProfileId: Long? = null,
     val medicineName: String = "",
     val dosage: String = "",
     val notes: String? = null,
