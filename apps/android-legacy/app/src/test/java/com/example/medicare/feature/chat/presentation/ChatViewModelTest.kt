@@ -19,6 +19,26 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
     @Test
+    fun invalidGroupId_failsClosedWithoutRepositoryCalls() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeChatDataSource()
+            val viewModel = ChatViewModel(0L, repository, ioDispatcher = dispatcher)
+
+            runCurrent()
+
+            assertEquals(false, viewModel.uiState.value.isLoading)
+            assertEquals(false, viewModel.uiState.value.canRetry)
+            assertEquals("Không thể mở phòng trò chuyện: dữ liệu nhóm không hợp lệ.", viewModel.uiState.value.error)
+            assertEquals(0, repository.historyCalls)
+            assertEquals(0, repository.previewCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun retryInitialLoad_ignoresStaleHistoryResponse() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

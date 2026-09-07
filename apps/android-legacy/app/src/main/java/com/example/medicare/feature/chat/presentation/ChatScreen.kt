@@ -440,8 +440,14 @@ fun ChatScreen(
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    TextButton(onClick = viewModel::retryInitialLoad) {
-                        Text("Thử lại", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                    TextButton(
+                        onClick = if (state.canRetry) viewModel::retryInitialLoad else onBack,
+                    ) {
+                        Text(
+                            if (state.canRetry) "Thử lại" else "Quay lại",
+                            color = PrimaryBlue,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             }

@@ -34,6 +34,7 @@ data class ChatUiState(
     val connectionStatusHint: String? = null,
     val slowCountdown: Int = 0,
     val isSending: Boolean = false,
+    val canRetry: Boolean = true,
 )
 
 class ChatViewModel(
@@ -52,24 +53,34 @@ class ChatViewModel(
     private val connectionGeneration = AtomicLong(0)
 
     init {
-        viewModelScope.launch {
-            networkStateProvider.isOnline.drop(1).collect { online ->
-                if (!online) {
-                    _uiState.update { it.copy(isConnected = false, connectionStatusHint = "Mất kết nối mạng") }
-                } else if (!_uiState.value.isConnected) {
-                    reconnectJob?.cancel()
-                    reconnectJob = null
-                    reconnectAttempt = 0
-                    connect()
+        if (groupId <= 0L) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    error = "Không thể mở phòng trò chuyện: dữ liệu nhóm không hợp lệ.",
+                    canRetry = false,
+                )
+            }
+        } else {
+            viewModelScope.launch {
+                networkStateProvider.isOnline.drop(1).collect { online ->
+                    if (!online) {
+                        _uiState.update { it.copy(isConnected = false, connectionStatusHint = "Mất kết nối mạng") }
+                    } else if (!_uiState.value.isConnected) {
+                        reconnectJob?.cancel()
+                        reconnectJob = null
+                        reconnectAttempt = 0
+                        connect()
+                    }
                 }
             }
+            retryInitialLoad()
         }
-        retryInitialLoad()
     }
-
     fun onInputChange(value: String) = _uiState.update { it.copy(inputText = value) }
 
     fun retryInitialLoad() {
+        if (groupId <= 0L) return
         reconnectJob?.cancel()
         reconnectJob = null
         reconnectAttempt = 0
