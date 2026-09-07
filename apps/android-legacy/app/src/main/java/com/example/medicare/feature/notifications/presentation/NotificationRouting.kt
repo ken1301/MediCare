@@ -82,7 +82,10 @@ internal fun resolveNotificationRouting(
                 }
             )
 
-            else -> NotificationRoutingDecision(NotificationDestination.NONE)
+            else -> NotificationRoutingDecision(
+                destination = NotificationDestination.NONE,
+                consumeOnly = true
+            )
         }
     }
 }
@@ -94,6 +97,9 @@ private fun groupTargetDecision(
     return if (notification.referenceId != null && notification.referenceId > 0L) {
         NotificationRoutingDecision(destination)
     } else {
-        NotificationRoutingDecision(NotificationDestination.NONE)
+        NotificationRoutingDecision(
+            destination = NotificationDestination.NONE,
+            consumeOnly = true
+        )
     }
 }
