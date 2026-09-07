@@ -81,21 +81,27 @@ class AdminGroupRequestsViewModel(
 
     fun loadRequests() {
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null, message = null)
-            try {
-                val requests = repository.getAdminGroupRequests()
-                val groups = repository.discoverGroups(search = null)
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    requests = requests,
-                    activeGroups = groups,
-                )
-            } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = e.userMessage("Không thể tải dữ liệu hội nhóm"),
-                )
-            }
+            reloadRequests()
+        }
+    }
+
+    private suspend fun reloadRequests(): Boolean {
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null, message = null)
+        return try {
+            val requests = repository.getAdminGroupRequests()
+            val groups = repository.discoverGroups(search = null)
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                requests = requests,
+                activeGroups = groups,
+            )
+            true
+        } catch (e: Exception) {
+            _uiState.value = _uiState.value.copy(
+                isLoading = false,
+                error = e.userMessage("Không thể tải dữ liệu hội nhóm"),
+            )
+            false
         }
     }
 
@@ -104,11 +110,10 @@ class AdminGroupRequestsViewModel(
             _uiState.value = _uiState.value.copy(actingRequestId = id, error = null, message = null)
             try {
                 repository.approveGroupRequest(id)
-                loadRequests()
+                val refreshed = reloadRequests()
                 _uiState.value = _uiState.value.copy(
                     actingRequestId = null,
-
-                    message = "Yêu cầu đã được duyệt.",
+                    message = if (refreshed) "Yêu cầu đã được duyệt." else null,
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -124,11 +129,10 @@ class AdminGroupRequestsViewModel(
             _uiState.value = _uiState.value.copy(actingRequestId = id, error = null, message = null)
             try {
                 repository.rejectGroupRequest(id, reason)
-                loadRequests()
+                val refreshed = reloadRequests()
                 _uiState.value = _uiState.value.copy(
                     actingRequestId = null,
-
-                    message = "Yêu cầu đã bị từ chối.",
+                    message = if (refreshed) "Yêu cầu đã bị từ chối." else null,
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -144,10 +148,10 @@ class AdminGroupRequestsViewModel(
             _uiState.value = _uiState.value.copy(actingGroupId = groupId, error = null, message = null)
             try {
                 repository.freezeGroup(groupId, reason)
-                loadRequests()
+                val refreshed = reloadRequests()
                 _uiState.value = _uiState.value.copy(
                     actingGroupId = null,
-                    message = "Đã tạm khóa nhóm thành công."
+                    message = if (refreshed) "Đã tạm khóa nhóm thành công." else null,
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -163,10 +167,10 @@ class AdminGroupRequestsViewModel(
             _uiState.value = _uiState.value.copy(actingGroupId = groupId, error = null, message = null)
             try {
                 repository.unfreezeGroup(groupId, reason)
-                loadRequests()
+                val refreshed = reloadRequests()
                 _uiState.value = _uiState.value.copy(
                     actingGroupId = null,
-                    message = "Đã mở khóa nhóm thành công."
+                    message = if (refreshed) "Đã mở khóa nhóm thành công." else null,
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
