@@ -2,6 +2,7 @@ package com.example.medicare.feature.main.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -513,7 +515,7 @@ private fun DiscoverFilterRow(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (isSelected) Color(0xFFEFF6FF) else Color.White)
-                    .clickable { onSelected(filter) }
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onSelected(filter) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -687,7 +689,7 @@ private fun MyGroupItem(group: ChatGroup, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
     ) {
@@ -759,7 +761,7 @@ private fun DiscoverGroupItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onPreview),
+            .clickable(role = Role.Button, onClick = onPreview),
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
     ) {
