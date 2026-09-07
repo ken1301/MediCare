@@ -84,9 +84,10 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         }
 
         User currentUser = familySecurityUtil.getCurrentUser();
+        AiChatSession requestedSession = resolveRequestedSession(currentUser, request);
 
         if (idempotencyKey == null) {
-            return processUnkeyedChat(currentUser, request);
+            return processUnkeyedChat(currentUser, request, requestedSession);
         }
 
         String trimmedKey = idempotencyKey.trim();
@@ -132,7 +133,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         java.util.List<AiChatMessage> trackedMessages = new java.util.ArrayList<>();
         try {
             aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
-            ChatResponse response = executeChatFlow(currentUser, request, trackedMessages);
+            ChatResponse response = executeChatFlow(currentUser, request, trackedMessages, requestedSession);
 
             if (claim != null && idempotencyRecordRepository != null) {
                 try {
@@ -192,17 +193,39 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         return Optional.empty();
     }
 
-    private ChatResponse processUnkeyedChat(User currentUser, ChatRequest request) {
+    private ChatResponse processUnkeyedChat(
+            User currentUser,
+            ChatRequest request,
+            AiChatSession requestedSession
+    ) {
         aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
-        return executeChatFlow(currentUser, request);
+        return executeChatFlow(currentUser, request, null, requestedSession);
     }
 
-    private ChatResponse executeChatFlow(User currentUser, ChatRequest request) {
-        return executeChatFlow(currentUser, request, null);
-    }
+    private AiChatSession resolveRequestedSession(User currentUser, ChatRequest request) {
+        if (request.getConversationId() == null) {
+            return null;
+        }
 
-    private ChatResponse executeChatFlow(User currentUser, ChatRequest request, java.util.List<AiChatMessage> trackedMessages) {
         AiChatSession session = sessionRepository
+                .findByIdAndUserId(request.getConversationId(), currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", request.getConversationId()));
+
+        if (!"ACTIVE".equals(session.getStatus())) {
+            throw new BadRequestException("Cuộc trò chuyện không còn hoạt động");
+        }
+        return session;
+    }
+
+    private ChatResponse executeChatFlow(
+            User currentUser,
+            ChatRequest request,
+            java.util.List<AiChatMessage> trackedMessages,
+            AiChatSession requestedSession
+    ) {
+        AiChatSession session = requestedSession != null
+                ? requestedSession
+                : sessionRepository
                 .findByUserIdAndStatus(currentUser.getId(), "ACTIVE")
                 .orElseGet(() -> sessionRepository.save(AiChatSession.builder()
                         .user(currentUser)

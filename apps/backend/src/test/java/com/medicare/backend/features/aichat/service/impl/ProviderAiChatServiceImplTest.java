@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.RateLimitExceededException;
+import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.ai.AiQuotaService;
@@ -129,6 +130,96 @@ class ProviderAiChatServiceImplTest {
         assertEquals("ASSISTANT", messageCaptor.getAllValues().get(1).getRole());
     }
 
+    @Test
+    void sendMessage_usesRequestedOwnedActiveSession() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+        AiChatSession requestedSession = AiChatSession.builder()
+                .user(user)
+                .title("Requested conversation")
+                .status("ACTIVE")
+                .build();
+        requestedSession.setId(88L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Continue this conversation");
+        request.setConversationId(88L);
+        request.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(sessionRepository.findByIdAndUserId(88L, 10L)).thenReturn(Optional.of(requestedSession));
+        when(aiGatewayClient.chat(request.getMessage(), 88L)).thenReturn(ChatResponse.builder()
+                .reply("Continued reply")
+                .build());
+
+        ChatResponse response = service.sendMessage(request);
+
+        assertEquals(88L, response.getConversationId());
+        verify(sessionRepository).findByIdAndUserId(88L, 10L);
+        verify(sessionRepository, never()).findByUserIdAndStatus(10L, "ACTIVE");
+        verify(sessionRepository, never()).save(any(AiChatSession.class));
+        verify(aiGatewayClient).chat(request.getMessage(), 88L);
+    }
+
+    @Test
+    void sendMessage_rejectsInactiveRequestedSessionBeforeQuota() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+        AiChatSession inactiveSession = AiChatSession.builder()
+                .user(user)
+                .title("Closed conversation")
+                .status("CLOSED")
+                .build();
+        inactiveSession.setId(98L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Message");
+        request.setConversationId(98L);
+        request.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(sessionRepository.findByIdAndUserId(98L, 10L)).thenReturn(Optional.of(inactiveSession));
+
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request));
+
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(messageRepository, aiGatewayClient);
+    }
+    @Test
+    void sendMessage_rejectsRequestedSessionOwnedByAnotherUser() {
+        User user = User.builder()
+                .email("patient@example.test")
+                .passwordHash("hash")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        user.setId(10L);
+
+        ChatRequest request = new ChatRequest();
+        request.setMessage("Message");
+        request.setConversationId(99L);
+        request.setConsentGiven(true);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(sessionRepository.findByIdAndUserId(99L, 10L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.sendMessage(request));
+
+        verify(aiQuotaService, never()).checkQuota(any(), any());
+        verifyNoInteractions(messageRepository, aiGatewayClient);
+        verify(sessionRepository, never()).findByUserIdAndStatus(any(), any());
+        verify(sessionRepository, never()).save(any(AiChatSession.class));
+    }
     @Test
     void sendMessage_enforcesQuotaBeforeSessionCreationOrMessageSaving_onExceeded() {
         User user = User.builder()
