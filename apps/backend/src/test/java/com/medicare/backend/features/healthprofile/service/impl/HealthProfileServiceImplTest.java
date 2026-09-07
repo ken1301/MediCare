@@ -195,6 +195,20 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
+    void createDependentProfile_rejectsNonPositiveFamilyIdBeforeRepositoryOrSecurityLookup() {
+        com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request = dependentRequest();
+        request.setFamilyId(0L);
+
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.createDependentProfile(1L, request));
+
+        verify(familyRepository, never()).findByIdForUpdate(any());
+        verify(familySecurityUtil, never()).checkUserBelongsToFamily(any());
+        verify(familyMemberRepository, never()).findByFamilyIdAndUserId(any(), any());
+        verify(healthProfileRepository, never()).save(any());
+    }
+
+    @Test
     void createDependentProfile_rejectsRegularMember() {
         com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request =
                 dependentRequest();

@@ -76,6 +76,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createDependentProfile(Long userId, com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request) {
+        requirePositiveFamilyId(request != null ? request.getFamilyId() : null);
         Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
 
@@ -358,6 +359,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "userId", userId.toString()));
         
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(profile));
+    }
+
+    private void requirePositiveFamilyId(Long familyId) {
+        if (familyId == null || familyId <= 0L) {
+            throw new BadRequestException("Family id must be positive");
+        }
     }
 
     private HealthProfileResponse enrichWithHeightAndWeight(HealthProfileResponse response) {
