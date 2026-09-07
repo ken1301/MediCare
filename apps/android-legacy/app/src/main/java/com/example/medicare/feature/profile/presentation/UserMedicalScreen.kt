@@ -80,7 +80,7 @@ fun UserMedicalScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Hồ sơ y tế",
+                        stringResource(R.string.medical_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E3A8A)
@@ -98,7 +98,7 @@ fun UserMedicalScreen(
                             enabled = !state.isSaving
                         ) {
                             Text(
-                                text = if (state.isSaving) "Đang lưu" else "Lưu",
+                                text = if (state.isSaving) stringResource(R.string.common_saving) else stringResource(R.string.common_save),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryBlue
@@ -131,14 +131,14 @@ fun UserMedicalScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Chưa có hồ sơ y tế",
+                        stringResource(R.string.medical_no_profile_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E293B),
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        "Tính năng này yêu cầu hồ sơ sức khỏe. Vui lòng quay lại và chọn một thành viên đã có hồ sơ.",
+                        stringResource(R.string.medical_no_profile_description),
                         fontSize = 14.sp,
                         color = Color(0xFF64748B),
                         textAlign = TextAlign.Center
@@ -171,7 +171,7 @@ fun UserMedicalScreen(
                         modifier = Modifier.size(64.dp)
                     )
                     Text(
-                        "Không thể tải hồ sơ sức khỏe",
+                        stringResource(R.string.medical_load_error_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E293B),
@@ -184,7 +184,7 @@ fun UserMedicalScreen(
                         textAlign = TextAlign.Center
                     )
                     OutlinedButton(onClick = { viewModel.loadProfile(profileId) }) {
-                        Text("Thử lại")
+                        Text(stringResource(R.string.common_retry))
                     }
                 }
             }
@@ -203,22 +203,22 @@ fun UserMedicalScreen(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Thông tin", fontWeight = FontWeight.Bold) }
+                        text = { Text(stringResource(R.string.medical_tab_info), fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Tăng trưởng", fontWeight = FontWeight.Bold) }
+                        text = { Text(stringResource(R.string.medical_tab_growth), fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
-                        text = { Text("Khẩn cấp", fontWeight = FontWeight.Bold) }
+                        text = { Text(stringResource(R.string.medical_tab_emergency), fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
-                        text = { Text("Lịch", fontWeight = FontWeight.Bold) }
+                        text = { Text(stringResource(R.string.medical_tab_schedule), fontWeight = FontWeight.Bold) }
                     )
                 }
 
@@ -1104,7 +1104,7 @@ private fun SchedulesTabContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "LỐI TẮT LỊCH TRÌNH",
+            text = stringResource(R.string.medical_schedule_shortcuts),
             fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFF64748B),
@@ -1114,8 +1114,8 @@ private fun SchedulesTabContent(
 
         ShortcutOption(
             icon = Icons.Default.MedicalServices,
-            title = "Lịch uống thuốc",
-            description = "Theo dõi giờ uống thuốc định kỳ của bạn",
+            title = stringResource(R.string.medicine_schedule_title),
+            description = stringResource(R.string.medical_schedule_medicine_description),
             color = Color(0xFF0EA5E9),
             bg = Color(0xFFE0F2FE),
             onClick = onNavigateToMedicineSchedule
@@ -1123,8 +1123,8 @@ private fun SchedulesTabContent(
 
         ShortcutOption(
             icon = Icons.Default.CalendarMonth,
-            title = "Lịch khám bệnh",
-            description = "Danh sách lịch hẹn bác sĩ và tái khám",
+            title = stringResource(R.string.appointment_list_title),
+            description = stringResource(R.string.medical_schedule_appointment_description),
             color = Color(0xFFA855F7),
             bg = Color(0xFFF3E8FF),
             onClick = onNavigateToAppointmentList
@@ -1132,8 +1132,8 @@ private fun SchedulesTabContent(
 
         ShortcutOption(
             icon = Icons.Default.Vaccines,
-            title = "Lịch tiêm chủng",
-            description = "Thông tin vắc-xin và lộ trình tiêm phòng",
+            title = stringResource(R.string.vaccination_title),
+            description = stringResource(R.string.medical_schedule_vaccination_description),
             color = Color(0xFF0097A7),
             bg = Color(0xFFE0F7FA),
             onClick = onNavigateToVaccinationTracker

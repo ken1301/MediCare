@@ -357,4 +357,18 @@
     <string name="appointment_profile_required">Vui lòng chọn hoặc tạo hồ sơ sức khỏe trước khi lưu lịch hẹn.</string>
     <string name="appointment_future_required">Thời gian lịch hẹn phải ở tương lai.</string>
     <string name="appointment_save_action">Lưu lịch hẹn</string>
+    <string name="common_saving">Đang lưu</string>
+    <string name="medical_title">Hồ sơ y tế</string>
+    <string name="medical_no_profile_title">Chưa có hồ sơ y tế</string>
+    <string name="medical_no_profile_description">Tính năng này yêu cầu hồ sơ sức khỏe. Vui lòng quay lại và chọn một thành viên đã có hồ sơ.</string>
+    <string name="medical_load_error_title">Không thể tải hồ sơ sức khỏe</string>
+    <string name="medical_tab_info">Thông tin</string>
+    <string name="medical_tab_growth">Tăng trưởng</string>
+    <string name="medical_tab_emergency">Khẩn cấp</string>
+    <string name="medical_tab_schedule">Lịch</string>
+    <string name="medical_schedule_shortcuts">LỐI TẮT LỊCH TRÌNH</string>
+    <string name="medical_schedule_medicine_description">Theo dõi giờ uống thuốc định kỳ của bạn</string>
+    <string name="appointment_list_title">Lịch khám bệnh</string>
+    <string name="medical_schedule_appointment_description">Danh sách lịch hẹn bác sĩ và tái khám</string>
+    <string name="medical_schedule_vaccination_description">Thông tin vắc-xin và lộ trình tiêm phòng</string>
 </resources>
