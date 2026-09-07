@@ -29,6 +29,7 @@ private val FAMILY_BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
 internal const val MAX_DEPENDENT_NAME_LENGTH = 100
 internal const val INVALID_FAMILY_ID_MESSAGE = "Gia đình không hợp lệ"
+internal const val INVALID_INVITATION_ID_MESSAGE = "Lời mời không hợp lệ"
 private const val MAX_DEPENDENT_RELATIONSHIP_LENGTH = 50
 private val DEPENDENT_GENDER_OPTIONS = setOf("Nam", "Nữ", "Khác")
 
@@ -251,7 +252,7 @@ class FamilyViewModel(
     }
 
     fun inviteMember(email: String, role: String) {
-        val activeFamilyId = _uiState.value.activeFamilyId
+        val activeFamilyId = _uiState.value.activeFamilyId?.takeIf { it > 0L }
         if (activeFamilyId == null) {
             _uiState.update { it.copy(error = "Vui lòng chọn gia đình trước khi gửi lời mời") }
             return
@@ -295,6 +296,10 @@ class FamilyViewModel(
     }
 
     fun handleInvitation(inviteId: Long, accept: Boolean) {
+        if (inviteId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_INVITATION_ID_MESSAGE) }
+            return
+        }
         if (_uiState.value.inFlightInvitationIds.contains(inviteId)) {
             return
         }
@@ -484,7 +489,10 @@ class FamilyViewModel(
     }
 
     fun onCreateDependentSubmit(name: String, dob: String, gender: String, relation: String) {
-        val familyId = _uiState.value.activeFamilyId ?: return
+        val familyId = _uiState.value.activeFamilyId?.takeIf { it > 0L } ?: run {
+            _uiState.update { it.copy(error = "Vui lòng chọn gia đình trước khi tạo hồ sơ người phụ thuộc") }
+            return
+        }
         val normalizedName = name.trim()
         val normalizedRelation = relation.trim()
 

@@ -301,6 +301,25 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun onCreateDependentSubmit_requiresValidActiveFamilyBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource(activeFamilyId = "0")
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.onCreateDependentSubmit("Child Name", "5/7/2020", "Nam", "Con")
+            advanceUntilIdle()
+
+            assertEquals("Vui lòng chọn gia đình trước khi tạo hồ sơ người phụ thuộc", viewModel.uiState.value.error)
+            assertTrue(repository.createDependentCalls.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun onCreateDependentSubmit_rejectsInvalidDateBeforeRepositoryCall() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -411,6 +430,27 @@ class FamilyViewModelTest {
             assertEquals(1, repository.createDependentCalls.size)
             val request = repository.createDependentCalls.first()
             assertEquals("2020-07-05", request.dateOfBirth)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun handleInvitation_rejectsNonPositiveIdBeforeRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeFamilyDataSource()
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.handleInvitation(0L, accept = true)
+            advanceUntilIdle()
+
+            assertEquals(INVALID_INVITATION_ID_MESSAGE, viewModel.uiState.value.error)
+            assertTrue(repository.acceptCalls.isEmpty())
+            assertTrue(repository.rejectCalls.isEmpty())
+            assertTrue(viewModel.uiState.value.inFlightInvitationIds.isEmpty())
         } finally {
             Dispatchers.resetMain()
         }
