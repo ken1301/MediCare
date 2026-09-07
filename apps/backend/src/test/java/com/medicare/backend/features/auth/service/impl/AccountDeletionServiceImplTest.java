@@ -23,6 +23,11 @@ import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGran
 import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.media.entity.MediaFile;
+import com.medicare.backend.features.media.enums.MediaFileStatus;
+import com.medicare.backend.features.media.repository.MediaFileRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,6 +74,10 @@ class AccountDeletionServiceImplTest {
     @Mock
     private MedicationRepository medicationRepository;
     @Mock
+    private DoctorVerificationRepository doctorVerificationRepository;
+    @Mock
+    private MediaFileRepository mediaFileRepository;
+    @Mock
     private RefreshTokenSessionService refreshTokenSessionService;
 
     @InjectMocks
@@ -111,6 +120,44 @@ class AccountDeletionServiceImplTest {
         verify(refreshTokenSessionService).revokeAll(user);
         verify(healthProfileRepository).saveAll(any());
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void deleteCurrentUser_queuesOwnedVerificationDocumentsForPurge() {
+        User user = user(42L, "doctor@example.com");
+        user.setPasswordHash("encoded-password");
+        user.setAuthProvider(AuthProvider.LOCAL);
+        DoctorVerification verification = DoctorVerification.builder()
+                .user(user)
+                .certificationNumber("CERT-42")
+                .specialty("Pediatrics")
+                .hospitalName("Hospital")
+                .documentUrl("http://localhost:8080/media/files/doctor-verifications/42/2026/09/document.png")
+                .build();
+        MediaFile mediaFile = MediaFile.builder()
+                .owner(user)
+                .category("doctor-verifications")
+                .relativePath("doctor-verifications/42/2026/09/document.png")
+                .contentType("image/png")
+                .sizeBytes(10L)
+                .status(MediaFileStatus.COMMITTED)
+                .build();
+
+        authenticateAs(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
+        when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of());
+        when(doctorVerificationRepository.findAllByUserIdIn(List.of(42L))).thenReturn(List.of(verification));
+        when(mediaFileRepository.findAllByOwnerId(42L)).thenReturn(List.of(mediaFile));
+
+        service.deleteCurrentUser(request("current-password"));
+
+        assertNull(verification.getDocumentUrl());
+        assertEquals(MediaFileStatus.PENDING_DELETE, mediaFile.getStatus());
+        assertEquals("ACCOUNT_DELETED", mediaFile.getPurgeReason());
+        assertFalse(user.getIsActive());
+        verify(doctorVerificationRepository).saveAll(List.of(verification));
+        verify(mediaFileRepository).saveAll(List.of(mediaFile));
     }
 
     @Test

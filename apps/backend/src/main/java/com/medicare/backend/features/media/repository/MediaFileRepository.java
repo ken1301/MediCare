@@ -19,6 +19,8 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
 
     Optional<MediaFile> findByRelativePath(String relativePath);
 
+    List<MediaFile> findAllByOwnerId(Long ownerId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM MediaFile m WHERE m.relativePath = :relativePath")
     Optional<MediaFile> findByRelativePathForUpdate(@Param("relativePath") String relativePath);

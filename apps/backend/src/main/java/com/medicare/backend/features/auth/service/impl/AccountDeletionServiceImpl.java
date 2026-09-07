@@ -24,6 +24,11 @@ import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGran
 import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.media.entity.MediaFile;
+import com.medicare.backend.features.media.enums.MediaFileStatus;
+import com.medicare.backend.features.media.repository.MediaFileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -53,6 +58,8 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
     private final AppointmentRepository appointmentRepository;
     private final BookingRequestRepository bookingRequestRepository;
     private final MedicationRepository medicationRepository;
+    private final DoctorVerificationRepository doctorVerificationRepository;
+    private final MediaFileRepository mediaFileRepository;
     private final RefreshTokenSessionService refreshTokenSessionService;
 
     @Override
@@ -78,6 +85,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         }
 
         Instant now = Instant.now();
+        purgeVerificationDocuments(user.getId(), now);
         List<HealthProfile> profiles = healthProfileRepository.findAllByUserId(user.getId());
         for (HealthProfile profile : profiles) {
             if (profile.getFamily() == null) {
@@ -119,6 +127,39 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         log.info("Account anonymized and access revoked");
     }
 
+    private void purgeVerificationDocuments(Long userId, Instant now) {
+        List<DoctorVerification> verifications =
+                doctorVerificationRepository.findAllByUserIdIn(List.of(userId));
+        List<DoctorVerification> changedVerifications = new ArrayList<>();
+        for (DoctorVerification verification : verifications) {
+            if (verification.getDocumentUrl() != null && !verification.getDocumentUrl().isBlank()) {
+                verification.setDocumentUrl(null);
+                verification.setDocumentPurgedAt(now);
+                changedVerifications.add(verification);
+            }
+        }
+        if (!changedVerifications.isEmpty()) {
+            doctorVerificationRepository.saveAll(changedVerifications);
+        }
+
+        List<MediaFile> mediaFiles = mediaFileRepository.findAllByOwnerId(userId);
+        List<MediaFile> queuedMediaFiles = new ArrayList<>();
+        for (MediaFile mediaFile : mediaFiles) {
+            if (!"doctor-verifications".equals(mediaFile.getCategory())) {
+                continue;
+            }
+            if (mediaFile.getStatus() == MediaFileStatus.STAGED
+                    || mediaFile.getStatus() == MediaFileStatus.COMMITTED) {
+                mediaFile.setStatus(MediaFileStatus.PENDING_DELETE);
+                mediaFile.setPurgeReason("ACCOUNT_DELETED");
+                mediaFile.setPurgeRequestedAt(now);
+                queuedMediaFiles.add(mediaFile);
+            }
+        }
+        if (!queuedMediaFiles.isEmpty()) {
+            mediaFileRepository.saveAll(queuedMediaFiles);
+        }
+    }
     private void cancelPersonalOperationalDependencies(Long profileId) {
         List<Appointment> appointments = appointmentRepository.findAllByHealthProfileId(profileId);
         List<Appointment> changedAppointments = new ArrayList<>();
