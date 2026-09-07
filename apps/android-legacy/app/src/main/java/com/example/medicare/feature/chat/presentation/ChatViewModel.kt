@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 data class ChatUiState(
@@ -114,21 +115,25 @@ class ChatViewModel(
             senderName = "Tôi",
             timestamp = System.currentTimeMillis(),
         )
+        val socketFailure = AtomicBoolean(false)
 
         val sent = withContext(ioDispatcher) {
             repository.sendOverSocket(groupId, content) {
+                socketFailure.set(true)
                 if (connectionGeneration.get() == sendGeneration) {
                     _uiState.update { current ->
                         current.copy(
                             isSending = false,
-                            error = "Không thể gửi realtime. Đang thử kết nối dự phòng.",
+                            inputText = content,
+                            messages = current.messages.filterNot { it.id == optimistic.id },
+                            error = "Không thể gửi realtime. Nội dung được giữ lại, hãy thử lại qua kết nối dự phòng.",
                         )
                     }
                 }
             }
         }
 
-        if (sent) {
+        if (sent && !socketFailure.get() && connectionGeneration.get() == sendGeneration) {
             _uiState.update {
                 it.copy(
                     isSending = false,
@@ -137,8 +142,16 @@ class ChatViewModel(
                 )
             }
             startSlowMode()
-        } else {
+        } else if (!sent) {
             sendWithRestFallback(content, "Đã lưu qua kết nối dự phòng.")
+        } else if (!socketFailure.get()) {
+            _uiState.update {
+                it.copy(
+                    isSending = false,
+                    inputText = content,
+                    error = "Kết nối realtime đã thay đổi. Nội dung được giữ lại, hãy thử lại.",
+                )
+            }
         }
     }
 

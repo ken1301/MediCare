@@ -14,6 +14,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -93,6 +95,41 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun asyncSocketFailure_restoresInputAndRemovesOptimisticMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            var socketError: ((Throwable) -> Unit)? = null
+            val repository = FakeChatDataSource().apply {
+                emitConnected = true
+                sendOverSocketHandler = { _, _, onError ->
+                    socketError = onError
+                    true
+                }
+            }
+            val viewModel = ChatViewModel(7L, repository, ioDispatcher = dispatcher)
+
+            runCurrent()
+            viewModel.onInputChange("hello")
+            viewModel.sendMessage()
+            runCurrent()
+
+            assertFalse(viewModel.uiState.value.isSending)
+            assertEquals(listOf("hello"), viewModel.uiState.value.messages.map { it.text })
+            socketError!!.invoke(IllegalStateException("socket failed"))
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isSending)
+            assertEquals("hello", viewModel.uiState.value.inputText)
+            assertEquals(emptyList<String>(), viewModel.uiState.value.messages.map { it.text })
+            assertTrue(viewModel.uiState.value.error.orEmpty().contains("giữ lại"))
+            assertEquals(0, repository.restCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun moderationActions_rejectInvalidIdsAndBlankReasonsWithoutRepositoryCalls() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -142,6 +179,9 @@ private class FakeChatDataSource : ChatDataSource {
     var previewCalls = 0
     var kickCalls = 0
     var reportCalls = 0
+    var restCalls = 0
+    var emitConnected = false
+    var sendOverSocketHandler: ((Long, String, (Throwable) -> Unit) -> Boolean)? = null
     var historyHandler: suspend (Int) -> List<ChatMessage> = { emptyList() }
     var previewHandler: suspend (Int) -> ChatGroupPreview = { ChatGroupPreview(id = it.toLong(), name = "Group") }
 
@@ -149,11 +189,17 @@ private class FakeChatDataSource : ChatDataSource {
 
     override suspend fun loadGroupPreview(groupId: Long): ChatGroupPreview = previewHandler(++previewCalls)
 
-    override suspend fun sendViaRest(groupId: Long, content: String): ChatMessage = ChatMessage(id = content, text = content, isMe = true, senderName = "Me", timestamp = 0L)
+    override suspend fun sendViaRest(groupId: Long, content: String): ChatMessage {
+        restCalls++
+        return ChatMessage(id = content, text = content, isMe = true, senderName = "Me", timestamp = 0L)
+    }
 
-    override fun connect(groupId: Long, onEvent: (ChatRepositoryEvent) -> Unit) = Unit
+    override fun connect(groupId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
+        if (emitConnected) onEvent(ChatRepositoryEvent.Connected)
+    }
 
-    override fun sendOverSocket(groupId: Long, content: String, onError: (Throwable) -> Unit): Boolean = false
+    override fun sendOverSocket(groupId: Long, content: String, onError: (Throwable) -> Unit): Boolean =
+        sendOverSocketHandler?.invoke(groupId, content, onError) ?: false
 
     override fun disconnect() = Unit
 
