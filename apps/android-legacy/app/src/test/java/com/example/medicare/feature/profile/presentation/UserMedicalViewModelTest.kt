@@ -36,6 +36,36 @@ class UserMedicalViewModelTest {
     private val businessZone = ZoneId.of("Asia/Ho_Chi_Minh")
 
     @Test
+    fun invalidProfileId_failsClosedWithoutRepositoryOrApiCalls() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeMedicalProfileDataSource()
+            val growthApi = FakeGrowthApi()
+            val viewModel = UserMedicalViewModel(repository, growthApi)
+
+            viewModel.loadProfile(profileId = 0L)
+            viewModel.loadGrowthData(profileId = -1L)
+            viewModel.saveGrowthRecord(profileId = 0L)
+            viewModel.saveMedicalProfile(profileId = -1L)
+            advanceUntilIdle()
+
+            assertEquals(0, repository.getFamilyProfileCalls)
+            assertEquals(0, repository.updateProfileCalls)
+            assertEquals(0, growthApi.getGrowthRecordsCalls)
+            assertEquals(0, growthApi.getGrowthChartCalls)
+            assertEquals(0, growthApi.addGrowthCalls)
+            assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.profileLoadError)
+            assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.error)
+            assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.growthError)
+            assertTrue(!viewModel.uiState.value.isLoading)
+            assertTrue(!viewModel.uiState.value.isGrowthLoading)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun saveGrowthRecord_rejectsFutureDateBeforeCallingApi() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -842,6 +872,8 @@ private class FakeGrowthApi : GrowthApi {
         ApiResponse(success = true, data = emptyList(), message = "ok")
     )
     var addGrowthCalls = 0
+    var getGrowthRecordsCalls = 0
+    var getGrowthChartCalls = 0
     var getGrowthRecordsError: Throwable? = null
     var addGrowthError: Throwable? = null
     var getGrowthRecordsHandler: (suspend (Long) -> Response<ApiResponse<List<GrowthRecordResponse>>>)? = null
@@ -856,12 +888,14 @@ private class FakeGrowthApi : GrowthApi {
     }
 
     override suspend fun getGrowthRecords(profileId: Long): Response<ApiResponse<List<GrowthRecordResponse>>> {
+        getGrowthRecordsCalls += 1
         getGrowthRecordsError?.let { throw it }
         getGrowthRecordsHandler?.let { return it(profileId) }
         return recordsResponse
     }
 
     override suspend fun getGrowthChart(profileId: Long): Response<ApiResponse<List<GrowthChartPointResponse>>> {
+        getGrowthChartCalls += 1
         return chartResponse
     }
 }

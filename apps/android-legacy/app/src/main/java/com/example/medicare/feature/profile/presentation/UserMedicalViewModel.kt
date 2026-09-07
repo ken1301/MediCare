@@ -31,6 +31,7 @@ private const val MAX_MEDICAL_TEXT_LENGTH = 2000
 private const val MAX_EMERGENCY_NAME_LENGTH = 100
 private const val MAX_HEIGHT_FRACTION_DIGITS = 1
 private const val MAX_WEIGHT_FRACTION_DIGITS = 2
+private const val INVALID_PROFILE_ID_ERROR = "Hồ sơ sức khỏe không hợp lệ"
 private val MIN_HEIGHT_CM = BigDecimal("30.0")
 private val MAX_HEIGHT_CM = BigDecimal("250.0")
 private val MIN_WEIGHT_KG = BigDecimal("1.0")
@@ -88,6 +89,24 @@ class UserMedicalViewModel(
         clearSuccessMessage: Boolean = true,
         isRefresh: Boolean = false
     ) {
+        if (profileId <= 0L) {
+            profileRequestToken.incrementAndGet()
+            growthRequestToken.incrementAndGet()
+            currentProfileId = null
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    isGrowthLoading = false,
+                    profileData = null,
+                    growthRecords = emptyList(),
+                    growthChart = emptyList(),
+                    profileLoadError = INVALID_PROFILE_ID_ERROR,
+                    growthError = INVALID_PROFILE_ID_ERROR,
+                    error = INVALID_PROFILE_ID_ERROR
+                )
+            }
+            return
+        }
         val requestToken = profileRequestToken.incrementAndGet()
         val isProfileChanged = currentProfileId != profileId
         currentProfileId = profileId
@@ -154,6 +173,17 @@ class UserMedicalViewModel(
 
     fun loadGrowthData(profileId: Long) {
         val requestToken = growthRequestToken.incrementAndGet()
+        if (profileId <= 0L) {
+            _uiState.update {
+                it.copy(
+                    isGrowthLoading = false,
+                    growthRecords = emptyList(),
+                    growthChart = emptyList(),
+                    growthError = INVALID_PROFILE_ID_ERROR
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             if (!isCurrentGrowthRequest(requestToken)) return@launch
             _uiState.update { it.copy(isGrowthLoading = true, growthError = null) }
@@ -268,6 +298,10 @@ class UserMedicalViewModel(
     }
 
     fun saveGrowthRecord(profileId: Long) {
+        if (profileId <= 0L) {
+            _uiState.update { it.copy(growthError = INVALID_PROFILE_ID_ERROR) }
+            return
+        }
         if (!isSavingGrowth.compareAndSet(false, true)) {
             return
         }
@@ -370,6 +404,10 @@ class UserMedicalViewModel(
     }
 
     fun saveMedicalProfile(profileId: Long) {
+        if (profileId <= 0L) {
+            _uiState.update { it.copy(error = INVALID_PROFILE_ID_ERROR) }
+            return
+        }
         if (!isSavingMedical.compareAndSet(false, true)) {
             return
         }
