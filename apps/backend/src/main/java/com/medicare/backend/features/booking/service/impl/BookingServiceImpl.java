@@ -80,7 +80,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Security check for Health Profile
-        familySecurityUtil.checkCanReadHealthProfile(request.getHealthProfileId());
+        familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", request.getHealthProfileId().toString()));
 

@@ -474,6 +474,34 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void createBookingRequest_requiresWriteAccessForHealthProfile() {
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+        );
+
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need online consultation");
+
+        when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
+        org.mockito.Mockito.doThrow(new AccessDeniedException("read-only profile"))
+                .when(familySecurityUtil).checkCanWriteHealthProfile(50L);
+
+        assertThrows(AccessDeniedException.class, () -> bookingService.createBookingRequest(request));
+
+        verify(familySecurityUtil).checkCanWriteHealthProfile(50L);
+        verify(familySecurityUtil, never()).checkCanReadHealthProfile(50L);
+        verifyNoInteractions(healthProfileRepository, bookingRequestRepository, notificationService);
+    }
+    @Test
     void createBookingRequest_acquiresUserLocksInAscendingOrderBeforeDuplicateCheckAndFlushesSave() {
         User doctor = doctor();
         doctor.setIsActive(true);
