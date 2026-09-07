@@ -275,12 +275,13 @@ class DashboardViewModel(
                 val familyMemberId = member.familyMemberId?.takeIf { it > 0L }
                     ?: member.id?.takeIf { it > 0L }
                     ?: member.profileId?.takeIf { it > 0L }
+                val profileId = member.profileId?.takeIf { it > 0L }
                 if (familyMemberId == null) return@mapNotNull null
                 Member(
-                    selectorId = dashboardMemberSelectorId(member.profileId, familyMemberId),
+                    selectorId = dashboardMemberSelectorId(profileId, familyMemberId),
                     memberId = familyMemberId,
                     userId = (member.userId ?: member.user?.id)?.takeIf { it > 0L },
-                    profileId = member.profileId,
+                    profileId = profileId,
                     name = member.fullName,
                     avatarUrl = member.avatarUrl
                 )
