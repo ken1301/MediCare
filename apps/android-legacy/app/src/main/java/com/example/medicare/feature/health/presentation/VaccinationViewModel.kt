@@ -91,7 +91,7 @@ class VaccinationViewModel(
                         else current.copy(
                             isLoading = false,
                             profileId = profileId,
-                            vaccinationGroups = records.toTrackerGroups()
+                            vaccinationGroups = records.filter { it.id > 0L && it.healthProfileId == profileId }.toTrackerGroups()
                         )
                     }
                 } else {

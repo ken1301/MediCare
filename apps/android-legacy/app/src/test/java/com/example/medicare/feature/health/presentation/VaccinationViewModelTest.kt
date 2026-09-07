@@ -259,6 +259,36 @@ class VaccinationViewModelTest {
     }
 
     @Test
+    fun loadVaccinations_filtersInvalidAndCrossProfileRecords() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val valid = VaccinationRecordResponse(
+                id = 10L,
+                healthProfileId = 1L,
+                vaccineName = "BCG",
+                totalDoses = 1,
+                doseIntervalDays = null,
+                notes = null,
+                doses = emptyList(),
+            )
+            val invalidId = valid.copy(id = 0L)
+            val crossProfile = valid.copy(id = 20L, healthProfileId = 2L)
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[1L] = listOf(invalidId, crossProfile, valid)
+            }
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+
+            assertEquals(1L, viewModel.uiState.value.profileId)
+            assertEquals(listOf(10L), viewModel.uiState.value.vaccinationGroups.map { it.recordId })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+    @Test
     fun createVaccinationPlan_updatesExistingEmptyRecordGroupWithoutAppendingDuplicate() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
