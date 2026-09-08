@@ -5,6 +5,9 @@ import com.medicare.backend.features.auth.enums.AuthProvider;
 import com.medicare.backend.features.auth.enums.Gender;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
+import com.medicare.backend.features.auth.service.AccountDeletionService;
+import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.entity.FamilyMember;
@@ -24,6 +27,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -70,6 +74,12 @@ class FamilyProfileAuthorizationIntegrationTest {
 
     @Autowired
     private FamilyService familyService;
+
+    @Autowired
+    private AccountDeletionService accountDeletionService;
+
+    @MockBean
+    private RefreshTokenSessionService refreshTokenSessionService;
 
     @AfterEach
     void clearSecurityContext() {
@@ -234,6 +244,74 @@ class FamilyProfileAuthorizationIntegrationTest {
         authenticateAs(otherFamilyMember);
         assertThrows(AccessDeniedException.class,
                 () -> healthProfileService.updateHealthProfile(dependent.getId(), update));
+    }
+
+    @Test
+    @Transactional
+    void accountDeletionRevokesPersonalGrantsAndPreservesFamilyDependentAccess() {
+        User owner = userRepository.saveAndFlush(user("deletion-owner@example.com", "Deletion owner"));
+        User target = userRepository.saveAndFlush(user("deletion-target@example.com", "Deletion target"));
+        target.setAuthProvider(AuthProvider.GOOGLE);
+        userRepository.saveAndFlush(target);
+
+        Family firstFamily = familyRepository.saveAndFlush(family("Deletion family one", owner));
+        Family secondFamily = familyRepository.saveAndFlush(family("Deletion family two", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(firstFamily, owner, FamilyRole.OWNER),
+                member(firstFamily, target, FamilyRole.MEMBER),
+                member(secondFamily, owner, FamilyRole.OWNER),
+                member(secondFamily, target, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile personalProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(target)
+                        .fullName("Target personal profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAllAndFlush(List.of(
+                ProfilePrivacyGrant.builder()
+                        .profile(personalProfile)
+                        .family(firstFamily)
+                        .accessLevel(PrivacyAccessLevel.VIEW)
+                        .build(),
+                ProfilePrivacyGrant.builder()
+                        .profile(personalProfile)
+                        .family(secondFamily)
+                        .accessLevel(PrivacyAccessLevel.VIEW)
+                        .build()
+        ));
+
+        HealthProfile familyDependent = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(null)
+                        .family(firstFamily)
+                        .fullName("Shared family dependent")
+                        .gender(Gender.OTHER)
+                        .isChild(true)
+                        .build());
+
+        authenticateAs(target);
+        DeleteAccountRequest request = new DeleteAccountRequest();
+        request.setConfirmation("DELETE");
+        accountDeletionService.deleteCurrentUser(request);
+
+        User deletedUser = userRepository.findById(target.getId()).orElseThrow();
+        assertFalse(deletedUser.getIsActive());
+        assertEquals("Deleted user", deletedUser.getFullName());
+        assertFalse(familyMemberRepository.existsByFamilyIdAndUserId(
+                firstFamily.getId(), target.getId()));
+        assertFalse(familyMemberRepository.existsByFamilyIdAndUserId(
+                secondFamily.getId(), target.getId()));
+        assertTrue(profilePrivacyGrantRepository
+                .findByProfileIdAndRevokedAtIsNull(personalProfile.getId())
+                .isEmpty());
+
+        authenticateAs(owner);
+        assertEquals(List.of(familyDependent.getId()),
+                healthProfileService.getFamilyHealthProfiles(firstFamily.getId())
+                        .stream().map(HealthProfileResponse::getId).toList());
     }
 
     private static User user(String email, String fullName) {
