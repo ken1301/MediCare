@@ -18,6 +18,7 @@ import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import com.medicare.backend.features.healthprofile.service.HealthProfileService;
+import com.medicare.backend.features.family.service.FamilyService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:family-profile-authorization;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -38,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.flyway.enabled=false",
         "spring.data.redis.repositories.enabled=false",
         "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
@@ -61,6 +66,9 @@ class FamilyProfileAuthorizationIntegrationTest {
 
     @Autowired
     private HealthProfileService healthProfileService;
+
+    @Autowired
+    private FamilyService familyService;
 
     @AfterEach
     void clearSecurityContext() {
@@ -116,6 +124,67 @@ class FamilyProfileAuthorizationIntegrationTest {
         authenticateAs(outsider);
         assertThrows(AccessDeniedException.class,
                 () -> healthProfileService.getFamilyHealthProfiles(grantedFamily.getId()));
+    }
+
+    @Test
+    @Transactional
+    void removingMemberRevokesOnlyRemovedFamilyProfileAccess() {
+        User owner = userRepository.saveAndFlush(user("removal-owner@example.com", "Removal owner"));
+        User target = userRepository.saveAndFlush(user("removal-target@example.com", "Removal target"));
+
+        Family removedFamily = familyRepository.saveAndFlush(family("Removed family", owner));
+        Family retainedFamily = familyRepository.saveAndFlush(family("Retained family", owner));
+        FamilyMember removedMembership = familyMemberRepository.save(
+                member(removedFamily, target, FamilyRole.MEMBER));
+        familyMemberRepository.saveAll(List.of(
+                member(removedFamily, owner, FamilyRole.OWNER),
+                member(retainedFamily, owner, FamilyRole.OWNER),
+                member(retainedFamily, target, FamilyRole.MEMBER)
+        ));
+        familyMemberRepository.flush();
+
+        HealthProfile targetProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(target)
+                        .fullName("Removal target profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAllAndFlush(List.of(
+                ProfilePrivacyGrant.builder()
+                        .profile(targetProfile)
+                        .family(removedFamily)
+                        .accessLevel(PrivacyAccessLevel.VIEW)
+                        .build(),
+                ProfilePrivacyGrant.builder()
+                        .profile(targetProfile)
+                        .family(retainedFamily)
+                        .accessLevel(PrivacyAccessLevel.VIEW)
+                        .build()
+        ));
+
+        authenticateAs(owner);
+        familyService.removeMember(removedFamily.getId(), removedMembership.getId());
+
+        assertFalse(familyMemberRepository.existsByFamilyIdAndUserId(
+                removedFamily.getId(), target.getId()));
+        assertTrue(familyMemberRepository.existsByFamilyIdAndUserId(
+                retainedFamily.getId(), target.getId()));
+        assertFalse(profilePrivacyGrantRepository
+                .findByProfileIdAndFamilyIdAndRevokedAtIsNull(
+                        targetProfile.getId(), removedFamily.getId())
+                .isPresent());
+        assertTrue(profilePrivacyGrantRepository
+                .findByProfileIdAndFamilyIdAndRevokedAtIsNull(
+                        targetProfile.getId(), retainedFamily.getId())
+                .isPresent());
+
+        authenticateAs(target);
+        assertThrows(AccessDeniedException.class,
+                () -> healthProfileService.getFamilyHealthProfiles(removedFamily.getId()));
+        assertEquals(List.of(targetProfile.getId()),
+                healthProfileService.getFamilyHealthProfiles(retainedFamily.getId())
+                        .stream().map(HealthProfileResponse::getId).toList());
     }
 
     private static User user(String email, String fullName) {
