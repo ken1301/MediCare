@@ -19,6 +19,7 @@ import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.request.SubmitDoctorVerificationRequest;
+import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
@@ -104,6 +105,39 @@ class DoctorVerificationServiceTest {
         submitRequest.setDocumentUrl("https://medicare.com/docs/cert.pdf");
     }
 
+    @Test
+    void getAllDoctors_usesOneBatchVerificationLookupAndPreservesDoctorOrder() {
+        User secondDoctor = User.builder()
+                .email("second.doctor@medicare.com")
+                .fullName("Second Doctor")
+                .role(Role.DOCTOR)
+                .build();
+        secondDoctor.setId(2L);
+        testUser.setRole(Role.DOCTOR);
+
+        DoctorVerification verification = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("MediCare Children Hospital")
+                .status(VerificationStatus.APPROVED)
+                .build();
+
+        when(userRepository.findAllByRoleOrderByCreatedAtDesc(Role.DOCTOR))
+                .thenReturn(List.of(testUser, secondDoctor));
+        when(doctorVerificationRepository.findAllByUserIdIn(List.of(1L, 2L)))
+                .thenReturn(List.of(verification));
+
+        List<DoctorSummaryResponse> result = doctorVerificationService.getAllDoctors();
+
+        assertEquals(2, result.size());
+        assertEquals(1L, result.get(0).getId());
+        assertEquals("Pediatrics", result.get(0).getSpecialty());
+        assertEquals(2L, result.get(1).getId());
+        assertNull(result.get(1).getSpecialty());
+        verify(doctorVerificationRepository).findAllByUserIdIn(List.of(1L, 2L));
+        verify(doctorVerificationRepository, never()).findByUserId(anyLong());
+    }
     @Test
     void submitRequest_shouldCreateNewRequest_whenNoneExists() {
         String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";

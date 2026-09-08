@@ -35,7 +35,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -193,9 +195,27 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional(readOnly = true)
     public List<DoctorSummaryResponse> getAllDoctors() {
-        return userRepository.findAllByRoleOrderByCreatedAtDesc(Role.DOCTOR).stream()
+        List<User> doctors = userRepository.findAllByRoleOrderByCreatedAtDesc(Role.DOCTOR);
+        if (doctors.isEmpty()) {
+            return List.of();
+        }
+
+        Map<Long, DoctorVerification> verificationByUserId = new HashMap<>();
+        List<Long> doctorIds = doctors.stream()
+                .map(User::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (!doctorIds.isEmpty()) {
+            for (DoctorVerification verification : doctorVerificationRepository.findAllByUserIdIn(doctorIds)) {
+                if (verification.getUser() != null && verification.getUser().getId() != null) {
+                    verificationByUserId.putIfAbsent(verification.getUser().getId(), verification);
+                }
+            }
+        }
+
+        return doctors.stream()
                 .map(user -> {
-                    var verification = doctorVerificationRepository.findByUserId(user.getId()).orElse(null);
+                    DoctorVerification verification = verificationByUserId.get(user.getId());
                     return DoctorSummaryResponse.builder()
                             .id(user.getId())
                             .email(user.getEmail())
