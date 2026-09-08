@@ -1,0 +1,8 @@
+# Release-only override. Both images must be immutable digest references.
+services:
+  medicare-backend:
+    image: ${ROLLBACK_BACKEND_IMAGE:?ROLLBACK_BACKEND_IMAGE must be an immutable digest}
+    build: null
+  medicare-ai:
+    image: ${ROLLBACK_AI_IMAGE:?ROLLBACK_AI_IMAGE must be an immutable digest}
+    build: null
