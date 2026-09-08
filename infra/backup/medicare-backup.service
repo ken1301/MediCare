@@ -1,0 +1,21 @@
+[Unit]
+Description=MediCare encrypted PostgreSQL and media backup
+Wants=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/medicare/backup.env
+
+[Service]
+Type=oneshot
+User=medicare
+Group=docker
+WorkingDirectory=/opt/medicare
+EnvironmentFile=/etc/medicare/backup.env
+Environment=BACKUP_SECONDARY_REQUIRED=true
+ExecStart=/opt/medicare/infra/backup/backup.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/medicare-backups /var/lib/medicare-backups-offhost

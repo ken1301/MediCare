@@ -23,6 +23,21 @@ groups:
         annotations:
           summary: MediCare encrypted backup is stale
           description: The last successful PostgreSQL/media backup is older than the 26-hour release threshold.
+      - alert: MediCareBackupSecondaryUnavailable
+        expr: |
+          medicare_backup_secondary_required{job="medicare-backup"} == 1
+          and (
+            medicare_backup_secondary_available{job="medicare-backup"} == 0
+            or medicare_backup_secondary_age_seconds{job="medicare-backup"} > 93600
+          )
+        for: 15m
+        labels:
+          severity: critical
+          service: medicare-backup
+        annotations:
+          summary: MediCare required secondary backup is unavailable
+          description: The required off-host encrypted backup copy is missing or older than the 26-hour release threshold.
+
       - alert: MediCareBackendMetricsUnavailable
         expr: |
           absent(up{job="medicare-backend"})

@@ -194,7 +194,32 @@ tests:
         alertname: MediCareBackupStale
         exp_alerts: []
 
-  # 8. Backup exporter target disappearance is visible as unavailable.
+  # 8. A required secondary copy remains critical while unavailable or stale.
+  - interval: 1m
+    input_series:
+      - series: 'medicare_backup_secondary_required{job="medicare-backup",component="postgresql_media"}'
+        values: '1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'medicare_backup_secondary_available{job="medicare-backup",component="postgresql_media"}'
+        values: '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+      - series: 'medicare_backup_secondary_age_seconds{job="medicare-backup",component="postgresql_media"}'
+        values: '100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000 100000'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: MediCareBackupSecondaryUnavailable
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: MediCareBackupSecondaryUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: medicare-backup
+              job: medicare-backup
+              component: postgresql_media
+            exp_annotations:
+              summary: MediCare required secondary backup is unavailable
+              description: The required off-host encrypted backup copy is missing or older than the 26-hour release threshold.
+
+  # 9. Backup exporter target disappearance is visible as unavailable.
   - interval: 1m
     alert_rule_test:
       - eval_time: 4m

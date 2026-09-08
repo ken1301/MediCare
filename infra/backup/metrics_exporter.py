@@ -20,7 +20,7 @@ def read_status() -> dict[str, str]:
     try:
         for raw_line in STATUS_FILE.read_text(encoding="utf-8").splitlines():
             key, separator, value = raw_line.partition("=")
-            if separator and key in {"last_success_timestamp_seconds", "last_attempt_timestamp_seconds"}:
+            if separator and key in {"last_success_timestamp_seconds", "last_attempt_timestamp_seconds", "last_secondary_success_timestamp_seconds", "secondary_required"}:
                 try:
                     float(value)
                 except ValueError:
@@ -35,6 +35,10 @@ def render_metrics() -> bytes:
     values = read_status()
     success = float(values.get("last_success_timestamp_seconds", "0"))
     attempt = float(values.get("last_attempt_timestamp_seconds", "0"))
+    secondary_success = float(values.get("last_secondary_success_timestamp_seconds", "0"))
+    secondary_required = 1 if float(values.get("secondary_required", "0")) >= 1 else 0
+    secondary_age = max(0.0, time.time() - secondary_success) if secondary_success > 0 else 0.0
+    secondary_available = 1 if secondary_success > 0 else 0
     age = max(0.0, time.time() - success) if success > 0 else 0.0
     available = 1 if success > 0 else 0
     body = "\n".join(
@@ -52,6 +56,18 @@ def render_metrics() -> bytes:
             "# TYPE medicare_backup_available gauge",
             f'medicare_backup_available{{component="{COMPONENT}"}} {available}',
             "",
+            "# HELP medicare_backup_secondary_success_timestamp_seconds Unix timestamp of the last successful secondary backup copy.",
+            "# TYPE medicare_backup_secondary_success_timestamp_seconds gauge",
+            f'medicare_backup_secondary_success_timestamp_seconds{{component="{COMPONENT}"}} {secondary_success:.3f}',
+            "# HELP medicare_backup_secondary_age_seconds Seconds since the last successful secondary backup copy.",
+            "# TYPE medicare_backup_secondary_age_seconds gauge",
+            f'medicare_backup_secondary_age_seconds{{component="{COMPONENT}"}} {secondary_age:.3f}',
+            "# HELP medicare_backup_secondary_available Whether a successful secondary copy has been recorded.",
+            "# TYPE medicare_backup_secondary_available gauge",
+            f'medicare_backup_secondary_available{{component="{COMPONENT}"}} {secondary_available}',
+            "# HELP medicare_backup_secondary_required Whether the deployment requires a secondary copy.",
+            "# TYPE medicare_backup_secondary_required gauge",
+            f'medicare_backup_secondary_required{{component="{COMPONENT}"}} {secondary_required}',
         )
     )
     return body.encode("utf-8")
