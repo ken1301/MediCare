@@ -239,6 +239,35 @@ public class VaccinationServiceImplTest {
     }
 
     @Test
+    void createVaccinationPlan_rejectsUnknownStatusAtServiceBoundary() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("UNKNOWN")
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(1))
+                .build();
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.createVaccinationPlan(1L, request));
+        verifyNoInteractions(familySecurityUtil, healthProfileRepository,
+                vaccinationRecordRepository, vaccinationDoseRepository);
+    }
+
+    @Test
+    void createVaccinationPlan_rejectsMissingStatusAtServiceBoundary() {
+        CreateVaccinationRequest request = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(1))
+                .build();
+
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.createVaccinationPlan(1L, request));
+        verifyNoInteractions(familySecurityUtil, healthProfileRepository,
+                vaccinationRecordRepository, vaccinationDoseRepository);
+    }
+
+    @Test
     void createVaccinationPlan_createsNewRecordWithDoseIntervalDays() {
         CreateVaccinationRequest request = CreateVaccinationRequest.builder()
                 .vaccineName("New Vaccine")

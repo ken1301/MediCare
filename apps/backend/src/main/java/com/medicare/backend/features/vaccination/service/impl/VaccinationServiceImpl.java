@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
@@ -56,13 +57,16 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse createVaccinationPlan(Long profileId, CreateVaccinationRequest request) {
+        if (request == null || request.getDate() == null) {
+            throw new BadRequestException("Thông tin mũi tiêm không hợp lệ");
+        }
+        DoseStatus targetStatus = parseDoseStatus(request.getStatus());
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
         HealthProfile profile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(profileId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", profileId));
 
         // 1. Tìm hoặc tạo mới VaccinationRecord theo vaccineName (không phân biệt hoa thường)
-        DoseStatus targetStatus = DoseStatus.valueOf(request.getStatus().toUpperCase());
         if (targetStatus == DoseStatus.COMPLETED && request.getDate().isAfter(LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Ngày tiêm không được ở tương lai");
         }
@@ -131,6 +135,17 @@ public class VaccinationServiceImpl implements VaccinationService {
         // 3. Trả về toàn bộ các mũi tiêm thuộc record này để đồng bộ hóa danh sách UI
         List<VaccinationDose> doses = vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(record.getId());
         return vaccinationMapper.toRecordResponseWithDoses(record, doses);
+    }
+
+    private DoseStatus parseDoseStatus(String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            throw new BadRequestException("Trạng thái mũi tiêm không được để trống");
+        }
+        try {
+            return DoseStatus.valueOf(rawStatus.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Trạng thái mũi tiêm không hợp lệ");
+        }
     }
 
     @Override
