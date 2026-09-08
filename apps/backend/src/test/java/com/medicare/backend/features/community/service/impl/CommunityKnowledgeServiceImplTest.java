@@ -31,6 +31,7 @@ import com.medicare.backend.features.community.repository.GroupPostCountProjecti
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
+import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostCommentRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
@@ -759,6 +760,81 @@ class CommunityKnowledgeServiceImplTest {
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(groupPostRepository, groupPostCommentRepository, userRepository);
+    }
+
+    @Test
+    void toggleArticleLike_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.toggleArticleLike(0L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(articleRepository, userRepository);
+    }
+
+    @Test
+    void getArticleComments_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.getArticleComments(-1L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(articleRepository, articleCommentRepository);
+    }
+
+    @Test
+    void createArticleComment_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
+        request.setContent("comment");
+
+        assertThatThrownBy(() -> service.createArticleComment(0L, request))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
+    }
+
+    @Test
+    void approveGroupRequest_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.approveGroupRequest(0L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupCreationRequestRepository, userRepository);
+    }
+
+    @Test
+    void rejectGroupRequest_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.rejectGroupRequest(-1L, "reason"))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupCreationRequestRepository, userRepository);
+    }
+
+    @Test
+    void updateGroupMemberRole_rejectsNonPositiveTargetIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        var request = new com.medicare.backend.features.community.dto.request.UpdateGroupMemberRoleRequest();
+        request.setRole("MEMBER");
+        request.setReason("valid reason");
+
+        assertThatThrownBy(() -> service.updateGroupMemberRole(10L, 0L, request))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(chatGroupRepository, membershipRepository, userRepository);
+    }
+
+    @Test
+    void kickMember_rejectsNonPositiveTargetIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.kickMember(10L, 0L, "reason"))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(chatGroupRepository, membershipRepository, userRepository);
     }
 
     @Test

@@ -221,6 +221,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public ArticleLikeResponse toggleArticleLike(Long articleId) {
+        requirePositiveId(articleId, "articleId");
         User currentUser = getCurrentUser();
         Article article = articleRepository.findByIdForUpdate(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
@@ -248,6 +249,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public List<ArticleCommentResponse> getArticleComments(Long articleId) {
+        requirePositiveId(articleId, "articleId");
         if (!articleRepository.existsById(articleId)) {
             throw new ResourceNotFoundException("Article", articleId);
         }
@@ -263,6 +265,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bình luận không được để trống");
         }
+        requirePositiveId(articleId, "articleId");
         User currentUser = getCurrentUser();
         Article article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
@@ -408,6 +411,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void approveGroupRequest(Long requestId) {
+        requirePositiveId(requestId, "requestId");
         User currentUser = getCurrentUser();
         ensureAdminAccess(currentUser);
 
@@ -450,6 +454,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void rejectGroupRequest(Long requestId, String reason) {
+        requirePositiveId(requestId, "requestId");
         User currentUser = getCurrentUser();
         ensureAdminAccess(currentUser);
 
@@ -831,6 +836,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin thay đổi vai trò không được để trống");
         }
+        requirePositiveId(groupId, "groupId");
+        requirePositiveId(targetUserId, "targetUserId");
         User currentUser = getCurrentUser();
         ChatGroup group = getChatGroupForUpdate(groupId);
         ensureCanManageGroupMembers(group, currentUser);
@@ -873,6 +880,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void kickMember(Long groupId, Long targetUserId, String reason) {
+        requirePositiveId(groupId, "groupId");
+        requirePositiveId(targetUserId, "targetUserId");
         User currentUser = getCurrentUser();
         ChatGroup group = getChatGroupForUpdate(groupId);
         String normalizedReason = requireNormalizedText(reason, "Lý do mời thành viên rời nhóm không được để trống");
