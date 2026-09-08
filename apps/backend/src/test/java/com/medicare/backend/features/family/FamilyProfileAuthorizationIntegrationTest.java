@@ -8,6 +8,7 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.service.AccountDeletionService;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
+import com.medicare.backend.config.security.JwtService;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
 import com.medicare.backend.features.family.entity.Family;
@@ -26,9 +27,11 @@ import com.medicare.backend.features.healthprofile.service.HealthProfileService;
 import com.medicare.backend.features.family.service.FamilyService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,6 +50,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${test.datasource.url:jdbc:h2:mem:family-profile-authorization;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
@@ -60,6 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "spring.data.redis.repositories.enabled=false",
         "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
 })
+@AutoConfigureMockMvc
 class FamilyProfileAuthorizationIntegrationTest {
 
     @Autowired
@@ -85,6 +92,12 @@ class FamilyProfileAuthorizationIntegrationTest {
 
     @Autowired
     private AccountDeletionService accountDeletionService;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @MockBean
     private RefreshTokenSessionService refreshTokenSessionService;
@@ -377,6 +390,45 @@ class FamilyProfileAuthorizationIntegrationTest {
                 .findByProfileIdAndFamilyIdAndRevokedAtIsNull(
                         targetProfile.getId(), family.getId())
                 .isEmpty());
+    }
+
+    @Test
+    void familyProfileReadIsEnforcedAtHttpBoundary() throws Exception {
+        User owner = userRepository.saveAndFlush(user("http-owner@example.com", "HTTP owner"));
+        User viewer = userRepository.saveAndFlush(user("http-viewer@example.com", "HTTP viewer"));
+        User outsider = userRepository.saveAndFlush(user("http-outsider@example.com", "HTTP outsider"));
+
+        Family family = familyRepository.saveAndFlush(family("HTTP family", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(family, owner, FamilyRole.OWNER),
+                member(family, viewer, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile personalProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(owner)
+                        .fullName("HTTP owner profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAndFlush(ProfilePrivacyGrant.builder()
+                .profile(personalProfile)
+                .family(family)
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .build());
+
+        mockMvc.perform(get("/families/{familyId}/health-profiles", family.getId())
+                        .header("Authorization", "Bearer " + jwtService.generateToken(viewer))
+                        .header("X-Family-Id", family.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value(personalProfile.getId()));
+
+        mockMvc.perform(get("/families/{familyId}/health-profiles", family.getId())
+                        .header("Authorization", "Bearer " + jwtService.generateToken(outsider))
+                        .header("X-Family-Id", family.getId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     private String removeMemberInTransaction(
