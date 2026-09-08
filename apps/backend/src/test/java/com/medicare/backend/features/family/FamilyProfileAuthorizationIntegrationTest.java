@@ -8,6 +8,7 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.service.AccountDeletionService;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
+import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.entity.FamilyMember;
@@ -31,9 +32,16 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,6 +88,9 @@ class FamilyProfileAuthorizationIntegrationTest {
 
     @MockBean
     private RefreshTokenSessionService refreshTokenSessionService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @AfterEach
     void clearSecurityContext() {
@@ -312,6 +323,82 @@ class FamilyProfileAuthorizationIntegrationTest {
         assertEquals(List.of(familyDependent.getId()),
                 healthProfileService.getFamilyHealthProfiles(firstFamily.getId())
                         .stream().map(HealthProfileResponse::getId).toList());
+    }
+
+    @Test
+    void concurrentMemberRemovalSerializesFamilyLockAndRevocation() throws Exception {
+        User owner = userRepository.saveAndFlush(user("concurrent-owner@example.com", "Concurrent owner"));
+        User target = userRepository.saveAndFlush(user("concurrent-target@example.com", "Concurrent target"));
+        Family family = familyRepository.saveAndFlush(family("Concurrent family", owner));
+        FamilyMember targetMembership = familyMemberRepository.saveAndFlush(
+                member(family, target, FamilyRole.MEMBER));
+        familyMemberRepository.saveAndFlush(member(family, owner, FamilyRole.OWNER));
+
+        HealthProfile targetProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(target)
+                        .fullName("Concurrent target profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAndFlush(ProfilePrivacyGrant.builder()
+                .profile(targetProfile)
+                .family(family)
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .build());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> first = executor.submit(() -> removeMemberInTransaction(
+                    owner, family.getId(), targetMembership.getId(), ready, start));
+            Future<String> second = executor.submit(() -> removeMemberInTransaction(
+                    owner, family.getId(), targetMembership.getId(), ready, start));
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            List<String> outcomes = List.of(first.get(20, TimeUnit.SECONDS),
+                    second.get(20, TimeUnit.SECONDS));
+            assertEquals(1, outcomes.stream().filter("REMOVED"::equals).count());
+            assertEquals(1, outcomes.stream().filter("MISSING"::equals).count());
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+            SecurityContextHolder.clearContext();
+            FamilyRequestContext.clear();
+        }
+
+        assertFalse(familyMemberRepository.existsByFamilyIdAndUserId(
+                family.getId(), target.getId()));
+        assertTrue(profilePrivacyGrantRepository
+                .findByProfileIdAndFamilyIdAndRevokedAtIsNull(
+                        targetProfile.getId(), family.getId())
+                .isEmpty());
+    }
+
+    private String removeMemberInTransaction(
+            User owner,
+            Long familyId,
+            Long memberId,
+            CountDownLatch ready,
+            CountDownLatch start
+    ) throws InterruptedException {
+        authenticateAs(owner);
+        ready.countDown();
+        assertTrue(start.await(10, TimeUnit.SECONDS));
+        try {
+            new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> familyService.removeMember(familyId, memberId));
+            return "REMOVED";
+        } catch (ResourceNotFoundException exception) {
+            return "MISSING";
+        } finally {
+            SecurityContextHolder.clearContext();
+            FamilyRequestContext.clear();
+        }
     }
 
     private static User user(String email, String fullName) {
