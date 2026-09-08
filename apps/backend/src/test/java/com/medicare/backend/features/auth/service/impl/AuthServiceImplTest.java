@@ -472,12 +472,13 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void refreshToken_malformedToken_recordsRejectedAndRethrowsSameInstance() {
+    void refreshToken_malformedToken_recordsRejectedAsBadRequest() {
         JwtException failure = new JwtException("malformed token");
         when(jwtService.extractUsername("malformed-refresh")).thenThrow(failure);
 
-        assertSame(failure, assertThrows(JwtException.class,
-                () -> authService.refreshToken("malformed-refresh")));
+        BadRequestException rejected = assertThrows(BadRequestException.class,
+                () -> authService.refreshToken("malformed-refresh"));
+        assertEquals("Refresh token khong hop le", rejected.getMessage());
 
         verify(refreshTokenSessionService, never()).revokeAll(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "rejected");

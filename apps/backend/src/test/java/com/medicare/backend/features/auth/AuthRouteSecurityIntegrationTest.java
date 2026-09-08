@@ -2,6 +2,7 @@ package com.medicare.backend.features.auth;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -28,6 +29,9 @@ class AuthRouteSecurityIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockBean
+    private com.medicare.backend.features.auth.service.AuthRateLimitService rateLimitService;
 
     @Test
     void unauthenticatedCurrentUserRoutesReturnUnauthorized() throws Exception {
@@ -58,5 +62,15 @@ class AuthRouteSecurityIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Vui lòng đăng nhập"));
+    }
+
+    @Test
+    void malformedRefreshTokenReturnsClientErrorInsteadOfServerError() throws Exception {
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"not-a-jwt\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Refresh token khong hop le"));
     }
 }

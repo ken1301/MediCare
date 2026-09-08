@@ -173,6 +173,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse refreshToken(String refreshToken) {
         try {
+            if (refreshToken == null || refreshToken.isBlank()) {
+                throw new BadRequestException("Refresh token khong hop le");
+            }
             String userEmail = canonicalize(jwtService.extractUsername(refreshToken));
             if (userEmail != null) {
                 User user = userRepository.findByEmail(userEmail)
@@ -190,9 +193,12 @@ public class AuthServiceImpl implements AuthService {
                 }
             }
             throw new BadRequestException("Refresh token khong hop le");
-        } catch (BadRequestException | ResourceNotFoundException | JwtException | IllegalArgumentException ex) {
+        } catch (BadRequestException ex) {
             recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_REJECTED);
             throw ex;
+        } catch (ResourceNotFoundException | JwtException | IllegalArgumentException ex) {
+            recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_REJECTED);
+            throw new BadRequestException("Refresh token khong hop le");
         } catch (RuntimeException ex) {
             recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_ERROR);
             throw ex;
@@ -202,6 +208,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public void logout(String refreshToken) {
         try {
+            if (refreshToken == null || refreshToken.isBlank()) {
+                throw new BadRequestException("Refresh token khong hop le");
+            }
             final String userEmail;
             try {
                 userEmail = canonicalize(jwtService.extractUsername(refreshToken));
