@@ -46,6 +46,8 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     @Override
     @Transactional(readOnly = true)
     public List<ConsultationMessageResponse> getMessages(Long threadId) {
+        requirePositiveThreadId(threadId);
+
         User currentUser = getCurrentUser();
         ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
         ensureDoctorCanMessage(thread, currentUser);
@@ -59,6 +61,11 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     @Override
     @Transactional
     public ConsultationMessageResponse sendMessage(Long threadId, SendConsultationMessageRequest request) {
+        requirePositiveThreadId(threadId);
+        if (request == null) {
+            throw new BadRequestException("Consultation message request is required");
+        }
+
         User currentUser = getCurrentUser();
         ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
         ensureDoctorCanMessage(thread, currentUser);
@@ -96,6 +103,12 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+    }
+
+    private void requirePositiveThreadId(Long threadId) {
+        if (threadId == null || threadId <= 0) {
+            throw new BadRequestException("Consultation thread id must be positive");
+        }
     }
 
     private ConsultationThread getThreadAndValidateAccess(Long threadId, User user) {

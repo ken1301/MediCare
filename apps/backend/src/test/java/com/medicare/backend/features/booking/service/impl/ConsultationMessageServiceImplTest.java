@@ -67,6 +67,36 @@ class ConsultationMessageServiceImplTest {
     }
 
     @Test
+    void invalidThreadIds_failClosedBeforeAuthenticationOrRepositoryAccess() {
+        assertThrows(BadRequestException.class, () -> consultationMessageService.getMessages(0L));
+        assertThrows(BadRequestException.class,
+                () -> consultationMessageService.sendMessage(null, new SendConsultationMessageRequest()));
+
+        verifyNoInteractions(
+                consultationMessageRepository,
+                consultationThreadRepository,
+                bookingRequestRepository,
+                doctorVerificationRepository,
+                userRepository,
+                notificationService
+        );
+    }
+
+    @Test
+    void nullMessagePayload_failsClosedBeforeAuthenticationOrRepositoryAccess() {
+        assertThrows(BadRequestException.class, () -> consultationMessageService.sendMessage(99L, null));
+
+        verifyNoInteractions(
+                consultationMessageRepository,
+                consultationThreadRepository,
+                bookingRequestRepository,
+                doctorVerificationRepository,
+                userRepository,
+                notificationService
+        );
+    }
+
+    @Test
     void sendMessage_notifiesOtherThreadParticipant() {
         User patient = user(1L, "patient@example.com", "Patient", Role.USER);
         User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
