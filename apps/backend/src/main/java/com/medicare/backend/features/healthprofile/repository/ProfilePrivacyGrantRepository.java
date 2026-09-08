@@ -27,8 +27,12 @@ public interface ProfilePrivacyGrantRepository extends JpaRepository<ProfilePriv
             update ProfilePrivacyGrant grant
                set grant.revokedAt = :revokedAt
              where grant.family.id = :familyId
-               and grant.profile.user.id = :userId
-               and grant.profile.family is null
+               and grant.profile.id in (
+                   select profile.id
+                     from HealthProfile profile
+                    where profile.user.id = :userId
+                      and profile.family is null
+               )
                and grant.revokedAt is null
             """)
     int revokePersonalProfileGrants(

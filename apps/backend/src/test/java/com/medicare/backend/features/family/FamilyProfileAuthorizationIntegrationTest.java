@@ -1,0 +1,153 @@
+package com.medicare.backend.features.family;
+
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.auth.enums.AuthProvider;
+import com.medicare.backend.features.auth.enums.Gender;
+import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.family.context.FamilyRequestContext;
+import com.medicare.backend.features.family.entity.Family;
+import com.medicare.backend.features.family.entity.FamilyMember;
+import com.medicare.backend.features.family.enums.FamilyRole;
+import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.family.repository.FamilyRepository;
+import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
+import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
+import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
+import com.medicare.backend.features.healthprofile.service.HealthProfileService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:family-profile-authorization;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.flyway.enabled=false",
+        "spring.data.redis.repositories.enabled=false",
+        "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
+})
+class FamilyProfileAuthorizationIntegrationTest {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private FamilyRepository familyRepository;
+
+    @Autowired
+    private FamilyMemberRepository familyMemberRepository;
+
+    @Autowired
+    private HealthProfileRepository healthProfileRepository;
+
+    @Autowired
+    private ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
+
+    @Autowired
+    private HealthProfileService healthProfileService;
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+        FamilyRequestContext.clear();
+    }
+
+    @Test
+    @Transactional
+    void sharedPersonalProfileIsScopedToGrantedFamilyAndRevocation() {
+        User owner = userRepository.saveAndFlush(user("profile-owner@example.com", "Profile owner"));
+        User viewer = userRepository.saveAndFlush(user("family-viewer@example.com", "Family viewer"));
+        User outsider = userRepository.saveAndFlush(user("family-outsider@example.com", "Family outsider"));
+
+        Family grantedFamily = familyRepository.saveAndFlush(family("Granted family", owner));
+        Family otherFamily = familyRepository.saveAndFlush(family("Other family", owner));
+
+        familyMemberRepository.saveAll(List.of(
+                member(grantedFamily, owner, FamilyRole.OWNER),
+                member(grantedFamily, viewer, FamilyRole.MEMBER),
+                member(otherFamily, owner, FamilyRole.OWNER),
+                member(otherFamily, viewer, FamilyRole.MEMBER)
+        ));
+        familyMemberRepository.flush();
+
+        HealthProfile personalProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(owner)
+                        .fullName("Owner personal profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAndFlush(ProfilePrivacyGrant.builder()
+                .profile(personalProfile)
+                .family(grantedFamily)
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .build());
+
+        authenticateAs(viewer);
+        List<HealthProfileResponse> grantedProfiles =
+                healthProfileService.getFamilyHealthProfiles(grantedFamily.getId());
+        assertEquals(List.of(personalProfile.getId()),
+                grantedProfiles.stream().map(HealthProfileResponse::getId).toList());
+
+        assertEquals(List.of(),
+                healthProfileService.getFamilyHealthProfiles(otherFamily.getId()));
+
+        profilePrivacyGrantRepository.revokePersonalProfileGrants(
+                grantedFamily.getId(), owner.getId(), java.time.Instant.now());
+        assertEquals(List.of(),
+                healthProfileService.getFamilyHealthProfiles(grantedFamily.getId()));
+
+        authenticateAs(outsider);
+        assertThrows(AccessDeniedException.class,
+                () -> healthProfileService.getFamilyHealthProfiles(grantedFamily.getId()));
+    }
+
+    private static User user(String email, String fullName) {
+        return User.builder()
+                .email(email)
+                .passwordHash("test-hash")
+                .fullName(fullName)
+                .gender(Gender.OTHER)
+                .role(Role.USER)
+                .authProvider(AuthProvider.LOCAL)
+                .isVerified(true)
+                .isActive(true)
+                .build();
+    }
+
+    private static Family family(String name, User owner) {
+        return Family.builder()
+                .name(name)
+                .owner(owner)
+                .build();
+    }
+
+    private static FamilyMember member(Family family, User user, FamilyRole role) {
+        return FamilyMember.builder()
+                .family(family)
+                .user(user)
+                .role(role)
+                .build();
+    }
+
+    private static void authenticateAs(User user) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user.getEmail(), "integration-test"));
+    }
+}
