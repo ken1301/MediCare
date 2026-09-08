@@ -321,6 +321,39 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void createArticle_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.createArticle(null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bài viết");
+
+        verifyNoInteractions(articleRepository, userRepository);
+    }
+
+    @Test
+    void createArticleComment_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.createArticleComment(10L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bình luận");
+
+        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
+    }
+
+    @Test
+    void createGroupRequest_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.createGroupRequest(null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("tạo nhóm");
+
+        verifyNoInteractions(groupCreationRequestRepository, userRepository);
+    }
+
+    @Test
     void getMyGroupRequests_returnsRequesterHistory() {
         CommunityKnowledgeServiceImpl service = service();
         User doctor = user(6L, "doctor@example.com", Role.DOCTOR);

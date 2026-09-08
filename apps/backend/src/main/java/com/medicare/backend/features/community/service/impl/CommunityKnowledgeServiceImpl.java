@@ -204,6 +204,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public ArticleResponse createArticle(CreateArticleRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bài viết không được để trống");
+        }
         User currentUser = getCurrentUser();
         Article article = Article.builder()
                 .title(request.getTitle().trim())
@@ -257,6 +260,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public ArticleCommentResponse createArticleComment(Long articleId, CreateArticleCommentRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bình luận không được để trống");
+        }
         User currentUser = getCurrentUser();
         Article article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
@@ -337,6 +343,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupCreationRequestResponse createGroupRequest(CreateGroupCreationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin yêu cầu tạo nhóm không được để trống");
+        }
         User currentUser = getCurrentUser();
         ensureEligibleDoctorCanCreateGroup(currentUser);
 
