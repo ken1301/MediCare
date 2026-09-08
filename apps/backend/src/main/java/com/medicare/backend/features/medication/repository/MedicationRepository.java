@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -22,5 +23,6 @@ public interface MedicationRepository extends JpaRepository<Medication, Long> {
     List<Medication> findAllByStatusAndEndDateIsNull(MedicationStatus status);
     List<Medication> findByHealthProfileId(Long healthProfileId);
     List<Medication> findAllByHealthProfileId(Long healthProfileId);
+    @EntityGraph(attributePaths = {"healthProfile"})
     Page<Medication> findAllByHealthProfileId(Long healthProfileId, Pageable pageable);
 }
