@@ -195,6 +195,43 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
+    void createDependentProfile_rejectsNonPositiveUserIdBeforeRepositoryOrSecurityLookup() {
+        com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request = dependentRequest();
+
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.createDependentProfile(0L, request));
+
+        verify(familyRepository, never()).findByIdForUpdate(any());
+        verify(familySecurityUtil, never()).checkUserBelongsToFamily(any());
+        verify(familyMemberRepository, never()).findByFamilyIdAndUserId(any(), any());
+        verify(healthProfileRepository, never()).save(any());
+    }
+
+    @Test
+    void createHealthProfile_rejectsNonPositiveUserIdBeforeRepositoryLookup() {
+        HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()
+                .fullName("Parent")
+                .dateOfBirth(LocalDate.of(1995, 1, 1))
+                .gender(Gender.OTHER)
+                .build();
+
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.createHealthProfile(0L, request));
+
+        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(healthProfileRepository, never()).save(any());
+    }
+
+    @Test
+    void getMyHealthProfile_rejectsNonPositiveUserIdBeforeRepositoryLookup() {
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.getMyHealthProfile(0L));
+
+        verify(healthProfileRepository, never())
+                .findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(any());
+    }
+
+    @Test
     void createDependentProfile_rejectsNonPositiveFamilyIdBeforeRepositoryOrSecurityLookup() {
         com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request = dependentRequest();
         request.setFamilyId(0L);

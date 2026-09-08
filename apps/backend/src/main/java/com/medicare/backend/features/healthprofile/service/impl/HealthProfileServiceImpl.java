@@ -76,6 +76,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createDependentProfile(Long userId, com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request) {
+        requirePositiveUserId(userId);
         requirePositiveFamilyId(request != null ? request.getFamilyId() : null);
         Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
@@ -108,6 +109,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createHealthProfile(Long userId, HealthProfileCreateRequest request) {
+        requirePositiveUserId(userId);
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));
         validateDateOfBirth(request.getDateOfBirth());
@@ -355,10 +357,17 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse getMyHealthProfile(Long userId) {
+        requirePositiveUserId(userId);
         HealthProfile profile = healthProfileRepository.findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "userId", userId.toString()));
         
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(profile));
+    }
+
+    private void requirePositiveUserId(Long userId) {
+        if (userId == null || userId <= 0L) {
+            throw new BadRequestException("User id must be positive");
+        }
     }
 
     private void requirePositiveFamilyId(Long familyId) {
