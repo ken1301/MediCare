@@ -110,6 +110,43 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void nullCreatePayload_failsClosedBeforeAuthenticationOrRepositoryAccess() {
+        assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(null));
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                consultationThreadRepository,
+                userRepository,
+                doctorVerificationRepository,
+                healthProfileRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
+    void nullScheduleAndRejectionPayloads_failClosedBeforeRepositoryAccess() {
+        assertAll(
+                () -> assertThrows(BadRequestException.class,
+                        () -> bookingService.confirmSchedule(1L, null)),
+                () -> assertThrows(BadRequestException.class,
+                        () -> bookingService.rejectBooking(1L, null))
+        );
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                consultationThreadRepository,
+                userRepository,
+                doctorVerificationRepository,
+                healthProfileRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
     void confirmSchedule_rejectsPastScheduledAtBeforeAppointmentMutation() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);

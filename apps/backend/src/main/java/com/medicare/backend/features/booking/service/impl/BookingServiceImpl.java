@@ -70,6 +70,10 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse createBookingRequest(CreateBookingRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Booking request is required");
+        }
+
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         
         User patientLookup = userRepository.findByEmail(email)
@@ -287,6 +291,10 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse confirmSchedule(Long bookingId, ConfirmBookingScheduleRequest requestPayload) {
         requirePositiveBookingId(bookingId);
+        if (requestPayload == null) {
+            throw new BadRequestException("Schedule confirmation request is required");
+        }
+
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = getBookingForDoctorAction(bookingId, currentUser);
 
@@ -378,6 +386,10 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse rejectBooking(Long id, RejectBookingRequest payload) {
         requirePositiveBookingId(id);
+        if (payload == null) {
+            throw new BadRequestException("Rejection request is required");
+        }
+
         BookingRequest request = getBookingForTriage(id);
         request.setStatus(BookingStatus.REJECTED);
         request.setRejectReason(payload.getRejectionReason());
