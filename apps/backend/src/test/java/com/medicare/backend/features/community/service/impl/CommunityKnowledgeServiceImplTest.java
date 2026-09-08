@@ -32,6 +32,7 @@ import com.medicare.backend.features.community.repository.ReportTicketRepository
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
+import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostCommentRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
@@ -333,12 +334,44 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void createArticle_rejectsMissingTitleOrContentBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateArticleRequest request = new CreateArticleRequest();
+        request.setTitle(" ");
+        request.setContent(null);
+
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Tiêu đề");
+
+        request.setTitle("Valid title");
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nội dung");
+
+        verifyNoInteractions(articleRepository, userRepository);
+    }
+
+    @Test
     void createArticleComment_rejectsMissingRequestBeforeRepositoryAccess() {
         CommunityKnowledgeServiceImpl service = service();
 
         assertThatThrownBy(() -> service.createArticleComment(10L, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("bình luận");
+
+        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
+    }
+
+    @Test
+    void createArticleComment_rejectsMissingContentBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
+        request.setContent(" ");
+
+        assertThatThrownBy(() -> service.createArticleComment(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nội dung");
 
         verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
     }

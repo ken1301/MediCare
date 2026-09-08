@@ -207,10 +207,12 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bài viết không được để trống");
         }
+        String normalizedTitle = requireNormalizedText(request.getTitle(), "Tiêu đề bài viết không được để trống");
+        String normalizedContent = requireNormalizedText(request.getContent(), "Nội dung bài viết không được để trống");
         User currentUser = getCurrentUser();
         Article article = Article.builder()
-                .title(request.getTitle().trim())
-                .content(request.getContent().trim())
+                .title(normalizedTitle)
+                .content(normalizedContent)
                 .tags(normalizeOptionalText(request.getTags()))
                 .imageUrl(normalizeOptionalText(request.getImageUrl()))
                 .author(currentUser)
@@ -266,6 +268,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Thông tin bình luận không được để trống");
         }
         requirePositiveId(articleId, "articleId");
+        String normalizedContent = requireNormalizedText(request.getContent(), "Nội dung bình luận không được để trống");
         User currentUser = getCurrentUser();
         Article article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
@@ -273,7 +276,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ArticleComment comment = ArticleComment.builder()
                 .article(article)
                 .author(currentUser)
-                .content(request.getContent().trim())
+                .content(normalizedContent)
                 .build();
         return toArticleCommentResponse(articleCommentRepository.save(comment));
     }
