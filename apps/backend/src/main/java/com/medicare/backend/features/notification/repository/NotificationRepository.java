@@ -16,8 +16,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("SELECT COUNT(n) FROM Notification n WHERE n.user.id = :userId AND n.isRead = false")
     long countUnreadNotifications(@Param("userId") Long userId);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "user")
     Page<Notification> findByUserIdOrderByCreatedAtDescIdDesc(Long userId, Pageable pageable);
 
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "user")
     Page<Notification> findByUserIdAndTypeOrderByCreatedAtDescIdDesc(Long userId, NotificationType type, Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
