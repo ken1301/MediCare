@@ -17,12 +17,22 @@ cd "$ROOT_DIR"
 : "${BACKUP_DATABASE_USERNAME:=}"
 : "${BACKUP_DATABASE_PASSWORD_FILE:=}"
 : "${BACKUP_DATABASE_NETWORK:=bridge}"
+: "${BACKUP_DATABASE_REQUIRED_EXTERNAL:=false}"
 : "${BACKUP_STATUS_FILE:=$BACKUP_DIR/status.env}"
 : "${BACKUP_SECONDARY_DIR:=}"
 : "${BACKUP_SECONDARY_REQUIRED:=false}"
 
 if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
   echo "BACKUP_RETENTION_DAYS must be a positive decimal integer: $BACKUP_RETENTION_DAYS" >&2
+  exit 1
+fi
+
+case "$BACKUP_DATABASE_REQUIRED_EXTERNAL" in
+  true|false) ;;
+  *) echo "BACKUP_DATABASE_REQUIRED_EXTERNAL must be true or false" >&2; exit 1 ;;
+esac
+if [[ "$BACKUP_DATABASE_REQUIRED_EXTERNAL" == "true" && -z "$BACKUP_DATABASE_URL" ]]; then
+  echo "BACKUP_DATABASE_URL must be set when BACKUP_DATABASE_REQUIRED_EXTERNAL=true" >&2
   exit 1
 fi
 
