@@ -12,6 +12,7 @@ import com.medicare.backend.features.family.enums.FamilyRole;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
+import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
 import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
@@ -185,6 +186,54 @@ class FamilyProfileAuthorizationIntegrationTest {
         assertEquals(List.of(targetProfile.getId()),
                 healthProfileService.getFamilyHealthProfiles(retainedFamily.getId())
                         .stream().map(HealthProfileResponse::getId).toList());
+    }
+
+    @Test
+    @Transactional
+    void dependentEditingRequiresManagementRoleInTheOwningFamily() {
+        User owner = userRepository.saveAndFlush(user("dependent-owner@example.com", "Dependent owner"));
+        User member = userRepository.saveAndFlush(user("dependent-member@example.com", "Dependent member"));
+        User otherFamilyMember = userRepository.saveAndFlush(
+                user("dependent-other-family@example.com", "Other family member"));
+
+        Family owningFamily = familyRepository.saveAndFlush(family("Owning family", owner));
+        Family otherFamily = familyRepository.saveAndFlush(family("Other family", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(owningFamily, owner, FamilyRole.OWNER),
+                member(owningFamily, member, FamilyRole.MEMBER),
+                member(otherFamily, owner, FamilyRole.OWNER),
+                member(otherFamily, otherFamilyMember, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile dependent = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(null)
+                        .family(owningFamily)
+                        .fullName("Dependent before edit")
+                        .dateOfBirth(java.time.LocalDate.of(2020, 1, 1))
+                        .gender(Gender.OTHER)
+                        .relationship("Child")
+                        .isChild(true)
+                        .build());
+        HealthProfileUpdateRequest update = HealthProfileUpdateRequest.builder()
+                .fullName("Dependent after edit")
+                .dateOfBirth(dependent.getDateOfBirth())
+                .gender(Gender.OTHER)
+                .relationship("Child")
+                .build();
+
+        authenticateAs(owner);
+        healthProfileService.updateHealthProfile(dependent.getId(), update);
+        assertEquals("Dependent after edit", healthProfileRepository
+                .findById(dependent.getId()).orElseThrow().getFullName());
+
+        authenticateAs(member);
+        assertThrows(AccessDeniedException.class,
+                () -> healthProfileService.updateHealthProfile(dependent.getId(), update));
+
+        authenticateAs(otherFamilyMember);
+        assertThrows(AccessDeniedException.class,
+                () -> healthProfileService.updateHealthProfile(dependent.getId(), update));
     }
 
     private static User user(String email, String fullName) {
