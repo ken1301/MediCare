@@ -284,6 +284,10 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void checkInMedicationLog(Long logId, CheckInMedicationRequest request) {
+        if (request == null || request.getStatus() == null) {
+            throw new BadRequestException("Trạng thái không được để trống");
+        }
+
         MedicationLog log = medicationLogRepository.findByIdForUpdate(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicationLog", logId));
 

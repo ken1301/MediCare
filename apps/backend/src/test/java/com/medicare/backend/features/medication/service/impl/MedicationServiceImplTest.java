@@ -18,6 +18,7 @@ import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.mapper.MedicationMapper;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
+import com.medicare.backend.core.exception.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -327,6 +328,26 @@ public class MedicationServiceImplTest {
         } finally {
             TimeZone.setDefault(originalDefault);
         }
+    }
+
+    @Test
+    void checkInMedicationLog_rejectsNullRequestBeforeLookup() {
+        assertThrows(BadRequestException.class,
+                () -> medicationService.checkInMedicationLog(1L, null));
+
+        verifyNoInteractions(medicationLogRepository, familySecurityUtil,
+                medicineCabinetRepository, cabinetMedicineRepository);
+    }
+
+    @Test
+    void checkInMedicationLog_rejectsMissingStatusBeforeLookup() {
+        CheckInMedicationRequest request = CheckInMedicationRequest.builder().build();
+
+        assertThrows(BadRequestException.class,
+                () -> medicationService.checkInMedicationLog(1L, request));
+
+        verifyNoInteractions(medicationLogRepository, familySecurityUtil,
+                medicineCabinetRepository, cabinetMedicineRepository);
     }
 
     @Test
