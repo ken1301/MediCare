@@ -62,6 +62,21 @@ class GrowthRecordServiceImplTest {
     private GrowthRecordServiceImpl growthRecordService;
 
     @Test
+    void addRecord_rejectsNullRequestBeforeAuthorizationOrPersistence() {
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L, null));
+
+        verifyNoInteractions(
+                growthRecordRepository,
+                healthProfileRepository,
+                growthMapper,
+                whoGrowthCalculatorService,
+                notificationService,
+                familyMemberRepository,
+                familySecurityUtil
+        );
+    }
+
+    @Test
     void addRecord_rejectsFutureRecordDate() {
         HealthProfile profile = HealthProfile.builder()
                 .dateOfBirth(LocalDate.of(2020, 1, 1))

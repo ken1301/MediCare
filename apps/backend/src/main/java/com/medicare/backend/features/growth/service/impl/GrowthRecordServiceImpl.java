@@ -56,6 +56,10 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional
     public GrowthRecordResponse addRecord(Long profileId, GrowthRecordCreateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Growth record request is required");
+        }
+
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
         HealthProfile profile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(profileId)
