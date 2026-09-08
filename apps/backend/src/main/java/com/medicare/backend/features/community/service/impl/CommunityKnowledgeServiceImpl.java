@@ -589,6 +589,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void approveGroupPost(Long postId) {
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -616,6 +617,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void rejectGroupPost(Long postId, String reason) {
+        requirePositiveId(postId, "postId");
         if (reason == null || reason.trim().isEmpty()) {
             throw new BadRequestException("Lý do từ chối không được để trống");
         }
@@ -678,6 +680,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bài viết không được để trống");
         }
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -705,6 +708,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void deleteGroupPost(Long postId) {
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -722,6 +726,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void reportPost(Long postId, ReportPostRequest request) {
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -748,6 +753,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void reportComment(Long commentId, ReportPostRequest request) {
+        requirePositiveId(commentId, "commentId");
         User currentUser = getCurrentUser();
         GroupPostComment comment = groupPostCommentRepository.findByIdForUpdate(commentId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
@@ -940,6 +946,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupPostInteractionResponse toggleGroupPostLike(Long postId) {
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -972,6 +979,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<GroupPostCommentResponse> getGroupPostComments(Long postId, Pageable pageable) {
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -993,6 +1001,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bình luận không được để trống");
         }
+        requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -1046,11 +1055,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private ChatGroup getChatGroupOrThrow(Long groupId) {
+        requirePositiveId(groupId, "groupId");
         return chatGroupRepository.findById(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
     }
 
     private ChatGroup getChatGroupForUpdate(Long groupId) {
+        requirePositiveId(groupId, "groupId");
         return chatGroupRepository.findByIdForUpdate(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
     }
@@ -1327,6 +1338,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException(message);
         }
         return normalized;
+    }
+
+    private Long requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(fieldName + " không hợp lệ");
+        }
+        return id;
     }
 
     private boolean isLeadDoctor(ChatGroup group, User user) {

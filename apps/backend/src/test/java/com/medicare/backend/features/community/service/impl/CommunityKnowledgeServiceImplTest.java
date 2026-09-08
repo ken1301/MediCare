@@ -700,6 +700,68 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void approveGroupPost_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.approveGroupPost(0L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostRepository, userRepository);
+    }
+
+    @Test
+    void deleteGroupPost_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.deleteGroupPost(-1L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostRepository, userRepository);
+    }
+
+    @Test
+    void reportComment_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.reportComment(0L, new ReportPostRequest()))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostCommentRepository, userRepository);
+    }
+
+    @Test
+    void toggleGroupPostLike_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.toggleGroupPostLike(0L))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostRepository, userRepository);
+    }
+
+    @Test
+    void getGroupPostComments_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.getGroupPostComments(0L, PageRequest.of(0, 10)))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostRepository, userRepository);
+    }
+
+    @Test
+    void createGroupPostComment_rejectsNonPositiveIdBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateGroupPostCommentRequest request = new CreateGroupPostCommentRequest();
+        request.setContent("comment");
+
+        assertThatThrownBy(() -> service.createGroupPostComment(0L, request))
+                .isInstanceOf(BadRequestException.class);
+
+        verifyNoInteractions(groupPostRepository, groupPostCommentRepository, userRepository);
+    }
+
+    @Test
     void updateGroupPost_blocksModerationQueueFloodingInSlowMode() {
         CommunityKnowledgeServiceImpl service = service();
         User user = user(2L, "user@example.com", Role.USER);
