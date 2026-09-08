@@ -24,6 +24,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findAllByHealthProfileId(Long healthProfileId);
 
+    @EntityGraph(attributePaths = {"healthProfile"})
     List<Appointment> findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAscIdAsc(
             Long healthProfileId, AppointmentStatus status, Instant date);
 
