@@ -78,6 +78,41 @@ class FamilyChatViewModelTest {
         }
     }
 
+    @Test
+    fun staleSendError_doesNotOverwriteNewerFamilyMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            var sendCalls = 0
+            var staleError: ((Throwable) -> Unit)? = null
+            val api = FakeFamilyChatDataSource().apply {
+                emitConnected = true
+                sendHandler = { _, _, onError ->
+                    if (sendCalls++ == 0) staleError = onError
+                    true
+                }
+            }
+            val viewModel = FamilyChatViewModel(api, ioDispatcher = dispatcher)
+
+            viewModel.bindFamily(404L)
+            runCurrent()
+            viewModel.onInputChange("first")
+            viewModel.sendMessage()
+            runCurrent()
+            viewModel.onInputChange("second")
+            viewModel.sendMessage()
+            runCurrent()
+
+            staleError!!.invoke(IllegalStateException("late send failure"))
+            assertEquals(listOf("second", "first"), viewModel.uiState.value.messages.map { it.text })
+            assertEquals("", viewModel.uiState.value.inputText)
+            assertEquals(null, viewModel.uiState.value.error)
+            advanceUntilIdle()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun pageFor(familyId: Long, text: String) = FamilyChatPageResponse(
         content = listOf(
             FamilyChatMessageResponse(
@@ -97,6 +132,8 @@ class FamilyChatViewModelTest {
 
 private class FakeFamilyChatDataSource : FamilyChatDataSource {
     var historyCalls = 0
+    var emitConnected = false
+    var sendHandler: ((Long, String, (Throwable) -> Unit) -> Boolean)? = null
     var historyHandler: (suspend (Long, Int, Int) -> FamilyChatPageResponse)? = null
 
     override suspend fun loadHistory(familyId: Long, page: Int, size: Int): FamilyChatPageResponse {
@@ -109,9 +146,12 @@ private class FakeFamilyChatDataSource : FamilyChatDataSource {
             ChatMessage(id = it.id.toString(), text = it.text, isMe = false, senderName = it.user.name, timestamp = 0L)
         }
 
-    override fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) = Unit
+    override fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
+        if (emitConnected) onEvent(ChatRepositoryEvent.Connected)
+    }
 
-    override fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean = false
+    override fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean =
+        sendHandler?.invoke(familyId, content, onError) ?: false
 
     override fun disconnect() = Unit
 }

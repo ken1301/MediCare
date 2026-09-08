@@ -47,6 +47,7 @@ class FamilyChatViewModel(
     @Volatile private var boundFamilyId: Long? = null
     private val sessionGeneration = AtomicLong(0L)
     private val historyLoadToken = AtomicLong(0L)
+    private val sendRequestToken = AtomicLong(0L)
     private var reconnectJob: Job? = null
     private var reconnectAttempt = 0
     private var loadedFamilyId: Long? = null
@@ -82,6 +83,7 @@ class FamilyChatViewModel(
         }
 
         sessionGeneration.incrementAndGet()
+        sendRequestToken.incrementAndGet()
         historyLoadToken.incrementAndGet()
         disconnect()
         reconnectAttempt = 0
@@ -105,6 +107,7 @@ class FamilyChatViewModel(
 
     fun unbind() {
         sessionGeneration.incrementAndGet()
+        sendRequestToken.incrementAndGet()
         historyLoadToken.incrementAndGet()
         boundFamilyId = null
         loadedFamilyId = null
@@ -138,6 +141,7 @@ class FamilyChatViewModel(
     fun sendMessage() {
         val familyId = boundFamilyId ?: return
         val generation = sessionGeneration.get()
+        val requestToken = sendRequestToken.incrementAndGet()
         val content = _uiState.value.inputText.trim()
         if (content.isBlank() || _uiState.value.isSending) return
 
@@ -159,7 +163,7 @@ class FamilyChatViewModel(
         _uiState.update { it.copy(messages = listOf(optimistic) + it.messages) }
 
         val sent = repository.send(familyId, content) error@{ _ ->
-            if (!isCurrentFamily(familyId, generation)) return@error
+            if (!isCurrentFamily(familyId, generation) || sendRequestToken.get() != requestToken) return@error
             _uiState.update { current ->
                 current.copy(
                     isSending = false,
@@ -170,7 +174,7 @@ class FamilyChatViewModel(
             }
         }
 
-        if (!isCurrentFamily(familyId, generation)) return
+        if (!isCurrentFamily(familyId, generation) || sendRequestToken.get() != requestToken) return
         if (sent) {
             _uiState.update { it.copy(isSending = false, error = null) }
         } else {
@@ -308,6 +312,8 @@ class FamilyChatViewModel(
     }
 
     override fun onCleared() {
+        sessionGeneration.incrementAndGet()
+        sendRequestToken.incrementAndGet()
         disconnect()
         super.onCleared()
     }
