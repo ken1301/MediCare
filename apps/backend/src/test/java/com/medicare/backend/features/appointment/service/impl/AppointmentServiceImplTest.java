@@ -53,6 +53,40 @@ class AppointmentServiceImplTest {
     private AppointmentServiceImpl appointmentService;
 
     @Test
+    void invalidAppointmentIds_failClosedBeforeRepositoryOrAuthorizationAccess() {
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(0L, new AppointmentUpdateRequest()));
+        assertThrows(BadRequestException.class, () -> appointmentService.cancelAppointment(0L));
+        assertThrows(BadRequestException.class, () -> appointmentService.completeAppointment(0L));
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(0L, new AppointmentMemberRequest()));
+        assertThrows(BadRequestException.class, () -> appointmentService.getNotes(0L));
+        assertThrows(BadRequestException.class, () -> appointmentService.updateNotes(0L, new AppointmentNotesRequest()));
+
+        verifyNoInteractions(
+                appointmentRepository,
+                healthProfileRepository,
+                appointmentMapper,
+                familySecurityUtil,
+                bookingRequestRepository
+        );
+    }
+
+    @Test
+    void nullAppointmentWritePayloads_failClosedBeforeRepositoryOrAuthorizationAccess() {
+        assertThrows(BadRequestException.class, () -> appointmentService.createAppointment(null));
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, null));
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, null));
+        assertThrows(BadRequestException.class, () -> appointmentService.updateNotes(11L, null));
+
+        verifyNoInteractions(
+                appointmentRepository,
+                healthProfileRepository,
+                appointmentMapper,
+                familySecurityUtil,
+                bookingRequestRepository
+        );
+    }
+
+    @Test
     void getProfileAppointments_doesNotRepeatProfileExistenceQuery() {
         when(appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDescIdDesc(7L))
                 .thenReturn(java.util.Collections.emptyList());

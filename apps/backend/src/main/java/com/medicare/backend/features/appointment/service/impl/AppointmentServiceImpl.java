@@ -46,6 +46,10 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse createAppointment(AppointmentCreateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Appointment request is required");
+        }
+
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
         validateCreateAppointmentDate(request.getAppointmentDate());
 
@@ -92,6 +96,11 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse updateAppointment(Long id, AppointmentUpdateRequest request) {
+        requirePositiveAppointmentId(id);
+        if (request == null) {
+            throw new BadRequestException("Appointment update request is required");
+        }
+
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
@@ -139,6 +148,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse cancelAppointment(Long id) {
+        requirePositiveAppointmentId(id);
+
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
@@ -169,6 +180,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse completeAppointment(Long id) {
+        requirePositiveAppointmentId(id);
+
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
@@ -197,6 +210,11 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse assignMember(Long id, AppointmentMemberRequest request) {
+        requirePositiveAppointmentId(id);
+        if (request == null) {
+            throw new BadRequestException("Appointment member request is required");
+        }
+
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
@@ -224,6 +242,8 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional(readOnly = true)
     public String getNotes(Long id) {
+        requirePositiveAppointmentId(id);
+
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
@@ -234,6 +254,11 @@ public class AppointmentServiceImpl implements AppointmentService {
     @Override
     @Transactional
     public AppointmentResponse updateNotes(Long id, AppointmentNotesRequest request) {
+        requirePositiveAppointmentId(id);
+        if (request == null) {
+            throw new BadRequestException("Appointment notes request is required");
+        }
+
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
@@ -321,6 +346,12 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     private boolean isTerminal(AppointmentStatus status) {
         return status == AppointmentStatus.COMPLETED || status == AppointmentStatus.CANCELLED;
+    }
+
+    private void requirePositiveAppointmentId(Long id) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException("Appointment id must be positive");
+        }
     }
 
     private void validateTerminalAppointmentUpdate(Appointment appointment, AppointmentUpdateRequest request) {
