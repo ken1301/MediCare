@@ -13,17 +13,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.medicare.R
 
 @Composable
 fun AdminErrorState(
-    message: String = "Không thể tải dữ liệu",
+    message: String = "",
     onRetry: () -> Unit,
 ) {
+    val displayMessage = message.ifBlank { stringResource(R.string.admin_error_default_message) }
+
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -31,20 +35,20 @@ fun AdminErrorState(
     ) {
         Icon(
             imageVector = Icons.Default.ErrorOutline,
-            contentDescription = "Error",
+            contentDescription = stringResource(R.string.admin_error_icon_description),
             modifier = Modifier.size(48.dp),
             tint = Color(0xFF64748B),
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = message,
+            text = displayMessage,
             color = Color(0xFF64748B),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onRetry) {
-            Text(text = "Thử lại")
+            Text(text = stringResource(R.string.admin_error_retry))
         }
     }
 }

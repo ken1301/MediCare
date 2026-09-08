@@ -503,4 +503,7 @@
     <string name="doctor_workspace_status_completed">Hoàn tất</string>
     <string name="doctor_workspace_status_cancelled">Đã hủy</string>
     <string name="doctor_workspace_status_restricted">Bị hạn chế</string>
+    <string name="admin_error_default_message">Không thể tải dữ liệu</string>
+    <string name="admin_error_icon_description">Lỗi tải dữ liệu</string>
+    <string name="admin_error_retry">Thử lại</string>
 </resources>
