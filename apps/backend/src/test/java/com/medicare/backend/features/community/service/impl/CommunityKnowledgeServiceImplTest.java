@@ -67,6 +67,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class CommunityKnowledgeServiceImplTest {
@@ -619,6 +620,50 @@ class CommunityKnowledgeServiceImplTest {
         assertThat(response).isNotNull();
         assertThat(response.getTitle()).isEqualTo("Post Title");
         verify(redisAtomicCounter).increment("community:slowmode:group:10:user:2", Duration.ofSeconds(5));
+    }
+
+    @Test
+    void createGroupPost_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.createGroupPost(10L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bài viết");
+
+        verifyNoInteractions(chatGroupRepository, groupPostRepository, membershipRepository);
+    }
+
+    @Test
+    void updateGroupPost_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.updateGroupPost(99L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bài viết");
+
+        verifyNoInteractions(groupPostRepository, membershipRepository);
+    }
+
+    @Test
+    void createGroupPostComment_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.createGroupPostComment(99L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bình luận");
+
+        verifyNoInteractions(groupPostRepository, groupPostCommentRepository, membershipRepository);
+    }
+
+    @Test
+    void updateGroupMemberRole_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.updateGroupMemberRole(10L, 2L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("vai trò");
+
+        verifyNoInteractions(chatGroupRepository, membershipRepository);
     }
 
     @Test

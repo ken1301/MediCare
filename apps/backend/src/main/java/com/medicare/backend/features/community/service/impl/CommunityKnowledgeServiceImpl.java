@@ -637,6 +637,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupPostResponse createGroupPost(Long groupId, CreateGroupPostRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bài viết không được để trống");
+        }
         User currentUser = getCurrentUser();
         ChatGroup chatGroup = getChatGroupForUpdate(groupId);
         ensureCanEnterGroup(groupId, currentUser);
@@ -663,6 +666,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupPostResponse updateGroupPost(Long postId, CreateGroupPostRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bài viết không được để trống");
+        }
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -807,6 +813,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupMemberResponse updateGroupMemberRole(Long groupId, Long targetUserId, UpdateGroupMemberRoleRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin thay đổi vai trò không được để trống");
+        }
         User currentUser = getCurrentUser();
         ChatGroup group = getChatGroupForUpdate(groupId);
         ensureCanManageGroupMembers(group, currentUser);
@@ -972,6 +981,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public GroupPostCommentResponse createGroupPostComment(Long postId, CreateGroupPostCommentRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bình luận không được để trống");
+        }
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -1099,7 +1111,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private String requireTrimmedTitle(CreateGroupPostRequest request) {
-        String title = normalizeOptionalText(request.getTitle());
+        String title = normalizeOptionalText(request != null ? request.getTitle() : null);
         if (title == null) {
             throw new BadRequestException("Tiêu đề không được để trống");
         }
@@ -1107,7 +1119,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private String requireTrimmedContent(CreateGroupPostRequest request) {
-        String content = normalizeOptionalText(request.getContent());
+        String content = normalizeOptionalText(request != null ? request.getContent() : null);
         if (content == null) {
             throw new BadRequestException("Nội dung không được để trống");
         }
