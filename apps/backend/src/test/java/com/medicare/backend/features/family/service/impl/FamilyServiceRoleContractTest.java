@@ -109,7 +109,7 @@ class FamilyServiceRoleContractTest {
 
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(REQUESTER_EMAIL, "n/a"));
-        when(userRepository.findByEmail(REQUESTER_EMAIL)).thenReturn(Optional.of(requester));
+        lenient().when(userRepository.findByEmail(REQUESTER_EMAIL)).thenReturn(Optional.of(requester));
         lenient().when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
     }
 
@@ -117,6 +117,25 @@ class FamilyServiceRoleContractTest {
     void tearDown() {
         SecurityContextHolder.clearContext();
         FamilyRequestContext.clear();
+    }
+
+    @Test
+    void getFamilyById_rejectsNonPositiveIdBeforePrincipalOrFamilyLookup() {
+        assertThrows(BadRequestException.class, () -> familyService.getFamilyById(0L));
+
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(familyMemberRepository, never()).findAllByFamilyIdWithUser(any());
+        verify(familyRepository, never()).findById(any());
+    }
+
+    @Test
+    void familyMutations_rejectNonPositiveFamilyIdBeforePrincipalOrFamilyLookup() {
+        assertThrows(BadRequestException.class, () -> familyService.leaveFamily(-1L));
+        assertThrows(BadRequestException.class, () -> familyService.inviteMember(0L, new InviteMemberRequest()));
+        assertThrows(BadRequestException.class, () -> familyService.removeMember(0L, TARGET_MEMBER_ID));
+
+        verify(userRepository, never()).findByEmail(anyString());
+        verify(familyRepository, never()).findByIdForUpdate(any());
     }
 
     @Test

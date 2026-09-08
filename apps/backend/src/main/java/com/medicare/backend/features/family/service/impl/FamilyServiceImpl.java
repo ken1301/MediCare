@@ -186,11 +186,13 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public FamilyDetailResponse getFamilyById(Long id) {
+        requirePositiveFamilyId(id);
         User currentUser = getCurrentUser();
         return getFamilyDetailInternal(id, currentUser);
     }
 
     private FamilyDetailResponse getFamilyDetailInternal(Long id, User currentUser) {
+        requirePositiveFamilyId(id);
         List<FamilyMember> members = familyMemberRepository.findAllByFamilyIdWithUser(id);
         FamilyMember currentMember = members.stream()
                 .filter(m -> m.getUser() != null && m.getUser().getId() != null && m.getUser().getId().equals(currentUser.getId()))
@@ -274,6 +276,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void inviteMember(Long familyId, InviteMemberRequest request) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
 
@@ -458,6 +461,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void updateMemberRole(Long familyId, Long memberId, UpdateRoleRequest request) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
 
@@ -504,6 +508,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void leaveFamily(Long familyId) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember membership = familyMemberRepository
@@ -531,6 +536,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void removeMember(Long familyId, Long memberId) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember requester = requireMembership(familyId, currentUser.getId());
@@ -571,6 +577,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void transferOwnership(Long familyId, TransferOwnershipRequest request) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember currentOwner = requireMembership(familyId, currentUser.getId());
@@ -610,6 +617,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void cancelInvitation(Long familyId, Long invitationId) {
+        requirePositiveFamilyId(familyId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyInvitation invitation = familyInvitationRepository.findByIdForUpdate(invitationId)
@@ -706,8 +714,16 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private Family lockFamily(Long familyId) {
+        requirePositiveFamilyId(familyId);
+
         return familyRepository.findByIdForUpdate(familyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", familyId));
+    }
+
+    private void requirePositiveFamilyId(Long familyId) {
+        if (familyId == null || familyId <= 0L) {
+            throw new BadRequestException("Family id must be positive");
+        }
     }
 
     private FamilyMember requireMembership(Long familyId, Long userId) {
