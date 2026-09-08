@@ -52,6 +52,7 @@ class ChatViewModel(
     private val historyLoadToken = AtomicLong(0)
     private val previewLoadToken = AtomicLong(0)
     private val connectionGeneration = AtomicLong(0)
+    private val sendRequestToken = AtomicLong(0)
 
     init {
         if (groupId <= 0L) {
@@ -96,18 +97,19 @@ class ChatViewModel(
         if (content.isBlank() || _uiState.value.slowCountdown > 0 || _uiState.value.isSending) return
 
         val socketReady = _uiState.value.isConnected
+        val requestToken = sendRequestToken.incrementAndGet()
         _uiState.update { it.copy(inputText = "", isSending = true, error = null) }
 
         viewModelScope.launch {
             if (socketReady) {
-                sendWithSocket(content, connectionGeneration.get())
+                sendWithSocket(content, connectionGeneration.get(), requestToken)
             } else {
-                sendWithRestFallback(content, "Đã lưu tin nhắn. Realtime đang kết nối lại.")
+                sendWithRestFallback(content, "Đã lưu tin nhắn. Realtime đang kết nối lại.", requestToken)
             }
         }
     }
 
-    private suspend fun sendWithSocket(content: String, sendGeneration: Long) {
+    private suspend fun sendWithSocket(content: String, sendGeneration: Long, requestToken: Long) {
         val optimistic = ChatMessage(
             id = "local-${java.util.UUID.randomUUID()}",
             text = content,
@@ -120,8 +122,8 @@ class ChatViewModel(
         val sent = withContext(ioDispatcher) {
             repository.sendOverSocket(groupId, content) {
                 socketFailure.set(true)
-                if (connectionGeneration.get() == sendGeneration) {
-                    _uiState.update { current ->
+                if (sendRequestToken.get() != requestToken) return@sendOverSocket
+                _uiState.update { current ->
                         current.copy(
                             isSending = false,
                             inputText = content,
@@ -129,11 +131,10 @@ class ChatViewModel(
                             error = "Không thể gửi realtime. Nội dung được giữ lại, hãy thử lại qua kết nối dự phòng.",
                         )
                     }
-                }
             }
         }
 
-        if (sent && !socketFailure.get() && connectionGeneration.get() == sendGeneration) {
+        if (sent && !socketFailure.get() && sendRequestToken.get() == requestToken && connectionGeneration.get() == sendGeneration) {
             _uiState.update {
                 it.copy(
                     isSending = false,
@@ -143,8 +144,8 @@ class ChatViewModel(
             }
             startSlowMode()
         } else if (!sent) {
-            sendWithRestFallback(content, "Đã lưu qua kết nối dự phòng.")
-        } else if (!socketFailure.get()) {
+            sendWithRestFallback(content, "Đã lưu qua kết nối dự phòng.", requestToken)
+        } else if (!socketFailure.get() && sendRequestToken.get() == requestToken) {
             _uiState.update {
                 it.copy(
                     isSending = false,
@@ -155,12 +156,13 @@ class ChatViewModel(
         }
     }
 
-    private suspend fun sendWithRestFallback(content: String, successMessage: String) {
+    private suspend fun sendWithRestFallback(content: String, successMessage: String, requestToken: Long) {
         runCatching {
             withContext(ioDispatcher) {
                 repository.sendViaRest(groupId, content)
             }
         }.onSuccess { saved ->
+            if (sendRequestToken.get() != requestToken) return@onSuccess
             _uiState.update { current ->
                 val updatedMessages = if (current.messages.any { it.id == saved.id }) {
                     current.messages
@@ -176,6 +178,7 @@ class ChatViewModel(
             startSlowMode()
             reconnect()
         }.onFailure { error ->
+            if (sendRequestToken.get() != requestToken) return@onFailure
             _uiState.update {
                 it.copy(
                     isSending = false,
@@ -366,6 +369,7 @@ class ChatViewModel(
         historyLoadToken.incrementAndGet()
         previewLoadToken.incrementAndGet()
         connectionGeneration.incrementAndGet()
+        sendRequestToken.incrementAndGet()
         countdownJob?.cancel()
         reconnectJob?.cancel()
         repository.disconnect()

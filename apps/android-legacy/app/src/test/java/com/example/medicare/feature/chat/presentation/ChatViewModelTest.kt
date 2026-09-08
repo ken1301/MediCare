@@ -130,6 +130,43 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun staleSocketFailure_doesNotOverwriteNewerSend() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            var socketCalls = 0
+            var staleError: ((Throwable) -> Unit)? = null
+            val repository = FakeChatDataSource().apply {
+                emitConnected = true
+                sendOverSocketHandler = { _, _, onError ->
+                    if (socketCalls++ == 0) {
+                        staleError = onError
+                        onError(IllegalStateException("stale socket failure"))
+                    }
+                    true
+                }
+            }
+            val viewModel = ChatViewModel(7L, repository, ioDispatcher = dispatcher)
+
+            runCurrent()
+            viewModel.onInputChange("first")
+            viewModel.sendMessage()
+            runCurrent()
+            viewModel.onInputChange("second")
+            viewModel.sendMessage()
+            runCurrent()
+
+            staleError!!.invoke(IllegalStateException("late stale socket failure"))
+            assertEquals(listOf("second"), viewModel.uiState.value.messages.map { it.text })
+            assertEquals("", viewModel.uiState.value.inputText)
+            assertEquals(null, viewModel.uiState.value.error)
+            advanceUntilIdle()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun moderationActions_rejectInvalidIdsAndBlankReasonsWithoutRepositoryCalls() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
