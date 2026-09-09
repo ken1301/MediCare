@@ -10,33 +10,42 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HealthProfileDataMigrationContractTest {
-    private static final String MIGRATION = "/db/migration/V20__enforce_health_profile_and_growth_record_uniqueness.sql";
+    private static final String ORIGINAL_MIGRATION = "/db/migration/V20__enforce_health_profile_and_growth_record_uniqueness.sql";
+    private static final String PROFILE_REPAIR_MIGRATION = "/db/migration/V37__archive_duplicate_personal_profiles.sql";
 
     @Test
-    void migrationRepairsLegacyGrowthDuplicatesBeforeCreatingUniqueIndexes() throws IOException {
-        String sql = readMigration().replaceAll("\\s+", " ");
-        int profileArchive = sql.indexOf("deleted_at = COALESCE(deleted_at, NOW())");
+    void originalMigrationRetainsFailClosedProfileUniquenessContract() throws IOException {
+        String sql = readMigration(ORIGINAL_MIGRATION).replaceAll("\\s+", " ");
+        int profileGuard = sql.indexOf("Cannot add personal profile uniqueness");
         int profileIndex = sql.indexOf("ux_health_profiles_user_standalone");
         int growthRepair = sql.indexOf("Keep the oldest id");
         int growthDelete = sql.indexOf("DELETE FROM growth_records");
         int growthIndex = sql.indexOf("ux_growth_records_profile_record_date");
 
-        assertTrue(profileArchive >= 0);
-        assertTrue(profileIndex > profileArchive);
+        assertTrue(profileGuard >= 0);
+        assertTrue(sql.contains("RAISE EXCEPTION"));
+        assertTrue(profileIndex > profileGuard);
         assertTrue(growthRepair >= 0);
         assertTrue(growthDelete > growthRepair);
         assertTrue(growthIndex > growthDelete);
         assertTrue(sql.contains("SELECT MIN(id)"));
         assertTrue(sql.contains("ORDER BY updated_at DESC, id DESC"));
         assertTrue(sql.contains("bmi = CASE"));
-        assertTrue(sql.contains("ORDER BY created_at ASC, id ASC"));
-        assertTrue(sql.contains("family_id IS NULL AND deleted_at IS NULL"));
         assertTrue(sql.contains("ON growth_records (health_profile_id, record_date)"));
     }
 
-    private String readMigration() throws IOException {
-        try (InputStream input = getClass().getResourceAsStream(MIGRATION)) {
-            assertNotNull(input, "V20 migration must be available on the test classpath");
+    @Test
+    void followUpMigrationArchivesDuplicatePersonalProfilesBeforeNewWrites() throws IOException {
+        String sql = readMigration(PROFILE_REPAIR_MIGRATION).replaceAll("\\s+", " ");
+        assertTrue(sql.contains("ORDER BY created_at ASC, id ASC"));
+        assertTrue(sql.contains("profile_privacy_grants"));
+        assertTrue(sql.contains("deleted_at = COALESCE(deleted_at, NOW())"));
+        assertTrue(sql.contains("family_id IS NULL AND deleted_at IS NULL"));
+    }
+
+    private String readMigration(String migration) throws IOException {
+        try (InputStream input = getClass().getResourceAsStream(migration)) {
+            assertNotNull(input, "Migration must be available on the test classpath: " + migration);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
