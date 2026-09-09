@@ -29,4 +29,5 @@ management:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:medicare-256-bit-secret-key-for-dev-environment-only-change-in-prod}
+    # Never start a dev-profile instance with a shared fallback signing key.
+    secret: ${JWT_SECRET}
