@@ -391,6 +391,26 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void refreshToken_rejectsInactiveAccountAndRevokesSessions() {
+        User user = user("patient@example.com");
+        user.setIsActive(false);
+        when(jwtService.extractUsername("inactive-refresh")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+
+        BadRequestException failure = assertThrows(
+                BadRequestException.class,
+                () -> authService.refreshToken("inactive-refresh")
+        );
+
+        assertEquals("Refresh token khong hop le", failure.getMessage());
+        verify(refreshTokenSessionService).revokeAll(user);
+        verify(jwtService, never()).isTokenValid(anyString(), any());
+        verify(refreshTokenSessionService, never()).consume(any(), anyString());
+        verify(refreshTokenSessionService, never()).issue(any());
+        assertOnlyOutcome("medicare.auth.token.refresh", "rejected");
+    }
+
+    @Test
     void logout_consumesCurrentRefreshSession() {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("refresh-token")).thenReturn(user.getEmail());

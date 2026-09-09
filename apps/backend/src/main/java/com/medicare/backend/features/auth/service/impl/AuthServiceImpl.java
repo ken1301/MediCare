@@ -180,6 +180,10 @@ public class AuthServiceImpl implements AuthService {
             if (userEmail != null) {
                 User user = userRepository.findByEmail(userEmail)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
+                if (!isAccountAllowed(user)) {
+                    refreshTokenSessionService.revokeAll(user);
+                    throw new BadRequestException("Refresh token khong hop le");
+                }
                 if (jwtService.isTokenValid(refreshToken, user)) {
                     if (!refreshTokenSessionService.consume(user, refreshToken)) {
                         refreshTokenSessionService.revokeAll(user);
@@ -203,6 +207,13 @@ public class AuthServiceImpl implements AuthService {
             recordMetric(METRIC_TOKEN_REFRESH, OUTCOME_ERROR);
             throw ex;
         }
+    }
+
+    private boolean isAccountAllowed(User user) {
+        return user.isEnabled()
+                && user.isAccountNonLocked()
+                && user.isAccountNonExpired()
+                && user.isCredentialsNonExpired();
     }
 
     @Override
