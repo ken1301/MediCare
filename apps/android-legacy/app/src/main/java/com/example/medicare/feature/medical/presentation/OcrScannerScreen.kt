@@ -29,12 +29,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.medicare.R
 import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
 import com.example.medicare.feature.medical.data.remote.ParsedMedicationDto
 import java.io.File
@@ -160,9 +162,17 @@ fun OcrScannerScreen(
         if (captured && uri != null) {
             selectedImageUri = uri
             errorMessage = null
-            Toast.makeText(context, "Đã chụp ảnh toa thuốc. Vui lòng nhập hoặc dán phần chữ OCR trước khi phân tích.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.ocr_camera_success_message),
+                Toast.LENGTH_LONG
+            ).show()
         } else {
-            Toast.makeText(context, "Chưa chụp được ảnh toa thuốc.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.ocr_camera_failure_message),
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -201,13 +211,15 @@ fun OcrScannerScreen(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Quay lại",
+                        contentDescription = stringResource(R.string.ocr_back_content_description),
                         tint = Color(0xFF0F172A)
                     )
                 }
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (step == 0) "Quét toa thuốc OCR" else "Xác nhận thông tin thuốc",
+                    text = stringResource(
+                        if (step == 0) R.string.ocr_scan_title else R.string.ocr_confirm_title
+                    ),
                     color = Color(0xFF0F172A),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -244,7 +256,7 @@ fun OcrScannerScreen(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AsyncImage(
                                     model = selectedImageUri,
-                                    contentDescription = "Toa thuốc đã chọn",
+                                    contentDescription = stringResource(R.string.ocr_selected_image_description),
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
@@ -262,7 +274,7 @@ fun OcrScannerScreen(
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
-                                        contentDescription = "Xóa ảnh",
+                                        contentDescription = stringResource(R.string.ocr_remove_image_description),
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -281,14 +293,14 @@ fun OcrScannerScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = "Chưa có ảnh nào được chọn",
+                                    text = stringResource(R.string.ocr_no_image_title),
                                     color = Color.White,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Vui lòng chọn ảnh từ thư viện hoặc chụp ảnh",
+                                    text = stringResource(R.string.ocr_no_image_description),
                                     color = Color(0xFF94A3B8),
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Center
@@ -322,7 +334,10 @@ fun OcrScannerScreen(
                         ) {
                             Icon(Icons.Default.PhotoCamera, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Chụp ảnh", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.ocr_take_photo),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
 
                         Button(
@@ -338,7 +353,10 @@ fun OcrScannerScreen(
                         ) {
                             Icon(Icons.Default.PhotoLibrary, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Thư viện", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.ocr_gallery),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
 
@@ -347,7 +365,7 @@ fun OcrScannerScreen(
                     // Raw text field for OCR text review before AI parsing.
                     if (selectedImageUri != null || rawText.isNotBlank()) {
                         Text(
-                            text = "Kết quả nhận dạng văn bản (OCR)",
+                            text = stringResource(R.string.ocr_result_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF334155),
@@ -361,7 +379,9 @@ fun OcrScannerScreen(
                                 .fillMaxWidth()
                                 .height(160.dp),
                             shape = RoundedCornerShape(12.dp),
-                            placeholder = { Text("Nhập hoặc chỉnh sửa văn bản toa thuốc để gửi AI...") }
+                            placeholder = {
+                                Text(stringResource(R.string.ocr_raw_text_placeholder))
+                            }
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -378,7 +398,7 @@ fun OcrScannerScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Tôi đồng ý gửi văn bản đơn thuốc cho AI xử lý và hiểu rằng kết quả AI không thay thế chẩn đoán y tế chuyên nghiệp.",
+                                text = stringResource(R.string.ocr_ai_consent),
                                 fontSize = 12.sp,
                                 color = Color(0xFF475569),
                                 lineHeight = 16.sp
@@ -398,7 +418,7 @@ fun OcrScannerScreen(
                                     onSuccess = { results ->
                                         isLoading = false
                                         if (results.isEmpty()) {
-                                            errorMessage = "AI chưa nhận diện được thông tin thuốc. Vui lòng kiểm tra lại nội dung và thử lại."
+                                            errorMessage = context.getString(R.string.ocr_no_medication_detected)
                                         } else {
                                             ocrBatchId = UUID.randomUUID().toString()
                                             parsedMedications = results
@@ -424,7 +444,10 @@ fun OcrScannerScreen(
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Gửi AI Phân Tích Đơn Thuốc", fontWeight = FontWeight.Bold)
+                                Text(
+                                    stringResource(R.string.ocr_analyze_action),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
 
@@ -442,7 +465,12 @@ fun OcrScannerScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.ReportProblem, contentDescription = null, tint = Color(0xFFDC2626))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Lỗi phân tích OCR", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(
+                                        stringResource(R.string.ocr_analysis_error_title),
+                                        color = Color(0xFFDC2626),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
@@ -467,7 +495,7 @@ fun OcrScannerScreen(
                     ) {
                         item {
                             Text(
-                                "Kiểm tra lại kết quả OCR trước khi lưu. Thuốc chỉ được thêm vào tủ; ứng dụng không tự tạo lịch nhắc từ dữ liệu này.",
+                                stringResource(R.string.ocr_review_notice),
                                 fontSize = 13.sp,
                                 color = Color(0xFF475569),
                                 fontWeight = FontWeight.Medium
@@ -492,7 +520,7 @@ fun OcrScannerScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            "Thuốc #${index + 1}",
+                                            stringResource(R.string.ocr_medication_number, index + 1),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
                                             color = Color(0xFF4F46E5)
@@ -508,7 +536,7 @@ fun OcrScannerScreen(
                                         ) {
                                             Icon(
                                                 Icons.Default.Delete,
-                                                contentDescription = "Xóa dòng",
+                                                contentDescription = stringResource(R.string.ocr_delete_row),
                                                 tint = if (isSaving) Color(0xFF94A3B8) else Color(0xFFEF4444)
                                             )
                                         }
@@ -526,7 +554,7 @@ fun OcrScannerScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("Tên thuốc") },
+                                        label = { Text(stringResource(R.string.ocr_medicine_name)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         enabled = !isSaving && !itemIsSaved
@@ -549,7 +577,7 @@ fun OcrScannerScreen(
                                                     }
                                                 }
                                             },
-                                            label = { Text("Số lượng") },
+                                            label = { Text(stringResource(R.string.ocr_quantity)) },
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             modifier = Modifier.weight(1f),
                                             singleLine = true,
@@ -566,7 +594,7 @@ fun OcrScannerScreen(
                                                     }
                                                 }
                                             },
-                                            label = { Text("Đơn vị") },
+                                            label = { Text(stringResource(R.string.ocr_unit)) },
                                             modifier = Modifier.weight(1f),
                                             singleLine = true,
                                             enabled = !isSaving && !itemIsSaved
@@ -585,7 +613,7 @@ fun OcrScannerScreen(
                                                 }
                                             }
                                         },
-                                        label = { Text("Liều dùng / Cách dùng") },
+                                        label = { Text(stringResource(R.string.ocr_dosage)) },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         enabled = !isSaving && !itemIsSaved
@@ -595,8 +623,10 @@ fun OcrScannerScreen(
 
                                     val frequencyText = med.frequencySource
                                         ?: med.frequency
-                                        ?: "Không nhận diện được"
-                                    val frequencyDetail = med.timesPerDay?.let { " • $it lần/ngày" }.orEmpty()
+                                        ?: stringResource(R.string.ocr_frequency_unknown)
+                                    val frequencyDetail = med.timesPerDay
+                                        ?.let { stringResource(R.string.ocr_frequency_detail, it) }
+                                        .orEmpty()
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.Top
@@ -619,9 +649,13 @@ fun OcrScannerScreen(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = if (med.frequencyRequiresReview) {
-                                                "Tần suất cần xác nhận: $frequencyText"
+                                                stringResource(R.string.ocr_frequency_review, frequencyText)
                                             } else {
-                                                "Tần suất OCR: $frequencyText$frequencyDetail"
+                                                stringResource(
+                                                    R.string.ocr_frequency_ocr,
+                                                    frequencyText,
+                                                    frequencyDetail
+                                                )
                                             },
                                             color = if (med.frequencyRequiresReview) {
                                                 Color(0xFF92400E)
@@ -634,9 +668,9 @@ fun OcrScannerScreen(
                                     if (saveStatus != OCR_SAVE_PENDING) {
                                         Text(
                                             text = when (saveStatus) {
-                                                OCR_SAVE_SUCCEEDED -> "Đã lưu vào tủ thuốc"
-                                                OCR_SAVE_IN_PROGRESS -> "Đang lưu..."
-                                                else -> "Chưa lưu được; có thể thử lại"
+                                                OCR_SAVE_SUCCEEDED -> stringResource(R.string.ocr_save_succeeded)
+                                                OCR_SAVE_IN_PROGRESS -> stringResource(R.string.ocr_save_in_progress)
+                                                else -> stringResource(R.string.ocr_save_failed)
                                             },
                                             color = if (itemIsSaved) Color(0xFF047857) else Color(0xFFB45309),
                                             fontSize = 12.sp,
@@ -675,7 +709,10 @@ fun OcrScannerScreen(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Thêm thuốc thủ công", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    stringResource(R.string.ocr_add_manual_medication),
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
                     }
@@ -693,12 +730,20 @@ fun OcrScannerScreen(
                             Button(
                                 onClick = {
                                     if (parsedMedications.isEmpty()) {
-                                        Toast.makeText(context, "Danh sách thuốc trống!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.ocr_empty_medication_list),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                         return@Button
                                     }
                                     // Verify all meds have a name
                                     if (parsedMedications.any { it.medicineName.isBlank() }) {
-                                        Toast.makeText(context, "Tên thuốc không được để trống!", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.ocr_medicine_name_required),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                         return@Button
                                     }
 
@@ -714,12 +759,23 @@ fun OcrScannerScreen(
                                             ocrSaveStatuses = finalStatuses
                                             isSaving = false
                                             if (failedCount == 0 && savedCount == saveSnapshot.size) {
-                                                Toast.makeText(context, "Đã lưu thành công $savedCount thuốc vào tủ thuốc!", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(
+                                                        R.string.ocr_save_all_succeeded,
+                                                        savedCount
+                                                    ),
+                                                    Toast.LENGTH_LONG
+                                                ).show()
                                                 onBack()
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    "Đã lưu $savedCount thuốc; $failedCount thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.",
+                                                    context.getString(
+                                                        R.string.ocr_save_partial,
+                                                        savedCount,
+                                                        failedCount
+                                                    ),
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                             }
@@ -771,9 +827,9 @@ fun OcrScannerScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (ocrSaveStatuses.any { it == OCR_SAVE_FAILED || it == OCR_SAVE_SUCCEEDED }) {
-                                            "Thử lưu lại thuốc chưa lưu"
+                                            stringResource(R.string.ocr_retry_unsaved)
                                         } else {
-                                            "Lưu Toàn Bộ Vào Tủ Thuốc"
+                                            stringResource(R.string.ocr_save_all)
                                         },
                                         fontWeight = FontWeight.Bold
                                     )
