@@ -61,6 +61,33 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
     @Query("select membership from UserGroupMembership membership join fetch membership.user where membership.group.id = :groupId order by membership.groupRole desc, membership.joinedAt asc")
     List<UserGroupMembership> findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(@Param("groupId") Long groupId);
 
+    @EntityGraph(attributePaths = {"user"})
+    @Query(
+            value = """
+                    select membership from UserGroupMembership membership
+                    join fetch membership.user
+                    where membership.group.id = :groupId
+                      and (:keyword is null
+                           or lower(cast(membership.user.fullName as string)) like lower(concat('%', cast(:keyword as string), '%')))
+                    order by case
+                        when membership.groupRole = com.medicare.backend.features.community.enums.GroupRole.HOST then 0
+                        when membership.groupRole = com.medicare.backend.features.community.enums.GroupRole.MODERATOR then 1
+                        else 2
+                    end asc, membership.joinedAt asc, membership.id asc
+                    """,
+            countQuery = """
+                    select count(membership) from UserGroupMembership membership
+                    where membership.group.id = :groupId
+                      and (:keyword is null
+                           or lower(cast(membership.user.fullName as string)) like lower(concat('%', cast(:keyword as string), '%')))
+                    """
+    )
+    Page<UserGroupMembership> searchMembersByGroupId(
+            @Param("groupId") Long groupId,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
+
     List<UserGroupMembership> findAllByGroupIdOrderByGroupRoleDescJoinedAtAsc(Long groupId);
 
     @Query("select membership.group.id from UserGroupMembership membership where membership.user.id = :userId and membership.group.id in :groupIds")

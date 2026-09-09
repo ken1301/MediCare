@@ -82,6 +82,14 @@ public class CommunityController {
         return ApiResponse.success(communityKnowledgeService.getDiscoverChatGroupsPage(search, pageable));
     }
 
+    @GetMapping("/v2/{id}/members")
+    public ApiResponse<PageResponse<GroupMemberResponse>> getGroupMembersPage(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "search", required = false) String search,
+            @PageableDefault(size = 30) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getGroupMembersPage(id, search, pageable));
+    }
+
     @GetMapping("/{id}/preview")
     public ApiResponse<ChatGroupPreviewResponse> getChatGroupPreview(@PathVariable("id") Long id) {
         return ApiResponse.success(communityKnowledgeService.getChatGroupPreview(id));

@@ -193,4 +193,20 @@ class CommunityModuleContractTest {
         assertTrue(discoverableQuery.countQuery().contains("COUNT(g)"));
         assertTrue(mineQuery.countQuery().contains("count(membership)"));
     }
+
+    @Test
+    void versionedGroupMemberQuery_isPageableAndHasStableBusinessRoleOrder() throws NoSuchMethodException {
+        Method method = com.medicare.backend.features.community.repository.UserGroupMembershipRepository.class
+                .getMethod("searchMembersByGroupId", Long.class, String.class, Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("join fetch membership.user"));
+        assertTrue(query.value().contains("membership.group.id = :groupId"));
+        assertTrue(query.value().contains("GroupRole.HOST"));
+        assertTrue(query.value().contains("GroupRole.MODERATOR"));
+        assertTrue(query.value().contains("membership.joinedAt asc, membership.id asc"));
+        assertTrue(query.countQuery().contains("count(membership)"));
+        assertFalse(query.countQuery().contains("fetch"));
+    }
 }

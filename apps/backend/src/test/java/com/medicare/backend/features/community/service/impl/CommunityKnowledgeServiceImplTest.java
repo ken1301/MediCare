@@ -1501,6 +1501,34 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void getGroupMembersPage_preservesAuthorizationAndEmailPrivacy() {
+        CommunityKnowledgeServiceImpl service = service();
+        User currentUser = user(2L, "current@example.com", Role.USER);
+        User otherMember = user(3L, "other@example.com", Role.USER);
+        otherMember.setFullName("Other User");
+        ChatGroup group = group(10L);
+        UserGroupMembership membership = UserGroupMembership.builder()
+                .group(group)
+                .user(otherMember)
+                .groupRole(GroupRole.MEMBER)
+                .build();
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
+        when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
+        when(membershipRepository.searchMembersByGroupId(10L, "other", PageRequest.of(0, 20)))
+                .thenReturn(new PageImpl<>(List.of(membership), PageRequest.of(0, 20), 1));
+
+        var response = service.getGroupMembersPage(10L, " other ", PageRequest.of(0, 20));
+
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getTotalElements()).isEqualTo(1);
+        assertThat(response.getContent().get(0).getEmail()).isNull();
+        verify(membershipRepository).searchMembersByGroupId(10L, "other", PageRequest.of(0, 20));
+    }
+
+    @Test
     void getGroupMembers_memberSeesOwnEmail() {
         CommunityKnowledgeServiceImpl service = service();
         User currentUser = user(2L, "current@example.com", Role.USER);

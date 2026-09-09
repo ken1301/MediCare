@@ -90,6 +90,8 @@ public interface CommunityKnowledgeService {
 
     List<GroupMemberResponse> getGroupMembers(Long groupId);
 
+    PageResponse<GroupMemberResponse> getGroupMembersPage(Long groupId, String search, Pageable pageable);
+
     List<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogs(Long groupId);
 
     GroupMemberResponse updateGroupMemberRole(Long groupId, Long targetUserId, UpdateGroupMemberRoleRequest request);

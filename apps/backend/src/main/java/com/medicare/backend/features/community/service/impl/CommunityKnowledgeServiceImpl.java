@@ -841,6 +841,21 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<GroupMemberResponse> getGroupMembersPage(Long groupId, String search, Pageable pageable) {
+        User currentUser = getCurrentUser();
+        getChatGroupOrThrow(groupId);
+        ensureCanEnterGroup(groupId, currentUser);
+
+        Page<UserGroupMembership> page = membershipRepository.searchMembersByGroupId(
+                groupId,
+                normalizeOptionalText(search),
+                pageable
+        );
+        return PageResponse.of(page.map(membership -> toGroupMemberResponse(membership, currentUser)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogs(Long groupId) {
         User currentUser = getCurrentUser();
         ChatGroup group = getChatGroupOrThrow(groupId);
