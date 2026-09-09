@@ -19,6 +19,26 @@ class WebMvcConfigPaginationTest {
         assertEquals(100, resolver.maxPageSize());
     }
 
+    @Test
+    void customizerCapsUnexpectedlyLargeConfigurationAtAbsoluteMaximum() {
+        WebMvcConfig config = new WebMvcConfig(mock(FamilyContextInterceptor.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(config, "configuredMaxPageSize", 10_000);
+        TestableResolver resolver = new TestableResolver();
+        config.pageableCustomizer().customize(resolver);
+
+        assertEquals(200, resolver.maxPageSize());
+    }
+
+    @Test
+    void customizerKeepsPageSizePositiveWhenConfigurationIsInvalid() {
+        WebMvcConfig config = new WebMvcConfig(mock(FamilyContextInterceptor.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(config, "configuredMaxPageSize", 0);
+        TestableResolver resolver = new TestableResolver();
+        config.pageableCustomizer().customize(resolver);
+
+        assertEquals(1, resolver.maxPageSize());
+    }
+
     private static final class TestableResolver extends PageableHandlerMethodArgumentResolver {
         private int maxPageSize() {
             return getMaxPageSize();
