@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.ValueOperations;
@@ -18,10 +19,15 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import com.medicare.backend.core.exception.DependencyUnavailableException;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenSessionServiceImplTest {
@@ -40,7 +46,7 @@ class RefreshTokenSessionServiceImplTest {
         ReflectionTestUtils.setField(service, "refreshExpiration", 604800000L);
         user = User.builder().email("patient@example.com").fullName("Patient").build();
         user.setId(42L);
-        when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        lenient().when(redisTemplate.opsForSet()).thenReturn(setOperations);
     }
 
     @Test
@@ -80,6 +86,35 @@ class RefreshTokenSessionServiceImplTest {
         verify(redisTemplate).delete("auth:refresh:jti:jti-1");
         verify(redisTemplate).delete("auth:refresh:jti:jti-2");
         verify(redisTemplate).delete("auth:refresh:user:42");
+    }
+
+    @Test
+    void issue_failsClosedWhenRedisIsUnavailable() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(jwtService.generateRefreshToken(user)).thenReturn("refresh-token");
+        when(jwtService.extractJti("refresh-token")).thenReturn("jti-1");
+        doThrow(new DataAccessResourceFailureException("redis unavailable"))
+                .when(valueOperations).set(eq("auth:refresh:jti:jti-1"), eq(hashForTest("refresh-token")), eq(Duration.ofMillis(604800000L)));
+
+        assertThrows(DependencyUnavailableException.class, () -> service.issue(user));
+    }
+
+    @Test
+    void consume_failsClosedWhenRedisIsUnavailable() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(jwtService.extractJti("refresh-token")).thenReturn("jti-1");
+        when(valueOperations.getAndDelete("auth:refresh:jti:jti-1"))
+                .thenThrow(new DataAccessResourceFailureException("redis unavailable"));
+
+        assertThrows(DependencyUnavailableException.class, () -> service.consume(user, "refresh-token"));
+    }
+
+    @Test
+    void revokeAll_failsClosedWhenRedisIsUnavailable() {
+        when(setOperations.members("auth:refresh:user:42"))
+                .thenThrow(new DataAccessResourceFailureException("redis unavailable"));
+
+        assertThrows(DependencyUnavailableException.class, () -> service.revokeAll(user));
     }
 
     private String hashForTest(String value) {

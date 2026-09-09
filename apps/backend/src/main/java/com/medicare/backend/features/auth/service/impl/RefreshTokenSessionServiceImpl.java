@@ -1,10 +1,12 @@
 package com.medicare.backend.features.auth.service.impl;
 
 import com.medicare.backend.config.security.JwtService;
+import com.medicare.backend.core.exception.DependencyUnavailableException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,31 +35,47 @@ public class RefreshTokenSessionServiceImpl implements RefreshTokenSessionServic
         String jti = jwtService.extractJti(token);
         Duration ttl = Duration.ofMillis(refreshExpiration);
 
-        redisTemplate.opsForValue().set(sessionKey(jti), hash(token), ttl);
-        redisTemplate.opsForSet().add(userSessionsKey(user), jti);
-        redisTemplate.expire(userSessionsKey(user), ttl);
+        try {
+            redisTemplate.opsForValue().set(sessionKey(jti), hash(token), ttl);
+            redisTemplate.opsForSet().add(userSessionsKey(user), jti);
+            redisTemplate.expire(userSessionsKey(user), ttl);
+        } catch (DataAccessException ex) {
+            throw dependencyUnavailable(ex);
+        }
         return token;
     }
 
     @Override
     public boolean consume(User user, String refreshToken) {
         String jti = jwtService.extractJti(refreshToken);
-        Object storedHash = redisTemplate.opsForValue().getAndDelete(sessionKey(jti));
-        if (storedHash == null || !hash(refreshToken).equals(String.valueOf(storedHash))) {
-            return false;
-        }
+        try {
+            Object storedHash = redisTemplate.opsForValue().getAndDelete(sessionKey(jti));
+            if (storedHash == null || !hash(refreshToken).equals(String.valueOf(storedHash))) {
+                return false;
+            }
 
-        redisTemplate.opsForSet().remove(userSessionsKey(user), jti);
-        return true;
+            redisTemplate.opsForSet().remove(userSessionsKey(user), jti);
+            return true;
+        } catch (DataAccessException ex) {
+            throw dependencyUnavailable(ex);
+        }
     }
 
     @Override
     public void revokeAll(User user) {
-        String userKey = userSessionsKey(user);
-        for (Object jti : OptionalSetMembers.members(redisTemplate, userKey)) {
-            redisTemplate.delete(sessionKey(String.valueOf(jti)));
+        try {
+            String userKey = userSessionsKey(user);
+            for (Object jti : OptionalSetMembers.members(redisTemplate, userKey)) {
+                redisTemplate.delete(sessionKey(String.valueOf(jti)));
+            }
+            redisTemplate.delete(userKey);
+        } catch (DataAccessException ex) {
+            throw dependencyUnavailable(ex);
         }
-        redisTemplate.delete(userKey);
+    }
+
+    private DependencyUnavailableException dependencyUnavailable(DataAccessException ex) {
+        return new DependencyUnavailableException("Refresh token session store unavailable", ex);
     }
 
     private String sessionKey(String jti) {

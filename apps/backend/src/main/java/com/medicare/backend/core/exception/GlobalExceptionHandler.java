@@ -92,6 +92,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau."));
     }
 
+    @ExceptionHandler(DependencyUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDependencyUnavailable(DependencyUnavailableException ex) {
+        log.warn("Required dependency unavailable");
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau."));
+    }
+
     @ExceptionHandler(DuplicateActiveConsultationException.class)
     public ResponseEntity<ApiResponse<ActiveConsultationDto>> handleDuplicateActiveConsultation(DuplicateActiveConsultationException ex) {
         log.warn("Duplicate active consultation");

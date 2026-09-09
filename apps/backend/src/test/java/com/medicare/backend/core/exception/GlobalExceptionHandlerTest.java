@@ -69,6 +69,21 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleDependencyUnavailable_returnsServiceUnavailableAndMasksDetails() {
+        String sensitiveMessage = "Redis connection refused at redis://:secret@internal-cache:6379";
+        ResponseEntity<ApiResponse<Void>> response = handler.handleDependencyUnavailable(
+                new DependencyUnavailableException(sensitiveMessage, new RuntimeException(sensitiveMessage))
+        );
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.", response.getBody().getMessage());
+        assertFalse(response.getBody().getMessage().contains("secret"));
+        assertFalse(response.getBody().getMessage().contains("internal-cache"));
+    }
+
+    @Test
     void handleClientPayloadError_returnsBadRequestWithoutInternalDetails() {
         ResponseEntity<ApiResponse<Void>> response = handler.handleClientPayloadError(
                 new MissingServletRequestParameterException("page", "int")
