@@ -66,6 +66,7 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -89,6 +90,7 @@ import java.util.Set;
 public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService {
 
     private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
+    private static final int MAX_GOVERNANCE_AUDIT_LOGS = 200;
 
     private final ArticleRepository articleRepository;
     private final ArticleLikeRepository articleLikeRepository;
@@ -816,7 +818,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new AccessDeniedException("Bạn không có quyền xem nhật ký quản trị của nhóm này");
         }
 
-        return groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(groupId)
+        return groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(
+                        groupId,
+                        PageRequest.of(0, MAX_GOVERNANCE_AUDIT_LOGS)
+                )
                 .stream()
                 .map(log -> GroupGovernanceAuditLogResponse.builder()
                         .id(log.getId())

@@ -51,6 +51,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -1552,6 +1553,26 @@ class CommunityKnowledgeServiceImplTest {
         GroupMemberResponse response = members.get(0);
         assertThat(response.getUserId()).isEqualTo(3L);
         assertThat(response.getEmail()).isEqualTo("other@example.com");
+    }
+
+    @Test
+    void getGroupGovernanceAuditLogs_boundsRepositoryQueryToRecentWindow() {
+        CommunityKnowledgeServiceImpl service = service();
+        User admin = user(1L, "admin@example.com", Role.ADMIN);
+        ChatGroup group = group(10L);
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
+        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(chatGroupRepository.findById(10L)).thenReturn(Optional.of(group));
+        when(groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(anyLong(), any(Pageable.class)))
+                .thenReturn(List.of());
+
+        assertThat(service.getGroupGovernanceAuditLogs(10L)).isEmpty();
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(groupGovernanceAuditLogRepository).findRecentByGroupIdWithUsers(anyLong(), pageableCaptor.capture());
+        assertThat(pageableCaptor.getValue().getPageNumber()).isZero();
+        assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(200);
     }
 
     private CommunityKnowledgeServiceImpl service() {

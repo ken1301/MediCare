@@ -137,6 +137,18 @@ class CommunityModuleContractTest {
     }
 
     @Test
+    void governanceAuditLogQuery_requiresPageableAndKeepsRecentFetchPlan() throws NoSuchMethodException {
+        Method method = com.medicare.backend.features.community.repository.GroupGovernanceAuditLogRepository.class
+                .getMethod("findRecentByGroupIdWithUsers", Long.class, Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("JOIN FETCH audit.actor"));
+        assertTrue(query.value().contains("LEFT JOIN FETCH audit.targetUser"));
+        assertTrue(query.value().contains("ORDER BY audit.createdAt DESC"));
+    }
+
+    @Test
     void groupPostCommentCount_excludesModeratedComments() throws NoSuchMethodException {
         assertNotNull(GroupPostCommentRepository.class.getMethod(
                 "countByGroupPostIdAndDeletedAtIsNull", Long.class
