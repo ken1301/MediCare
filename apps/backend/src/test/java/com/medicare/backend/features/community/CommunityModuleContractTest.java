@@ -167,4 +167,30 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("ORDER BY g.id ASC"));
         assertTrue(query.value().toLowerCase().contains("lower(g.category) in :categories"));
     }
+
+    @Test
+    void versionedGroupQueries_arePageableAndFilterMembershipInDatabase() throws NoSuchMethodException {
+        Method visible = ChatGroupRepository.class.getMethod(
+                "searchVisibleGroups", String.class, String.class, Long.class, boolean.class, Pageable.class);
+        Method discoverable = ChatGroupRepository.class.getMethod(
+                "searchDiscoverableGroups", String.class, Long.class, Pageable.class);
+        Method mine = com.medicare.backend.features.community.repository.UserGroupMembershipRepository.class
+                .getMethod("searchByUserId", Long.class, String.class, Pageable.class);
+
+        Query visibleQuery = visible.getAnnotation(Query.class);
+        Query discoverableQuery = discoverable.getAnnotation(Query.class);
+        Query mineQuery = mine.getAnnotation(Query.class);
+
+        assertNotNull(visibleQuery);
+        assertNotNull(discoverableQuery);
+        assertNotNull(mineQuery);
+        assertTrue(visibleQuery.value().contains("EXISTS"));
+        assertTrue(visibleQuery.value().contains("ORDER BY g.name ASC, g.id ASC"));
+        assertTrue(discoverableQuery.value().contains("NOT EXISTS"));
+        assertTrue(discoverableQuery.value().contains("g.isPrivate = false"));
+        assertTrue(mineQuery.value().contains("membership.user.id = :userId"));
+        assertTrue(visibleQuery.countQuery().contains("COUNT(g)"));
+        assertTrue(discoverableQuery.countQuery().contains("COUNT(g)"));
+        assertTrue(mineQuery.countQuery().contains("count(membership)"));
+    }
 }

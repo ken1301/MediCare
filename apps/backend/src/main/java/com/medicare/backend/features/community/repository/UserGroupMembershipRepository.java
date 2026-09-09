@@ -2,6 +2,8 @@ package com.medicare.backend.features.community.repository;
 
 import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.enums.GroupRole;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -25,6 +27,32 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
     Optional<UserGroupMembership> findByGroupIdAndUserId(Long groupId, Long userId);
 
     List<UserGroupMembership> findAllByUserIdOrderByJoinedAtDesc(Long userId);
+
+    @EntityGraph(attributePaths = {"group", "group.leadDoctor"})
+    @Query(
+            value = """
+                    select membership from UserGroupMembership membership
+                    where membership.user.id = :userId
+                      and (:keyword is null
+                           or lower(cast(membership.group.name as string)) like lower(concat('%', cast(:keyword as string), '%'))
+                           or lower(cast(membership.group.description as string)) like lower(concat('%', cast(:keyword as string), '%'))
+                           or lower(cast(membership.group.tags as string)) like lower(concat('%', cast(:keyword as string), '%')))
+                    order by membership.joinedAt desc, membership.id desc
+                    """,
+            countQuery = """
+                    select count(membership) from UserGroupMembership membership
+                    where membership.user.id = :userId
+                      and (:keyword is null
+                           or lower(cast(membership.group.name as string)) like lower(concat('%', cast(:keyword as string), '%'))
+                           or lower(cast(membership.group.description as string)) like lower(concat('%', cast(:keyword as string), '%'))
+                           or lower(cast(membership.group.tags as string)) like lower(concat('%', cast(:keyword as string), '%')))
+                    """
+    )
+    Page<UserGroupMembership> searchByUserId(
+            @Param("userId") Long userId,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
 
     @EntityGraph(attributePaths = {"group.leadDoctor"})
     @Query("select membership from UserGroupMembership membership join fetch membership.group where membership.user.id = :userId order by membership.joinedAt desc")

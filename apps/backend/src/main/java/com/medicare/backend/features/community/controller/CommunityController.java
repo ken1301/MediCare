@@ -60,6 +60,28 @@ public class CommunityController {
         return ApiResponse.success(communityKnowledgeService.getDiscoverChatGroups(search));
     }
 
+    @GetMapping("/v2")
+    public ApiResponse<PageResponse<ChatGroupResponse>> getChatGroupsPage(
+            @RequestParam(value = "search", required = false) String search,
+            @RequestParam(value = "category", required = false) String category,
+            @PageableDefault(size = 30, sort = {"name", "id"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getChatGroupsPage(search, category, pageable));
+    }
+
+    @GetMapping("/v2/my")
+    public ApiResponse<PageResponse<ChatGroupResponse>> getMyChatGroupsPage(
+            @RequestParam(value = "search", required = false) String search,
+            @PageableDefault(size = 30, sort = {"joinedAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getMyChatGroupsPage(search, pageable));
+    }
+
+    @GetMapping("/v2/discover")
+    public ApiResponse<PageResponse<ChatGroupResponse>> getDiscoverChatGroupsPage(
+            @RequestParam(value = "search", required = false) String search,
+            @PageableDefault(size = 30, sort = {"name", "id"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getDiscoverChatGroupsPage(search, pageable));
+    }
+
     @GetMapping("/{id}/preview")
     public ApiResponse<ChatGroupPreviewResponse> getChatGroupPreview(@PathVariable("id") Long id) {
         return ApiResponse.success(communityKnowledgeService.getChatGroupPreview(id));

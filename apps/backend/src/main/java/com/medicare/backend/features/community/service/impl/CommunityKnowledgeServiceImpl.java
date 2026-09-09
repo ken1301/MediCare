@@ -349,6 +349,42 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ChatGroupResponse> getChatGroupsPage(String search, String category, Pageable pageable) {
+        User currentUser = getCurrentUser();
+        Page<ChatGroup> page = chatGroupRepository.searchVisibleGroups(
+                normalizeOptionalText(search),
+                normalizeOptionalText(category),
+                currentUser.getId(),
+                currentUser.getRole() == Role.ADMIN,
+                pageable
+        );
+        return toChatGroupPage(page, currentUser.getId(), false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ChatGroupResponse> getMyChatGroupsPage(String search, Pageable pageable) {
+        User currentUser = getCurrentUser();
+        Page<ChatGroup> page = membershipRepository
+                .searchByUserId(currentUser.getId(), normalizeOptionalText(search), pageable)
+                .map(UserGroupMembership::getGroup);
+        return toChatGroupPage(page, currentUser.getId(), true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ChatGroupResponse> getDiscoverChatGroupsPage(String search, Pageable pageable) {
+        User currentUser = getCurrentUser();
+        Page<ChatGroup> page = chatGroupRepository.searchDiscoverableGroups(
+                normalizeOptionalText(search),
+                currentUser.getId(),
+                pageable
+        );
+        return toChatGroupPage(page, currentUser.getId(), false);
+    }
+
+    @Override
     @Transactional
     public GroupCreationRequestResponse createGroupRequest(CreateGroupCreationRequest request) {
         if (request == null) {
@@ -1597,6 +1633,27 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .latestActivityAt(latestPost != null ? latestPost.getCreatedAt() : group.getCreatedAt())
                 .build();
     }
+
+    private PageResponse<ChatGroupResponse> toChatGroupPage(
+            Page<ChatGroup> page,
+            Long currentUserId,
+            boolean joinedForEveryGroup
+    ) {
+        List<ChatGroup> groups = page.getContent();
+        Set<Long> memberGroupIds = findMemberGroupIds(currentUserId, groups);
+        Map<Long, Long> memberCounts = findMemberCounts(groups);
+        Map<Long, GroupPost> latestPosts = findLatestPosts(groups);
+
+        Page<ChatGroupResponse> responsePage = page.map(group -> toGroupResponse(
+                group,
+                currentUserId,
+                joinedForEveryGroup || memberGroupIds.contains(group.getId()),
+                memberCounts,
+                latestPosts
+        ));
+        return PageResponse.of(responsePage);
+    }
+
     private Map<Long, Long> findMemberCounts(List<ChatGroup> groups) {
         List<Long> groupIds = groups.stream().map(ChatGroup::getId).toList();
         if (groupIds.isEmpty()) {

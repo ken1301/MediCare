@@ -37,6 +37,16 @@ class CommunityGroupFetchPlanContractTest {
         assertArrayEquals(new String[]{"group.leadDoctor"}, graph.attributePaths());
     }
 
+    @Test
+    void versionedMemberGroupPage_fetchesNestedLeadDoctor() throws NoSuchMethodException {
+        Method method = UserGroupMembershipRepository.class.getMethod(
+                "searchByUserId", Long.class, String.class, org.springframework.data.domain.Pageable.class);
+        EntityGraph graph = method.getAnnotation(EntityGraph.class);
+
+        assertNotNull(graph);
+        assertArrayEquals(new String[]{"group", "group.leadDoctor"}, graph.attributePaths());
+    }
+
     private void assertFetchesLeadDoctor(Method method) {
         EntityGraph graph = method.getAnnotation(EntityGraph.class);
 
