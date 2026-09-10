@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -22,11 +24,47 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @EntityGraph(attributePaths = {"healthProfile"})
     List<Appointment> findByHealthProfileIdOrderByAppointmentDateDescIdDesc(Long healthProfileId);
 
+    @EntityGraph(attributePaths = {"healthProfile"})
+    @Query(value = """
+            SELECT appointment
+            FROM Appointment appointment
+            WHERE appointment.healthProfile.id = :healthProfileId
+            ORDER BY appointment.appointmentDate DESC, appointment.id DESC
+            """,
+            countQuery = """
+            SELECT COUNT(appointment)
+            FROM Appointment appointment
+            WHERE appointment.healthProfile.id = :healthProfileId
+            """)
+    Page<Appointment> findPageByHealthProfileId(@Param("healthProfileId") Long healthProfileId, Pageable pageable);
+
     List<Appointment> findAllByHealthProfileId(Long healthProfileId);
 
     @EntityGraph(attributePaths = {"healthProfile"})
     List<Appointment> findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAscIdAsc(
             Long healthProfileId, AppointmentStatus status, Instant date);
+
+    @EntityGraph(attributePaths = {"healthProfile"})
+    @Query(value = """
+            SELECT appointment
+            FROM Appointment appointment
+            WHERE appointment.healthProfile.id = :healthProfileId
+              AND appointment.status = :status
+              AND appointment.appointmentDate > :date
+            ORDER BY appointment.appointmentDate ASC, appointment.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(appointment)
+            FROM Appointment appointment
+            WHERE appointment.healthProfile.id = :healthProfileId
+              AND appointment.status = :status
+              AND appointment.appointmentDate > :date
+            """)
+    Page<Appointment> findUpcomingPageByHealthProfileIdAndStatusAndAppointmentDateAfter(
+            @Param("healthProfileId") Long healthProfileId,
+            @Param("status") AppointmentStatus status,
+            @Param("date") Instant date,
+            Pageable pageable);
 
     @Query("""
             SELECT appointment

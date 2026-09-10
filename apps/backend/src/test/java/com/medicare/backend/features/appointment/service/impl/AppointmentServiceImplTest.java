@@ -5,6 +5,7 @@ import com.medicare.backend.features.appointment.dto.request.AppointmentCreateRe
 import com.medicare.backend.features.appointment.dto.request.AppointmentMemberRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentNotesRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentUpdateRequest;
+import com.medicare.backend.features.appointment.dto.response.AppointmentResponse;
 import com.medicare.backend.features.appointment.entity.Appointment;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.appointment.enums.AppointmentStatus;
@@ -34,6 +35,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentServiceImplTest {
@@ -98,6 +102,24 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void getProfileAppointmentsPage_preservesAuthorizationAndPageMetadata() {
+        Appointment appointment = Appointment.builder().build();
+        when(appointmentRepository.findPageByHealthProfileId(7L, PageRequest.of(1, 2)))
+                .thenReturn(new PageImpl<>(java.util.List.of(appointment), PageRequest.of(1, 2), 5));
+        when(appointmentMapper.toResponse(appointment)).thenReturn(null);
+
+        com.medicare.backend.core.api.PageResponse<AppointmentResponse> response =
+                appointmentService.getProfileAppointmentsPage(7L, PageRequest.of(1, 2));
+
+        assertEquals(1, response.getPage());
+        assertEquals(2, response.getSize());
+        assertEquals(5, response.getTotalElements());
+        assertEquals(3, response.getTotalPages());
+        assertFalse(response.isLast());
+        verify(familySecurityUtil).checkCanReadHealthProfile(7L);
+    }
+
+    @Test
     void getUpcomingAppointments_requestsOnlyScheduledAppointments() {
         when(appointmentRepository.findByHealthProfileIdAndStatusAndAppointmentDateAfterOrderByAppointmentDateAscIdAsc(
                 org.mockito.ArgumentMatchers.eq(7L),
@@ -112,6 +134,24 @@ class AppointmentServiceImplTest {
                 org.mockito.ArgumentMatchers.eq(7L),
                 org.mockito.ArgumentMatchers.eq(AppointmentStatus.SCHEDULED),
                 org.mockito.ArgumentMatchers.any(Instant.class));
+        verify(healthProfileRepository, never()).existsById(7L);
+    }
+
+    @Test
+    void getUpcomingAppointmentsPage_requestsScheduledFutureAppointmentsOnly() {
+        PageRequest pageRequest = PageRequest.of(0, 10);
+        when(appointmentRepository.findUpcomingPageByHealthProfileIdAndStatusAndAppointmentDateAfter(
+                org.mockito.ArgumentMatchers.eq(7L),
+                org.mockito.ArgumentMatchers.eq(AppointmentStatus.SCHEDULED),
+                org.mockito.ArgumentMatchers.any(Instant.class),
+                org.mockito.ArgumentMatchers.eq(pageRequest)))
+                .thenReturn(new PageImpl<>(java.util.Collections.emptyList(), pageRequest, 0));
+
+        com.medicare.backend.core.api.PageResponse<AppointmentResponse> response =
+                appointmentService.getUpcomingAppointmentsPage(7L, pageRequest);
+
+        assertTrue(response.isLast());
+        verify(familySecurityUtil).checkCanReadHealthProfile(7L);
         verify(healthProfileRepository, never()).existsById(7L);
     }
 

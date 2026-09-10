@@ -1,5 +1,6 @@
 package com.medicare.backend.features.appointment.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.appointment.dto.request.AppointmentCreateRequest;
@@ -23,6 +24,7 @@ import com.medicare.backend.features.healthprofile.repository.HealthProfileRepos
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,6 +84,15 @@ public class AppointmentServiceImpl implements AppointmentService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<AppointmentResponse> getProfileAppointmentsPage(Long profileId, Pageable pageable) {
+        familySecurityUtil.checkCanReadHealthProfile(profileId);
+
+        return PageResponse.of(appointmentRepository.findPageByHealthProfileId(profileId, pageable)
+                .map(appointmentMapper::toResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AppointmentResponse> getUpcomingAppointments(Long profileId) {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
@@ -91,6 +102,18 @@ public class AppointmentServiceImpl implements AppointmentService {
         return appointments.stream()
                 .map(appointmentMapper::toResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AppointmentResponse> getUpcomingAppointmentsPage(Long profileId, Pageable pageable) {
+        familySecurityUtil.checkCanReadHealthProfile(profileId);
+        Instant now = Instant.now();
+
+        return PageResponse.of(appointmentRepository
+                .findUpcomingPageByHealthProfileIdAndStatusAndAppointmentDateAfter(
+                        profileId, AppointmentStatus.SCHEDULED, now, pageable)
+                .map(appointmentMapper::toResponse));
     }
 
     @Override

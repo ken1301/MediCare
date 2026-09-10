@@ -1,6 +1,7 @@
 package com.medicare.backend.features.appointment.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.appointment.dto.request.AppointmentCreateRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentMemberRequest;
 import com.medicare.backend.features.appointment.dto.request.AppointmentNotesRequest;
@@ -11,6 +12,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -35,10 +39,26 @@ public class AppointmentController {
         return ApiResponse.success("Lấy danh sách lịch khám của hồ sơ thành công", responses);
     }
 
+    @GetMapping("/health-profiles/{id}/appointments/v2")
+    public ApiResponse<PageResponse<AppointmentResponse>> getProfileAppointmentsPage(
+            @PathVariable("id") Long id,
+            @PageableDefault(size = 50, sort = {"appointmentDate", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(appointmentService.getProfileAppointmentsPage(id, pageable));
+    }
+
     @GetMapping("/appointments/upcoming")
     public ApiResponse<List<AppointmentResponse>> getUpcomingAppointments(@RequestParam("profileId") Long profileId) {
         List<AppointmentResponse> responses = appointmentService.getUpcomingAppointments(profileId);
         return ApiResponse.success("Lấy danh sách lịch khám sắp tới thành công", responses);
+    }
+
+    @GetMapping("/appointments/upcoming/v2")
+    public ApiResponse<PageResponse<AppointmentResponse>> getUpcomingAppointmentsPage(
+            @RequestParam("profileId") Long profileId,
+            @PageableDefault(size = 50, sort = {"appointmentDate", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success(appointmentService.getUpcomingAppointmentsPage(profileId, pageable));
     }
 
     @PutMapping("/appointments/{id}")
