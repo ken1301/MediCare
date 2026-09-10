@@ -8,6 +8,8 @@ import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
+import com.medicare.backend.features.community.repository.ArticleCommentRepository;
+import com.medicare.backend.features.community.repository.ArticleRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import org.junit.jupiter.api.Test;
@@ -208,5 +210,27 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("membership.joinedAt asc, membership.id asc"));
         assertTrue(query.countQuery().contains("count(membership)"));
         assertFalse(query.countQuery().contains("fetch"));
+    }
+
+    @Test
+    void versionedArticleCommentQuery_isPageableAndHasFetchSafeCountQuery() throws NoSuchMethodException {
+        Method method = ArticleCommentRepository.class.getMethod(
+                "findPageByArticleIdOrderByCreatedAtAsc", Long.class, Pageable.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(query);
+        assertTrue(query.value().contains("join fetch c.author"));
+        assertTrue(query.value().contains("join fetch c.article"));
+        assertTrue(query.value().contains("order by c.createdAt asc, c.id asc"));
+        assertTrue(query.countQuery().contains("count(c)"));
+        assertFalse(query.countQuery().contains("fetch"));
+        assertTrue(query.countQuery().contains("c.article.id = :articleId"));
+    }
+
+    @Test
+    void versionedArticleFeedQuery_isPageable() throws NoSuchMethodException {
+        Method method = ArticleRepository.class.getMethod(
+                "findAllByOrderByCreatedAtDescIdDesc", Pageable.class);
+        assertNotNull(method.getAnnotation(org.springframework.data.jpa.repository.EntityGraph.class));
     }
 }

@@ -26,11 +26,15 @@ import java.util.List;
 public interface CommunityKnowledgeService {
     List<ArticleResponse> getArticles();
 
+    PageResponse<ArticleResponse> getArticlesPage(Pageable pageable);
+
     ArticleResponse createArticle(CreateArticleRequest request);
 
     ArticleLikeResponse toggleArticleLike(Long articleId);
 
     List<ArticleCommentResponse> getArticleComments(Long articleId);
+
+    PageResponse<ArticleCommentResponse> getArticleCommentsPage(Long articleId, Pageable pageable);
 
     ArticleCommentResponse createArticleComment(Long articleId, CreateArticleCommentRequest request);
 

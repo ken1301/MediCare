@@ -1,6 +1,7 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.response.ArticleCommentResponse;
@@ -9,6 +10,9 @@ import com.medicare.backend.features.community.dto.response.ArticleResponse;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +37,12 @@ public class ArticleController {
         return ApiResponse.success(communityKnowledgeService.getArticles());
     }
 
+    @GetMapping("/v2")
+    public ApiResponse<PageResponse<ArticleResponse>> getArticlesPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getArticlesPage(pageable));
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
@@ -50,6 +60,14 @@ public class ArticleController {
     @PreAuthorize("hasAnyRole('USER', 'DOCTOR', 'ADMIN')")
     public ApiResponse<List<ArticleCommentResponse>> getArticleComments(@PathVariable("id") Long id) {
         return ApiResponse.success(communityKnowledgeService.getArticleComments(id));
+    }
+
+    @GetMapping("/v2/{id}/comments")
+    @PreAuthorize("hasAnyRole('USER', 'DOCTOR', 'ADMIN')")
+    public ApiResponse<PageResponse<ArticleCommentResponse>> getArticleCommentsPage(
+            @PathVariable("id") Long id,
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.ASC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getArticleCommentsPage(id, pageable));
     }
 
     @PostMapping("/{id}/comments")

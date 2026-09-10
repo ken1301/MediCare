@@ -20,4 +20,14 @@ class CommunityCommentFetchPlanContractTest {
         assertNotNull(graph, "Article comment list must declare an explicit fetch plan");
         assertArrayEquals(new String[]{"author", "article"}, graph.attributePaths());
     }
+
+    @Test
+    void articleCommentPage_fetchesAuthorAndArticleForResponseMapping() throws NoSuchMethodException {
+        Method method = ArticleCommentRepository.class.getMethod(
+                "findPageByArticleIdOrderByCreatedAtAsc", Long.class, org.springframework.data.domain.Pageable.class);
+        EntityGraph graph = method.getAnnotation(EntityGraph.class);
+
+        assertNotNull(graph);
+        assertArrayEquals(new String[]{"author", "article"}, graph.attributePaths());
+    }
 }

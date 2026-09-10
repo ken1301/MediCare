@@ -112,7 +112,25 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public List<ArticleResponse> getArticles() {
-        List<Article> articles = articleRepository.findTop100ByOrderByCreatedAtDesc();
+        return mapArticles(articleRepository.findTop100ByOrderByCreatedAtDesc());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ArticleResponse> getArticlesPage(Pageable pageable) {
+        Page<Article> page = articleRepository.findAllByOrderByCreatedAtDescIdDesc(pageable);
+        List<ArticleResponse> content = mapArticles(page.getContent());
+        return PageResponse.<ArticleResponse>builder()
+                .content(content)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
+    }
+
+    private List<ArticleResponse> mapArticles(List<Article> articles) {
         if (articles.isEmpty()) {
             return List.of();
         }
@@ -346,6 +364,19 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .filter(group -> !memberGroupIds.contains(group.getId()))
                 .map(group -> toGroupResponse(group, currentUser.getId(), false, memberCounts, latestPosts))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ArticleCommentResponse> getArticleCommentsPage(Long articleId, Pageable pageable) {
+        requirePositiveId(articleId, "articleId");
+        if (!articleRepository.existsById(articleId)) {
+            throw new ResourceNotFoundException("Article", articleId);
+        }
+        Page<ArticleCommentResponse> page = articleCommentRepository
+                .findPageByArticleIdOrderByCreatedAtAsc(articleId, pageable)
+                .map(this::toArticleCommentResponse);
+        return PageResponse.of(page);
     }
 
     @Override

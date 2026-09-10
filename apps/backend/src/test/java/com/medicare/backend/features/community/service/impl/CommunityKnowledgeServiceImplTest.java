@@ -7,6 +7,7 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.community.entity.Article;
+import com.medicare.backend.features.community.entity.ArticleComment;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupCreationRequest;
 import com.medicare.backend.features.community.entity.GroupPost;
@@ -814,6 +815,38 @@ class CommunityKnowledgeServiceImplTest {
                 .isInstanceOf(BadRequestException.class);
 
         verifyNoInteractions(articleRepository, articleCommentRepository);
+    }
+
+    @Test
+    void getArticleCommentsPage_preservesArticleBoundaryAndMapsPagedComments() {
+        CommunityKnowledgeServiceImpl service = service();
+        User author = user(3L, "comment-author@example.com", Role.USER);
+        Article article = Article.builder()
+                .title("Article")
+                .content("Content")
+                .author(author)
+                .build();
+        article.setId(20L);
+        ArticleComment comment = ArticleComment.builder()
+                .article(article)
+                .author(author)
+                .content("A comment")
+                .build();
+        comment.setId(30L);
+        PageRequest pageable = PageRequest.of(0, 10);
+
+        when(articleRepository.existsById(20L)).thenReturn(true);
+        when(articleCommentRepository.findPageByArticleIdOrderByCreatedAtAsc(20L, pageable))
+                .thenReturn(new PageImpl<>(List.of(comment), pageable, 1));
+
+        var response = service.getArticleCommentsPage(20L, pageable);
+
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getContent().get(0).getArticleId()).isEqualTo(20L);
+        assertThat(response.getContent().get(0).getAuthorId()).isEqualTo(3L);
+        assertThat(response.getTotalElements()).isEqualTo(1);
+        verify(articleRepository).existsById(20L);
+        verify(articleCommentRepository).findPageByArticleIdOrderByCreatedAtAsc(20L, pageable);
     }
 
     @Test
