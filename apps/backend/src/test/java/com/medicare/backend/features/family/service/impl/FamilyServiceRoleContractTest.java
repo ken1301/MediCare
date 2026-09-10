@@ -7,6 +7,7 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.family.dto.request.CreateFamilyRequest;
 import com.medicare.backend.features.family.dto.request.InviteMemberRequest;
+import com.medicare.backend.features.family.dto.request.JoinFamilyByCodeRequest;
 import com.medicare.backend.features.family.dto.request.TransferOwnershipRequest;
 import com.medicare.backend.features.family.dto.request.UpdateRoleRequest;
 import com.medicare.backend.features.family.dto.request.UpdateInvitationRequest;
@@ -61,6 +62,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.lenient;
 import org.mockito.ArgumentCaptor;
@@ -138,6 +140,28 @@ class FamilyServiceRoleContractTest {
 
         verify(userRepository, never()).findByEmail(anyString());
         verify(familyRepository, never()).findByIdForUpdate(any());
+    }
+
+    @Test
+    void familyMutationPayloads_rejectNullBeforeAuthenticationOrLookup() {
+        assertThrows(BadRequestException.class, () -> familyService.createFamily(null));
+        assertThrows(BadRequestException.class, () -> familyService.inviteMember(FAMILY_ID, null));
+        assertThrows(BadRequestException.class, () -> familyService.handleInvitation(501L, null));
+        assertThrows(BadRequestException.class, () -> familyService.joinByCode((JoinFamilyByCodeRequest) null));
+        assertThrows(BadRequestException.class, () -> familyService.updateMemberRole(FAMILY_ID, TARGET_MEMBER_ID, null));
+        assertThrows(BadRequestException.class, () -> familyService.transferOwnership(FAMILY_ID, null));
+
+        verifyNoInteractions(
+                familyRepository,
+                familyMemberRepository,
+                familyInvitationRepository,
+                userRepository,
+                familyMapper,
+                healthProfileRepository,
+                profilePrivacyGrantRepository,
+                familyLifecycleAuditLogRepository,
+                notificationService
+        );
     }
 
     @Test

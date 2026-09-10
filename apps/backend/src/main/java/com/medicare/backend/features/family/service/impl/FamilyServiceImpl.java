@@ -186,6 +186,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public FamilyResponse createFamily(CreateFamilyRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Family create request is required");
+        }
         User currentUser = getCurrentUser();
         // Multi-family support: users may create multiple families without restriction
 
@@ -303,6 +306,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void inviteMember(Long familyId, InviteMemberRequest request) {
         requirePositiveFamilyId(familyId);
+        if (request == null) {
+            throw new BadRequestException("Family invitation request is required");
+        }
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
 
@@ -391,6 +397,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void handleInvitation(Long invitationId, UpdateInvitationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Invitation update request is required");
+        }
         User currentUser = getCurrentUser();
         FamilyInvitation initialInvitation = familyInvitationRepository.findById(invitationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invitation", invitationId));
@@ -479,6 +488,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public FamilyDetailResponse joinByCode(JoinFamilyByCodeRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Family join request is required");
+        }
         User currentUser = getCurrentUser();
         // Multi-family support: users may join additional families without restriction
         String joinCode = normalizeJoinCode(request.getJoinCode());
@@ -513,6 +525,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void updateMemberRole(Long familyId, Long memberId, UpdateRoleRequest request) {
         requirePositiveFamilyId(familyId);
+        if (request == null) {
+            throw new BadRequestException("Family role update request is required");
+        }
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
 
@@ -629,6 +644,9 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void transferOwnership(Long familyId, TransferOwnershipRequest request) {
         requirePositiveFamilyId(familyId);
+        if (request == null) {
+            throw new BadRequestException("Ownership transfer request is required");
+        }
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember currentOwner = requireMembership(familyId, currentUser.getId());
