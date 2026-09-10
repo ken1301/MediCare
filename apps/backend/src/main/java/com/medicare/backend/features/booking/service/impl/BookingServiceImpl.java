@@ -484,6 +484,9 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse cancelBooking(Long bookingId, CancelBookingRequest request) {
         requirePositiveBookingId(bookingId);
+        if (request == null) {
+            throw new BadRequestException("Cancellation request is required");
+        }
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));

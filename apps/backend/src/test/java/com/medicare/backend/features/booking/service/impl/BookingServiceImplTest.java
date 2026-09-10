@@ -129,6 +129,22 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void nullCancelPayload_failsClosedBeforeAuthenticationOrRepositoryAccess() {
+        assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(1L, null));
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                consultationThreadRepository,
+                userRepository,
+                doctorVerificationRepository,
+                healthProfileRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
     void nullScheduleAndRejectionPayloads_failClosedBeforeRepositoryAccess() {
         assertAll(
                 () -> assertThrows(BadRequestException.class,
