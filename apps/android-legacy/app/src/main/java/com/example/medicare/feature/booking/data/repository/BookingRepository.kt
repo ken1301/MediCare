@@ -113,8 +113,8 @@ class BookingRepository(
 
     suspend fun getConsultationInbox(): Result<List<com.example.medicare.feature.booking.domain.model.ConsultationThreadInboxResponse>> {
         return try {
-            val response = bookingApi.getConsultationInbox()
-            Result.success(response.requireList("Không thể tải danh sách tư vấn"))
+            val response = bookingApi.getConsultationInboxPage(page = 0, size = 30)
+            Result.success(response.requireData("Không thể tải danh sách tư vấn").content)
         } catch (e: Exception) {
             Result.failure(e.userException("Không thể tải danh sách tư vấn"))
         }

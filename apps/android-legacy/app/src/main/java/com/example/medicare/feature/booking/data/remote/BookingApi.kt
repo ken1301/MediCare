@@ -1,6 +1,7 @@
 package com.example.medicare.feature.booking.data.remote
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.ConsultationThreadInboxResponse
 import com.example.medicare.feature.booking.domain.model.ConsultationThreadResponse
@@ -14,6 +15,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 data class ConfirmBookingScheduleRequest(
     @SerializedName("scheduledAt") val scheduledAt: String,
@@ -43,6 +45,12 @@ interface BookingApi {
 
     @GET("/api/v1/bookings/consultation-inbox")
     suspend fun getConsultationInbox(): ApiResponse<List<ConsultationThreadInboxResponse>>
+
+    @GET("/api/v1/bookings/consultation-inbox/v2")
+    suspend fun getConsultationInboxPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): ApiResponse<PageResponse<ConsultationThreadInboxResponse>>
 
     @POST("/api/v1/bookings/{id}/approve")
     suspend fun approveBooking(
