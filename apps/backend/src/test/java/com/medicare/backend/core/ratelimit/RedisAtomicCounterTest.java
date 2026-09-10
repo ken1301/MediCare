@@ -1,7 +1,9 @@
 package com.medicare.backend.core.ratelimit;
 
+import com.medicare.backend.core.exception.DependencyUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 
@@ -56,13 +58,24 @@ class RedisAtomicCounterTest {
     }
 
     @Test
-    void incrementThrowsIllegalStateExceptionWhenRedisReturnsNull() {
+    void incrementMapsNullRedisResultToDependencyUnavailable() {
         StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
         when(redisTemplate.execute(any(RedisScript.class), eq(List.of("rate:key")), eq("60000")))
                 .thenReturn(null);
         RedisAtomicCounter counter = new RedisAtomicCounter(redisTemplate);
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(DependencyUnavailableException.class,
+                () -> counter.increment("rate:key", Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void incrementMapsRedisClientFailureToDependencyUnavailable() {
+        StringRedisTemplate redisTemplate = mock(StringRedisTemplate.class);
+        when(redisTemplate.execute(any(RedisScript.class), eq(List.of("rate:key")), eq("60000")))
+                .thenThrow(new RedisSystemException("redis unavailable", new RuntimeException("timeout")));
+        RedisAtomicCounter counter = new RedisAtomicCounter(redisTemplate);
+
+        assertThrows(DependencyUnavailableException.class,
                 () -> counter.increment("rate:key", Duration.ofMinutes(1)));
     }
 }

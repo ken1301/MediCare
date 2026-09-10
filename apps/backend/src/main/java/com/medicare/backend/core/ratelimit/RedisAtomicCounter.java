@@ -1,5 +1,6 @@
 package com.medicare.backend.core.ratelimit;
 
+import com.medicare.backend.core.exception.DependencyUnavailableException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -31,14 +32,23 @@ public class RedisAtomicCounter {
             throw new IllegalArgumentException("Rate-limit window must be positive");
         }
 
-        Long count = redisTemplate.execute(
-                INCREMENT_WITH_TTL,
-                List.of(key),
-                Long.toString(window.toMillis())
-        );
-        if (count == null) {
-            throw new IllegalStateException("Redis rate-limit counter returned no result");
+        try {
+            Long count = redisTemplate.execute(
+                    INCREMENT_WITH_TTL,
+                    List.of(key),
+                    Long.toString(window.toMillis())
+            );
+            if (count == null) {
+                throw new DependencyUnavailableException(
+                        "Rate-limit store returned no result",
+                        new IllegalStateException("Redis rate-limit counter returned no result")
+                );
+            }
+            return count;
+        } catch (DependencyUnavailableException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new DependencyUnavailableException("Rate-limit store unavailable", ex);
         }
-        return count;
     }
 }
