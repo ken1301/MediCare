@@ -1,6 +1,7 @@
 package com.medicare.backend.features.booking.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
@@ -22,6 +23,7 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,20 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ConsultationMessageResponse> getMessagesPage(Long threadId, Pageable pageable) {
+        requirePositiveThreadId(threadId);
+
+        User currentUser = getCurrentUser();
+        ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
+        ensureDoctorCanMessage(thread, currentUser);
+
+        return PageResponse.of(consultationMessageRepository
+                .findPageByThreadIdOrderByCreatedAtAscIdAsc(thread.getId(), pageable)
+                .map(this::mapToResponse));
     }
 
     @Override

@@ -26,6 +26,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import com.medicare.backend.core.api.PageResponse;
 
 import java.util.List;
 import java.util.Optional;
@@ -94,6 +97,40 @@ class ConsultationMessageServiceImplTest {
                 userRepository,
                 notificationService
         );
+    }
+
+    @Test
+    void getMessagesPage_preservesThreadAuthorizationAndCount() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        thread.setId(99L);
+        ConsultationMessage message = ConsultationMessage.builder()
+                .thread(thread)
+                .sender(doctor)
+                .content("Hello")
+                .build();
+        message.setId(700L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+        when(consultationMessageRepository.findPageByThreadIdOrderByCreatedAtAscIdAsc(
+                eq(99L), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(message), PageRequest.of(0, 1), 4));
+
+        PageResponse<com.medicare.backend.features.booking.dto.response.ConsultationMessageResponse> response =
+                consultationMessageService.getMessagesPage(99L, PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(4, response.getTotalElements());
+        assertEquals(4, response.getTotalPages());
+        assertEquals(700L, response.getContent().get(0).getId());
+        assertEquals(2L, response.getContent().get(0).getSenderId());
     }
 
     @Test

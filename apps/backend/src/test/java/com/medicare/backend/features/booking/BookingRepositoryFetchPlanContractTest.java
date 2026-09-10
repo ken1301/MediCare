@@ -3,6 +3,7 @@ package com.medicare.backend.features.booking;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.booking.repository.ConsultationMessageRepository;
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import org.junit.jupiter.api.Test;
@@ -96,6 +97,22 @@ class BookingRepositoryFetchPlanContractTest {
         assertNotNull(query);
         assertTrue(query.value().contains("EXISTS"));
         assertTrue(query.value().contains("booking.status IN :statuses"));
+        assertTrue(!query.countQuery().isBlank());
+    }
+
+    @Test
+    void consultationMessagePageQueryFetchesSenderAndDeclaresCount() throws NoSuchMethodException {
+        Method method = ConsultationMessageRepository.class.getMethod(
+                "findPageByThreadIdOrderByCreatedAtAscIdAsc",
+                Long.class, org.springframework.data.domain.Pageable.class);
+        EntityGraph graph = method.getAnnotation(EntityGraph.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(graph);
+        assertTrue(Arrays.asList(graph.attributePaths()).contains("sender"));
+        assertNotNull(query);
+        assertTrue(query.value().contains("message.thread.id = :threadId"));
+        assertTrue(query.value().contains("ORDER BY message.createdAt ASC, message.id ASC"));
         assertTrue(!query.countQuery().isBlank());
     }
 }
