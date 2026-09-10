@@ -803,6 +803,47 @@ class BookingServiceImplTest {
                 any(), any(), any()
         );
     }
+
+    @Test
+    void getConsultationInboxPage_preservesEligibleThreadCountAndLatestBooking() {
+        User doctor = doctor();
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        thread.setId(100L);
+
+        BookingRequest latest = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        latest.setId(2L);
+        latest.setStatus(BookingStatus.ACTIVE);
+        latest.setThread(thread);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+        );
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(consultationThreadRepository.findPageByParticipantIdAndBookingStatusIn(
+                eq(doctor.getId()), eq(BookingRequestType.ONLINE_CHAT), any(), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(thread), PageRequest.of(0, 1), 4));
+        when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(List.of(100L)), eq(BookingRequestType.ONLINE_CHAT), any()))
+                .thenReturn(List.of(latest));
+
+        PageResponse<ConsultationThreadInboxResponse> response =
+                bookingService.getConsultationInboxPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(4, response.getTotalElements());
+        assertEquals(4, response.getTotalPages());
+        assertEquals(2L, response.getContent().get(0).getLatestBookingId());
+        assertEquals(BookingStatus.ACTIVE, response.getContent().get(0).getStatus());
+    }
     @Test
     void newBookingRequest_defaultsVersionToZeroForOptimisticLocking() {
         assertEquals(0L, pendingBooking(doctor(), BookingRequestType.ONLINE_CHAT).getVersion());

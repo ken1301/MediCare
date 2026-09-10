@@ -22,6 +22,7 @@ public interface BookingService {
     List<BookingResponse> getPatientBookings();
     PageResponse<BookingResponse> getPatientBookingsPage(Pageable pageable);
     List<ConsultationThreadInboxResponse> getConsultationInbox();
+    PageResponse<ConsultationThreadInboxResponse> getConsultationInboxPage(Pageable pageable);
     BookingResponse approveBooking(Long id);
     BookingResponse confirmSchedule(Long bookingId, ConfirmBookingScheduleRequest request);
     BookingResponse rejectBooking(Long id, RejectBookingRequest request);

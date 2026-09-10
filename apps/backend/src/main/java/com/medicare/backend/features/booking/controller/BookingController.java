@@ -86,6 +86,15 @@ public class BookingController {
         return ApiResponse.success("Lấy danh sách tin nhắn tư vấn thành công", bookingService.getConsultationInbox());
     }
 
+    @GetMapping("/consultation-inbox/v2")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<PageResponse<ConsultationThreadInboxResponse>> getConsultationInboxPage(
+            @PageableDefault(size = 30, sort = "id", direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success("Lấy danh sách tin nhắn tư vấn thành công",
+                bookingService.getConsultationInboxPage(pageable));
+    }
+
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasRole('DOCTOR')")
     public ApiResponse<BookingResponse> approveBooking(@PathVariable("id") Long id) {

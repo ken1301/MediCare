@@ -256,6 +256,29 @@ public class BookingServiceImpl implements BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
         List<ConsultationThread> threads = consultationThreadRepository.findAllByPatientIdOrDoctorId(user.getId(), user.getId());
+        return mapConsultationInbox(threads);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ConsultationThreadInboxResponse> getConsultationInboxPage(Pageable pageable) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+        org.springframework.data.domain.Page<ConsultationThread> page =
+                consultationThreadRepository.findPageByParticipantIdAndBookingStatusIn(
+                        user.getId(),
+                        BookingRequestType.ONLINE_CHAT,
+                        List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE,
+                                BookingStatus.COMPLETED, BookingStatus.RESTRICTED),
+                        pageable);
+        List<ConsultationThreadInboxResponse> content = mapConsultationInbox(page.getContent());
+        return PageResponse.of(new org.springframework.data.domain.PageImpl<>(
+                content, page.getPageable(), page.getTotalElements()));
+    }
+
+    private List<ConsultationThreadInboxResponse> mapConsultationInbox(List<ConsultationThread> threads) {
         List<ConsultationThreadInboxResponse> inbox = new java.util.ArrayList<>();
         List<Long> threadIds = threads.stream()
                 .map(ConsultationThread::getId)
