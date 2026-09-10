@@ -308,6 +308,22 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void resetPassword_rejectsMissingOtpOrPasswordsBeforeRedisAccess() {
+        ResetPasswordRequest request = new ResetPasswordRequest();
+        request.setEmail("test@example.com");
+
+        assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
+
+        request.setOtp("123456");
+        assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
+
+        request.setNewPassword("newpassword123");
+        assertThrows(BadRequestException.class, () -> authService.resetPassword(request));
+
+        verifyNoInteractions(redisTemplate, passwordEncoder, userRepository, refreshTokenSessionService);
+    }
+
+    @Test
     void resetPassword_otpExpired() {
         ResetPasswordRequest request = new ResetPasswordRequest();
         request.setEmail("test@example.com");

@@ -347,6 +347,11 @@ public class AuthServiceImpl implements AuthService {
         if (email == null || email.isBlank()) {
             throw new BadRequestException("Email không được để trống");
         }
+        if (request.getOtp() == null || request.getOtp().isBlank()
+                || request.getNewPassword() == null || request.getNewPassword().isBlank()
+                || request.getConfirmPassword() == null || request.getConfirmPassword().isBlank()) {
+            throw new BadRequestException("Thông tin đặt lại mật khẩu không hợp lệ");
+        }
 
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new BadRequestException("Mật khẩu xác nhận không khớp");

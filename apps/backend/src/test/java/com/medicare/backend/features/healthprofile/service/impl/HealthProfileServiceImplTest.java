@@ -18,6 +18,7 @@ import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileFullUpdateRequest;
+import com.medicare.backend.features.healthprofile.dto.request.MedicalInfoUpdateRequest;
 import com.medicare.backend.features.healthprofile.dto.response.HealthProfileResponse;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.mapper.HealthProfileMapper;
@@ -65,6 +66,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -148,6 +150,19 @@ class HealthProfileServiceImplTest {
         verify(healthProfileRepository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void updatePayloads_rejectNullBeforeSecurityOrPersistence() {
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.updateHealthProfile(100L, null));
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.updateFullHealthProfile(100L, null));
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.updateMedicalInfo(100L, null));
+
+        verifyNoInteractions(familySecurityUtil, healthProfileRepository, healthProfileMapper,
+                growthRecordRepository, profilePrivacyGrantRepository, appointmentRepository,
+                bookingRequestRepository, medicationRepository, cacheManager);
+    }
     @Test
     void createHealthProfile_rejectsGenericDependentCreation() {
         HealthProfileCreateRequest request = HealthProfileCreateRequest.builder()

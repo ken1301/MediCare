@@ -241,6 +241,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse updateHealthProfile(Long id, HealthProfileUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Health profile update request is required");
+        }
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -264,6 +267,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse updateFullHealthProfile(Long id, HealthProfileFullUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Full health profile update request is required");
+        }
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -357,6 +363,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse updateMedicalInfo(Long id, MedicalInfoUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Medical info update request is required");
+        }
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
