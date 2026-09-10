@@ -83,6 +83,9 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public MedicationResponse createMedication(Long profileId, CreateMedicationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Medication request is required");
+        }
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
         HealthProfile profile = healthProfileRepository.findById(profileId)
@@ -111,6 +114,9 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public MedicationResponse updateMedication(Long medicationId, UpdateMedicationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Medication update request is required");
+        }
         Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 

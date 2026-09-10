@@ -129,6 +129,15 @@ public class MedicationServiceImplTest {
     }
 
     @Test
+    void createMedication_rejectsNullRequestBeforeAuthorizationOrPersistence() {
+        assertThrows(BadRequestException.class,
+                () -> medicationService.createMedication(1L, null));
+
+        verifyNoInteractions(familySecurityUtil, healthProfileRepository, medicationRepository,
+                medicationLogRepository);
+    }
+
+    @Test
     void createMedication_asNeededDoesNotCreateFixedReminderLogs() {
         CreateMedicationRequest request = new CreateMedicationRequest();
         request.setStartDate(LocalDate.now());
@@ -187,6 +196,14 @@ public class MedicationServiceImplTest {
 
         // Verify regeneration logic triggered (saveAll called for new logs)
         verify(medicationLogRepository).saveAll(anyList());
+    }
+
+    @Test
+    void updateMedication_rejectsNullRequestBeforeLookupOrAuthorization() {
+        assertThrows(BadRequestException.class,
+                () -> medicationService.updateMedication(1L, null));
+
+        verifyNoInteractions(medicationRepository, familySecurityUtil, medicationLogRepository);
     }
 
     @Test
