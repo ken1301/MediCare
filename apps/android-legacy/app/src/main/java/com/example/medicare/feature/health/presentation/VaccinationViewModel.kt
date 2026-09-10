@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.errorMessage
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.health.data.remote.VaccinationApi
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
@@ -82,10 +81,10 @@ class VaccinationViewModel(
                 )
             }
             try {
-                val response = vaccinationApi.getVaccinations(profileId)
+                val response = vaccinationApi.getVaccinationsPage(profileId, page = 0, size = 50)
                 if (requestId != currentLoadRequestId) return@launch
                 if (response.isSuccessful) {
-                    val records = response.requireList("Không thể tải dữ liệu tiêm chủng")
+                    val records = response.requireData("Không thể tải dữ liệu tiêm chủng").content
                     _uiState.update { current ->
                         if (requestId != currentLoadRequestId) current
                         else current.copy(

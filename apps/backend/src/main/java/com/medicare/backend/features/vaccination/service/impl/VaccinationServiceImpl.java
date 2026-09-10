@@ -1,5 +1,6 @@
 package com.medicare.backend.features.vaccination.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
@@ -21,6 +22,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.cache.CacheManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -249,6 +252,28 @@ public class VaccinationServiceImpl implements VaccinationService {
         familySecurityUtil.checkCanReadHealthProfile(profileId);
 
         List<VaccinationRecord> records = vaccinationRecordRepository.findAllByHealthProfileId(profileId);
+
+        return mapRecordsWithDoses(records);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<VaccinationRecordResponse> getVaccinationHistoryPage(Long profileId, Pageable pageable) {
+        familySecurityUtil.checkCanReadHealthProfile(profileId);
+        Page<VaccinationRecord> page = vaccinationRecordRepository
+                .findPageByHealthProfileIdOrderByCreatedAtAscIdAsc(profileId, pageable);
+        List<VaccinationRecordResponse> content = mapRecordsWithDoses(page.getContent());
+        return PageResponse.<VaccinationRecordResponse>builder()
+                .content(content)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
+    }
+
+    private List<VaccinationRecordResponse> mapRecordsWithDoses(List<VaccinationRecord> records) {
 
         if (records.isEmpty()) {
             return List.of();

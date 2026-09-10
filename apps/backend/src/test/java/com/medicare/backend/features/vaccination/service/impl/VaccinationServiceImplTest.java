@@ -12,6 +12,8 @@ import com.medicare.backend.features.vaccination.enums.DoseStatus;
 import com.medicare.backend.features.vaccination.mapper.VaccinationMapper;
 import com.medicare.backend.features.vaccination.repository.VaccinationDoseRepository;
 import com.medicare.backend.features.vaccination.repository.VaccinationRecordRepository;
+import com.medicare.backend.features.vaccination.dto.response.VaccinationRecordResponse;
+import com.medicare.backend.core.api.PageResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.CacheManager;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -31,6 +35,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
@@ -407,6 +412,28 @@ public class VaccinationServiceImplTest {
         verify(vaccinationDoseRepository, never()).findAllByVaccinationRecordIdOrderByDoseNumberAsc(anyLong());
         verify(vaccinationMapper).toRecordResponseWithDoses(record, List.of(dose1));
         verify(vaccinationMapper).toRecordResponseWithDoses(secondRecord, List.of(secondDose));
+    }
+
+    @Test
+    void getVaccinationHistoryPage_preservesPageMetadataAndBatchesDoses() {
+        when(vaccinationRecordRepository.findPageByHealthProfileIdOrderByCreatedAtAscIdAsc(
+                eq(1L), eq(PageRequest.of(1, 1))))
+                .thenReturn(new PageImpl<>(List.of(record), PageRequest.of(1, 1), 2));
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(List.of(1L)))
+                .thenReturn(List.of(dose1));
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(record.getHealthProfile());
+
+        PageResponse<VaccinationRecordResponse> response = vaccinationService
+                .getVaccinationHistoryPage(1L, PageRequest.of(1, 1));
+
+        assertEquals(1, response.getPage());
+        assertEquals(1, response.getSize());
+        assertEquals(2L, response.getTotalElements());
+        assertEquals(2, response.getTotalPages());
+        assertTrue(response.isLast());
+        assertEquals(1, response.getContent().size());
+        verify(vaccinationDoseRepository)
+                .findAllByVaccinationRecordIdInOrderByRecordIdAndDoseNumber(List.of(1L));
     }
 
     @Test

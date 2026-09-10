@@ -1,6 +1,7 @@
 package com.medicare.backend.features.vaccination.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.vaccination.dto.request.AdministerDoseRequest;
 import com.medicare.backend.features.vaccination.dto.request.CreateVaccinationRequest;
 import com.medicare.backend.features.vaccination.dto.request.UpdateScheduledDoseRequest;
@@ -13,6 +14,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -50,6 +54,15 @@ public class VaccinationController {
     public com.medicare.backend.core.api.ApiResponse<List<VaccinationRecordResponse>> getVaccinationHistory(@PathVariable("profileId") Long profileId) {
         List<VaccinationRecordResponse> response = vaccinationService.getVaccinationHistory(profileId);
         return ApiResponse.success(response);
+    }
+
+    @GetMapping("/health-profiles/{profileId}/vaccinations/v2")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Lấy lịch sử tiêm chủng có phân trang")
+    public ApiResponse<PageResponse<VaccinationRecordResponse>> getVaccinationHistoryPage(
+            @PathVariable("profileId") Long profileId,
+            @PageableDefault(size = 50, sort = {"createdAt", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success(vaccinationService.getVaccinationHistoryPage(profileId, pageable));
     }
 
     @PutMapping("/vaccination-doses/{doseId}")

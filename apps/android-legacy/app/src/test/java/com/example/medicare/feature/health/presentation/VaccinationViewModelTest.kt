@@ -1,6 +1,7 @@
 package com.example.medicare.feature.health.presentation
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.health.data.remote.VaccinationApi
 import com.example.medicare.feature.health.domain.model.AdministerDoseRequest
 import com.example.medicare.feature.health.domain.model.CreateVaccinationRequest
@@ -492,6 +493,30 @@ private class FakeVaccinationApi : VaccinationApi {
         profileDelays[profileId]?.let { kotlinx.coroutines.delay(it) }
         val data = recordsForProfile[profileId] ?: emptyList()
         return Response.success(ApiResponse(success = true, data = data, message = "ok"))
+    }
+
+    override suspend fun getVaccinationsPage(
+        profileId: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<VaccinationRecordResponse>>> {
+        getVaccinationsException?.let { throw it }
+        profileDelays[profileId]?.let { kotlinx.coroutines.delay(it) }
+        val data = recordsForProfile[profileId] ?: emptyList()
+        return Response.success(
+            ApiResponse(
+                success = true,
+                data = PageResponse(
+                    content = data,
+                    page = page,
+                    size = size,
+                    totalElements = data.size.toLong(),
+                    totalPages = if (data.isEmpty()) 0 else 1,
+                    last = true
+                ),
+                message = "ok"
+            )
+        )
     }
 
     override suspend fun createVaccinationPlan(
