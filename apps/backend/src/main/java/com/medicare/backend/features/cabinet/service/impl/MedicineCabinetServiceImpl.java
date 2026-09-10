@@ -1,5 +1,6 @@
 package com.medicare.backend.features.cabinet.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.medicare.backend.features.medication.enums.MedicineUnit;
@@ -401,6 +403,27 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         return medicines.stream()
                 .map(cabinetMapper::toMedicineResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<CabinetMedicineResponse> getMedicinesPage(Long cabinetId, String status, Pageable pageable) {
+        MedicineCabinet cabinet = cabinetRepository.findById(cabinetId)
+                .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
+        assertCabinetAccess(cabinet);
+
+        org.springframework.data.domain.Page<CabinetMedicine> medicines;
+        if ("expired".equalsIgnoreCase(status)) {
+            medicines = medicineRepository.findExpiredPageByCabinetId(
+                    cabinetId, LocalDate.now(BUSINESS_ZONE), pageable);
+        } else if ("low-stock".equalsIgnoreCase(status)) {
+            medicines = medicineRepository.findLowStockPageByCabinetId(
+                    cabinetId, new BigDecimal("5"), pageable);
+        } else {
+            medicines = medicineRepository.findPageByCabinetId(cabinetId, pageable);
+        }
+
+        return PageResponse.of(medicines.map(cabinetMapper::toMedicineResponse));
     }
 
     private void assertCabinetAccess(MedicineCabinet cabinet) {

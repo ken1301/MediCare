@@ -1,6 +1,7 @@
 package com.medicare.backend.features.cabinet.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.cabinet.dto.request.CabinetCreateRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineRequest;
 import com.medicare.backend.features.cabinet.dto.request.CabinetMedicineUpdateRequest;
@@ -21,6 +22,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -78,5 +82,14 @@ public class MedicineCabinetController {
             @RequestParam(required = false, defaultValue = "all") String status) {
         List<CabinetMedicineResponse> responses = medicineCabinetService.getMedicines(id, status);
         return ApiResponse.success("Lấy danh sách thuốc thành công", responses);
+    }
+
+    @GetMapping("/cabinets/{id}/medicines/v2")
+    public ApiResponse<PageResponse<CabinetMedicineResponse>> getMedicinesPage(
+            @PathVariable("id") Long id,
+            @RequestParam(required = false, defaultValue = "all") String status,
+            @PageableDefault(size = 50, sort = {"medicineName", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success(medicineCabinetService.getMedicinesPage(id, status, pageable));
     }
 }

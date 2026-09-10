@@ -33,6 +33,9 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.TimeZone;
 
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,6 +86,36 @@ class MedicineCabinetServiceImplTest {
         verify(familyRepository, never()).findById(20L);
         verify(cabinetRepository).findByFamilyId(20L);
         verify(cabinetRepository).save(any(MedicineCabinet.class));
+    }
+
+    @Test
+    void getMedicinesPage_preservesFamilyAuthorizationAndExpiredFilterMetadata() {
+        Family family = new Family();
+        family.setId(20L);
+        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
+        cabinet.setId(10L);
+        CabinetMedicine medicine = CabinetMedicine.builder()
+                .cabinet(cabinet)
+                .medicineName("Paracetamol")
+                .build();
+        PageRequest pageRequest = PageRequest.of(1, 2);
+
+        when(cabinetRepository.findById(10L)).thenReturn(Optional.of(cabinet));
+        when(medicineRepository.findExpiredPageByCabinetId(
+                anyLong(), any(LocalDate.class), org.mockito.ArgumentMatchers.eq(pageRequest)))
+                .thenReturn(new PageImpl<>(java.util.List.of(medicine), pageRequest, 5));
+        when(cabinetMapper.toMedicineResponse(medicine)).thenReturn(null);
+
+        com.medicare.backend.core.api.PageResponse<CabinetMedicineResponse> response =
+                service.getMedicinesPage(10L, "expired", pageRequest);
+
+        assertEquals(1, response.getPage());
+        assertEquals(2, response.getSize());
+        assertEquals(5, response.getTotalElements());
+        assertEquals(3, response.getTotalPages());
+        verify(familySecurityUtil).checkUserBelongsToFamily(20L);
+        verify(medicineRepository).findExpiredPageByCabinetId(
+                anyLong(), any(LocalDate.class), org.mockito.ArgumentMatchers.eq(pageRequest));
     }
 
     @Test
