@@ -165,6 +165,29 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void familyMutationIdentifiers_rejectNonPositiveBeforeAuthenticationOrLookup() {
+        assertThrows(BadRequestException.class, () -> familyService.handleInvitation(0L, new UpdateInvitationRequest()));
+        assertThrows(BadRequestException.class, () -> familyService.cancelInvitation(FAMILY_ID, 0L));
+        assertThrows(BadRequestException.class, () -> familyService.updateMemberRole(FAMILY_ID, 0L, new UpdateRoleRequest()));
+        assertThrows(BadRequestException.class, () -> familyService.removeMember(FAMILY_ID, 0L));
+
+        TransferOwnershipRequest transferRequest = new TransferOwnershipRequest();
+        assertThrows(BadRequestException.class, () -> familyService.transferOwnership(FAMILY_ID, transferRequest));
+
+        verifyNoInteractions(
+                familyRepository,
+                familyMemberRepository,
+                familyInvitationRepository,
+                userRepository,
+                familyMapper,
+                healthProfileRepository,
+                profilePrivacyGrantRepository,
+                familyLifecycleAuditLogRepository,
+                notificationService
+        );
+    }
+
+    @Test
     void updateMemberRole_rejectsMemberRequesterBeforeMutation() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.MEMBER);
         when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))

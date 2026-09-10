@@ -397,6 +397,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Override
     @Transactional
     public void handleInvitation(Long invitationId, UpdateInvitationRequest request) {
+        requirePositiveInvitationId(invitationId);
         if (request == null) {
             throw new BadRequestException("Invitation update request is required");
         }
@@ -525,6 +526,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void updateMemberRole(Long familyId, Long memberId, UpdateRoleRequest request) {
         requirePositiveFamilyId(familyId);
+        requirePositiveMemberId(memberId);
         if (request == null) {
             throw new BadRequestException("Family role update request is required");
         }
@@ -603,6 +605,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void removeMember(Long familyId, Long memberId) {
         requirePositiveFamilyId(familyId);
+        requirePositiveMemberId(memberId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember requester = requireMembership(familyId, currentUser.getId());
@@ -647,6 +650,7 @@ public class FamilyServiceImpl implements FamilyService {
         if (request == null) {
             throw new BadRequestException("Ownership transfer request is required");
         }
+        requirePositiveMemberId(request.getTargetMemberId());
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyMember currentOwner = requireMembership(familyId, currentUser.getId());
@@ -687,6 +691,7 @@ public class FamilyServiceImpl implements FamilyService {
     @Transactional
     public void cancelInvitation(Long familyId, Long invitationId) {
         requirePositiveFamilyId(familyId);
+        requirePositiveInvitationId(invitationId);
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
         FamilyInvitation invitation = familyInvitationRepository.findByIdForUpdate(invitationId)
@@ -792,6 +797,18 @@ public class FamilyServiceImpl implements FamilyService {
     private void requirePositiveFamilyId(Long familyId) {
         if (familyId == null || familyId <= 0L) {
             throw new BadRequestException("Family id must be positive");
+        }
+    }
+
+    private void requirePositiveMemberId(Long memberId) {
+        if (memberId == null || memberId <= 0L) {
+            throw new BadRequestException("Family member id must be positive");
+        }
+    }
+
+    private void requirePositiveInvitationId(Long invitationId) {
+        if (invitationId == null || invitationId <= 0L) {
+            throw new BadRequestException("Invitation id must be positive");
         }
     }
 
