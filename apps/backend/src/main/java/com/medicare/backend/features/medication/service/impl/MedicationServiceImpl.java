@@ -505,6 +505,9 @@ public class MedicationServiceImpl implements MedicationService {
     }
 
     private void validateDates(LocalDate start, LocalDate end) {
+        if (start == null) {
+            throw new BadRequestException("Ngày bắt đầu không được để trống");
+        }
         if (end != null && end.isBefore(start)) {
             throw new BadRequestException("Ngày kết thúc không được trước ngày bắt đầu");
         }

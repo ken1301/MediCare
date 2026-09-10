@@ -129,6 +129,20 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void createBookingRequest_rejectsMissingDoctorIdBeforeAuthenticationOrLocks() {
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setHealthProfileId(50L);
+        request.setRequestType(com.medicare.backend.features.booking.enums.BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need online consultation");
+
+        assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(request));
+
+        verifyNoInteractions(bookingRequestRepository, consultationThreadRepository, userRepository,
+                doctorVerificationRepository, healthProfileRepository, appointmentRepository,
+                familySecurityUtil, notificationService);
+    }
+
+    @Test
     void nullCancelPayload_failsClosedBeforeAuthenticationOrRepositoryAccess() {
         assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(1L, null));
 

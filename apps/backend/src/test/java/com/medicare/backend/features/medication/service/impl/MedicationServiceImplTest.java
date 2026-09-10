@@ -138,6 +138,22 @@ public class MedicationServiceImplTest {
     }
 
     @Test
+    void createMedication_rejectsEndDateWithoutStartDateBeforePersistence() {
+        CreateMedicationRequest request = new CreateMedicationRequest();
+        request.setEndDate(LocalDate.now().plusDays(1));
+        request.setFrequency(MedicationFrequency.AS_NEEDED);
+
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(1L);
+        when(healthProfileRepository.findById(1L)).thenReturn(Optional.of(profile));
+
+        assertThrows(BadRequestException.class,
+                () -> medicationService.createMedication(1L, request));
+
+        verify(medicationRepository, never()).save(any());
+        verifyNoInteractions(medicationLogRepository);
+    }
+
+    @Test
     void createMedication_asNeededDoesNotCreateFixedReminderLogs() {
         CreateMedicationRequest request = new CreateMedicationRequest();
         request.setStartDate(LocalDate.now());

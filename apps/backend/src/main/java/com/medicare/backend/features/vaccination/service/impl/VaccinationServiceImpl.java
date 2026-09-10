@@ -60,7 +60,7 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse createVaccinationPlan(Long profileId, CreateVaccinationRequest request) {
-        if (request == null || request.getDate() == null) {
+        if (request == null || request.getDate() == null || request.getDoseNumber() == null) {
             throw new BadRequestException("Thông tin mũi tiêm không hợp lệ");
         }
         DoseStatus targetStatus = parseDoseStatus(request.getStatus());

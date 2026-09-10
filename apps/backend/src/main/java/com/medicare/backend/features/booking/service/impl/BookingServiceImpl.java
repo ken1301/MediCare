@@ -84,6 +84,9 @@ public class BookingServiceImpl implements BookingService {
         if (request == null) {
             throw new BadRequestException("Booking request is required");
         }
+        if (request.getDoctorId() == null) {
+            throw new BadRequestException("Doctor ID is required");
+        }
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         
