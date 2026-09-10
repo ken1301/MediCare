@@ -1,5 +1,6 @@
 package com.medicare.backend.features.doctorverification.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.appointment.entity.Appointment;
@@ -34,6 +35,8 @@ import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -118,6 +121,14 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<DoctorVerificationResponse> getPendingRequestsPage(Pageable pageable) {
+        return PageResponse.of(doctorVerificationRepository
+                .findPageByStatusOrderByCreatedAtAscIdAsc(VerificationStatus.PENDING, pageable)
+                .map(this::toResponse));
     }
 
     @Override
@@ -229,6 +240,39 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                             .build();
                 })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<DoctorSummaryResponse> getAllDoctorsPage(Pageable pageable) {
+        Page<User> doctors = userRepository.findByRoleOrderByCreatedAtDescIdDesc(Role.DOCTOR, pageable);
+        List<Long> doctorIds = doctors.getContent().stream()
+                .map(User::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Map<Long, DoctorVerification> verificationByUserId = new HashMap<>();
+        if (!doctorIds.isEmpty()) {
+            for (DoctorVerification verification : doctorVerificationRepository.findAllByUserIdIn(doctorIds)) {
+                if (verification.getUser() != null && verification.getUser().getId() != null) {
+                    verificationByUserId.putIfAbsent(verification.getUser().getId(), verification);
+                }
+            }
+        }
+        return PageResponse.of(doctors.map(user -> toDoctorSummary(user, verificationByUserId.get(user.getId()))));
+    }
+
+    private DoctorSummaryResponse toDoctorSummary(User user, DoctorVerification verification) {
+        return DoctorSummaryResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .certificationNumber(verification != null ? verification.getCertificationNumber() : null)
+                .specialty(verification != null ? verification.getSpecialty() : null)
+                .hospitalName(verification != null ? verification.getHospitalName() : null)
+                .documentUrl(verification != null ? verification.getDocumentUrl() : null)
+                .approvedAt(verification != null ? verification.getUpdatedAt() : null)
+                .build();
     }
 
     @Override

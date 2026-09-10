@@ -36,6 +36,8 @@ import org.mockito.InjectMocks;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.Arrays;
 import java.util.List;
@@ -170,6 +172,24 @@ class DoctorVerificationServiceTest {
 
         verify(mediaService).bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, null);
         verify(doctorVerificationRepository).save(any(DoctorVerification.class));
+    }
+
+    @Test
+    void getPendingRequestsPage_preservesPageMetadata() {
+        DoctorVerification verification = DoctorVerification.builder()
+                .user(testUser)
+                .status(VerificationStatus.PENDING)
+                .build();
+        verification.setId(7L);
+        when(doctorVerificationRepository.findPageByStatusOrderByCreatedAtAscIdAsc(
+                eq(VerificationStatus.PENDING), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(verification), PageRequest.of(0, 1), 4));
+
+        var response = doctorVerificationService.getPendingRequestsPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(4, response.getTotalElements());
+        assertEquals(4, response.getTotalPages());
     }
 
     @Test

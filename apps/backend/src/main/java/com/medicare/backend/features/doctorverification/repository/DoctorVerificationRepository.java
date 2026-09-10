@@ -35,6 +35,12 @@ public interface DoctorVerificationRepository extends JpaRepository<DoctorVerifi
     List<DoctorVerification> findAllByStatusOrderByCreatedAtAsc(VerificationStatus status);
 
     @EntityGraph(attributePaths = "user")
+    Page<DoctorVerification> findPageByStatusOrderByCreatedAtAscIdAsc(
+            VerificationStatus status,
+            Pageable pageable
+    );
+
+    @EntityGraph(attributePaths = "user")
     List<DoctorVerification> findAllByStatusOrderByUpdatedAtDesc(VerificationStatus status);
 
     @EntityGraph(attributePaths = "user")

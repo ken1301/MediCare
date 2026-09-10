@@ -1,12 +1,16 @@
 package com.medicare.backend.features.doctorverification.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
 import com.medicare.backend.features.doctorverification.service.DoctorVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +36,13 @@ public class AdminVerificationController {
         return ApiResponse.success(doctorVerificationService.getPendingRequests());
     }
 
+    @GetMapping("/pending/v2")
+    public ApiResponse<PageResponse<DoctorVerificationResponse>> getPendingRequestsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success(doctorVerificationService.getPendingRequestsPage(pageable));
+    }
+
     @PatchMapping("/{id}/approve")
     public ApiResponse<DoctorVerificationResponse> approveRequest(@PathVariable("id") Long id) {
         return ApiResponse.success("Đã phê duyệt hồ sơ bác sĩ", doctorVerificationService.approveRequest(id));
@@ -47,6 +58,13 @@ public class AdminVerificationController {
     @GetMapping("/doctors")
     public ApiResponse<List<DoctorSummaryResponse>> getAllDoctors() {
         return ApiResponse.success(doctorVerificationService.getAllDoctors());
+    }
+
+    @GetMapping("/doctors/v2")
+    public ApiResponse<PageResponse<DoctorSummaryResponse>> getAllDoctorsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(doctorVerificationService.getAllDoctorsPage(pageable));
     }
 
     @PatchMapping("/doctors/{userId}/revoke")

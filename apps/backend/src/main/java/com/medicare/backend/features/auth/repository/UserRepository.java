@@ -26,6 +26,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByVerificationToken(String token);
     Optional<User> findByResetPasswordToken(String token);
     List<User> findAllByRoleOrderByCreatedAtDesc(Role role);
+    org.springframework.data.domain.Page<User> findByRoleOrderByCreatedAtDescIdDesc(
+            Role role,
+            org.springframework.data.domain.Pageable pageable
+    );
     long countByRole(Role role);
     long countByRoleAndIsActiveTrue(Role role);
 
