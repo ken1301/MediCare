@@ -258,6 +258,7 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 
 - Khi CI/CD được kích hoạt lại, thay đổi phát hành phải đi qua pull request, review và toàn bộ kiểm tra bắt buộc; trong thời gian tạm vô hiệu hóa, phải chạy và lưu kết quả kiểm thử local trước khi cập nhật `main`.
 - Release candidate được kiểm tra trên môi trường staging tách biệt trước khi tạo tag theo dạng `vMAJOR.MINOR.PATCH`.
+- Rollback chỉ dùng `infra/release/rollback.sh` với image digest bất biến, `CONFIRM_ROLLBACK=YES` và `ROLLBACK_SCHEMA_VERSION` đúng với migration Flyway cao nhất có trong backend artifact; script sẽ chặn rollback nếu database mới hơn artifact.
 - Chỉ công bố artifact được tạo từ commit/tag đã xác định; không đưa secret, dữ liệu người dùng, database dump, file build hoặc tài liệu vận hành nội bộ vào release.
 - Báo cáo lỗi bảo mật đi theo [SECURITY.md](SECURITY.md); không đăng thông tin nhạy cảm trong issue công khai.
 - Đóng góp mới phải giữ nguyên các contract API, phân quyền, kiểm soát dữ liệu và cảnh báo y tế đã mô tả trong README.
