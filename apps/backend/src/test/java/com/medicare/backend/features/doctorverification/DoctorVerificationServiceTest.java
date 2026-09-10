@@ -511,6 +511,23 @@ class DoctorVerificationServiceTest {
     }
 
     @Test
+    void submitRequest_rejectsNullPayloadBeforeAuthenticationOrPersistence() {
+        assertThrows(BadRequestException.class,
+                () -> doctorVerificationService.submitRequest(null));
+
+        verifyNoInteractions(familySecurityUtil, userRepository, doctorVerificationRepository,
+                mediaService);
+    }
+
+    @Test
+    void rejectRequest_rejectsNullPayloadBeforeLookupOrMutation() {
+        assertThrows(BadRequestException.class,
+                () -> doctorVerificationService.rejectRequest(10L, null));
+
+        verifyNoInteractions(doctorVerificationRepository, userRepository, notificationService);
+    }
+
+    @Test
     void rejectRequest_shouldSaveRejectionReason_whenPending() {
         DoctorVerification pendingVerification = DoctorVerification.builder()
                 .user(testUser)

@@ -139,6 +139,9 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public AdminUserStatusUpdateResponse updateUserStatus(Long userId, AdminUserStatusUpdateRequest request, User currentAdmin) {
+        if (request == null) {
+            throw new BadRequestException("Admin user status request is required");
+        }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + userId));
         String normalizedReason = requireNormalizedReason(request.getReason());
@@ -191,6 +194,9 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public AdminUserRoleUpdateResponse updateUserRole(Long userId, AdminUserRoleUpdateRequest request, User currentAdmin) {
+        if (request == null) {
+            throw new BadRequestException("Admin user role request is required");
+        }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + userId));
         String normalizedReason = requireNormalizedReason(request.getReason());

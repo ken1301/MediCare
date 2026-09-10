@@ -63,6 +63,9 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public DoctorVerificationResponse submitRequest(SubmitDoctorVerificationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Doctor verification request is required");
+        }
         User authenticatedUser = familySecurityUtil.getCurrentUser();
         User currentUser = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(authenticatedUser.getId()))
                 .stream()
@@ -162,6 +165,9 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     @Override
     @Transactional
     public DoctorVerificationResponse rejectRequest(Long requestId, RejectDoctorVerificationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Doctor verification rejection request is required");
+        }
         DoctorVerification verification = lockVerificationAndUser(requestId).verification();
 
         if (verification.getStatus() == VerificationStatus.APPROVED) {

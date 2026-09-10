@@ -85,6 +85,24 @@ class AdminServiceImplTest {
     }
 
     @Test
+    void updateUserStatus_rejectsNullPayloadBeforeLookupOrMutation() {
+        assertThrows(BadRequestException.class,
+                () -> adminService.updateUserStatus(3L, null, admin(1L)));
+
+        verifyNoInteractions(userRepository, notificationService, adminUserAuditLogRepository,
+                refreshTokenSessionService);
+    }
+
+    @Test
+    void updateUserRole_rejectsNullPayloadBeforeLookupOrMutation() {
+        assertThrows(BadRequestException.class,
+                () -> adminService.updateUserRole(3L, null, admin(1L)));
+
+        verifyNoInteractions(userRepository, notificationService, adminUserAuditLogRepository,
+                refreshTokenSessionService);
+    }
+
+    @Test
     void updateUserStatus_rejectsSelfBan() {
         User admin = admin(1L);
         AdminUserStatusUpdateRequest request = new AdminUserStatusUpdateRequest();
