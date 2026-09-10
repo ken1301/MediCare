@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.springframework.data.redis.core.RedisTemplate;
@@ -112,6 +113,29 @@ class AuthServiceImplTest {
         assertThrows(BadRequestException.class, () -> authService.updateCurrentUser(request));
 
         verify(userRepository, never()).save(user);
+    }
+
+    @Test
+    void authMutationPayloads_rejectNullBeforeExternalStateAccess() {
+        assertThrows(BadRequestException.class, () -> authService.register(null));
+        assertThrows(BadRequestException.class, () -> authService.login(null));
+        assertThrows(BadRequestException.class, () -> authService.updateCurrentUser(null));
+        assertThrows(BadRequestException.class, () -> authService.forgotPassword(null));
+        assertThrows(BadRequestException.class, () -> authService.resetPassword(null));
+        assertThrows(BadRequestException.class, () -> authService.loginWithGoogle(null));
+
+        verifyNoInteractions(
+                userRepository,
+                healthProfileRepository,
+                passwordEncoder,
+                jwtService,
+                authenticationManager,
+                userMapper,
+                passwordResetMailService,
+                redisTemplate,
+                redisAtomicCounter,
+                refreshTokenSessionService
+        );
     }
 
     @Test

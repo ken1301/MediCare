@@ -96,6 +96,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Register request is required");
+        }
         String email = canonicalize(request.getEmail());
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("Account", "email", email);
@@ -129,6 +132,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(LoginRequest request) {
         try {
+            if (request == null) {
+                throw new BadRequestException("Login request is required");
+            }
             String email = canonicalize(request.getEmail());
 
             authenticationManager.authenticate(
@@ -258,6 +264,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public UserInfoResponse updateCurrentUser(
             com.medicare.backend.features.auth.dto.request.UpdateUserRequest request) {
+        if (request == null) {
+            throw new BadRequestException("User update request is required");
+        }
         String email = canonicalize(SecurityContextHolder.getContext().getAuthentication().getName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
@@ -301,6 +310,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void forgotPassword(ForgotPasswordRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Forgot password request is required");
+        }
         String email = canonicalize(request.getEmail());
         if (email == null || email.isBlank()) {
             throw new BadRequestException("Email không được để trống");
@@ -328,6 +340,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Reset password request is required");
+        }
         String email = canonicalize(request.getEmail());
         if (email == null || email.isBlank()) {
             throw new BadRequestException("Email không được để trống");
@@ -365,6 +380,10 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
+        if (request == null) {
+            recordMetric(METRIC_GOOGLE_LOGIN, OUTCOME_REJECTED);
+            throw new BadRequestException("Google login request is required");
+        }
         GoogleIdToken idToken;
         try {
             idToken = verifyGoogleIdToken(request.getIdToken());
