@@ -56,6 +56,13 @@ class AuthRouteSecurityIntegrationTest {
     }
 
     @Test
+    void publicArticleFeedV2RemainsPublicForClientRollout() throws Exception {
+        mockMvc.perform(get("/articles/v2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
     void malformedBearerTokenCannotReachProtectedCurrentUserRoute() throws Exception {
         mockMvc.perform(get("/auth/me")
                         .header("Authorization", "Bearer malformed-token"))
