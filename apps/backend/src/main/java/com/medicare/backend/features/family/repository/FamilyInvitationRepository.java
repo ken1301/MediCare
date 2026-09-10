@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Repository
 public interface FamilyInvitationRepository extends JpaRepository<FamilyInvitation, Long> {
@@ -29,6 +31,27 @@ public interface FamilyInvitationRepository extends JpaRepository<FamilyInvitati
             @Param("senderId") Long senderId,
             @Param("pending") InvitationStatus pending,
             @Param("now") Instant now
+    );
+
+    @EntityGraph(attributePaths = {"family", "sender"})
+    @Query(value = """
+            select invitation
+            from FamilyInvitation invitation
+            where invitation.sender.id = :senderId
+              and (invitation.status <> :pending or invitation.expiresAt > :now)
+            order by invitation.createdAt desc, invitation.id desc
+            """,
+            countQuery = """
+            select count(invitation)
+            from FamilyInvitation invitation
+            where invitation.sender.id = :senderId
+              and (invitation.status <> :pending or invitation.expiresAt > :now)
+            """)
+    Page<FamilyInvitation> findSentInvitationsPage(
+            @Param("senderId") Long senderId,
+            @Param("pending") InvitationStatus pending,
+            @Param("now") Instant now,
+            Pageable pageable
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -56,6 +79,30 @@ public interface FamilyInvitationRepository extends JpaRepository<FamilyInvitati
             @Param("email") String email,
             @Param("pending") InvitationStatus pending,
             @Param("now") Instant now
+    );
+
+    @EntityGraph(attributePaths = {"family", "sender"})
+    @Query(value = """
+            select invitation
+            from FamilyInvitation invitation
+            where (invitation.recipient.id = :userId
+               or lower(invitation.recipientEmail) = lower(:email))
+              and (invitation.status <> :pending or invitation.expiresAt > :now)
+            order by invitation.createdAt desc, invitation.id desc
+            """,
+            countQuery = """
+            select count(invitation)
+            from FamilyInvitation invitation
+            where (invitation.recipient.id = :userId
+               or lower(invitation.recipientEmail) = lower(:email))
+              and (invitation.status <> :pending or invitation.expiresAt > :now)
+            """)
+    Page<FamilyInvitation> findReceivedInvitationsPage(
+            @Param("userId") Long userId,
+            @Param("email") String email,
+            @Param("pending") InvitationStatus pending,
+            @Param("now") Instant now,
+            Pageable pageable
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)

@@ -1,5 +1,6 @@
 package com.medicare.backend.features.family.service.impl;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
@@ -55,6 +56,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -326,6 +328,19 @@ public class FamilyServiceImpl implements FamilyService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<FamilyInvitationResponse> getReceivedInvitationsPage(Pageable pageable) {
+        User currentUser = getCurrentUser();
+        return PageResponse.of(familyInvitationRepository.findReceivedInvitationsPage(
+                currentUser.getId(),
+                currentUser.getEmail(),
+                InvitationStatus.PENDING,
+                Instant.now(),
+                pageable
+        ).map(this::toInvitationResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<FamilyInvitationResponse> getSentInvitations() {
         User currentUser = getCurrentUser();
         return familyInvitationRepository.findAllBySenderIdForDisplay(
@@ -335,6 +350,18 @@ public class FamilyServiceImpl implements FamilyService {
         ).stream()
                 .map(this::toInvitationResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<FamilyInvitationResponse> getSentInvitationsPage(Pageable pageable) {
+        User currentUser = getCurrentUser();
+        return PageResponse.of(familyInvitationRepository.findSentInvitationsPage(
+                currentUser.getId(),
+                InvitationStatus.PENDING,
+                Instant.now(),
+                pageable
+        ).map(this::toInvitationResponse));
     }
 
     @Override

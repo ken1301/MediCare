@@ -43,15 +43,17 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -231,6 +233,30 @@ class FamilyServiceRoleContractTest {
 
         BadRequestException exception = assertThrows(BadRequestException.class, () -> familyService.getJoinCode());
         assertEquals("Vui lòng chọn gia đình đang hoạt động trước khi thực hiện thao tác này", exception.getMessage());
+    }
+
+    @Test
+    void getReceivedInvitationsPage_preservesRecipientScopeAndPageMetadata() {
+        FamilyInvitation invitation = invitation(501L, targetUser, InvitationStatus.PENDING);
+        when(familyInvitationRepository.findReceivedInvitationsPage(
+                eq(requester.getId()),
+                eq(requester.getEmail()),
+                eq(InvitationStatus.PENDING),
+                any(Instant.class),
+                any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(invitation), PageRequest.of(0, 1), 3));
+
+        var response = familyService.getReceivedInvitationsPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(3, response.getTotalElements());
+        assertEquals(3, response.getTotalPages());
+        verify(familyInvitationRepository).findReceivedInvitationsPage(
+                eq(requester.getId()),
+                eq(requester.getEmail()),
+                eq(InvitationStatus.PENDING),
+                any(Instant.class),
+                any(PageRequest.class));
     }
 
     @Test
