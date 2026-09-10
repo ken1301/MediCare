@@ -1,6 +1,7 @@
 package com.medicare.backend.features.healthprofile.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.features.auth.entity.User;
@@ -40,6 +41,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -168,8 +171,24 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .map(healthProfileMapper::toResponse)
                 .collect(Collectors.toList());
 
+        enrichFamilyProfileResponses(responses);
+        return responses;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<HealthProfileResponse> getFamilyHealthProfilesPage(Long familyId, Pageable pageable) {
+        familySecurityUtil.checkUserBelongsToFamily(familyId);
+        Page<HealthProfileResponse> responsePage = healthProfileRepository
+                .findReadablePageByFamilyIdAndDeletedAtIsNull(familyId, pageable)
+                .map(healthProfileMapper::toResponse);
+        enrichFamilyProfileResponses(responsePage.getContent());
+        return PageResponse.of(responsePage);
+    }
+
+    private void enrichFamilyProfileResponses(List<HealthProfileResponse> responses) {
         if (responses.isEmpty()) {
-            return responses;
+            return;
         }
 
         List<Long> profileIds = responses.stream()
@@ -177,7 +196,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .filter(java.util.Objects::nonNull)
                 .toList();
         if (profileIds.isEmpty()) {
-            return responses;
+            return;
         }
         Map<Long, GrowthRecord> latestHeights = indexGrowthRecords(
                 growthRecordRepository.findLatestHeightByHealthProfileIds(profileIds));
@@ -186,7 +205,6 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         responses.forEach(response -> applyLatestMetrics(
                 response, latestHeights.get(response.getId()), latestWeights.get(response.getId())));
-        return responses;
     }
 
     private List<HealthProfile> deduplicateMemberProfiles(List<HealthProfile> profiles, Long familyId) {

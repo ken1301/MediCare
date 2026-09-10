@@ -431,6 +431,58 @@ class FamilyProfileAuthorizationIntegrationTest {
                 .andExpect(jsonPath("$.success").value(false));
     }
 
+    @Test
+    void pagedFamilyProfileReadPreservesDeduplicationAndPrivacyBoundary() throws Exception {
+        User owner = userRepository.saveAndFlush(user("paged-owner@example.com", "Paged owner"));
+        User viewer = userRepository.saveAndFlush(user("paged-viewer@example.com", "Paged viewer"));
+        User outsider = userRepository.saveAndFlush(user("paged-outsider@example.com", "Paged outsider"));
+
+        Family family = familyRepository.saveAndFlush(family("Paged family", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(family, owner, FamilyRole.OWNER),
+                member(family, viewer, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile personalProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(owner)
+                        .fullName("Paged personal")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAndFlush(ProfilePrivacyGrant.builder()
+                .profile(personalProfile)
+                .family(family)
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .build());
+
+        HealthProfile familyProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(owner)
+                        .family(family)
+                        .fullName("Paged family-owned")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+
+        mockMvc.perform(get("/families/{familyId}/health-profiles/v2", family.getId())
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header("Authorization", "Bearer " + jwtService.generateToken(viewer))
+                        .header("X-Family-Id", family.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(familyProfile.getId()))
+                .andExpect(jsonPath("$.data.content[0].fullName").value("Paged family-owned"));
+
+        mockMvc.perform(get("/families/{familyId}/health-profiles/v2", family.getId())
+                        .header("Authorization", "Bearer " + jwtService.generateToken(outsider))
+                        .header("X-Family-Id", family.getId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
     private String removeMemberInTransaction(
             User owner,
             Long familyId,

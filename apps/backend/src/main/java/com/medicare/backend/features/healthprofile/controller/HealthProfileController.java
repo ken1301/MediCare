@@ -1,6 +1,7 @@
 package com.medicare.backend.features.healthprofile.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileCreateRequest;
 import com.medicare.backend.features.healthprofile.dto.request.HealthProfileUpdateRequest;
@@ -13,6 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -52,6 +56,15 @@ public class HealthProfileController {
     public ApiResponse<List<HealthProfileResponse>> getFamilyHealthProfiles(@PathVariable("familyId") Long familyId) {
         List<HealthProfileResponse> profiles = healthProfileService.getFamilyHealthProfiles(familyId);
         return ApiResponse.success("Lấy danh sách hồ sơ sức khỏe gia đình thành công", profiles);
+    }
+
+    @GetMapping("/families/{familyId}/health-profiles/v2")
+    public ApiResponse<PageResponse<HealthProfileResponse>> getFamilyHealthProfilesPage(
+            @PathVariable("familyId") Long familyId,
+            @PageableDefault(size = 50, sort = {"createdAt", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success("Lấy danh sách hồ sơ sức khỏe gia đình thành công",
+                healthProfileService.getFamilyHealthProfilesPage(familyId, pageable));
     }
 
     @GetMapping("/health-profiles/{id}")
