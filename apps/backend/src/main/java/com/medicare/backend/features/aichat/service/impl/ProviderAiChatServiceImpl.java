@@ -82,6 +82,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         if (request == null || !Boolean.TRUE.equals(request.getConsentGiven())) {
             throw BadRequestException.internal("Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI");
         }
+        if (request.getMessage() == null || request.getMessage().trim().isEmpty()) {
+            throw BadRequestException.internal("Nội dung chat không được để trống");
+        }
 
         User currentUser = familySecurityUtil.getCurrentUser();
 
