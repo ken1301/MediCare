@@ -167,13 +167,14 @@ volumes:
     name: ${MEDIA_VOLUME_NAME:-medicare_media_data}
     driver: local
   postgres_data:
-    # Keep the legacy physical volume by default so a technical rename does
-    # not silently start the application against an empty database.
-    name: ${POSTGRES_VOLUME_NAME:-carenest_postgres_data}
+    # New MediCare default. Set POSTGRES_VOLUME_NAME explicitly to a verified
+    # legacy volume only during a documented data migration.
+    name: ${POSTGRES_VOLUME_NAME:-medicare_postgres_data}
     driver: local
   redis_data:
-    # Redis data is also retained across the CareNest -> MediCare rename.
-    name: ${REDIS_VOLUME_NAME:-carenest_redis_data}
+    # New MediCare default. Set REDIS_VOLUME_NAME explicitly for a verified
+    # legacy Redis continuity migration.
+    name: ${REDIS_VOLUME_NAME:-medicare_redis_data}
     driver: local
 
 # ─────────────────────────────────────────────────────────────
