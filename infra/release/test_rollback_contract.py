@@ -11,7 +11,10 @@ class RollbackContractTest(unittest.TestCase):
     def test_rollback_requires_immutable_artifacts_and_explicit_confirmation(self):
         script = ROLLBACK_SCRIPT.read_text(encoding="utf-8")
         self.assertIn('CONFIRM_ROLLBACK:?Set CONFIRM_ROLLBACK=YES', script)
+        self.assertIn('ROLLBACK_SCHEMA_VERSION:?Set ROLLBACK_SCHEMA_VERSION', script)
         self.assertIn(r"sha256:[0-9a-f]{64}", script)
+        self.assertIn("flyway_schema_history", script)
+        self.assertIn("schema_version > ROLLBACK_SCHEMA_VERSION", script)
         self.assertIn("--no-build", script)
         self.assertIn("--pull never", script)
         self.assertNotIn("repair", script.lower())
