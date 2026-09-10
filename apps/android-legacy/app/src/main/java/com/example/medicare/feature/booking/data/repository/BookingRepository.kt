@@ -140,8 +140,8 @@ class BookingRepository(
 
     override suspend fun getConsultationMessages(threadId: Long): Result<List<com.example.medicare.feature.booking.domain.model.ConsultationMessage>> {
         return try {
-            val response = bookingApi.getConsultationMessages(threadId)
-            Result.success(response.requireList("Không thể tải tin nhắn tư vấn"))
+            val response = bookingApi.getConsultationMessagesPage(threadId, page = 0, size = 50)
+            Result.success(response.requireData("Không thể tải tin nhắn tư vấn").content)
         } catch (e: Exception) {
             Result.failure(e.userException("Không thể tải tin nhắn tư vấn"))
         }

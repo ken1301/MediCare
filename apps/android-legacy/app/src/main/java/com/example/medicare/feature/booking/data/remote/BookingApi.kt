@@ -99,4 +99,11 @@ interface BookingApi {
     suspend fun getConsultationMessages(
         @Path("threadId") threadId: Long
     ): ApiResponse<List<ConsultationMessage>>
+
+    @GET("/api/v1/consultations/threads/{threadId}/messages/v2")
+    suspend fun getConsultationMessagesPage(
+        @Path("threadId") threadId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 50
+    ): ApiResponse<PageResponse<ConsultationMessage>>
 }
