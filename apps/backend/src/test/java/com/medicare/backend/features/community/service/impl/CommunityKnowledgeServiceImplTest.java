@@ -289,6 +289,17 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void reportComment_rejectsMissingRequestBeforeRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+
+        assertThatThrownBy(() -> service.reportComment(77L, null))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("báo cáo");
+
+        verifyNoInteractions(groupPostCommentRepository, reportTicketRepository, userRepository);
+    }
+
+    @Test
     void updateGroupPost_rejectsSelfReply() {
         CommunityKnowledgeServiceImpl service = service();
         User author = user(3L, "author@example.com", Role.USER);
@@ -1102,22 +1113,12 @@ class CommunityKnowledgeServiceImplTest {
     @Test
     void reportPost_rejectsMissingReasonWithoutServerError() {
         CommunityKnowledgeServiceImpl service = service();
-        User reporter = user(2L, "reporter@example.com", Role.USER);
-        GroupPost post = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
-        post.setStatus(PostStatus.APPROVED);
-        SecurityContextHolder.getContext().setAuthentication(authenticated(reporter.getEmail()));
-
-        when(userRepository.findByEmail(reporter.getEmail())).thenReturn(Optional.of(reporter));
-        when(groupPostRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(post));
-        when(membershipRepository.existsByGroupIdAndUserId(10L, 2L)).thenReturn(true);
-        when(reportTicketRepository.existsByReporterIdAndReportedPostIdAndStatus(
-                2L, 99L, com.medicare.backend.features.community.enums.ReportStatus.PENDING))
-                .thenReturn(false);
 
         assertThatThrownBy(() -> service.reportPost(99L, null))
-                .isInstanceOf(BadRequestException.class);
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("báo cáo");
 
-        verify(reportTicketRepository, never()).save(any());
+        verifyNoInteractions(groupPostRepository, reportTicketRepository, userRepository);
     }
     @Test
     void approveGroupPost_sendsNotificationToAuthor() {

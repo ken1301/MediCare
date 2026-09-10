@@ -822,6 +822,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void reportPost(Long postId, ReportPostRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin báo cáo không được để trống");
+        }
         requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
@@ -849,6 +852,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional
     public void reportComment(Long commentId, ReportPostRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin báo cáo không được để trống");
+        }
         requirePositiveId(commentId, "commentId");
         User currentUser = getCurrentUser();
         GroupPostComment comment = groupPostCommentRepository.findByIdForUpdate(commentId)
