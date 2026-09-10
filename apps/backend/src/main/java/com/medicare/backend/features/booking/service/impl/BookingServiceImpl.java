@@ -1,6 +1,7 @@
 package com.medicare.backend.features.booking.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.appointment.entity.Appointment;
 import com.medicare.backend.features.appointment.enums.AppointmentStatus;
@@ -33,6 +34,7 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -191,6 +193,27 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<BookingResponse> getDoctorBookingsPage(Pageable pageable) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User doctor = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+        if (doctor.getRole() != Role.DOCTOR && doctor.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Tài khoản không có quyền.");
+        }
+        if (doctor.getRole() == Role.DOCTOR) {
+            ensureDoctorIsApproved(doctor);
+        }
+
+        org.springframework.data.domain.Page<BookingRequest> page = doctor.getRole() == Role.ADMIN
+                ? bookingRequestRepository.findPageOrderByCreatedAtDescIdDesc(pageable)
+                : bookingRequestRepository.findPageByDoctorIdOrderByCreatedAtDescIdDesc(doctor.getId(), pageable);
+        Map<Long, DoctorVerification> verificationsByUserId = loadDoctorVerifications(page.getContent());
+        return PageResponse.of(page.map(request -> mapToResponse(request, verificationsByUserId)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<BookingResponse> getPatientBookings() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         User patient = userRepository.findByEmail(email)
@@ -201,6 +224,19 @@ public class BookingServiceImpl implements BookingService {
         return requests.stream()
                 .map(request -> mapToResponse(request, verificationsByUserId))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<BookingResponse> getPatientBookingsPage(Pageable pageable) {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User patient = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+        org.springframework.data.domain.Page<BookingRequest> page =
+                bookingRequestRepository.findPageByPatientIdOrderByCreatedAtDescIdDesc(patient.getId(), pageable);
+        Map<Long, DoctorVerification> verificationsByUserId = loadDoctorVerifications(page.getContent());
+        return PageResponse.of(page.map(request -> mapToResponse(request, verificationsByUserId)));
     }
 
     @Override

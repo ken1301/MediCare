@@ -1,5 +1,6 @@
 package com.medicare.backend.features.booking.service;
 
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
@@ -8,6 +9,7 @@ import com.medicare.backend.features.booking.dto.response.BookingResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadInboxResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -15,7 +17,9 @@ public interface BookingService {
     List<DoctorSummaryResponse> getAvailableDoctors();
     BookingResponse createBookingRequest(CreateBookingRequest request);
     List<BookingResponse> getDoctorBookings();
+    PageResponse<BookingResponse> getDoctorBookingsPage(Pageable pageable);
     List<BookingResponse> getPatientBookings();
+    PageResponse<BookingResponse> getPatientBookingsPage(Pageable pageable);
     List<ConsultationThreadInboxResponse> getConsultationInbox();
     BookingResponse approveBooking(Long id);
     BookingResponse confirmSchedule(Long bookingId, ConfirmBookingScheduleRequest request);

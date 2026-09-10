@@ -3,6 +3,8 @@ package com.medicare.backend.features.booking.repository;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.appointment.entity.Appointment;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -28,9 +30,26 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByDoctorIdOrderByCreatedAtDescIdDesc(Long doctorId);
 
+    @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
+    @Query(
+        value = "SELECT b FROM BookingRequest b WHERE b.doctor.id = :doctorId ORDER BY b.createdAt DESC, b.id DESC",
+        countQuery = "SELECT COUNT(b) FROM BookingRequest b WHERE b.doctor.id = :doctorId"
+    )
+    Page<BookingRequest> findPageByDoctorIdOrderByCreatedAtDescIdDesc(
+        @Param("doctorId") Long doctorId, Pageable pageable
+    );
 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByPatientIdOrderByCreatedAtDescIdDesc(Long patientId);
+
+    @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
+    @Query(
+        value = "SELECT b FROM BookingRequest b WHERE b.patient.id = :patientId ORDER BY b.createdAt DESC, b.id DESC",
+        countQuery = "SELECT COUNT(b) FROM BookingRequest b WHERE b.patient.id = :patientId"
+    )
+    Page<BookingRequest> findPageByPatientIdOrderByCreatedAtDescIdDesc(
+        @Param("patientId") Long patientId, Pageable pageable
+    );
 
     List<BookingRequest> findAllByHealthProfileId(Long healthProfileId);
 
@@ -63,6 +82,13 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
 
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
     List<BookingRequest> findAllByOrderByCreatedAtDescIdDesc();
+
+    @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})
+    @Query(
+        value = "SELECT b FROM BookingRequest b ORDER BY b.createdAt DESC, b.id DESC",
+        countQuery = "SELECT COUNT(b) FROM BookingRequest b"
+    )
+    Page<BookingRequest> findPageOrderByCreatedAtDescIdDesc(Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @EntityGraph(attributePaths = {"patient", "doctor", "healthProfile", "appointment"})

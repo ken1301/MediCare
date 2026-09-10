@@ -1,6 +1,7 @@
 package com.medicare.backend.features.booking.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.DuplicateActiveConsultationException;
 import com.medicare.backend.features.appointment.repository.AppointmentRepository;
 import com.medicare.backend.features.auth.entity.User;
@@ -37,6 +38,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -432,6 +435,55 @@ class BookingServiceImplTest {
         assertEquals("Pediatrics", response.get(1).getDoctorSpecialty());
         verify(doctorVerificationRepository).findAllByUserIdIn(List.of(10L, 11L));
         verify(doctorVerificationRepository, never()).findByUserId(any());
+    }
+
+    @Test
+    void getPatientBookingsPage_mapsPageAndPreservesCount() {
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        BookingRequest booking = pendingBooking(doctor(), BookingRequestType.ONLINE_CHAT);
+        booking.setId(7L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+        );
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(bookingRequestRepository.findPageByPatientIdOrderByCreatedAtDescIdDesc(
+                eq(20L), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(booking), PageRequest.of(1, 1), 3));
+        when(doctorVerificationRepository.findAllByUserIdIn(List.of(10L)))
+                .thenReturn(List.of(approvedVerification(booking.getDoctor(), "CERT-DOCTOR")));
+
+        PageResponse<BookingResponse> response = bookingService.getPatientBookingsPage(PageRequest.of(1, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(1, response.getPage());
+        assertEquals(1, response.getSize());
+        assertEquals(3, response.getTotalElements());
+        assertEquals(3, response.getTotalPages());
+        assertEquals(7L, response.getContent().get(0).getId());
+        verify(doctorVerificationRepository).findAllByUserIdIn(List.of(10L));
+    }
+
+    @Test
+    void getDoctorBookingsPage_rejectsUnapprovedDoctorBeforePageQuery() {
+        User doctor = doctor();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+        );
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED))
+                .thenReturn(false);
+
+        assertThrows(AccessDeniedException.class,
+                () -> bookingService.getDoctorBookingsPage(PageRequest.of(0, 30)));
+
+        verify(bookingRequestRepository, never())
+                .findPageByDoctorIdOrderByCreatedAtDescIdDesc(any(), any());
     }
     @Test
     void approveBooking_notifiesPatientWhenOnlineChatIsAccepted() {

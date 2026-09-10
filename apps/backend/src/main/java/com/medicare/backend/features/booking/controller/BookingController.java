@@ -1,6 +1,7 @@
 package com.medicare.backend.features.booking.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
@@ -15,6 +16,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -44,10 +48,28 @@ public class BookingController {
         return ApiResponse.success("Lấy danh sách yêu cầu khám thành công", bookingService.getDoctorBookings());
     }
 
+    @GetMapping("/doctor/v2")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ApiResponse<PageResponse<BookingResponse>> getDoctorBookingsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success("Lấy danh sách yêu cầu khám thành công",
+                bookingService.getDoctorBookingsPage(pageable));
+    }
+
     @GetMapping("/patient")
     @PreAuthorize("hasAnyRole('USER', 'DOCTOR')")
     public ApiResponse<List<BookingResponse>> getPatientBookings() {
         return ApiResponse.success("Lấy lịch sử đặt khám thành công", bookingService.getPatientBookings());
+    }
+
+    @GetMapping("/patient/v2")
+    @PreAuthorize("hasAnyRole('USER', 'DOCTOR')")
+    public ApiResponse<PageResponse<BookingResponse>> getPatientBookingsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success("Lấy lịch sử đặt khám thành công",
+                bookingService.getPatientBookingsPage(pageable));
     }
 
     @GetMapping("/consultation-inbox")
