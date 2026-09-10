@@ -416,6 +416,35 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void getAdminGroupRequestsPage_enforcesAdminAndMapsPage() {
+        CommunityKnowledgeServiceImpl service = service();
+        User admin = user(1L, "admin@example.com", Role.ADMIN);
+        GroupCreationRequest request = GroupCreationRequest.builder()
+                .requester(user(6L, "doctor@example.com", Role.DOCTOR))
+                .groupType("SPECIALTY_PUBLIC")
+                .name("Admin page group")
+                .shortDescription("Short")
+                .detailedPurpose("Purpose")
+                .category("Nhi khoa")
+                .status(GroupCreationRequestStatus.PENDING)
+                .build();
+        request.setId(21L);
+        PageRequest pageable = PageRequest.of(0, 10);
+
+        SecurityContextHolder.getContext().setAuthentication(authenticated(admin.getEmail()));
+        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(groupCreationRequestRepository.findPageOrderByCreatedAtDesc(pageable))
+                .thenReturn(new PageImpl<>(List.of(request), pageable, 1));
+
+        var response = service.getAdminGroupRequestsPage(pageable);
+
+        assertThat(response.getContent()).hasSize(1);
+        assertThat(response.getContent().get(0).getName()).isEqualTo("Admin page group");
+        assertThat(response.getTotalElements()).isEqualTo(1);
+        verify(groupCreationRequestRepository).findPageOrderByCreatedAtDesc(pageable);
+    }
+
+    @Test
     void approveGroupRequest_createsActiveGroupAndHostMembership() {
         CommunityKnowledgeServiceImpl service = service();
         User admin = user(1L, "admin@example.com", Role.ADMIN);

@@ -54,7 +54,11 @@ public interface CommunityKnowledgeService {
 
     List<GroupCreationRequestResponse> getMyGroupRequests();
 
+    PageResponse<GroupCreationRequestResponse> getMyGroupRequestsPage(Pageable pageable);
+
     List<GroupCreationRequestResponse> getAdminGroupRequests();
+
+    PageResponse<GroupCreationRequestResponse> getAdminGroupRequestsPage(Pageable pageable);
 
     void approveGroupRequest(Long requestId);
 

@@ -472,12 +472,31 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<GroupCreationRequestResponse> getMyGroupRequestsPage(Pageable pageable) {
+        User currentUser = getCurrentUser();
+        ensureDoctorAccess(currentUser);
+        return PageResponse.of(groupCreationRequestRepository
+                .findPageByRequesterIdOrderByCreatedAtDesc(currentUser.getId(), pageable)
+                .map(this::toGroupCreationRequestResponse));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<GroupCreationRequestResponse> getAdminGroupRequests() {
         ensureAdminAccess(getCurrentUser());
         return groupCreationRequestRepository.findAllByOrderByCreatedAtDesc()
                 .stream()
                 .map(this::toGroupCreationRequestResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<GroupCreationRequestResponse> getAdminGroupRequestsPage(Pageable pageable) {
+        ensureAdminAccess(getCurrentUser());
+        return PageResponse.of(groupCreationRequestRepository
+                .findPageOrderByCreatedAtDesc(pageable)
+                .map(this::toGroupCreationRequestResponse));
     }
 
     @Override

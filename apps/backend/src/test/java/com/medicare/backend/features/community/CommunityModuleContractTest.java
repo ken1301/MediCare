@@ -11,6 +11,7 @@ import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.ArticleRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
+import com.medicare.backend.features.community.repository.GroupCreationRequestRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
@@ -57,6 +58,15 @@ class CommunityModuleContractTest {
 
         assertNotNull(preAuthorize);
         assertTrue(preAuthorize.value().contains("DOCTOR"));
+    }
+
+    @Test
+    void versionedGroupRequestLists_preserveRoleBoundaries() throws NoSuchMethodException {
+        Method mine = GroupCreationRequestController.class.getMethod("getMyGroupRequestsPage", Pageable.class);
+        Method admin = GroupCreationRequestController.class.getMethod("getAdminGroupRequestsPage", Pageable.class);
+
+        assertTrue(mine.getAnnotation(PreAuthorize.class).value().contains("DOCTOR"));
+        assertTrue(admin.getAnnotation(PreAuthorize.class).value().contains("ADMIN"));
     }
 
     @Test
@@ -232,5 +242,22 @@ class CommunityModuleContractTest {
         Method method = ArticleRepository.class.getMethod(
                 "findAllByOrderByCreatedAtDescIdDesc", Pageable.class);
         assertNotNull(method.getAnnotation(org.springframework.data.jpa.repository.EntityGraph.class));
+    }
+
+    @Test
+    void versionedGroupRequestQueries_havePageableCountContracts() throws NoSuchMethodException {
+        Method all = GroupCreationRequestRepository.class.getMethod(
+                "findPageOrderByCreatedAtDesc", Pageable.class);
+        Method mine = GroupCreationRequestRepository.class.getMethod(
+                "findPageByRequesterIdOrderByCreatedAtDesc", Long.class, Pageable.class);
+        Query allQuery = all.getAnnotation(Query.class);
+        Query mineQuery = mine.getAnnotation(Query.class);
+
+        assertNotNull(allQuery);
+        assertNotNull(mineQuery);
+        assertTrue(allQuery.value().contains("order by request.createdAt desc, request.id desc"));
+        assertTrue(allQuery.countQuery().contains("count(request)"));
+        assertTrue(mineQuery.value().contains("request.requester.id = :requesterId"));
+        assertTrue(mineQuery.countQuery().contains("count(request)"));
     }
 }

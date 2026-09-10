@@ -1,11 +1,15 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.response.GroupCreationRequestResponse;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,10 +46,24 @@ public class GroupCreationRequestController {
         return ApiResponse.success(communityKnowledgeService.getMyGroupRequests());
     }
 
+    @GetMapping("/group-requests/v2/mine")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ApiResponse<PageResponse<GroupCreationRequestResponse>> getMyGroupRequestsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getMyGroupRequestsPage(pageable));
+    }
+
     @GetMapping("/admin/group-requests")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<List<GroupCreationRequestResponse>> getAdminGroupRequests() {
         return ApiResponse.success(communityKnowledgeService.getAdminGroupRequests());
+    }
+
+    @GetMapping("/admin/group-requests/v2")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<PageResponse<GroupCreationRequestResponse>> getAdminGroupRequestsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getAdminGroupRequestsPage(pageable));
     }
 
     @PostMapping("/admin/group-requests/{id}/approve")
