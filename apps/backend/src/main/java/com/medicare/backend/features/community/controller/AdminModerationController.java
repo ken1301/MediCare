@@ -1,6 +1,7 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.chat.entity.GroupChatMessage;
@@ -18,6 +19,8 @@ import com.medicare.backend.features.community.service.CommunityKnowledgeService
 import com.medicare.backend.features.auth.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
 
@@ -64,6 +68,25 @@ public class AdminModerationController {
                 .map(this::toResponse)
                 .toList();
         return ApiResponse.success(reports);
+    }
+
+    @GetMapping("/reports/v2")
+    @Transactional(readOnly = true)
+    public ApiResponse<PageResponse<AdminReportSummaryResponse>> getReportsPage(
+            @RequestParam(name = "status", defaultValue = "PENDING") String status,
+            @PageableDefault(size = 20, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable
+    ) {
+        if (pageable.getPageNumber() < 0 || pageable.getPageSize() < 1
+                || pageable.getPageSize() > MAX_REPORT_PAGE_SIZE) {
+            throw new BadRequestException("Tham số phân trang không hợp lệ");
+        }
+        ReportStatus reportStatus = parseStatus(status);
+        PageResponse<AdminReportSummaryResponse> reports = PageResponse.of(
+                reportTicketRepository
+                        .findAllByStatusOrderByCreatedAtDescIdDesc(reportStatus, pageable)
+                        .map(this::toResponse));
+        return ApiResponse.success("Lấy danh sách báo cáo thành công", reports);
     }
 
     @DeleteMapping("/posts/{postId}")

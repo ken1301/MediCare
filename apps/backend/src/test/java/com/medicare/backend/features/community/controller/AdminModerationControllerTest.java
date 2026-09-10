@@ -1,11 +1,13 @@
 package com.medicare.backend.features.community.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.entity.ReportTicket;
+import com.medicare.backend.features.community.dto.response.AdminReportSummaryResponse;
 import com.medicare.backend.features.community.enums.ReportStatus;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
@@ -19,6 +21,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.Optional;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,6 +67,29 @@ class AdminModerationControllerTest {
                 .hasMessage("Trạng thái báo cáo không hợp lệ");
 
         verifyNoInteractions(reportTicketRepository);
+    }
+
+    @Test
+    void getReportsPage_preservesPaginationMetadata() {
+        ReportTicket report = ReportTicket.builder()
+                .status(ReportStatus.PENDING)
+                .reason("spam")
+                .build();
+        report.setId(7L);
+        report.setCreatedAt(Instant.parse("2026-01-01T00:00:00Z"));
+        when(reportTicketRepository.findAllByStatusOrderByCreatedAtDescIdDesc(
+                org.mockito.ArgumentMatchers.eq(ReportStatus.PENDING),
+                org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(report), PageRequest.of(1, 2), 5));
+
+        ApiResponse<PageResponse<AdminReportSummaryResponse>> response =
+                controller.getReportsPage("PENDING", PageRequest.of(1, 2));
+
+        assertThat(response.getData().getPage()).isEqualTo(1);
+        assertThat(response.getData().getSize()).isEqualTo(2);
+        assertThat(response.getData().getTotalElements()).isEqualTo(5);
+        assertThat(response.getData().getTotalPages()).isEqualTo(3);
+        assertThat(response.getData().getContent()).hasSize(1);
     }
 
     @Test
