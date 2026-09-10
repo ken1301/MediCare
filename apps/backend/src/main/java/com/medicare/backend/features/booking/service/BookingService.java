@@ -15,6 +15,7 @@ import java.util.List;
 
 public interface BookingService {
     List<DoctorSummaryResponse> getAvailableDoctors();
+    PageResponse<DoctorSummaryResponse> getAvailableDoctorsPage(Pageable pageable);
     BookingResponse createBookingRequest(CreateBookingRequest request);
     List<BookingResponse> getDoctorBookings();
     PageResponse<BookingResponse> getDoctorBookingsPage(Pageable pageable);

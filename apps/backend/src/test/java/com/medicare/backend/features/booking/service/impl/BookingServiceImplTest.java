@@ -485,6 +485,25 @@ class BookingServiceImplTest {
         verify(bookingRequestRepository, never())
                 .findPageByDoctorIdOrderByCreatedAtDescIdDesc(any(), any());
     }
+
+    @Test
+    void getAvailableDoctorsPage_mapsOnlyDatabaseFilteredResultsAndPreservesCount() {
+        User doctor = doctor();
+        DoctorVerification verification = approvedVerification(doctor, "CERT-123456");
+        when(doctorVerificationRepository.findPageByStatusAndUserRoleAndUserActive(
+                eq(VerificationStatus.APPROVED), eq(Role.DOCTOR), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(
+                        List.of(verification), PageRequest.of(0, 1), 4));
+
+        PageResponse<DoctorSummaryResponse> response =
+                bookingService.getAvailableDoctorsPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(4, response.getTotalElements());
+        assertEquals(4, response.getTotalPages());
+        assertEquals(10L, response.getContent().get(0).getId());
+        assertEquals("*******3456", response.getContent().get(0).getCertificationNumber());
+    }
     @Test
     void approveBooking_notifiesPatientWhenOnlineChatIsAccepted() {
         User doctor = doctor();

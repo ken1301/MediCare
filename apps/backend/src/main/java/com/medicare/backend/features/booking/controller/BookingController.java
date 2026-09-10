@@ -42,6 +42,14 @@ public class BookingController {
         return ApiResponse.success("Danh sách bác sĩ khả dụng", bookingService.getAvailableDoctors());
     }
 
+    @GetMapping("/doctors/v2")
+    public ApiResponse<PageResponse<DoctorSummaryResponse>> getAvailableDoctorsPage(
+            @PageableDefault(size = 30, sort = {"updatedAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success("Danh sách bác sĩ khả dụng",
+                bookingService.getAvailableDoctorsPage(pageable));
+    }
+
     @GetMapping("/doctor")
     @PreAuthorize("hasRole('DOCTOR')")
     public ApiResponse<List<BookingResponse>> getDoctorBookings() {

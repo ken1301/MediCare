@@ -70,6 +70,15 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageResponse<DoctorSummaryResponse> getAvailableDoctorsPage(Pageable pageable) {
+        return PageResponse.of(doctorVerificationRepository
+                .findPageByStatusAndUserRoleAndUserActive(
+                        VerificationStatus.APPROVED, Role.DOCTOR, pageable)
+                .map(this::toDoctorSummary));
+    }
+
+    @Override
     @Transactional
     public BookingResponse createBookingRequest(CreateBookingRequest request) {
         if (request == null) {

@@ -2,6 +2,8 @@ package com.medicare.backend.features.doctorverification.repository;
 
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.auth.enums.Role;
+import org.springframework.data.domain.Page;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -34,6 +36,20 @@ public interface DoctorVerificationRepository extends JpaRepository<DoctorVerifi
 
     @EntityGraph(attributePaths = "user")
     List<DoctorVerification> findAllByStatusOrderByUpdatedAtDesc(VerificationStatus status);
+
+    @EntityGraph(attributePaths = "user")
+    @Query(
+        value = "SELECT v FROM DoctorVerification v JOIN v.user u " +
+                "WHERE v.status = :status AND u.role = :role AND u.isActive = true " +
+                "ORDER BY v.updatedAt DESC, v.id DESC",
+        countQuery = "SELECT COUNT(v) FROM DoctorVerification v JOIN v.user u " +
+                "WHERE v.status = :status AND u.role = :role AND u.isActive = true"
+    )
+    Page<DoctorVerification> findPageByStatusAndUserRoleAndUserActive(
+        @Param("status") VerificationStatus status,
+        @Param("role") Role role,
+        Pageable pageable
+    );
 
     long countByStatus(VerificationStatus status);
 

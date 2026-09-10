@@ -3,6 +3,7 @@ package com.medicare.backend.features.booking;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
@@ -59,5 +60,23 @@ class BookingRepositoryFetchPlanContractTest {
             assertTrue(!query.countQuery().isBlank());
             assertTrue(query.value().contains("ORDER BY b.createdAt DESC, b.id DESC"));
         }
+    }
+
+    @Test
+    void availableDoctorPageQueryDeclaresRoleAndActiveFilters() throws NoSuchMethodException {
+        Method method = DoctorVerificationRepository.class.getMethod(
+                "findPageByStatusAndUserRoleAndUserActive",
+                com.medicare.backend.features.doctorverification.enums.VerificationStatus.class,
+                com.medicare.backend.features.auth.enums.Role.class,
+                org.springframework.data.domain.Pageable.class);
+        EntityGraph graph = method.getAnnotation(EntityGraph.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(graph);
+        assertTrue(Arrays.asList(graph.attributePaths()).contains("user"));
+        assertNotNull(query);
+        assertTrue(query.value().contains("u.role = :role"));
+        assertTrue(query.value().contains("u.isActive = true"));
+        assertTrue(!query.countQuery().isBlank());
     }
 }
