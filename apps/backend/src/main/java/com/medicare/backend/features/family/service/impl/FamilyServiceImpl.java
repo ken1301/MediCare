@@ -56,6 +56,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -132,6 +133,26 @@ public class FamilyServiceImpl implements FamilyService {
         User currentUser = getCurrentUser();
         List<FamilyMember> memberships = familyMemberRepository.findAllByUserIdWithFamily(currentUser.getId());
 
+        return toFamilySummaryResponses(memberships);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<FamilySummaryResponse> getMyFamiliesPage(Pageable pageable) {
+        User currentUser = getCurrentUser();
+        Page<FamilyMember> page = familyMemberRepository.findPageByUserIdWithFamily(currentUser.getId(), pageable);
+        Map<Long, Long> memberCounts = countFamilyMembers(page.getContent());
+        return PageResponse.of(page.map(member -> toFamilySummaryResponse(member, memberCounts)));
+    }
+
+    private List<FamilySummaryResponse> toFamilySummaryResponses(List<FamilyMember> memberships) {
+        Map<Long, Long> memberCounts = countFamilyMembers(memberships);
+        return memberships.stream()
+                .map(member -> toFamilySummaryResponse(member, memberCounts))
+                .collect(Collectors.toList());
+    }
+
+    private Map<Long, Long> countFamilyMembers(List<FamilyMember> memberships) {
         List<Long> familyIds = memberships.stream()
                 .map(FamilyMember::getFamily)
                 .filter(Objects::nonNull)
@@ -145,18 +166,21 @@ public class FamilyServiceImpl implements FamilyService {
                 memberCounts.put(summary.getFamilyId(), summary.getCount() != null ? summary.getCount() : 0L);
             }
         }
+        return memberCounts;
+    }
 
-        return memberships.stream().map(fm -> {
-            Family family = fm.getFamily();
-            long memberCount = memberCounts.getOrDefault(family.getId(), 0L);
-            return FamilySummaryResponse.builder()
+    private FamilySummaryResponse toFamilySummaryResponse(
+            FamilyMember membership,
+            Map<Long, Long> memberCounts) {
+        Family family = membership.getFamily();
+        long memberCount = memberCounts.getOrDefault(family.getId(), 0L);
+        return FamilySummaryResponse.builder()
                     .id(family.getId())
                     .name(family.getName())
                     .memberCount(Math.toIntExact(memberCount))
-                    .myRole(fm.getRole())
+                    .myRole(membership.getRole())
                     .ownerName(family.getOwner().getFullName())
                     .build();
-        }).collect(Collectors.toList());
     }
 
     @Override

@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -46,4 +48,20 @@ public interface FamilyMemberRepository extends JpaRepository<FamilyMember, Long
            "WHERE fm.user.id = :userId " +
            "ORDER BY fm.joinedAt ASC")
     List<FamilyMember> findAllByUserIdWithFamily(@Param("userId") Long userId);
+
+    @Query(value = """
+            SELECT fm FROM FamilyMember fm
+            JOIN FETCH fm.family f
+            JOIN FETCH f.owner
+            WHERE fm.user.id = :userId
+            ORDER BY fm.joinedAt ASC, fm.id ASC
+            """,
+            countQuery = """
+            SELECT COUNT(fm) FROM FamilyMember fm
+            WHERE fm.user.id = :userId
+            """)
+    Page<FamilyMember> findPageByUserIdWithFamily(
+            @Param("userId") Long userId,
+            Pageable pageable
+    );
 }

@@ -720,6 +720,27 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void getMyFamiliesPage_batchesMemberCountsAndPreservesPageMetadata() {
+        FamilyMember membership = member(1L, requester, FamilyRole.OWNER);
+        FamilyMemberCountProjection count = org.mockito.Mockito.mock(FamilyMemberCountProjection.class);
+        when(count.getFamilyId()).thenReturn(FAMILY_ID);
+        when(count.getCount()).thenReturn(4L);
+        when(familyMemberRepository.findPageByUserIdWithFamily(eq(requester.getId()), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(membership), PageRequest.of(0, 1), 3));
+        when(familyMemberRepository.countByFamilyIdIn(List.of(FAMILY_ID)))
+                .thenReturn(List.of(count));
+
+        var response = familyService.getMyFamiliesPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(4, response.getContent().get(0).getMemberCount());
+        assertEquals(3, response.getTotalElements());
+        assertEquals(3, response.getTotalPages());
+        verify(familyMemberRepository).findPageByUserIdWithFamily(
+                eq(requester.getId()), any(PageRequest.class));
+    }
+
+    @Test
     void getFamilyById_exposesPersonalProfileIdAndMetadataWhenGrantExists() {
         FamilyMember requesterMember = member(1L, requester, FamilyRole.OWNER);
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));

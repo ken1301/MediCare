@@ -25,6 +25,8 @@ public interface FamilyService {
     /** Returns all families the current user belongs to (multi-family support). */
     List<FamilySummaryResponse> getMyFamilies();
 
+    PageResponse<FamilySummaryResponse> getMyFamiliesPage(Pageable pageable);
+
     FamilyResponse createFamily(CreateFamilyRequest request);
 
     FamilyDetailResponse getFamilyById(Long id);

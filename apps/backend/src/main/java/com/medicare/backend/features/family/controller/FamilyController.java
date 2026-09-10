@@ -1,6 +1,7 @@
 package com.medicare.backend.features.family.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.family.dto.request.CreateFamilyRequest;
 import com.medicare.backend.features.family.dto.request.InviteMemberRequest;
 import com.medicare.backend.features.family.dto.request.JoinFamilyByCodeRequest;
@@ -19,6 +20,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,6 +48,14 @@ public class FamilyController {
     @Operation(summary = "Get all families the current user belongs to")
     public ApiResponse<List<FamilySummaryResponse>> getMyFamilies() {
         return ApiResponse.success(familyService.getMyFamilies());
+    }
+
+    @GetMapping("/my-list/v2")
+    @Operation(summary = "Get all families the current user belongs to with pagination")
+    public ApiResponse<PageResponse<FamilySummaryResponse>> getMyFamiliesPage(
+            @PageableDefault(size = 30, sort = {"joinedAt", "id"}, direction = Sort.Direction.ASC)
+            Pageable pageable) {
+        return ApiResponse.success(familyService.getMyFamiliesPage(pageable));
     }
 
     @PostMapping
