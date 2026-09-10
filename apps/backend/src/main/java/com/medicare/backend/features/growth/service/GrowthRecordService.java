@@ -13,4 +13,5 @@ public interface GrowthRecordService {
     List<GrowthRecordResponse> getGrowthRecords(Long profileId, int page, int size);
     PageResponse<GrowthRecordResponse> getGrowthRecordsPage(Long profileId, int page, int size);
     List<GrowthChartResponse> getGrowthChartData(Long profileId);
+    PageResponse<GrowthChartResponse> getGrowthChartDataPage(Long profileId, int page, int size);
 }

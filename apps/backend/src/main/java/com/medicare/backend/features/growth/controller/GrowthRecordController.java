@@ -58,4 +58,14 @@ public class GrowthRecordController {
         List<GrowthChartResponse> response = growthRecordService.getGrowthChartData(id);
         return ApiResponse.success("Lấy dữ liệu biểu đồ tăng trưởng thành công", response);
     }
+
+    @GetMapping("/growth-chart/v2")
+    public ApiResponse<PageResponse<GrowthChartResponse>> getGrowthChartDataPage(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "100") int size) {
+
+        PageResponse<GrowthChartResponse> response = growthRecordService.getGrowthChartDataPage(id, page, size);
+        return ApiResponse.success("Lấy dữ liệu biểu đồ tăng trưởng thành công", response);
+    }
 }

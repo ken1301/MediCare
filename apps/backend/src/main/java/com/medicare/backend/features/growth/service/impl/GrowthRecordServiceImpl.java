@@ -169,19 +169,45 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         return growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(profileId)
                 .stream()
-                .map(record -> {
-                    GrowthRecordResponse enriched = enrichWithPercentilesAndAnomalies(record, profile);
-                    return GrowthChartResponse.builder()
-                            .recordDate(record.getRecordDate())
-                            .weightKg(record.getWeightKg())
-                            .heightCm(record.getHeightCm())
-                            .bmi(record.getBmi())
-                            .weightPercentile(enriched.getWeightPercentile())
-                            .heightPercentile(enriched.getHeightPercentile())
-                            .bmiPercentile(enriched.getBmiPercentile())
-                            .build();
-                })
+                .map(record -> toGrowthChartResponse(record, profile))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<GrowthChartResponse> getGrowthChartDataPage(Long profileId, int page, int size) {
+
+        if (page < 0) {
+            throw new BadRequestException("Số trang không được âm");
+        }
+        if (size < 1) {
+            throw new BadRequestException("Kích thước trang phải lớn hơn 0");
+        }
+        if (size > MAX_PAGE_SIZE) {
+            throw new BadRequestException("Kích thước trang không được vượt quá " + MAX_PAGE_SIZE);
+        }
+
+        HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Direction.ASC, "recordDate")
+                        .and(Sort.by(Sort.Direction.ASC, "id")));
+
+        return PageResponse.of(growthRecordRepository
+                .findByHealthProfileIdOrderByRecordDateAscIdAsc(profileId, pageable)
+                .map(record -> toGrowthChartResponse(record, profile)));
+    }
+
+    private GrowthChartResponse toGrowthChartResponse(GrowthRecord record, HealthProfile profile) {
+        GrowthRecordResponse enriched = enrichWithPercentilesAndAnomalies(record, profile);
+        return GrowthChartResponse.builder()
+                .recordDate(record.getRecordDate())
+                .weightKg(record.getWeightKg())
+                .heightCm(record.getHeightCm())
+                .bmi(record.getBmi())
+                .weightPercentile(enriched.getWeightPercentile())
+                .heightPercentile(enriched.getHeightPercentile())
+                .bmiPercentile(enriched.getBmiPercentile())
+                .build();
     }
 
     private GrowthRecordResponse enrichWithPercentilesAndAnomalies(GrowthRecord record, HealthProfile profile) {

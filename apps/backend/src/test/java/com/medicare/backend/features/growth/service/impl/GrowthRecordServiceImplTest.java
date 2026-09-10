@@ -8,6 +8,7 @@ import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.growth.controller.GrowthRecordController;
 import com.medicare.backend.features.growth.dto.request.GrowthRecordCreateRequest;
+import com.medicare.backend.features.growth.dto.response.GrowthChartResponse;
 import com.medicare.backend.features.growth.dto.response.GrowthRecordResponse;
 import com.medicare.backend.features.growth.entity.GrowthRecord;
 import com.medicare.backend.features.growth.mapper.GrowthMapper;
@@ -20,6 +21,7 @@ import com.medicare.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -203,6 +205,30 @@ class GrowthRecordServiceImplTest {
 
         org.junit.jupiter.api.Assertions.assertDoesNotThrow(
                 () -> growthRecordService.getGrowthChartData(1L));
+    }
+
+    @Test
+    void getGrowthChartDataPage_preservesPaginationMetadata() {
+        HealthProfile profile = HealthProfile.builder().build();
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.now(BUSINESS_ZONE))
+                .weightKg(new java.math.BigDecimal("20.0"))
+                .build();
+
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(
+                org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(record), PageRequest.of(1, 2), 5));
+        when(growthMapper.toResponse(record)).thenReturn(GrowthRecordResponse.builder().build());
+
+        PageResponse<GrowthChartResponse> result = growthRecordService.getGrowthChartDataPage(1L, 1, 2);
+
+        org.junit.jupiter.api.Assertions.assertEquals(1, result.getPage());
+        org.junit.jupiter.api.Assertions.assertEquals(2, result.getSize());
+        org.junit.jupiter.api.Assertions.assertEquals(5, result.getTotalElements());
+        org.junit.jupiter.api.Assertions.assertEquals(3, result.getTotalPages());
+        org.junit.jupiter.api.Assertions.assertEquals(1, result.getContent().size());
     }
 
     @Test
