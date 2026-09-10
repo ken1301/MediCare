@@ -106,22 +106,34 @@ public class AdminServiceImpl implements AdminService {
     public List<AdminUserAuditLogResponse> getRecentUserAuditLogs() {
         return adminUserAuditLogRepository.findTop20WithUsersByOrderByCreatedAtDesc()
                 .stream()
-                .map(log -> AdminUserAuditLogResponse.builder()
-                        .id(log.getId())
-                        .action(log.getAction() != null ? log.getAction().name() : null)
-                        .actorId(log.getActor() != null ? log.getActor().getId() : null)
-                        .actorName(log.getActor() != null ? log.getActor().getFullName() : null)
-                        .targetUserId(log.getTargetUser() != null ? log.getTargetUser().getId() : null)
-                        .targetUserName(log.getTargetUser() != null ? log.getTargetUser().getFullName() : null)
-                        .targetUserEmail(log.getTargetUser() != null ? log.getTargetUser().getEmail() : null)
-                        .previousRole(log.getPreviousRole())
-                        .newRole(log.getNewRole())
-                        .previousStatus(log.getPreviousStatus())
-                        .newStatus(log.getNewStatus())
-                        .reason(log.getReason())
-                        .createdAt(log.getCreatedAt())
-                        .build())
+                .map(this::toAuditLogResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<AdminUserAuditLogResponse> getUserAuditLogsPage(Pageable pageable) {
+        return PageResponse.of(adminUserAuditLogRepository
+                .findPageWithUsersByOrderByCreatedAtDesc(pageable)
+                .map(this::toAuditLogResponse));
+    }
+
+    private AdminUserAuditLogResponse toAuditLogResponse(AdminUserAuditLog log) {
+        return AdminUserAuditLogResponse.builder()
+                .id(log.getId())
+                .action(log.getAction() != null ? log.getAction().name() : null)
+                .actorId(log.getActor() != null ? log.getActor().getId() : null)
+                .actorName(log.getActor() != null ? log.getActor().getFullName() : null)
+                .targetUserId(log.getTargetUser() != null ? log.getTargetUser().getId() : null)
+                .targetUserName(log.getTargetUser() != null ? log.getTargetUser().getFullName() : null)
+                .targetUserEmail(log.getTargetUser() != null ? log.getTargetUser().getEmail() : null)
+                .previousRole(log.getPreviousRole())
+                .newRole(log.getNewRole())
+                .previousStatus(log.getPreviousStatus())
+                .newStatus(log.getNewStatus())
+                .reason(log.getReason())
+                .createdAt(log.getCreatedAt())
+                .build();
     }
 
     @Override

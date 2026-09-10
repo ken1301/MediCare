@@ -16,6 +16,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -51,6 +54,14 @@ public class AdminController {
     @Operation(summary = "Get recent admin user override audit logs")
     public ApiResponse<List<AdminUserAuditLogResponse>> getRecentUserAuditLogs() {
         return ApiResponse.success(adminService.getRecentUserAuditLogs());
+    }
+
+    @GetMapping("/user-audit-logs/v2")
+    @Operation(summary = "Get paginated admin user override audit logs")
+    public ApiResponse<PageResponse<AdminUserAuditLogResponse>> getUserAuditLogsPage(
+            @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(adminService.getUserAuditLogsPage(pageable));
     }
 
     @PatchMapping("/users/{userId}/status")

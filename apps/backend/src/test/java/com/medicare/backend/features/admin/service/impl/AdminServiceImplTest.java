@@ -17,12 +17,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,6 +58,30 @@ class AdminServiceImplTest {
         assertThrows(BadRequestException.class, () -> adminService.getUsers(0, 101, null));
 
         verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void getUserAuditLogsPage_mapsAuditUsersAndPreservesCount() {
+        User actor = admin(1L);
+        User target = user(3L);
+        com.medicare.backend.features.admin.entity.AdminUserAuditLog audit =
+                com.medicare.backend.features.admin.entity.AdminUserAuditLog.builder()
+                        .actor(actor)
+                        .targetUser(target)
+                        .reason("Policy enforcement")
+                        .build();
+        audit.setId(8L);
+
+        when(adminUserAuditLogRepository.findPageWithUsersByOrderByCreatedAtDesc(any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(java.util.List.of(audit), PageRequest.of(0, 1), 5));
+
+        var response = adminService.getUserAuditLogsPage(PageRequest.of(0, 1));
+
+        assertEquals(1, response.getContent().size());
+        assertEquals(5, response.getTotalElements());
+        assertEquals(8L, response.getContent().get(0).getId());
+        assertEquals(1L, response.getContent().get(0).getActorId());
+        assertEquals(3L, response.getContent().get(0).getTargetUserId());
     }
 
     @Test
