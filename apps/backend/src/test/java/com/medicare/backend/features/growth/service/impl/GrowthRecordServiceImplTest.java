@@ -208,6 +208,28 @@ class GrowthRecordServiceImplTest {
     }
 
     @Test
+    void getGrowthChartData_skipsPercentilesWhenRecordPredatesProfileBirthDate() {
+        HealthProfile profile = HealthProfile.builder()
+                .dateOfBirth(LocalDate.of(2025, 2, 1))
+                .build();
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.of(2025, 1, 1))
+                .weightKg(new java.math.BigDecimal("20.0"))
+                .build();
+        GrowthRecordResponse mapped = GrowthRecordResponse.builder().build();
+
+        when(familySecurityUtil.checkCanReadHealthProfile(1L)).thenReturn(profile);
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateAscIdAsc(1L)).thenReturn(List.of(record));
+        when(growthMapper.toResponse(record)).thenReturn(mapped);
+
+        growthRecordService.getGrowthChartData(1L);
+
+        org.junit.jupiter.api.Assertions.assertFalse(mapped.getIsAnomalous());
+        org.mockito.Mockito.verifyNoInteractions(whoGrowthCalculatorService);
+    }
+
+    @Test
     void getGrowthChartDataPage_preservesPaginationMetadata() {
         HealthProfile profile = HealthProfile.builder().build();
         GrowthRecord record = GrowthRecord.builder()

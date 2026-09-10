@@ -222,6 +222,10 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
 
         Period age = Period.between(profile.getDateOfBirth(), record.getRecordDate());
         int ageMonths = age.getYears() * 12 + age.getMonths();
+        if (ageMonths < 0) {
+            response.setIsAnomalous(false);
+            return response;
+        }
 
         if (ageMonths <= 60) {
             // Weight Percentile (0-5 years)

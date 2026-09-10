@@ -152,6 +152,35 @@ public class VaccinationServiceImplTest {
     }
 
     @Test
+    void administerDose_doesNotRescheduleBoosterSentinelDose() {
+        AdministerDoseRequest request = new AdministerDoseRequest();
+        LocalDate actualDate = LocalDate.of(2026, 1, 6);
+        request.setDateAdministered(actualDate);
+
+        VaccinationDose booster = VaccinationDose.builder()
+                .vaccinationRecord(record)
+                .doseNumber(99)
+                .scheduledDate(LocalDate.of(2027, 1, 1))
+                .status(DoseStatus.PENDING)
+                .build();
+
+        when(vaccinationDoseRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(dose1));
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(any());
+        when(vaccinationDoseRepository.findAllByVaccinationRecordIdOrderByDoseNumberAsc(1L))
+                .thenReturn(Arrays.asList(dose1, dose2, booster));
+
+        vaccinationService.administerDose(1L, request);
+
+        verify(vaccinationDoseRepository).saveAll(doseListCaptor.capture());
+        List<VaccinationDose> updatedDoses = doseListCaptor.getValue();
+
+        assertEquals(1, updatedDoses.size());
+        assertEquals(2, updatedDoses.get(0).getDoseNumber());
+        assertEquals(LocalDate.of(2026, 2, 5), updatedDoses.get(0).getScheduledDate());
+        assertEquals(LocalDate.of(2027, 1, 1), booster.getScheduledDate());
+    }
+
+    @Test
     void administerDose_rejectsFutureAdministeredDate() {
         AdministerDoseRequest request = new AdministerDoseRequest();
         request.setDateAdministered(LocalDate.now(BUSINESS_ZONE).plusDays(1));

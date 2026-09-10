@@ -224,7 +224,9 @@ public class VaccinationServiceImpl implements VaccinationService {
 
             for (VaccinationDose dose : allDoses) {
                 // Chỉ tịnh tiến các mũi có số thứ tự lớn hơn mũi vừa tiêm và đang ở trạng thái PENDING
-                if (dose.getDoseNumber() > currentDose.getDoseNumber() && dose.getStatus() == DoseStatus.PENDING) {
+                if (dose.getDoseNumber() > currentDose.getDoseNumber()
+                        && dose.getDoseNumber() != BOOSTER_DOSE_NUMBER
+                        && dose.getStatus() == DoseStatus.PENDING) {
 
                     // Khoảng cách từ mũi hiện tại (currentDose) đến mũi tương lai (dose)
                     // Công thức: mũi n cách mũi hiện tại k khoảng (k = doseNumber - currentDoseNumber)
