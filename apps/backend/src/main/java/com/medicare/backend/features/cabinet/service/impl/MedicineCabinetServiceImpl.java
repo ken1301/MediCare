@@ -63,6 +63,9 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional
     public MedicineCabinetResponse createCabinet(CabinetCreateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Cabinet request is required");
+        }
         familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
 
         Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
@@ -310,6 +313,9 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional
     public CabinetMedicineResponse updateMedicine(Long cabinetId, Long medicineId, CabinetMedicineUpdateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Cabinet medicine update request is required");
+        }
         MedicineCabinet cabinet = cabinetRepository.findByIdForUpdate(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);

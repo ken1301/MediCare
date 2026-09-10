@@ -69,6 +69,13 @@ class MedicineCabinetServiceImplTest {
     private MedicineCabinetServiceImpl service;
 
     @Test
+    void createCabinet_rejectsNullPayloadBeforeAuthorizationOrPersistence() {
+        assertThrows(BadRequestException.class, () -> service.createCabinet(null));
+
+        verifyNoInteractions(familySecurityUtil, familyRepository, cabinetRepository);
+    }
+
+    @Test
     void createCabinetLocksFamilyBeforeDuplicateCheck() {
         Family family = new Family();
         family.setId(20L);
@@ -346,6 +353,14 @@ class MedicineCabinetServiceImplTest {
         verify(cabinetRepository).findByIdForUpdate(10L);
         verify(cabinetRepository, never()).findById(10L);
         verify(medicineRepository).save(medicine);
+    }
+
+    @Test
+    void updateMedicine_rejectsNullPayloadBeforeLookupOrMutation() {
+        assertThrows(BadRequestException.class,
+                () -> service.updateMedicine(10L, 30L, null));
+
+        verifyNoInteractions(cabinetRepository, medicineRepository, familySecurityUtil);
     }
 
     @Test
