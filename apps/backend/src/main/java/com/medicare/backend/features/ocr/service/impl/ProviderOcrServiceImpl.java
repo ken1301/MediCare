@@ -74,6 +74,9 @@ public class ProviderOcrServiceImpl implements OcrService {
         if (request == null || !Boolean.TRUE.equals(request.getConsentGiven())) {
             throw BadRequestException.internal("Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI");
         }
+        if (request.getRawText() == null || request.getRawText().trim().isEmpty()) {
+            throw BadRequestException.internal("Văn bản OCR không được để trống");
+        }
         User currentUser = familySecurityUtil.getCurrentUser();
 
         if (idempotencyKey == null || idempotencyRecordRepository == null) {

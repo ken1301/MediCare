@@ -304,4 +304,15 @@ class ProviderOcrServiceImplTest {
         verifyNoInteractions(aiQuotaService);
         verifyNoInteractions(aiGatewayClient);
     }
+
+    @Test
+    void parseRawTextToMedications_blankRawText_failsBeforeAuthenticationQuotaOrGateway() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("   ");
+        request.setConsentGiven(true);
+
+        assertThrows(BadRequestException.class, () -> service.parseRawTextToMedications(request));
+
+        verifyNoInteractions(familySecurityUtil, aiQuotaService, aiGatewayClient);
+    }
 }
