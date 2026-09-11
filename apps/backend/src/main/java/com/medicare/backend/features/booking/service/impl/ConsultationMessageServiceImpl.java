@@ -3,6 +3,7 @@ package com.medicare.backend.features.booking.service.impl;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.booking.dto.request.SendConsultationMessageRequest;
@@ -22,7 +23,6 @@ import com.medicare.backend.features.doctorverification.repository.DoctorVerific
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -116,7 +116,7 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     }
 
     private User getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = AuthenticationContext.requireName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
     }

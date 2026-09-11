@@ -187,7 +187,7 @@ class AuthServiceImplTest {
 
     private void authenticateAs(String email) {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(email, "n/a")
+                UsernamePasswordAuthenticationToken.authenticated(email, "n/a", java.util.List.of())
         );
     }
 

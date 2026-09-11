@@ -535,6 +535,7 @@ class FamilyProfileAuthorizationIntegrationTest {
 
     private static void authenticateAs(User user) {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(user.getEmail(), "integration-test"));
+                UsernamePasswordAuthenticationToken.authenticated(
+                        user.getEmail(), "integration-test", List.of()));
     }
 }

@@ -5,6 +5,7 @@ import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.UnauthorizedException;
+import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.family.dto.request.CreateFamilyRequest;
@@ -53,7 +54,6 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
@@ -111,7 +111,7 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private User getCurrentUser() {
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        String email = AuthenticationContext.requireName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Vui lòng đăng nhập"));
     }

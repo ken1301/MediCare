@@ -112,7 +112,7 @@ class FamilyServiceRoleContractTest {
         family.setId(FAMILY_ID);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(REQUESTER_EMAIL, "n/a"));
+                UsernamePasswordAuthenticationToken.authenticated(REQUESTER_EMAIL, "n/a", List.of()));
         lenient().when(userRepository.findByEmail(REQUESTER_EMAIL)).thenReturn(Optional.of(requester));
         lenient().when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
     }

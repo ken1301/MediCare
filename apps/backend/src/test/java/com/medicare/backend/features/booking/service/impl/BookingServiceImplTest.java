@@ -418,7 +418,7 @@ class BookingServiceImplTest {
     void getDoctorBookings_rejectsDoctorWithoutApprovedVerification() {
         User doctor = doctor();
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
 
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
@@ -447,7 +447,7 @@ class BookingServiceImplTest {
         second.setId(2L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(bookingRequestRepository.findAllByPatientIdOrderByCreatedAtDescIdDesc(20L))
@@ -479,7 +479,7 @@ class BookingServiceImplTest {
         booking.setId(7L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(bookingRequestRepository.findPageByPatientIdOrderByCreatedAtDescIdDesc(
@@ -503,7 +503,7 @@ class BookingServiceImplTest {
     void getDoctorBookingsPage_rejectsUnapprovedDoctorBeforePageQuery() {
         User doctor = doctor();
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED))
@@ -539,7 +539,7 @@ class BookingServiceImplTest {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
 
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
@@ -611,7 +611,7 @@ class BookingServiceImplTest {
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
         when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
 
         assertThrows(BadRequestException.class, () -> bookingService.completeConsultation(1L));
@@ -629,7 +629,7 @@ class BookingServiceImplTest {
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
         when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
 
         assertThrows(BadRequestException.class, () -> bookingService.completeConsultation(1L));
@@ -647,7 +647,7 @@ class BookingServiceImplTest {
                 .build();
         patient.setId(20L);
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
 
         CreateBookingRequest request = new CreateBookingRequest();
@@ -678,7 +678,7 @@ class BookingServiceImplTest {
         patient.setId(20L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
 
         CreateBookingRequest request = new CreateBookingRequest();
@@ -739,7 +739,7 @@ class BookingServiceImplTest {
         patient.setId(5L); // patient ID < doctor ID -> ordered [5L, 10L]
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
 
         CreateBookingRequest request = new CreateBookingRequest();
@@ -811,7 +811,7 @@ class BookingServiceImplTest {
         latestSecond.setThread(secondThread);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(consultationThreadRepository.findAllByPatientIdOrDoctorId(doctor.getId(), doctor.getId()))
@@ -855,7 +855,7 @@ class BookingServiceImplTest {
         latest.setThread(thread);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(consultationThreadRepository.findPageByParticipantIdAndBookingStatusIn(

@@ -6,6 +6,7 @@ import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.RateLimitExceededException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
+import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.dto.request.LoginRequest;
 import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.dto.request.RegisterRequest;
@@ -29,7 +30,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -165,7 +165,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public UserInfoResponse getCurrentUser() {
-        String email = canonicalize(SecurityContextHolder.getContext().getAuthentication().getName());
+        String email = canonicalize(AuthenticationContext.requireName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
         return userMapper.toUserInfoResponse(user);
@@ -267,7 +267,7 @@ public class AuthServiceImpl implements AuthService {
         if (request == null) {
             throw new BadRequestException("User update request is required");
         }
-        String email = canonicalize(SecurityContextHolder.getContext().getAuthentication().getName());
+        String email = canonicalize(AuthenticationContext.requireName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
 

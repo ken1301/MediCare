@@ -116,7 +116,7 @@ class ConsultationMessageServiceImplTest {
         message.setId(700L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null));
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
         when(consultationMessageRepository.findPageByThreadIdOrderByCreatedAtAscIdAsc(
@@ -155,7 +155,7 @@ class ConsultationMessageServiceImplTest {
         request.setContent("Xin chào bác sĩ");
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null)
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
@@ -211,7 +211,7 @@ class ConsultationMessageServiceImplTest {
         thread.setId(99L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(outsider.getEmail(), null));
+                UsernamePasswordAuthenticationToken.authenticated(outsider.getEmail(), null, List.of()));
         when(userRepository.findByEmail(outsider.getEmail())).thenReturn(Optional.of(outsider));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
 
@@ -233,7 +233,7 @@ class ConsultationMessageServiceImplTest {
         thread.setId(99L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(doctor.getEmail(), null));
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of()));
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
         when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
@@ -264,7 +264,7 @@ class ConsultationMessageServiceImplTest {
                 .build();
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(patient.getEmail(), null));
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
         when(bookingRequestRepository.findLatestThreadBookingForMessageGate(
