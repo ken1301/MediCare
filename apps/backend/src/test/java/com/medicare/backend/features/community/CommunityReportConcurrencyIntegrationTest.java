@@ -9,12 +9,14 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupPost;
+import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.enums.GroupRole;
 import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
+import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
@@ -63,6 +65,9 @@ class CommunityReportConcurrencyIntegrationTest {
 
     @Autowired
     private GroupPostRepository groupPostRepository;
+
+    @Autowired
+    private GroupPostCommentRepository groupPostCommentRepository;
 
     @Autowired
     private ReportTicketRepository reportTicketRepository;
@@ -131,6 +136,64 @@ class CommunityReportConcurrencyIntegrationTest {
         assertEquals(reporter.getId(), reports.get(0).getReporter().getId());
     }
 
+    @Test
+    void concurrentReportsBySameMemberCreateOnePendingCommentTicket() throws Exception {
+        User reporter = userRepository.saveAndFlush(user(
+                "community-comment-report-race@example.com", "Community comment report race member"));
+        ChatGroup group = chatGroupRepository.saveAndFlush(ChatGroup.builder()
+                .name("Community comment report race group")
+                .description("Comment concurrency fixture")
+                .category("general")
+                .isPrivate(false)
+                .isFrozen(false)
+                .build());
+        membershipRepository.saveAndFlush(UserGroupMembership.builder()
+                .user(reporter)
+                .group(group)
+                .groupRole(GroupRole.MEMBER)
+                .build());
+        GroupPost post = groupPostRepository.saveAndFlush(GroupPost.builder()
+                .chatGroup(group)
+                .author(reporter)
+                .title("Comment report race post")
+                .content("Approved content for duplicate comment report test")
+                .status(PostStatus.APPROVED)
+                .build());
+        GroupPostComment comment = groupPostCommentRepository.saveAndFlush(GroupPostComment.builder()
+                .groupPost(post)
+                .author(reporter)
+                .content("Comment to report")
+                .build());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<String> first = executor.submit(() -> reportCommentInTransaction(
+                    reporter, comment.getId(), "first comment report", ready, start));
+            Future<String> second = executor.submit(() -> reportCommentInTransaction(
+                    reporter, comment.getId(), "second comment report", ready, start));
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            List<String> outcomes = List.of(
+                    first.get(20, TimeUnit.SECONDS),
+                    second.get(20, TimeUnit.SECONDS));
+            assertEquals(1, outcomes.stream().filter("CREATED"::equals).count());
+            assertEquals(1, outcomes.stream().filter("DUPLICATE"::equals).count());
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+            SecurityContextHolder.clearContext();
+        }
+
+        List<ReportTicket> reports = reportTicketRepository.findAllByReportedCommentId(comment.getId());
+        assertEquals(1, reports.size());
+        assertEquals(reporter.getId(), reports.get(0).getReporter().getId());
+    }
+
     private String reportInTransaction(
             User reporter,
             Long postId,
@@ -151,6 +214,35 @@ class CommunityReportConcurrencyIntegrationTest {
             return "CREATED";
         } catch (BadRequestException exception) {
             assertEquals("Bạn đã báo cáo bài viết này", exception.getMessage());
+            return "DUPLICATE";
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Concurrency test interrupted", exception);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private String reportCommentInTransaction(
+            User reporter,
+            Long commentId,
+            String reason,
+            CountDownLatch ready,
+            CountDownLatch start
+    ) {
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(reporter.getEmail(), "integration-test", List.of()));
+        ready.countDown();
+        try {
+            assertTrue(start.await(10, TimeUnit.SECONDS));
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                ReportPostRequest request = new ReportPostRequest();
+                request.setReason(reason);
+                communityKnowledgeService.reportComment(commentId, request);
+            });
+            return "CREATED";
+        } catch (BadRequestException exception) {
+            assertEquals("Bạn đã báo cáo bình luận này", exception.getMessage());
             return "DUPLICATE";
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
