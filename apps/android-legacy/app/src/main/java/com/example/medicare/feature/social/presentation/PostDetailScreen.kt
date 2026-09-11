@@ -71,6 +71,8 @@ fun PostDetailScreen(
 ) {
     val comments = viewModel.commentsFlow.collectAsLazyPagingItems()
     val context = LocalContext.current
+    val commentSuccessMessage = stringResource(R.string.social_post_detail_success)
+    val likeErrorMessage = stringResource(R.string.social_post_detail_like_error)
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -86,7 +88,7 @@ fun PostDetailScreen(
     LaunchedEffect(mutationState) {
         when (mutationState) {
             is CommentMutationState.Success -> {
-                Toast.makeText(context, context.getString(R.string.social_post_detail_success), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, commentSuccessMessage, Toast.LENGTH_SHORT).show()
                 inputText = ""
                 replyingToComment = null
                 localCommentCount += 1
@@ -192,7 +194,7 @@ fun PostDetailScreen(
                                     localLikeCount = originalLikeCount
                                     Toast.makeText(
                                         context,
-                                        context.getString(R.string.social_post_detail_like_error),
+                                        likeErrorMessage,
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }

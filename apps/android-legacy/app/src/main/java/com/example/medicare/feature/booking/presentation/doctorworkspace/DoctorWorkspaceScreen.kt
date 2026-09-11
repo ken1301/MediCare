@@ -89,6 +89,9 @@ fun DoctorWorkspaceScreen(
     onNavigateToConsultationRoom: (Long) -> Unit
 ) {
     val context = LocalContext.current
+    val acceptSuccessMessage = stringResource(R.string.doctor_workspace_accept_success)
+    val rejectSuccessMessage = stringResource(R.string.doctor_workspace_reject_success)
+    val scheduleSuccessMessage = stringResource(R.string.doctor_workspace_schedule_success)
     val application = context.applicationContext as MediCareApplication
     val viewModel: DoctorWorkspaceViewModel = viewModel(
         factory = DoctorWorkspaceViewModel.Factory(application.bookingRepository)
@@ -161,7 +164,7 @@ fun DoctorWorkspaceScreen(
                                     viewModel.approveBooking(
                                         id = booking.id,
                                         onSuccess = {
-                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_accept_success)) }
+                                            scope.launch { snackbarHostState.showSnackbar(acceptSuccessMessage) }
                                         },
                                         onError = { message ->
                                             scope.launch { snackbarHostState.showSnackbar(message) }
@@ -173,7 +176,7 @@ fun DoctorWorkspaceScreen(
                                         id = booking.id,
                                         reason = reason,
                                         onSuccess = {
-                                            scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_reject_success)) }
+                                            scope.launch { snackbarHostState.showSnackbar(rejectSuccessMessage) }
                                         },
                                         onError = { message ->
                                             scope.launch { snackbarHostState.showSnackbar(message) }
@@ -202,7 +205,7 @@ fun DoctorWorkspaceScreen(
                     confirmedNote = confirmedNote,
                     requestType = booking.requestType,
                     onSuccess = {
-                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.doctor_workspace_schedule_success)) }
+                        scope.launch { snackbarHostState.showSnackbar(scheduleSuccessMessage) }
                     },
                     onError = { message ->
                         scope.launch { snackbarHostState.showSnackbar(message) }

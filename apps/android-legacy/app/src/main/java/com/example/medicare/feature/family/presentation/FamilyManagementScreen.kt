@@ -371,6 +371,7 @@ fun JoinFamilyContent(viewModel: FamilyViewModel, onDone: () -> Unit) {
 @Composable
 fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNavigateToMedicalRecord: (Long) -> Unit) {
     val context = LocalContext.current
+    val inviteCodeCopiedMessage = stringResource(R.string.family_invite_code_copied)
     val clipboardManager = LocalClipboardManager.current
     val uiState by viewModel.uiState.collectAsState()
     var inviteEmail by rememberSaveable { mutableStateOf("") }
@@ -549,7 +550,7 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 OutlinedButton(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(codeInfo.joinCode))
-                        Toast.makeText(context, context.getString(R.string.family_invite_code_copied), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, inviteCodeCopiedMessage, Toast.LENGTH_SHORT).show()
                     },
                     enabled = !uiState.isBusy,
                     modifier = Modifier
@@ -688,4 +689,3 @@ private fun invitationStatusLabel(status: String?): String {
         else -> stringResource(R.string.family_invitation_processed)
     }
 }
-

@@ -95,6 +95,8 @@ fun AddMedicineScreen(
         selectedExpiryDate != null &&
         !isActionLoading
     val context = LocalContext.current
+    val medicineAddSuccessMessage = stringResource(R.string.medicine_add_success)
+    val medicineAddErrorTemplate = stringResource(R.string.medicine_add_error)
     val dateFormatter = remember { DateTimeFormatter.ISO_LOCAL_DATE }
     val datePickerDialog = remember(selectedExpiryDate) {
         val initialDate = selectedExpiryDate ?: LocalDate.now(BUSINESS_ZONE)
@@ -300,11 +302,11 @@ fun AddMedicineScreen(
                         inventoryUnit = selectedUnitOption.unit,
                         expiryDate = expiryDate,
                         onSuccess = {
-                            Toast.makeText(context, context.getString(R.string.medicine_add_success), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, medicineAddSuccessMessage, Toast.LENGTH_SHORT).show()
                             onBack()
                         },
                         onError = { error ->
-                            Toast.makeText(context, context.getString(R.string.medicine_add_error, error), Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, medicineAddErrorTemplate.format(error), Toast.LENGTH_LONG).show()
                         },
                     )
                 },

@@ -74,6 +74,7 @@ fun AddAppointmentScreen(
     viewModel: AppointmentViewModel? = null
 ) {
     val context = LocalContext.current
+    val appointmentSaveSuccessMessage = stringResource(R.string.appointment_save_success)
     val application = context.applicationContext as MediCareApplication
 
     val vm: AppointmentViewModel = viewModel ?: viewModel(
@@ -219,7 +220,7 @@ fun AddAppointmentScreen(
                         address = address.takeIf { it.isNotBlank() },
                         notes = notes.takeIf { it.isNotBlank() },
                         onSuccess = {
-                            android.widget.Toast.makeText(context, context.getString(R.string.appointment_save_success), android.widget.Toast.LENGTH_SHORT).show()
+                            android.widget.Toast.makeText(context, appointmentSaveSuccessMessage, android.widget.Toast.LENGTH_SHORT).show()
                             onBack()
                         },
                         onError = { message ->

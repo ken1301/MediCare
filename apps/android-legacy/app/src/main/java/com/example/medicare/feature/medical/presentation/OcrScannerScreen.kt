@@ -122,6 +122,13 @@ fun OcrScannerScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val cameraSuccessMessage = stringResource(R.string.ocr_camera_success_message)
+    val cameraFailureMessage = stringResource(R.string.ocr_camera_failure_message)
+    val noMedicationDetectedMessage = stringResource(R.string.ocr_no_medication_detected)
+    val emptyMedicationListMessage = stringResource(R.string.ocr_empty_medication_list)
+    val medicineNameRequiredMessage = stringResource(R.string.ocr_medicine_name_required)
+    val saveAllSucceededTemplate = stringResource(R.string.ocr_save_all_succeeded)
+    val savePartialTemplate = stringResource(R.string.ocr_save_partial)
     var rawStep by rememberSaveable { mutableIntStateOf(0) } // 0 = Scan/Raw Text, 1 = Confirm/Edit
     var selectedImageUri by rememberSaveable(stateSaver = UriSaver) { mutableStateOf<Uri?>(null) }
     var rawText by rememberSaveable { mutableStateOf("") }
@@ -164,13 +171,13 @@ fun OcrScannerScreen(
             errorMessage = null
             Toast.makeText(
                 context,
-                context.getString(R.string.ocr_camera_success_message),
+                cameraSuccessMessage,
                 Toast.LENGTH_LONG
             ).show()
         } else {
             Toast.makeText(
                 context,
-                context.getString(R.string.ocr_camera_failure_message),
+                cameraFailureMessage,
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -418,7 +425,7 @@ fun OcrScannerScreen(
                                     onSuccess = { results ->
                                         isLoading = false
                                         if (results.isEmpty()) {
-                                            errorMessage = context.getString(R.string.ocr_no_medication_detected)
+                                            errorMessage = noMedicationDetectedMessage
                                         } else {
                                             ocrBatchId = UUID.randomUUID().toString()
                                             parsedMedications = results
@@ -732,7 +739,7 @@ fun OcrScannerScreen(
                                     if (parsedMedications.isEmpty()) {
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.ocr_empty_medication_list),
+                                            emptyMedicationListMessage,
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         return@Button
@@ -741,7 +748,7 @@ fun OcrScannerScreen(
                                     if (parsedMedications.any { it.medicineName.isBlank() }) {
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.ocr_medicine_name_required),
+                                            medicineNameRequiredMessage,
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         return@Button
@@ -761,21 +768,14 @@ fun OcrScannerScreen(
                                             if (failedCount == 0 && savedCount == saveSnapshot.size) {
                                                 Toast.makeText(
                                                     context,
-                                                    context.getString(
-                                                        R.string.ocr_save_all_succeeded,
-                                                        savedCount
-                                                    ),
+                                                    saveAllSucceededTemplate.format(savedCount),
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                                 onBack()
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    context.getString(
-                                                        R.string.ocr_save_partial,
-                                                        savedCount,
-                                                        failedCount
-                                                    ),
+                                                    savePartialTemplate.format(savedCount, failedCount),
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                             }

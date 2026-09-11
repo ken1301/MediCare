@@ -63,6 +63,7 @@ fun SocialFeedScreen(
     val posts = viewModel.postsFlow.collectAsLazyPagingItems()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val likeErrorMessage = stringResource(R.string.social_feed_like_error)
 
     val postOverrides = remember { mutableStateMapOf<Long, Pair<Boolean, Long>>() }
     val pendingReactions = remember { mutableStateSetOf<Long>() }
@@ -212,7 +213,7 @@ fun SocialFeedScreen(
                                                     postOverrides[postId] = Pair(wasLiked, originalLikeCount)
                                                     Toast.makeText(
                                                         context,
-                                                        context.getString(R.string.social_feed_like_error),
+                                                        likeErrorMessage,
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
