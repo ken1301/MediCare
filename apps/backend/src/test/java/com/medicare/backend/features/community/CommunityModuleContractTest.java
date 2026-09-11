@@ -245,6 +245,14 @@ class CommunityModuleContractTest {
     }
 
     @Test
+    void legacyArticleFeed_remainsExplicitlyBounded() throws NoSuchMethodException {
+        Method method = ArticleRepository.class.getMethod("findTop100ByOrderByCreatedAtDescIdDesc");
+
+        assertTrue(java.util.List.class.isAssignableFrom(method.getReturnType()));
+        assertNotNull(method.getAnnotation(org.springframework.data.jpa.repository.EntityGraph.class));
+    }
+
+    @Test
     void versionedGroupRequestQueries_havePageableCountContracts() throws NoSuchMethodException {
         Method all = GroupCreationRequestRepository.class.getMethod(
                 "findPageOrderByCreatedAtDesc", Pageable.class);

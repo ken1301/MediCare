@@ -16,7 +16,7 @@ import java.util.Optional;
 @Repository
 public interface ArticleRepository extends JpaRepository<Article, Long> {
     @EntityGraph(attributePaths = "author")
-    List<Article> findTop100ByOrderByCreatedAtDesc();
+    List<Article> findTop100ByOrderByCreatedAtDescIdDesc();
 
     @EntityGraph(attributePaths = "author")
     Page<Article> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
