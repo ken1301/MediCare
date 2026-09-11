@@ -35,6 +35,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.access.AccessDeniedException;
@@ -91,7 +93,30 @@ class AccountDeletionServiceImplTest {
 
     @Test
     void deleteCurrentUser_rejectsMissingAuthenticationBeforeUserLookup() {
-        assertThrows(AccessDeniedException.class,
+        assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
+                () -> service.deleteCurrentUser(request("current-password")));
+
+        verify(userRepository, never()).findByEmailForUpdate(any());
+    }
+
+    @Test
+    void deleteCurrentUser_rejectsUnauthenticatedPrincipalBeforeUserLookup() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("person@example.com", "token"));
+
+        assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
+                () -> service.deleteCurrentUser(request("current-password")));
+
+        verify(userRepository, never()).findByEmailForUpdate(any());
+    }
+
+    @Test
+    void deleteCurrentUser_rejectsAnonymousPrincipalBeforeUserLookup() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new AnonymousAuthenticationToken(
+                        "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+
+        assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
                 () -> service.deleteCurrentUser(request("current-password")));
 
         verify(userRepository, never()).findByEmailForUpdate(any());
@@ -257,6 +282,6 @@ class AccountDeletionServiceImplTest {
 
     private static void authenticateAs(String email) {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(email, null));
+                UsernamePasswordAuthenticationToken.authenticated(email, null, List.of()));
     }
 }

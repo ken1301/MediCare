@@ -2,6 +2,7 @@ package com.medicare.backend.features.auth.service.impl;
 
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.AuthProvider;
@@ -31,9 +32,7 @@ import com.medicare.backend.features.media.enums.MediaFileStatus;
 import com.medicare.backend.features.media.repository.MediaFileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,11 +69,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
             throw new BadRequestException("Type DELETE to confirm account deletion");
         }
 
-        var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
-            throw new AccessDeniedException("Authentication required");
-        }
-        String email = authentication.getName();
+        String email = AuthenticationContext.requireName();
         User user = userRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
         if (!Boolean.TRUE.equals(user.getIsActive())) {

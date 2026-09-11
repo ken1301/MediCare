@@ -67,13 +67,24 @@ class FamilySecurityUtilTest {
         currentUser.setId(1L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("user@example.com", "token"));
+                UsernamePasswordAuthenticationToken.authenticated("user@example.com", "token", List.of()));
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(currentUser));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(55L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> familySecurityUtil.checkCanReadHealthProfile(55L));
 
         verifyNoInteractions(familyMemberRepository);
+    }
+
+    @Test
+    void getCurrentUser_rejectsUnauthenticatedPrincipalBeforeUserLookup() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("user@example.com", "token"));
+
+        assertThrows(com.medicare.backend.core.exception.UnauthorizedException.class,
+                () -> familySecurityUtil.getCurrentUser());
+
+        verifyNoInteractions(userRepository);
     }
 
     @Test
@@ -398,6 +409,6 @@ class FamilySecurityUtilTest {
 
     private void authenticate(String email) {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(email, "token"));
+                UsernamePasswordAuthenticationToken.authenticated(email, "token", List.of()));
     }
 }

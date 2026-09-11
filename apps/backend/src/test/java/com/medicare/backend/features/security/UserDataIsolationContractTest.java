@@ -56,7 +56,8 @@ class UserDataIsolationContractTest {
         currentUser.setId(1L);
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("parent@example.com", "n/a"));
+                UsernamePasswordAuthenticationToken.authenticated(
+                        "parent@example.com", "n/a", List.of()));
         when(userRepository.findByEmail("parent@example.com")).thenReturn(Optional.of(currentUser));
     }
 

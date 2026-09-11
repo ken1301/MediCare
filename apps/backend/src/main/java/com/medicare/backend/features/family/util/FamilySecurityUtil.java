@@ -2,6 +2,7 @@ package com.medicare.backend.features.family.util;
 
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.core.exception.UnauthorizedException;
+import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
@@ -13,9 +14,6 @@ import com.medicare.backend.features.healthprofile.repository.HealthProfileRepos
 import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -31,14 +29,7 @@ public class FamilySecurityUtil {
     private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
 
     public User getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null
-                || authentication instanceof AnonymousAuthenticationToken
-                || "anonymousUser".equals(authentication.getName())) {
-            throw new UnauthorizedException("Vui lòng đăng nhập");
-        }
-
-        String email = authentication.getName();
+        String email = AuthenticationContext.requireName();
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Vui lòng đăng nhập"));
     }
