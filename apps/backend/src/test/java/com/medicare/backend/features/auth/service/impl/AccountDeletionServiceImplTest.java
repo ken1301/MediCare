@@ -37,6 +37,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -86,6 +87,14 @@ class AccountDeletionServiceImplTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void deleteCurrentUser_rejectsMissingAuthenticationBeforeUserLookup() {
+        assertThrows(AccessDeniedException.class,
+                () -> service.deleteCurrentUser(request("current-password")));
+
+        verify(userRepository, never()).findByEmailForUpdate(any());
     }
 
     @Test
