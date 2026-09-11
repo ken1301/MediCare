@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SERVICE = ROOT / "medicare-backup.service"
 TIMER = ROOT / "medicare-backup.timer"
+GITATTRIBUTES = ROOT.parent.parent / ".gitattributes"
 
 
 class BackupSystemdContractTest(unittest.TestCase):
@@ -29,6 +30,11 @@ class BackupSystemdContractTest(unittest.TestCase):
         self.assertIn("RandomizedDelaySec=15m", timer)
         self.assertIn("AccuracySec=1m", timer)
         self.assertIn("Unit=medicare-backup.service", timer)
+
+    def test_shell_scripts_are_checked_out_with_linux_line_endings(self):
+        attributes = GITATTRIBUTES.read_text(encoding="utf-8")
+
+        self.assertIn("*.sh text eol=lf", attributes)
 
 
 if __name__ == "__main__":
