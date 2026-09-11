@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HealthProfileDataMigrationContractTest {
     private static final String ORIGINAL_MIGRATION = "/db/migration/V20__enforce_health_profile_and_growth_record_uniqueness.sql";
     private static final String PROFILE_REPAIR_MIGRATION = "/db/migration/V37__archive_duplicate_personal_profiles.sql";
+    private static final String ANONYMIZED_PROFILE_MIGRATION = "/db/migration/V39__allow_anonymized_ownerless_health_profiles.sql";
 
     @Test
     void originalMigrationRetainsFailClosedProfileUniquenessContract() throws IOException {
@@ -41,6 +42,15 @@ class HealthProfileDataMigrationContractTest {
         assertTrue(sql.contains("profile_privacy_grants"));
         assertTrue(sql.contains("deleted_at = COALESCE(deleted_at, NOW())"));
         assertTrue(sql.contains("family_id IS NULL AND deleted_at IS NULL"));
+    }
+
+    @Test
+    void anonymizedProfileMigrationAllowsOnlyDeletedOwnerlessProfiles() throws IOException {
+        String sql = readMigration(ANONYMIZED_PROFILE_MIGRATION).replaceAll("\\s+", " ");
+        assertTrue(sql.contains("DROP CONSTRAINT IF EXISTS chk_health_profiles_ownership"));
+        assertTrue(sql.contains("deleted_at IS NOT NULL OR user_id IS NOT NULL"));
+        assertTrue(sql.contains("family_id IS NOT NULL AND is_child IS TRUE"));
+        assertTrue(sql.contains("VALIDATE CONSTRAINT chk_health_profiles_ownership"));
     }
 
     private String readMigration(String migration) throws IOException {

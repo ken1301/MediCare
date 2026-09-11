@@ -46,9 +46,11 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -136,6 +138,7 @@ class AccountDeletionServiceImplTest {
         authenticateAs(user.getEmail());
         when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("current-password", "encoded-password")).thenReturn(true);
+        when(passwordEncoder.encode(anyString())).thenReturn("deleted-password-hash");
         when(healthProfileRepository.findAllByUserId(42L)).thenReturn(List.of(personal, shared));
 
         service.deleteCurrentUser(request);
@@ -144,7 +147,8 @@ class AccountDeletionServiceImplTest {
         assertEquals(Role.USER, user.getRole());
         assertEquals("deleted+42@invalid.medicare.local", user.getEmail());
         assertEquals("Deleted user", user.getFullName());
-        assertNull(user.getPasswordHash());
+        assertNotNull(user.getPasswordHash());
+        assertEquals("deleted-password-hash", user.getPasswordHash());
         assertNull(personal.getUser());
         assertEquals("Deleted profile", personal.getFullName());
         assertNull(shared.getUser());

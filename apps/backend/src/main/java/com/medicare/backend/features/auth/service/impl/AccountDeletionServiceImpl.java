@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -111,7 +112,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         refreshTokenSessionService.revokeAll(user);
 
         user.setEmail("deleted+" + user.getId() + "@invalid.medicare.local");
-        user.setPasswordHash(null);
+        user.setPasswordHash(passwordEncoder.encode("deleted-account-" + UUID.randomUUID()));
         user.setFullName(ANONYMOUS_NAME);
         user.setPhone(null);
         user.setAvatarUrl(null);

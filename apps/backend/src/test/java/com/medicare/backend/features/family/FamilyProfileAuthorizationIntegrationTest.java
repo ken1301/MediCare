@@ -47,6 +47,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -331,6 +333,9 @@ class FamilyProfileAuthorizationIntegrationTest {
         assertTrue(profilePrivacyGrantRepository
                 .findByProfileIdAndRevokedAtIsNull(personalProfile.getId())
                 .isEmpty());
+        HealthProfile deletedPersonalProfile = healthProfileRepository.findById(personalProfile.getId()).orElseThrow();
+        assertNull(deletedPersonalProfile.getUser());
+        assertNotNull(deletedPersonalProfile.getDeletedAt());
 
         authenticateAs(owner);
         assertEquals(List.of(familyDependent.getId()),
