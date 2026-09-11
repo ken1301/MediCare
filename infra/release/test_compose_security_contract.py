@@ -7,6 +7,8 @@ BACKEND_COMPOSE = ROOT / "apps" / "backend" / "docker-compose.yml"
 MEDICARE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
+BACKEND_DOCKERFILE = ROOT / "apps" / "backend" / "Dockerfile"
+BACKEND_DOCKERIGNORE = ROOT / "apps" / "backend" / ".dockerignore"
 
 
 class ComposeSecurityContractTest(unittest.TestCase):
@@ -48,6 +50,16 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("- metrics_scrape_token", monitoring)
         self.assertNotIn("metrics_scrape_token:\n    file:", monitoring)
         self.assertIn("METRICS_SCRAPE_TOKEN_FILE=../../.secrets/metrics_scrape_token", env_example)
+
+    def test_backend_image_build_uses_maven_cache_and_excludes_local_artifacts(self):
+        dockerfile = BACKEND_DOCKERFILE.read_text(encoding="utf-8")
+        dockerignore = BACKEND_DOCKERIGNORE.read_text(encoding="utf-8")
+
+        self.assertIn("# syntax=docker/dockerfile:1.7", dockerfile)
+        self.assertIn("--mount=type=cache,target=/root/.m2/repository", dockerfile)
+        self.assertIn("target", dockerignore)
+        self.assertIn(".secrets", dockerignore)
+        self.assertIn(".env", dockerignore)
 
 
 if __name__ == "__main__":
