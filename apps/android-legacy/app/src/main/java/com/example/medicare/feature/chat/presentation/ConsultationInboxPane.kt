@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.presentation.components.MediCareAvatar
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.model.ConsultationThreadInboxResponse
@@ -244,15 +243,10 @@ fun ConsultationThreadCard(
         thread.patientFullName.ifBlank { "Bệnh nhân MediCare" }
     }
 
-    val counterpartSeed = if (isPatient) {
-        thread.doctorFullName.ifBlank { "doctor-${thread.doctorId}" }
-    } else {
-        thread.patientFullName.ifBlank { "patient-${thread.patientId}" }
-    }
     val counterpartAvatar = if (isPatient) {
-        thread.doctorAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=$counterpartSeed"
+        thread.doctorAvatarUrl
     } else {
-        thread.patientAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=$counterpartSeed"
+        thread.patientAvatarUrl
     }
 
     Card(
@@ -267,20 +261,12 @@ fun ConsultationThreadCard(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFE2E8F0)),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = counterpartAvatar,
-                    contentDescription = "Avatar",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
+            MediCareAvatar(
+                avatarUrl = counterpartAvatar,
+                displayName = counterpartName,
+                contentDescription = "Avatar $counterpartName",
+                modifier = Modifier.size(52.dp),
+            )
 
             Spacer(modifier = Modifier.width(16.dp))
 
@@ -341,6 +327,5 @@ private fun BookingStatus.toInboxStatus(): Pair<Color, String> {
         BookingStatus.CANCELLED -> Color(0xFFDC2626) to "Đã hủy"
         BookingStatus.REJECTED -> Color(0xFFDC2626) to "Đã từ chối"
         BookingStatus.PENDING -> Color(0xFF64748B) to "Chờ xử lý"
-        else -> Color(0xFF64748B) to ""
     }
 }

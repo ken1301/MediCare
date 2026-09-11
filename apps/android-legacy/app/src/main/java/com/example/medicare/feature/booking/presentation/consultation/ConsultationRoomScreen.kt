@@ -57,13 +57,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.core.presentation.components.MediCareAvatar
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingStatus
 import com.example.medicare.feature.booking.domain.model.ConsultationMessage
@@ -320,36 +319,23 @@ private fun ConsultationRoomTopBarTitle(
         val thread = state.thread
         if (thread != null) {
             val isPatient = thread.patientId == currentUserId
-            val counterpartSeed = if (isPatient) {
-                thread.doctorFullName.ifBlank { "doctor-${thread.doctorId}" }
-            } else {
-                thread.patientFullName.ifBlank { "patient-${thread.patientId}" }
-            }
             val counterpartName = if (isPatient) {
                 "BS. ${thread.doctorFullName.ifBlank { "MediCare" }}"
             } else {
                 thread.patientFullName.ifBlank { "Bệnh nhân MediCare" }
             }
             val counterpartAvatar = if (isPatient) {
-                thread.doctorAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=$counterpartSeed"
+                thread.doctorAvatarUrl
             } else {
-                thread.patientAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=$counterpartSeed"
+                thread.patientAvatarUrl
             }
 
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFE2E8F0)),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = counterpartAvatar,
-                    contentDescription = "Avatar",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
+            MediCareAvatar(
+                avatarUrl = counterpartAvatar,
+                displayName = counterpartName,
+                contentDescription = "Avatar $counterpartName",
+                modifier = Modifier.size(36.dp),
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(counterpartName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -480,13 +466,11 @@ private fun ConsultationMessagesList(
                 horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start
             ) {
                 if (!isMe) {
-                    AsyncImage(
-                        model = message.senderAvatarUrl ?: "https://api.dicebear.com/7.x/avataaars/png?seed=${message.senderName}",
-                        contentDescription = "Avatar",
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop
+                    MediCareAvatar(
+                        avatarUrl = message.senderAvatarUrl,
+                        displayName = message.senderName,
+                        contentDescription = "Avatar ${message.senderName}",
+                        modifier = Modifier.size(32.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }

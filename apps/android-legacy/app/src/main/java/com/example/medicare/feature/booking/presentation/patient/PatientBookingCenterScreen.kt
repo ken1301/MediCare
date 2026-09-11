@@ -52,9 +52,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
 import com.example.medicare.R
+import com.example.medicare.core.presentation.components.MediCareAvatar
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
@@ -214,21 +214,12 @@ fun PatientBookingCard(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE2E8F0)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = booking.doctorAvatarUrl
-                            ?: "https://api.dicebear.com/7.x/avataaars/png?seed=${booking.doctorFullName ?: booking.doctorId}",
-                        contentDescription = "Avatar bác sĩ",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                }
+                MediCareAvatar(
+                    avatarUrl = booking.doctorAvatarUrl,
+                    displayName = doctorDisplayName,
+                    contentDescription = "Avatar bác sĩ",
+                    modifier = Modifier.size(40.dp),
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
