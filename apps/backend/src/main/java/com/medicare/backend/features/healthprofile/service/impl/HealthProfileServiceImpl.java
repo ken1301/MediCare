@@ -112,6 +112,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public HealthProfileResponse createHealthProfile(Long userId, HealthProfileCreateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Health profile creation request is required");
+        }
         requirePositiveUserId(userId);
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));

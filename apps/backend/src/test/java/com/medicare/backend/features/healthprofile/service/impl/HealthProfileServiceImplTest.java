@@ -238,6 +238,14 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
+    void createHealthProfile_rejectsNullRequestBeforeUserLookup() {
+        assertThrows(BadRequestException.class,
+                () -> healthProfileService.createHealthProfile(1L, null));
+
+        verifyNoInteractions(userRepository, familyRepository, healthProfileRepository);
+    }
+
+    @Test
     void getMyHealthProfile_rejectsNonPositiveUserIdBeforeRepositoryLookup() {
         assertThrows(BadRequestException.class,
                 () -> healthProfileService.getMyHealthProfile(0L));
