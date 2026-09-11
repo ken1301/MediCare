@@ -139,7 +139,8 @@ Trong `.env`, thay toàn bộ giá trị `change-me-*` bằng giá trị ngẫu 
 - `REDIS_PASSWORD`
 - `JWT_SECRET` dài ít nhất 32 byte
 - `AI_SERVICE_TOKEN` là token nội bộ ngẫu nhiên
-- `METRICS_SCRAPE_TOKEN` là token ngẫu nhiên dùng để bảo vệ endpoint metrics
+- `METRICS_SCRAPE_TOKEN_FILE` trỏ tới một file token nội bộ ngẫu nhiên; cùng
+  file này được dùng cho backend và Prometheus khi bật monitoring
 
 Không commit, gửi cho người khác hoặc dùng chung file `.env`. Giữ `AI_ENABLED=false`, `OCR_ENABLED=false`, `APP_FEATURE_AI_CHAT_ENABLED=false` và `APP_FEATURE_OCR_ENABLED=false` nếu chưa cấu hình provider AI thật.
 

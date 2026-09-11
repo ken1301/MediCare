@@ -67,6 +67,7 @@ app:
       max-page-size: ${API_MAX_PAGE_SIZE:100}
   metrics:
     scrape-token: ${METRICS_SCRAPE_TOKEN:}
+    scrape-token-file: ${METRICS_SCRAPE_TOKEN_FILE:}
   jwt:
     access-token-expiration: ${JWT_ACCESS_EXPIRATION:900000}
     refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800000}

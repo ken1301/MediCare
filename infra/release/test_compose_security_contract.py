@@ -36,6 +36,19 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("POSTGRES_VOLUME_NAME=medicare_postgres_data", env_example)
         self.assertIn("REDIS_VOLUME_NAME=medicare_redis_data", env_example)
 
+    def test_metrics_scrape_uses_one_file_backed_secret_for_backend_and_monitoring(self):
+        compose = MEDICARE_COMPOSE.read_text(encoding="utf-8")
+        monitoring = (ROOT / "infra" / "compose" / "docker-compose.monitoring.yml").read_text(encoding="utf-8")
+        env_example = ENV_EXAMPLE.read_text(encoding="utf-8")
+
+        self.assertIn("METRICS_SCRAPE_TOKEN_FILE: /run/secrets/metrics_scrape_token", compose)
+        self.assertIn("    secrets:\n      - metrics_scrape_token", compose)
+        self.assertIn("metrics_scrape_token:", compose)
+        self.assertNotIn("METRICS_SCRAPE_TOKEN: ${METRICS_SCRAPE_TOKEN", compose)
+        self.assertIn("- metrics_scrape_token", monitoring)
+        self.assertNotIn("metrics_scrape_token:\n    file:", monitoring)
+        self.assertIn("METRICS_SCRAPE_TOKEN_FILE=../../.secrets/metrics_scrape_token", env_example)
+
 
 if __name__ == "__main__":
     unittest.main()

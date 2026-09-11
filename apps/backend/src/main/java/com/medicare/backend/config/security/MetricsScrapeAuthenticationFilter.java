@@ -13,6 +13,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.List;
 
@@ -26,9 +29,18 @@ public class MetricsScrapeAuthenticationFilter extends OncePerRequestFilter {
     private final String scrapeToken;
 
     public MetricsScrapeAuthenticationFilter(
-            @Value("${app.metrics.scrape-token:}") String scrapeToken
+            @Value("${app.metrics.scrape-token:}") String scrapeToken,
+            @Value("${app.metrics.scrape-token-file:}") String scrapeTokenFile
     ) {
-        this.scrapeToken = scrapeToken == null ? "" : scrapeToken.trim();
+        String configuredToken = normalize(scrapeToken);
+        String fileToken = readTokenFile(scrapeTokenFile);
+        if (!configuredToken.isBlank() && !fileToken.isBlank()
+                && !MessageDigest.isEqual(
+                configuredToken.getBytes(StandardCharsets.UTF_8),
+                fileToken.getBytes(StandardCharsets.UTF_8))) {
+            throw new IllegalStateException("Metrics scrape token sources do not match");
+        }
+        this.scrapeToken = configuredToken.isBlank() ? fileToken : configuredToken;
     }
 
     @Override
@@ -67,5 +79,23 @@ public class MetricsScrapeAuthenticationFilter extends OncePerRequestFilter {
         byte[] expected = scrapeToken.getBytes(StandardCharsets.UTF_8);
         byte[] provided = authorization.substring(BEARER_PREFIX.length()).getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(expected, provided);
+    }
+
+    private String readTokenFile(String tokenFile) {
+        String path = normalize(tokenFile);
+        if (path.isBlank()) {
+            return "";
+        }
+        try {
+            return normalize(Files.readString(Path.of(path), StandardCharsets.UTF_8));
+        } catch (NoSuchFileException ex) {
+            return "";
+        } catch (IOException ex) {
+            throw new IllegalStateException("Metrics scrape token file cannot be read", ex);
+        }
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim();
     }
 }

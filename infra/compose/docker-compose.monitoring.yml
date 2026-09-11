@@ -104,8 +104,6 @@ volumes:
     name: ${GRAFANA_VOLUME_NAME:-medicare_grafana_data}
 
 secrets:
-  metrics_scrape_token:
-    file: ${METRICS_SCRAPE_TOKEN_FILE:?METRICS_SCRAPE_TOKEN_FILE must point to a local secret file}
   grafana_admin_password:
     file: ${GRAFANA_ADMIN_PASSWORD_FILE:?GRAFANA_ADMIN_PASSWORD_FILE must point to a local secret file}
   alertmanager_webhook_url:
