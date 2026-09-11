@@ -241,6 +241,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         assertAppointmentAccess(appointment);
+        if (isTerminal(appointment.getStatus())) {
+            throw new BadRequestException("Không thể đổi hồ sơ cho lịch khám đã kết thúc");
+        }
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
 
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())

@@ -522,6 +522,22 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void assignMember_whenAppointmentIsTerminal_rejectsBeforeProfileLookup() {
+        Appointment appointment = appointment(AppointmentStatus.COMPLETED);
+        AppointmentMemberRequest request = AppointmentMemberRequest.builder()
+                .healthProfileId(8L)
+                .build();
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class,
+                () -> appointmentService.assignMember(11L, request));
+
+        verifyNoInteractions(healthProfileRepository);
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
+        verify(appointmentRepository, never()).save(appointment);
+    }
+
+    @Test
     void assignMember_whenReassigningWithinSamePersonalOwner_allowsBeforeSave() {
         User user = User.builder().build();
         user.setId(1L);
