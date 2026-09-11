@@ -41,7 +41,7 @@ class ChatWebSocketClient(
                         Log.e("GroupChat", "WebSocket error")
                         onEvent(
                             ChatSocketEvent.Disconnected(
-                                null ?: "Mất kết nối phòng chat"
+                                "Mất kết nối phòng chat"
                             )
                         )
                     }
