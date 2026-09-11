@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import com.example.medicare.model.HealthProfile
 import com.example.medicare.viewmodel.ProfileViewModel
 
@@ -295,7 +296,7 @@ fun VitalsSection(profile: HealthProfile) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("Chỉ số BMI", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
                 Spacer(modifier = Modifier.weight(1f))
-                Text(String.format("%.1f", bmi), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = barColor)
+                Text(String.format(Locale.getDefault(), "%.1f", bmi), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = barColor)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("($bmiStatus)", fontSize = 12.sp, color = Color.Gray)
             }

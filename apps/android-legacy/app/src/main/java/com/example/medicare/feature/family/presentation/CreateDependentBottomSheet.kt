@@ -43,6 +43,7 @@ import com.example.medicare.core.presentation.theme.TextSecondary
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
@@ -67,7 +68,7 @@ fun CreateDependentBottomSheet(
         android.app.DatePickerDialog(
             context,
             { _, year, month, dayOfMonth ->
-                dob = String.format("%02d/%02d/%04d", dayOfMonth, month + 1, year)
+                dob = String.format(Locale.US, "%02d/%02d/%04d", dayOfMonth, month + 1, year)
                 dobError = null
             },
             2020, 0, 1

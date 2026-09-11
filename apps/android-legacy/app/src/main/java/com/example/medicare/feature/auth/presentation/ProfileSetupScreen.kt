@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
+import java.util.Locale
 
 private val BUSINESS_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
 
@@ -52,7 +53,7 @@ fun ProfileSetupScreen(
     val datePickerDialog = DatePickerDialog(
         context,
         { _: DatePicker, year: Int, month: Int, dayOfMonth: Int ->
-            val formattedDate = String.format("%04d-%02d-%02d", year, month + 1, dayOfMonth)
+            val formattedDate = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
             selectedDate = formattedDate
         },
         calendar.get(Calendar.YEAR),

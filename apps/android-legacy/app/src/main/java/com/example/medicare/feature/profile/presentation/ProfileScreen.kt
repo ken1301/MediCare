@@ -91,6 +91,7 @@ import com.example.medicare.core.presentation.theme.PrimaryBlue
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
@@ -137,7 +138,7 @@ fun ProfileScreen(
     val datePickerDialog = DatePickerDialog(
         context,
         { _, year, month, dayOfMonth ->
-            val formattedDate = String.format("%02d/%02d/%04d", dayOfMonth, month + 1, year)
+            val formattedDate = String.format(Locale.US, "%02d/%02d/%04d", dayOfMonth, month + 1, year)
             viewModel.onEvent(ProfileEvent.BirthdayChanged(formattedDate))
         },
         calendar.get(Calendar.YEAR),
