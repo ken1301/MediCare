@@ -194,6 +194,14 @@ public class VaccinationServiceImplTest {
     }
 
     @Test
+    void administerDose_rejectsNullRequestBeforeDoseLookup() {
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.administerDose(1L, null));
+
+        verifyNoInteractions(vaccinationDoseRepository, familySecurityUtil);
+    }
+
+    @Test
     void updateScheduledDose_updatesPendingDoseByStableIdAndPreservesStatus() {
         LocalDate newScheduledDate = LocalDate.now(BUSINESS_ZONE).plusDays(7);
         UpdateScheduledDoseRequest request = UpdateScheduledDoseRequest.builder()
@@ -233,6 +241,14 @@ public class VaccinationServiceImplTest {
                 () -> vaccinationService.updateScheduledDose(2L, request));
         verify(vaccinationDoseRepository, never()).save(any(VaccinationDose.class));
         assertEquals(DoseStatus.COMPLETED, dose2.getStatus());
+    }
+
+    @Test
+    void updateScheduledDose_rejectsNullRequestBeforeDoseLookup() {
+        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+                () -> vaccinationService.updateScheduledDose(2L, null));
+
+        verifyNoInteractions(vaccinationDoseRepository, familySecurityUtil);
     }
 
     @Test

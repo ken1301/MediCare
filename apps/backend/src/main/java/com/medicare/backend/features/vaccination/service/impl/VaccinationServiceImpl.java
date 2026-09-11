@@ -154,6 +154,9 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse updateScheduledDose(Long doseId, UpdateScheduledDoseRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin cập nhật mũi tiêm không được để trống");
+        }
         VaccinationDose dose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
         VaccinationRecord record = dose.getVaccinationRecord();
@@ -180,6 +183,9 @@ public class VaccinationServiceImpl implements VaccinationService {
     @Override
     @Transactional
     public VaccinationRecordResponse administerDose(Long doseId, AdministerDoseRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin hoàn thành mũi tiêm không được để trống");
+        }
         VaccinationDose currentDose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
 
