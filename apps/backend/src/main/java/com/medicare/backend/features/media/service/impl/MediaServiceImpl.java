@@ -246,7 +246,8 @@ public class MediaServiceImpl implements MediaService {
 
     private User currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof User user)) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof User user)) {
             throw new AccessDeniedException("Authentication required");
         }
         return user;
@@ -478,6 +479,7 @@ public class MediaServiceImpl implements MediaService {
     private boolean canPublishArticleMedia() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null
+                && authentication.isAuthenticated()
                 && authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority())
                         || "ROLE_ADMIN".equals(authority.getAuthority()));
