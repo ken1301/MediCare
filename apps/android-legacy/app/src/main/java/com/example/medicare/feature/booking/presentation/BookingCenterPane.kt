@@ -115,8 +115,8 @@ fun BookingCenterPane(
                 if (state.doctorBookings.isEmpty() && !state.isLoading) {
                     item {
                         EmptyState(
-                            title = "Chưa có yêu cầu chờ xử lý",
-                            subtitle = "Khi bệnh nhân gửi yêu cầu, bác sĩ sẽ xác nhận giờ cụ thể ngay tại đây."
+                            title = stringResource(R.string.booking_center_pending_empty_title),
+                            subtitle = stringResource(R.string.booking_center_pending_empty_description)
                         )
                     }
                 } else {
@@ -149,16 +149,16 @@ fun BookingCenterPane(
 
                 item {
                     SectionHeader(
-                        title = "Trung tâm đặt lịch",
-                        subtitle = "Lịch đã xác nhận sẽ tự động đồng bộ sang Lịch tái khám."
+                        title = stringResource(R.string.booking_center_title),
+                        subtitle = stringResource(R.string.booking_center_subtitle)
                     )
                 }
 
                 if (state.patientBookings.isEmpty() && !state.isLoading) {
                     item {
                         EmptyState(
-                            title = "Chưa có yêu cầu đặt lịch",
-                            subtitle = "Hãy chọn bác sĩ và gửi nhu cầu để bắt đầu quy trình xác nhận lịch."
+                            title = stringResource(R.string.booking_center_patient_empty_title),
+                            subtitle = stringResource(R.string.booking_center_patient_empty_description)
                         )
                     }
                 } else {
@@ -194,9 +194,9 @@ fun BookingCenterPane(
 
     rejectTarget?.let { booking ->
         ReasonDialog(
-            title = "Từ chối yêu cầu",
-            placeholder = "Lý do từ chối",
-            confirmLabel = "Từ chối",
+            title = stringResource(R.string.doctor_workspace_reject_title),
+            placeholder = stringResource(R.string.doctor_workspace_reject_reason_hint),
+            confirmLabel = stringResource(R.string.booking_center_reject),
             onDismiss = { rejectTarget = null },
             onConfirm = { reason ->
                 viewModel.rejectBooking(booking.id, reason, canAccessDoctorWorkspace)
@@ -207,9 +207,9 @@ fun BookingCenterPane(
 
     cancelTarget?.let { booking ->
         ReasonDialog(
-            title = "Hủy lịch / yêu cầu",
-            placeholder = "Lý do hủy (không bắt buộc)",
-            confirmLabel = "Hủy yêu cầu",
+            title = stringResource(R.string.booking_center_cancel_dialog_title),
+            placeholder = stringResource(R.string.booking_center_cancel_dialog_hint),
+            confirmLabel = stringResource(R.string.booking_center_cancel_request),
             requireReason = false,
             onDismiss = { cancelTarget = null },
             onConfirm = { reason ->
@@ -231,12 +231,12 @@ private fun DoctorWorkspaceHeader() {
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
             Text(
-                text = "Điều phối lịch bác sĩ",
+                text = stringResource(R.string.booking_center_header_title),
                 style = MediCareTextStyles.titleMd,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
             Text(
-                text = "Mỗi lần xác nhận giờ cụ thể sẽ tạo hoặc cập nhật đúng một lịch trong Lịch tái khám của bệnh nhân.",
+                text = stringResource(R.string.booking_center_header_description),
                 style = MediCareTextStyles.bodyMd,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -275,23 +275,23 @@ private fun PatientBookingComposer(
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
         ) {
             SectionHeader(
-                title = "Yêu cầu đặt lịch với bác sĩ",
+                title = stringResource(R.string.booking_center_patient_composer_title),
                 subtitle = if (currentProfileId != null) {
-                    "Hồ sơ đang áp dụng: #$currentProfileId. Nếu cần đổi người khám, hãy đổi hồ sơ đang hoạt động trước khi gửi."
+                    stringResource(R.string.booking_center_profile_active_hint, currentProfileId)
                 } else {
-                    "Chưa có hồ sơ sức khỏe đang hoạt động. Cần chọn đúng hồ sơ trước khi gửi yêu cầu."
+                    stringResource(R.string.booking_center_profile_missing_hint)
                 }
             )
 
             Text(
-                text = "Chọn bác sĩ",
+                text = stringResource(R.string.booking_center_select_doctor),
                 style = MediCareTextStyles.labelMd,
                 color = TextPrimary
             )
             if (doctors.isEmpty()) {
                 EmptyState(
-                    title = "Chưa có bác sĩ khả dụng",
-                    subtitle = "Danh sách sẽ xuất hiện khi có bác sĩ đã xác thực trong hệ thống."
+                    title = stringResource(R.string.booking_center_no_doctor_title),
+                    subtitle = stringResource(R.string.booking_center_no_doctor_description)
                 )
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
@@ -309,20 +309,20 @@ private fun PatientBookingComposer(
                 FilterChip(
                     selected = requestType == BookingRequestType.OFFLINE_CLINIC,
                     onClick = { onTypeSelected(BookingRequestType.OFFLINE_CLINIC) },
-                    label = { Text("Khám trực tiếp") }
+                    label = { Text(stringResource(R.string.booking_center_in_person_visit)) }
                 )
                 FilterChip(
                     selected = requestType == BookingRequestType.ONLINE_CHAT,
                     onClick = { onTypeSelected(BookingRequestType.ONLINE_CHAT) },
-                    label = { Text("Tư vấn online") }
+                    label = { Text(stringResource(R.string.booking_center_online_consultation)) }
                 )
             }
 
             OutlinedTextField(
                 value = preferredSchedule,
                 onValueChange = onPreferredScheduleChanged,
-                label = { Text("Khung giờ mong muốn") },
-                placeholder = { Text("Ví dụ: chiều thứ 6 hoặc sau 19:00") },
+                label = { Text(stringResource(R.string.booking_center_preferred_schedule_label)) },
+                placeholder = { Text(stringResource(R.string.booking_center_preferred_schedule_hint)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2
             )
@@ -330,14 +330,14 @@ private fun PatientBookingComposer(
             OutlinedTextField(
                 value = patientNote,
                 onValueChange = onPatientNoteChanged,
-                label = { Text("Nhu cầu / triệu chứng *") },
-                placeholder = { Text("Mô tả ngắn để bác sĩ sắp lịch phù hợp") },
+                label = { Text(stringResource(R.string.booking_center_patient_need_label)) },
+                placeholder = { Text(stringResource(R.string.booking_center_patient_need_hint)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3
             )
             if (patientNote.isBlank()) {
                 Text(
-                    text = "Vui lòng mô tả ngắn nhu cầu hoặc triệu chứng trước khi gửi.",
+                    text = stringResource(R.string.booking_center_patient_need_required),
                     style = MediCareTextStyles.bodySm,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -355,7 +355,7 @@ private fun PatientBookingComposer(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Gửi yêu cầu đặt lịch")
+                    Text(stringResource(R.string.booking_center_submit_request))
                 }
             }
         }
@@ -391,12 +391,12 @@ private fun DoctorChipCard(
                 color = TextPrimary
             )
             Text(
-                text = doctor.specialty ?: "Chưa cập nhật chuyên khoa",
+                text = doctor.specialty ?: stringResource(R.string.booking_center_specialty_unknown),
                 style = MediCareTextStyles.bodySm,
                 color = TextSecondary
             )
             Text(
-                text = doctor.hospitalName ?: "Chưa cập nhật cơ sở",
+                text = doctor.hospitalName ?: stringResource(R.string.booking_center_facility_unknown),
                 style = MediCareTextStyles.bodySm,
                 color = TextSecondary
             )
@@ -639,7 +639,7 @@ private fun StatusBanner(
                 shape = RoundedCornerShape(AppRadius.lg)
             ) {
                 Text(
-                    text = "Đang xử lý thay đổi lịch...",
+                    text = stringResource(R.string.booking_center_updating_schedule),
                     modifier = Modifier.padding(AppSpacing.md),
                     style = MediCareTextStyles.bodyMd,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -738,23 +738,31 @@ private fun ConfirmScheduleDialog(
                 },
                 enabled = validationError == null
             ) {
-                Text("Lưu lịch")
+                Text(stringResource(R.string.doctor_workspace_save_schedule))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Đóng")
+                Text(stringResource(R.string.doctor_workspace_close))
             }
         },
         title = {
-            Text(if (booking.status == BookingStatus.APPROVED) "Cập nhật lịch đã xác nhận" else "Xác nhận lịch cụ thể")
+            Text(
+                stringResource(
+                    if (booking.status == BookingStatus.APPROVED) {
+                        R.string.doctor_workspace_update_schedule_title
+                    } else {
+                        R.string.doctor_workspace_confirm_schedule_title
+                    }
+                )
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 OutlinedTextField(
                     value = selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
                     onValueChange = {},
-                    label = { Text("Ngày hẹn") },
+                    label = { Text(stringResource(R.string.doctor_workspace_date_label)) },
                     readOnly = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -763,7 +771,7 @@ private fun ConfirmScheduleDialog(
                 OutlinedTextField(
                     value = selectedTime.format(DateTimeFormatter.ofPattern("HH:mm")),
                     onValueChange = {},
-                    label = { Text("Giờ hẹn") },
+                    label = { Text(stringResource(R.string.doctor_workspace_time_label)) },
                     readOnly = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -772,8 +780,28 @@ private fun ConfirmScheduleDialog(
                 OutlinedTextField(
                     value = confirmedLocation,
                     onValueChange = { confirmedLocation = it },
-                    label = { Text("Địa điểm / phòng khám") },
-                    placeholder = { Text(if (booking.requestType == BookingRequestType.ONLINE_CHAT) "Link / nền tảng online (nếu có)" else "Ví dụ: Phòng khám Nhi, tầng 2") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
+                                    R.string.doctor_workspace_online_location_label
+                                } else {
+                                    R.string.doctor_workspace_offline_location_label
+                                }
+                            )
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            stringResource(
+                                if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
+                                    R.string.booking_center_confirmed_location_online_hint
+                                } else {
+                                    R.string.doctor_workspace_offline_location_hint
+                                }
+                            )
+                        )
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (booking.requestType == BookingRequestType.OFFLINE_CLINIC && confirmedLocation.isBlank()) {
@@ -782,7 +810,7 @@ private fun ConfirmScheduleDialog(
                 OutlinedTextField(
                     value = confirmedNote,
                     onValueChange = { confirmedNote = it },
-                    label = { Text("Hướng dẫn thêm") },
+                    label = { Text(stringResource(R.string.doctor_workspace_extra_guidance_label)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )
@@ -817,7 +845,7 @@ private fun ReasonDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Đóng")
+                Text(stringResource(R.string.doctor_workspace_close))
             }
         },
         title = { Text(title) },
