@@ -38,6 +38,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -53,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -432,6 +434,111 @@ class FamilyProfileAuthorizationIntegrationTest {
         mockMvc.perform(get("/families/{familyId}/health-profiles", family.getId())
                         .header("Authorization", "Bearer " + jwtService.generateToken(outsider))
                         .header("X-Family-Id", family.getId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void profileDetailReadScopesPersonalGrantToSelectedFamilyAtHttpBoundary() throws Exception {
+        User owner = userRepository.saveAndFlush(user("detail-owner@example.com", "Detail owner"));
+        User viewer = userRepository.saveAndFlush(user("detail-viewer@example.com", "Detail viewer"));
+
+        Family grantedFamily = familyRepository.saveAndFlush(family("Detail granted family", owner));
+        Family otherFamily = familyRepository.saveAndFlush(family("Detail other family", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(grantedFamily, owner, FamilyRole.OWNER),
+                member(grantedFamily, viewer, FamilyRole.MEMBER),
+                member(otherFamily, owner, FamilyRole.OWNER),
+                member(otherFamily, viewer, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile personalProfile = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(owner)
+                        .fullName("Detail owner profile")
+                        .gender(Gender.OTHER)
+                        .isChild(false)
+                        .build());
+        profilePrivacyGrantRepository.saveAndFlush(ProfilePrivacyGrant.builder()
+                .profile(personalProfile)
+                .family(grantedFamily)
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .build());
+
+        String viewerToken = "Bearer " + jwtService.generateToken(viewer);
+
+        mockMvc.perform(get("/health-profiles/{id}", personalProfile.getId())
+                        .header("Authorization", viewerToken)
+                        .header("X-Family-Id", grantedFamily.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(personalProfile.getId()))
+                .andExpect(jsonPath("$.data.fullName").value("Detail owner profile"));
+
+        mockMvc.perform(get("/health-profiles/{id}", personalProfile.getId())
+                        .header("Authorization", viewerToken)
+                        .header("X-Family-Id", otherFamily.getId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void dependentWriteAuthorizationIsEnforcedAtHttpBoundary() throws Exception {
+        User owner = userRepository.saveAndFlush(user("write-owner@example.com", "Write owner"));
+        User memberUser = userRepository.saveAndFlush(user("write-member@example.com", "Write member"));
+        User otherFamilyMember = userRepository.saveAndFlush(
+                user("write-other-family@example.com", "Other family member"));
+
+        Family owningFamily = familyRepository.saveAndFlush(family("Write owning family", owner));
+        Family otherFamily = familyRepository.saveAndFlush(family("Write other family", owner));
+        familyMemberRepository.saveAllAndFlush(List.of(
+                member(owningFamily, owner, FamilyRole.OWNER),
+                member(owningFamily, memberUser, FamilyRole.MEMBER),
+                member(otherFamily, owner, FamilyRole.OWNER),
+                member(otherFamily, otherFamilyMember, FamilyRole.MEMBER)
+        ));
+
+        HealthProfile dependent = healthProfileRepository.saveAndFlush(
+                HealthProfile.builder()
+                        .user(null)
+                        .family(owningFamily)
+                        .fullName("Dependent before HTTP edit")
+                        .dateOfBirth(java.time.LocalDate.of(2020, 1, 1))
+                        .gender(Gender.OTHER)
+                        .relationship("Child")
+                        .isChild(true)
+                        .build());
+        String updateJson = """
+                {
+                  "fullName": "Dependent after HTTP edit",
+                  "dateOfBirth": "2020-01-01",
+                  "gender": "OTHER",
+                  "relationship": "Child"
+                }
+                """;
+
+        mockMvc.perform(put("/health-profiles/{id}", dependent.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(owner))
+                        .header("X-Family-Id", owningFamily.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fullName").value("Dependent after HTTP edit"));
+
+        mockMvc.perform(put("/health-profiles/{id}", dependent.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(memberUser))
+                        .header("X-Family-Id", owningFamily.getId()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false));
+
+        mockMvc.perform(put("/health-profiles/{id}", dependent.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(otherFamilyMember))
+                        .header("X-Family-Id", otherFamily.getId()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.success").value(false));
     }
