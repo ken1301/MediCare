@@ -2,6 +2,7 @@ package com.medicare.backend.features.community;
 
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.config.security.JwtService;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.UserGroupMembership;
 import com.medicare.backend.features.community.enums.GroupRole;
@@ -9,12 +10,17 @@ import com.medicare.backend.features.community.repository.UserGroupMembershipRep
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${test.datasource.url:jdbc:h2:mem:community-member-pagination;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
@@ -28,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.data.redis.repositories.enabled=false",
         "app.jwt.secret=test-secret-that-is-long-enough-for-hmac-signing"
 })
+@AutoConfigureMockMvc
 class CommunityGroupMemberPaginationIntegrationTest {
 
     @Autowired
@@ -35,6 +42,12 @@ class CommunityGroupMemberPaginationIntegrationTest {
 
     @Autowired
     private UserGroupMembershipRepository membershipRepository;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @Test
     @Transactional
@@ -85,6 +98,45 @@ class CommunityGroupMemberPaginationIntegrationTest {
                 .extracting(membership -> membership.getUser().getFullName())
                 .containsExactly("Member Gamma");
         assertThat(filteredPage.getTotalElements()).isEqualTo(1);
+    }
+
+    @Test
+    @Transactional
+    void pagedMemberDirectoryRouteReturnsAuthorizedPage() throws Exception {
+        User viewer = persistUser("member-route-viewer@example.com", "Route Viewer");
+        User host = persistUser("member-route-host@example.com", "Route Host");
+        User outsider = persistUser("member-route-outsider@example.com", "Route Outsider");
+        ChatGroup group = ChatGroup.builder()
+                .name("Member route group")
+                .isPrivate(false)
+                .build();
+        entityManager.persist(group);
+        entityManager.persist(UserGroupMembership.builder()
+                .group(group)
+                .user(viewer)
+                .groupRole(GroupRole.MEMBER)
+                .build());
+        entityManager.persist(UserGroupMembership.builder()
+                .group(group)
+                .user(host)
+                .groupRole(GroupRole.HOST)
+                .build());
+        entityManager.flush();
+
+        mockMvc.perform(get("/communities/v2/{groupId}/members", group.getId())
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header("Authorization", "Bearer " + jwtService.generateToken(viewer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.totalPages").value(2))
+                .andExpect(jsonPath("$.data.content[0].role").value("HOST"))
+                .andExpect(jsonPath("$.data.content[0].email").doesNotExist());
+
+        mockMvc.perform(get("/communities/v2/{groupId}/members", group.getId())
+                        .header("Authorization", "Bearer " + jwtService.generateToken(outsider)))
+                .andExpect(status().isForbidden());
     }
 
     private User persistUser(String email, String fullName) {
