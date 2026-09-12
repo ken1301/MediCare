@@ -197,12 +197,12 @@ fun PatientBookingCard(
     val badge = bookingBadgeUi(booking.status)
     val doctorDisplayName = booking.doctorFullName
         ?.takeIf { it.isNotBlank() }
-        ?.let { "BS. $it" }
-        ?: "Bác sĩ đang cập nhật"
+        ?.let { stringResource(R.string.patient_booking_doctor_prefix, it) }
+        ?: stringResource(R.string.patient_booking_doctor_pending)
     val typeLabel = if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
-        "Tư vấn trực tuyến"
+        stringResource(R.string.patient_booking_online_consultation)
     } else {
-        "Khám trực tiếp"
+        stringResource(R.string.patient_booking_in_person_visit)
     }
     val targetProfileId = booking.healthProfileId?.takeIf { it > 0L }
     val hasAppointmentLedger = booking.appointmentId != null && targetProfileId != null
@@ -217,7 +217,7 @@ fun PatientBookingCard(
                 MediCareAvatar(
                     avatarUrl = booking.doctorAvatarUrl,
                     displayName = doctorDisplayName,
-                    contentDescription = "Avatar bác sĩ",
+                    contentDescription = stringResource(R.string.patient_booking_doctor_avatar),
                     modifier = Modifier.size(40.dp),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -253,7 +253,7 @@ fun PatientBookingCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                "Ghi chú của bạn:",
+                stringResource(R.string.patient_booking_note_label),
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 color = Color(0xFF334155)
@@ -262,13 +262,13 @@ fun PatientBookingCard(
 
             booking.healthProfileName?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Hồ sơ sức khỏe", it)
+                BookingInfoLine(stringResource(R.string.patient_booking_profile_label), it)
             }
 
             if (!booking.preferredTimeNote.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Thời gian mong muốn:",
+                    stringResource(R.string.patient_booking_preferred_time_label),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color(0xFF334155)
@@ -278,31 +278,40 @@ fun PatientBookingCard(
 
             booking.scheduledAt?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Lịch đã xác nhận", compactIsoTime(it))
+                BookingInfoLine(stringResource(R.string.patient_booking_confirmed_schedule), compactIsoTime(it))
             }
 
             booking.confirmedLocation?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
                 BookingInfoLine(
-                    if (booking.requestType == BookingRequestType.ONLINE_CHAT) "Nền tảng / địa điểm" else "Địa điểm",
+                    stringResource(
+                        if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
+                            R.string.patient_booking_platform_or_location
+                        } else {
+                            R.string.patient_booking_location
+                        }
+                    ),
                     it
                 )
             }
 
             booking.confirmedNote?.takeIf { it.isNotBlank() }?.let {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Hướng dẫn của bác sĩ", it)
+                BookingInfoLine(stringResource(R.string.patient_booking_doctor_instruction), it)
             }
 
             if (hasAppointmentLedger) {
                 Spacer(modifier = Modifier.height(8.dp))
-                BookingInfoLine("Đồng bộ lịch", "Đã ghi vào Lịch tái khám (#${booking.appointmentId})")
+                BookingInfoLine(
+                    stringResource(R.string.patient_booking_schedule_sync),
+                    stringResource(R.string.patient_booking_schedule_synced, booking.appointmentId)
+                )
             }
 
             if (booking.status == BookingStatus.REJECTED && !booking.rejectReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Lý do từ chối:",
+                    stringResource(R.string.patient_booking_rejection_reason),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color(0xFFEF4444)
@@ -313,7 +322,7 @@ fun PatientBookingCard(
             if (booking.status == BookingStatus.CANCELLED && !booking.cancellationReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Lý do hủy:",
+                    stringResource(R.string.patient_booking_cancellation_reason),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color(0xFFEF4444)
@@ -326,9 +335,9 @@ fun PatientBookingCard(
                     booking.status == BookingStatus.APPROVED ||
                     booking.status == BookingStatus.ACTIVE
                 ) {
-                    "Vào phòng tư vấn riêng tư"
+                    stringResource(R.string.patient_booking_open_private_consultation)
                 } else {
-                    "Xem lịch sử tư vấn"
+                    stringResource(R.string.patient_booking_view_consultation_history)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
@@ -353,15 +362,16 @@ fun PatientBookingCard(
     }
 }
 
+@Composable
 private fun bookingBadgeUi(status: BookingStatus): BookingBadgeUi {
     return when (status) {
-        BookingStatus.PENDING -> BookingBadgeUi("Chờ duyệt", Color(0xFFEAB308), Color(0xFFFEF9C3))
-        BookingStatus.APPROVED -> BookingBadgeUi("Đã xác nhận", Color(0xFF22C55E), Color(0xFFDCFCE7))
-        BookingStatus.REJECTED -> BookingBadgeUi("Đã từ chối", Color(0xFFEF4444), Color(0xFFFEE2E2))
-        BookingStatus.ACTIVE -> BookingBadgeUi("Đang tư vấn", Color(0xFF3B82F6), Color(0xFFDBEAFE))
-        BookingStatus.COMPLETED -> BookingBadgeUi("Hoàn tất", Color(0xFF64748B), Color(0xFFF1F5F9))
-        BookingStatus.CANCELLED -> BookingBadgeUi("Đã hủy", Color(0xFFEF4444), Color(0xFFFEE2E2))
-        BookingStatus.RESTRICTED -> BookingBadgeUi("Bị hạn chế", Color(0xFFF59E0B), Color(0xFFFEF3C7))
+        BookingStatus.PENDING -> BookingBadgeUi(stringResource(R.string.booking_status_pending), Color(0xFFEAB308), Color(0xFFFEF9C3))
+        BookingStatus.APPROVED -> BookingBadgeUi(stringResource(R.string.booking_status_approved), Color(0xFF22C55E), Color(0xFFDCFCE7))
+        BookingStatus.REJECTED -> BookingBadgeUi(stringResource(R.string.booking_status_rejected), Color(0xFFEF4444), Color(0xFFFEE2E2))
+        BookingStatus.ACTIVE -> BookingBadgeUi(stringResource(R.string.booking_status_active), Color(0xFF3B82F6), Color(0xFFDBEAFE))
+        BookingStatus.COMPLETED -> BookingBadgeUi(stringResource(R.string.booking_status_completed), Color(0xFF64748B), Color(0xFFF1F5F9))
+        BookingStatus.CANCELLED -> BookingBadgeUi(stringResource(R.string.booking_status_cancelled), Color(0xFFEF4444), Color(0xFFFEE2E2))
+        BookingStatus.RESTRICTED -> BookingBadgeUi(stringResource(R.string.booking_status_restricted), Color(0xFFF59E0B), Color(0xFFFEF3C7))
     }
 }
 

@@ -43,10 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.AppRadius
 import com.example.medicare.core.presentation.theme.AppSpacing
 import com.example.medicare.core.presentation.theme.CardBackground
@@ -420,7 +422,7 @@ private fun PatientBookingCard(
                     modifier = Modifier.weight(1f),
                     enabled = targetProfileId != null
                 ) {
-                    Text("Mở Lịch tái khám")
+                    Text(stringResource(R.string.booking_center_open_appointments))
                 }
             }
             if (booking.status == BookingStatus.PENDING || booking.status == BookingStatus.APPROVED) {
@@ -428,7 +430,7 @@ private fun PatientBookingCard(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Hủy yêu cầu")
+                    Text(stringResource(R.string.booking_center_cancel_request))
                 }
             }
         }
@@ -452,7 +454,15 @@ private fun DoctorBookingCard(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (booking.status == BookingStatus.APPROVED) "Cập nhật lịch" else "Xác nhận lịch")
+                    Text(
+                        stringResource(
+                            if (booking.status == BookingStatus.APPROVED) {
+                                R.string.booking_center_update_schedule
+                            } else {
+                                R.string.booking_center_confirm_schedule
+                            }
+                        )
+                    )
                 }
             }
             if (booking.status == BookingStatus.PENDING) {
@@ -460,7 +470,7 @@ private fun DoctorBookingCard(
                     onClick = onReject,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Từ chối")
+                    Text(stringResource(R.string.booking_center_reject))
                 }
             }
             if (booking.status == BookingStatus.APPROVED) {
@@ -468,7 +478,7 @@ private fun DoctorBookingCard(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Hủy lịch")
+                    Text(stringResource(R.string.booking_center_cancel_schedule))
                 }
             }
         }
@@ -504,8 +514,8 @@ private fun BookingCardShell(
                     Text(
                         text = booking.doctorFullName
                             ?.takeIf { it.isNotBlank() }
-                            ?.let { "BS. $it" }
-                            ?: "BS. Chưa cập nhật",
+                            ?.let { stringResource(R.string.booking_center_doctor_prefix, it) }
+                            ?: stringResource(R.string.booking_center_doctor_pending),
                         style = MediCareTextStyles.bodyMd,
                         color = TextSecondary
                     )
@@ -523,19 +533,31 @@ private fun BookingCardShell(
                 }
             }
 
-            booking.healthProfileName?.takeIf { it.isNotBlank() }?.let { MetaRow("Hồ sơ", it) }
-            MetaRow("Loại", if (booking.requestType == BookingRequestType.ONLINE_CHAT) "Tư vấn online" else "Khám trực tiếp")
-            booking.doctorSpecialty?.takeIf { it.isNotBlank() }?.let { MetaRow("Chuyên khoa", it) }
-            booking.doctorHospitalName?.takeIf { it.isNotBlank() }?.let { MetaRow("Cơ sở", it) }
-            booking.preferredTimeNote?.takeIf { it.isNotBlank() }?.let { MetaRow("Mong muốn", it) }
-            booking.note.takeIf { it.isNotBlank() }?.let { MetaRow("Nhu cầu", it) }
-            booking.scheduledAt?.let { MetaRow("Lịch đã xác nhận", formatSchedule(it)) }
-            booking.confirmedLocation?.takeIf { it.isNotBlank() }?.let { MetaRow("Địa điểm", it) }
-            booking.confirmedNote?.takeIf { it.isNotBlank() }?.let { MetaRow("Ghi chú bác sĩ", it) }
-            booking.rejectReason?.takeIf { it.isNotBlank() }?.let { MetaRow("Lý do từ chối", it) }
-            booking.cancellationReason?.takeIf { it.isNotBlank() }?.let { MetaRow("Lý do hủy", it) }
+            booking.healthProfileName?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_profile), it) }
+            MetaRow(
+                stringResource(R.string.booking_center_type),
+                stringResource(
+                    if (booking.requestType == BookingRequestType.ONLINE_CHAT) {
+                        R.string.booking_center_online_consultation
+                    } else {
+                        R.string.booking_center_in_person_visit
+                    }
+                )
+            )
+            booking.doctorSpecialty?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_specialty), it) }
+            booking.doctorHospitalName?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_facility), it) }
+            booking.preferredTimeNote?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_preferred_time), it) }
+            booking.note.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_request), it) }
+            booking.scheduledAt?.let { MetaRow(stringResource(R.string.booking_center_confirmed_schedule), formatSchedule(it)) }
+            booking.confirmedLocation?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_location), it) }
+            booking.confirmedNote?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_doctor_note), it) }
+            booking.rejectReason?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_rejection_reason), it) }
+            booking.cancellationReason?.takeIf { it.isNotBlank() }?.let { MetaRow(stringResource(R.string.booking_center_cancellation_reason), it) }
             if (booking.appointmentId != null && booking.status == BookingStatus.APPROVED) {
-                MetaRow("Đồng bộ lịch", "Đã ghi vào Lịch tái khám (#${booking.appointmentId})")
+                MetaRow(
+                    stringResource(R.string.booking_center_schedule_sync),
+                    stringResource(R.string.booking_center_schedule_synced, booking.appointmentId)
+                )
             }
 
             footer()
@@ -811,15 +833,18 @@ private fun ReasonDialog(
     )
 }
 
-private fun statusLabel(status: BookingStatus): String = when (status) {
-    BookingStatus.PENDING -> "Chờ xử lý"
-    BookingStatus.APPROVED -> "Đã xác nhận lịch"
-    BookingStatus.REJECTED -> "Đã từ chối"
-    BookingStatus.CANCELLED -> "Đã hủy"
-    BookingStatus.ACTIVE -> "Đang tư vấn"
-    BookingStatus.COMPLETED -> "Hoàn tất"
-    BookingStatus.RESTRICTED -> "Đã khóa"
-}
+@Composable
+private fun statusLabel(status: BookingStatus): String = stringResource(
+    when (status) {
+        BookingStatus.PENDING -> R.string.booking_center_status_pending
+        BookingStatus.APPROVED -> R.string.booking_center_status_approved
+        BookingStatus.REJECTED -> R.string.booking_center_status_rejected
+        BookingStatus.CANCELLED -> R.string.booking_center_status_cancelled
+        BookingStatus.ACTIVE -> R.string.booking_center_status_active
+        BookingStatus.COMPLETED -> R.string.booking_center_status_completed
+        BookingStatus.RESTRICTED -> R.string.booking_center_status_restricted
+    }
+)
 
 private fun formatSchedule(iso: String): String {
     return try {
