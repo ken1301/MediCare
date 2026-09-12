@@ -877,7 +877,7 @@ private fun statusLabel(status: BookingStatus): String = stringResource(
 private fun formatSchedule(iso: String): String {
     return try {
         val instant = Instant.parse(iso)
-        val formatter = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy", Locale("vi", "VN"))
+        val formatter = DateTimeFormatter.ofPattern("HH:mm - dd/MM/yyyy", Locale.forLanguageTag("vi-VN"))
         instant.atZone(ZoneId.systemDefault()).format(formatter)
     } catch (_: Exception) {
         iso

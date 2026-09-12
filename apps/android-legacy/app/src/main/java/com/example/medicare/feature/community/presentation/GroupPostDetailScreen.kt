@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -60,6 +61,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Outline
@@ -143,7 +145,7 @@ fun GroupPostDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Trở về")
+                Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.community_back_content_description))
             }
             Text(
                 text = groupName,
@@ -156,7 +158,7 @@ fun GroupPostDetailScreen(
             )
             if (state.canManageMembers || state.isModerator) {
                 IconButton(onClick = { onNavigateToManageGroup(groupId, groupName) }) {
-                    Icon(imageVector = Icons.Default.Groups, contentDescription = "Quản trị nhóm")
+                    Icon(imageVector = Icons.Default.Groups, contentDescription = stringResource(R.string.community_manage_group_content_description))
                 }
             }
         }
@@ -258,7 +260,7 @@ fun GroupPostDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = "Bình luận",
+                    text = stringResource(R.string.social_post_detail_comments_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F172A),
@@ -287,7 +289,7 @@ fun GroupPostDetailScreen(
                                 state.selectedPostIdForComments?.let(viewModel::openCommentSheet)
                             },
                         ) {
-                            Text("Tải lại bình luận", color = PrimaryBlue)
+                            Text(stringResource(R.string.social_post_detail_comments_retry), color = PrimaryBlue)
                         }
                     }
                 } else {
@@ -303,7 +305,7 @@ fun GroupPostDetailScreen(
                         if (state.commentsList.isEmpty()) {
                             item {
                                 Box(modifier = Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
-                                    Text("Chưa có bình luận nào.", color = Color(0xFF64748B))
+                                    Text(stringResource(R.string.social_post_detail_empty_comments), color = Color(0xFF64748B))
                                 }
                             }
                         }
@@ -316,7 +318,7 @@ fun GroupPostDetailScreen(
                         value = commentText,
                         onValueChange = { if (it.length <= 2000) commentText = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Viết bình luận...") },
+                        placeholder = { Text(stringResource(R.string.social_comment_placeholder)) },
                         maxLines = 3,
                         enabled = !state.isSubmittingComment,
                     )
@@ -339,7 +341,7 @@ fun GroupPostDetailScreen(
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text("Gửi")
+                            Text(stringResource(R.string.common_send))
                         }
                     }
                 }
@@ -351,11 +353,11 @@ fun GroupPostDetailScreen(
     reportTarget?.let { post ->
         AlertDialog(
             onDismissRequest = { reportTarget = null },
-            title = { Text("Báo cáo bài viết", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.community_report_post_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        "Nhập lý do để quản trị viên xem xét bài viết này.",
+                        stringResource(R.string.community_report_post_description),
                         color = Color(0xFF64748B),
                         fontSize = 13.sp,
                     )
@@ -364,7 +366,7 @@ fun GroupPostDetailScreen(
                         value = reportReason,
                         onValueChange = { if (it.length <= 500) reportReason = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Lý do") },
+                        label = { Text(stringResource(R.string.community_report_reason_label)) },
                         maxLines = 4,
                     )
                 }
@@ -379,12 +381,12 @@ fun GroupPostDetailScreen(
                     enabled = reportReason.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Gửi báo cáo")
+                    Text(stringResource(R.string.community_report_submit))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { reportTarget = null }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -394,14 +396,14 @@ fun GroupPostDetailScreen(
         val isEditing = state.inFlightEditPostIds.contains(post.id)
         AlertDialog(
             onDismissRequest = { if (!isEditing) editTarget = null },
-            title = { Text("Chỉnh sửa bài viết", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.community_edit_post_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = editTitle,
                         onValueChange = { if (it.length <= 500) editTitle = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Tiêu đề") },
+                        label = { Text(stringResource(R.string.community_post_title_label)) },
                         singleLine = true,
                         enabled = !isEditing,
                     )
@@ -410,7 +412,7 @@ fun GroupPostDetailScreen(
                         value = editContent,
                         onValueChange = { if (it.length <= 4000) editContent = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Nội dung") },
+                        label = { Text(stringResource(R.string.community_post_content_label)) },
                         minLines = 4,
                         maxLines = 8,
                         enabled = !isEditing,
@@ -420,7 +422,7 @@ fun GroupPostDetailScreen(
                         value = editTags,
                         onValueChange = { if (it.length <= 500) editTags = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Tags") },
+                        label = { Text(stringResource(R.string.community_post_tags_label)) },
                         singleLine = true,
                         enabled = !isEditing,
                     )
@@ -443,7 +445,7 @@ fun GroupPostDetailScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Gửi lại duyệt")
+                        Text(stringResource(R.string.community_edit_post_resubmit))
                     }
                 }
             },
@@ -452,7 +454,7 @@ fun GroupPostDetailScreen(
                     onClick = { editTarget = null },
                     enabled = !isEditing
                 ) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -461,8 +463,8 @@ fun GroupPostDetailScreen(
     deleteTarget?.let { post ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Xóa bài viết?", fontWeight = FontWeight.Bold) },
-            text = { Text("Bài viết sẽ bị xóa khỏi nhóm. Thao tác này không thể hoàn tác.") },
+            title = { Text(stringResource(R.string.community_delete_post_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.community_delete_post_description)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -471,12 +473,12 @@ fun GroupPostDetailScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Xóa")
+                    Text(stringResource(R.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -513,7 +515,7 @@ fun GroupPostCommentItem(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = comment.authorName ?: "Thành viên",
+                    text = comment.authorName ?: stringResource(R.string.community_member_fallback),
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color(0xFF0F172A),
