@@ -30,11 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.size
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.AppRadius
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.Outline
@@ -65,6 +67,26 @@ fun CreateDependentBottomSheet(
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var dobError by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val genderOptions = listOf(
+        R.string.family_dependent_gender_male to "Nam",
+        R.string.family_dependent_gender_female to "Nữ",
+        R.string.family_dependent_gender_other to "Khác",
+    )
+    val relationOptions = listOf(
+        R.string.family_dependent_relation_child to "Con cái",
+        R.string.family_dependent_relation_parent to "Bố/Mẹ",
+        R.string.family_dependent_relation_grandparent to "Ông/Bà",
+        R.string.family_dependent_relation_other to "Khác",
+    )
+    val nameRequiredMessage = stringResource(R.string.family_dependent_name_required)
+    val nameTooLongMessage = stringResource(
+        R.string.family_dependent_name_too_long,
+        MAX_DEPENDENT_NAME_LENGTH,
+    )
+    val birthDateRequiredMessage = stringResource(R.string.family_dependent_birth_date_required)
+    val birthDateFutureMessage = stringResource(R.string.family_dependent_birth_date_future)
+    val birthDateInvalidMessage = stringResource(R.string.family_dependent_birth_date_invalid)
+
     val context = LocalContext.current
     val datePickerDialog = remember {
         android.app.DatePickerDialog(
@@ -79,9 +101,9 @@ fun CreateDependentBottomSheet(
 
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         Column(modifier = Modifier.padding(16.dp).fillMaxWidth().padding(bottom = 32.dp)) {
-            Text("Thêm người phụ thuộc", style = MediCareTextStyles.titleLg, color = TextPrimary)
+            Text(stringResource(R.string.family_dependent_sheet_title), style = MediCareTextStyles.titleLg, color = TextPrimary)
             Spacer(modifier = Modifier.height(4.dp))
-            Text("Tạo hồ sơ cho trẻ em hoặc người lớn tuổi không có tài khoản riêng.", style = MediCareTextStyles.bodyMd, color = TextSecondary)
+            Text(stringResource(R.string.family_dependent_sheet_description), style = MediCareTextStyles.bodyMd, color = TextSecondary)
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
@@ -90,7 +112,7 @@ fun CreateDependentBottomSheet(
                     name = it.take(MAX_DEPENDENT_NAME_LENGTH)
                     nameError = null
                 },
-                label = { Text("Họ và tên") },
+                label = { Text(stringResource(R.string.family_dependent_name_label)) },
                 isError = nameError != null,
                 supportingText = { nameError?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
@@ -103,7 +125,7 @@ fun CreateDependentBottomSheet(
                     value = dob,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Ngày sinh") },
+                    label = { Text(stringResource(R.string.family_dependent_birth_date_label)) },
                     isError = dobError != null,
                     supportingText = { dobError?.let { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
@@ -119,25 +141,25 @@ fun CreateDependentBottomSheet(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text("Giới tính", style = MediCareTextStyles.labelMd, color = TextPrimary)
+            Text(stringResource(R.string.family_dependent_gender_label), style = MediCareTextStyles.labelMd, color = TextPrimary)
             Spacer(modifier = Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Nam", "Nữ", "Khác").forEach { g ->
-                    val isSelected = gender == g
+                genderOptions.forEach { (labelRes, value) ->
+                    val isSelected = gender == value
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(AppRadius.full))
                             .background(if (isSelected) PrimaryBlue else SurfaceHigh)
-                            .selectable(selected = isSelected, role = Role.RadioButton) { gender = g }
+                            .selectable(selected = isSelected, role = Role.RadioButton) { gender = value }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        Text(g, color = if (isSelected) Color.White else TextSecondary)
+                        Text(stringResource(labelRes), color = if (isSelected) Color.White else TextSecondary)
                     }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text("Mối quan hệ", style = MediCareTextStyles.labelMd, color = TextPrimary)
+            Text(stringResource(R.string.family_dependent_relation_label), style = MediCareTextStyles.labelMd, color = TextPrimary)
             Spacer(modifier = Modifier.height(4.dp))
             Box {
                 Box(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { expandedRelation = true }) {
@@ -159,11 +181,11 @@ fun CreateDependentBottomSheet(
                     onDismissRequest = { expandedRelation = false },
                     modifier = Modifier.fillMaxWidth(0.9f)
                 ) {
-                    listOf("Con cái", "Bố/Mẹ", "Ông/Bà", "Khác").forEach { r ->
+                    relationOptions.forEach { (labelRes, value) ->
                         DropdownMenuItem(
-                            text = { Text(r) },
+                            text = { Text(stringResource(labelRes)) },
                             onClick = {
-                                relation = r
+                                relation = value
                                 expandedRelation = false
                             }
                         )
@@ -177,25 +199,25 @@ fun CreateDependentBottomSheet(
                     var isValid = true
                     
                     if (name.isBlank()) {
-                        nameError = "Họ và tên không được để trống"
+                        nameError = nameRequiredMessage
                         isValid = false
                     } else if (name.length > MAX_DEPENDENT_NAME_LENGTH) {
-                        nameError = "Họ và tên không được vượt quá $MAX_DEPENDENT_NAME_LENGTH ký tự"
+                        nameError = nameTooLongMessage
                         isValid = false
                     }
 
                     if (dob.isBlank()) {
-                        dobError = "Ngày sinh không được để trống"
+                        dobError = birthDateRequiredMessage
                         isValid = false
                     } else {
                         try {
                             val parsedDob = LocalDate.parse(dob, DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                             if (parsedDob.isAfter(LocalDate.now(BUSINESS_ZONE))) {
-                                dobError = "Ngày sinh không được ở tương lai"
+                                dobError = birthDateFutureMessage
                                 isValid = false
                             }
                         } catch (e: Exception) {
-                            dobError = "Ngày sinh không hợp lệ"
+                            dobError = birthDateInvalidMessage
                             isValid = false
                         }
                     }
@@ -216,7 +238,7 @@ fun CreateDependentBottomSheet(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Lưu hồ sơ", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.family_dependent_save), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
