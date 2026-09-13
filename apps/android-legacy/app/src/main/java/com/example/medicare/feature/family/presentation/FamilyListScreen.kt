@@ -17,10 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import com.example.medicare.feature.family.presentation.FamilyViewModel
 
 @Composable
@@ -60,7 +63,7 @@ fun FamilyListItem(name: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp)
-            .clickable { onClick() },
+            .clickable(role = Role.Button) { onClick() },
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         shadowElevation = 2.dp
@@ -106,7 +109,7 @@ fun FamilyListItem(name: String, onClick: () -> Unit) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Bấm để bắt đầu trò chuyện",
+                    text = stringResource(R.string.family_list_open_chat_hint),
                     fontSize = 14.sp,
                     color = Color(0xFF64748B)
                 )
@@ -146,7 +149,7 @@ fun EmptyFamilyState() {
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Bạn chưa thuộc gia đình nào.",
+            text = stringResource(R.string.family_list_empty_title),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF1E293B),
@@ -154,7 +157,7 @@ fun EmptyFamilyState() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Vào tab Gia đình để tạo hoặc tham gia một tổ ấm nhé!",
+            text = stringResource(R.string.family_list_empty_description),
             fontSize = 14.sp,
             color = Color(0xFF64748B),
             textAlign = TextAlign.Center,

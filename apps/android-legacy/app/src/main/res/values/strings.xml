@@ -352,6 +352,9 @@
     <string name="family_empty_description">Tạo gia đình mới hoặc tham gia bằng mã mời từ chủ hộ.</string>
     <string name="family_start_action">Bắt đầu ngay</string>
     <string name="family_member_owner_summary">%1$d thành viên • %2$s</string>
+    <string name="family_list_open_chat_hint">Bấm để bắt đầu trò chuyện</string>
+    <string name="family_list_empty_title">Bạn chưa thuộc gia đình nào.</string>
+    <string name="family_list_empty_description">Vào tab Gia đình để tạo hoặc tham gia một tổ ấm nhé!</string>
     <string name="community_tab_wiki">Cẩm nang</string>
     <string name="community_tab_groups">Hội nhóm</string>
     <string name="medical_full_name_placeholder">Ví dụ: Nguyễn Văn A</string>
