@@ -7,6 +7,7 @@ BACKEND_COMPOSE = ROOT / "apps" / "backend" / "docker-compose.yml"
 MEDICARE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
+PROD_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-prod.yml"
 BACKEND_DOCKERFILE = ROOT / "apps" / "backend" / "Dockerfile"
 BACKEND_DOCKERIGNORE = ROOT / "apps" / "backend" / ".dockerignore"
 
@@ -26,6 +27,15 @@ class ComposeSecurityContractTest(unittest.TestCase):
 
         self.assertIn("${JWT_SECRET}", config)
         self.assertNotIn("medicare-256-bit-secret-key-for-dev-environment-only-change-in-prod", config)
+
+    def test_production_profile_fails_closed_by_default(self):
+        config = PROD_APPLICATION.read_text(encoding="utf-8")
+
+        self.assertIn("secret: ${JWT_SECRET}", config)
+        self.assertIn("ddl-auto: validate", config)
+        self.assertIn("allowed-origins: ${CORS_ALLOWED_ORIGINS:}", config)
+        self.assertIn("enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}", config)
+        self.assertIn("enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}", config)
 
     def test_medicare_compose_uses_new_volume_defaults_with_explicit_legacy_opt_in(self):
         compose = MEDICARE_COMPOSE.read_text(encoding="utf-8")
