@@ -5,12 +5,15 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.chat.dto.request.SendMessageRequest;
 import com.medicare.backend.features.chat.dto.response.ChatMessageResponse;
 import com.medicare.backend.features.chat.service.ChatService;
+import com.medicare.backend.core.exception.BadRequestException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Controller;
 
@@ -33,7 +36,7 @@ public class FamilyChatStompController {
 
         if (principal == null) {
             log.warn("[FamilyChat] Refused message from unauthenticated connection (principal is null).");
-            return;
+            throw new AccessDeniedException("Unauthorized family chat message.");
         }
 
         User user = null;
@@ -57,7 +60,7 @@ public class FamilyChatStompController {
 
         if (user == null) {
             log.warn("[FamilyChat] Refused message: unable to resolve authenticated User entity.");
-            return;
+            throw new AccessDeniedException("Unauthorized family chat message.");
         }
 
         Long familyId = request.getFamilyId();
@@ -72,8 +75,12 @@ public class FamilyChatStompController {
             String destination = "/topic/family/" + familyId;
             messagingTemplate.convertAndSend(destination, saved);
             log.info("[FamilyChat] Broadcasted family message successfully");
+        } catch (AccessDeniedException | BadRequestException e) {
+            log.warn("[FamilyChat] Message rejected ({})", e.getClass().getSimpleName());
+            throw e;
         } catch (Exception e) {
-            log.error("[FamilyChat] Error processing/broadcasting family message (exception={})", e.getClass().getSimpleName());
+            log.error("[FamilyChat] Message processing failed (exception={})", e.getClass().getSimpleName());
+            throw new MessagingException("Unable to process family chat message.");
         }
     }
 }
