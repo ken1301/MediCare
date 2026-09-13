@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -231,7 +232,7 @@ fun AddMedicineScheduleScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(if (selected) Color.White else Color(0xFFEDF2F7))
-                                    .clickable { selectedMemberId = safeId }
+                                    .selectable(selected = selected, role = Role.RadioButton) { selectedMemberId = safeId }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -285,7 +286,7 @@ fun AddMedicineScheduleScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(if (selected) Color(0xFFEFF6FF) else Color.Transparent)
-                                        .clickable {
+                                        .selectable(selected = selected, role = Role.RadioButton) {
                                             selectedMedicineId = safeMedId
                                             val unit = medicine.inventoryUnit ?: parseMedicineUnit(medicine.unit)
                                             if (unit != null) {
@@ -355,7 +356,7 @@ fun AddMedicineScheduleScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) PrimaryBlue else Color(0xFFEDF2F7))
-                                        .clickable { selectedDoseUnit = item.unit }
+                                        .selectable(selected = selected, role = Role.RadioButton) { selectedDoseUnit = item.unit }
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                 ) {
                                     Text(

@@ -30,8 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.size
 import com.example.medicare.core.presentation.theme.AppRadius
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
@@ -96,7 +98,7 @@ fun CreateDependentBottomSheet(
             )
             Spacer(modifier = Modifier.height(12.dp))
 
-            Box(modifier = Modifier.fillMaxWidth().clickable { datePickerDialog.show() }) {
+            Box(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { datePickerDialog.show() }) {
                 OutlinedTextField(
                     value = dob,
                     onValueChange = {},
@@ -126,7 +128,7 @@ fun CreateDependentBottomSheet(
                         modifier = Modifier
                             .clip(RoundedCornerShape(AppRadius.full))
                             .background(if (isSelected) PrimaryBlue else SurfaceHigh)
-                            .clickable { gender = g }
+                            .selectable(selected = isSelected, role = Role.RadioButton) { gender = g }
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
                         Text(g, color = if (isSelected) Color.White else TextSecondary)
@@ -138,7 +140,7 @@ fun CreateDependentBottomSheet(
             Text("Mối quan hệ", style = MediCareTextStyles.labelMd, color = TextPrimary)
             Spacer(modifier = Modifier.height(4.dp))
             Box {
-                Box(modifier = Modifier.fillMaxWidth().clickable { expandedRelation = true }) {
+                Box(modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { expandedRelation = true }) {
                     OutlinedTextField(
                         value = relation,
                         onValueChange = {},
