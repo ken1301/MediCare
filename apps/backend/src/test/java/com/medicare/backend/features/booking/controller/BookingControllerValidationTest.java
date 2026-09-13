@@ -54,6 +54,43 @@ class BookingControllerValidationTest {
     }
 
     @Test
+    void createBooking_rejectsMissingRequiredFieldsBeforeServiceCall() throws Exception {
+        mockMvc.perform(post("/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"Need a consultation\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value(containsString("Dữ liệu không hợp lệ")));
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
+    void createBooking_rejectsNonPositiveHealthProfileBeforeServiceCall() throws Exception {
+        mockMvc.perform(post("/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"doctorId\":7,\"healthProfileId\":0,"
+                                + "\"requestType\":\"ONLINE_CHAT\",\"note\":\"Need a consultation\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value(containsString("Dữ liệu không hợp lệ")));
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
+    void rejectBooking_rejectsBlankReasonBeforeServiceCall() throws Exception {
+        mockMvc.perform(post("/bookings/42/reject")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rejectionReason\":\"   \"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value(containsString("Dữ liệu không hợp lệ")));
+
+        verifyNoInteractions(bookingService);
+    }
+
+    @Test
     void cancelBooking_withoutBody_preservesOptionalCancellationContract() throws Exception {
         mockMvc.perform(post("/bookings/42/cancel"))
                 .andExpect(status().isOk());
