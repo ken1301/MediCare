@@ -58,12 +58,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.dashboard.presentation.DashboardState
 import com.example.medicare.feature.dashboard.domain.model.Member
@@ -88,6 +90,8 @@ fun AddMedicineScheduleScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val selectMemberMedicineMessage = stringResource(R.string.medicine_schedule_select_member_medicine)
+    val saveSuccessMessage = stringResource(R.string.medicine_schedule_save_success)
     val dashboardState by dashboardViewModel.dashboardState.collectAsState()
     val cabinetState by medicineViewModel.cabinetState.collectAsState()
     val isActionLoading by medicineViewModel.isActionLoading.collectAsState()
@@ -186,25 +190,25 @@ fun AddMedicineScheduleScreen(
                 IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Quay lại",
+                        contentDescription = stringResource(R.string.common_back),
                         tint = PrimaryBlue,
                     )
                 }
                 Text(
-                    text = "QUẢN LÝ Y TẾ",
+                    text = stringResource(R.string.medicine_schedule_manage_section),
                     color = PrimaryBlue,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                 )
             }
             Text(
-                text = "Thêm lịch uống thuốc",
+                text = stringResource(R.string.medicine_schedule_create_title),
                 color = Color(0xFF0F172A),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Black,
             )
             Text(
-                text = "Thiết lập lịch nhắc uống thuốc thật từ dữ liệu tủ thuốc gia đình.",
+                text = stringResource(R.string.medicine_schedule_create_description),
                 color = Color(0xFF64748B),
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -220,9 +224,9 @@ fun AddMedicineScheduleScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Thành viên gia đình", color = Color(0xFF475569), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.medicine_schedule_family_members), color = Color(0xFF475569), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 if (members.isEmpty()) {
-                    Text("Đang tải danh sách thành viên...", color = Color(0xFF64748B), fontSize = 13.sp)
+                    Text(stringResource(R.string.medicine_schedule_loading_members), color = Color(0xFF64748B), fontSize = 13.sp)
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(members) { member ->
@@ -264,7 +268,7 @@ fun AddMedicineScheduleScreen(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Chọn thuốc từ tủ", color = Color(0xFF475569), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.medicine_schedule_select_medicine), color = Color(0xFF475569), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -272,7 +276,7 @@ fun AddMedicineScheduleScreen(
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (medicines.isEmpty()) {
                             Text(
-                                "Chưa có thuốc trong tủ. Hãy thêm thuốc trước khi tạo lịch.",
+                                stringResource(R.string.medicine_schedule_empty_medicines),
                                 color = Color(0xFF64748B),
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -338,14 +342,14 @@ fun AddMedicineScheduleScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ScheduleInput(
-                        label = "LIỀU LƯỢNG MỖI LẦN *",
+                        label = stringResource(R.string.medicine_schedule_dose_per_time),
                         value = doseQuantity,
                         onValueChange = { doseQuantity = sanitizeDecimalInput(it) },
-                        placeholder = "VD: 1 hoặc 0.5",
+                        placeholder = stringResource(R.string.medicine_schedule_dose_per_time_hint),
                         leadingIcon = Icons.Default.Medication,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("ĐƠN VỊ LIỀU DÙNG *", color = PrimaryBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
+                        Text(stringResource(R.string.medicine_schedule_dose_unit), color = PrimaryBlue, fontSize = 10.sp, fontWeight = FontWeight.Black)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -370,19 +374,19 @@ fun AddMedicineScheduleScreen(
                         }
                     }
                     ScheduleInput(
-                        label = "HƯỚNG DẪN LIỀU DÙNG *",
+                        label = stringResource(R.string.medicine_schedule_dosage_label),
                         value = dosage,
                         onValueChange = { dosage = it },
-                        placeholder = "VD: Uống sau ăn",
+                        placeholder = stringResource(R.string.medicine_schedule_dosage_hint),
                     )
                     ScheduleInput(
-                        label = "SỐ LẦN / NGÀY",
+                        label = stringResource(R.string.medicine_schedule_frequency_label),
                         value = frequency,
                         onValueChange = { frequency = it.filter(Char::isDigit) },
                         leadingIcon = Icons.Default.Person,
                     )
                     ScheduleInput(
-                        label = "NGÀY BẮT ĐẦU",
+                        label = stringResource(R.string.medicine_schedule_start_date_label),
                         value = startDate,
                         onValueChange = { startDate = it },
                         leadingIcon = Icons.Default.CalendarToday,
@@ -397,7 +401,7 @@ fun AddMedicineScheduleScreen(
                         },
                     )
                     ScheduleInput(
-                        label = "NGÀY KẾT THÚC",
+                        label = stringResource(R.string.medicine_schedule_end_date_label),
                         value = endDate,
                         onValueChange = { endDate = it },
                         leadingIcon = Icons.Default.AccessTime,
@@ -408,10 +412,10 @@ fun AddMedicineScheduleScreen(
                         },
                     )
                     ScheduleInput(
-                        label = "GHI CHÚ",
+                        label = stringResource(R.string.medicine_schedule_notes_label),
                         value = notes,
                         onValueChange = { notes = it },
-                        placeholder = "VD: Uống sau ăn",
+                        placeholder = stringResource(R.string.medicine_schedule_notes_hint),
                         leadingIcon = Icons.Default.LocalHospital,
                     )
                 }
@@ -437,7 +441,7 @@ fun AddMedicineScheduleScreen(
                     return@Button
                 }
                 if (chosenMemberId == null || chosenMedicine == null) {
-                    Toast.makeText(context, "Vui lòng chọn thành viên và thuốc", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, selectMemberMedicineMessage, Toast.LENGTH_SHORT).show()
                     return@Button
                 }
                 medicineViewModel.createSchedule(
@@ -451,7 +455,7 @@ fun AddMedicineScheduleScreen(
                     endDate = endDate,
                     notes = notes,
                     onSuccess = {
-                        Toast.makeText(context, "Lưu lịch nhắc uống thuốc thành công!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, saveSuccessMessage, Toast.LENGTH_SHORT).show()
                         onBack()
                     },
                     onError = { error ->
@@ -471,7 +475,7 @@ fun AddMedicineScheduleScreen(
             if (isActionLoading) {
                 CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             } else {
-                Text("Lưu lịch", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text(stringResource(R.string.medicine_schedule_save), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
         }
     }
