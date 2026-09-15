@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.example.medicare.core.presentation.theme.BackgroundLight
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.core.presentation.theme.TextSecondary
+import com.example.medicare.R
 import com.example.medicare.feature.ekyc.domain.model.VerificationStatus
 
 @Composable
@@ -157,7 +159,7 @@ private fun VerificationLoadErrorState(
             modifier = Modifier.size(48.dp),
         )
         Text(
-            text = "Không thể tải trạng thái hồ sơ bác sĩ",
+            text = stringResource(R.string.ekyc_load_error_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF0F172A),
@@ -174,7 +176,7 @@ private fun VerificationLoadErrorState(
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
         ) {
             Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
-            Text("Thử lại", modifier = Modifier.padding(start = 8.dp), color = Color.White)
+            Text(stringResource(R.string.common_retry), modifier = Modifier.padding(start = 8.dp), color = Color.White)
         }
     }
 }
@@ -189,19 +191,19 @@ private fun Header(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Quay lại",
+                    contentDescription = stringResource(R.string.common_back),
                     tint = Color(0xFF0F172A),
                 )
             }
             Text(
-                text = "Xác thực bác sĩ",
+                text = stringResource(R.string.ekyc_header_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF0F172A),
             )
         }
         Text(
-            text = "Nộp chứng chỉ hành nghề để mở quyền đăng bài chuyên môn và phòng tư vấn riêng trong cộng đồng MediCare.",
+            text = stringResource(R.string.ekyc_header_description),
             color = TextSecondary,
             fontSize = 14.sp,
             modifier = Modifier.padding(start = 12.dp),
@@ -212,34 +214,35 @@ private fun Header(onBack: () -> Unit) {
 @Composable
 private fun StatusBanner(state: EkycUiState) {
     val status = state.status
+    val rejectedFallback = stringResource(R.string.ekyc_status_rejected_fallback)
     val banner = when (status) {
         VerificationStatus.PENDING -> BannerSpec(
-            title = "Hồ sơ của bạn đang chờ admin duyệt",
-            body = "Vui lòng chờ 24 đến 48 giờ. Trong thời gian này bạn chưa thể chỉnh sửa hồ sơ.",
+            title = stringResource(R.string.ekyc_status_pending_title),
+            body = stringResource(R.string.ekyc_status_pending_body),
             iconTint = Color(0xFFD97706),
             background = Color(0xFFFFFBEB),
             icon = Icons.Default.HourglassTop,
         )
 
         VerificationStatus.APPROVED -> BannerSpec(
-            title = "Bạn đã được xác thực bác sĩ",
-            body = "Tài khoản đã được cấp quyền bác sĩ. Bạn có thể tham gia tư vấn và đăng bài chuyên môn.",
+            title = stringResource(R.string.ekyc_status_approved_title),
+            body = stringResource(R.string.ekyc_status_approved_body),
             iconTint = Color(0xFF16A34A),
             background = Color(0xFFF0FDF4),
             icon = Icons.Default.CheckCircle,
         )
 
         VerificationStatus.REJECTED -> BannerSpec(
-            title = "Hồ sơ bị từ chối",
-            body = state.verification?.rejectionReason ?: "Vui lòng kiểm tra lại thông tin và gửi lại hồ sơ.",
+            title = stringResource(R.string.ekyc_status_rejected_title),
+            body = state.verification?.rejectionReason ?: rejectedFallback,
             iconTint = Color(0xFFDC2626),
             background = Color(0xFFFEF2F2),
             icon = Icons.Default.Report,
         )
 
         null -> BannerSpec(
-            title = "Chưa có hồ sơ xác thực",
-            body = "Hãy điền đầy đủ thông tin và tải ảnh chứng chỉ để gửi hồ sơ cho admin duyệt.",
+            title = stringResource(R.string.ekyc_status_empty_title),
+            body = stringResource(R.string.ekyc_status_empty_body),
             iconTint = PrimaryBlue,
             background = Color.White,
             icon = Icons.Default.VerifiedUser,
@@ -295,7 +298,7 @@ private fun VerificationForm(
                 onValueChange = onCertificationNumberChange,
                 enabled = enabled,
                 singleLine = true,
-                label = { Text("Số chứng chỉ hành nghề") },
+                label = { Text(stringResource(R.string.ekyc_certification_number)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -303,7 +306,7 @@ private fun VerificationForm(
                 onValueChange = onSpecialtyChange,
                 enabled = enabled,
                 singleLine = true,
-                label = { Text("Chuyên khoa") },
+                label = { Text(stringResource(R.string.ekyc_specialty)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -311,7 +314,7 @@ private fun VerificationForm(
                 onValueChange = onHospitalNameChange,
                 enabled = enabled,
                 singleLine = true,
-                label = { Text("Nơi công tác") },
+                label = { Text(stringResource(R.string.ekyc_workplace)) },
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -323,9 +326,9 @@ private fun VerificationForm(
                 Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
                     text = when {
-                        state.selectedCertificateUri != null -> "Đã chọn ảnh chứng chỉ mới"
-                        !state.uploadedDocumentUrl.isNullOrBlank() -> "Đang dùng ảnh chứng chỉ đã nộp"
-                        else -> "Chọn ảnh chứng chỉ"
+                        state.selectedCertificateUri != null -> stringResource(R.string.ekyc_certificate_selected)
+                        !state.uploadedDocumentUrl.isNullOrBlank() -> stringResource(R.string.ekyc_certificate_existing)
+                        else -> stringResource(R.string.ekyc_certificate_choose)
                     },
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -340,7 +343,7 @@ private fun VerificationForm(
 
             if (!state.isLoading && state.verification != null && state.error != null) {
                 OutlinedButton(onClick = onRetryStatus, modifier = Modifier.fillMaxWidth()) {
-                    Text("Tải lại trạng thái hồ sơ", color = PrimaryBlue)
+                    Text(stringResource(R.string.ekyc_retry_status), color = PrimaryBlue)
                 }
             }
 
@@ -354,12 +357,12 @@ private fun VerificationForm(
             ) {
                 if (state.isSubmitting) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Đang gửi hồ sơ...", modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.ekyc_submitting), modifier = Modifier.padding(start = 8.dp))
                 } else {
                     Text(
                         when (state.status) {
-                            VerificationStatus.REJECTED -> "Gửi lại hồ sơ xác thực"
-                            else -> "Gửi hồ sơ xác thực"
+                            VerificationStatus.REJECTED -> stringResource(R.string.ekyc_resubmit)
+                            else -> stringResource(R.string.ekyc_submit)
                         },
                         fontWeight = FontWeight.Bold,
                     )
@@ -368,7 +371,7 @@ private fun VerificationForm(
 
             if (state.status == VerificationStatus.PENDING) {
                 Text(
-                    text = "Form đã được khóa vì hồ sơ đang chờ duyệt.",
+                    text = stringResource(R.string.ekyc_pending_locked),
                     color = TextSecondary,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,

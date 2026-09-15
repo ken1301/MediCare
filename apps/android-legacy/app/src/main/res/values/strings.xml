@@ -685,4 +685,26 @@
     <string name="ocr_save_partial">Đã lưu %1$d thuốc; %2$d thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.</string>
     <string name="ocr_retry_unsaved">Thử lưu lại thuốc chưa lưu</string>
     <string name="ocr_save_all">Lưu Toàn Bộ Vào Tủ Thuốc</string>
+    <string name="ekyc_load_error_title">Không thể tải trạng thái hồ sơ bác sĩ</string>
+    <string name="ekyc_header_title">Xác thực bác sĩ</string>
+    <string name="ekyc_header_description">Nộp chứng chỉ hành nghề để mở quyền đăng bài chuyên môn và phòng tư vấn riêng trong cộng đồng MediCare.</string>
+    <string name="ekyc_status_pending_title">Hồ sơ của bạn đang chờ admin duyệt</string>
+    <string name="ekyc_status_pending_body">Vui lòng chờ 24 đến 48 giờ. Trong thời gian này bạn chưa thể chỉnh sửa hồ sơ.</string>
+    <string name="ekyc_status_approved_title">Bạn đã được xác thực bác sĩ</string>
+    <string name="ekyc_status_approved_body">Tài khoản đã được cấp quyền bác sĩ. Bạn có thể tham gia tư vấn và đăng bài chuyên môn.</string>
+    <string name="ekyc_status_rejected_title">Hồ sơ bị từ chối</string>
+    <string name="ekyc_status_rejected_fallback">Vui lòng kiểm tra lại thông tin và gửi lại hồ sơ.</string>
+    <string name="ekyc_status_empty_title">Chưa có hồ sơ xác thực</string>
+    <string name="ekyc_status_empty_body">Hãy điền đầy đủ thông tin và tải ảnh chứng chỉ để gửi hồ sơ cho admin duyệt.</string>
+    <string name="ekyc_certification_number">Số chứng chỉ hành nghề</string>
+    <string name="ekyc_specialty">Chuyên khoa</string>
+    <string name="ekyc_workplace">Nơi công tác</string>
+    <string name="ekyc_certificate_selected">Đã chọn ảnh chứng chỉ mới</string>
+    <string name="ekyc_certificate_existing">Đang dùng ảnh chứng chỉ đã nộp</string>
+    <string name="ekyc_certificate_choose">Chọn ảnh chứng chỉ</string>
+    <string name="ekyc_retry_status">Tải lại trạng thái hồ sơ</string>
+    <string name="ekyc_submitting">Đang gửi hồ sơ...</string>
+    <string name="ekyc_resubmit">Gửi lại hồ sơ xác thực</string>
+    <string name="ekyc_submit">Gửi hồ sơ xác thực</string>
+    <string name="ekyc_pending_locked">Form đã được khóa vì hồ sơ đang chờ duyệt.</string>
 </resources>
