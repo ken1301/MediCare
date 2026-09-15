@@ -61,6 +61,28 @@ class ConsultationRoomViewModelTest {
     }
 
     @Test
+    fun loadRoom_rejectsInvalidBookingIdWithoutRepositoryCall() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.failure(AssertionError("provision should not be called")),
+                messagesResult = Result.success(emptyList())
+            )
+            val viewModel = ConsultationRoomViewModel(repository, FakeConsultationSocketGateway())
+
+            viewModel.loadRoom(bookingId = 0L)
+            advanceUntilIdle()
+
+            assertEquals("Yêu cầu đặt lịch không hợp lệ", viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isLoading)
+            assertEquals(null, repository.provisionBookingId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadRoom_ignoresStaleProvisionAfterOpeningAnotherRoom() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

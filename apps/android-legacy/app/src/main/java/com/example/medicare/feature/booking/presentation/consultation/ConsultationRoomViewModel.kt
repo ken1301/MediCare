@@ -76,6 +76,19 @@ class ConsultationRoomViewModel(
     }
 
     fun loadRoom(bookingId: Long) {
+        if (bookingId <= 0L) {
+            sessionGeneration.incrementAndGet()
+            messageLoadToken.incrementAndGet()
+            reconnectJob?.cancel()
+            reconnectJob = null
+            reconnectAttempt = 0
+            webSocketClient.disconnect()
+            _state.value = ConsultationRoomState(
+                isLoading = false,
+                error = INVALID_BOOKING_ID_MESSAGE
+            )
+            return
+        }
         val generation = sessionGeneration.incrementAndGet()
         messageLoadToken.incrementAndGet()
         reconnectJob?.cancel()
