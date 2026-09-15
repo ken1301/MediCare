@@ -72,7 +72,7 @@ fun AddVaccinationScheduleScreen(
     val notesAccessibilityLabel = stringResource(R.string.vaccination_notes_label)
 
     var vaccineName by remember { mutableStateOf("") }
-    var selectedDose by remember { mutableStateOf(1) }
+    var selectedDose by remember { mutableIntStateOf(1) }
     var isCompleted by remember { mutableStateOf(true) }
     var selectedDate by remember { mutableStateOf(Date()) }
     var clinicName by remember { mutableStateOf("") }

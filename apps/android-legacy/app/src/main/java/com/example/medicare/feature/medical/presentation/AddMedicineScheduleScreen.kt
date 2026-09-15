@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,7 +106,7 @@ fun AddMedicineScheduleScreen(
     }
 
     var selectedMemberId by remember { mutableStateOf(members.firstOrNull()?.profileId?.toString() ?: "") }
-    var selectedMedicineId by remember { mutableStateOf(medicines.firstOrNull()?.id ?: -1L) }
+    var selectedMedicineId by remember { mutableLongStateOf(medicines.firstOrNull()?.id ?: -1L) }
     var doseQuantity by remember { mutableStateOf("1") }
     var selectedDoseUnit by remember {
         val initialMed = medicines.firstOrNull()
