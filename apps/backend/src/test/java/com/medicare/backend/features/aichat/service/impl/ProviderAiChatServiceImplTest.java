@@ -675,6 +675,17 @@ class ProviderAiChatServiceImplTest {
         verifyNoInteractions(familySecurityUtil, aiQuotaService, sessionRepository, messageRepository, aiGatewayClient);
     }
 
+    @Test
+    void sendMessage_oversizedMessage_failsBeforeAuthenticationQuotaOrPersistence() {
+        ChatRequest request = new ChatRequest();
+        request.setMessage("x".repeat(4001));
+        request.setConsentGiven(true);
+
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request));
+
+        verifyNoInteractions(familySecurityUtil, aiQuotaService, sessionRepository, messageRepository, aiGatewayClient);
+    }
+
     private String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

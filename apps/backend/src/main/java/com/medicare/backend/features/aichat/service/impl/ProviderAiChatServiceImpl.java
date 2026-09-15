@@ -35,6 +35,8 @@ import java.util.Optional;
 @Service
 public class ProviderAiChatServiceImpl implements AiChatService {
 
+    private static final int MAX_MESSAGE_LENGTH = 4000;
+
     private final FamilySecurityUtil familySecurityUtil;
     private final AiChatSessionRepository sessionRepository;
     private final AiChatMessageRepository messageRepository;
@@ -84,6 +86,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         }
         if (request.getMessage() == null || request.getMessage().trim().isEmpty()) {
             throw BadRequestException.internal("Nội dung chat không được để trống");
+        }
+        if (request.getMessage().length() > MAX_MESSAGE_LENGTH) {
+            throw BadRequestException.internal("Nội dung chat không được vượt quá " + MAX_MESSAGE_LENGTH + " ký tự");
         }
 
         User currentUser = familySecurityUtil.getCurrentUser();
