@@ -1,6 +1,7 @@
 package com.medicare.backend.features.doctor.service.impl;
 
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
@@ -23,6 +24,9 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
     @Override
     @Transactional(readOnly = true)
     public DoctorPublicProfileResponse getDoctorPublicProfile(Long doctorId) {
+        if (doctorId == null || doctorId <= 0) {
+            throw new BadRequestException("Mã bác sĩ không hợp lệ");
+        }
         User user = userRepository.findById(doctorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ không tồn tại"));
 
