@@ -84,7 +84,7 @@ dependencies {
   implementation(composeBom)
   androidTestImplementation(composeBom)
   
-  coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
+  coreLibraryDesugaring(libs.desugar.jdk.libs)
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
@@ -94,8 +94,8 @@ dependencies {
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
-  implementation("androidx.paging:paging-runtime-ktx:3.3.2")
-  implementation("androidx.paging:paging-compose:3.3.2")
+  implementation(libs.androidx.paging.runtime.ktx)
+  implementation(libs.androidx.paging.compose)
 
   // Compose
   implementation(libs.androidx.compose.ui)
@@ -131,25 +131,24 @@ dependencies {
 
   // DataStore
   implementation(libs.androidx.datastore.preferences)
-  implementation("androidx.security:security-crypto:1.1.0-alpha06")
+  implementation(libs.androidx.security.crypto)
 
   // CameraX
-  val cameraxVersion = "1.3.3"
-  implementation("androidx.camera:camera-core:$cameraxVersion")
-  implementation("androidx.camera:camera-camera2:$cameraxVersion")
-  implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
-  implementation("androidx.camera:camera-view:$cameraxVersion")
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
 
   // ML Kit Text Recognition (Vietnamese is included in standard latin)
-  implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.0")
+  implementation(libs.play.services.mlkit.text.recognition)
 
   // Coil for image loading (might be useful for OCR previews)
-  implementation("io.coil-kt:coil-compose:2.6.0")
+  implementation(libs.coil.compose)
 
   // STOMP WebSocket for Chat
-  implementation("com.github.NaikSoftware:StompProtocolAndroid:1.6.6")
-  implementation("io.reactivex.rxjava2:rxjava:2.2.21")
+  implementation(libs.stomp.protocol.android)
+  implementation(libs.rxjava)
 
   // Google Sign-In
-  implementation("com.google.android.gms:play-services-auth:21.2.0")
+  implementation(libs.play.services.auth)
 }
