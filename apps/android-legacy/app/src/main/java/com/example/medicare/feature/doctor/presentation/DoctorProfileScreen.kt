@@ -325,7 +325,7 @@ fun DoctorProfileScreen(
                         bookingLoading = true
                         try {
                             val healthProfileId = application.secureSessionManager.getActiveProfileId()
-                                ?: application.secureSessionManager.getProfileId()
+                                ?.takeIf { it > 0L }
                             if (healthProfileId == null) {
                                 bookingLoading = false
                                 showBookingSheet = false
