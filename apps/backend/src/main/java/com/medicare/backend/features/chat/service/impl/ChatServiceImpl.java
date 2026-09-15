@@ -52,6 +52,8 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ChatMessageResponse saveMessage(Long familyId, Long senderId, String content) {
+        requirePositiveId(familyId, "Mã gia đình không hợp lệ");
+        requirePositiveId(senderId, "Mã người gửi không hợp lệ");
         Family family = familyRepository.findByIdForUpdate(familyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", familyId));
 
@@ -80,6 +82,8 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public ChatMessageResponse saveGroupMessage(Long groupId, Long senderId, String content) {
+        requirePositiveId(groupId, "Mã nhóm không hợp lệ");
+        requirePositiveId(senderId, "Mã người gửi không hợp lệ");
         ChatGroup group = chatGroupRepository.findByIdForUpdate(groupId)
                 .orElseThrow(() -> new ResourceNotFoundException("ChatGroup", groupId));
         User sender = userRepository.findById(senderId)
@@ -105,6 +109,8 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional(readOnly = true)
     public Page<ChatMessageResponse> getFamilyMessages(Long familyId, Long requesterId, Pageable pageable) {
+        requirePositiveId(familyId, "Mã gia đình không hợp lệ");
+        requirePositiveId(requesterId, "Mã người yêu cầu không hợp lệ");
         // Kiểm tra người yêu cầu có phải thành viên không
         boolean isMember = familyMemberRepository.existsByFamilyIdAndUserId(familyId, requesterId);
         if (!isMember) {
@@ -119,6 +125,8 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional(readOnly = true)
     public Page<ChatMessageResponse> getGroupMessages(Long groupId, Long requesterId, Pageable pageable) {
+        requirePositiveId(groupId, "Mã nhóm không hợp lệ");
+        requirePositiveId(requesterId, "Mã người yêu cầu không hợp lệ");
         User requester = userRepository.findById(requesterId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", requesterId));
         chatGroupRepository.findById(groupId)
@@ -133,6 +141,8 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional
     public void reportGroupMessage(Long messageId, Long reporterId, String reason) {
+        requirePositiveId(messageId, "Mã tin nhắn không hợp lệ");
+        requirePositiveId(reporterId, "Mã người báo cáo không hợp lệ");
         User reporter = userRepository.findById(reporterId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", reporterId));
         GroupChatMessage message = groupChatMessageRepository.findByIdForUpdate(messageId)
@@ -249,5 +259,11 @@ public class ChatServiceImpl implements ChatService {
             throw new BadRequestException("Nội dung tin nhắn không được vượt quá 2000 ký tự");
         }
         return content.trim();
+    }
+
+    private void requirePositiveId(Long id, String message) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(message);
+        }
     }
 }

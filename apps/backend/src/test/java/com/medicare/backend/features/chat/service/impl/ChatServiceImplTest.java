@@ -238,6 +238,38 @@ class ChatServiceImplTest {
         verify(groupChatMessageRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void saveMessage_rejectsInvalidIdentifiersBeforeLookup() {
+        assertThatThrownBy(() -> chatService.saveMessage(0L, 1L, "Xin chao"))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Mã gia đình không hợp lệ");
+        org.mockito.Mockito.verifyNoInteractions(familyRepository, userRepository);
+    }
+
+    @Test
+    void getFamilyMessages_rejectsInvalidRequesterBeforeMembershipLookup() {
+        assertThatThrownBy(() -> chatService.getFamilyMessages(100L, 0L, null))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Mã người yêu cầu không hợp lệ");
+        org.mockito.Mockito.verifyNoInteractions(familyMemberRepository, chatMessageRepository);
+    }
+
+    @Test
+    void getGroupMessages_rejectsInvalidGroupBeforeUserLookup() {
+        assertThatThrownBy(() -> chatService.getGroupMessages(0L, 1L, null))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Mã nhóm không hợp lệ");
+        org.mockito.Mockito.verifyNoInteractions(userRepository, chatGroupRepository);
+    }
+
+    @Test
+    void reportGroupMessage_rejectsInvalidMessageBeforeUserLookup() {
+        assertThatThrownBy(() -> chatService.reportGroupMessage(0L, 1L, "Lý do"))
+                .isInstanceOf(com.medicare.backend.core.exception.BadRequestException.class)
+                .hasMessage("Mã tin nhắn không hợp lệ");
+        org.mockito.Mockito.verifyNoInteractions(userRepository, groupChatMessageRepository);
+    }
+
     private static User user(Long id, String email, String fullName) {
         User user = User.builder()
                 .email(email)
