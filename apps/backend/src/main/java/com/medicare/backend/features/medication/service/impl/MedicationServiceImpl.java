@@ -56,6 +56,9 @@ public class MedicationServiceImpl implements MedicationService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_TYPED_QUANTITY = new BigDecimal("999999999.999");
     private static final java.util.regex.Pattern STRICT_HH_MM_PATTERN = java.util.regex.Pattern.compile("^([01]\\d|2[0-3]):[0-5]\\d$");
+    private static final int MAX_MEDICINE_NAME_LENGTH = 200;
+    private static final int MAX_DOSAGE_LENGTH = 100;
+    private static final int MAX_MEDICATION_NOTE_LENGTH = 2000;
 
     private final MedicationRepository medicationRepository;
     private final MedicationLogRepository medicationLogRepository;
@@ -86,6 +89,8 @@ public class MedicationServiceImpl implements MedicationService {
         if (request == null) {
             throw new BadRequestException("Medication request is required");
         }
+        requirePositiveId(profileId, "Health profile id");
+        validateMedicationTextLengths(request.getMedicineName(), request.getDosage(), request.getNotes());
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
         HealthProfile profile = healthProfileRepository.findById(profileId)
@@ -117,6 +122,8 @@ public class MedicationServiceImpl implements MedicationService {
         if (request == null) {
             throw new BadRequestException("Medication update request is required");
         }
+        requirePositiveId(medicationId, "Medication id");
+        validateMedicationTextLengths(request.getMedicineName(), request.getDosage(), request.getNotes());
         Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
@@ -215,6 +222,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void completeMedication(Long medicationId) {
+        requirePositiveId(medicationId, "Medication id");
         Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
@@ -293,6 +301,9 @@ public class MedicationServiceImpl implements MedicationService {
         if (request == null || request.getStatus() == null) {
             throw new BadRequestException("Trạng thái không được để trống");
         }
+        requirePositiveId(logId, "Medication log id");
+        validateMaxLength(request.getNotes(), MAX_MEDICATION_NOTE_LENGTH,
+                "Notes must not exceed 2000 characters");
 
         MedicationLog log = medicationLogRepository.findByIdForUpdate(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicationLog", logId));
@@ -575,6 +586,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public void deleteMedication(Long medicationId) {
+        requirePositiveId(medicationId, "Medication id");
         Medication medication = medicationRepository.findByIdForUpdate(medicationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Medication", medicationId));
 
@@ -588,5 +600,26 @@ public class MedicationServiceImpl implements MedicationService {
         medicationRepository.delete(medication);
 
         evictDashboardCache(medication.getHealthProfile());
+    }
+
+    private void validateMedicationTextLengths(String medicineName, String dosage, String notes) {
+        validateMaxLength(medicineName, MAX_MEDICINE_NAME_LENGTH,
+                "Medicine name must not exceed 200 characters");
+        validateMaxLength(dosage, MAX_DOSAGE_LENGTH,
+                "Dosage must not exceed 100 characters");
+        validateMaxLength(notes, MAX_MEDICATION_NOTE_LENGTH,
+                "Notes must not exceed 2000 characters");
+    }
+
+    private void validateMaxLength(String value, int maxLength, String message) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    private void requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(fieldName + " must be positive");
+        }
     }
 }

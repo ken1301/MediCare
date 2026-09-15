@@ -223,6 +223,34 @@ public class MedicationServiceImplTest {
     }
 
     @Test
+    void medicationMutationContracts_failClosedBeforeRepositoryOrAuthorizationAccess() {
+        CreateMedicationRequest oversizedCreateNotes = new CreateMedicationRequest();
+        oversizedCreateNotes.setNotes("x".repeat(2001));
+        UpdateMedicationRequest oversizedDosage = new UpdateMedicationRequest();
+        oversizedDosage.setDosage("x".repeat(101));
+        CheckInMedicationRequest oversizedLogNotes = CheckInMedicationRequest.builder()
+                .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.TAKEN)
+                .notes("x".repeat(2001))
+                .build();
+
+        assertThrows(BadRequestException.class, () -> medicationService.createMedication(0L, oversizedCreateNotes));
+        assertThrows(BadRequestException.class, () -> medicationService.updateMedication(0L, oversizedDosage));
+        assertThrows(BadRequestException.class, () -> medicationService.completeMedication(0L));
+        assertThrows(BadRequestException.class, () -> medicationService.deleteMedication(0L));
+        assertThrows(BadRequestException.class, () -> medicationService.checkInMedicationLog(0L, oversizedLogNotes));
+
+        verifyNoInteractions(
+                medicationRepository,
+                medicationLogRepository,
+                healthProfileRepository,
+                familySecurityUtil,
+                medicineCabinetRepository,
+                cabinetMedicineRepository,
+                cacheManager
+        );
+    }
+
+    @Test
     void completeMedication_activeMedicationRunsCompletionSideEffects() {
         Medication medication = Medication.builder()
                 .healthProfile(profile)
