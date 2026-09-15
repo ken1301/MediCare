@@ -42,6 +42,13 @@ import java.util.stream.Collectors;
 public class GrowthRecordServiceImpl implements GrowthRecordService {
 
     public static final int MAX_PAGE_SIZE = 100;
+    private static final BigDecimal MIN_WEIGHT_KG = new BigDecimal("1.0");
+    private static final BigDecimal MAX_WEIGHT_KG = new BigDecimal("150.0");
+    private static final BigDecimal MIN_HEIGHT_CM = new BigDecimal("30.0");
+    private static final BigDecimal MAX_HEIGHT_CM = new BigDecimal("250.0");
+    private static final BigDecimal MIN_HEAD_CIRCUMFERENCE_CM = new BigDecimal("20.0");
+    private static final BigDecimal MAX_HEAD_CIRCUMFERENCE_CM = new BigDecimal("70.0");
+    private static final int MAX_NOTES_LENGTH = 2000;
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -59,6 +66,8 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
         if (request == null) {
             throw new BadRequestException("Growth record request is required");
         }
+        requirePositiveProfileId(profileId);
+        validateMeasurementInputs(request);
 
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
@@ -124,6 +133,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<GrowthRecordResponse> getGrowthRecords(Long profileId) {
+        requirePositiveProfileId(profileId);
 
         HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
 
@@ -142,6 +152,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<GrowthRecordResponse> getGrowthRecordsPage(Long profileId, int page, int size) {
+        requirePositiveProfileId(profileId);
 
         if (page < 0) {
             throw new BadRequestException("Số trang không được âm");
@@ -164,6 +175,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public List<GrowthChartResponse> getGrowthChartData(Long profileId) {
+        requirePositiveProfileId(profileId);
 
         HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
 
@@ -176,6 +188,7 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<GrowthChartResponse> getGrowthChartDataPage(Long profileId, int page, int size) {
+        requirePositiveProfileId(profileId);
 
         if (page < 0) {
             throw new BadRequestException("Số trang không được âm");
@@ -208,6 +221,36 @@ public class GrowthRecordServiceImpl implements GrowthRecordService {
                 .heightPercentile(enriched.getHeightPercentile())
                 .bmiPercentile(enriched.getBmiPercentile())
                 .build();
+    }
+
+    private void requirePositiveProfileId(Long profileId) {
+        if (profileId == null || profileId <= 0) {
+            throw new BadRequestException("Profile id must be a positive number");
+        }
+    }
+
+    private void validateMeasurementInputs(GrowthRecordCreateRequest request) {
+        validateMeasurement("Cân nặng", request.getWeightKg(), MIN_WEIGHT_KG, MAX_WEIGHT_KG, 2);
+        validateMeasurement("Chiều cao", request.getHeightCm(), MIN_HEIGHT_CM, MAX_HEIGHT_CM, 1);
+        validateMeasurement("Vòng đầu", request.getHeadCircumferenceCm(), MIN_HEAD_CIRCUMFERENCE_CM,
+                MAX_HEAD_CIRCUMFERENCE_CM, 1);
+
+        if (request.getNotes() != null && request.getNotes().length() > MAX_NOTES_LENGTH) {
+            throw new BadRequestException("Ghi chú không được vượt quá " + MAX_NOTES_LENGTH + " ký tự");
+        }
+    }
+
+    private void validateMeasurement(String label, BigDecimal value, BigDecimal minimum,
+                                    BigDecimal maximum, int maxScale) {
+        if (value == null) {
+            return;
+        }
+        if (value.compareTo(minimum) < 0 || value.compareTo(maximum) > 0) {
+            throw new BadRequestException(label + " nằm ngoài khoảng cho phép");
+        }
+        if (value.scale() > maxScale) {
+            throw new BadRequestException(label + " chỉ được tối đa " + maxScale + " chữ số thập phân");
+        }
     }
 
     private GrowthRecordResponse enrichWithPercentilesAndAnomalies(GrowthRecord record, HealthProfile profile) {

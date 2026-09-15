@@ -79,6 +79,49 @@ class GrowthRecordServiceImplTest {
     }
 
     @Test
+    void addRecord_rejectsInvalidMeasurementsBeforeAuthorizationOrPersistence() {
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L,
+                GrowthRecordCreateRequest.builder().recordDate(today)
+                        .weightKg(new java.math.BigDecimal("150.01")).build()));
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L,
+                GrowthRecordCreateRequest.builder().recordDate(today)
+                        .heightCm(new java.math.BigDecimal("30.01")).build()));
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L,
+                GrowthRecordCreateRequest.builder().recordDate(today)
+                        .headCircumferenceCm(new java.math.BigDecimal("19.9")).build()));
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L,
+                GrowthRecordCreateRequest.builder().recordDate(today)
+                        .weightKg(new java.math.BigDecimal("20.001")).build()));
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(1L,
+                GrowthRecordCreateRequest.builder().recordDate(today)
+                        .notes("x".repeat(2001)).build()));
+
+        verifyNoInteractions(
+                growthRecordRepository,
+                healthProfileRepository,
+                growthMapper,
+                whoGrowthCalculatorService,
+                notificationService,
+                familyMemberRepository,
+                familySecurityUtil
+        );
+    }
+
+    @Test
+    void growthPaths_rejectNonPositiveProfileIdsBeforeAuthorization() {
+        assertThrows(BadRequestException.class, () -> growthRecordService.addRecord(0L,
+                GrowthRecordCreateRequest.builder().recordDate(LocalDate.now(BUSINESS_ZONE)).build()));
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecords(-1L));
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthRecordsPage(null, 0, 20));
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthChartData(0L));
+        assertThrows(BadRequestException.class, () -> growthRecordService.getGrowthChartDataPage(-2L, 0, 20));
+
+        verifyNoInteractions(familySecurityUtil, healthProfileRepository, growthRecordRepository);
+    }
+
+    @Test
     void addRecord_rejectsFutureRecordDate() {
         HealthProfile profile = HealthProfile.builder()
                 .dateOfBirth(LocalDate.of(2020, 1, 1))
