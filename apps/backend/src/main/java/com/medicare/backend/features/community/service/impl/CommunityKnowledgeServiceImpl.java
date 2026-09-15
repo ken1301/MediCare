@@ -90,6 +90,11 @@ import java.util.Set;
 public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService {
 
     private static final int MAX_REPORT_REASON_LENGTH = 500;
+    private static final int MAX_GROUP_POST_TITLE_LENGTH = 500;
+    private static final int MAX_GROUP_POST_CONTENT_LENGTH = 4000;
+    private static final int MAX_GROUP_POST_TAGS_LENGTH = 500;
+    private static final int MAX_GROUP_POST_IMAGE_URL_LENGTH = 1000;
+    private static final int MAX_GROUP_POST_COMMENT_LENGTH = 2000;
 
     private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
     private static final int MAX_GOVERNANCE_AUDIT_LOGS = 200;
@@ -747,14 +752,18 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bài viết không được để trống");
         }
+        String trimmedTitle = requireTrimmedTitle(request);
+        String trimmedContent = requireTrimmedContent(request);
+        String normalizedTags = normalizeBoundedOptionalText(request.getTags(), MAX_GROUP_POST_TAGS_LENGTH,
+                "Tags");
+        String normalizedImageUrl = normalizeBoundedOptionalText(request.getImageUrl(), MAX_GROUP_POST_IMAGE_URL_LENGTH,
+                "Đường dẫn ảnh");
         User currentUser = getCurrentUser();
         ChatGroup chatGroup = getChatGroupForUpdate(groupId);
         ensureCanEnterGroup(groupId, currentUser);
         ensureGroupWritable(chatGroup, "dang bai");
         enforceSlowMode(groupId, currentUser);
 
-        String trimmedTitle = requireTrimmedTitle(request);
-        String trimmedContent = requireTrimmedContent(request);
         GroupPost replyToPost = resolveReplyToPost(chatGroup.getId(), request.getReplyToPostId());
 
         GroupPost post = GroupPost.builder()
@@ -763,8 +772,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .replyToPost(replyToPost)
                 .title(trimmedTitle)
                 .content(trimmedContent)
-                .tags(normalizeOptionalText(request.getTags()))
-                .imageUrl(normalizeOptionalText(request.getImageUrl()))
+                .tags(normalizedTags)
+                .imageUrl(normalizedImageUrl)
                 .status(PostStatus.PENDING_APPROVAL)
                 .build();
         return toPostResponse(groupPostRepository.save(post), currentUser.getId());
@@ -777,6 +786,12 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Thông tin bài viết không được để trống");
         }
         requirePositiveId(postId, "postId");
+        String trimmedTitle = requireTrimmedTitle(request);
+        String trimmedContent = requireTrimmedContent(request);
+        String normalizedTags = normalizeBoundedOptionalText(request.getTags(), MAX_GROUP_POST_TAGS_LENGTH,
+                "Tags");
+        String normalizedImageUrl = normalizeBoundedOptionalText(request.getImageUrl(), MAX_GROUP_POST_IMAGE_URL_LENGTH,
+                "Đường dẫn ảnh");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -786,10 +801,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ensureGroupWritable(post.getChatGroup(), "cap nhat bai viet");
         enforceSlowMode(post.getChatGroup().getId(), currentUser);
 
-        post.setTitle(requireTrimmedTitle(request));
-        post.setContent(requireTrimmedContent(request));
-        post.setTags(normalizeOptionalText(request.getTags()));
-        post.setImageUrl(normalizeOptionalText(request.getImageUrl()));
+        post.setTitle(trimmedTitle);
+        post.setContent(trimmedContent);
+        post.setTags(normalizedTags);
+        post.setImageUrl(normalizedImageUrl);
         if (postId.equals(request.getReplyToPostId())) {
             throw new BadRequestException("Bài viết không thể trả lời chính nó");
         }
@@ -1134,6 +1149,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Thông tin bình luận không được để trống");
         }
         requirePositiveId(postId, "postId");
+        String trimmedContent = normalizeBoundedOptionalText(request.getContent(), MAX_GROUP_POST_COMMENT_LENGTH,
+                "Nội dung bình luận");
+        if (trimmedContent == null) {
+            throw new BadRequestException("Nội dung bình luận không được để trống");
+        }
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -1145,11 +1165,6 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ensureCanEnterGroup(group.getId(), currentUser);
         ensureGroupWritable(group, "binh luan");
         enforceSlowMode(group.getId(), currentUser);
-        String trimmedContent = normalizeOptionalText(request.getContent());
-        if (trimmedContent == null) {
-            throw new BadRequestException("Nội dung bình luận không được để trống");
-        }
-
         GroupPostComment comment = GroupPostComment.builder()
                 .groupPost(post)
                 .author(currentUser)
@@ -1263,7 +1278,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private String requireTrimmedTitle(CreateGroupPostRequest request) {
-        String title = normalizeOptionalText(request != null ? request.getTitle() : null);
+        String title = normalizeBoundedOptionalText(request != null ? request.getTitle() : null,
+                MAX_GROUP_POST_TITLE_LENGTH, "Tiêu đề");
         if (title == null) {
             throw new BadRequestException("Tiêu đề không được để trống");
         }
@@ -1271,11 +1287,20 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private String requireTrimmedContent(CreateGroupPostRequest request) {
-        String content = normalizeOptionalText(request != null ? request.getContent() : null);
+        String content = normalizeBoundedOptionalText(request != null ? request.getContent() : null,
+                MAX_GROUP_POST_CONTENT_LENGTH, "Nội dung");
         if (content == null) {
             throw new BadRequestException("Nội dung không được để trống");
         }
         return content;
+    }
+
+    private String normalizeBoundedOptionalText(String value, int maxLength, String fieldLabel) {
+        String normalized = normalizeOptionalText(value);
+        if (normalized != null && normalized.length() > maxLength) {
+            throw new BadRequestException(fieldLabel + " không được vượt quá " + maxLength + " ký tự");
+        }
+        return normalized;
     }
 
     private GroupPost resolveReplyToPost(Long groupId, Long replyToPostId) {

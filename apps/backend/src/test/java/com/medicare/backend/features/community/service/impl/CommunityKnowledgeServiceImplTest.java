@@ -765,6 +765,38 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void createGroupPost_rejectsOversizedFieldsBeforeAuthenticationOrPersistence() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateGroupPostRequest request = new CreateGroupPostRequest();
+        request.setTitle("t".repeat(501));
+        request.setContent("valid");
+
+        assertThatThrownBy(() -> service.createGroupPost(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Tiêu đề");
+
+        request.setTitle("valid");
+        request.setContent("c".repeat(4001));
+        assertThatThrownBy(() -> service.createGroupPost(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nội dung");
+
+        request.setContent("valid");
+        request.setTags("x".repeat(501));
+        assertThatThrownBy(() -> service.createGroupPost(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Tags");
+
+        request.setTags(null);
+        request.setImageUrl("x".repeat(1001));
+        assertThatThrownBy(() -> service.createGroupPost(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đường dẫn ảnh");
+
+        verifyNoInteractions(userRepository, chatGroupRepository, groupPostRepository, membershipRepository);
+    }
+
+    @Test
     void updateGroupPost_rejectsMissingRequestBeforeRepositoryAccess() {
         CommunityKnowledgeServiceImpl service = service();
 
@@ -784,6 +816,19 @@ class CommunityKnowledgeServiceImplTest {
                 .hasMessageContaining("bình luận");
 
         verifyNoInteractions(groupPostRepository, groupPostCommentRepository, membershipRepository);
+    }
+
+    @Test
+    void createGroupPostComment_rejectsOversizedContentBeforeAuthenticationOrPersistence() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateGroupPostCommentRequest request = new CreateGroupPostCommentRequest();
+        request.setContent("c".repeat(2001));
+
+        assertThatThrownBy(() -> service.createGroupPostComment(99L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("bình luận");
+
+        verifyNoInteractions(userRepository, groupPostRepository, groupPostCommentRepository, membershipRepository);
     }
 
     @Test
