@@ -53,6 +53,8 @@ public class BookingServiceImpl implements BookingService {
     private static final int MAX_CANCELLATION_REASON_LENGTH = 2000;
     private static final int MAX_CONFIRMED_LOCATION_LENGTH = 300;
     private static final int MAX_CONFIRMED_NOTE_LENGTH = 2000;
+    private static final int MAX_PATIENT_NOTE_LENGTH = 2000;
+    private static final int MAX_PREFERRED_TIME_NOTE_LENGTH = 300;
 
     private final BookingRequestRepository bookingRequestRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
@@ -91,6 +93,26 @@ public class BookingServiceImpl implements BookingService {
         }
         if (request.getDoctorId() == null) {
             throw new BadRequestException("Doctor ID is required");
+        }
+        if (request.getDoctorId() <= 0) {
+            throw new BadRequestException("Doctor ID must be positive");
+        }
+        if (request.getHealthProfileId() == null || request.getHealthProfileId() <= 0) {
+            throw new BadRequestException("healthProfileId must be positive");
+        }
+        if (request.getRequestType() == null) {
+            throw new BadRequestException("Request type is required");
+        }
+        String patientNote = trimToNull(request.getNote());
+        if (patientNote == null) {
+            throw new BadRequestException("Note is required");
+        }
+        if (patientNote.length() > MAX_PATIENT_NOTE_LENGTH) {
+            throw new BadRequestException("Patient note must be at most 2000 characters");
+        }
+        String preferredTimeNote = trimToNull(request.getPreferredTimeNote());
+        if (preferredTimeNote != null && preferredTimeNote.length() > MAX_PREFERRED_TIME_NOTE_LENGTH) {
+            throw new BadRequestException("Preferred schedule must be at most 300 characters");
         }
 
         String email = AuthenticationContext.requireName();
@@ -172,8 +194,8 @@ public class BookingServiceImpl implements BookingService {
                 .healthProfile(healthProfile)
                 .requestType(request.getRequestType())
                 .status(BookingStatus.PENDING)
-                .note(request.getNote())
-                .preferredTimeNote(trimToNull(request.getPreferredTimeNote()))
+                .note(patientNote)
+                .preferredTimeNote(preferredTimeNote)
                 .thread(thread)
                 .build();
 

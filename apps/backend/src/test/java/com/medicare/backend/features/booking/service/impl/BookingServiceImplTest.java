@@ -745,6 +745,51 @@ class BookingServiceImplTest {
         verify(familySecurityUtil, never()).checkCanReadHealthProfile(50L);
         verifyNoInteractions(healthProfileRepository, bookingRequestRepository, notificationService);
     }
+
+    @Test
+    void createBookingRequest_rejectsInvalidContractFieldsBeforeAuthenticationOrRepositoryAccess() {
+        CreateBookingRequest invalidDoctor = validCreateRequest();
+        invalidDoctor.setDoctorId(0L);
+        CreateBookingRequest invalidProfile = validCreateRequest();
+        invalidProfile.setHealthProfileId(0L);
+        CreateBookingRequest missingType = validCreateRequest();
+        missingType.setRequestType(null);
+        CreateBookingRequest blankNote = validCreateRequest();
+        blankNote.setNote("  ");
+        CreateBookingRequest oversizedNote = validCreateRequest();
+        oversizedNote.setNote("x".repeat(2001));
+        CreateBookingRequest oversizedPreferredTime = validCreateRequest();
+        oversizedPreferredTime.setPreferredTimeNote("x".repeat(301));
+
+        assertAll(
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(invalidDoctor)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(invalidProfile)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(missingType)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(blankNote)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(oversizedNote)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(oversizedPreferredTime))
+        );
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                userRepository,
+                healthProfileRepository,
+                doctorVerificationRepository,
+                consultationThreadRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    private CreateBookingRequest validCreateRequest() {
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need online consultation");
+        return request;
+    }
+
     @Test
     void createBookingRequest_acquiresUserLocksInAscendingOrderBeforeDuplicateCheckAndFlushesSave() {
         User doctor = doctor();
