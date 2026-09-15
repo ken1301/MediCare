@@ -455,8 +455,20 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void joinByCode_rejectsMalformedJoinCodeBeforeAuthenticationOrRepositoryLookup() {
+        BadRequestException exception = assertThrows(BadRequestException.class, () -> familyService.joinByCode(
+                com.medicare.backend.features.family.dto.request.JoinFamilyByCodeRequest.builder()
+                        .joinCode("O0-invalid")
+                        .build()
+        ));
+        assertEquals("Mã gia đình không hợp lệ", exception.getMessage());
+
+        verifyNoInteractions(userRepository, familyRepository);
+    }
+
+    @Test
     void joinByCode_translatesConcurrentMembershipRaceToConflict() {
-        when(familyRepository.findByJoinCodeForUpdate("JOINCODE"))
+        when(familyRepository.findByJoinCodeForUpdate("J2NCDE"))
                 .thenReturn(Optional.of(family));
         when(familyMemberRepository.existsByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
                 .thenReturn(false);
@@ -465,12 +477,12 @@ class FamilyServiceRoleContractTest {
 
         assertThrows(DuplicateResourceException.class, () -> familyService.joinByCode(
                 com.medicare.backend.features.family.dto.request.JoinFamilyByCodeRequest.builder()
-                        .joinCode("join code")
+                        .joinCode("j2n cde")
                         .role(FamilyRole.MEMBER)
                         .build()
         ));
-        verify(familyRepository).findByJoinCodeForUpdate("JOINCODE");
-        verify(familyRepository, never()).findByJoinCode("JOINCODE");
+        verify(familyRepository).findByJoinCodeForUpdate("J2NCDE");
+        verify(familyRepository, never()).findByJoinCode("J2NCDE");
     }
 
     @Test

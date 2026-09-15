@@ -91,6 +91,8 @@ public class FamilyServiceImpl implements FamilyService {
 
     private static final String JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int JOIN_CODE_LENGTH = 6;
+    private static final java.util.regex.Pattern JOIN_CODE_PATTERN = java.util.regex.Pattern.compile(
+            "[A-HJ-NP-Z2-9]{" + JOIN_CODE_LENGTH + "}");
     private static final int JOIN_CODE_TTL_DAYS = 7;
     private static final int MAX_JOIN_CODE_GENERATION_ATTEMPTS = 32;
     private static final long JOIN_CODE_ADVISORY_LOCK_KEY = 0x4D45444943415245L;
@@ -499,9 +501,9 @@ public class FamilyServiceImpl implements FamilyService {
         if (request == null) {
             throw new BadRequestException("Family join request is required");
         }
-        User currentUser = getCurrentUser();
         // Multi-family support: users may join additional families without restriction
         String joinCode = normalizeJoinCode(request.getJoinCode());
+        User currentUser = getCurrentUser();
 
         Family family = familyRepository.findByJoinCodeForUpdate(joinCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "joinCode", joinCode));
@@ -919,7 +921,11 @@ public class FamilyServiceImpl implements FamilyService {
         if (joinCode == null || joinCode.isBlank()) {
             throw new BadRequestException("Mã gia đình không được để trống");
         }
-        return joinCode.trim().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String normalized = joinCode.trim().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        if (!JOIN_CODE_PATTERN.matcher(normalized).matches()) {
+            throw new BadRequestException("Mã gia đình không hợp lệ");
+        }
+        return normalized;
     }
 
     private String requireFamilyName(String name) {
