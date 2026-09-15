@@ -95,6 +95,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private static final int MAX_GROUP_POST_TAGS_LENGTH = 500;
     private static final int MAX_GROUP_POST_IMAGE_URL_LENGTH = 1000;
     private static final int MAX_GROUP_POST_COMMENT_LENGTH = 2000;
+    private static final int MAX_ARTICLE_TITLE_LENGTH = 200;
+    private static final int MAX_ARTICLE_CONTENT_LENGTH = 20000;
+    private static final int MAX_ARTICLE_TAGS_LENGTH = 500;
+    private static final int MAX_ARTICLE_IMAGE_URL_LENGTH = 1000;
+    private static final int MAX_ARTICLE_COMMENT_LENGTH = 2000;
 
     private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
     private static final int MAX_GOVERNANCE_AUDIT_LOGS = 200;
@@ -234,14 +239,19 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin bài viết không được để trống");
         }
-        String normalizedTitle = requireNormalizedText(request.getTitle(), "Tiêu đề bài viết không được để trống");
-        String normalizedContent = requireNormalizedText(request.getContent(), "Nội dung bài viết không được để trống");
+        String normalizedTitle = requireBoundedText(request.getTitle(), "Tiêu đề bài viết không được để trống",
+                MAX_ARTICLE_TITLE_LENGTH, "Tiêu đề bài viết");
+        String normalizedContent = requireBoundedText(request.getContent(), "Nội dung bài viết không được để trống",
+                MAX_ARTICLE_CONTENT_LENGTH, "Nội dung bài viết");
+        String normalizedTags = normalizeBoundedOptionalText(request.getTags(), MAX_ARTICLE_TAGS_LENGTH, "Thẻ");
+        String normalizedImageUrl = normalizeBoundedOptionalText(request.getImageUrl(), MAX_ARTICLE_IMAGE_URL_LENGTH,
+                "Đường dẫn ảnh");
         User currentUser = getCurrentUser();
         Article article = Article.builder()
                 .title(normalizedTitle)
                 .content(normalizedContent)
-                .tags(normalizeOptionalText(request.getTags()))
-                .imageUrl(normalizeOptionalText(request.getImageUrl()))
+                .tags(normalizedTags)
+                .imageUrl(normalizedImageUrl)
                 .author(currentUser)
                 .build();
         return toArticleResponse(articleRepository.save(article));
@@ -295,7 +305,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Thông tin bình luận không được để trống");
         }
         requirePositiveId(articleId, "articleId");
-        String normalizedContent = requireNormalizedText(request.getContent(), "Nội dung bình luận không được để trống");
+        String normalizedContent = requireBoundedText(request.getContent(), "Nội dung bình luận không được để trống",
+                MAX_ARTICLE_COMMENT_LENGTH, "Nội dung bình luận");
         User currentUser = getCurrentUser();
         Article article = articleRepository.findById(articleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
@@ -1493,6 +1504,14 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         String normalized = normalizeOptionalText(value);
         if (normalized == null) {
             throw new BadRequestException(message);
+        }
+        return normalized;
+    }
+
+    private String requireBoundedText(String value, String requiredMessage, int maxLength, String fieldLabel) {
+        String normalized = requireNormalizedText(value, requiredMessage);
+        if (normalized.length() > maxLength) {
+            throw new BadRequestException(fieldLabel + " không được vượt quá " + maxLength + " ký tự");
         }
         return normalized;
     }

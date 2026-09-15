@@ -388,6 +388,38 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void createArticle_rejectsOversizedFieldsBeforeAuthenticationOrPersistence() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateArticleRequest request = new CreateArticleRequest();
+        request.setTitle("t".repeat(201));
+        request.setContent("valid");
+
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Tiêu đề bài viết");
+
+        request.setTitle("valid");
+        request.setContent("c".repeat(20001));
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nội dung bài viết");
+
+        request.setContent("valid");
+        request.setTags("x".repeat(501));
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Thẻ");
+
+        request.setTags(null);
+        request.setImageUrl("x".repeat(1001));
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đường dẫn ảnh");
+
+        verifyNoInteractions(articleRepository, userRepository);
+    }
+
+    @Test
     void createArticleComment_rejectsMissingRequestBeforeRepositoryAccess() {
         CommunityKnowledgeServiceImpl service = service();
 
@@ -407,6 +439,19 @@ class CommunityKnowledgeServiceImplTest {
         assertThatThrownBy(() -> service.createArticleComment(10L, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("Nội dung");
+
+        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
+    }
+
+    @Test
+    void createArticleComment_rejectsOversizedContentBeforeAuthenticationOrPersistence() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
+        request.setContent("c".repeat(2001));
+
+        assertThatThrownBy(() -> service.createArticleComment(10L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Nội dung bình luận");
 
         verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
     }
