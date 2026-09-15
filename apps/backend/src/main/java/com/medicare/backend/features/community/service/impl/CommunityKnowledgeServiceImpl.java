@@ -716,9 +716,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional
     public void rejectGroupPost(Long postId, String reason) {
         requirePositiveId(postId, "postId");
-        if (reason == null || reason.trim().isEmpty()) {
-            throw new BadRequestException("Lý do từ chối không được để trống");
-        }
+        String normalizedReason = requireNormalizedText(reason, "Lý do từ chối không được để trống");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
@@ -727,7 +725,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         ensurePendingGroupPost(post);
         
         post.setStatus(PostStatus.REJECTED);
-        post.setRejectionReason(reason);
+        post.setRejectionReason(normalizedReason);
         post.setReviewer(currentUser);
         groupPostRepository.save(post);
 
@@ -735,7 +733,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             notificationService.createNotificationForUser(
                     post.getAuthor(),
                     "Bài viết bị từ chối",
-                    "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
+                    "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + normalizedReason,
                     NotificationType.SYSTEM,
                     "GROUP_POST",
                     post.getChatGroup().getId()

@@ -1183,7 +1183,8 @@ class CommunityKnowledgeServiceImplTest {
         User author = user(3L, "author@example.com", Role.USER);
         ChatGroup group = group(10L);
         GroupPost post = post(99L, group, author);
-        String reason = "Nội dung không phù hợp quy định";
+        String reason = "  Nội dung không phù hợp quy định  ";
+        String normalizedReason = reason.trim();
 
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
@@ -1199,13 +1200,13 @@ class CommunityKnowledgeServiceImplTest {
         service.rejectGroupPost(99L, reason);
 
         assertThat(post.getStatus()).isEqualTo(PostStatus.REJECTED);
-        assertThat(post.getRejectionReason()).isEqualTo(reason);
+        assertThat(post.getRejectionReason()).isEqualTo(normalizedReason);
         assertThat(post.getReviewer()).isEqualTo(moderator);
         verify(groupPostRepository).save(post);
         verify(notificationService).createNotificationForUser(
                 author,
                 "Bài viết bị từ chối",
-                "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + reason,
+                "Bài viết của bạn trong nhóm bị từ chối. Lý do: " + normalizedReason,
                 NotificationType.SYSTEM,
                 "GROUP_POST",
                 10L
