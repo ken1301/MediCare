@@ -39,6 +39,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AppointmentServiceImpl implements AppointmentService {
 
+    private static final int MAX_DOCTOR_NAME_LENGTH = 200;
+    private static final int MAX_HOSPITAL_NAME_LENGTH = 200;
+    private static final int MAX_ADDRESS_LENGTH = 500;
+    private static final int MAX_APPOINTMENT_NOTE_LENGTH = 2000;
+    private static final int MAX_RESULT_NOTE_LENGTH = 4000;
+
     private final AppointmentRepository appointmentRepository;
     private final HealthProfileRepository healthProfileRepository;
     private final AppointmentMapper appointmentMapper;
@@ -51,6 +57,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (request == null) {
             throw new BadRequestException("Appointment request is required");
         }
+        requirePositiveHealthProfileId(request.getHealthProfileId());
+        validateAppointmentTextLengths(request.getDoctorName(), request.getHospitalName(), request.getAddress(), request.getNotes());
 
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
         validateCreateAppointmentDate(request.getAppointmentDate());
@@ -60,11 +68,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         Appointment appointment = Appointment.builder()
                 .healthProfile(healthProfile)
-                .doctorName(request.getDoctorName())
-                .hospitalName(request.getHospitalName())
-                .address(request.getAddress())
+                .doctorName(normalizeOptionalText(request.getDoctorName()))
+                .hospitalName(normalizeOptionalText(request.getHospitalName()))
+                .address(normalizeOptionalText(request.getAddress()))
                 .appointmentDate(request.getAppointmentDate())
-                .notes(request.getNotes())
+                .notes(normalizeOptionalText(request.getNotes()))
                 .build();
 
         Appointment saved = appointmentRepository.save(appointment);
@@ -123,6 +131,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (request == null) {
             throw new BadRequestException("Appointment update request is required");
         }
+        validateAppointmentTextLengths(request.getDoctorName(), request.getHospitalName(), request.getAddress(), request.getNotes());
 
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
@@ -135,16 +144,16 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         validateAppointmentDateChange(appointment.getAppointmentDate(), request.getAppointmentDate());
 
-        if (request.getDoctorName() != null) appointment.setDoctorName(request.getDoctorName());
-        if (request.getHospitalName() != null) appointment.setHospitalName(request.getHospitalName());
-        if (request.getAddress() != null) appointment.setAddress(request.getAddress());
+        if (request.getDoctorName() != null) appointment.setDoctorName(normalizeOptionalText(request.getDoctorName()));
+        if (request.getHospitalName() != null) appointment.setHospitalName(normalizeOptionalText(request.getHospitalName()));
+        if (request.getAddress() != null) appointment.setAddress(normalizeOptionalText(request.getAddress()));
         if (request.getAppointmentDate() != null) {
             if (!Objects.equals(request.getAppointmentDate(), appointment.getAppointmentDate())) {
                 appointment.setAppointmentDate(request.getAppointmentDate());
                 appointment.setReminderSent(false);
             }
         }
-        if (request.getNotes() != null) appointment.setNotes(request.getNotes());
+        if (request.getNotes() != null) appointment.setNotes(normalizeOptionalText(request.getNotes()));
 
         Appointment saved = appointmentRepository.save(appointment);
 
@@ -156,10 +165,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                     booking.setScheduledAt(request.getAppointmentDate());
                 }
                 if (request.getAddress() != null) {
-                    booking.setConfirmedLocation(request.getAddress());
+                    booking.setConfirmedLocation(appointment.getAddress());
                 }
                 if (request.getNotes() != null) {
-                    booking.setConfirmedNote(request.getNotes());
+                    booking.setConfirmedNote(appointment.getNotes());
                 }
                 bookingRequestRepository.save(booking);
             }
@@ -237,6 +246,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (request == null) {
             throw new BadRequestException("Appointment member request is required");
         }
+        requirePositiveHealthProfileId(request.getHealthProfileId());
 
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
@@ -284,13 +294,14 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (request == null) {
             throw new BadRequestException("Appointment notes request is required");
         }
+        String resultNotes = normalizeRequiredText(request.getResultNotes(), "Ghi chú kết quả không được để trống", MAX_RESULT_NOTE_LENGTH);
 
         Appointment appointment = appointmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
         assertCanWriteNotes(appointment, bookingOpt);
 
-        appointment.setResultNotes(request.getResultNotes());
+        appointment.setResultNotes(resultNotes);
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
             Appointment saved = appointmentRepository.save(appointment);
             return appointmentMapper.toResponse(saved);
@@ -306,7 +317,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 booking.setStatus(BookingStatus.COMPLETED);
             }
             if (booking.getStatus() != BookingStatus.REJECTED && booking.getStatus() != BookingStatus.CANCELLED) {
-                booking.setConfirmedNote(request.getResultNotes());
+                booking.setConfirmedNote(resultNotes);
                 bookingRequestRepository.save(booking);
             }
         });
@@ -360,6 +371,45 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointmentDate == null || appointmentDate.isBefore(Instant.now())) {
             throw new BadRequestException("Ngày khám không được nằm trong quá khứ và không được để trống");
         }
+    }
+
+    private void requirePositiveHealthProfileId(Long healthProfileId) {
+        if (healthProfileId == null || healthProfileId <= 0) {
+            throw new BadRequestException("Health profile id must be positive");
+        }
+    }
+
+    private void validateAppointmentTextLengths(
+            String doctorName,
+            String hospitalName,
+            String address,
+            String notes) {
+        validateMaxLength(doctorName, MAX_DOCTOR_NAME_LENGTH, "Doctor name must be at most 200 characters");
+        validateMaxLength(hospitalName, MAX_HOSPITAL_NAME_LENGTH, "Hospital name must be at most 200 characters");
+        validateMaxLength(address, MAX_ADDRESS_LENGTH, "Address must be at most 500 characters");
+        validateMaxLength(notes, MAX_APPOINTMENT_NOTE_LENGTH, "Appointment note must be at most 2000 characters");
+    }
+
+    private void validateMaxLength(String value, int maxLength, String message) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    private String normalizeRequiredText(String value, String message, int maxLength) {
+        String normalized = normalizeOptionalText(value);
+        if (normalized == null) {
+            throw new BadRequestException(message);
+        }
+        validateMaxLength(normalized, maxLength, "Result note must be at most 4000 characters");
+        return normalized;
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private void validateAppointmentDateChange(Instant currentDate, Instant requestedDate) {

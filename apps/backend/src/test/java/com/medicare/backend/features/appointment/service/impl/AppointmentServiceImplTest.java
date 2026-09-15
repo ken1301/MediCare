@@ -91,6 +91,42 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void appointmentPayloadContracts_failClosedBeforeSecurityOrPersistence() {
+        AppointmentCreateRequest invalidProfile = AppointmentCreateRequest.builder()
+                .healthProfileId(0L)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .build();
+        AppointmentCreateRequest oversizedCreateNote = AppointmentCreateRequest.builder()
+                .healthProfileId(7L)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .notes("x".repeat(2001))
+                .build();
+        AppointmentUpdateRequest oversizedAddress = AppointmentUpdateRequest.builder()
+                .address("x".repeat(501))
+                .build();
+        AppointmentNotesRequest blankResult = AppointmentNotesRequest.builder()
+                .resultNotes("  ")
+                .build();
+        AppointmentMemberRequest invalidMember = AppointmentMemberRequest.builder()
+                .healthProfileId(0L)
+                .build();
+
+        assertThrows(BadRequestException.class, () -> appointmentService.createAppointment(invalidProfile));
+        assertThrows(BadRequestException.class, () -> appointmentService.createAppointment(oversizedCreateNote));
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, oversizedAddress));
+        assertThrows(BadRequestException.class, () -> appointmentService.updateNotes(11L, blankResult));
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, invalidMember));
+
+        verifyNoInteractions(
+                appointmentRepository,
+                healthProfileRepository,
+                appointmentMapper,
+                familySecurityUtil,
+                bookingRequestRepository
+        );
+    }
+
+    @Test
     void getProfileAppointments_doesNotRepeatProfileExistenceQuery() {
         when(appointmentRepository.findByHealthProfileIdOrderByAppointmentDateDescIdDesc(7L))
                 .thenReturn(java.util.Collections.emptyList());
