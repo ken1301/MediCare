@@ -14,6 +14,7 @@ import com.medicare.backend.features.vaccination.repository.VaccinationDoseRepos
 import com.medicare.backend.features.vaccination.repository.VaccinationRecordRepository;
 import com.medicare.backend.features.vaccination.dto.response.VaccinationRecordResponse;
 import com.medicare.backend.core.api.PageResponse;
+import com.medicare.backend.core.exception.BadRequestException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -249,6 +250,43 @@ public class VaccinationServiceImplTest {
                 () -> vaccinationService.updateScheduledDose(2L, null));
 
         verifyNoInteractions(vaccinationDoseRepository, familySecurityUtil);
+    }
+
+    @Test
+    void vaccinationMutationContracts_failClosedBeforeRepositoryOrAuthorizationAccess() {
+        CreateVaccinationRequest invalidProfile = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(1)
+                .status("PENDING")
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(1))
+                .build();
+        CreateVaccinationRequest invalidDose = CreateVaccinationRequest.builder()
+                .vaccineName("Test Vaccine")
+                .doseNumber(0)
+                .status("PENDING")
+                .date(LocalDate.now(BUSINESS_ZONE).plusDays(1))
+                .build();
+        UpdateScheduledDoseRequest missingDate = UpdateScheduledDoseRequest.builder().build();
+        AdministerDoseRequest missingAdministeredDate = AdministerDoseRequest.builder().build();
+        AdministerDoseRequest oversizedNotes = AdministerDoseRequest.builder()
+                .dateAdministered(LocalDate.now(BUSINESS_ZONE))
+                .notes("x".repeat(2001))
+                .build();
+
+        assertThrows(BadRequestException.class, () -> vaccinationService.createVaccinationPlan(0L, invalidProfile));
+        assertThrows(BadRequestException.class, () -> vaccinationService.createVaccinationPlan(1L, invalidDose));
+        assertThrows(BadRequestException.class, () -> vaccinationService.updateScheduledDose(0L, missingDate));
+        assertThrows(BadRequestException.class, () -> vaccinationService.administerDose(0L, missingAdministeredDate));
+        assertThrows(BadRequestException.class, () -> vaccinationService.administerDose(1L, missingAdministeredDate));
+        assertThrows(BadRequestException.class, () -> vaccinationService.administerDose(1L, oversizedNotes));
+
+        verifyNoInteractions(
+                vaccinationDoseRepository,
+                vaccinationRecordRepository,
+                healthProfileRepository,
+                familySecurityUtil,
+                cacheManager
+        );
     }
 
     @Test

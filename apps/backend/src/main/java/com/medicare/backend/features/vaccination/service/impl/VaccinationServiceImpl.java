@@ -41,6 +41,10 @@ public class VaccinationServiceImpl implements VaccinationService {
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int BOOSTER_DOSE_NUMBER = 99;
+    private static final int MAX_VACCINE_NAME_LENGTH = 200;
+    private static final int MAX_LOCATION_LENGTH = 200;
+    private static final int MAX_ADMINISTERED_BY_LENGTH = 200;
+    private static final int MAX_VACCINATION_NOTE_LENGTH = 2000;
 
     private final VaccinationRecordRepository vaccinationRecordRepository;
     private final VaccinationDoseRepository vaccinationDoseRepository;
@@ -63,6 +67,15 @@ public class VaccinationServiceImpl implements VaccinationService {
         if (request == null || request.getDate() == null || request.getDoseNumber() == null) {
             throw new BadRequestException("Thông tin mũi tiêm không hợp lệ");
         }
+        requirePositiveId(profileId, "Health profile id");
+        String vaccineName = normalizeRequiredText(request.getVaccineName(), "Tên vắc xin không được để trống", MAX_VACCINE_NAME_LENGTH);
+        if (request.getDoseNumber() <= 0) {
+            throw new BadRequestException("Số thứ tự mũi tiêm phải lớn hơn 0");
+        }
+        if (request.getDoseIntervalDays() != null && request.getDoseIntervalDays() < 1) {
+            throw new BadRequestException("Khoảng cách giữa các mũi tiêm phải lớn hơn hoặc bằng 1 ngày");
+        }
+        validateDoseTextLengths(request.getLocation(), null, request.getNotes());
         DoseStatus targetStatus = parseDoseStatus(request.getStatus());
         familySecurityUtil.checkCanWriteHealthProfile(profileId);
 
@@ -78,14 +91,14 @@ public class VaccinationServiceImpl implements VaccinationService {
         }
 
         VaccinationRecord record = vaccinationRecordRepository
-                .findByHealthProfileIdAndVaccineNameIgnoreCase(profileId, request.getVaccineName())
+                .findByHealthProfileIdAndVaccineNameIgnoreCase(profileId, vaccineName)
                 .orElseGet(() -> {
-                    VaccinationRecord newRecord = VaccinationRecord.builder()
+                        VaccinationRecord newRecord = VaccinationRecord.builder()
                             .healthProfile(profile)
-                            .vaccineName(request.getVaccineName())
+                            .vaccineName(vaccineName)
                             .totalDoses(1)
                             .doseIntervalDays(request.getDoseIntervalDays())
-                            .notes(request.getNotes())
+                            .notes(normalizeOptionalText(request.getNotes()))
                             .build();
                     return vaccinationRecordRepository.save(newRecord);
                 });
@@ -124,8 +137,8 @@ public class VaccinationServiceImpl implements VaccinationService {
         dose.setScheduledDate(scheduledDate);
         dose.setDateAdministered(dateAdministered);
         dose.setStatus(targetStatus);
-        dose.setLocation(request.getLocation());
-        dose.setNotes(request.getNotes());
+        dose.setLocation(normalizeOptionalText(request.getLocation()));
+        dose.setNotes(normalizeOptionalText(request.getNotes()));
 
         vaccinationDoseRepository.save(dose);
 
@@ -157,6 +170,11 @@ public class VaccinationServiceImpl implements VaccinationService {
         if (request == null) {
             throw new BadRequestException("Thông tin cập nhật mũi tiêm không được để trống");
         }
+        requirePositiveId(doseId, "Vaccination dose id");
+        if (request.getScheduledDate() == null) {
+            throw new BadRequestException("Ngày dự kiến không được để trống");
+        }
+        validateDoseTextLengths(request.getLocation(), null, request.getNotes());
         VaccinationDose dose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
         VaccinationRecord record = dose.getVaccinationRecord();
@@ -170,8 +188,8 @@ public class VaccinationServiceImpl implements VaccinationService {
         }
 
         dose.setScheduledDate(request.getScheduledDate());
-        dose.setLocation(request.getLocation());
-        dose.setNotes(request.getNotes());
+        dose.setLocation(normalizeOptionalText(request.getLocation()));
+        dose.setNotes(normalizeOptionalText(request.getNotes()));
         vaccinationDoseRepository.save(dose);
 
         List<VaccinationDose> updatedDoses = vaccinationDoseRepository
@@ -186,6 +204,11 @@ public class VaccinationServiceImpl implements VaccinationService {
         if (request == null) {
             throw new BadRequestException("Thông tin hoàn thành mũi tiêm không được để trống");
         }
+        requirePositiveId(doseId, "Vaccination dose id");
+        if (request.getDateAdministered() == null) {
+            throw new BadRequestException("Ngày tiêm không được để trống");
+        }
+        validateDoseTextLengths(request.getLocation(), request.getAdministeredBy(), request.getNotes());
         VaccinationDose currentDose = vaccinationDoseRepository.findByIdForUpdate(doseId)
                 .orElseThrow(() -> new ResourceNotFoundException("VaccinationDose", doseId));
 
@@ -202,9 +225,11 @@ public class VaccinationServiceImpl implements VaccinationService {
         // Cập nhật thông tin tiêm chủng cho mũi hiện tại
         currentDose.setDateAdministered(request.getDateAdministered());
         currentDose.setStatus(DoseStatus.COMPLETED);
-        currentDose.setLocation(request.getLocation());
-        if (request.getAdministeredBy() != null) currentDose.setAdministeredBy(request.getAdministeredBy());
-        currentDose.setNotes(request.getNotes());
+        currentDose.setLocation(normalizeOptionalText(request.getLocation()));
+        if (request.getAdministeredBy() != null) {
+            currentDose.setAdministeredBy(normalizeOptionalText(request.getAdministeredBy()));
+        }
+        currentDose.setNotes(normalizeOptionalText(request.getNotes()));
 
         vaccinationDoseRepository.save(currentDose);
 
@@ -279,6 +304,40 @@ public class VaccinationServiceImpl implements VaccinationService {
                 .totalPages(page.getTotalPages())
                 .last(page.isLast())
                 .build();
+    }
+
+    private void validateDoseTextLengths(String location, String administeredBy, String notes) {
+        validateMaxLength(location, MAX_LOCATION_LENGTH, "Địa điểm tiêm không được vượt quá 200 ký tự");
+        validateMaxLength(administeredBy, MAX_ADMINISTERED_BY_LENGTH, "Người thực hiện tiêm không được vượt quá 200 ký tự");
+        validateMaxLength(notes, MAX_VACCINATION_NOTE_LENGTH, "Ghi chú không được vượt quá 2000 ký tự");
+    }
+
+    private String normalizeRequiredText(String value, String message, int maxLength) {
+        String normalized = normalizeOptionalText(value);
+        if (normalized == null) {
+            throw new BadRequestException(message);
+        }
+        validateMaxLength(normalized, maxLength, "Tên vắc xin không được vượt quá 200 ký tự");
+        return normalized;
+    }
+
+    private String normalizeOptionalText(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private void validateMaxLength(String value, int maxLength, String message) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    private void requirePositiveId(Long id, String fieldName) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(fieldName + " must be positive");
+        }
     }
 
     private List<VaccinationRecordResponse> mapRecordsWithDoses(List<VaccinationRecord> records) {
