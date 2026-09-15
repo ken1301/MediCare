@@ -180,6 +180,30 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void rejectBooking_rejectsBlankOrOversizedReasonBeforeRepositoryAccess() {
+        RejectBookingRequest blank = new RejectBookingRequest();
+        blank.setRejectionReason("  \n\t");
+        RejectBookingRequest oversized = new RejectBookingRequest();
+        oversized.setRejectionReason("x".repeat(2001));
+
+        assertAll(
+                () -> assertThrows(BadRequestException.class, () -> bookingService.rejectBooking(1L, blank)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.rejectBooking(1L, oversized))
+        );
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                consultationThreadRepository,
+                userRepository,
+                doctorVerificationRepository,
+                healthProfileRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
     void confirmSchedule_rejectsPastScheduledAtBeforeAppointmentMutation() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);

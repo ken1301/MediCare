@@ -49,6 +49,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
 
+    private static final int MAX_REJECTION_REASON_LENGTH = 2000;
+
     private final BookingRequestRepository bookingRequestRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
     private final UserRepository userRepository;
@@ -460,10 +462,17 @@ public class BookingServiceImpl implements BookingService {
         if (payload == null) {
             throw new BadRequestException("Rejection request is required");
         }
+        String rejectionReason = trimToNull(payload.getRejectionReason());
+        if (rejectionReason == null) {
+            throw new BadRequestException("rejectionReason is required");
+        }
+        if (rejectionReason.length() > MAX_REJECTION_REASON_LENGTH) {
+            throw new BadRequestException("Rejection reason must be at most 2000 characters");
+        }
 
         BookingRequest request = getBookingForTriage(id);
         request.setStatus(BookingStatus.REJECTED);
-        request.setRejectReason(payload.getRejectionReason());
+        request.setRejectReason(rejectionReason);
         request.setScheduledAt(null);
         request.setConfirmedLocation(null);
         request.setConfirmedNote(null);
