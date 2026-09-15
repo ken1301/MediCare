@@ -49,6 +49,11 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
 
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
+    private static final int MAX_CABINET_NAME_LENGTH = 100;
+    private static final int MAX_MEDICINE_NAME_LENGTH = 200;
+    private static final int MAX_UNIT_LENGTH = 50;
+    private static final int MAX_MEDICINE_NOTES_LENGTH = 2000;
+    private static final String DEFAULT_CABINET_NAME = "Tủ thuốc gia đình";
     private static final String IDEMPOTENCY_NAMESPACE = "cabinet-medicine:";
     private static final Duration IDEMPOTENCY_RETENTION = Duration.ofHours(24);
 
@@ -66,6 +71,8 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         if (request == null) {
             throw new BadRequestException("Cabinet request is required");
         }
+        requirePositiveId(request.getFamilyId(), "Mã gia đình không hợp lệ");
+        String cabinetName = normalizeCabinetName(request.getName());
         familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
 
         Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
@@ -78,7 +85,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
 
         MedicineCabinet cabinet = MedicineCabinet.builder()
                 .family(family)
-                .name(request.getName() != null ? request.getName() : "Tủ thuốc gia đình")
+                .name(cabinetName)
                 .build();
 
         MedicineCabinet saved = cabinetRepository.save(cabinet);
@@ -88,6 +95,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional(readOnly = true)
     public MedicineCabinetResponse getFamilyCabinet(Long familyId) {
+        requirePositiveId(familyId, "Mã gia đình không hợp lệ");
         familySecurityUtil.checkUserBelongsToFamily(familyId);
 
         if (!familyRepository.existsById(familyId)) {
@@ -118,10 +126,11 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
             CabinetMedicineRequest request,
             String idempotencyKey
     ) {
+        requirePositiveId(cabinetId, "Mã tủ thuốc không hợp lệ");
+        validateAddRequest(request);
         MedicineCabinet cabinet = cabinetRepository.findByIdForUpdate(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);
-        validateAddRequest(request);
 
         if (idempotencyKey == null || idempotencyRecordRepository == null) {
             return addMedicineInternal(cabinetId, cabinet, request);
@@ -190,7 +199,11 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
             MedicineCabinet cabinet,
             CabinetMedicineRequest request
     ) {
-        String normalizedName = request.getMedicineName().trim();
+        String normalizedName = normalizeMedicineName(request.getMedicineName());
+        String normalizedUnit = normalizeOptionalText(request.getUnit(), MAX_UNIT_LENGTH,
+                "Đơn vị không được vượt quá " + MAX_UNIT_LENGTH + " ký tự");
+        String normalizedNotes = normalizeOptionalText(request.getNotes(), MAX_MEDICINE_NOTES_LENGTH,
+                "Ghi chú không được vượt quá " + MAX_MEDICINE_NOTES_LENGTH + " ký tự");
 
         Optional<CabinetMedicine> existing = medicineRepository
                 .findByCabinetIdAndMedicineNameIgnoreCase(cabinetId, normalizedName);
@@ -211,18 +224,18 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
 
             BigDecimal currentQty = medicine.getQuantity() != null ? medicine.getQuantity() : BigDecimal.ZERO;
             medicine.setQuantity(currentQty.add(request.getQuantity()));
-            if (request.getUnit() != null) medicine.setUnit(request.getUnit());
+            if (normalizedUnit != null) medicine.setUnit(normalizedUnit);
             if (request.getExpiryDate() != null) medicine.setExpiryDate(request.getExpiryDate());
-            if (request.getNotes() != null) medicine.setNotes(request.getNotes());
+            if (normalizedNotes != null) medicine.setNotes(normalizedNotes);
         } else {
             medicine = CabinetMedicine.builder()
                     .cabinet(cabinet)
                     .medicineName(normalizedName)
                     .quantity(request.getQuantity())
-                    .unit(request.getUnit())
+                    .unit(normalizedUnit)
                     .inventoryUnit(request.getInventoryUnit())
                     .expiryDate(request.getExpiryDate())
-                    .notes(request.getNotes())
+                    .notes(normalizedNotes)
                     .build();
         }
 
@@ -235,9 +248,11 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
             throw new BadRequestException("Dữ liệu thuốc không được để trống");
         }
         validateExpiryDate(request.getExpiryDate());
-        if (request.getMedicineName() == null || request.getMedicineName().trim().isEmpty()) {
-            throw new BadRequestException("Tên thuốc không được để trống");
-        }
+        normalizeMedicineName(request.getMedicineName());
+        normalizeOptionalText(request.getUnit(), MAX_UNIT_LENGTH,
+                "Đơn vị không được vượt quá " + MAX_UNIT_LENGTH + " ký tự");
+        normalizeOptionalText(request.getNotes(), MAX_MEDICINE_NOTES_LENGTH,
+                "Ghi chú không được vượt quá " + MAX_MEDICINE_NOTES_LENGTH + " ký tự");
         if (request.getQuantity() == null || request.getQuantity().compareTo(new BigDecimal("0.001")) < 0) {
             throw new BadRequestException("Số lượng phải lớn hơn hoặc bằng 0.001");
         }
@@ -316,11 +331,12 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         if (request == null) {
             throw new BadRequestException("Cabinet medicine update request is required");
         }
+        requirePositiveId(cabinetId, "Mã tủ thuốc không hợp lệ");
+        requirePositiveId(medicineId, "Mã thuốc không hợp lệ");
+        validateUpdateRequest(request);
         MedicineCabinet cabinet = cabinetRepository.findByIdForUpdate(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);
-        validateExpiryDate(request.getExpiryDate());
-
         CabinetMedicine medicine = medicineRepository.findByIdForUpdate(medicineId)
                 .orElseThrow(() -> new ResourceNotFoundException("CabinetMedicine", "id", medicineId.toString()));
 
@@ -329,10 +345,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
         }
 
         if (request.getMedicineName() != null) {
-            String normalizedName = request.getMedicineName().trim();
-            if (normalizedName.isEmpty()) {
-                throw new BadRequestException("Tên thuốc không được để trống");
-            }
+            String normalizedName = normalizeMedicineName(request.getMedicineName());
             if (!normalizedName.equalsIgnoreCase(medicine.getMedicineName())) {
                 Optional<CabinetMedicine> existing = medicineRepository
                         .findByCabinetIdAndMedicineNameIgnoreCase(cabinetId, normalizedName);
@@ -368,9 +381,15 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
             medicine.setInventoryUnit(newUnit);
         }
 
-        if (request.getUnit() != null) medicine.setUnit(request.getUnit());
+        if (request.getUnit() != null) {
+            medicine.setUnit(normalizeOptionalText(request.getUnit(), MAX_UNIT_LENGTH,
+                    "Đơn vị không được vượt quá " + MAX_UNIT_LENGTH + " ký tự"));
+        }
         if (request.getExpiryDate() != null) medicine.setExpiryDate(request.getExpiryDate());
-        if (request.getNotes() != null) medicine.setNotes(request.getNotes());
+        if (request.getNotes() != null) {
+            medicine.setNotes(normalizeOptionalText(request.getNotes(), MAX_MEDICINE_NOTES_LENGTH,
+                    "Ghi chú không được vượt quá " + MAX_MEDICINE_NOTES_LENGTH + " ký tự"));
+        }
 
         CabinetMedicine updated = medicineRepository.save(medicine);
         return cabinetMapper.toMedicineResponse(updated);
@@ -379,6 +398,8 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional
     public void removeMedicine(Long cabinetId, Long medicineId) {
+        requirePositiveId(cabinetId, "Mã tủ thuốc không hợp lệ");
+        requirePositiveId(medicineId, "Mã thuốc không hợp lệ");
         CabinetMedicine medicine = medicineRepository.findByIdForUpdate(medicineId)
                 .orElseThrow(() -> new ResourceNotFoundException("CabinetMedicine", "id", medicineId.toString()));
         assertCabinetAccess(medicine.getCabinet());
@@ -393,6 +414,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional(readOnly = true)
     public List<CabinetMedicineResponse> getMedicines(Long cabinetId, String status) {
+        requirePositiveId(cabinetId, "Mã tủ thuốc không hợp lệ");
         MedicineCabinet cabinet = cabinetRepository.findById(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);
@@ -414,6 +436,7 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<CabinetMedicineResponse> getMedicinesPage(Long cabinetId, String status, Pageable pageable) {
+        requirePositiveId(cabinetId, "Mã tủ thuốc không hợp lệ");
         MedicineCabinet cabinet = cabinetRepository.findById(cabinetId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineCabinet", "id", cabinetId.toString()));
         assertCabinetAccess(cabinet);
@@ -439,6 +462,56 @@ public class MedicineCabinetServiceImpl implements MedicineCabinetService {
     private void validateExpiryDate(LocalDate expiryDate) {
         if (expiryDate != null && expiryDate.isBefore(LocalDate.now(BUSINESS_ZONE))) {
             throw new BadRequestException("Ngày hết hạn không được nằm trong quá khứ");
+        }
+    }
+
+    private void validateUpdateRequest(CabinetMedicineUpdateRequest request) {
+        validateExpiryDate(request.getExpiryDate());
+        if (request.getMedicineName() != null) {
+            normalizeMedicineName(request.getMedicineName());
+        }
+        normalizeOptionalText(request.getUnit(), MAX_UNIT_LENGTH,
+                "Đơn vị không được vượt quá " + MAX_UNIT_LENGTH + " ký tự");
+        normalizeOptionalText(request.getNotes(), MAX_MEDICINE_NOTES_LENGTH,
+                "Ghi chú không được vượt quá " + MAX_MEDICINE_NOTES_LENGTH + " ký tự");
+    }
+
+    private String normalizeCabinetName(String name) {
+        if (name == null || name.isBlank()) {
+            return DEFAULT_CABINET_NAME;
+        }
+        String normalized = name.trim();
+        if (normalized.length() > MAX_CABINET_NAME_LENGTH) {
+            throw new BadRequestException("Tên tủ thuốc không được vượt quá " + MAX_CABINET_NAME_LENGTH + " ký tự");
+        }
+        return normalized;
+    }
+
+    private String normalizeMedicineName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new BadRequestException("Tên thuốc không được để trống");
+        }
+        String normalized = name.trim();
+        if (normalized.length() > MAX_MEDICINE_NAME_LENGTH) {
+            throw new BadRequestException("Tên thuốc không được vượt quá " + MAX_MEDICINE_NAME_LENGTH + " ký tự");
+        }
+        return normalized;
+    }
+
+    private String normalizeOptionalText(String value, int maxLength, String message) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new BadRequestException(message);
+        }
+        return normalized;
+    }
+
+    private void requirePositiveId(Long id, String message) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(message);
         }
     }
 }

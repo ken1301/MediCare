@@ -76,6 +76,15 @@ class MedicineCabinetServiceImplTest {
     }
 
     @Test
+    void createCabinet_rejectsInvalidFamilyIdBeforeAuthorizationOrPersistence() {
+        assertThrows(BadRequestException.class, () -> service.createCabinet(CabinetCreateRequest.builder()
+                .familyId(0L)
+                .build()));
+
+        verifyNoInteractions(familySecurityUtil, familyRepository, cabinetRepository);
+    }
+
+    @Test
     void createCabinetLocksFamilyBeforeDuplicateCheck() {
         Family family = new Family();
         family.setId(20L);
@@ -302,13 +311,6 @@ class MedicineCabinetServiceImplTest {
 
     @Test
     void addMedicineRejectsQuantityBelowMinimum() {
-        Family family = new Family();
-        family.setId(20L);
-        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
-        cabinet.setId(10L);
-
-        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-
         assertThrows(BadRequestException.class, () -> service.addMedicine(10L, CabinetMedicineRequest.builder()
                 .medicineName("Paracetamol")
                 .quantity(new BigDecimal("0.0001"))
@@ -318,14 +320,18 @@ class MedicineCabinetServiceImplTest {
     }
 
     @Test
+    void addMedicine_rejectsOversizedNotesBeforeCabinetLookup() {
+        assertThrows(BadRequestException.class, () -> service.addMedicine(10L, CabinetMedicineRequest.builder()
+                .medicineName("Paracetamol")
+                .quantity(new BigDecimal("1"))
+                .notes("x".repeat(2001))
+                .build()));
+
+        verifyNoInteractions(cabinetRepository, medicineRepository, familySecurityUtil);
+    }
+
+    @Test
     void addMedicineRejectsQuantityExceedingThreeDecimals() {
-        Family family = new Family();
-        family.setId(20L);
-        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
-        cabinet.setId(10L);
-
-        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-
         assertThrows(BadRequestException.class, () -> service.addMedicine(10L, CabinetMedicineRequest.builder()
                 .medicineName("Paracetamol")
                 .quantity(new BigDecimal("1.2345"))
@@ -359,6 +365,14 @@ class MedicineCabinetServiceImplTest {
     void updateMedicine_rejectsNullPayloadBeforeLookupOrMutation() {
         assertThrows(BadRequestException.class,
                 () -> service.updateMedicine(10L, 30L, null));
+
+        verifyNoInteractions(cabinetRepository, medicineRepository, familySecurityUtil);
+    }
+
+    @Test
+    void updateMedicine_rejectsInvalidIdsBeforeLookupOrMutation() {
+        assertThrows(BadRequestException.class, () -> service.updateMedicine(0L, 30L,
+                CabinetMedicineUpdateRequest.builder().quantity(new BigDecimal("1")).build()));
 
         verifyNoInteractions(cabinetRepository, medicineRepository, familySecurityUtil);
     }
@@ -505,13 +519,6 @@ class MedicineCabinetServiceImplTest {
 
     @Test
     void addMedicineRejectsPastExpiryDateBeforeLookup() {
-        Family family = new Family();
-        family.setId(20L);
-        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
-        cabinet.setId(10L);
-
-        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-
         assertThrows(BadRequestException.class, () -> service.addMedicine(10L, CabinetMedicineRequest.builder()
                 .medicineName("Paracetamol")
                 .quantity(new BigDecimal("1"))
@@ -524,13 +531,6 @@ class MedicineCabinetServiceImplTest {
 
     @Test
     void updateMedicineRejectsPastExpiryDateBeforeLookup() {
-        Family family = new Family();
-        family.setId(20L);
-        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
-        cabinet.setId(10L);
-
-        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-
         assertThrows(BadRequestException.class, () -> service.updateMedicine(10L, 30L,
                 CabinetMedicineUpdateRequest.builder()
                         .expiryDate(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1))
@@ -542,13 +542,6 @@ class MedicineCabinetServiceImplTest {
 
     @Test
     void addMedicineRejectsQuantityAboveDatabasePrecision() {
-        Family family = new Family();
-        family.setId(20L);
-        MedicineCabinet cabinet = MedicineCabinet.builder().family(family).build();
-        cabinet.setId(10L);
-
-        when(cabinetRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(cabinet));
-
         assertThrows(BadRequestException.class, () -> service.addMedicine(10L,
                 CabinetMedicineRequest.builder()
                         .medicineName("Paracetamol")
