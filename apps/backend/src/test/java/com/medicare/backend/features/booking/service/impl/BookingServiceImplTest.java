@@ -660,6 +660,27 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void confirmSchedule_rejectsOversizedConfirmationFieldsBeforeAuthenticationOrRepositoryAccess() {
+        ConfirmBookingScheduleRequest request = new ConfirmBookingScheduleRequest();
+        request.setScheduledAt(Instant.now().plusSeconds(3600));
+        request.setConfirmedLocation("x".repeat(301));
+
+        assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
+
+        request.setConfirmedLocation("Clinic");
+        request.setConfirmedNote("x".repeat(2001));
+        assertThrows(BadRequestException.class, () -> bookingService.confirmSchedule(1L, request));
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                userRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
     void completeConsultation_rejectsCancelledBookingBeforeAppointmentMutation() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);

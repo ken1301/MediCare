@@ -51,6 +51,8 @@ public class BookingServiceImpl implements BookingService {
 
     private static final int MAX_REJECTION_REASON_LENGTH = 2000;
     private static final int MAX_CANCELLATION_REASON_LENGTH = 2000;
+    private static final int MAX_CONFIRMED_LOCATION_LENGTH = 300;
+    private static final int MAX_CONFIRMED_NOTE_LENGTH = 2000;
 
     private final BookingRequestRepository bookingRequestRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
@@ -368,6 +370,14 @@ public class BookingServiceImpl implements BookingService {
         if (requestPayload == null) {
             throw new BadRequestException("Schedule confirmation request is required");
         }
+        String confirmedLocation = trimToNull(requestPayload.getConfirmedLocation());
+        String confirmedNote = trimToNull(requestPayload.getConfirmedNote());
+        if (confirmedLocation != null && confirmedLocation.length() > MAX_CONFIRMED_LOCATION_LENGTH) {
+            throw new BadRequestException("Confirmed location must be at most 300 characters");
+        }
+        if (confirmedNote != null && confirmedNote.length() > MAX_CONFIRMED_NOTE_LENGTH) {
+            throw new BadRequestException("Confirmed note must be at most 2000 characters");
+        }
 
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = getBookingForDoctorAction(bookingId, currentUser);
@@ -385,8 +395,7 @@ public class BookingServiceImpl implements BookingService {
         if (requestPayload.getScheduledAt().isBefore(Instant.now())) {
             throw new BadRequestException("Thời gian hẹn không được ở quá khứ");
         }
-        if (booking.getRequestType() == BookingRequestType.OFFLINE_CLINIC
-                && trimToNull(requestPayload.getConfirmedLocation()) == null) {
+        if (booking.getRequestType() == BookingRequestType.OFFLINE_CLINIC && confirmedLocation == null) {
             throw new BadRequestException("Khám trực tiếp cần có địa điểm hoặc phòng khám");
         }
 
@@ -425,8 +434,8 @@ public class BookingServiceImpl implements BookingService {
 
         booking.setStatus(BookingStatus.APPROVED);
         booking.setScheduledAt(requestPayload.getScheduledAt());
-        booking.setConfirmedLocation(trimToNull(requestPayload.getConfirmedLocation()));
-        booking.setConfirmedNote(trimToNull(requestPayload.getConfirmedNote()));
+        booking.setConfirmedLocation(confirmedLocation);
+        booking.setConfirmedNote(confirmedNote);
         booking.setRejectReason(null);
         booking.setCancellationReason(null);
 
@@ -440,7 +449,7 @@ public class BookingServiceImpl implements BookingService {
         appointment.setHealthProfile(booking.getHealthProfile());
         appointment.setDoctorName(resolveDoctorName(booking.getDoctor()));
         appointment.setHospitalName(resolveHospitalName(booking));
-        appointment.setAddress(trimToNull(requestPayload.getConfirmedLocation()));
+        appointment.setAddress(confirmedLocation);
         appointment.setAppointmentDate(requestPayload.getScheduledAt());
         appointment.setNotes(buildAppointmentNotes(booking, requestPayload));
         appointment.setStatus(AppointmentStatus.SCHEDULED);
