@@ -139,6 +139,31 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void register_rejectsInvalidPayloadBeforeRepositoryOrCredentialWork() {
+        RegisterRequest request = new RegisterRequest();
+        request.setEmail("invalid-email");
+        request.setPassword("short");
+        request.setFullName(" ");
+
+        assertThrows(BadRequestException.class, () -> authService.register(request));
+
+        verifyNoInteractions(userRepository, passwordEncoder, userMapper, healthProfileRepository,
+                jwtService, refreshTokenSessionService);
+    }
+
+    @Test
+    void updateCurrentUser_rejectsOversizedAndInvalidProfileFieldsBeforePersistence() {
+        UpdateUserRequest request = new UpdateUserRequest();
+        request.setFullName("n".repeat(101));
+        request.setPhone("invalid");
+        request.setAvatarUrl("x".repeat(501));
+
+        assertThrows(BadRequestException.class, () -> authService.updateCurrentUser(request));
+
+        verifyNoInteractions(userRepository, healthProfileRepository, userMapper);
+    }
+
+    @Test
     void register_persistsIncompleteProfileForProfileSetup() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail(" New@Example.COM ");

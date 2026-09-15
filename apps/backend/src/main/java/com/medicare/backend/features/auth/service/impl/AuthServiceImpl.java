@@ -10,6 +10,7 @@ import com.medicare.backend.core.security.AuthenticationContext;
 import com.medicare.backend.features.auth.dto.request.LoginRequest;
 import com.medicare.backend.features.auth.dto.request.DeleteAccountRequest;
 import com.medicare.backend.features.auth.dto.request.RegisterRequest;
+import com.medicare.backend.features.auth.dto.request.UpdateUserRequest;
 import com.medicare.backend.features.auth.dto.response.AuthResponse;
 import com.medicare.backend.features.auth.dto.response.UserInfoResponse;
 import com.medicare.backend.features.auth.entity.User;
@@ -55,6 +56,7 @@ import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static com.medicare.backend.features.auth.support.EmailCanonicalizer.canonicalize;
 
@@ -76,6 +78,12 @@ public class AuthServiceImpl implements AuthService {
     private static final Duration OTP_REQUEST_WINDOW = Duration.ofHours(1);
     private static final int MAX_OTP_REQUESTS_PER_WINDOW = 5;
     private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final int MAX_EMAIL_LENGTH = 255;
+    private static final int MAX_FULL_NAME_LENGTH = 100;
+    private static final int MAX_PHONE_LENGTH = 20;
+    private static final int MAX_AVATAR_URL_LENGTH = 500;
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^(?=.*[0-9])\\+?[0-9\\s\\-\\(\\)]{7,20}$");
 
     private final UserRepository userRepository;
     private final HealthProfileRepository healthProfileRepository;
@@ -99,6 +107,7 @@ public class AuthServiceImpl implements AuthService {
         if (request == null) {
             throw new BadRequestException("Register request is required");
         }
+        validateRegisterPayload(request);
         String email = canonicalize(request.getEmail());
         if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("Account", "email", email);
@@ -262,11 +271,11 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public UserInfoResponse updateCurrentUser(
-            com.medicare.backend.features.auth.dto.request.UpdateUserRequest request) {
+    public UserInfoResponse updateCurrentUser(UpdateUserRequest request) {
         if (request == null) {
             throw new BadRequestException("User update request is required");
         }
+        validateUpdatePayload(request);
         String email = canonicalize(AuthenticationContext.requireName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng"));
@@ -306,6 +315,49 @@ public class AuthServiceImpl implements AuthService {
                 });
 
         return userMapper.toUserInfoResponse(savedUser);
+    }
+
+    private void validateRegisterPayload(RegisterRequest request) {
+        String email = request.getEmail();
+        if (email == null || email.isBlank() || email.length() > MAX_EMAIL_LENGTH
+                || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+            throw new BadRequestException("Email không hợp lệ");
+        }
+        if (request.getPassword() == null || request.getPassword().length() < 6) {
+            throw new BadRequestException("Mật khẩu phải có ít nhất 6 ký tự");
+        }
+        validateFullName(request.getFullName());
+        validatePhone(request.getPhoneNumber());
+    }
+
+    private void validateUpdatePayload(UpdateUserRequest request) {
+        validateFullName(request.getFullName());
+        validatePhone(request.getPhone());
+        if (request.getAvatarUrl() != null && request.getAvatarUrl().length() > MAX_AVATAR_URL_LENGTH) {
+            throw new BadRequestException("Đường dẫn ảnh đại diện không được vượt quá "
+                    + MAX_AVATAR_URL_LENGTH + " ký tự");
+        }
+        if (request.getDateOfBirth() != null && request.getDateOfBirth().isAfter(java.time.LocalDate.now())) {
+            throw new BadRequestException("Ngày sinh không được nằm trong tương lai");
+        }
+    }
+
+    private void validateFullName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            throw new BadRequestException("Họ và tên không được để trống");
+        }
+        if (fullName.length() > MAX_FULL_NAME_LENGTH) {
+            throw new BadRequestException("Họ và tên không được vượt quá " + MAX_FULL_NAME_LENGTH + " ký tự");
+        }
+    }
+
+    private void validatePhone(String phone) {
+        if (phone == null || phone.isEmpty()) {
+            return;
+        }
+        if (phone.length() > MAX_PHONE_LENGTH || !PHONE_PATTERN.matcher(phone).matches()) {
+            throw new BadRequestException("Số điện thoại không đúng định dạng");
+        }
     }
 
     @Override
