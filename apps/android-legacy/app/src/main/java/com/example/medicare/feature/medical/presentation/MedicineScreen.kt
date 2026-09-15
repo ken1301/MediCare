@@ -63,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -161,7 +162,7 @@ fun MedicineScreen(
                         Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFF93000A))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.medicine_alert_count, alertCount),
+                            text = pluralStringResource(R.plurals.medicine_alert_count, alertCount, alertCount),
                             color = Color(0xFF93000A),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -311,7 +312,7 @@ fun MedicineScreen(
                         }
                     }
                     item {
-                        Text(text = stringResource(R.string.medicine_count, filteredMedicines.size), color = Color(0xFF404751), fontSize = 12.sp)
+                        Text(text = pluralStringResource(R.plurals.medicine_count, filteredMedicines.size, filteredMedicines.size), color = Color(0xFF404751), fontSize = 12.sp)
                     }
                     if (filteredMedicines.isEmpty()) {
                         item {

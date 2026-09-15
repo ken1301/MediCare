@@ -111,13 +111,11 @@
     <string name="medicine_filter_expiring">Sắp hết hạn</string>
     <string name="medicine_filter_low_stock">Sắp hết hàng</string>
     <string name="medicine_filter_out_of_stock">Hết hàng</string>
-    <string name="medicine_alert_count">%1$d loại thuốc cần kiểm tra</string>
     <string name="medicine_scan_title">Quét toa thuốc</string>
     <string name="medicine_scan_description">Quét ảnh đơn thuốc để tự động điền thông tin.</string>
     <string name="medicine_open_ocr">Mở thông tin OCR</string>
     <string name="medicine_schedule">Lịch uống</string>
     <string name="medicine_add_schedule">Thêm lịch</string>
-    <string name="medicine_count">%1$d loại thuốc</string>
     <string name="medicine_empty_cabinet">Tủ thuốc đang trống</string>
     <string name="medicine_no_filter_match">Không có thuốc nào khớp bộ lọc này</string>
     <string name="medicine_add_first">Thêm thuốc đầu tiên</string>
@@ -681,8 +679,6 @@
     <string name="ocr_add_manual_medication">Thêm thuốc thủ công</string>
     <string name="ocr_empty_medication_list">Danh sách thuốc trống!</string>
     <string name="ocr_medicine_name_required">Tên thuốc không được để trống!</string>
-    <string name="ocr_save_all_succeeded">Đã lưu thành công %1$d thuốc vào tủ thuốc!</string>
-    <string name="ocr_save_partial">Đã lưu %1$d thuốc; %2$d thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.</string>
     <string name="ocr_retry_unsaved">Thử lưu lại thuốc chưa lưu</string>
     <string name="ocr_save_all">Lưu Toàn Bộ Vào Tủ Thuốc</string>
     <string name="ekyc_load_error_title">Không thể tải trạng thái hồ sơ bác sĩ</string>

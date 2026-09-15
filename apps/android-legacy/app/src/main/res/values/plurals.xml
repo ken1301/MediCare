@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="medicine_alert_count">
+        <item quantity="other">%1$d loại thuốc cần kiểm tra</item>
+    </plurals>
+    <plurals name="medicine_count">
+        <item quantity="other">%1$d loại thuốc</item>
+    </plurals>
+    <plurals name="ocr_save_all_succeeded">
+        <item quantity="other">Đã lưu thành công %1$d thuốc vào tủ thuốc!</item>
+    </plurals>
+    <plurals name="ocr_save_partial">
+        <item quantity="other">Đã lưu %1$d thuốc; %2$d thuốc chưa lưu được. Các dòng lỗi được giữ lại để thử lại.</item>
+    </plurals>
+</resources>
