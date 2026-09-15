@@ -439,6 +439,18 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin yêu cầu tạo nhóm không được để trống");
         }
+        String normalizedName = requireBoundedText(request.getName(), "Tên nhóm không được để trống",
+                120, "Tên nhóm");
+        String normalizedShortDescription = requireBoundedText(request.getShortDescription(),
+                "Mô tả ngắn không được để trống", 255, "Mô tả ngắn");
+        String normalizedCategory = requireBoundedText(request.getCategory(), "Chuyên khoa không được để trống",
+                80, "Chuyên khoa");
+        String normalizedGroupType = requireBoundedText(request.getGroupType(), "Loại nhóm không được để trống",
+                40, "Loại nhóm");
+        String normalizedCoverImageUrl = normalizeBoundedOptionalText(request.getCoverImageUrl(), 1000,
+                "Đường dẫn ảnh bìa");
+        String normalizedModerationIntent = normalizeBoundedOptionalText(request.getModerationIntent(), 120,
+                "Mục đích kiểm duyệt");
         User currentUser = getCurrentUser();
         ensureEligibleDoctorCanCreateGroup(currentUser);
 
@@ -449,26 +461,25 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
             throw new BadRequestException("Bạn đã có một yêu cầu tạo nhóm đang chờ duyệt");
         }
 
-        String normalizedName = requireNormalizedText(request.getName(), "Tên nhóm không được để trống");
         if (chatGroupRepository.existsByNameIgnoreCase(normalizedName)
                 || groupCreationRequestRepository.existsByNameIgnoreCaseAndStatus(normalizedName, GroupCreationRequestStatus.PENDING)) {
             throw new BadRequestException("Tên nhóm đã tồn tại hoặc đang chờ duyệt");
         }
 
-        if (isDoctorClinicType(request.getGroupType())
+        if (isDoctorClinicType(normalizedGroupType)
                 && chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(currentUser.getId()).isPresent()) {
             throw new BadRequestException("Bác sĩ này đã có một phòng khám số đang hoạt động");
         }
 
         GroupCreationRequest groupRequest = groupCreationRequestRepository.save(GroupCreationRequest.builder()
                 .requester(currentUser)
-                .groupType(normalizeGroupType(request.getGroupType()))
+                .groupType(normalizedGroupType)
                 .name(normalizedName)
-                .shortDescription(requireNormalizedText(request.getShortDescription(), "Mô tả ngắn không được để trống"))
+                .shortDescription(normalizedShortDescription)
                 .detailedPurpose(requireNormalizedText(request.getDetailedPurpose(), "Mục đích chi tiết không được để trống"))
-                .category(requireNormalizedText(request.getCategory(), "Chuyên khoa không được để trống"))
-                .coverImageUrl(normalizeOptionalText(request.getCoverImageUrl()))
-                .moderationIntent(normalizeOptionalText(request.getModerationIntent()))
+                .category(normalizedCategory)
+                .coverImageUrl(normalizedCoverImageUrl)
+                .moderationIntent(normalizedModerationIntent)
                 .communityRules(normalizeOptionalText(request.getCommunityRules()))
                 .status(GroupCreationRequestStatus.PENDING)
                 .build());

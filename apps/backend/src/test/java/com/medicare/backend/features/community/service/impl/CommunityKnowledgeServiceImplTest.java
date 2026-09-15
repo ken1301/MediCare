@@ -468,6 +468,48 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void createGroupRequest_rejectsOversizedBoundedFieldsBeforeAuthenticationOrPersistence() {
+        CommunityKnowledgeServiceImpl service = service();
+        CreateGroupCreationRequest oversizedName = groupRequestPayload();
+        oversizedName.setName("n".repeat(121));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedName))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Tên nhóm");
+
+        CreateGroupCreationRequest oversizedShortDescription = groupRequestPayload();
+        oversizedShortDescription.setShortDescription("s".repeat(256));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedShortDescription))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Mô tả ngắn");
+
+        CreateGroupCreationRequest oversizedCategory = groupRequestPayload();
+        oversizedCategory.setCategory("c".repeat(81));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedCategory))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Chuyên khoa");
+
+        CreateGroupCreationRequest oversizedCoverImageUrl = groupRequestPayload();
+        oversizedCoverImageUrl.setCoverImageUrl("x".repeat(1001));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedCoverImageUrl))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Đường dẫn ảnh bìa");
+
+        CreateGroupCreationRequest oversizedGroupType = groupRequestPayload();
+        oversizedGroupType.setGroupType("g".repeat(41));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedGroupType))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Loại nhóm");
+
+        CreateGroupCreationRequest oversizedModerationIntent = groupRequestPayload();
+        oversizedModerationIntent.setModerationIntent("m".repeat(121));
+        assertThatThrownBy(() -> service.createGroupRequest(oversizedModerationIntent))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Mục đích kiểm duyệt");
+
+        verifyNoInteractions(userRepository, groupCreationRequestRepository, chatGroupRepository);
+    }
+
+    @Test
     void getMyGroupRequests_returnsRequesterHistory() {
         CommunityKnowledgeServiceImpl service = service();
         User doctor = user(6L, "doctor@example.com", Role.DOCTOR);
