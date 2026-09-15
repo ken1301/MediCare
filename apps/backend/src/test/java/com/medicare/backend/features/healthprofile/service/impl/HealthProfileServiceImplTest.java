@@ -43,6 +43,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 
@@ -243,6 +244,39 @@ class HealthProfileServiceImplTest {
                 () -> healthProfileService.createHealthProfile(1L, null));
 
         verifyNoInteractions(userRepository, familyRepository, healthProfileRepository);
+    }
+
+    @Test
+    void profileAndFamilyIds_failClosedBeforeAuthorizationOrRepositoryAccess() {
+        HealthProfileCreateRequest invalidFamily = HealthProfileCreateRequest.builder()
+                .familyId(0L)
+                .fullName("Profile")
+                .dateOfBirth(LocalDate.now(BUSINESS_ZONE))
+                .gender(Gender.MALE)
+                .build();
+        HealthProfileUpdateRequest update = HealthProfileUpdateRequest.builder()
+                .fullName("Profile")
+                .dateOfBirth(LocalDate.now(BUSINESS_ZONE))
+                .gender(Gender.MALE)
+                .build();
+
+        assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, invalidFamily));
+        assertThrows(BadRequestException.class, () -> healthProfileService.getFamilyHealthProfiles(0L));
+        assertThrows(BadRequestException.class, () -> healthProfileService.getFamilyHealthProfilesPage(0L, PageRequest.of(0, 10)));
+        assertThrows(BadRequestException.class, () -> healthProfileService.getHealthProfileById(0L));
+        assertThrows(BadRequestException.class, () -> healthProfileService.updateHealthProfile(0L, update));
+        assertThrows(BadRequestException.class, () -> healthProfileService.updateFullHealthProfile(0L, null));
+        assertThrows(BadRequestException.class, () -> healthProfileService.deleteHealthProfile(0L));
+        assertThrows(BadRequestException.class, () -> healthProfileService.updateMedicalInfo(0L, new MedicalInfoUpdateRequest()));
+
+        verifyNoInteractions(
+                userRepository,
+                familyRepository,
+                familySecurityUtil,
+                healthProfileRepository,
+                familyMemberRepository,
+                profilePrivacyGrantRepository
+        );
     }
 
     @Test

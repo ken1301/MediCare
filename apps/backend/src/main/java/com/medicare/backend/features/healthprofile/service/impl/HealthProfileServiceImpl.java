@@ -115,6 +115,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request == null) {
             throw new BadRequestException("Health profile creation request is required");
         }
+        if (request.getFamilyId() != null) {
+            requirePositiveFamilyId(request.getFamilyId());
+        }
         requirePositiveUserId(userId);
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));
@@ -123,7 +126,6 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (Boolean.TRUE.equals(request.getIsChild())) {
             throw new BadRequestException("Vui lòng sử dụng luồng tạo hồ sơ người phụ thuộc");
         }
-
         Family family = null;
         if (request.getFamilyId() != null) {
             familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
@@ -166,6 +168,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public List<HealthProfileResponse> getFamilyHealthProfiles(Long familyId) {
+        requirePositiveFamilyId(familyId);
         familySecurityUtil.checkUserBelongsToFamily(familyId);
 
         List<HealthProfile> profiles = deduplicateMemberProfiles(
@@ -181,6 +184,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<HealthProfileResponse> getFamilyHealthProfilesPage(Long familyId, Pageable pageable) {
+        requirePositiveFamilyId(familyId);
         familySecurityUtil.checkUserBelongsToFamily(familyId);
         Page<HealthProfileResponse> responsePage = healthProfileRepository
                 .findReadablePageByFamilyIdAndDeletedAtIsNull(familyId, pageable)
@@ -237,6 +241,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional(readOnly = true)
     public HealthProfileResponse getHealthProfileById(Long id) {
+        requirePositiveProfileId(id);
         HealthProfile healthProfile = familySecurityUtil.checkCanReadHealthProfile(id);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(healthProfile));
     }
@@ -247,6 +252,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request == null) {
             throw new BadRequestException("Health profile update request is required");
         }
+        requirePositiveProfileId(id);
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -273,6 +279,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request == null) {
             throw new BadRequestException("Full health profile update request is required");
         }
+        requirePositiveProfileId(id);
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -299,6 +306,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     @Override
     @Transactional
     public void deleteHealthProfile(Long id) {
+        requirePositiveProfileId(id);
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
@@ -369,6 +377,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request == null) {
             throw new BadRequestException("Medical info update request is required");
         }
+        requirePositiveProfileId(id);
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
@@ -416,6 +425,12 @@ public class HealthProfileServiceImpl implements HealthProfileService {
                 .orElse(null);
         applyLatestMetrics(response, latestHeight, latestWeight);
         return response;
+    }
+
+    private void requirePositiveProfileId(Long profileId) {
+        if (profileId == null || profileId <= 0L) {
+            throw new BadRequestException("Health profile id must be positive");
+        }
     }
 
     private Map<Long, GrowthRecord> indexGrowthRecords(List<GrowthRecord> records) {
