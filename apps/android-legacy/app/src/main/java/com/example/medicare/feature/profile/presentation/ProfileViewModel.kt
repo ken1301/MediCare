@@ -1,6 +1,7 @@
 package com.example.medicare.feature.profile.presentation
 
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -139,7 +140,7 @@ class ProfileViewModel(
                             _state.update {
                                 it.copy(
                                     isUploadingAvatar = false,
-                                    avatarUri = Uri.parse(url),
+                                    avatarUri = url.toUri(),
                                     successMessage = "Ảnh đại diện đã tải lên thành công. Bấm Lưu để hoàn tất."
                                 )
                             }

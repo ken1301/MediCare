@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import java.util.Locale
 import com.example.medicare.model.HealthProfile
 import com.example.medicare.viewmodel.ProfileViewModel
@@ -384,7 +385,7 @@ fun EmergencyContactCard(profile: HealthProfile) {
                 }
                 IconButton(
                     onClick = {
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}"))
+                         val intent = Intent(Intent.ACTION_DIAL, "tel:${contact.phone}".toUri())
                         context.startActivity(intent)
                     },
                     modifier = Modifier.size(48.dp).background(Color.White, CircleShape)

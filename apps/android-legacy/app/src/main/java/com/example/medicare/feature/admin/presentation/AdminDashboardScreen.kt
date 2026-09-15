@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
 import com.example.medicare.feature.admin.data.AdminDashboardStatsResponse
@@ -295,7 +296,7 @@ private fun UserTrendLineChart(values: List<Long>) {
                         x,
                         y - 8.dp.toPx(),
                         android.graphics.Paint().apply {
-                            color = android.graphics.Color.parseColor("#181C1F") // LegacyOnSurface
+                             color = "#181C1F".toColorInt() // LegacyOnSurface
                             textSize = 11.dp.toPx()
                             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                             textAlign = android.graphics.Paint.Align.CENTER

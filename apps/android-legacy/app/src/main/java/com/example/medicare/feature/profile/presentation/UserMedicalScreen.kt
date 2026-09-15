@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.health.domain.model.GrowthChartPointResponse
@@ -243,7 +244,7 @@ fun UserMedicalScreen(
                             viewModel = viewModel,
                             onDial = { phone ->
                                 try {
-                                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone"))
+                                    val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
                                     Toast.makeText(context, "Không thể mở ứng dụng cuộc gọi", Toast.LENGTH_SHORT).show()

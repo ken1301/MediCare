@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,7 +51,7 @@ private const val OCR_SAVE_FAILED = 3
 
 private val UriSaver = Saver<Uri?, String>(
     save = { it?.toString() },
-    restore = { Uri.parse(it) }
+    restore = { it.toUri() }
 )
 
 internal val ParsedMedicationListSaver = Saver<List<ParsedMedicationDto>, List<Map<String, Any?>>>(
