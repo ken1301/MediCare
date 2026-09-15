@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,14 +29,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.medicare.R
 import com.example.medicare.MediCareApplication
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.CardBackground
@@ -55,12 +58,15 @@ fun CreateGroupPostScreen(
     val context = LocalContext.current
     val application = context.applicationContext as MediCareApplication
     val communityRepository = application.communityRepository
-    var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var content by rememberSaveable { mutableStateOf("") }
+    var tags by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val genericPostError = stringResource(R.string.community_post_create_error)
+    val invalidGroupError = stringResource(R.string.community_post_invalid_group)
+    val requiredPostError = stringResource(R.string.community_post_required_error)
 
     val titleError = title.isBlank() && title.isNotEmpty()
     val canSubmit = title.isNotBlank() && content.isNotBlank() && !isLoading
@@ -80,10 +86,13 @@ fun CreateGroupPostScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Trở về")
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.community_back_content_description),
+                )
             }
             Text(
-                text = "Đăng bài viết mới",
+                text = stringResource(R.string.community_create_post_title),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF0F172A),
@@ -114,7 +123,7 @@ fun CreateGroupPostScreen(
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    text = "Bài viết sẽ được gửi chờ duyệt trước khi hiển thị công khai.",
+                    text = stringResource(R.string.community_create_post_moderation_notice),
                     fontSize = 13.sp,
                     color = PrimaryBlue,
                     lineHeight = 18.sp
@@ -125,7 +134,7 @@ fun CreateGroupPostScreen(
 
             // Title field — required
             Text(
-                text = "Tiêu đề *",
+                text = stringResource(R.string.community_post_title_required),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF0F172A)
@@ -135,20 +144,20 @@ fun CreateGroupPostScreen(
                 value = title,
                 onValueChange = { if (it.length <= 500) title = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Ví dụ: Mẹo chăm sóc trẻ bị sốt tại nhà", color = Color(0xFF94A3B8)) },
+                placeholder = { Text(stringResource(R.string.community_post_title_placeholder), color = Color(0xFF94A3B8)) },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
                 isError = titleError
             )
             if (titleError) {
-                Text("Tiêu đề không được bỏ trống", fontSize = 11.sp, color = Color(0xFFEF4444))
+                Text(stringResource(R.string.community_post_title_required_error), fontSize = 11.sp, color = Color(0xFFEF4444))
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Content field — required
             Text(
-                text = "Nội dung *",
+                text = stringResource(R.string.community_post_content_required),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF0F172A)
@@ -160,7 +169,7 @@ fun CreateGroupPostScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp),
-                placeholder = { Text("Chia sẻ kinh nghiệm, câu hỏi hoặc thông tin hữu ích...", color = Color(0xFF94A3B8)) },
+                placeholder = { Text(stringResource(R.string.community_post_content_placeholder), color = Color(0xFF94A3B8)) },
                 maxLines = 12,
                 shape = RoundedCornerShape(10.dp)
             )
@@ -169,7 +178,7 @@ fun CreateGroupPostScreen(
 
             // Tags field — optional
             Text(
-                text = "Chủ đề / thẻ (tuỳ chọn)",
+                text = stringResource(R.string.community_post_tags_optional),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF0F172A)
@@ -179,7 +188,7 @@ fun CreateGroupPostScreen(
                 value = tags,
                 onValueChange = { if (it.length <= 500) tags = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Nhi khoa, sốt, dinh dưỡng (phân cách bằng dấu phẩy)", color = Color(0xFF94A3B8)) },
+                placeholder = { Text(stringResource(R.string.community_post_tags_placeholder), color = Color(0xFF94A3B8)) },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp)
             )
@@ -199,7 +208,9 @@ fun CreateGroupPostScreen(
                     val trimmedTitle = title.trim()
                     val trimmedContent = content.trim()
                     val trimmedTags = tags.trim().takeIf { it.isNotBlank() }
-                    if (trimmedTitle.isNotBlank() && trimmedContent.isNotBlank()) {
+                    if (groupId <= 0L) {
+                        error = invalidGroupError
+                    } else if (trimmedTitle.isNotBlank() && trimmedContent.isNotBlank()) {
                         isLoading = true
                         error = null
                         scope.launch {
@@ -214,13 +225,13 @@ fun CreateGroupPostScreen(
                                 }
                                 onPostSuccess()
                             } catch (e: Exception) {
-                                error = e.userMessage("Không thể đăng bài viết")
+                                error = e.userMessage(genericPostError)
                             } finally {
                                 isLoading = false
                             }
                         }
                     } else {
-                        error = "Vui lòng điền đầy đủ tiêu đề và nội dung"
+                        error = requiredPostError
                     }
                 },
                 modifier = Modifier
@@ -233,7 +244,7 @@ fun CreateGroupPostScreen(
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.5.dp)
                 } else {
-                    Text("Gửi bài chờ duyệt", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.community_post_submit), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
 

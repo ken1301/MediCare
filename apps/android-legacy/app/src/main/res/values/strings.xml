@@ -707,4 +707,17 @@
     <string name="ekyc_resubmit">Gửi lại hồ sơ xác thực</string>
     <string name="ekyc_submit">Gửi hồ sơ xác thực</string>
     <string name="ekyc_pending_locked">Form đã được khóa vì hồ sơ đang chờ duyệt.</string>
+    <string name="community_create_post_title">Đăng bài viết mới</string>
+    <string name="community_create_post_moderation_notice">Bài viết sẽ được gửi chờ duyệt trước khi hiển thị công khai.</string>
+    <string name="community_post_title_required">Tiêu đề *</string>
+    <string name="community_post_title_placeholder">Ví dụ: Mẹo chăm sóc trẻ bị sốt tại nhà</string>
+    <string name="community_post_title_required_error">Tiêu đề không được bỏ trống</string>
+    <string name="community_post_content_required">Nội dung *</string>
+    <string name="community_post_content_placeholder">Chia sẻ kinh nghiệm, câu hỏi hoặc thông tin hữu ích...</string>
+    <string name="community_post_tags_optional">Chủ đề / thẻ (tuỳ chọn)</string>
+    <string name="community_post_tags_placeholder">Nhi khoa, sốt, dinh dưỡng (phân cách bằng dấu phẩy)</string>
+    <string name="community_post_create_error">Không thể đăng bài viết</string>
+    <string name="community_post_invalid_group">Không thể đăng bài vì nhóm không hợp lệ.</string>
+    <string name="community_post_required_error">Vui lòng điền đầy đủ tiêu đề và nội dung</string>
+    <string name="community_post_submit">Gửi bài chờ duyệt</string>
 </resources>
