@@ -83,6 +83,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FamilyServiceImpl implements FamilyService {
 
+    private static final int MIN_FAMILY_NAME_LENGTH = 2;
+    private static final int MAX_FAMILY_NAME_LENGTH = 100;
+    private static final int MAX_INVITE_EMAIL_LENGTH = 255;
+    private static final java.util.regex.Pattern EMAIL_PATTERN = java.util.regex.Pattern.compile(
+            "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+
     private static final String JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int JOIN_CODE_LENGTH = 6;
     private static final int JOIN_CODE_TTL_DAYS = 7;
@@ -189,11 +195,12 @@ public class FamilyServiceImpl implements FamilyService {
         if (request == null) {
             throw new BadRequestException("Family create request is required");
         }
+        String familyName = requireFamilyName(request.getName());
         User currentUser = getCurrentUser();
         // Multi-family support: users may create multiple families without restriction
 
         Family family = Family.builder()
-                .name(request.getName())
+                .name(familyName)
                 .owner(currentUser)
                 .build();
 
@@ -309,12 +316,12 @@ public class FamilyServiceImpl implements FamilyService {
         if (request == null) {
             throw new BadRequestException("Family invitation request is required");
         }
+        String email = requireInviteEmail(request.getEmail());
         User currentUser = getCurrentUser();
         Family family = lockFamily(familyId);
 
         assertCanManageFamily(familyId, currentUser.getId());
 
-        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         User recipient = userRepository.findByEmail(email).orElse(null);
         if (recipient != null && familyMemberRepository.existsByFamilyIdAndUserId(familyId, recipient.getId())) {
             throw new DuplicateResourceException("Thành viên đã tồn tại trong gia đình này");
@@ -913,6 +920,25 @@ public class FamilyServiceImpl implements FamilyService {
             throw new BadRequestException("Mã gia đình không được để trống");
         }
         return joinCode.trim().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+    }
+
+    private String requireFamilyName(String name) {
+        if (name == null || name.trim().length() < MIN_FAMILY_NAME_LENGTH) {
+            throw new BadRequestException("Tên gia đình phải từ " + MIN_FAMILY_NAME_LENGTH + " ký tự");
+        }
+        String normalized = name.trim();
+        if (normalized.length() > MAX_FAMILY_NAME_LENGTH) {
+            throw new BadRequestException("Tên gia đình không được vượt quá " + MAX_FAMILY_NAME_LENGTH + " ký tự");
+        }
+        return normalized;
+    }
+
+    private String requireInviteEmail(String email) {
+        if (email == null || email.isBlank() || email.length() > MAX_INVITE_EMAIL_LENGTH
+                || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+            throw new BadRequestException("Email không hợp lệ");
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     private void ensureJoinCode(Family family) {

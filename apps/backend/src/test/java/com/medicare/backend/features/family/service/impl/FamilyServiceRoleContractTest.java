@@ -1067,6 +1067,25 @@ class FamilyServiceRoleContractTest {
         assertNull(grants.get(0).getRevokedAt());
         assertEquals(secondProfile, grants.get(1).getProfile());
     }
+
+    @Test
+    void createFamily_rejectsInvalidNameBeforeAuthenticationOrPersistence() {
+        assertThrows(BadRequestException.class, () -> familyService.createFamily(
+                CreateFamilyRequest.builder().name("x".repeat(101)).build()));
+
+        verifyNoInteractions(familyRepository, familyMemberRepository,
+                userRepository, profilePrivacyGrantRepository);
+    }
+
+    @Test
+    void inviteMember_rejectsInvalidEmailBeforeAuthenticationOrLocking() {
+        assertThrows(BadRequestException.class, () -> familyService.inviteMember(
+                FAMILY_ID,
+                InviteMemberRequest.builder().email("invalid-email").build()));
+
+        verifyNoInteractions(familyRepository, familyMemberRepository,
+                userRepository, familyInvitationRepository);
+    }
     private FamilyInvitation invitation(Long id, User sender, InvitationStatus status) {
         FamilyInvitation invitation = FamilyInvitation.builder()
                 .family(family)
