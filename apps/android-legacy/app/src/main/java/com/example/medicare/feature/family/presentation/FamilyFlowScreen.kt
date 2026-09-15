@@ -84,6 +84,7 @@ internal fun canManageFamily(
 fun FamilyFlowScreen(
     dashboardViewModel: DashboardViewModel,
     medicineViewModel: MedicineViewModel,
+    modifier: Modifier = Modifier,
     refreshTrigger: Int = 0,
     onNavigateToAddMedicine: () -> Unit = {},
     onNavigateToMedicineSchedule: () -> Unit = {},
@@ -91,7 +92,6 @@ fun FamilyFlowScreen(
     onNavigateToOcrScanner: () -> Unit = {},
     onOpenFamilyChat: (FamilySummary) -> Unit = {},
     onNavigateToMedicalRecord: (Long) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val application = context.applicationContext as MediCareApplication

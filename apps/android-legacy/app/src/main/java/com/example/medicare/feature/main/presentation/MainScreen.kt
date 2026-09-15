@@ -73,6 +73,10 @@ enum class MainTabTarget {
 @Composable
 fun MainScreen(
     onItemClick: (Any) -> Unit,
+    authViewModel: AuthViewModel,
+    dashboardViewModel: DashboardViewModel,
+    medicineViewModel: MedicineViewModel,
+    modifier: Modifier = Modifier,
     onNavigateToAddMedicine: () -> Unit = {},
     onNavigateToMedicineSchedule: () -> Unit = {},
     onNavigateToAddMedicineSchedule: () -> Unit = {},
@@ -91,10 +95,6 @@ fun MainScreen(
     tabTarget: MainTabTarget? = null,
     onTabTargetHandled: () -> Unit = {},
     onLogout: () -> Unit = {},
-    modifier: Modifier = Modifier,
-    authViewModel: AuthViewModel,
-    dashboardViewModel: DashboardViewModel,
-    medicineViewModel: MedicineViewModel,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var homeRefreshTrigger by rememberSaveable { mutableIntStateOf(0) }
