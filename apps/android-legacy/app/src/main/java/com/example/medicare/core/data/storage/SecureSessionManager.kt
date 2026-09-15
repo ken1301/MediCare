@@ -1,6 +1,7 @@
 package com.example.medicare.core.data.storage
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -146,79 +147,79 @@ class SecureSessionManager(private val context: Context) {
     }
 
     suspend fun saveAccessToken(token: String) {
-        encryptedPrefs.edit().putString(ACCESS_TOKEN_KEY, token).apply()
+        encryptedPrefs.edit { putString(ACCESS_TOKEN_KEY, token) }
         _tokenFlow.value = token
     }
 
     suspend fun saveRefreshToken(token: String) {
-        encryptedPrefs.edit().putString(REFRESH_TOKEN_KEY, token).apply()
+        encryptedPrefs.edit { putString(REFRESH_TOKEN_KEY, token) }
         _refreshTokenFlow.value = token
     }
 
     fun saveFamilyId(familyId: String) {
-        encryptedPrefs.edit().putString(FAMILY_ID_KEY, familyId).apply()
+        encryptedPrefs.edit { putString(FAMILY_ID_KEY, familyId) }
         _familyIdFlow.value = familyId
     }
 
     fun saveProfileIdSync(profileId: Long) {
-        encryptedPrefs.edit().putLong(PROFILE_ID_KEY, profileId).apply()
+        encryptedPrefs.edit { putLong(PROFILE_ID_KEY, profileId) }
     }
 
     fun saveUserIdSync(userId: Long) {
-        encryptedPrefs.edit().putLong(USER_ID_KEY, userId).apply()
+        encryptedPrefs.edit { putLong(USER_ID_KEY, userId) }
         _userIdFlow.value = userId
     }
 
     fun saveUserRoleSync(role: String?) {
         if (role.isNullOrBlank()) {
-            encryptedPrefs.edit().remove(USER_ROLE_KEY).apply()
+            encryptedPrefs.edit { remove(USER_ROLE_KEY) }
             _userRoleFlow.value = null
         } else {
-            encryptedPrefs.edit().putString(USER_ROLE_KEY, role).apply()
+            encryptedPrefs.edit { putString(USER_ROLE_KEY, role) }
             _userRoleFlow.value = role
         }
     }
 
     fun saveUserEmailSync(email: String?) {
         if (email.isNullOrBlank()) {
-            encryptedPrefs.edit().remove(USER_EMAIL_KEY).apply()
+            encryptedPrefs.edit { remove(USER_EMAIL_KEY) }
             _userEmailFlow.value = null
         } else {
-            encryptedPrefs.edit().putString(USER_EMAIL_KEY, email).apply()
+            encryptedPrefs.edit { putString(USER_EMAIL_KEY, email) }
             _userEmailFlow.value = email
         }
     }
 
     fun saveUserNameSync(name: String?) {
         if (name.isNullOrBlank()) {
-            encryptedPrefs.edit().remove(USER_NAME_KEY).apply()
+            encryptedPrefs.edit { remove(USER_NAME_KEY) }
             _userNameFlow.value = null
         } else {
-            encryptedPrefs.edit().putString(USER_NAME_KEY, name).apply()
+            encryptedPrefs.edit { putString(USER_NAME_KEY, name) }
             _userNameFlow.value = name
         }
     }
 
     fun saveUserAvatarSync(avatarUrl: String?) {
         if (avatarUrl.isNullOrBlank()) {
-            encryptedPrefs.edit().remove(USER_AVATAR_KEY).apply()
+            encryptedPrefs.edit { remove(USER_AVATAR_KEY) }
             _userAvatarFlow.value = null
         } else {
-            encryptedPrefs.edit().putString(USER_AVATAR_KEY, avatarUrl).apply()
+            encryptedPrefs.edit { putString(USER_AVATAR_KEY, avatarUrl) }
             _userAvatarFlow.value = avatarUrl
         }
     }
 
     fun saveIsProfileCompleteSync(isComplete: Boolean) {
-        encryptedPrefs.edit().putBoolean(IS_PROFILE_COMPLETE_KEY, isComplete).apply()
+        encryptedPrefs.edit { putBoolean(IS_PROFILE_COMPLETE_KEY, isComplete) }
     }
 
     fun saveActiveProfileId(profileId: Long?) {
         if (profileId == null || profileId <= 0) {
-            encryptedPrefs.edit().remove(ACTIVE_PROFILE_ID_KEY).apply()
+            encryptedPrefs.edit { remove(ACTIVE_PROFILE_ID_KEY) }
             _activeProfileIdFlow.value = null
         } else {
-            encryptedPrefs.edit().putLong(ACTIVE_PROFILE_ID_KEY, profileId).apply()
+            encryptedPrefs.edit { putLong(ACTIVE_PROFILE_ID_KEY, profileId) }
             _activeProfileIdFlow.value = profileId
         }
     }
@@ -230,13 +231,13 @@ class SecureSessionManager(private val context: Context) {
         expectedGeneration: Long? = null
     ): Boolean {
         val write: () -> Boolean = {
-            val editor = encryptedPrefs.edit()
-                .putString(ACCESS_TOKEN_KEY, accessToken)
-                .putString(REFRESH_TOKEN_KEY, refreshToken)
-            if (!familyId.isNullOrBlank()) {
-                editor.putString(FAMILY_ID_KEY, familyId)
+            encryptedPrefs.edit {
+                putString(ACCESS_TOKEN_KEY, accessToken)
+                putString(REFRESH_TOKEN_KEY, refreshToken)
+                if (!familyId.isNullOrBlank()) {
+                    putString(FAMILY_ID_KEY, familyId)
+                }
             }
-            editor.apply()
             _tokenFlow.value = accessToken
             _refreshTokenFlow.value = refreshToken
             if (!familyId.isNullOrBlank()) {
@@ -252,7 +253,7 @@ class SecureSessionManager(private val context: Context) {
     }
 
     suspend fun completeOnboarding() {
-        encryptedPrefs.edit().putString(ONBOARDING_DONE_KEY, "true").apply()
+        encryptedPrefs.edit { putString(ONBOARDING_DONE_KEY, "true") }
     }
 
     suspend fun clearAll() {
@@ -278,14 +279,14 @@ class SecureSessionManager(private val context: Context) {
         }.getOrNull()
 
         runCatching {
-            encryptedPrefs.edit().clear().apply()
+            encryptedPrefs.edit { clear() }
         }.onFailure {
             android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed (exception=${it::class.simpleName})")
         }
 
         if (onboardingDone != null) {
             runCatching {
-                encryptedPrefs.edit().putString(ONBOARDING_DONE_KEY, onboardingDone).apply()
+                encryptedPrefs.edit { putString(ONBOARDING_DONE_KEY, onboardingDone) }
             }
         }
         _tokenFlow.value = null
