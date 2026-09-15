@@ -50,6 +50,7 @@ import java.util.stream.Collectors;
 public class BookingServiceImpl implements BookingService {
 
     private static final int MAX_REJECTION_REASON_LENGTH = 2000;
+    private static final int MAX_CANCELLATION_REASON_LENGTH = 2000;
 
     private final BookingRequestRepository bookingRequestRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
@@ -499,6 +500,10 @@ public class BookingServiceImpl implements BookingService {
         if (request == null) {
             throw new BadRequestException("Cancellation request is required");
         }
+        String cancellationReason = trimToNull(request.getCancellationReason());
+        if (cancellationReason != null && cancellationReason.length() > MAX_CANCELLATION_REASON_LENGTH) {
+            throw new BadRequestException("Cancellation reason must be at most 2000 characters");
+        }
         User currentUser = familySecurityUtil.getCurrentUser();
         BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
@@ -519,7 +524,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
-        booking.setCancellationReason(trimToNull(request.getCancellationReason()));
+        booking.setCancellationReason(cancellationReason);
 
         if (booking.getAppointment() != null) {
             Appointment appointment = booking.getAppointment();

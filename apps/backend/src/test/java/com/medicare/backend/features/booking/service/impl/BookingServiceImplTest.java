@@ -626,6 +626,40 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void cancelBooking_rejectsOversizedReasonBeforeAuthenticationOrRepositoryAccess() {
+        CancelBookingRequest request = new CancelBookingRequest();
+        request.setCancellationReason("x".repeat(2001));
+
+        assertThrows(BadRequestException.class, () -> bookingService.cancelBooking(1L, request));
+
+        verifyNoInteractions(
+                bookingRequestRepository,
+                userRepository,
+                appointmentRepository,
+                familySecurityUtil,
+                notificationService
+        );
+    }
+
+    @Test
+    void cancelBooking_normalizesOptionalReasonBeforePersisting() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        User patient = booking.getPatient();
+        CancelBookingRequest request = new CancelBookingRequest();
+        request.setCancellationReason("  Không còn nhu cầu  ");
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(patient);
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.save(booking)).thenReturn(booking);
+
+        bookingService.cancelBooking(1L, request);
+
+        assertEquals("Không còn nhu cầu", booking.getCancellationReason());
+        verify(notificationService).createNotificationForUser(any(), anyString(), anyString(), any(), anyString(), eq(1L));
+    }
+
+    @Test
     void completeConsultation_rejectsCancelledBookingBeforeAppointmentMutation() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
