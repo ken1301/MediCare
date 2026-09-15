@@ -89,6 +89,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService {
 
+    private static final int MAX_REPORT_REASON_LENGTH = 500;
+
     private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
     private static final int MAX_GOVERNANCE_AUDIT_LOGS = 200;
 
@@ -825,6 +827,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (request == null) {
             throw new BadRequestException("Thông tin báo cáo không được để trống");
         }
+        String normalizedReason = requireNormalizedText(request.getReason(), "Lý do báo cáo không được để trống");
+        if (normalizedReason.length() > MAX_REPORT_REASON_LENGTH) {
+            throw new BadRequestException("Lý do báo cáo không được vượt quá 500 ký tự");
+        }
         requirePositiveId(postId, "postId");
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
@@ -845,7 +851,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         reportTicketRepository.save(ReportTicket.builder()
                 .reportedPost(post)
                 .reporter(currentUser)
-                .reason(requireNormalizedText(request != null ? request.getReason() : null, "Lý do báo cáo không được để trống"))
+                .reason(normalizedReason)
                 .build());
     }
 
@@ -854,6 +860,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     public void reportComment(Long commentId, ReportPostRequest request) {
         if (request == null) {
             throw new BadRequestException("Thông tin báo cáo không được để trống");
+        }
+        String normalizedReason = requireNormalizedText(request.getReason(), "Lý do báo cáo không được để trống");
+        if (normalizedReason.length() > MAX_REPORT_REASON_LENGTH) {
+            throw new BadRequestException("Lý do báo cáo không được vượt quá 500 ký tự");
         }
         requirePositiveId(commentId, "commentId");
         User currentUser = getCurrentUser();
@@ -879,7 +889,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         reportTicketRepository.save(ReportTicket.builder()
                 .reportedComment(comment)
                 .reporter(currentUser)
-                .reason(requireNormalizedText(request != null ? request.getReason() : null, "Lý do báo cáo không được để trống"))
+                .reason(normalizedReason)
                 .build());
     }
 

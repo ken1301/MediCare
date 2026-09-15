@@ -300,6 +300,28 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void reports_rejectOversizedReasonBeforeAuthenticationOrRepositoryAccess() {
+        CommunityKnowledgeServiceImpl service = service();
+        ReportPostRequest request = new ReportPostRequest();
+        request.setReason("x".repeat(501));
+
+        assertThatThrownBy(() -> service.reportPost(99L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("500");
+        assertThatThrownBy(() -> service.reportComment(77L, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("500");
+
+        verifyNoInteractions(
+                groupPostRepository,
+                groupPostCommentRepository,
+                reportTicketRepository,
+                userRepository,
+                membershipRepository
+        );
+    }
+
+    @Test
     void updateGroupPost_rejectsSelfReply() {
         CommunityKnowledgeServiceImpl service = service();
         User author = user(3L, "author@example.com", Role.USER);
