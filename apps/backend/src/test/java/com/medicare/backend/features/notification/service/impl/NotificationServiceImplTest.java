@@ -1,5 +1,6 @@
 package com.medicare.backend.features.notification.service.impl;
 
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.notification.dto.response.NotificationResponse;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -65,6 +67,22 @@ class NotificationServiceImplTest {
         when(notificationRepository.findById(404L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> notificationService.markAsRead(404L, 1L));
+    }
+
+    @Test
+    void notificationReadOperationsRejectInvalidIdsBeforeRepositoryLookup() {
+        assertThrows(BadRequestException.class,
+                () -> notificationService.getUserNotifications(0L, null, null));
+        assertThrows(BadRequestException.class,
+                () -> notificationService.markAsRead(0L, 1L));
+        assertThrows(BadRequestException.class,
+                () -> notificationService.markAsRead(10L, 0L));
+        assertThrows(BadRequestException.class,
+                () -> notificationService.markAllAsRead(0L));
+        assertThrows(BadRequestException.class,
+                () -> notificationService.getUnreadCount(0L));
+
+        verifyNoInteractions(notificationRepository);
     }
 
     @Test

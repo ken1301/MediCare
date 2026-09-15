@@ -1,5 +1,6 @@
 package com.medicare.backend.features.notification.service.impl;
 
+import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.notification.dto.response.NotificationResponse;
@@ -73,6 +74,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(readOnly = true)
     public Page<NotificationResponse> getUserNotifications(Long userId, NotificationType type, Pageable pageable) {
+        requirePositiveId(userId, "Mã người dùng không hợp lệ");
         Page<Notification> page = type != null
                 ? notificationRepository.findByUserIdAndTypeOrderByCreatedAtDescIdDesc(userId, type, pageable)
                 : notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId, pageable);
@@ -82,6 +84,8 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public NotificationResponse markAsRead(Long notificationId, Long userId) {
+        requirePositiveId(notificationId, "Mã thông báo không hợp lệ");
+        requirePositiveId(userId, "Mã người dùng không hợp lệ");
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification", "id", notificationId.toString()));
 
@@ -99,6 +103,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public UnreadCountResponse markAllAsRead(Long userId) {
+        requirePositiveId(userId, "Mã người dùng không hợp lệ");
         notificationRepository.markAllAsReadByUserId(userId);
         return new UnreadCountResponse(0);
     }
@@ -106,6 +111,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional(readOnly = true)
     public UnreadCountResponse getUnreadCount(Long userId) {
+        requirePositiveId(userId, "Mã người dùng không hợp lệ");
         long count = notificationRepository.countUnreadNotifications(userId);
         return new UnreadCountResponse(count);
     }
@@ -134,5 +140,11 @@ public class NotificationServiceImpl implements NotificationService {
                 .isRead(notification.getIsRead())
                 .createdAt(notification.getCreatedAt())
                 .build();
+    }
+
+    private void requirePositiveId(Long id, String message) {
+        if (id == null || id <= 0) {
+            throw new BadRequestException(message);
+        }
     }
 }
