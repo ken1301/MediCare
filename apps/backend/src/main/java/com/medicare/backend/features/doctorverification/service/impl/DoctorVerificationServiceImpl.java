@@ -48,6 +48,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class DoctorVerificationServiceImpl implements DoctorVerificationService {
 
+    private static final int MAX_CERTIFICATION_NUMBER_LENGTH = 100;
+    private static final int MAX_SPECIALTY_LENGTH = 100;
+    private static final int MAX_HOSPITAL_NAME_LENGTH = 200;
+    private static final int MAX_DOCUMENT_URL_LENGTH = 1000;
+    private static final int MAX_REJECTION_REASON_LENGTH = 1000;
+
     private final DoctorVerificationRepository doctorVerificationRepository;
     private final UserRepository userRepository;
     private final FamilySecurityUtil familySecurityUtil;
@@ -66,6 +72,15 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         if (request == null) {
             throw new BadRequestException("Doctor verification request is required");
         }
+        String certificationNumber = requireBoundedText(request.getCertificationNumber(),
+                "Vui lòng nhập số chứng chỉ hành nghề", MAX_CERTIFICATION_NUMBER_LENGTH,
+                "Số chứng chỉ hành nghề");
+        String specialty = requireBoundedText(request.getSpecialty(), "Vui lòng nhập chuyên khoa",
+                MAX_SPECIALTY_LENGTH, "Chuyên khoa");
+        String hospitalName = requireBoundedText(request.getHospitalName(),
+                "Vui lòng nhập bệnh viện hoặc phòng khám", MAX_HOSPITAL_NAME_LENGTH,
+                "Tên bệnh viện hoặc phòng khám");
+        validateDocumentUrl(request.getDocumentUrl());
         User authenticatedUser = familySecurityUtil.getCurrentUser();
         User currentUser = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(authenticatedUser.getId()))
                 .stream()
@@ -95,9 +110,9 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 verification.getDocumentUrl()
         );
 
-        verification.setCertificationNumber(request.getCertificationNumber().trim());
-        verification.setSpecialty(request.getSpecialty().trim());
-        verification.setHospitalName(request.getHospitalName().trim());
+        verification.setCertificationNumber(certificationNumber);
+        verification.setSpecialty(specialty);
+        verification.setHospitalName(hospitalName);
         verification.setDocumentUrl(canonicalDocumentUrl);
         verification.setDocumentPurgedAt(null);
         verification.setCleanupAttempts(0);
@@ -168,6 +183,8 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         if (request == null) {
             throw new BadRequestException("Doctor verification rejection request is required");
         }
+        String rejectionReason = requireBoundedText(request.getRejectionReason(),
+                "Vui lòng nhập lý do từ chối", MAX_REJECTION_REASON_LENGTH, "Lý do từ chối");
         DoctorVerification verification = lockVerificationAndUser(requestId).verification();
 
         if (verification.getStatus() == VerificationStatus.APPROVED) {
@@ -175,7 +192,7 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         }
 
         verification.setStatus(VerificationStatus.REJECTED);
-        verification.setRejectionReason(request.getRejectionReason().trim());
+        verification.setRejectionReason(rejectionReason);
 
         DoctorVerification saved = doctorVerificationRepository.save(verification);
         notifyDoctorVerificationUser(
@@ -204,6 +221,27 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
             throw new BadRequestException("Chủ sở hữu hồ sơ xác thực bác sĩ đã thay đổi");
         }
         return new LockedVerification(verification, user);
+    }
+
+    private String requireBoundedText(String value, String requiredMessage, int maxLength, String fieldLabel) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new BadRequestException(requiredMessage);
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maxLength) {
+            throw new BadRequestException(fieldLabel + " không được vượt quá " + maxLength + " ký tự");
+        }
+        return normalized;
+    }
+
+    private void validateDocumentUrl(String documentUrl) {
+        if (documentUrl == null || documentUrl.trim().isEmpty()) {
+            throw new BadRequestException("Vui lòng tải lên ảnh chứng chỉ");
+        }
+        if (documentUrl.length() > MAX_DOCUMENT_URL_LENGTH) {
+            throw new BadRequestException("Đường dẫn tài liệu không được vượt quá "
+                    + MAX_DOCUMENT_URL_LENGTH + " ký tự");
+        }
     }
 
     private record LockedVerification(DoctorVerification verification, User user) {

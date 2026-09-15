@@ -520,6 +520,36 @@ class DoctorVerificationServiceTest {
     }
 
     @Test
+    void submitRequest_rejectsOversizedFieldsBeforeAuthenticationOrPersistence() {
+        SubmitDoctorVerificationRequest oversizedCertification = new SubmitDoctorVerificationRequest();
+        oversizedCertification.setCertificationNumber("c".repeat(101));
+        oversizedCertification.setSpecialty("Pediatrics");
+        oversizedCertification.setHospitalName("Clinic");
+        oversizedCertification.setDocumentUrl("https://medicare.com/docs/cert.pdf");
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(oversizedCertification));
+
+        SubmitDoctorVerificationRequest oversizedDocumentUrl = new SubmitDoctorVerificationRequest();
+        oversizedDocumentUrl.setCertificationNumber("CERT-12345");
+        oversizedDocumentUrl.setSpecialty("Pediatrics");
+        oversizedDocumentUrl.setHospitalName("Clinic");
+        oversizedDocumentUrl.setDocumentUrl("x".repeat(1001));
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(oversizedDocumentUrl));
+
+        verifyNoInteractions(familySecurityUtil, userRepository, doctorVerificationRepository, mediaService);
+    }
+
+    @Test
+    void rejectRequest_rejectsOversizedReasonBeforeLookupOrMutation() {
+        RejectDoctorVerificationRequest request = new RejectDoctorVerificationRequest();
+        request.setRejectionReason("r".repeat(1001));
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.rejectRequest(10L, request));
+
+        verifyNoInteractions(doctorVerificationRepository, userRepository, notificationService);
+    }
+
+    @Test
     void rejectRequest_rejectsNullPayloadBeforeLookupOrMutation() {
         assertThrows(BadRequestException.class,
                 () -> doctorVerificationService.rejectRequest(10L, null));
