@@ -83,6 +83,30 @@ class ConsultationRoomViewModelTest {
     }
 
     @Test
+    fun loadRoom_rejectsInvalidThreadResponseBeforeLoadingMessagesOrSocket() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val socket = FakeConsultationSocketGateway()
+            val repository = FakeConsultationBookingDataSource(
+                provisionResult = Result.success(thread(status = BookingStatus.ACTIVE, id = 0L)),
+                messagesResult = Result.failure(AssertionError("messages should not be loaded"))
+            )
+            val viewModel = ConsultationRoomViewModel(repository, socket)
+
+            viewModel.loadRoom(bookingId = 700L)
+            advanceUntilIdle()
+
+            assertEquals("Dữ liệu phòng tư vấn không hợp lệ", viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isLoading)
+            assertEquals(null, viewModel.state.value.thread)
+            assertEquals(null, socket.connectedThreadId)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadRoom_ignoresStaleProvisionAfterOpeningAnotherRoom() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 private const val INVALID_BOOKING_ID_MESSAGE = "Yêu cầu đặt lịch không hợp lệ"
+private const val INVALID_CONSULTATION_THREAD_MESSAGE = "Dữ liệu phòng tư vấn không hợp lệ"
 
 data class ConsultationRoomState(
     val isLoading: Boolean = true,
@@ -110,6 +111,10 @@ class ConsultationRoomViewModel(
             val result = repository.provisionConsultationThread(bookingId)
             result.onSuccess { thread ->
                 if (sessionGeneration.get() != generation) return@onSuccess
+                if (thread.id <= 0L) {
+                    _state.update { it.copy(isLoading = false, error = INVALID_CONSULTATION_THREAD_MESSAGE) }
+                    return@onSuccess
+                }
                 _state.update { it.copy(thread = thread) }
                 loadMessages(thread.id, generation)
                 connectWebSocket(thread.id, generation)
