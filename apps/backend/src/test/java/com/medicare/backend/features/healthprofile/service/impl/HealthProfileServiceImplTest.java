@@ -280,6 +280,40 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
+    void profileTextLimits_failClosedBeforeAuthorizationOrPersistence() {
+        HealthProfileCreateRequest oversizedName = HealthProfileCreateRequest.builder()
+                .fullName("x".repeat(101))
+                .dateOfBirth(LocalDate.now(BUSINESS_ZONE))
+                .gender(Gender.MALE)
+                .build();
+        HealthProfileFullUpdateRequest oversizedAvatar = HealthProfileFullUpdateRequest.builder()
+                .fullName("Profile")
+                .dateOfBirth(LocalDate.now(BUSINESS_ZONE))
+                .gender(Gender.MALE)
+                .avatarUrl("x".repeat(501))
+                .build();
+        MedicalInfoUpdateRequest oversizedPhone = new MedicalInfoUpdateRequest();
+        oversizedPhone.setEmergencyContactPhone("1".repeat(21));
+        com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest oversizedRelationship =
+                dependentRequest();
+        oversizedRelationship.setRelationship("x".repeat(51));
+
+        assertThrows(BadRequestException.class, () -> healthProfileService.createHealthProfile(1L, oversizedName));
+        assertThrows(BadRequestException.class, () -> healthProfileService.updateFullHealthProfile(100L, oversizedAvatar));
+        assertThrows(BadRequestException.class, () -> healthProfileService.updateMedicalInfo(100L, oversizedPhone));
+        assertThrows(BadRequestException.class, () -> healthProfileService.createDependentProfile(1L, oversizedRelationship));
+
+        verifyNoInteractions(
+                userRepository,
+                familyRepository,
+                familySecurityUtil,
+                healthProfileRepository,
+                familyMemberRepository,
+                profilePrivacyGrantRepository
+        );
+    }
+
+    @Test
     void getMyHealthProfile_rejectsNonPositiveUserIdBeforeRepositoryLookup() {
         assertThrows(BadRequestException.class,
                 () -> healthProfileService.getMyHealthProfile(0L));

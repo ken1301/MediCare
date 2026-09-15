@@ -62,6 +62,12 @@ import java.util.stream.Collectors;
 public class HealthProfileServiceImpl implements HealthProfileService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final int MAX_PROFILE_NAME_LENGTH = 100;
+    private static final int MAX_RELATIONSHIP_LENGTH = 50;
+    private static final int MAX_PROFILE_NOTE_LENGTH = 2000;
+    private static final int MAX_AVATAR_URL_LENGTH = 500;
+    private static final int MAX_EMERGENCY_NAME_LENGTH = 100;
+    private static final int MAX_EMERGENCY_PHONE_LENGTH = 20;
 
     private final HealthProfileRepository healthProfileRepository;
     private final UserRepository userRepository;
@@ -81,6 +87,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     public HealthProfileResponse createDependentProfile(Long userId, com.medicare.backend.features.healthprofile.dto.request.CreateDependentRequest request) {
         requirePositiveUserId(userId);
         requirePositiveFamilyId(request != null ? request.getFamilyId() : null);
+        validateProfileTextLengths(request.getFullName(), request.getRelationship(), null, null, null, null, null, null);
         Family family = familyRepository.findByIdForUpdate(request.getFamilyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Family", "id", request.getFamilyId().toString()));
 
@@ -118,6 +125,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (request.getFamilyId() != null) {
             requirePositiveFamilyId(request.getFamilyId());
         }
+        validateProfileTextLengths(request.getFullName(), request.getRelationship(), request.getNotes(),
+                request.getAvatarUrl(), request.getAllergies(), request.getChronicDiseases(), null, null);
         requirePositiveUserId(userId);
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId.toString()));
@@ -253,6 +262,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
             throw new BadRequestException("Health profile update request is required");
         }
         requirePositiveProfileId(id);
+        validateProfileTextLengths(request.getFullName(), request.getRelationship(), request.getNotes(),
+                request.getAvatarUrl(), null, null, null, null);
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -280,6 +291,9 @@ public class HealthProfileServiceImpl implements HealthProfileService {
             throw new BadRequestException("Full health profile update request is required");
         }
         requirePositiveProfileId(id);
+        validateProfileTextLengths(request.getFullName(), request.getRelationship(), request.getNotes(),
+                request.getAvatarUrl(), request.getAllergies(), request.getChronicDiseases(),
+                request.getEmergencyContactName(), request.getEmergencyContactPhone());
         familySecurityUtil.checkCanWriteHealthProfile(id);
         validateDateOfBirth(request.getDateOfBirth());
 
@@ -378,6 +392,8 @@ public class HealthProfileServiceImpl implements HealthProfileService {
             throw new BadRequestException("Medical info update request is required");
         }
         requirePositiveProfileId(id);
+        validateProfileTextLengths(null, null, null, null, request.getAllergies(),
+                request.getChronicDiseases(), request.getEmergencyContactName(), request.getEmergencyContactPhone());
         familySecurityUtil.checkCanWriteHealthProfile(id);
 
         HealthProfile healthProfile = healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(id)
@@ -430,6 +446,33 @@ public class HealthProfileServiceImpl implements HealthProfileService {
     private void requirePositiveProfileId(Long profileId) {
         if (profileId == null || profileId <= 0L) {
             throw new BadRequestException("Health profile id must be positive");
+        }
+    }
+
+    private void validateProfileTextLengths(
+            String fullName,
+            String relationship,
+            String notes,
+            String avatarUrl,
+            String allergies,
+            String chronicDiseases,
+            String emergencyContactName,
+            String emergencyContactPhone) {
+        validateMaxLength(fullName, MAX_PROFILE_NAME_LENGTH, "Full name must not exceed 100 characters");
+        validateMaxLength(relationship, MAX_RELATIONSHIP_LENGTH, "Relationship must not exceed 50 characters");
+        validateMaxLength(notes, MAX_PROFILE_NOTE_LENGTH, "Notes must not exceed 2000 characters");
+        validateMaxLength(allergies, MAX_PROFILE_NOTE_LENGTH, "Allergies must not exceed 2000 characters");
+        validateMaxLength(chronicDiseases, MAX_PROFILE_NOTE_LENGTH, "Chronic diseases must not exceed 2000 characters");
+        validateMaxLength(avatarUrl, MAX_AVATAR_URL_LENGTH, "Avatar URL must not exceed 500 characters");
+        validateMaxLength(emergencyContactName, MAX_EMERGENCY_NAME_LENGTH,
+                "Emergency contact name must not exceed 100 characters");
+        validateMaxLength(emergencyContactPhone, MAX_EMERGENCY_PHONE_LENGTH,
+                "Emergency contact phone must not exceed 20 characters");
+    }
+
+    private void validateMaxLength(String value, int maxLength, String message) {
+        if (value != null && value.length() > maxLength) {
+            throw new BadRequestException(message);
         }
     }
 
