@@ -720,4 +720,18 @@
     <string name="community_post_invalid_group">Không thể đăng bài vì nhóm không hợp lệ.</string>
     <string name="community_post_required_error">Vui lòng điền đầy đủ tiêu đề và nội dung</string>
     <string name="community_post_submit">Gửi bài chờ duyệt</string>
+    <string name="doctor_profile_title">Hồ sơ bác sĩ</string>
+    <string name="doctor_profile_book_appointment">Đặt lịch khám</string>
+    <string name="doctor_profile_booking_success">Đã gửi yêu cầu tư vấn thành công</string>
+    <string name="doctor_profile_booking_error">Không thể gửi yêu cầu tư vấn</string>
+    <string name="doctor_profile_professional_info">Thông tin chuyên môn</string>
+    <string name="doctor_profile_workplace">Nơi công tác</string>
+    <string name="doctor_profile_certification">Chứng chỉ hành nghề</string>
+    <string name="doctor_profile_about">Giới thiệu</string>
+    <string name="doctor_profile_about_empty">Bác sĩ chưa cập nhật giới thiệu</string>
+    <string name="doctor_profile_notice">Lưu ý</string>
+    <string name="doctor_profile_duplicate_fallback">Bạn đang có phiên làm việc với bác sĩ này.</string>
+    <string name="doctor_profile_booking_history">Lịch sử đặt khám</string>
+    <string name="doctor_profile_consultation_room">Đến phòng tư vấn</string>
+    <string name="doctor_profile_close">Đóng</string>
 </resources>

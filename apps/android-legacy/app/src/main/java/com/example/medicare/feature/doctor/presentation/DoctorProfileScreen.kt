@@ -6,7 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material3.*
@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import com.example.medicare.MediCareApplication
 import androidx.compose.ui.platform.LocalContext
 import com.example.medicare.core.presentation.navigation.isValidHealthProfileId
@@ -55,16 +57,19 @@ fun DoctorProfileScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var duplicateException by remember { mutableStateOf<DuplicateActiveConsultationException?>(null) }
+    val missingProfileMessage = stringResource(R.string.appointment_missing_profile_message)
+    val bookingSuccessMessage = stringResource(R.string.doctor_profile_booking_success)
+    val bookingErrorFallback = stringResource(R.string.doctor_profile_booking_error)
     val canCreateBooking = uiState.profile != null && !bookingLoading && activeProfileId.isValidHealthProfileId()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Hồ sơ bác sĩ") },
+                title = { Text(stringResource(R.string.doctor_profile_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Trở về")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -100,7 +105,7 @@ fun DoctorProfileScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Bạn chưa có hồ sơ y tế cá nhân. Vui lòng cập nhật hồ sơ để sử dụng tính năng này.",
+                                    text = missingProfileMessage,
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
@@ -117,7 +122,7 @@ fun DoctorProfileScreen(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                "Đặt lịch khám",
+                                stringResource(R.string.doctor_profile_book_appointment),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )
@@ -149,7 +154,7 @@ fun DoctorProfileScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(onClick = { viewModel.loadProfile() }) {
-                            Text("Thử lại")
+                            Text(stringResource(R.string.common_retry))
                         }
                     }
                 }
@@ -179,7 +184,7 @@ fun DoctorProfileScreen(
                                     if (profile.avatarUrl != null) {
                                         AsyncImage(
                                             model = profile.avatarUrl,
-                                            contentDescription = "Avatar",
+                                            contentDescription = stringResource(R.string.patient_booking_doctor_avatar),
                                             modifier = Modifier
                                                 .size(100.dp)
                                                 .clip(CircleShape)
@@ -214,7 +219,7 @@ fun DoctorProfileScreen(
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Icon(
                                                 Icons.Default.CheckCircle,
-                                                contentDescription = "Verified",
+                                                contentDescription = stringResource(R.string.social_post_verified_doctor_content_description),
                                                 tint = Color(0xFF0EA5E9),
                                                 modifier = Modifier.size(24.dp)
                                             )
@@ -237,7 +242,7 @@ fun DoctorProfileScreen(
                             // Info Cards
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
-                                    text = "Thông tin chuyên môn",
+                                    text = stringResource(R.string.doctor_profile_professional_info),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                     color = Color(0xFF0F172A),
@@ -252,7 +257,7 @@ fun DoctorProfileScreen(
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         if (profile.hospitalName != null) {
                                             Text(
-                                                text = "Nơi công tác",
+                                                text = stringResource(R.string.doctor_profile_workplace),
                                                 color = Color(0xFF64748B),
                                                 fontSize = 14.sp
                                             )
@@ -267,7 +272,7 @@ fun DoctorProfileScreen(
                                         
                                         if (profile.certificationNumber != null) {
                                             Text(
-                                                text = "Chứng chỉ hành nghề",
+                                                text = stringResource(R.string.doctor_profile_certification),
                                                 color = Color(0xFF64748B),
                                                 fontSize = 14.sp
                                             )
@@ -285,7 +290,7 @@ fun DoctorProfileScreen(
                                 Spacer(modifier = Modifier.height(24.dp))
 
                                 Text(
-                                    text = "Giới thiệu",
+                                    text = stringResource(R.string.doctor_profile_about),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 18.sp,
                                     color = Color(0xFF0F172A),
@@ -298,7 +303,7 @@ fun DoctorProfileScreen(
                                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                                 ) {
                                     Text(
-                                        text = "Bác sĩ chưa cập nhật giới thiệu",
+                                        text = stringResource(R.string.doctor_profile_about_empty),
                                         color = Color(0xFF64748B),
                                         fontSize = 15.sp,
                                         modifier = Modifier.padding(16.dp)
@@ -324,7 +329,7 @@ fun DoctorProfileScreen(
                             if (healthProfileId == null) {
                                 bookingLoading = false
                                 showBookingSheet = false
-                                snackbarHostState.showSnackbar("Vui lòng chọn hồ sơ sức khỏe trước khi đặt lịch")
+                                snackbarHostState.showSnackbar(missingProfileMessage)
                                 return@launch
                             }
                             bookingRepository.createBooking(
@@ -336,7 +341,7 @@ fun DoctorProfileScreen(
                             )
                             bookingLoading = false
                             showBookingSheet = false
-                            snackbarHostState.showSnackbar("Đã gửi yêu cầu tư vấn thành công")
+                            snackbarHostState.showSnackbar(bookingSuccessMessage)
                             onNavigateToPatientBookingCenter()
                         } catch (e: Exception) {
                             bookingLoading = false
@@ -344,7 +349,7 @@ fun DoctorProfileScreen(
                             if (e is DuplicateActiveConsultationException) {
                                 duplicateException = e
                             } else {
-                                snackbarHostState.showSnackbar("Lỗi: ${e.userMessage("Không thể gửi yêu cầu tư vấn")}")
+                                snackbarHostState.showSnackbar(e.userMessage(bookingErrorFallback))
                             }
                         }
                     }
@@ -360,7 +365,7 @@ fun DoctorProfileScreen(
             onDismissRequest = { duplicateException = null },
             title = {
                 Text(
-                    text = "Lưu ý",
+                    text = stringResource(R.string.doctor_profile_notice),
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     color = Color(0xFF1E293B)
@@ -368,7 +373,7 @@ fun DoctorProfileScreen(
             },
             text = {
                 Text(
-                    text = ex.message ?: "Bạn đang có phiên làm việc với bác sĩ này.",
+                    text = ex.message ?: stringResource(R.string.doctor_profile_duplicate_fallback),
                     fontSize = 16.sp,
                     color = Color(0xFF475569)
                 )
@@ -386,7 +391,13 @@ fun DoctorProfileScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text(if (isPending) "Lịch sử đặt khám" else "Đến phòng tư vấn")
+                    Text(
+                        if (isPending) {
+                            stringResource(R.string.doctor_profile_booking_history)
+                        } else {
+                            stringResource(R.string.doctor_profile_consultation_room)
+                        }
+                    )
                 }
             },
             dismissButton = {
@@ -394,7 +405,7 @@ fun DoctorProfileScreen(
                     onClick = { duplicateException = null },
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Đóng")
+                    Text(stringResource(R.string.doctor_profile_close))
                 }
             },
             containerColor = Color.White,
