@@ -373,12 +373,11 @@ public class MedicationServiceImpl implements MedicationService {
                     Long cabMedId = log.getStockCabinetMedicineId();
                     CabinetMedicine cabMed = cabinetMedicineRepository.findByIdForUpdate(cabMedId)
                             .orElseThrow(() -> new BadRequestException(
-                                    "Không thể hoàn trả thuốc vào tủ: bản ghi thuốc trong kho (ID " + cabMedId + ") không còn tồn tại"));
+                                    "Không thể hoàn trả thuốc do dữ liệu kho không còn nhất quán"));
 
                     if (cabMed.getInventoryUnit() == null || cabMed.getInventoryUnit() != log.getStockDeductedUnit()) {
                         throw new BadRequestException(
-                                "Không thể hoàn trả thuốc vào tủ: đơn vị trong kho (" + cabMed.getInventoryUnit()
-                                        + ") không khớp với đơn vị đã trừ (" + log.getStockDeductedUnit() + ")");
+                                "Không thể hoàn trả thuốc do đơn vị tồn kho không khớp với dữ liệu đã ghi nhận");
                     }
 
                     BigDecimal currentQty = cabMed.getQuantity() != null ? cabMed.getQuantity() : BigDecimal.ZERO;

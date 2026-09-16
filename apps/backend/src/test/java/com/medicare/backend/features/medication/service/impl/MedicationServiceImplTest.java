@@ -950,11 +950,13 @@ public class MedicationServiceImplTest {
         when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
         when(cabinetMedicineRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
 
-        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+        BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
                         .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
                         .build()));
 
+        assertEquals("Không thể hoàn trả thuốc do dữ liệu kho không còn nhất quán", exception.getMessage());
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("999"));
         verify(medicationLogRepository, never()).save(any());
     }
 
@@ -982,11 +984,14 @@ public class MedicationServiceImplTest {
         when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(log));
         when(cabinetMedicineRepository.findByIdForUpdate(999L)).thenReturn(Optional.of(cabinetMedicine));
 
-        assertThrows(com.medicare.backend.core.exception.BadRequestException.class,
+        BadRequestException exception = assertThrows(BadRequestException.class,
                 () -> medicationService.checkInMedicationLog(1L, CheckInMedicationRequest.builder()
                         .status(com.medicare.backend.features.medication.enums.MedicationLogStatus.SKIPPED)
                         .build()));
 
+        assertEquals("Không thể hoàn trả thuốc do đơn vị tồn kho không khớp với dữ liệu đã ghi nhận", exception.getMessage());
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("ML"));
+        org.junit.jupiter.api.Assertions.assertFalse(exception.getMessage().contains("TABLET"));
         verify(cabinetMedicineRepository, never()).save(any());
     }
 
