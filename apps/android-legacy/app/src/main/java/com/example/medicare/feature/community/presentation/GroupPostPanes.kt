@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -98,9 +99,9 @@ fun ApprovedPostsPane(
             )
 
             posts.isEmpty() -> PaneEmptyState(
-                title = "Nhóm chưa có bài viết nào",
-                message = "Hãy đăng bài đầu tiên để bắt đầu trao đổi trong nhóm này.",
-                primaryLabel = "Đăng bài đầu tiên",
+                title = stringResource(com.example.medicare.R.string.community_posts_empty_title),
+                message = stringResource(com.example.medicare.R.string.community_posts_empty_message),
+                primaryLabel = stringResource(com.example.medicare.R.string.community_posts_create_first),
                 onPrimaryClick = onNavigateToCreatePost,
             )
 
@@ -122,12 +123,19 @@ fun ApprovedPostsPane(
                             ) {
                                 if (canModerate) {
                                     TextButton(onClick = { onDeleteClick(post) }) {
-                                        Text("Gỡ bài", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                                        Text(
+                                            stringResource(com.example.medicare.R.string.community_posts_remove),
+                                            color = Color(0xFFDC2626),
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
                                 TextButton(onClick = { onReportClick(post) }) {
-                                    Text("Báo cáo", color = Color(0xFFDC2626))
+                                    Text(
+                                        stringResource(com.example.medicare.R.string.community_posts_report),
+                                        color = Color(0xFFDC2626)
+                                    )
                                 }
                             }
                         },
@@ -145,7 +153,7 @@ fun ApprovedPostsPane(
             shape = RoundedCornerShape(24.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
         ) {
-            Text("+ Đăng bài viết", fontWeight = FontWeight.Bold)
+            Text(stringResource(com.example.medicare.R.string.community_posts_create), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -175,9 +183,9 @@ fun MyGroupPostsPane(
             )
 
             posts.isEmpty() -> PaneEmptyState(
-                title = "Bạn chưa đăng bài nào",
-                message = "Bài viết của bạn sẽ xuất hiện ở đây để tiện chỉnh sửa, gửi lại duyệt hoặc xóa.",
-                primaryLabel = "Tạo bài viết mới",
+                title = stringResource(com.example.medicare.R.string.community_my_posts_empty_title),
+                message = stringResource(com.example.medicare.R.string.community_my_posts_empty_message),
+                primaryLabel = stringResource(com.example.medicare.R.string.community_posts_create_new),
                 onPrimaryClick = onNavigateToCreatePost,
             )
 
@@ -202,11 +210,19 @@ fun MyGroupPostsPane(
                                 horizontalArrangement = Arrangement.End,
                             ) {
                                 TextButton(onClick = { onEditClick(post) }) {
-                                    Text("Chỉnh sửa", color = PrimaryBlue, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(com.example.medicare.R.string.common_edit),
+                                        color = PrimaryBlue,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 TextButton(onClick = { onDeleteClick(post) }) {
-                                    Text("Xóa", color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(com.example.medicare.R.string.common_delete),
+                                        color = Color(0xFFDC2626),
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         },
@@ -224,7 +240,7 @@ fun MyGroupPostsPane(
             shape = RoundedCornerShape(24.dp),
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
         ) {
-            Text("+ Đăng bài viết", fontWeight = FontWeight.Bold)
+            Text(stringResource(com.example.medicare.R.string.community_posts_create), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -247,12 +263,16 @@ fun ModerationQueuePane(
             onDismissRequest = { rejectPostId = null; rejectReason = "" },
             containerColor = Color.White,
             title = {
-                Text("Từ chối bài viết", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Text(
+                    stringResource(com.example.medicare.R.string.community_moderation_reject_title),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 16.sp
+                )
             },
             text = {
                 Column {
                     Text(
-                        "Vui lòng nhập lý do từ chối để tác giả có thể chỉnh sửa và gửi lại.",
+                        stringResource(com.example.medicare.R.string.community_moderation_reject_description),
                         fontSize = 13.sp,
                         color = Color(0xFF64748B),
                     )
@@ -260,7 +280,9 @@ fun ModerationQueuePane(
                     OutlinedTextField(
                         value = rejectReason,
                         onValueChange = { rejectReason = it },
-                        label = { Text("Lý do từ chối") },
+                        label = {
+                            Text(stringResource(com.example.medicare.R.string.community_moderation_reject_reason))
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         maxLines = 4,
@@ -281,12 +303,15 @@ fun ModerationQueuePane(
                     enabled = rejectReason.isNotBlank() && (rejectPostId == null || !inFlightModerationPostIds.contains(rejectPostId)),
                     shape = RoundedCornerShape(8.dp),
                 ) {
-                    Text("Từ chối")
+                    Text(stringResource(com.example.medicare.R.string.community_moderation_reject_confirm))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { rejectPostId = null; rejectReason = "" }) {
-                    Text("Hủy", color = Color(0xFF64748B))
+                    Text(
+                        stringResource(com.example.medicare.R.string.common_cancel),
+                        color = Color(0xFF64748B)
+                    )
                 }
             },
         )
@@ -304,8 +329,8 @@ fun ModerationQueuePane(
             )
 
             posts.isEmpty() -> PaneEmptyState(
-                title = "Không có bài viết chờ duyệt",
-                message = "Khi thành viên gửi bài mới, chúng sẽ xuất hiện ở đây để moderator xem xét.",
+                title = stringResource(com.example.medicare.R.string.community_moderation_empty_title),
+                message = stringResource(com.example.medicare.R.string.community_moderation_empty_message),
             )
 
             else -> LazyColumn(
@@ -331,7 +356,7 @@ fun ModerationQueuePane(
                                     enabled = !isInFlight,
                                 ) {
                                     Text(
-                                        "Từ chối",
+                                        stringResource(com.example.medicare.R.string.community_moderation_reject_confirm),
                                         color = if (isInFlight) Color(0xFF94A3B8) else Color(0xFFEF4444),
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -343,7 +368,10 @@ fun ModerationQueuePane(
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
                                     shape = RoundedCornerShape(8.dp),
                                 ) {
-                                    Text("Duyệt", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        stringResource(com.example.medicare.R.string.community_moderation_approve),
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         },
@@ -402,7 +430,7 @@ fun StructuredGroupPostCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            post.authorName ?: "Thành viên",
+                            post.authorName ?: stringResource(com.example.medicare.R.string.community_member_fallback),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
                             color = Color(0xFF0F172A),
@@ -425,9 +453,21 @@ fun StructuredGroupPostCard(
                 }
                 if (showStatus && post.status != null) {
                     val (chipColor, chipBg, statusLabel) = when (post.status) {
-                        "PENDING_APPROVAL" -> Triple(Color(0xFFF59E0B), Color(0xFFFFFBEB), "Chờ duyệt")
-                        "APPROVED" -> Triple(Color(0xFF10B981), Color(0xFFF0FDF4), "Đã duyệt")
-                        "REJECTED" -> Triple(Color(0xFFEF4444), Color(0xFFFEF2F2), "Từ chối")
+                        "PENDING_APPROVAL" -> Triple(
+                            Color(0xFFF59E0B),
+                            Color(0xFFFFFBEB),
+                            stringResource(com.example.medicare.R.string.community_post_status_pending)
+                        )
+                        "APPROVED" -> Triple(
+                            Color(0xFF10B981),
+                            Color(0xFFF0FDF4),
+                            stringResource(com.example.medicare.R.string.community_post_status_approved)
+                        )
+                        "REJECTED" -> Triple(
+                            Color(0xFFEF4444),
+                            Color(0xFFFEF2F2),
+                            stringResource(com.example.medicare.R.string.community_post_status_rejected)
+                        )
                         else -> Triple(Color(0xFF94A3B8), Color(0xFFF1F5F9), post.status)
                     }
                     Box(
@@ -509,7 +549,10 @@ fun StructuredGroupPostCard(
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        "Lý do từ chối: ${post.rejectionReason}",
+                        stringResource(
+                            com.example.medicare.R.string.community_post_rejection_reason,
+                            post.rejectionReason
+                        ),
                         fontSize = 12.sp,
                         color = Color(0xFFEF4444),
                         lineHeight = 17.sp,
@@ -524,7 +567,11 @@ fun StructuredGroupPostCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${post.likeCount} lượt thích • ${post.commentCount} bình luận",
+                        text = stringResource(
+                            com.example.medicare.R.string.community_post_stats,
+                            post.likeCount,
+                            post.commentCount
+                        ),
                         fontSize = 12.sp,
                         color = Color(0xFF64748B),
                     )
@@ -553,7 +600,7 @@ fun StructuredGroupPostCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "Thích",
+                            stringResource(com.example.medicare.R.string.community_post_like),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Black,
                             color = if (post.likedByMe) Color(0xFFEF4444) else Color(0xFF64748B)
@@ -570,7 +617,12 @@ fun StructuredGroupPostCard(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Bình luận", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
+                        Text(
+                            stringResource(com.example.medicare.R.string.community_post_comment),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF64748B)
+                        )
                     }
                 }
             }
@@ -599,7 +651,7 @@ private fun PaneErrorState(
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Không thể tải nội dung nhóm",
+            text = stringResource(com.example.medicare.R.string.community_group_content_load_error),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = Color(0xFF0F172A),
@@ -614,7 +666,7 @@ private fun PaneErrorState(
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedButton(onClick = onRetry) {
-            Text("Thử lại", color = PrimaryBlue)
+            Text(stringResource(com.example.medicare.R.string.common_retry), color = PrimaryBlue)
         }
     }
 }
