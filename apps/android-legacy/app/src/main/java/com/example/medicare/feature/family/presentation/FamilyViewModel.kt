@@ -116,6 +116,7 @@ class FamilyViewModel(
                         if (staleActiveFamily) {
                             current.copy(
                                 isLoading = false,
+                                isBusy = false,
                                 myFamilies = families,
                                 activeFamilyId = null,
                                 activeFamily = null,

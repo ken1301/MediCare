@@ -309,6 +309,51 @@ class FamilyViewModelTest {
     }
 
     @Test
+    fun loadFamilies_clearsBusyStateWhenActiveFamilyIsRevokedDuringMutation() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val inviteGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            var familyListCalls = 0
+            val currentFamily = FamilySummary(
+                id = 99L,
+                name = "Current family",
+                memberCount = 1,
+                myRole = "MEMBER",
+                ownerName = "Current owner"
+            )
+            val repository = FakeFamilyDataSource(
+                getFamilyListHandler = {
+                    if (familyListCalls++ == 0) Result.success(listOf(currentFamily))
+                    else Result.success(emptyList())
+                },
+                activeFamilyId = "99",
+                activeFamilyDetail = familyDetail(99L, "Current family"),
+                inviteGate = inviteGate
+            )
+            val viewModel = FamilyViewModel(repository)
+            advanceUntilIdle()
+
+            viewModel.inviteMember("member@example.com", "MEMBER")
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isBusy)
+
+            viewModel.loadFamilies()
+            advanceUntilIdle()
+
+            assertEquals(null, viewModel.uiState.value.activeFamilyId)
+            assertFalse(viewModel.uiState.value.isBusy)
+            assertEquals("", repository.savedActiveFamilyId)
+
+            inviteGate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isBusy)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadFamilies_masksIOExceptionWithUrlAndPreservesShortDomainMessage() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
