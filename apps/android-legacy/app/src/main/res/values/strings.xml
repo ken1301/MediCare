@@ -730,4 +730,27 @@
     <string name="doctor_profile_booking_history">Lịch sử đặt khám</string>
     <string name="doctor_profile_consultation_room">Đến phòng tư vấn</string>
     <string name="doctor_profile_close">Đóng</string>
+    <string name="community_group_request_title">Yêu cầu tạo hội nhóm</string>
+    <string name="community_group_request_heading">Khởi tạo cộng đồng chuyên môn</string>
+    <string name="community_group_request_description">Gửi yêu cầu trước khi nhóm được mở để đảm bảo chất lượng nội dung và quản trị.</string>
+    <string name="community_group_request_name">Tên hội nhóm</string>
+    <string name="community_group_request_short_description">Mô tả ngắn</string>
+    <string name="community_group_request_purpose">Mục đích hoạt động</string>
+    <string name="community_group_request_category">Chuyên khoa hoặc chủ đề</string>
+    <string name="community_group_request_type">Loại hội nhóm</string>
+    <string name="community_group_request_public">Cộng đồng</string>
+    <string name="community_group_request_public_description">Thảo luận mở theo chuyên khoa</string>
+    <string name="community_group_request_clinic">Phòng khám số</string>
+    <string name="community_group_request_clinic_description">Không gian tư vấn do bác sĩ quản lý</string>
+    <string name="community_group_request_pending_button">Đang chờ duyệt yêu cầu hiện tại</string>
+    <string name="community_group_request_submit">Gửi yêu cầu kiểm duyệt</string>
+    <string name="community_group_request_pending_title">Bạn đang có yêu cầu chờ duyệt</string>
+    <string name="community_group_request_pending_subtitle">Trong thời gian chờ duyệt, bạn chưa thể gửi thêm yêu cầu mới.</string>
+    <string name="community_group_request_pending_badge">Chờ duyệt</string>
+    <string name="community_group_request_approved_title">Yêu cầu gần nhất đã được duyệt</string>
+    <string name="community_group_request_approved_subtitle">Nhóm của bạn đã có thể xuất hiện trong hệ thống. Hãy quay lại cộng đồng để kiểm tra.</string>
+    <string name="community_group_request_approved_badge">Đã duyệt</string>
+    <string name="community_group_request_rejected_title">Yêu cầu gần nhất đã bị từ chối</string>
+    <string name="community_group_request_rejected_subtitle">Bạn có thể điều chỉnh nội dung và gửi lại yêu cầu mới.</string>
+    <string name="community_group_request_rejected_badge">Từ chối</string>
 </resources>

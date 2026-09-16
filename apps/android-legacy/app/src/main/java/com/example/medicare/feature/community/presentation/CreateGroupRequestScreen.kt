@@ -46,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -194,15 +195,21 @@ fun CreateGroupRequestScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Yêu cầu tạo hội nhóm") },
+                title = { Text(stringResource(com.example.medicare.R.string.community_group_request_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(com.example.medicare.R.string.common_back)
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::refreshRequests) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Làm mới")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(com.example.medicare.R.string.admin_audit_refresh)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
@@ -239,13 +246,13 @@ fun CreateGroupRequestScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    "Khởi tạo cộng đồng chuyên môn",
+                    stringResource(com.example.medicare.R.string.community_group_request_heading),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F172A)
                 )
                 Text(
-                    "Gửi yêu cầu trước khi nhóm được mở để đảm bảo chất lượng nội dung và quản trị.",
+                    stringResource(com.example.medicare.R.string.community_group_request_description),
                     fontSize = 14.sp,
                     color = Color.Gray,
                     textAlign = TextAlign.Center,
@@ -307,7 +314,7 @@ fun CreateGroupRequestScreen(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Tên hội nhóm") },
+                        label = { Text(stringResource(com.example.medicare.R.string.community_group_request_name)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -319,7 +326,7 @@ fun CreateGroupRequestScreen(
                     OutlinedTextField(
                         value = shortDescription,
                         onValueChange = { shortDescription = it },
-                        label = { Text("Mô tả ngắn") },
+                        label = { Text(stringResource(com.example.medicare.R.string.community_group_request_short_description)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         shape = RoundedCornerShape(12.dp),
@@ -332,7 +339,7 @@ fun CreateGroupRequestScreen(
                     OutlinedTextField(
                         value = detailedPurpose,
                         onValueChange = { detailedPurpose = it },
-                        label = { Text("Mục đích hoạt động") },
+                        label = { Text(stringResource(com.example.medicare.R.string.community_group_request_purpose)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 4,
                         shape = RoundedCornerShape(12.dp),
@@ -345,7 +352,7 @@ fun CreateGroupRequestScreen(
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
-                        label = { Text("Chuyên khoa hoặc chủ đề") },
+                        label = { Text(stringResource(com.example.medicare.R.string.community_group_request_category)) },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -356,7 +363,7 @@ fun CreateGroupRequestScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Loại hội nhóm",
+                            stringResource(com.example.medicare.R.string.community_group_request_type),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
                             color = Color(0xFF334155)
@@ -367,15 +374,15 @@ fun CreateGroupRequestScreen(
                         ) {
                             GroupTypeOptionCard(
                                 modifier = Modifier.weight(1f),
-                                title = "Cộng đồng",
-                                subtitle = "Thảo luận mở theo chuyên khoa",
+                                title = stringResource(com.example.medicare.R.string.community_group_request_public),
+                                subtitle = stringResource(com.example.medicare.R.string.community_group_request_public_description),
                                 selected = groupType == "SPECIALTY_PUBLIC",
                                 onClick = { groupType = "SPECIALTY_PUBLIC" }
                             )
                             GroupTypeOptionCard(
                                 modifier = Modifier.weight(1f),
-                                title = "Phòng khám số",
-                                subtitle = "Không gian tư vấn do bác sĩ quản lý",
+                                title = stringResource(com.example.medicare.R.string.community_group_request_clinic),
+                                subtitle = stringResource(com.example.medicare.R.string.community_group_request_clinic_description),
                                 selected = groupType == "DOCTOR_CLINIC",
                                 onClick = { groupType = "DOCTOR_CLINIC" }
                             )
@@ -420,7 +427,13 @@ fun CreateGroupRequestScreen(
                     )
                 } else {
                     Text(
-                        if (hasPendingRequest) "Đang chờ duyệt yêu cầu hiện tại" else "Gửi yêu cầu kiểm duyệt",
+                        stringResource(
+                            if (hasPendingRequest) {
+                                com.example.medicare.R.string.community_group_request_pending_button
+                            } else {
+                                com.example.medicare.R.string.community_group_request_submit
+                            }
+                        ),
                         color = Color.White,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -442,23 +455,24 @@ private fun LatestRequestStatusCard(
     val badgeBg: Color
     when (request.status.uppercase()) {
         "PENDING" -> {
-            title = "Bạn đang có yêu cầu chờ duyệt"
-            subtitle = "Trong thời gian chờ duyệt, bạn chưa thể gửi thêm yêu cầu mới."
-            badgeText = "Chờ duyệt"
+            title = stringResource(com.example.medicare.R.string.community_group_request_pending_title)
+            subtitle = stringResource(com.example.medicare.R.string.community_group_request_pending_subtitle)
+            badgeText = stringResource(com.example.medicare.R.string.community_group_request_pending_badge)
             badgeColor = Color(0xFFD97706)
             badgeBg = Color(0xFFFEF3C7)
         }
         "APPROVED" -> {
-            title = "Yêu cầu gần nhất đã được duyệt"
-            subtitle = "Nhóm của bạn đã có thể xuất hiện trong hệ thống. Hãy quay lại cộng đồng để kiểm tra."
-            badgeText = "Đã duyệt"
+            title = stringResource(com.example.medicare.R.string.community_group_request_approved_title)
+            subtitle = stringResource(com.example.medicare.R.string.community_group_request_approved_subtitle)
+            badgeText = stringResource(com.example.medicare.R.string.community_group_request_approved_badge)
             badgeColor = Color(0xFF059669)
             badgeBg = Color(0xFFD1FAE5)
         }
         else -> {
-            title = "Yêu cầu gần nhất đã bị từ chối"
-            subtitle = request.rejectionReason ?: "Bạn có thể điều chỉnh nội dung và gửi lại yêu cầu mới."
-            badgeText = "Từ chối"
+            title = stringResource(com.example.medicare.R.string.community_group_request_rejected_title)
+            subtitle = request.rejectionReason
+                ?: stringResource(com.example.medicare.R.string.community_group_request_rejected_subtitle)
+            badgeText = stringResource(com.example.medicare.R.string.community_group_request_rejected_badge)
             badgeColor = Color(0xFFDC2626)
             badgeBg = Color(0xFFFEE2E2)
         }
@@ -518,7 +532,15 @@ private fun LatestRequestStatusCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StatusMetaChip(label = request.category)
-                StatusMetaChip(label = if (request.groupType == "DOCTOR_CLINIC") "Phòng khám số" else "Cộng đồng")
+                StatusMetaChip(
+                    label = stringResource(
+                        if (request.groupType == "DOCTOR_CLINIC") {
+                            com.example.medicare.R.string.community_group_request_clinic
+                        } else {
+                            com.example.medicare.R.string.community_group_request_public
+                        }
+                    )
+                )
                 request.createdAt?.let { StatusMetaChip(label = formatRequestTime(it)) }
             }
         }
