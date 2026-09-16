@@ -148,6 +148,9 @@ public class AdminModerationController {
             @AuthenticationPrincipal User currentAdmin) {
         ReportTicket report = reportTicketRepository.findById(reportId)
                 .orElseThrow(() -> new ResourceNotFoundException("ReportTicket", reportId));
+        if (report.getStatus() != ReportStatus.PENDING) {
+            throw new BadRequestException("Báo cáo đã được xử lý");
+        }
         report.setStatus(ReportStatus.DISMISSED);
         report.setResolvedBy(currentAdmin);
         report.setResolvedAt(java.time.Instant.now());

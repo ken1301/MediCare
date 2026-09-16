@@ -157,4 +157,20 @@ class AdminModerationControllerTest {
         assertThat(report.getReportedComment()).isSameAs(comment);
         verify(reportTicketRepository).save(report);
     }
+
+    @Test
+    void dismissReport_rejectsAlreadyProcessedReportWithoutMutation() {
+        ReportTicket report = ReportTicket.builder()
+                .status(ReportStatus.RESOLVED)
+                .reason("spam")
+                .build();
+        when(reportTicketRepository.findById(7L)).thenReturn(Optional.of(report));
+
+        assertThatThrownBy(() -> controller.dismissReport(7L, User.builder().fullName("Admin").build()))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Báo cáo đã được xử lý");
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        verify(reportTicketRepository, org.mockito.Mockito.never()).save(report);
+    }
 }
