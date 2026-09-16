@@ -131,9 +131,11 @@ public class AdminModerationController {
         GroupChatMessage message = groupChatMessageRepository.findById(messageId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupChatMessage", messageId));
         reportTicketRepository.findAllByReportedChatMessageId(messageId).forEach(report -> {
-            report.setStatus(ReportStatus.RESOLVED);
-            report.setResolvedBy(currentAdmin);
-            report.setResolvedAt(java.time.Instant.now());
+            if (report.getStatus() == ReportStatus.PENDING) {
+                report.setStatus(ReportStatus.RESOLVED);
+                report.setResolvedBy(currentAdmin);
+                report.setResolvedAt(java.time.Instant.now());
+            }
             report.setReportedChatMessage(null);
             reportTicketRepository.save(report);
         });

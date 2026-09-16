@@ -159,6 +159,54 @@ class AdminModerationControllerTest {
     }
 
     @Test
+    void deleteMessage_resolvesPendingReportsBeforeRemovingForeignKeyTarget() {
+        User admin = User.builder().fullName("Admin").build();
+        com.medicare.backend.features.chat.entity.GroupChatMessage message =
+                com.medicare.backend.features.chat.entity.GroupChatMessage.builder().content("unsafe").build();
+        ReportTicket report = ReportTicket.builder()
+                .reportedChatMessage(message)
+                .status(ReportStatus.PENDING)
+                .build();
+        when(groupChatMessageRepository.findById(42L)).thenReturn(Optional.of(message));
+        when(reportTicketRepository.findAllByReportedChatMessageId(42L)).thenReturn(java.util.List.of(report));
+
+        controller.deleteMessage(42L, admin);
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        assertThat(report.getResolvedBy()).isSameAs(admin);
+        assertThat(report.getResolvedAt()).isNotNull();
+        assertThat(report.getReportedChatMessage()).isNull();
+        verify(reportTicketRepository).save(report);
+        verify(groupChatMessageRepository).delete(message);
+    }
+
+    @Test
+    void deleteMessage_preservesAlreadyProcessedReportState() {
+        User admin = User.builder().fullName("Admin").build();
+        com.medicare.backend.features.chat.entity.GroupChatMessage message =
+                com.medicare.backend.features.chat.entity.GroupChatMessage.builder().content("unsafe").build();
+        Instant resolvedAt = Instant.parse("2026-01-01T00:00:00Z");
+        User originalAdmin = User.builder().fullName("Original admin").build();
+        ReportTicket report = ReportTicket.builder()
+                .reportedChatMessage(message)
+                .status(ReportStatus.DISMISSED)
+                .resolvedBy(originalAdmin)
+                .resolvedAt(resolvedAt)
+                .build();
+        when(groupChatMessageRepository.findById(42L)).thenReturn(Optional.of(message));
+        when(reportTicketRepository.findAllByReportedChatMessageId(42L)).thenReturn(java.util.List.of(report));
+
+        controller.deleteMessage(42L, admin);
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.DISMISSED);
+        assertThat(report.getResolvedBy()).isSameAs(originalAdmin);
+        assertThat(report.getResolvedAt()).isEqualTo(resolvedAt);
+        assertThat(report.getReportedChatMessage()).isNull();
+        verify(reportTicketRepository).save(report);
+        verify(groupChatMessageRepository).delete(message);
+    }
+
+    @Test
     void dismissReport_rejectsAlreadyProcessedReportWithoutMutation() {
         ReportTicket report = ReportTicket.builder()
                 .status(ReportStatus.RESOLVED)
