@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -175,11 +176,11 @@ fun CreateGroupRequestScreen(
     )
     val state by viewModel.uiState.collectAsState()
 
-    var name by remember { mutableStateOf("") }
-    var shortDescription by remember { mutableStateOf("") }
-    var detailedPurpose by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
-    var groupType by remember { mutableStateOf("SPECIALTY_PUBLIC") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var shortDescription by rememberSaveable { mutableStateOf("") }
+    var detailedPurpose by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var groupType by rememberSaveable { mutableStateOf("SPECIALTY_PUBLIC") }
 
     val latestRequest = state.latestRequest
     val hasPendingRequest = latestRequest?.status.equals("PENDING", ignoreCase = true)
