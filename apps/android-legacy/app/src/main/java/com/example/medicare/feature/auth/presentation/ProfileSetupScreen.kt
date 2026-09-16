@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,8 +34,8 @@ fun ProfileSetupScreen(
     val context = LocalContext.current
     val setupState by viewModel.setupState.collectAsState()
 
-    var selectedDate by remember { mutableStateOf("") }
-    var selectedGender by remember { mutableStateOf("MALE") }
+    var selectedDate by rememberSaveable { mutableStateOf("") }
+    var selectedGender by rememberSaveable { mutableStateOf("MALE") }
     
     val genderOptions = listOf(
         "MALE" to "Nam",
