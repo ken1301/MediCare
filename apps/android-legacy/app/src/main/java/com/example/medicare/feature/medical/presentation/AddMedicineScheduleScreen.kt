@@ -48,11 +48,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +87,13 @@ import java.time.format.DateTimeFormatter
 
 internal fun resolveMedicationProfileId(member: Member): Long? = member.profileId?.takeIf { it > 0L }
 
+private val medicineUnitStateSaver = Saver<MutableState<MedicineUnit>, String>(
+    save = { it.value.name },
+    restore = { value ->
+        mutableStateOf(runCatching { MedicineUnit.valueOf(value) }.getOrDefault(MedicineUnit.TABLET))
+    }
+)
+
 @Composable
 fun AddMedicineScheduleScreen(
     dashboardViewModel: DashboardViewModel,
@@ -105,10 +115,10 @@ fun AddMedicineScheduleScreen(
         (cabinetState as? CabinetState.Success)?.medicines.orEmpty()
     }
 
-    var selectedMemberId by remember { mutableStateOf(members.firstOrNull()?.profileId?.toString() ?: "") }
-    var selectedMedicineId by remember { mutableLongStateOf(medicines.firstOrNull()?.id ?: -1L) }
-    var doseQuantity by remember { mutableStateOf("1") }
-    var selectedDoseUnit by remember {
+    var selectedMemberId by rememberSaveable { mutableStateOf(members.firstOrNull()?.profileId?.toString() ?: "") }
+    var selectedMedicineId by rememberSaveable { mutableLongStateOf(medicines.firstOrNull()?.id ?: -1L) }
+    var doseQuantity by rememberSaveable { mutableStateOf("1") }
+    var selectedDoseUnit by rememberSaveable(saver = medicineUnitStateSaver) {
         val initialMed = medicines.firstOrNull()
         mutableStateOf(initialMed?.inventoryUnit ?: parseMedicineUnit(initialMed?.unit) ?: MedicineUnit.TABLET)
     }
@@ -131,11 +141,11 @@ fun AddMedicineScheduleScreen(
             }
         }
     }
-    var dosage by remember { mutableStateOf("") }
-    var frequency by remember { mutableStateOf("2") }
-    var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
-    var endDate by remember { mutableStateOf(LocalDate.now().plusDays(6).toString()) }
-    var notes by remember { mutableStateOf("") }
+    var dosage by rememberSaveable { mutableStateOf("") }
+    var frequency by rememberSaveable { mutableStateOf("2") }
+    var startDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var endDate by rememberSaveable { mutableStateOf(LocalDate.now().plusDays(6).toString()) }
+    var notes by rememberSaveable { mutableStateOf("") }
 
     val parsedDoseQuantity = doseQuantity.toDoubleOrNull()
     val parsedFrequency = frequency.toIntOrNull()

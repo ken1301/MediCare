@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,12 +80,16 @@ fun AddMedicineScreen(
     onOpenOcrScanner: () -> Unit = {},
 ) {
     val isActionLoading by viewModel.isActionLoading.collectAsState()
-    var name by remember { mutableStateOf("") }
-    var quantity by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var quantity by rememberSaveable { mutableStateOf("") }
     val practicalUnits = PRACTICAL_MEDICINE_UNITS
-    var selectedUnitOption by remember { mutableStateOf(practicalUnits.first()) }
-    var expiryDate by remember { mutableStateOf("") }
-    var selectedExpiryDate by remember { mutableStateOf<LocalDate?>(null) }
+    var selectedUnitName by rememberSaveable { mutableStateOf(practicalUnits.first().unit.name) }
+    val selectedUnitOption = practicalUnits.firstOrNull { it.unit.name == selectedUnitName }
+        ?: practicalUnits.first()
+    var expiryDate by rememberSaveable { mutableStateOf("") }
+    val selectedExpiryDate = remember(expiryDate) {
+        expiryDate.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    }
     val quantityValue = quantity.toDoubleOrNull()
     val isQuantityValid = quantityValue != null &&
         quantityValue.isFinite() &&
@@ -107,7 +112,6 @@ fun AddMedicineScreen(
             context,
             { _, year, month, dayOfMonth ->
                 val date = LocalDate.of(year, month + 1, dayOfMonth)
-                selectedExpiryDate = date
                 expiryDate = date.format(dateFormatter)
             },
             calendar.get(Calendar.YEAR),
@@ -245,7 +249,7 @@ fun AddMedicineScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (selected) PrimaryBlue else Color(0xFFE5E8EC))
-                                        .clickable { selectedUnitOption = item }
+                                        .clickable { selectedUnitName = item.unit.name }
                                         .semantics { role = Role.Button; this.selected = selected }
                                         .padding(horizontal = 14.dp, vertical = 8.dp),
                                 ) {
