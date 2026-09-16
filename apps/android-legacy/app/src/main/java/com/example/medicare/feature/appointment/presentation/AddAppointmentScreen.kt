@@ -108,7 +108,9 @@ fun AddAppointmentScreen(
         mutableStateOf(defaultAppointmentSelection())
     }
 
-    val activeProfileId = remember(profileId) { profileId.takeIf { it > 0L } }
+    val activeProfileId: Long? = remember(profileId) {
+        if (profileId > 0L) profileId else null
+    }
     val hasActiveProfile = activeProfileId != null && activeProfileId > 0L
     val isFutureSchedule = appointmentInstantForSelection(selectedDateTime, appointmentZone).isAfter(Instant.now())
     val canSubmit = facility.isNotBlank() &&
@@ -220,7 +222,7 @@ fun AddAppointmentScreen(
                 isFutureSchedule = isFutureSchedule,
                 isActionLoading = isActionLoading,
                 onSubmit = {
-                    val targetProfileId = activeProfileId ?: return@ScrollViewContent
+                    val targetProfileId: Long = activeProfileId
                     val isoDate = appointmentInstantForSelection(selectedDateTime, appointmentZone).toString()
                     vm.createAppointment(
                         profileId = targetProfileId,
