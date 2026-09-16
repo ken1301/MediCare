@@ -39,10 +39,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +70,19 @@ import java.time.format.DateTimeFormatter
 internal fun appointmentInstantForSelection(selection: LocalDateTime, zone: ZoneId): Instant =
     selection.atZone(zone).toInstant()
 
+private fun defaultAppointmentSelection(): LocalDateTime = LocalDateTime.now()
+    .plusHours(1)
+    .withMinute(0)
+    .withSecond(0)
+    .withNano(0)
+
+private val appointmentDateTimeSaver = Saver<MutableState<LocalDateTime>, String>(
+    save = { it.value.toString() },
+    restore = { value ->
+        mutableStateOf(runCatching { LocalDateTime.parse(value) }.getOrElse { defaultAppointmentSelection() })
+    }
+)
+
 @Composable
 fun AddAppointmentScreen(
     onBack: () -> Unit,
@@ -83,19 +99,13 @@ fun AddAppointmentScreen(
 
     val isActionLoading by vm.isActionLoading.collectAsState()
 
-    var facility by remember { mutableStateOf("") }
-    var doctor by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
+    var facility by rememberSaveable(profileId) { mutableStateOf("") }
+    var doctor by rememberSaveable(profileId) { mutableStateOf("") }
+    var address by rememberSaveable(profileId) { mutableStateOf("") }
     val appointmentZone = remember { ZoneId.systemDefault() }
-    var notes by remember { mutableStateOf("") }
-    var selectedDateTime by remember {
-        mutableStateOf(
-            LocalDateTime.now()
-                .plusHours(1)
-                .withMinute(0)
-                .withSecond(0)
-                .withNano(0)
-        )
+    var notes by rememberSaveable(profileId) { mutableStateOf("") }
+    var selectedDateTime by rememberSaveable(profileId, saver = appointmentDateTimeSaver) {
+        mutableStateOf(defaultAppointmentSelection())
     }
 
     val activeProfileId = remember(profileId) { profileId.takeIf { it > 0L } }
