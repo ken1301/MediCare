@@ -242,6 +242,12 @@ class VaccinationRequestValidationTest {
         assertFalse(missingDateViolations.isEmpty());
         assertTrue(missingDateViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("scheduledDate")));
 
+        UpdateScheduledDoseRequest pastDate = UpdateScheduledDoseRequest.builder()
+                .scheduledDate(LocalDate.now().minusDays(1))
+                .build();
+        Set<ConstraintViolation<UpdateScheduledDoseRequest>> pastDateViolations = validator.validate(pastDate);
+        assertTrue(pastDateViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("scheduledDate")));
+
         UpdateScheduledDoseRequest oversized = UpdateScheduledDoseRequest.builder()
                 .scheduledDate(LocalDate.now())
                 .location("a".repeat(201))
