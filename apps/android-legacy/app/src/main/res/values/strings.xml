@@ -23,6 +23,15 @@
     <string name="dashboard_tasks_complete">Công việc hôm nay đã hoàn tất</string>
     <string name="dashboard_tasks_tomorrow">NGÀY MAI CẦN LÀM</string>
     <string name="dashboard_health_summary">TÓM TẮT SỨC KHỎE</string>
+    <string name="onboarding_slide_family_title">Quản lý sức khỏe\ngia đình toàn diện</string>
+    <string name="onboarding_slide_family_description">Lưu trữ hồ sơ y tế, theo dõi sức khỏe và chăm sóc từng thành viên trong gia đình.</string>
+    <string name="onboarding_slide_medication_title">Nhắc nhở uống thuốc\nthông minh</string>
+    <string name="onboarding_slide_medication_description">Không bao giờ quên uống thuốc với hệ thống nhắc nhở theo giờ, tên thuốc và liều dùng.</string>
+    <string name="onboarding_slide_doctor_title">Kết nối bác sĩ\nvà lịch tư vấn</string>
+    <string name="onboarding_slide_doctor_description">Tìm bác sĩ, đặt lịch online hoặc tại phòng khám, theo dõi trạng thái và trao đổi trong phòng tư vấn khi được duyệt.</string>
+    <string name="onboarding_start">Bắt đầu</string>
+    <string name="onboarding_next">Tiếp theo</string>
+    <string name="onboarding_skip">Bỏ qua</string>
     <string name="app_name">MediCare</string>
     <string name="login_logo_content_description">MediCare</string>
     <string name="login_welcome_back">Chào mừng bạn quay trở lại</string>

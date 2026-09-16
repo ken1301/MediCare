@@ -1,6 +1,7 @@
 package com.example.medicare.feature.onboarding.presentation
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,28 +53,28 @@ private val OnboardingOutlineVariant = Color(0xFFBFC7D3)
 
 private data class OnboardingSlide(
     val id: String,
-    val title: String,
-    val description: String,
-    @DrawableRes val imageRes: Int
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val descriptionRes: Int,
+    @param:DrawableRes val imageRes: Int
 )
 
 private val onboardingSlides = listOf(
     OnboardingSlide(
         id = "ob-1",
-        title = "Quản lý sức khỏe\ngia đình toàn diện",
-        description = "Lưu trữ hồ sơ y tế, theo dõi sức khỏe và chăm sóc từng thành viên trong gia đình.",
+        titleRes = R.string.onboarding_slide_family_title,
+        descriptionRes = R.string.onboarding_slide_family_description,
         imageRes = R.drawable.medicare_logo_full
     ),
     OnboardingSlide(
         id = "ob-2",
-        title = "Nhắc nhở uống thuốc\nthông minh",
-        description = "Không bao giờ quên uống thuốc với hệ thống nhắc nhở theo giờ, tên thuốc và liều dùng.",
+        titleRes = R.string.onboarding_slide_medication_title,
+        descriptionRes = R.string.onboarding_slide_medication_description,
         imageRes = R.drawable.medicare_logo_house
     ),
     OnboardingSlide(
         id = "ob-3",
-        title = "Kết nối bác sĩ\nvà lịch tư vấn",
-        description = "Tìm bác sĩ, đặt lịch online hoặc tại phòng khám, theo dõi trạng thái và trao đổi trong phòng tư vấn khi được duyệt.",
+        titleRes = R.string.onboarding_slide_doctor_title,
+        descriptionRes = R.string.onboarding_slide_doctor_description,
         imageRes = R.drawable.medicare_logo_house
     )
 )
@@ -143,7 +145,7 @@ fun OnboardingScreen(
                     .height(52.dp)
             ) {
                 Text(
-                    text = if (isLastSlide) "Bắt đầu" else "Tiếp theo",
+                    text = stringResource(if (isLastSlide) R.string.onboarding_start else R.string.onboarding_next),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -160,7 +162,7 @@ fun OnboardingScreen(
                 .statusBarsPadding()
                 .padding(top = 16.dp, end = 24.dp)
         ) {
-            Text("Bỏ qua", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnboardingOutline)
+            Text(stringResource(R.string.onboarding_skip), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = OnboardingOutline)
         }
     }
 }
@@ -193,7 +195,7 @@ private fun OnboardingSlidePage(slide: OnboardingSlide) {
         Spacer(modifier = Modifier.height(48.dp))
 
         Text(
-            text = slide.title,
+            text = stringResource(slide.titleRes),
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
             color = TextPrimary,
@@ -204,7 +206,7 @@ private fun OnboardingSlidePage(slide: OnboardingSlide) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = slide.description,
+            text = stringResource(slide.descriptionRes),
             fontSize = 15.sp,
             color = TextSecondary,
             textAlign = TextAlign.Center,
