@@ -143,6 +143,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         validateAppointmentDateChange(appointment.getAppointmentDate(), request.getAppointmentDate());
+        Optional<BookingRequest> linkedBooking = bookingRequestRepository.findByAppointment(appointment);
+        if (isAppointmentDateChanged(appointment, request) && linkedBooking.isPresent()) {
+            validateLinkedBookingDateChange(linkedBooking.get(), request.getAppointmentDate());
+        }
 
         if (request.getDoctorName() != null) appointment.setDoctorName(normalizeOptionalText(request.getDoctorName()));
         if (request.getHospitalName() != null) appointment.setHospitalName(normalizeOptionalText(request.getHospitalName()));
@@ -157,7 +161,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         Appointment saved = appointmentRepository.save(appointment);
 
-        bookingRequestRepository.findByAppointment(saved).ifPresent(booking -> {
+        linkedBooking.ifPresent(booking -> {
             if (booking.getStatus() != BookingStatus.COMPLETED
                     && booking.getStatus() != BookingStatus.REJECTED
                     && booking.getStatus() != BookingStatus.CANCELLED) {
@@ -175,6 +179,32 @@ public class AppointmentServiceImpl implements AppointmentService {
         });
 
         return appointmentMapper.toResponse(saved);
+    }
+
+    private boolean isAppointmentDateChanged(Appointment appointment, AppointmentUpdateRequest request) {
+        return request.getAppointmentDate() != null
+                && !Objects.equals(request.getAppointmentDate(), appointment.getAppointmentDate());
+    }
+
+    private void validateLinkedBookingDateChange(BookingRequest booking, Instant requestedDate) {
+        if (booking.getDoctor() == null || booking.getDoctor().getId() == null || booking.getId() == null) {
+            return;
+        }
+        if (booking.getStatus() != BookingStatus.APPROVED
+                && booking.getStatus() != BookingStatus.ACTIVE
+                && booking.getStatus() != BookingStatus.RESTRICTED) {
+            return;
+        }
+
+        boolean hasConflict = bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                booking.getDoctor().getId(),
+                requestedDate,
+                List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
+                booking.getId()
+        );
+        if (hasConflict) {
+            throw new BadRequestException("Bác sĩ đã có lịch hẹn khác vào thời gian này.");
+        }
     }
 
     @Override

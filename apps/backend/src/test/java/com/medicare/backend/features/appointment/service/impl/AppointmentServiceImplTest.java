@@ -239,6 +239,44 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void updateAppointment_rejectsLinkedBookingDateConflictBeforePersistence() {
+        HealthProfile profile = HealthProfile.builder().build();
+        profile.setId(7L);
+        Appointment appointment = Appointment.builder()
+                .healthProfile(profile)
+                .appointmentDate(Instant.now().plusSeconds(3600))
+                .build();
+        appointment.setId(11L);
+
+        User doctor = User.builder()
+                .role(com.medicare.backend.features.auth.enums.Role.DOCTOR)
+                .build();
+        doctor.setId(100L);
+        BookingRequest booking = BookingRequest.builder()
+                .doctor(doctor)
+                .status(BookingStatus.APPROVED)
+                .build();
+        booking.setId(21L);
+        Instant requestedDate = Instant.now().plusSeconds(7200);
+        AppointmentUpdateRequest request = AppointmentUpdateRequest.builder()
+                .appointmentDate(requestedDate)
+                .build();
+
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
+        when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
+        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                100L,
+                requestedDate,
+                java.util.List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
+                21L
+        )).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
+
+        verify(appointmentRepository, never()).save(appointment);
+    }
+
+    @Test
     void updateAppointment_allowsResubmittingExistingPastDate() {
         Instant existingDate = Instant.now().minusSeconds(3600);
         HealthProfile profile = HealthProfile.builder().build();
