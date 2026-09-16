@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -95,6 +96,10 @@ fun ChatScreen(
     val canSend = state.inputText.isNotBlank() && state.slowCountdown == 0 && !state.isSending
     val canManageMembers = normalizedAppRole == "ADMIN" || normalizedGroupRole == "HOST"
     val isFallbackMode = !state.isConnected && state.error?.contains("Đã lưu", ignoreCase = true) == true
+    val leaveGroupSuccessMessage = stringResource(com.example.medicare.R.string.chat_leave_group_success)
+    val removeMemberSuccessMessage = stringResource(com.example.medicare.R.string.chat_remove_member_success)
+    val memberIdUnavailableMessage = stringResource(com.example.medicare.R.string.chat_member_id_unavailable)
+    val memberCount = state.memberCount
     var showOptions by remember { mutableStateOf(false) }
     var selectedMessageForOptions by remember { mutableStateOf<ChatMessage?>(null) }
     var showReportDialog by remember { mutableStateOf<ChatMessage?>(null) }
@@ -120,7 +125,7 @@ fun ChatScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Tùy chọn phòng trò chuyện",
+                    text = stringResource(com.example.medicare.R.string.chat_room_options),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFF64748B),
                 )
@@ -133,14 +138,18 @@ fun ChatScreen(
                             tint = Color(0xFFDC2626),
                         )
                     },
-                    title = "Rời nhóm",
-                    subtitle = "Rời khỏi phòng trò chuyện cộng đồng này.",
+                    title = stringResource(com.example.medicare.R.string.chat_leave_group),
+                    subtitle = stringResource(com.example.medicare.R.string.chat_leave_group_description),
                     titleColor = Color(0xFFDC2626),
                     onClick = {
                         showOptions = false
                         viewModel.leaveGroup(
                             onSuccess = {
-                                Toast.makeText(context, "Đã rời nhóm thành công.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    leaveGroupSuccessMessage,
+                                    Toast.LENGTH_SHORT
+                                ).show()
                                 onBack()
                             },
                             onError = { err ->
@@ -168,7 +177,10 @@ fun ChatScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
                 Text(
-                    text = "Tin nhắn của ${msgOptions.senderName}",
+                    text = stringResource(
+                        com.example.medicare.R.string.chat_message_options_title,
+                        msgOptions.senderName
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     color = Color(0xFF0F172A),
                     fontWeight = FontWeight.Black,
@@ -183,8 +195,8 @@ fun ChatScreen(
                                 tint = Color(0xFFEAB308),
                             )
                         },
-                        title = "Báo cáo tin nhắn",
-                        subtitle = "Báo cáo tin nhắn này vì vi phạm quy chuẩn cộng đồng.",
+                        title = stringResource(com.example.medicare.R.string.chat_report_message),
+                        subtitle = stringResource(com.example.medicare.R.string.chat_report_message_description),
                         onClick = {
                             selectedMessageForOptions = null
                             showReportDialog = msgOptions
@@ -200,8 +212,8 @@ fun ChatScreen(
                                 tint = Color(0xFFDC2626),
                             )
                         },
-                        title = "Mời khỏi nhóm",
-                        subtitle = "Mời thành viên này rời khỏi nhóm trò chuyện.",
+                        title = stringResource(com.example.medicare.R.string.chat_remove_member),
+                        subtitle = stringResource(com.example.medicare.R.string.chat_remove_member_description),
                         titleColor = Color(0xFFDC2626),
                         onClick = {
                             selectedMessageForOptions = null
@@ -211,7 +223,7 @@ fun ChatScreen(
                 }
                 if (reportableMessageId == null && (!canManageMembers || msgOptions.isMe || msgOptions.senderId == null)) {
                     Text(
-                        text = "Tin nhắn này chưa sẵn sàng để thao tác.",
+                        text = stringResource(com.example.medicare.R.string.chat_message_action_unavailable),
                         color = Color(0xFF64748B),
                         fontSize = 13.sp,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -227,16 +239,23 @@ fun ChatScreen(
     if (reportMsg != null && reportMessageId != null) {
         AlertDialog(
             onDismissRequest = { showReportDialog = null },
-            title = { Text("Báo cáo tin nhắn", fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(com.example.medicare.R.string.chat_report_message),
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
                 Column {
-                    Text("Nhập lý do báo cáo tin nhắn này:")
+                    Text(stringResource(com.example.medicare.R.string.chat_report_reason_prompt))
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = reportReason,
                         onValueChange = { reportReason = it },
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Lý do vi phạm...") }
+                        placeholder = {
+                            Text(stringResource(com.example.medicare.R.string.chat_report_reason_placeholder))
+                        }
                     )
                 }
             },
@@ -258,12 +277,12 @@ fun ChatScreen(
                         )
                     }
                 ) {
-                    Text("Gửi báo cáo", color = PrimaryBlue)
+                    Text(stringResource(com.example.medicare.R.string.chat_submit_report), color = PrimaryBlue)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showReportDialog = null }) {
-                    Text("Hủy", color = Color(0xFF64748B))
+                    Text(stringResource(com.example.medicare.R.string.common_cancel), color = Color(0xFF64748B))
                 }
             }
         )
@@ -276,9 +295,19 @@ fun ChatScreen(
                 showKickConfirmation = null
                 kickReason = ""
             },
-            title = { Text("Mời khỏi nhóm", fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(com.example.medicare.R.string.chat_remove_member),
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Text("Bạn có chắc chắn muốn mời thành viên ${kickMsg.senderName} rời khỏi nhóm trò chuyện này không?")
+                Text(
+                    stringResource(
+                        com.example.medicare.R.string.chat_remove_member_confirmation,
+                        kickMsg.senderName
+                    )
+                )
             },
             confirmButton = {
                 TextButton(
@@ -291,23 +320,31 @@ fun ChatScreen(
                                 userId = userId,
                                 reason = kickReason.trim().ifBlank { "Điều phối thành viên từ phòng chat nhóm" },
                                 onSuccess = {
-                                    Toast.makeText(context, "Đã mời thành viên rời nhóm thành công.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        context,
+                                        removeMemberSuccessMessage,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 },
                                 onError = { err ->
                                     Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
                                 }
                             )
                         } else {
-                            Toast.makeText(context, "Không thể xác định ID thành viên.", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                memberIdUnavailableMessage,
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }
                 ) {
-                    Text("Mời rời nhóm", color = Color(0xFFDC2626))
+                    Text(stringResource(com.example.medicare.R.string.chat_remove_member_confirm), color = Color(0xFFDC2626))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showKickConfirmation = null }) {
-                    Text("Hủy", color = Color(0xFF64748B))
+                    Text(stringResource(com.example.medicare.R.string.common_cancel), color = Color(0xFF64748B))
                 }
             }
         )
@@ -329,7 +366,7 @@ fun ChatScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Quay lại",
+                    contentDescription = stringResource(com.example.medicare.R.string.common_back),
                     tint = ChatBackIcon,
                 )
             }
@@ -347,10 +384,13 @@ fun ChatScreen(
                 )
                 Text(
                     text = when {
-                        state.memberCount != null -> "${state.memberCount} thành viên"
-                        isFallbackMode -> "Chế độ dự phòng"
-                        state.isLoading -> "Đang tải tin nhắn..."
-                        else -> "Phòng trò chuyện cộng đồng"
+                        memberCount != null -> stringResource(
+                            com.example.medicare.R.string.chat_member_count,
+                            memberCount
+                        )
+                        isFallbackMode -> stringResource(com.example.medicare.R.string.chat_fallback_mode)
+                        state.isLoading -> stringResource(com.example.medicare.R.string.chat_loading_messages)
+                        else -> stringResource(com.example.medicare.R.string.chat_community_room)
                     },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -365,7 +405,7 @@ fun ChatScreen(
             IconButton(onClick = { showOptions = true }) {
                 Icon(
                     Icons.Default.MoreVert,
-                    contentDescription = "Tùy chọn nhóm",
+                    contentDescription = stringResource(com.example.medicare.R.string.chat_group_options),
                     tint = Color(0xFF0F172A),
                 )
             }
@@ -388,7 +428,7 @@ fun ChatScreen(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = "Nội dung trong phòng chat chỉ mang tính tham khảo, không thay thế tư vấn, chẩn đoán hoặc điều trị y khoa trực tiếp.",
+                text = stringResource(com.example.medicare.R.string.chat_medical_disclaimer),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 17.sp,
@@ -425,7 +465,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Không thể tải lịch sử tin nhắn",
+                        text = stringResource(com.example.medicare.R.string.chat_history_load_error),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF0F172A),
@@ -444,7 +484,13 @@ fun ChatScreen(
                         onClick = if (state.canRetry) viewModel::retryInitialLoad else onBack,
                     ) {
                         Text(
-                            if (state.canRetry) "Thử lại" else "Quay lại",
+                            stringResource(
+                                if (state.canRetry) {
+                                    com.example.medicare.R.string.common_retry
+                                } else {
+                                    com.example.medicare.R.string.common_back
+                                }
+                            ),
                             color = PrimaryBlue,
                             fontWeight = FontWeight.Bold,
                         )
@@ -469,14 +515,14 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Chưa có tin nhắn",
+                        text = stringResource(com.example.medicare.R.string.chat_empty_title),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Black,
                         color = Color(0xFF0F172A),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Hãy bắt đầu cuộc trò chuyện đầu tiên trong nhóm.",
+                        text = stringResource(com.example.medicare.R.string.chat_empty_message),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         color = Color(0xFF64748B),
@@ -550,9 +596,12 @@ fun ChatScreen(
                         placeholder = {
                             Text(
                                 text = when {
-                                    state.slowCountdown > 0 -> "Chờ ${state.slowCountdown}s để gửi tiếp..."
-                                    state.isSending -> "Đang gửi..."
-                                    else -> "Nhập tin nhắn..."
+                                    state.slowCountdown > 0 -> stringResource(
+                                        com.example.medicare.R.string.chat_wait_before_send,
+                                        state.slowCountdown
+                                    )
+                                    state.isSending -> stringResource(com.example.medicare.R.string.chat_sending)
+                                    else -> stringResource(com.example.medicare.R.string.chat_input_placeholder)
                                 },
                                 color = Color(0xFF94A3B8),
                                 fontSize = 15.sp,
@@ -589,7 +638,7 @@ fun ChatScreen(
                             } else {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = "Gửi",
+                                    contentDescription = stringResource(com.example.medicare.R.string.common_send),
                                     tint = Color.White,
                                     modifier = Modifier.size(22.dp),
                                 )
