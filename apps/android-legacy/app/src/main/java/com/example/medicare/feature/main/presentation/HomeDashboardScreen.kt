@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 import com.example.medicare.core.presentation.components.MediCareIcon
 import com.example.medicare.core.presentation.theme.AppElevation
 import com.example.medicare.core.presentation.theme.AppRadius
@@ -78,6 +80,7 @@ import com.example.medicare.feature.dashboard.domain.model.Family
 import com.example.medicare.feature.dashboard.domain.model.Member
 import com.example.medicare.feature.dashboard.presentation.DashboardState
 import com.example.medicare.feature.dashboard.presentation.DashboardViewModel
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,7 +120,7 @@ fun HomeDashboardScreen(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Không thể tải trang chủ",
+                    text = stringResource(R.string.dashboard_load_error),
                     style = MediCareTextStyles.titleLg,
                     color = TextPrimary,
                     textAlign = TextAlign.Center
@@ -137,7 +140,7 @@ fun HomeDashboardScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(AppSpacing.sm))
-                    Text("Thử lại")
+                    Text(stringResource(R.string.dashboard_retry))
                 }
             }
         }
@@ -158,7 +161,7 @@ fun HomeDashboardScreen(
                         .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.xl / 2)
                 ) {
                     HomeHeader(
-                        activeFamilyName = activeFamily?.name ?: "MediCare",
+                        activeFamilyName = activeFamily?.name ?: stringResource(R.string.dashboard_default_family),
                         hasMultipleFamilies = dashboard.families.size > 1,
                         unreadCount = state.unreadCount,
                         onOpenSwitcher = { showFamilySwitcher = true },
@@ -172,7 +175,7 @@ fun HomeDashboardScreen(
 
                     Spacer(modifier = Modifier.height(AppSpacing.x2))
 
-                    GreetingSection(currentUser?.fullName ?: "bạn")
+                    GreetingSection(currentUser?.fullName ?: stringResource(R.string.dashboard_default_user))
 
                     Spacer(modifier = Modifier.height(AppSpacing.x2))
 
@@ -228,7 +231,7 @@ fun HomeDashboardScreen(
                     ) {
                         Column(modifier = Modifier.padding(AppSpacing.x2).padding(bottom = AppSpacing.x4)) {
                             Text(
-                                "Chọn gia đình",
+                                stringResource(R.string.dashboard_select_family),
                                 style = MediCareTextStyles.titleLg,
                                 color = TextPrimary,
                                 modifier = Modifier.padding(bottom = AppSpacing.md)
@@ -256,7 +259,7 @@ fun HomeDashboardScreen(
                                             color = if (isActive) PrimaryBlue else TextPrimary
                                         )
                                         Text(
-                                            "Thành viên",
+                                            stringResource(R.string.dashboard_family_member),
                                             style = MediCareTextStyles.bodySm,
                                             color = TextSecondary
                                         )
@@ -319,7 +322,7 @@ fun HomeHeader(
             ) {
                 Icon(
                     Icons.Default.Notifications,
-                    contentDescription = "Thông báo",
+                    contentDescription = stringResource(R.string.dashboard_notifications),
                     tint = Color(0xFF475569),
                     modifier = Modifier.size(28.dp)
                 )
@@ -341,9 +344,9 @@ fun HomeHeader(
 @Composable
 fun GreetingSection(name: String) {
     Column {
-        Text("Xin chào, $name!", style = MediCareTextStyles.headlineLg.copy(fontSize = 26.sp), color = TextPrimary)
+        Text(stringResource(R.string.dashboard_greeting, name), style = MediCareTextStyles.headlineLg.copy(fontSize = 26.sp), color = TextPrimary)
         Text(
-            "Hy vọng gia đình mình có một ngày khỏe mạnh.",
+            stringResource(R.string.dashboard_greeting_subtitle),
             style = MediCareTextStyles.bodyMd,
             color = TextSecondary,
             modifier = Modifier.padding(top = AppSpacing.xs)
@@ -354,11 +357,11 @@ fun GreetingSection(name: String) {
 @Composable
 fun MemberSelector(members: List<Member>, selectedId: String?, onSelect: (String?) -> Unit) {
     Column {
-        Text("THÀNH VIÊN", style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
+        Text(stringResource(R.string.dashboard_members_heading), style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
         Spacer(modifier = Modifier.height(AppSpacing.md))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
             item {
-                MemberPill("Cả nhà", selectedId == null) { onSelect(null) }
+                MemberPill(stringResource(R.string.dashboard_all_members), selectedId == null) { onSelect(null) }
             }
             items(members) { member ->
                 MemberPill(member.name, selectedId == member.selectorId) {
@@ -389,9 +392,9 @@ fun MemberPill(name: String, isActive: Boolean, onClick: () -> Unit) {
 @Composable
 fun ShortcutGrid(onMed: () -> Unit, onAppt: () -> Unit, onVac: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.md), modifier = Modifier.fillMaxWidth()) {
-        ShortcutCard("Lịch thuốc", "pill", 0xFF0EA5E9, 0xFFE0F2FE, Modifier.weight(1f), onMed)
-        ShortcutCard("Lịch hẹn", "calendar_month", 0xFFA855F7, 0xFFF3E8FF, Modifier.weight(1f), onAppt)
-        ShortcutCard("Tiêm chủng", "syringe", 0xFF0097A7, 0xFFE0F7FA, Modifier.weight(1f), onVac)
+        ShortcutCard(stringResource(R.string.dashboard_medication_shortcut), "pill", 0xFF0EA5E9, 0xFFE0F2FE, Modifier.weight(1f), onMed)
+        ShortcutCard(stringResource(R.string.dashboard_appointment_shortcut), "calendar_month", 0xFFA855F7, 0xFFF3E8FF, Modifier.weight(1f), onAppt)
+        ShortcutCard(stringResource(R.string.dashboard_vaccination_shortcut), "syringe", 0xFF0097A7, 0xFFE0F7FA, Modifier.weight(1f), onVac)
     }
 }
 
@@ -436,9 +439,9 @@ fun HeroCard(memberCount: Int, unreadCount: Int, medCount: Int) {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Column {
-                    Text("Hôm nay", style = MediCareTextStyles.bodyMd, color = Color.White.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.dashboard_today), style = MediCareTextStyles.bodyMd, color = Color.White.copy(alpha = 0.7f))
                     Text(
-                        if (unreadCount > 0) "Có việc cần chú ý" else "Mọi thứ đều ổn",
+                        if (unreadCount > 0) stringResource(R.string.dashboard_attention) else stringResource(R.string.dashboard_all_good),
                         style = MediCareTextStyles.headlineLg,
                         color = Color.White
                     )
@@ -446,9 +449,9 @@ fun HeroCard(memberCount: Int, unreadCount: Int, medCount: Int) {
                 Icon(Icons.Default.WbSunny, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(40.dp))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassModule("Thành viên", memberCount.toString(), Modifier.weight(1f))
-                GlassModule("Nhắc nhở", unreadCount.toString(), Modifier.weight(1f))
-                GlassModule("Thuốc hôm nay", medCount.toString(), Modifier.weight(1f))
+                GlassModule(stringResource(R.string.dashboard_members_stat), memberCount.toString(), Modifier.weight(1f))
+                GlassModule(stringResource(R.string.dashboard_reminders_stat), unreadCount.toString(), Modifier.weight(1f))
+                GlassModule(stringResource(R.string.dashboard_medication_stat), medCount.toString(), Modifier.weight(1f))
             }
         }
     }
@@ -464,7 +467,7 @@ fun GlassModule(label: String, value: String, modifier: Modifier) {
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label.uppercase(), style = MediCareTextStyles.labelSm.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+        Text(label.uppercase(Locale.ROOT), style = MediCareTextStyles.labelSm.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(AppSpacing.xs))
         Text(value, style = MediCareTextStyles.labelMd, color = Color.White)
     }
@@ -473,7 +476,7 @@ fun GlassModule(label: String, value: String, modifier: Modifier) {
 @Composable
 fun TasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask) -> Unit) {
     Column {
-        Text("HÔM NAY CẦN LÀM", style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
+        Text(stringResource(R.string.dashboard_tasks_today), style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
         Spacer(modifier = Modifier.height(AppSpacing.md))
 
         if (tasks.isEmpty()) {
@@ -490,7 +493,7 @@ fun TasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask) -> Uni
                     }
                     Spacer(modifier = Modifier.width(AppSpacing.lg))
                     Column {
-                        Text("Công việc hôm nay đã hoàn tất", style = MediCareTextStyles.labelLg.copy(fontSize = 15.sp), color = TextPrimary)
+                        Text(stringResource(R.string.dashboard_tasks_complete), style = MediCareTextStyles.labelLg.copy(fontSize = 15.sp), color = TextPrimary)
                     }
                 }
             }
@@ -543,7 +546,7 @@ fun TasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask) -> Uni
 @Composable
 fun TomorrowTasksSection(tasks: List<DashboardTask>, onTaskClick: (DashboardTask) -> Unit) {
     Column {
-        Text("NGÀY MAI CẦN LÀM", style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
+        Text(stringResource(R.string.dashboard_tasks_tomorrow), style = MediCareTextStyles.overline, color = Color(0xFF94A3B8))
         Spacer(modifier = Modifier.height(AppSpacing.md))
 
         tasks.forEach { task ->
@@ -604,7 +607,7 @@ fun HealthBriefCard(text: String) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
                 Spacer(modifier = Modifier.width(AppSpacing.sm + 2.dp))
-                Text("TÓM TẮT SỨC KHỎE", style = MediCareTextStyles.overline.copy(letterSpacing = 1.sp), color = Color(0xFF0047AB))
+                Text(stringResource(R.string.dashboard_health_summary), style = MediCareTextStyles.overline.copy(letterSpacing = 1.sp), color = Color(0xFF0047AB))
             }
             Spacer(modifier = Modifier.height(AppSpacing.md))
             Text("\"$text\"", style = MediCareTextStyles.bodyMd.copy(fontStyle = FontStyle.Italic, lineHeight = 22.sp), color = TextPrimary)
