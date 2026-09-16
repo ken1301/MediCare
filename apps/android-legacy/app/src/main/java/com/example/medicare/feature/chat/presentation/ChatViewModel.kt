@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -46,6 +47,7 @@ class ChatViewModel(
 ) : ViewModel() {
     private var reconnectJob: Job? = null
     private var countdownJob: Job? = null
+    private val pendingMutationKeys = ConcurrentHashMap.newKeySet<String>()
     private var reconnectAttempt = 0
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -308,20 +310,30 @@ class ChatViewModel(
     }
 
     fun leaveGroup(onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (groupId <= 0L) {
+            onError("Phòng trò chuyện không hợp lệ")
+            return
+        }
+        if (!claimMutation("leave-group", onError)) return
         viewModelScope.launch {
-            runCatching {
+            try {
                 withContext(ioDispatcher) {
                     repository.leaveGroup(groupId)
                 }
-            }.onSuccess {
                 onSuccess()
-            }.onFailure {
-                onError(it.userMessage("Không thể rời nhóm"))
+            } catch (error: Throwable) {
+                onError(error.userMessage("Không thể rời nhóm"))
+            } finally {
+                releaseMutation("leave-group")
             }
         }
     }
 
     fun kickMember(userId: Long, reason: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (groupId <= 0L) {
+            onError("Phòng trò chuyện không hợp lệ")
+            return
+        }
         if (userId <= 0L) {
             onError("Thành viên không hợp lệ")
             return
@@ -330,20 +342,27 @@ class ChatViewModel(
             onError("Lý do mời thành viên rời nhóm không được để trống")
             return
         }
+        val mutationKey = "kick:$userId"
+        if (!claimMutation(mutationKey, onError)) return
         viewModelScope.launch {
-            runCatching {
+            try {
                 withContext(ioDispatcher) {
                     repository.kickMember(groupId, userId, reason.trim())
                 }
-            }.onSuccess {
                 onSuccess()
-            }.onFailure {
-                onError(it.userMessage("Không thể mời thành viên rời nhóm"))
+            } catch (error: Throwable) {
+                onError(error.userMessage("Không thể mời thành viên rời nhóm"))
+            } finally {
+                releaseMutation(mutationKey)
             }
         }
     }
 
     fun reportMessage(messageId: Long, reason: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        if (groupId <= 0L) {
+            onError("Phòng trò chuyện không hợp lệ")
+            return
+        }
         if (messageId <= 0L) {
             onError("Tin nhắn không hợp lệ")
             return
@@ -352,17 +371,30 @@ class ChatViewModel(
             onError("Lý do báo cáo không được để trống")
             return
         }
+        val mutationKey = "report:$messageId"
+        if (!claimMutation(mutationKey, onError)) return
         viewModelScope.launch {
-            runCatching {
+            try {
                 withContext(ioDispatcher) {
                     repository.reportMessage(messageId, reason.trim())
                 }
-            }.onSuccess {
                 onSuccess()
-            }.onFailure {
-                onError(it.userMessage("Không thể báo cáo tin nhắn"))
+            } catch (error: Throwable) {
+                onError(error.userMessage("Không thể báo cáo tin nhắn"))
+            } finally {
+                releaseMutation(mutationKey)
             }
         }
+    }
+
+    private fun claimMutation(key: String, onError: (String) -> Unit): Boolean {
+        if (pendingMutationKeys.add(key)) return true
+        onError("Thao tác đang được xử lý")
+        return false
+    }
+
+    private fun releaseMutation(key: String) {
+        pendingMutationKeys.remove(key)
     }
 
     override fun onCleared() {
