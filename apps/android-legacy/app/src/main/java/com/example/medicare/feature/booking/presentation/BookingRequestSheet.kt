@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -33,9 +34,13 @@ fun BookingRequestSheet(
     onSubmitRequest: (doctorId: Long, requestType: BookingRequestType, note: String, preferredTimeNote: String?) -> Unit,
     isLoading: Boolean
 ) {
-    var selectedType by remember { mutableStateOf(BookingRequestType.ONLINE_CHAT) }
-    var note by remember { mutableStateOf("") }
-    var preferredTime by remember { mutableStateOf("") }
+    var selectedTypeName by rememberSaveable(doctorId) {
+        mutableStateOf(BookingRequestType.ONLINE_CHAT.name)
+    }
+    val selectedType = runCatching { BookingRequestType.valueOf(selectedTypeName) }
+        .getOrDefault(BookingRequestType.ONLINE_CHAT)
+    var note by rememberSaveable(doctorId) { mutableStateOf("") }
+    var preferredTime by rememberSaveable(doctorId) { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -66,14 +71,14 @@ fun BookingRequestSheet(
                     title = stringResource(com.example.medicare.R.string.booking_online_title),
                     description = stringResource(com.example.medicare.R.string.booking_online_description),
                     isSelected = selectedType == BookingRequestType.ONLINE_CHAT,
-                    onClick = { selectedType = BookingRequestType.ONLINE_CHAT },
+                    onClick = { selectedTypeName = BookingRequestType.ONLINE_CHAT.name },
                     modifier = Modifier.weight(1f)
                 )
                 TypeOption(
                     title = stringResource(com.example.medicare.R.string.booking_offline_title),
                     description = stringResource(com.example.medicare.R.string.booking_offline_description),
                     isSelected = selectedType == BookingRequestType.OFFLINE_CLINIC,
-                    onClick = { selectedType = BookingRequestType.OFFLINE_CLINIC },
+                    onClick = { selectedTypeName = BookingRequestType.OFFLINE_CLINIC.name },
                     modifier = Modifier.weight(1f)
                 )
             }
