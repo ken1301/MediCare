@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,11 @@ private const val MAX_VACCINE_NAME_LENGTH = 200
 private const val MAX_VACCINE_LOCATION_LENGTH = 200
 private const val MAX_VACCINE_NOTES_LENGTH = 2000
 
+private val vaccinationDateSaver = Saver<MutableState<Date>, Long>(
+    save = { it.value.time },
+    restore = { mutableStateOf(Date(it)) }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddVaccinationScheduleScreen(
@@ -71,12 +78,14 @@ fun AddVaccinationScheduleScreen(
     val clinicAccessibilityLabel = stringResource(R.string.vaccination_location_label)
     val notesAccessibilityLabel = stringResource(R.string.vaccination_notes_label)
 
-    var vaccineName by remember { mutableStateOf("") }
-    var selectedDose by remember { mutableIntStateOf(1) }
-    var isCompleted by remember { mutableStateOf(true) }
-    var selectedDate by remember { mutableStateOf(Date()) }
-    var clinicName by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+    var vaccineName by rememberSaveable(profileId, doseId) { mutableStateOf("") }
+    var selectedDose by rememberSaveable(profileId, doseId) { mutableIntStateOf(1) }
+    var isCompleted by rememberSaveable(profileId, doseId) { mutableStateOf(true) }
+    var selectedDate by rememberSaveable(profileId, doseId, saver = vaccinationDateSaver) {
+        mutableStateOf(Date())
+    }
+    var clinicName by rememberSaveable(profileId, doseId) { mutableStateOf("") }
+    var notes by rememberSaveable(profileId, doseId) { mutableStateOf("") }
     val dateAccessibilityLabel = stringResource(if (isCompleted) R.string.vaccination_completed_date_label else R.string.vaccination_planned_date_label)
 
     val dateFormat = remember {
@@ -91,7 +100,7 @@ fun AddVaccinationScheduleScreen(
     }
 
     val isEdit = doseId != null
-    var hasPrefilledEdit by remember(profileId, doseId) { mutableStateOf(false) }
+    var hasPrefilledEdit by rememberSaveable(profileId, doseId) { mutableStateOf(false) }
     var hasAttemptedLoad by remember(profileId, doseId) { mutableStateOf(false) }
     val editingDose = remember(uiState.vaccinationGroups, uiState.profileId, profileId, vaccineId, doseId) {
         if (uiState.profileId != profileId) {
