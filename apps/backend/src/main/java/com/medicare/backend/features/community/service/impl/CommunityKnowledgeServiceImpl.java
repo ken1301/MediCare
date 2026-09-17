@@ -493,7 +493,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     public List<GroupCreationRequestResponse> getMyGroupRequests() {
         User currentUser = getCurrentUser();
         ensureDoctorAccess(currentUser);
-        return groupCreationRequestRepository.findAllByRequesterIdOrderByCreatedAtDesc(currentUser.getId())
+        return groupCreationRequestRepository.findTop100ByRequesterIdOrderByCreatedAtDescIdDesc(currentUser.getId())
                 .stream()
                 .map(this::toGroupCreationRequestResponse)
                 .toList();
@@ -513,7 +513,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Transactional(readOnly = true)
     public List<GroupCreationRequestResponse> getAdminGroupRequests() {
         ensureAdminAccess(getCurrentUser());
-        return groupCreationRequestRepository.findAllByOrderByCreatedAtDesc()
+        return groupCreationRequestRepository.findTop100ByOrderByCreatedAtDescIdDesc()
                 .stream()
                 .map(this::toGroupCreationRequestResponse)
                 .toList();
@@ -934,7 +934,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         getChatGroupOrThrow(groupId);
         ensureCanEnterGroup(groupId, currentUser);
 
-        return membershipRepository.findAllByGroupIdWithUserOrderByGroupRoleDescJoinedAtAsc(groupId)
+        return membershipRepository.findTop100ByGroupIdOrderByGroupRoleDescJoinedAtAscIdAsc(groupId)
                 .stream()
                 .map(membership -> toGroupMemberResponse(membership, currentUser))
                 .toList();

@@ -23,7 +23,13 @@ public interface GroupCreationRequestRepository extends JpaRepository<GroupCreat
     List<GroupCreationRequest> findAllByOrderByCreatedAtDesc();
 
     @EntityGraph(attributePaths = {"requester", "reviewer"})
+    List<GroupCreationRequest> findTop100ByOrderByCreatedAtDescIdDesc();
+
+    @EntityGraph(attributePaths = {"requester", "reviewer"})
     List<GroupCreationRequest> findAllByRequesterIdOrderByCreatedAtDesc(Long requesterId);
+
+    @EntityGraph(attributePaths = {"requester", "reviewer"})
+    List<GroupCreationRequest> findTop100ByRequesterIdOrderByCreatedAtDescIdDesc(Long requesterId);
 
     @EntityGraph(attributePaths = {"requester", "reviewer"})
     @Query(

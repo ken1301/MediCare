@@ -100,6 +100,9 @@ public interface UserGroupMembershipRepository extends JpaRepository<UserGroupMe
     @Query("select membership.group.id as groupId, count(membership.id) as memberCount from UserGroupMembership membership where membership.group.id in :groupIds group by membership.group.id")
     List<GroupMemberCountProjection> countByGroupIdIn(@Param("groupIds") Collection<Long> groupIds);
 
+    @EntityGraph(attributePaths = {"user"})
+    List<UserGroupMembership> findTop100ByGroupIdOrderByGroupRoleDescJoinedAtAscIdAsc(Long groupId);
+
     boolean existsByGroupIdAndUserIdAndGroupRole(Long groupId, Long userId, GroupRole groupRole);
 
     long countByGroupId(Long groupId);
