@@ -1,6 +1,7 @@
 package com.example.medicare.feature.appointment.presentation
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.appointment.data.remote.AppointmentApi
 import com.example.medicare.feature.appointment.data.remote.AppointmentResponse
 import com.example.medicare.feature.appointment.data.remote.CreateAppointmentRequest
@@ -23,6 +24,40 @@ import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppointmentViewModelTest {
+    @Test
+    fun fetchAppointments_consumesAllPagesBeforeSplittingUpcomingAndHistory() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val appointments = (51L downTo 1L).map { id ->
+                AppointmentResponse(
+                    id = id,
+                    healthProfileId = 42L,
+                    doctorName = "Doctor $id",
+                    hospitalName = "Hospital $id",
+                    address = null,
+                    appointmentDate = "2020-09-01T10:00:00Z",
+                    status = "COMPLETED",
+                    notes = null,
+                    resultNotes = null,
+                    createdAt = null,
+                    updatedAt = null,
+                )
+            }
+            val api = FakeAppointmentApi(appointments = appointments)
+            val viewModel = AppointmentViewModel(api, dispatcher)
+
+            viewModel.fetchAppointments(profileId = 42L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(0, 1), api.appointmentPageRequests)
+            val state = viewModel.appointmentState.value as AppointmentState.Success
+            assertEquals((51L downTo 1L).toList(), state.appointmentHistory.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun createAppointmentValidation_rejectsPastOrMalformedInput() {
         val now = java.time.Instant.parse("2026-09-02T10:00:00Z")
@@ -371,6 +406,7 @@ private class FakeAppointmentApi(
 ) : AppointmentApi {
     var cancelCallCount = 0
     var completeCallCount = 0
+    val appointmentPageRequests = mutableListOf<Int>()
     var cancelCompletable: CompletableDeferred<Response<ApiResponse<AppointmentResponse>>>? = null
     var getAppointmentsHandler: (suspend (Long) -> Response<ApiResponse<List<AppointmentResponse>>>)? = null
     override suspend fun getAppointments(
@@ -379,6 +415,33 @@ private class FakeAppointmentApi(
         getAppointmentsError?.let { throw it }
         getAppointmentsHandler?.let { return it(profileId) }
         return Response.success(ApiResponse(success = true, data = appointments))
+    }
+
+    override suspend fun getAppointmentsPage(
+        profileId: Long,
+        page: Int,
+        size: Int,
+    ): Response<ApiResponse<PageResponse<AppointmentResponse>>> {
+        appointmentPageRequests += page
+        val response = getAppointments(profileId)
+        val envelope = response.body()
+        val records = envelope?.data.orEmpty()
+        val totalPages = if (records.isEmpty()) 0 else (records.size + size - 1) / size
+        val content = records.drop(page * size).take(size)
+        return Response.success(
+            ApiResponse(
+                success = response.isSuccessful && envelope?.success == true,
+                data = PageResponse(
+                    content = content,
+                    page = page,
+                    size = size,
+                    totalElements = records.size.toLong(),
+                    totalPages = totalPages,
+                    last = page + 1 >= totalPages,
+                ),
+                message = envelope?.message,
+            )
+        )
     }
 
     override suspend fun createAppointment(

@@ -1,6 +1,7 @@
 package com.example.medicare.feature.appointment.data.remote
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.Body
@@ -8,6 +9,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 data class AppointmentResponse(
     @SerializedName("id") val id: Long,
@@ -37,6 +39,13 @@ interface AppointmentApi {
     suspend fun getAppointments(
         @Path("profileId") profileId: Long
     ): Response<ApiResponse<List<AppointmentResponse>>>
+
+    @GET("/api/v1/health-profiles/{profileId}/appointments/v2")
+    suspend fun getAppointmentsPage(
+        @Path("profileId") profileId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 50
+    ): Response<ApiResponse<PageResponse<AppointmentResponse>>>
 
     @POST("/api/v1/appointments")
     suspend fun createAppointment(

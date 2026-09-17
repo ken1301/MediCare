@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.appointment.data.remote.AppointmentApi
+import com.example.medicare.feature.appointment.data.remote.AppointmentResponse
 import com.example.medicare.feature.appointment.data.remote.CreateAppointmentRequest
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +27,8 @@ private const val CREATE_APPOINTMENT_ERROR = "Không thể tạo lịch hẹn"
 private const val CANCEL_APPOINTMENT_ERROR = "Không thể hủy lịch hẹn"
 private const val COMPLETE_APPOINTMENT_ERROR = "Không thể cập nhật trạng thái"
 private const val DEFAULT_APPOINTMENT_TITLE = "Khám bệnh"
+private const val APPOINTMENT_PAGE_SIZE = 50
+private const val MAX_APPOINTMENT_PAGE_REQUESTS = 1000
 
 private const val MAX_APPOINTMENT_NAME_LENGTH = 200
 private const val MAX_APPOINTMENT_ADDRESS_LENGTH = 500
@@ -130,7 +132,9 @@ class AppointmentViewModel(
             if (appointmentRequestToken.get() != requestToken) return@launch
             _appointmentState.value = AppointmentState.Loading
             try {
-                val responses = api.getAppointments(profileId).requireList(LOAD_APPOINTMENTS_ERROR)
+                val responses = fetchAllAppointmentPages(profileId) {
+                    appointmentRequestToken.get() != requestToken
+                } ?: return@launch
                 if (appointmentRequestToken.get() != requestToken) return@launch
                 if (responses.isEmpty()) {
                     _appointmentState.value = AppointmentState.Empty
@@ -193,6 +197,37 @@ class AppointmentViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun fetchAllAppointmentPages(
+        profileId: Long,
+        shouldStop: () -> Boolean
+    ): List<AppointmentResponse>? {
+        val appointments = mutableListOf<AppointmentResponse>()
+        var requestedPage = 0
+
+        repeat(MAX_APPOINTMENT_PAGE_REQUESTS) {
+            if (shouldStop()) return null
+            val page = api.getAppointmentsPage(
+                profileId,
+                page = requestedPage,
+                size = APPOINTMENT_PAGE_SIZE
+            ).requireData(LOAD_APPOINTMENTS_ERROR)
+            appointments += page.content
+            if (page.last) return appointments
+
+            val nextPage = page.page + 1
+            if (
+                nextPage <= requestedPage ||
+                page.content.isEmpty() ||
+                (page.totalPages > 0 && nextPage >= page.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
     }
 
     fun createAppointment(
