@@ -3,6 +3,7 @@ package com.medicare.backend.core.exception;
 import com.medicare.backend.core.api.ApiResponse;
 import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -93,6 +94,18 @@ class GlobalExceptionHandlerTest {
     void handleClientPayloadError_returnsBadRequestWithoutInternalDetails() {
         ResponseEntity<ApiResponse<Void>> response = handler.handleClientPayloadError(
                 new MissingServletRequestParameterException("page", "int")
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Dữ liệu yêu cầu không đúng định dạng.", response.getBody().getMessage());
+    }
+
+    @Test
+    void handleClientPayloadError_mapsUnsupportedMediaTypeToBadRequest() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleClientPayloadError(
+                new HttpMediaTypeNotSupportedException("application/x-www-form-urlencoded")
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
