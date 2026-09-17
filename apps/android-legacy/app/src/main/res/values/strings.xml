@@ -944,4 +944,27 @@
     <string name="community_wiki_like">Thích</string>
     <string name="community_wiki_default_initial">N</string>
     <string name="community_wiki_default_user">Người dùng MediCare</string>
+    <string name="consultation_inbox_load_error_title">Không thể tải danh sách tư vấn</string>
+    <string name="consultation_inbox_empty_icon">Chưa có cuộc tư vấn</string>
+    <string name="consultation_inbox_empty_title">Chưa có cuộc tư vấn nào</string>
+    <string name="consultation_inbox_empty_message">Các cuộc tư vấn riêng tư được chấp nhận sẽ hiển thị tại đây.</string>
+    <string name="consultation_inbox_active_section">Đang tư vấn</string>
+    <string name="consultation_inbox_restricted_section">Đã hạn chế nhắn tin</string>
+    <string name="consultation_inbox_completed_section">Đã kết thúc</string>
+    <string name="consultation_inbox_other_section">Khác</string>
+    <string name="consultation_inbox_default_doctor">Bác sĩ MediCare</string>
+    <string name="consultation_inbox_default_patient">Bệnh nhân MediCare</string>
+    <string name="consultation_inbox_avatar">Ảnh đại diện %1$s</string>
+    <string name="consultation_inbox_completed_hint">Phiên tư vấn đã lưu trữ</string>
+    <string name="consultation_inbox_restricted_hint">Nhắn tin đã bị hạn chế</string>
+    <string name="consultation_inbox_active_hint">Chạm để tiếp tục cuộc tư vấn</string>
+    <string name="consultation_inbox_approved_hint">Chạm để mở phòng tư vấn</string>
+    <string name="consultation_inbox_other_hint">Chạm để xem chi tiết cuộc tư vấn</string>
+    <string name="consultation_status_approved">Đã duyệt</string>
+    <string name="consultation_status_active">Đang tư vấn</string>
+    <string name="consultation_status_completed">Đã kết thúc</string>
+    <string name="consultation_status_restricted">Hạn chế</string>
+    <string name="consultation_status_cancelled">Đã hủy</string>
+    <string name="consultation_status_rejected">Đã từ chối</string>
+    <string name="consultation_status_pending">Chờ xử lý</string>
 </resources>

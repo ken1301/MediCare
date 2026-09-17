@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.components.MediCareAvatar
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingStatus
@@ -92,7 +94,7 @@ fun ConsultationInboxPane(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
-                        text = "Không thể tải danh sách tư vấn",
+                        text = stringResource(R.string.consultation_inbox_load_error_title),
                         color = Color(0xFF0F172A),
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
@@ -113,7 +115,7 @@ fun ConsultationInboxPane(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Thử lại", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.common_retry), color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -127,20 +129,20 @@ fun ConsultationInboxPane(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
-                        contentDescription = "Empty",
+                        contentDescription = stringResource(R.string.consultation_inbox_empty_icon),
                         modifier = Modifier.size(48.dp),
                         tint = Color(0xFFCBD5E1)
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Chưa có cuộc tư vấn nào",
+                        text = stringResource(R.string.consultation_inbox_empty_title),
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF475569),
                         fontSize = 18.sp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Các cuộc tư vấn riêng tư được chấp nhận sẽ hiển thị tại đây.",
+                        text = stringResource(R.string.consultation_inbox_empty_message),
                         color = Color(0xFF64748B),
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center
@@ -162,7 +164,7 @@ fun ConsultationInboxPane(
                 ) {
                     if (active.isNotEmpty()) {
                         item {
-                            SectionHeader(label = "Đang tư vấn", color = Color(0xFF22C55E))
+                            SectionHeader(label = stringResource(R.string.consultation_inbox_active_section), color = Color(0xFF22C55E))
                         }
                         items(active, key = { it.id }) { thread ->
                             ConsultationThreadCard(
@@ -175,7 +177,7 @@ fun ConsultationInboxPane(
 
                     if (restricted.isNotEmpty()) {
                         item {
-                            SectionHeader(label = "Đã hạn chế nhắn tin", color = Color(0xFFF59E0B))
+                            SectionHeader(label = stringResource(R.string.consultation_inbox_restricted_section), color = Color(0xFFF59E0B))
                         }
                         items(restricted, key = { it.id }) { thread ->
                             ConsultationThreadCard(
@@ -188,7 +190,7 @@ fun ConsultationInboxPane(
 
                     if (completed.isNotEmpty()) {
                         item {
-                            SectionHeader(label = "Đã kết thúc", color = Color(0xFF64748B))
+                            SectionHeader(label = stringResource(R.string.consultation_inbox_completed_section), color = Color(0xFF64748B))
                         }
                         items(completed, key = { it.id }) { thread ->
                             ConsultationThreadCard(
@@ -201,7 +203,7 @@ fun ConsultationInboxPane(
 
                     if (others.isNotEmpty()) {
                         item {
-                            SectionHeader(label = "Khác", color = Color(0xFF64748B))
+                            SectionHeader(label = stringResource(R.string.consultation_inbox_other_section), color = Color(0xFF64748B))
                         }
                         items(others, key = { it.id }) { thread ->
                             ConsultationThreadCard(
@@ -238,9 +240,9 @@ fun ConsultationThreadCard(
 ) {
     val isPatient = currentUserId != null && thread.patientId == currentUserId
     val counterpartName = if (isPatient) {
-        thread.doctorFullName.ifBlank { "Bác sĩ MediCare" }.let { "BS. $it" }
+        thread.doctorFullName.ifBlank { stringResource(R.string.consultation_inbox_default_doctor) }.let { "BS. $it" }
     } else {
-        thread.patientFullName.ifBlank { "Bệnh nhân MediCare" }
+        thread.patientFullName.ifBlank { stringResource(R.string.consultation_inbox_default_patient) }
     }
 
     val counterpartAvatar = if (isPatient) {
@@ -264,7 +266,7 @@ fun ConsultationThreadCard(
             MediCareAvatar(
                 avatarUrl = counterpartAvatar,
                 displayName = counterpartName,
-                contentDescription = "Avatar $counterpartName",
+                contentDescription = stringResource(R.string.consultation_inbox_avatar, counterpartName),
                 modifier = Modifier.size(52.dp),
             )
 
@@ -302,11 +304,11 @@ fun ConsultationThreadCard(
 
                 Text(
                     text = when (thread.status) {
-                        BookingStatus.COMPLETED -> "Phiên tư vấn đã lưu trữ"
-                        BookingStatus.RESTRICTED -> "Nhắn tin đã bị hạn chế"
-                        BookingStatus.ACTIVE -> "Chạm để tiếp tục cuộc tư vấn"
-                        BookingStatus.APPROVED -> "Chạm để mở phòng tư vấn"
-                        else -> "Chạm để xem chi tiết cuộc tư vấn"
+                        BookingStatus.COMPLETED -> stringResource(R.string.consultation_inbox_completed_hint)
+                        BookingStatus.RESTRICTED -> stringResource(R.string.consultation_inbox_restricted_hint)
+                        BookingStatus.ACTIVE -> stringResource(R.string.consultation_inbox_active_hint)
+                        BookingStatus.APPROVED -> stringResource(R.string.consultation_inbox_approved_hint)
+                        else -> stringResource(R.string.consultation_inbox_other_hint)
                     },
                     color = if (thread.status == BookingStatus.RESTRICTED) Color(0xFFF59E0B) else Color(0xFF64748B),
                     fontSize = 14.sp,
@@ -318,14 +320,15 @@ fun ConsultationThreadCard(
     }
 }
 
+@Composable
 private fun BookingStatus.toInboxStatus(): Pair<Color, String> {
     return when (this) {
-        BookingStatus.APPROVED -> Color(0xFF22C55E) to "Đã duyệt"
-        BookingStatus.ACTIVE -> Color(0xFF3B82F6) to "Đang tư vấn"
-        BookingStatus.COMPLETED -> Color(0xFF64748B) to "Đã kết thúc"
-        BookingStatus.RESTRICTED -> Color(0xFFF59E0B) to "Hạn chế"
-        BookingStatus.CANCELLED -> Color(0xFFDC2626) to "Đã hủy"
-        BookingStatus.REJECTED -> Color(0xFFDC2626) to "Đã từ chối"
-        BookingStatus.PENDING -> Color(0xFF64748B) to "Chờ xử lý"
+        BookingStatus.APPROVED -> Color(0xFF22C55E) to stringResource(R.string.consultation_status_approved)
+        BookingStatus.ACTIVE -> Color(0xFF3B82F6) to stringResource(R.string.consultation_status_active)
+        BookingStatus.COMPLETED -> Color(0xFF64748B) to stringResource(R.string.consultation_status_completed)
+        BookingStatus.RESTRICTED -> Color(0xFFF59E0B) to stringResource(R.string.consultation_status_restricted)
+        BookingStatus.CANCELLED -> Color(0xFFDC2626) to stringResource(R.string.consultation_status_cancelled)
+        BookingStatus.REJECTED -> Color(0xFFDC2626) to stringResource(R.string.consultation_status_rejected)
+        BookingStatus.PENDING -> Color(0xFF64748B) to stringResource(R.string.consultation_status_pending)
     }
 }
