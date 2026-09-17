@@ -95,7 +95,7 @@ fun ChatScreen(
     val normalizedGroupRole = state.myRole?.uppercase()
     val canSend = state.inputText.isNotBlank() && state.slowCountdown == 0 && !state.isSending
     val canManageMembers = normalizedAppRole == "ADMIN" || normalizedGroupRole == "HOST"
-    val isFallbackMode = !state.isConnected && state.error?.contains("Đã lưu", ignoreCase = true) == true
+    val isFallbackMode = !state.isConnected && state.isFallbackSuccess
     val leaveGroupSuccessMessage = stringResource(com.example.medicare.R.string.chat_leave_group_success)
     val removeMemberSuccessMessage = stringResource(com.example.medicare.R.string.chat_remove_member_success)
     val memberIdUnavailableMessage = stringResource(com.example.medicare.R.string.chat_member_id_unavailable)
@@ -570,8 +570,7 @@ fun ChatScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 } else if (!errorMsg.isNullOrBlank()) {
-                    val isFallbackSuccess = errorMsg.contains("Đã lưu", ignoreCase = true)
-                    val textColor = if (isFallbackSuccess) Color(0xFF0F766E) else Color(0xFFDC2626)
+                    val textColor = if (state.isFallbackSuccess) Color(0xFF0F766E) else Color(0xFFDC2626)
                     Text(
                         text = errorMsg,
                         color = textColor,

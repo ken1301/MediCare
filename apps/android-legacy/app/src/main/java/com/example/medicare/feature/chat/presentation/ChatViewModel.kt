@@ -34,6 +34,7 @@ data class ChatUiState(
     val isConnected: Boolean = false,
     val error: String? = null,
     val connectionStatusHint: String? = null,
+    val isFallbackSuccess: Boolean = false,
     val slowCountdown: Int = 0,
     val isSending: Boolean = false,
     val canRetry: Boolean = true,
@@ -69,7 +70,7 @@ class ChatViewModel(
             viewModelScope.launch {
                 networkStateProvider.isOnline.drop(1).collect { online ->
                     if (!online) {
-                        _uiState.update { it.copy(isConnected = false, connectionStatusHint = "Mất kết nối mạng") }
+                        _uiState.update { it.copy(isConnected = false, isFallbackSuccess = false, connectionStatusHint = "Mất kết nối mạng") }
                     } else if (!_uiState.value.isConnected) {
                         reconnectJob?.cancel()
                         reconnectJob = null
@@ -91,7 +92,7 @@ class ChatViewModel(
         loadGroupPreview()
         loadHistory()
         if (networkStateProvider.isOnline.value) connect()
-        else _uiState.update { it.copy(isConnected = false, connectionStatusHint = "Mất kết nối mạng") }
+        else _uiState.update { it.copy(isConnected = false, isFallbackSuccess = false, connectionStatusHint = "Mất kết nối mạng") }
     }
 
     fun sendMessage() {
@@ -100,7 +101,7 @@ class ChatViewModel(
 
         val socketReady = _uiState.value.isConnected
         val requestToken = sendRequestToken.incrementAndGet()
-        _uiState.update { it.copy(inputText = "", isSending = true, error = null) }
+        _uiState.update { it.copy(inputText = "", isSending = true, error = null, isFallbackSuccess = false) }
 
         viewModelScope.launch {
             if (socketReady) {
@@ -128,6 +129,7 @@ class ChatViewModel(
                 _uiState.update { current ->
                         current.copy(
                             isSending = false,
+                            isFallbackSuccess = false,
                             inputText = content,
                             messages = current.messages.filterNot { it.id == optimistic.id },
                             error = "Không thể gửi realtime. Nội dung được giữ lại, hãy thử lại qua kết nối dự phòng.",
@@ -140,6 +142,7 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     isSending = false,
+                    isFallbackSuccess = false,
                     messages = listOf(optimistic) + it.messages,
                     error = null,
                 )
@@ -151,6 +154,7 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     isSending = false,
+                    isFallbackSuccess = false,
                     inputText = content,
                     error = "Kết nối realtime đã thay đổi. Nội dung được giữ lại, hãy thử lại.",
                 )
@@ -173,6 +177,7 @@ class ChatViewModel(
                 }
                 current.copy(
                     isSending = false,
+                    isFallbackSuccess = true,
                     messages = updatedMessages,
                     error = successMessage,
                 )
@@ -184,6 +189,7 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     isSending = false,
+                    isFallbackSuccess = false,
                     inputText = content,
                     error = error.userMessage("Không thể gửi tin nhắn. Vui lòng thử lại."),
                 )
@@ -194,7 +200,7 @@ class ChatViewModel(
     private fun loadHistory() {
         val requestToken = historyLoadToken.incrementAndGet()
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            _uiState.update { it.copy(isLoading = true, error = null, isFallbackSuccess = false) }
             runCatching {
                 withContext(ioDispatcher) {
                     repository.loadHistory(groupId)
@@ -207,6 +213,7 @@ class ChatViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        isFallbackSuccess = false,
                         error = error.userMessage("Không thể tải lịch sử tin nhắn"),
                     )
                 }
@@ -236,7 +243,7 @@ class ChatViewModel(
                 when (event) {
                     ChatRepositoryEvent.Connected -> {
                         reconnectAttempt = 0
-                        _uiState.update { it.copy(isConnected = true, error = null) }
+                        _uiState.update { it.copy(isConnected = true, isFallbackSuccess = false, error = null) }
                     }
 
                     is ChatRepositoryEvent.Disconnected -> {

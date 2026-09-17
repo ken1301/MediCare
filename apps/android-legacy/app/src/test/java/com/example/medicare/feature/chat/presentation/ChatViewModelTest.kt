@@ -198,6 +198,27 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun restFallback_marksTypedSuccessStateWithoutParsingMessageCopy() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeChatDataSource()
+            val viewModel = ChatViewModel(7L, repository, ioDispatcher = dispatcher)
+
+            runCurrent()
+            viewModel.onInputChange("hello")
+            viewModel.sendMessage()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.isFallbackSuccess)
+            assertTrue(viewModel.uiState.value.error?.isNotBlank() == true)
+            assertEquals(1, repository.restCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun moderationActions_areSingleFlightPerTargetAndReleaseAfterCompletion() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
