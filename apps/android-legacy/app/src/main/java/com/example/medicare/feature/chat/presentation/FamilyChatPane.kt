@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.chat.presentation.components.MessageBubble
@@ -75,9 +77,9 @@ fun FamilyChatDirectoryPane(
     if (families.isEmpty()) {
         FamilyChatEmptyState(
             icon = Icons.Default.Home,
-            title = "Chưa có gia đình",
-            description = "Hãy tạo hoặc tham gia gia đình trước để bắt đầu trò chuyện.",
-            actionLabel = "Mở tab Thành viên",
+            title = stringResource(R.string.family_chat_no_family_title),
+            description = stringResource(R.string.family_chat_no_family_description),
+            actionLabel = stringResource(R.string.family_chat_open_members),
             onAction = onOpenMembersTab,
         )
         return
@@ -148,9 +150,9 @@ fun FamilyChatPane(
                 ) {
                     FamilyChatEmptyState(
                         icon = Icons.AutoMirrored.Filled.Chat,
-                        title = "Không thể tải lịch sử chat",
+                        title = stringResource(R.string.chat_history_load_error),
                         description = state.error.orEmpty(),
-                        actionLabel = "Thử lại",
+                        actionLabel = stringResource(R.string.common_retry),
                         onAction = viewModel::retry,
                     )
                 }
@@ -164,8 +166,8 @@ fun FamilyChatPane(
                 ) {
                     FamilyChatEmptyState(
                         icon = Icons.AutoMirrored.Filled.Chat,
-                        title = "Chưa có tin nhắn nào",
-                        description = "Hãy gửi lời chào đầu tiên đến tổ ấm của bạn.",
+                        title = stringResource(R.string.family_chat_empty_title),
+                        description = stringResource(R.string.family_chat_empty_description),
                     )
                 }
             }
@@ -198,7 +200,7 @@ fun FamilyChatPane(
                                     )
                                 } else {
                                     TextButton(onClick = viewModel::loadMore) {
-                                        Text("Tải thêm tin nhắn cũ")
+                                        Text(stringResource(R.string.family_chat_load_older))
                                     }
                                 }
                             }
@@ -239,14 +241,14 @@ private fun FamilyChatFamilyList(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
             ) {
                 Text(
-                    text = "Chọn phòng trò chuyện gia đình",
+                    text = stringResource(R.string.family_chat_directory_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF0F172A),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Mỗi gia đình có một phòng trò chuyện riêng cho cả nhà.",
+                    text = stringResource(R.string.family_chat_directory_description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFF64748B),
                 )
@@ -317,13 +319,17 @@ private fun FamilyChatFamilyCard(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${family.memberCount} thành viên • ${family.ownerName}",
+                    text = stringResource(
+                        R.string.family_chat_family_summary,
+                        family.memberCount,
+                        family.ownerName
+                    ),
                     fontSize = 13.sp,
                     color = Color(0xFF64748B),
                 )
             }
             Text(
-                text = "Mở",
+                text = stringResource(R.string.family_chat_open),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = PrimaryBlue,
@@ -355,7 +361,7 @@ private fun FamilyChatHeader(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Quay lại danh sách gia đình",
+                        contentDescription = stringResource(R.string.family_chat_back_to_families),
                         tint = Color(0xFF0369A1),
                     )
                 }
@@ -383,7 +389,7 @@ private fun FamilyChatHeader(
                         color = Color(0xFF0F172A),
                     )
                     Text(
-                        text = "$memberCount thành viên",
+                        text = stringResource(R.string.family_chat_member_count, memberCount),
                         fontSize = 12.sp,
                         color = Color(0xFF64748B),
                         fontWeight = FontWeight.Medium,
@@ -443,7 +449,9 @@ private fun FamilyChatComposer(
                         .heightIn(min = 44.dp, max = 112.dp),
                     placeholder = {
                         Text(
-                            text = if (isSending) "Đang gửi..." else "Nhập tin nhắn gia đình...",
+                            text = stringResource(
+                                if (isSending) R.string.chat_sending else R.string.family_chat_input_placeholder
+                            ),
                             color = Color(0xFF94A3B8),
                         )
                     },
@@ -474,7 +482,7 @@ private fun FamilyChatComposer(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Gửi tin nhắn",
+                            contentDescription = stringResource(R.string.common_send),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp),
                         )
