@@ -39,7 +39,8 @@ class TokenAuthenticator(
     )
 
     override fun authenticate(route: Route?, response: Response): Request? {
-        val rejectedAccessToken = response.request.bearerToken()
+        // A 401 from an unauthenticated/public request must not refresh or expire the user session.
+        val rejectedAccessToken = response.request.bearerToken() ?: return null
         if (responseCount(response) >= 2) {
             refreshCoordinator.expireAfterRejectedRetry(rejectedAccessToken)
             return null
@@ -79,12 +80,6 @@ class TokenAuthenticator(
         }
     }
 
-    private fun Request.bearerToken(): String? = header("Authorization")
-        ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
-        ?.substringAfter(' ')
-        ?.trim()
-        ?.takeIf { it.isNotBlank() }
-
     private fun responseCount(response: Response): Int {
         var count = 1
         var prior = response.priorResponse
@@ -95,6 +90,12 @@ class TokenAuthenticator(
         return count
     }
 }
+
+internal fun Request.bearerToken(): String? = header("Authorization")
+    ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+    ?.substringAfter(' ')
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
 
 internal fun classifyRefreshFailure(statusCode: Int): RefreshAttempt =
     if (statusCode == 400 || statusCode == 401 || statusCode == 403) {

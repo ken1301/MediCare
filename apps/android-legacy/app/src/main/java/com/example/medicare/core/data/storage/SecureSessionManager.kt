@@ -231,7 +231,7 @@ class SecureSessionManager(private val context: Context) {
         expectedGeneration: Long? = null
     ): Boolean {
         val write: () -> Boolean = {
-            encryptedPrefs.edit {
+            encryptedPrefs.edit(commit = true) {
                 putString(ACCESS_TOKEN_KEY, accessToken)
                 putString(REFRESH_TOKEN_KEY, refreshToken)
                 if (!familyId.isNullOrBlank()) {
@@ -279,16 +279,16 @@ class SecureSessionManager(private val context: Context) {
         }.getOrNull()
 
         runCatching {
-            encryptedPrefs.edit { clear() }
+            encryptedPrefs.edit(commit = true) {
+                clear()
+                if (onboardingDone != null) {
+                    putString(ONBOARDING_DONE_KEY, onboardingDone)
+                }
+            }
         }.onFailure {
             android.util.Log.e("SecureSessionManager", "EncryptedSharedPreferences clear failed (exception=${it::class.simpleName})")
         }
 
-        if (onboardingDone != null) {
-            runCatching {
-                encryptedPrefs.edit { putString(ONBOARDING_DONE_KEY, onboardingDone) }
-            }
-        }
         _tokenFlow.value = null
         _refreshTokenFlow.value = null
         _familyIdFlow.value = null
