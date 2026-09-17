@@ -58,10 +58,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.components.MediCareAvatar
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.booking.domain.model.BookingStatus
@@ -116,7 +118,7 @@ fun ConsultationRoomScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Trở về")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -137,7 +139,7 @@ fun ConsultationRoomScreen(
                             onClick = { showDoctorMenu = true },
                             enabled = !state.isActionLoading
                         ) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn", tint = Color(0xFF1E293B))
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.consultation_options), tint = Color(0xFF1E293B))
                         }
                         DropdownMenu(
                             expanded = showDoctorMenu,
@@ -145,7 +147,7 @@ fun ConsultationRoomScreen(
                         ) {
                             if (controllableThread.status != BookingStatus.RESTRICTED) {
                                 DropdownMenuItem(
-                                    text = { Text("Hạn chế nhắn tin", color = Color(0xFFF59E0B)) },
+                                    text = { Text(stringResource(R.string.consultation_restrict_messaging), color = Color(0xFFF59E0B)) },
                                     onClick = {
                                         showDoctorMenu = false
                                         showRestrictDialog = true
@@ -153,7 +155,7 @@ fun ConsultationRoomScreen(
                                 )
                             } else {
                                 DropdownMenuItem(
-                                    text = { Text("Hủy hạn chế", color = Color(0xFF3B82F6)) },
+                                    text = { Text(stringResource(R.string.consultation_unrestrict_messaging), color = Color(0xFF3B82F6)) },
                                     onClick = {
                                         showDoctorMenu = false
                                         state.thread?.bookingRequestId?.let(viewModel::unrestrictMessaging)
@@ -161,7 +163,7 @@ fun ConsultationRoomScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Kết thúc phiên", color = Color(0xFF22C55E)) },
+                                text = { Text(stringResource(R.string.consultation_end_session_menu), color = Color(0xFF22C55E)) },
                                 onClick = {
                                     showDoctorMenu = false
                                     showEndSessionDialog = true
@@ -207,7 +209,7 @@ fun ConsultationRoomScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Đang mất kết nối phòng tư vấn. Tin nhắn mới có thể chưa gửi hoặc chưa nhận được.",
+                                text = stringResource(R.string.consultation_connection_lost),
                                 color = Color(0xFF9A3412),
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -264,8 +266,8 @@ fun ConsultationRoomScreen(
     if (showEndSessionDialog) {
         AlertDialog(
             onDismissRequest = { showEndSessionDialog = false },
-            title = { Text("Kết thúc phiên tư vấn", fontWeight = FontWeight.Bold) },
-            text = { Text("Phiên sẽ chuyển sang chế độ đọc và cả hai bên sẽ không gửi thêm tin nhắn được nữa. Lịch sử chat vẫn được lưu lại.") },
+            title = { Text(stringResource(R.string.consultation_end_session_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.consultation_end_session_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -276,10 +278,10 @@ fun ConsultationRoomScreen(
                     },
                     enabled = !state.isActionLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF22C55E))
-                ) { Text("Kết thúc") }
+                ) { Text(stringResource(R.string.consultation_end_session_confirm)) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showEndSessionDialog = false }) { Text("Hủy") }
+                OutlinedButton(onClick = { showEndSessionDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             },
             containerColor = Color.White,
             shape = RoundedCornerShape(16.dp)
@@ -289,8 +291,8 @@ fun ConsultationRoomScreen(
     if (showRestrictDialog) {
         AlertDialog(
             onDismissRequest = { showRestrictDialog = false },
-            title = { Text("Hạn chế nhắn tin", fontWeight = FontWeight.Bold) },
-            text = { Text("Bệnh nhân sẽ không gửi tin nhắn được nữa trong phiên này. Bạn vẫn có thể kết thúc phiên sau đó.") },
+            title = { Text(stringResource(R.string.consultation_restrict_title), fontWeight = FontWeight.Bold) },
+            text = { Text(stringResource(R.string.consultation_restrict_message)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -299,10 +301,10 @@ fun ConsultationRoomScreen(
                     },
                     enabled = !state.isActionLoading,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
-                ) { Text("Hạn chế") }
+                ) { Text(stringResource(R.string.consultation_restrict_confirm)) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showRestrictDialog = false }) { Text("Hủy") }
+                OutlinedButton(onClick = { showRestrictDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             },
             containerColor = Color.White,
             shape = RoundedCornerShape(16.dp)
@@ -333,16 +335,16 @@ private fun ConsultationRoomTopBarTitle(
             MediCareAvatar(
                 avatarUrl = counterpartAvatar,
                 displayName = counterpartName,
-                contentDescription = "Avatar $counterpartName",
+                contentDescription = stringResource(R.string.consultation_avatar, counterpartName),
                 modifier = Modifier.size(36.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(counterpartName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text("Phiên tư vấn riêng tư", fontSize = 12.sp, color = Color.Gray)
+                Text(stringResource(R.string.consultation_private_session), fontSize = 12.sp, color = Color.Gray)
             }
         } else {
-            Text("Phòng tư vấn riêng tư", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.consultation_private_room), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -359,7 +361,7 @@ private fun ConsultationRoomBlockingError(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("Không thể vào phòng tư vấn", fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
+        Text(stringResource(R.string.consultation_enter_error_title), fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
         Spacer(modifier = Modifier.height(8.dp))
         Text(message, color = Color(0xFF64748B), fontSize = 14.sp)
         Spacer(modifier = Modifier.height(16.dp))
@@ -367,7 +369,7 @@ private fun ConsultationRoomBlockingError(
             onClick = onRetry,
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
         ) {
-            Text("Thử lại", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.common_retry), color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -392,7 +394,7 @@ private fun ConsultationHistoryErrorState(
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "Không thể tải lịch sử tư vấn",
+            stringResource(R.string.consultation_history_error_title),
             fontWeight = FontWeight.Bold,
             color = Color(0xFF0F172A)
         )
@@ -407,7 +409,7 @@ private fun ConsultationHistoryErrorState(
             onClick = onRetry,
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
         ) {
-            Text("Thử lại", color = Color.White, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.common_retry), color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -429,16 +431,16 @@ private fun ConsultationEmptyState(thread: com.example.medicare.feature.booking.
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            "Chưa có tin nhắn tư vấn",
+            stringResource(R.string.consultation_empty_title),
             fontWeight = FontWeight.Bold,
             color = Color(0xFF0F172A)
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = if (thread.status.isReadOnlyConsultation()) {
-                "Phiên này chưa có lịch sử trò chuyện để hiển thị."
+                stringResource(R.string.consultation_empty_read_only)
             } else {
-                "Cuộc trò chuyện sẽ xuất hiện tại đây khi bác sĩ và bệnh nhân bắt đầu nhắn tin."
+                stringResource(R.string.consultation_empty_active)
             },
             color = Color(0xFF64748B),
             fontSize = 14.sp
@@ -469,7 +471,7 @@ private fun ConsultationMessagesList(
                     MediCareAvatar(
                         avatarUrl = message.senderAvatarUrl,
                         displayName = message.senderName,
-                        contentDescription = "Avatar ${message.senderName}",
+                        contentDescription = stringResource(R.string.consultation_avatar, message.senderName),
                         modifier = Modifier.size(32.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -498,14 +500,14 @@ private fun ConsultationMessagesList(
 
         item {
             val bannerTitle = when (threadStatus) {
-                BookingStatus.COMPLETED -> "Phiên tư vấn đã kết thúc."
-                BookingStatus.RESTRICTED -> "Nhắn tin đã bị hạn chế."
-                else -> "Kết nối tư vấn thành công."
+                BookingStatus.COMPLETED -> stringResource(R.string.consultation_banner_completed)
+                BookingStatus.RESTRICTED -> stringResource(R.string.consultation_banner_restricted)
+                else -> stringResource(R.string.consultation_banner_connected)
             }
             val bannerDesc = when (threadStatus) {
-                BookingStatus.COMPLETED -> "Phiên chat này hiện chỉ ở chế độ đọc."
-                BookingStatus.RESTRICTED -> "Bạn hiện chỉ có thể xem lịch sử tư vấn và không thể gửi tin nhắn mới."
-                else -> "Bạn và bác sĩ đã có thể nhắn tin trực tiếp trong phòng chat này. Hãy giữ lịch sự và tôn trọng lẫn nhau."
+                BookingStatus.COMPLETED -> stringResource(R.string.consultation_banner_completed_description)
+                BookingStatus.RESTRICTED -> stringResource(R.string.consultation_banner_restricted_description)
+                else -> stringResource(R.string.consultation_banner_connected_description)
             }
             val bannerBgColor = if (threadStatus == BookingStatus.RESTRICTED) Color(0xFFFEF3C7) else Color(0xFFEFF6FF)
             val bannerTextColor = if (threadStatus == BookingStatus.RESTRICTED) Color(0xFF92400E) else Color(0xFF1E3A8A)
@@ -524,7 +526,7 @@ private fun ConsultationMessagesList(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
-                        contentDescription = "Info",
+                        contentDescription = stringResource(R.string.consultation_info),
                         tint = bannerIconColor,
                         modifier = Modifier.size(24.dp)
                     )
@@ -579,9 +581,9 @@ private fun ConsultationComposer(
                 ) {
                     Text(
                         text = when (threadStatus) {
-                            BookingStatus.RESTRICTED -> "Nhắn tin đã bị hạn chế"
-                            BookingStatus.COMPLETED -> "Phiên tư vấn đã kết thúc"
-                            else -> "Không thể nhắn tin"
+                            BookingStatus.RESTRICTED -> stringResource(R.string.consultation_input_restricted)
+                            BookingStatus.COMPLETED -> stringResource(R.string.consultation_input_completed)
+                            else -> stringResource(R.string.consultation_input_unavailable)
                         },
                         color = Color(0xFF94A3B8),
                         fontSize = 15.sp
@@ -596,7 +598,7 @@ private fun ConsultationComposer(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send disabled",
+                        contentDescription = stringResource(R.string.consultation_send_disabled),
                         tint = Color(0xFF94A3B8)
                     )
                 }
@@ -605,7 +607,7 @@ private fun ConsultationComposer(
                     value = messageText,
                     onValueChange = onMessageTextChange,
                     modifier = Modifier.weight(1f),
-                    placeholder = { Text("Nhập tin nhắn...") },
+                    placeholder = { Text(stringResource(R.string.consultation_message_placeholder)) },
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = PrimaryBlue,
@@ -628,7 +630,7 @@ private fun ConsultationComposer(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send",
+                        contentDescription = stringResource(R.string.common_send),
                         tint = if (messageText.isNotBlank() && isConnected) Color.White else Color(0xFF94A3B8)
                     )
                 }
