@@ -57,12 +57,14 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
     private void authenticateConnect(StompHeaderAccessor accessor) {
         String authHeader = accessor.getFirstNativeHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        if (authHeader == null
+                || authHeader.length() < 7
+                || !authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             log.warn("[WS] CONNECT rejected: missing Authorization bearer token.");
             throw new AccessDeniedException("Unauthorized WebSocket connection: Missing token.");
         }
 
-        String jwt = authHeader.substring(7);
+        String jwt = authHeader.substring(7).trim();
         String username;
         try {
             username = jwtService.extractUsername(jwt);

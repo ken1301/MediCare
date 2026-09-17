@@ -73,6 +73,27 @@ class JwtAuthFilterTest {
     }
 
     @Test
+    void doFilterInternal_lowercaseBearerSchemeAuthenticatesNormally() throws ServletException, IOException {
+        UserDetails user = User.withUsername("user@example.com")
+                .password("hashed")
+                .authorities("ROLE_USER")
+                .build();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "bearer valid-token");
+        MockFilterChain chain = new MockFilterChain();
+
+        when(jwtService.extractUsername("valid-token")).thenReturn("user@example.com");
+        when(userDetailsService.loadUserByUsername("user@example.com")).thenReturn(user);
+        when(jwtService.isAccessTokenValid("valid-token", user)).thenReturn(true);
+
+        filter.doFilterInternal(request, new MockHttpServletResponse(), chain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+        assertThat(meterRegistry.get("medicare.auth.jwt.validation")
+                .tag("outcome", "success").counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
     void doFilterInternal_existingAuthentication_continuesChainAndCreatesNoMetric() throws ServletException, IOException {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("existing", null));
