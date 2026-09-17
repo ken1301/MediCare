@@ -37,4 +37,18 @@ class AuthInterceptorTest {
             assertTrue("family header must be allowed for $route", shouldAttachActiveFamilyHeader(route))
         }
     }
+
+    @Test
+    fun familyHeaderExclusionsMatchPathSegmentsInsteadOfPrefixes() {
+        val nearMissRoutes = listOf(
+            "/authentic",
+            "/communities-public",
+            "/families/my-listing",
+            "/postshelf",
+        )
+
+        nearMissRoutes.forEach { route ->
+            assertTrue("family header must remain available for $route", shouldAttachActiveFamilyHeader(route))
+        }
+    }
 }

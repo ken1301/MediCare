@@ -25,13 +25,18 @@ class AuthInterceptor(private val secureSessionManager: SecureSessionManager) : 
 }
 
 internal fun shouldAttachActiveFamilyHeader(url: String): Boolean {
-    return !url.startsWith("/auth") &&
-        !url.startsWith("/media") &&
-        !url.startsWith("/articles") &&
-        !url.startsWith("/communities") &&
-        !url.startsWith("/posts") &&
-        !url.startsWith("/admin") &&
-        !url.startsWith("/families/my-list") &&
-        !url.startsWith("/families/join-by-code") &&
-        !url.startsWith("/families/join-by-qr")
+    val excludedPrefixes = listOf(
+        "/auth",
+        "/media",
+        "/articles",
+        "/communities",
+        "/posts",
+        "/admin",
+        "/families/my-list",
+        "/families/join-by-code",
+        "/families/join-by-qr",
+    )
+    return excludedPrefixes.none { prefix ->
+        url == prefix || url.startsWith("$prefix/")
+    }
 }
