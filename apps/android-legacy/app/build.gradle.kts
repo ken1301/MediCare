@@ -1,8 +1,27 @@
 import java.io.FileInputStream
+import java.io.File
 import java.util.Properties
 
 val configuredReleaseBackendUrl = providers.gradleProperty("RELEASE_BACKEND_URL").orNull
     ?: System.getenv("RELEASE_BACKEND_URL")
+val releaseTaskRequested = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.trim()
+val releaseKeystorePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull?.trim()
+val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+val releaseSigningConfigured = !releaseKeystorePath.isNullOrBlank()
+    && !releaseKeystorePassword.isNullOrBlank()
+    && !releaseKeyAlias.isNullOrBlank()
+    && !releaseKeyPassword.isNullOrBlank()
+
+if (releaseTaskRequested) {
+    require(releaseSigningConfigured) {
+        "RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD are required for release builds"
+    }
+    require(File(releaseKeystorePath!!).isFile) {
+        "RELEASE_KEYSTORE_PATH must point to an existing keystore file"
+    }
+}
 
 plugins {
   alias(libs.plugins.android.application)
@@ -33,6 +52,16 @@ android {
         buildConfigField("String", "WEBSOCKET_URL", "\"ws://$hostIp:8080/api/v1/ws\"")
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             val releaseBackendUrl = configuredReleaseBackendUrl ?: "https://invalid.invalid/"
@@ -46,6 +75,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

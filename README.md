@@ -253,7 +253,7 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 - Chỉ commit `.env.example`; không commit `.env`, `.env.prod`, token, mật khẩu hoặc khóa API.
 - Dùng secret khác nhau cho local, staging và production.
 - Không bật QA seed hoặc AI/OCR trong production nếu chưa cung cấp đầy đủ credential và kiểm soát truy cập.
-- Android release build yêu cầu `RELEASE_BACKEND_URL` dùng HTTPS; không dùng endpoint HTTP local cho bản release.
+- Android release build yêu cầu `RELEASE_BACKEND_URL` dùng HTTPS; không dùng endpoint HTTP local cho bản release. Bản release còn yêu cầu `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` và `RELEASE_KEY_PASSWORD` qua process environment; Gradle sẽ fail-closed nếu thiếu keystore hoặc cấu hình ký.
 
 ## Phát hành và đóng góp
 
