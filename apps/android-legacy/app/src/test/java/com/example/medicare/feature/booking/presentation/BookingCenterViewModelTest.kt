@@ -1,6 +1,7 @@
 package com.example.medicare.feature.booking.presentation
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.booking.data.remote.BookingApi
 import com.example.medicare.feature.booking.data.repository.BookingRepository
@@ -162,16 +163,28 @@ class BookingCenterViewModelTest {
             val bookingApi = Proxy.newProxyInstance(
                 BookingApi::class.java.classLoader,
                 arrayOf(BookingApi::class.java)
-            ) { _, method, _ ->
+            ) { _, method, arguments ->
                 when (method.name) {
-                    "getDoctors" -> Response.success<ApiResponse<List<DoctorSummary>>>(ApiResponse(success = true, data = emptyList<DoctorSummary>()))
-                    "getPatientBookings" -> if (patientCalls.incrementAndGet() == 1) {
-                        firstStarted.countDown()
-                        staleGate.await(2, TimeUnit.SECONDS)
-                        ApiResponse<List<BookingResponse>>(success = true, data = listOf(stale))
-                    } else {
-                        secondFinished.countDown()
-                        ApiResponse<List<BookingResponse>>(success = true, data = listOf(fresh))
+                    "getDoctorsPage" -> ApiResponse(
+                        success = true,
+                        data = PageResponse<DoctorSummary>(emptyList(), 0, 30, 0L, 0, true)
+                    )
+                    "getPatientBookingsPage" -> {
+                        assertEquals(0, arguments!![0] as Int)
+                        if (patientCalls.incrementAndGet() == 1) {
+                            firstStarted.countDown()
+                            staleGate.await(2, TimeUnit.SECONDS)
+                            ApiResponse(
+                                success = true,
+                                data = PageResponse(listOf(stale), 0, 30, 1L, 1, true)
+                            )
+                        } else {
+                            secondFinished.countDown()
+                            ApiResponse(
+                                success = true,
+                                data = PageResponse(listOf(fresh), 0, 30, 1L, 1, true)
+                            )
+                        }
                     }
                     else -> error("Unexpected BookingApi method: ${method.name}")
                 }

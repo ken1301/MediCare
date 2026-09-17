@@ -1,7 +1,7 @@
 package com.example.medicare.feature.booking.data.repository
 
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.safeServerMessage
 import com.example.medicare.core.data.network.userException
 import com.example.medicare.feature.booking.data.remote.BookingApi
@@ -10,6 +10,7 @@ import com.example.medicare.feature.booking.data.remote.ConfirmBookingScheduleRe
 import com.example.medicare.feature.booking.domain.model.BookingRequestType
 import com.example.medicare.feature.booking.domain.model.BookingResponse
 import com.example.medicare.feature.booking.domain.model.CreateBookingRequest
+import com.example.medicare.feature.booking.domain.model.ConsultationThreadInboxResponse
 import com.example.medicare.feature.booking.domain.model.DuplicateActiveConsultationException
 import com.example.medicare.feature.booking.domain.model.RejectBookingRequest
 import com.example.medicare.feature.booking.domain.port.BookingDataSource
@@ -21,18 +22,21 @@ class BookingRepository(
     private val bookingApi: BookingApi
 ) : BookingDataSource {
     override suspend fun getDoctors(): List<DoctorSummary> {
-        val response = bookingApi.getDoctors()
-        return response.requireList("Không thể tải danh sách bác sĩ")
+        return fetchAllPages(PAGE_SIZE) { page, size ->
+            bookingApi.getDoctorsPage(page, size).requireData("Không thể tải danh sách bác sĩ")
+        }
     }
 
     override suspend fun getMyBookings(): List<BookingResponse> {
-        val response = bookingApi.getPatientBookings()
-        return response.requireList("Không thể tải lịch sử đặt khám")
+        return fetchAllPages(PAGE_SIZE) { page, size ->
+            bookingApi.getPatientBookingsPage(page, size).requireData("Không thể tải lịch sử đặt khám")
+        }
     }
 
     override suspend fun getDoctorBookings(): List<BookingResponse> {
-        val response = bookingApi.getDoctorBookings()
-        return response.requireList("Không thể tải danh sách yêu cầu của bác sĩ")
+        return fetchAllPages(PAGE_SIZE) { page, size ->
+            bookingApi.getDoctorBookingsPage(page, size).requireData("Không thể tải danh sách yêu cầu của bác sĩ")
+        }
     }
 
     suspend fun createBooking(
@@ -111,10 +115,23 @@ class BookingRepository(
         )
     }
 
-    suspend fun getConsultationInbox(): Result<List<com.example.medicare.feature.booking.domain.model.ConsultationThreadInboxResponse>> {
+    suspend fun getConsultationInboxPage(
+        page: Int,
+        size: Int
+    ): Result<PageResponse<ConsultationThreadInboxResponse>> {
         return try {
-            val response = bookingApi.getConsultationInboxPage(page = 0, size = 30)
-            Result.success(response.requireData("Không thể tải danh sách tư vấn").content)
+            val response = bookingApi.getConsultationInboxPage(page = page, size = size)
+            Result.success(response.requireData("Không thể tải danh sách tư vấn"))
+        } catch (e: Exception) {
+            Result.failure(e.userException("Không thể tải danh sách tư vấn"))
+        }
+    }
+
+    suspend fun getConsultationInbox(): Result<List<ConsultationThreadInboxResponse>> {
+        return try {
+            Result.success(fetchAllPages(CONSULTATION_INBOX_PAGE_SIZE) { page, size ->
+                getConsultationInboxPage(page, size).getOrThrow()
+            })
         } catch (e: Exception) {
             Result.failure(e.userException("Không thể tải danh sách tư vấn"))
         }
@@ -140,11 +157,42 @@ class BookingRepository(
 
     override suspend fun getConsultationMessages(threadId: Long): Result<List<com.example.medicare.feature.booking.domain.model.ConsultationMessage>> {
         return try {
-            val response = bookingApi.getConsultationMessagesPage(threadId, page = 0, size = 50)
-            Result.success(response.requireData("Không thể tải tin nhắn tư vấn").content)
+            Result.success(fetchAllPages(MESSAGE_PAGE_SIZE) { page, size ->
+                bookingApi.getConsultationMessagesPage(threadId, page, size)
+                    .requireData("Không thể tải tin nhắn tư vấn")
+            })
         } catch (e: Exception) {
             Result.failure(e.userException("Không thể tải tin nhắn tư vấn"))
         }
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 30
+        const val CONSULTATION_INBOX_PAGE_SIZE = 30
+        const val MESSAGE_PAGE_SIZE = 50
+        const val MAX_PAGE_REQUESTS = 1000
+    }
+
+    private suspend fun <T> fetchAllPages(
+        pageSize: Int,
+        load: suspend (page: Int, size: Int) -> PageResponse<T>
+    ): List<T> {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+        repeat(MAX_PAGE_REQUESTS) {
+            val response = load(requestedPage, pageSize)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (nextPage <= requestedPage || response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
     }
 
     override suspend fun completeConsultation(bookingId: Long): Result<BookingResponse> {

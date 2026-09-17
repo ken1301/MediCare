@@ -32,6 +32,12 @@ interface BookingApi {
     @GET("/api/v1/bookings/doctors")
     suspend fun getDoctors(): Response<ApiResponse<List<DoctorSummary>>>
 
+    @GET("/api/v1/bookings/doctors/v2")
+    suspend fun getDoctorsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): ApiResponse<PageResponse<DoctorSummary>>
+
     @POST("/api/v1/bookings")
     suspend fun createBookingRequest(
         @Body request: CreateBookingRequest
@@ -40,8 +46,20 @@ interface BookingApi {
     @GET("/api/v1/bookings/doctor")
     suspend fun getDoctorBookings(): ApiResponse<List<BookingResponse>>
 
+    @GET("/api/v1/bookings/doctor/v2")
+    suspend fun getDoctorBookingsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): ApiResponse<PageResponse<BookingResponse>>
+
     @GET("/api/v1/bookings/patient")
     suspend fun getPatientBookings(): ApiResponse<List<BookingResponse>>
+
+    @GET("/api/v1/bookings/patient/v2")
+    suspend fun getPatientBookingsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): ApiResponse<PageResponse<BookingResponse>>
 
     @GET("/api/v1/bookings/consultation-inbox")
     suspend fun getConsultationInbox(): ApiResponse<List<ConsultationThreadInboxResponse>>
