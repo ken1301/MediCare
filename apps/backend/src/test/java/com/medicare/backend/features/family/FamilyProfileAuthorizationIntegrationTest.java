@@ -485,6 +485,7 @@ class FamilyProfileAuthorizationIntegrationTest {
     @Test
     void dependentWriteAuthorizationIsEnforcedAtHttpBoundary() throws Exception {
         User owner = userRepository.saveAndFlush(user("write-owner@example.com", "Write owner"));
+        User adminUser = userRepository.saveAndFlush(user("write-admin@example.com", "Write admin"));
         User memberUser = userRepository.saveAndFlush(user("write-member@example.com", "Write member"));
         User otherFamilyMember = userRepository.saveAndFlush(
                 user("write-other-family@example.com", "Other family member"));
@@ -493,6 +494,7 @@ class FamilyProfileAuthorizationIntegrationTest {
         Family otherFamily = familyRepository.saveAndFlush(family("Write other family", owner));
         familyMemberRepository.saveAllAndFlush(List.of(
                 member(owningFamily, owner, FamilyRole.OWNER),
+                member(owningFamily, adminUser, FamilyRole.ADMIN),
                 member(owningFamily, memberUser, FamilyRole.MEMBER),
                 member(otherFamily, owner, FamilyRole.OWNER),
                 member(otherFamily, otherFamilyMember, FamilyRole.MEMBER)
@@ -521,6 +523,15 @@ class FamilyProfileAuthorizationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateJson)
                         .header("Authorization", "Bearer " + jwtService.generateToken(owner))
+                        .header("X-Family-Id", owningFamily.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.fullName").value("Dependent after HTTP edit"));
+
+        mockMvc.perform(put("/health-profiles/{id}", dependent.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updateJson)
+                        .header("Authorization", "Bearer " + jwtService.generateToken(adminUser))
                         .header("X-Family-Id", owningFamily.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
