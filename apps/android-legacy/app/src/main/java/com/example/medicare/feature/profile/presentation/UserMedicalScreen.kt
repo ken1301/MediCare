@@ -55,6 +55,7 @@ fun UserMedicalScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val callUnavailableMessage = stringResource(R.string.medical_call_unavailable)
     var selectedTab by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(profileId) {
@@ -247,7 +248,7 @@ fun UserMedicalScreen(
                                     val intent = Intent(Intent.ACTION_DIAL, "tel:$phone".toUri())
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
-                                    Toast.makeText(context, "Không thể mở ứng dụng cuộc gọi", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, callUnavailableMessage, Toast.LENGTH_SHORT).show()
                                 }
                             }
                         )
@@ -800,7 +801,7 @@ private fun GrowthTrendPanel(points: List<GrowthChartPointResponse>) {
 
             if (points.size < 2) {
                 Text(
-                    "Cần ít nhất 2 lần đo để hiển thị xu hướng thay đổi.",
+                    stringResource(R.string.growth_minimum_points),
                     fontSize = 13.sp,
                     color = Color(0xFF475569)
                 )
@@ -811,17 +812,21 @@ private fun GrowthTrendPanel(points: List<GrowthChartPointResponse>) {
             val latest = points.last()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GrowthDeltaTile(
-                    label = "Cân nặng",
-                    value = "${formatSigned(latest.weightKg - first.weightKg)} kg"
+                    label = stringResource(R.string.medical_weight_short_label),
+                    value = stringResource(R.string.growth_weight_delta, formatSigned(latest.weightKg - first.weightKg))
                 )
                 GrowthDeltaTile(
-                    label = "Chiều cao",
-                    value = "${formatSigned(latest.heightCm - first.heightCm)} cm"
+                    label = stringResource(R.string.medical_height_short_label),
+                    value = stringResource(R.string.growth_height_delta, formatSigned(latest.heightCm - first.heightCm))
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                "Từ ${formatDateForDisplay(first.recordDate)} đến ${formatDateForDisplay(latest.recordDate)}",
+                stringResource(
+                    R.string.growth_date_range,
+                    formatDateForDisplay(first.recordDate),
+                    formatDateForDisplay(latest.recordDate),
+                ),
                 fontSize = 12.sp,
                 color = Color(0xFF64748B)
             )
@@ -877,7 +882,11 @@ private fun GrowthRecordCard(record: GrowthRecordResponse) {
                         color = Color(0xFF1E293B)
                     )
                     Text(
-                        if (record.isAnomalous == true) "Cần theo dõi thêm" else "Trong vùng theo dõi ổn định",
+                        if (record.isAnomalous == true) {
+                            stringResource(R.string.growth_needs_follow_up)
+                        } else {
+                            stringResource(R.string.growth_stable_range)
+                        },
                         fontSize = 12.sp,
                         color = alertColor,
                         fontWeight = FontWeight.SemiBold
@@ -888,17 +897,17 @@ private fun GrowthRecordCard(record: GrowthRecordResponse) {
             Spacer(modifier = Modifier.height(14.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GrowthMetric("Cân nặng", "${record.weightKg.formatOne()} kg")
-                GrowthMetric("Chiều cao", "${record.heightCm.formatOne()} cm")
-                GrowthMetric("BMI", record.bmi?.formatOne() ?: "--")
+                GrowthMetric(stringResource(R.string.medical_weight_short_label), stringResource(R.string.growth_weight_value, record.weightKg.formatOne()))
+                GrowthMetric(stringResource(R.string.medical_height_short_label), stringResource(R.string.growth_height_value, record.heightCm.formatOne()))
+                GrowthMetric(stringResource(R.string.medical_bmi_label), record.bmi?.formatOne() ?: "--")
             }
 
             if (record.weightPercentile != null || record.heightPercentile != null || record.notes != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     listOfNotNull(
-                        record.weightPercentile?.let { "Cân nặng/BMI: ${it.formatOne()}%" },
-                        record.heightPercentile?.let { "Chiều cao: ${it.formatOne()}%" },
+                        record.weightPercentile?.let { stringResource(R.string.growth_weight_bmi_percentile, it.formatOne()) },
+                        record.heightPercentile?.let { stringResource(R.string.growth_height_percentile, it.formatOne()) },
                         record.notes?.takeIf { it.isNotBlank() }
                     ).joinToString(" • "),
                     fontSize = 12.sp,
@@ -951,7 +960,7 @@ private fun EmergencyTabContent(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "YÊU CẦU TRỢ GIÚP KHẨN CẤP",
+            text = stringResource(R.string.emergency_help_title),
             fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             color = Color(0xFFEF4444),
@@ -979,7 +988,7 @@ private fun EmergencyTabContent(
                     .size(120.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFEF4444))
-                    .clickable { onDial("115") },
+                    .clickable(role = Role.Button) { onDial("115") },
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -990,7 +999,7 @@ private fun EmergencyTabContent(
                         color = Color.White
                     )
                     Text(
-                        "GỌI 115",
+                        stringResource(R.string.emergency_call_115),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White.copy(alpha = 0.9f)
@@ -1010,7 +1019,7 @@ private fun EmergencyTabContent(
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    "Thông tin khẩn cấp y tế",
+                    stringResource(R.string.medical_emergency_info_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF991B1B),
@@ -1018,26 +1027,27 @@ private fun EmergencyTabContent(
                 )
 
                 Row(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text("Nhóm máu: ", fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
+                    Text(stringResource(R.string.medical_blood_prefix), fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
                     val bloodTypes = listOf(
                         "A_POSITIVE" to "A+", "A_NEGATIVE" to "A-",
                         "B_POSITIVE" to "B+", "B_NEGATIVE" to "B-",
                         "AB_POSITIVE" to "AB+", "AB_NEGATIVE" to "AB-",
                         "O_POSITIVE" to "O+", "O_NEGATIVE" to "O-",
-                        "UNKNOWN" to "Chưa rõ"
+                        "UNKNOWN" to stringResource(R.string.profile_blood_unknown)
                     )
-                    val bloodText = bloodTypes.find { it.first == state.bloodType }?.second ?: "Chưa rõ"
+                    val bloodText = bloodTypes.find { it.first == state.bloodType }?.second
+                        ?: stringResource(R.string.profile_blood_unknown)
                     Text(bloodText, color = Color(0xFF7F1D1D), fontSize = 14.sp)
                 }
 
                 Row(modifier = Modifier.padding(bottom = 8.dp)) {
-                    Text("Dị ứng: ", fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
-                    Text(state.allergies.ifBlank { "Không có" }, color = Color(0xFF7F1D1D), fontSize = 14.sp)
+                    Text(stringResource(R.string.medical_allergy_prefix), fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
+                    Text(state.allergies.ifBlank { stringResource(R.string.medical_no_allergies_short) }, color = Color(0xFF7F1D1D), fontSize = 14.sp)
                 }
 
                 Row {
-                    Text("Tiền sử bệnh lý: ", fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
-                    Text(state.chronicDiseases.ifBlank { "Không có" }, color = Color(0xFF7F1D1D), fontSize = 14.sp)
+                    Text(stringResource(R.string.medical_history_prefix), fontWeight = FontWeight.Bold, color = Color(0xFF7F1D1D), fontSize = 14.sp)
+                    Text(state.chronicDiseases.ifBlank { stringResource(R.string.medical_no_history_short) }, color = Color(0xFF7F1D1D), fontSize = 14.sp)
                 }
             }
         }
@@ -1066,7 +1076,7 @@ private fun EmergencyTabContent(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = state.emergencyName.ifBlank { "Liên hệ khẩn cấp" },
+                            text = state.emergencyName.ifBlank { stringResource(R.string.medical_emergency_contact_fallback) },
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF1E293B)
@@ -1084,7 +1094,7 @@ private fun EmergencyTabContent(
                             .background(PrimaryBlue)
                             .size(40.dp)
                     ) {
-                        Icon(Icons.Default.Phone, contentDescription = "Gọi", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Phone, contentDescription = stringResource(R.string.medical_call_action), tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
             }

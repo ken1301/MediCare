@@ -1111,4 +1111,24 @@
     <string name="medical_history_empty">Chưa có thông tin tiền sử bệnh lý.</string>
     <string name="medical_emergency_none">Chưa có liên hệ khẩn cấp</string>
     <string name="medical_call_action">Gọi</string>
+    <string name="medical_call_unavailable">Không thể mở ứng dụng cuộc gọi</string>
+    <string name="growth_minimum_points">Cần ít nhất 2 lần đo để hiển thị xu hướng thay đổi.</string>
+    <string name="growth_weight_delta">%1$s kg</string>
+    <string name="growth_height_delta">%1$s cm</string>
+    <string name="growth_date_range">Từ %1$s đến %2$s</string>
+    <string name="growth_needs_follow_up">Cần theo dõi thêm</string>
+    <string name="growth_stable_range">Trong vùng theo dõi ổn định</string>
+    <string name="growth_weight_value">%1$s kg</string>
+    <string name="growth_height_value">%1$s cm</string>
+    <string name="growth_weight_bmi_percentile">Cân nặng/BMI: %1$s%%</string>
+    <string name="growth_height_percentile">Chiều cao: %1$s%%</string>
+    <string name="emergency_help_title">YÊU CẦU TRỢ GIÚP KHẨN CẤP</string>
+    <string name="emergency_call_115">GỌI 115</string>
+    <string name="medical_emergency_info_title">Thông tin khẩn cấp y tế</string>
+    <string name="medical_blood_prefix">Nhóm máu: </string>
+    <string name="medical_allergy_prefix">Dị ứng: </string>
+    <string name="medical_history_prefix">Tiền sử bệnh lý: </string>
+    <string name="medical_no_allergies_short">Không có</string>
+    <string name="medical_no_history_short">Không có</string>
+    <string name="medical_emergency_contact_fallback">Liên hệ khẩn cấp</string>
 </resources>
