@@ -4,6 +4,7 @@ set -Eeuo pipefail
 test_dir="$(mktemp -d)"
 receiver_pid=""
 alertmanager_container="medicare-alertmanager-delivery-test-$$"
+python_bin="${PYTHON_BIN:-python3}"
 
 cleanup() {
   if [[ -n "$receiver_pid" ]]; then
@@ -16,7 +17,7 @@ cleanup() {
 trap cleanup EXIT
 
 pick_port() {
-  python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+  "$python_bin" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
 }
 
 receiver_port="$(pick_port)"
@@ -25,6 +26,7 @@ receiver_script="$test_dir/receiver.py"
 config_file="$test_dir/alertmanager.yml"
 alert_file="$test_dir/alert.json"
 received_file="$test_dir/received.json"
+docker_config_file="$(cygpath -m "$config_file" 2>/dev/null || printf '%s' "$config_file")"
 
 cat > "$receiver_script" <<'PY'
 import sys
@@ -65,7 +67,7 @@ route:
 receivers:
   - name: delivery-test
     webhook_configs:
-      - url: http://127.0.0.1:${receiver_port}/
+      - url: http://host.docker.internal:${receiver_port}/
         send_resolved: false
 YAML
 
@@ -85,7 +87,7 @@ cat > "$alert_file" <<'JSON'
 ]
 JSON
 
-python3 "$receiver_script" "$received_file" "$receiver_port" >/dev/null 2>&1 &
+"$python_bin" "$receiver_script" "$received_file" "$receiver_port" >/dev/null 2>&1 &
 receiver_pid=$!
 
 for _ in $(seq 1 20); do
@@ -95,16 +97,17 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 
-docker run --detach --rm \
+MSYS_NO_PATHCONV=1 docker run --detach --rm \
   --name "$alertmanager_container" \
-  --network host \
+  --add-host host.docker.internal:host-gateway \
+  --publish "127.0.0.1:${alertmanager_port}:9093" \
   --tmpfs /alertmanager \
-  --volume "$config_file:/etc/alertmanager/alertmanager.yml:ro" \
+  --volume "$docker_config_file:/etc/alertmanager/alertmanager.yml:ro" \
   --entrypoint /bin/alertmanager \
   prom/alertmanager:v0.27.0 \
   --config.file=/etc/alertmanager/alertmanager.yml \
   --storage.path=/alertmanager \
-  --web.listen-address="127.0.0.1:${alertmanager_port}" >/dev/null
+  --web.listen-address=0.0.0.0:9093 >/dev/null
 
 for _ in $(seq 1 30); do
   if curl --fail --silent "http://127.0.0.1:${alertmanager_port}/-/ready" >/dev/null; then
@@ -131,7 +134,7 @@ if [[ ! -s "$received_file" ]]; then
   exit 1
 fi
 
-python3 - "$received_file" <<'PY'
+"$python_bin" - "$received_file" <<'PY'
 import json
 import sys
 
