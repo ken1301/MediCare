@@ -81,12 +81,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import java.time.LocalDate
 import java.time.ZoneId
@@ -165,7 +167,7 @@ fun ProfileScreen(
         ) {
             Box(modifier = Modifier.size(48.dp))
             Text(
-                text = "Thông tin tài khoản",
+                text = stringResource(R.string.profile_account_info),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF1E3A8A)
@@ -181,7 +183,13 @@ fun ProfileScreen(
                 enabled = !state.isSaving
             ) {
                 Text(
-                    text = if (state.isSaving) "Đang lưu" else if (state.isEditing) "Lưu" else "Sửa",
+                    text = stringResource(
+                        when {
+                            state.isSaving -> R.string.profile_saving
+                            state.isEditing -> R.string.profile_save
+                            else -> R.string.profile_edit
+                        }
+                    ),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = PrimaryBlue
@@ -212,7 +220,7 @@ fun ProfileScreen(
                     if (state.avatarUri != null) {
                         AsyncImage(
                             model = state.avatarUri,
-                            contentDescription = "Ảnh đại diện",
+                            contentDescription = stringResource(R.string.profile_avatar_content_description),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -260,12 +268,12 @@ fun ProfileScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.PhotoCamera, contentDescription = "Đổi ảnh đại diện", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.PhotoCamera, contentDescription = stringResource(R.string.profile_change_avatar), tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = state.fullName.ifBlank { "Người dùng MediCare" },
+                    text = state.fullName.ifBlank { stringResource(R.string.profile_default_user) },
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF1E293B)
@@ -294,15 +302,15 @@ fun ProfileScreen(
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Hồ sơ y tế", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                        Text(stringResource(R.string.profile_medical_record), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text("Xem tiền sử, dị ứng và nhóm máu", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text(stringResource(R.string.profile_medical_record_summary), fontSize = 12.sp, color = Color(0xFF64748B))
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFFCBD5E1))
                 }
             }
 
-            SectionLabel("Thông tin cá nhân")
+            SectionLabel(stringResource(R.string.profile_personal_info))
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(24.dp),
@@ -312,11 +320,11 @@ fun ProfileScreen(
                     .padding(bottom = 24.dp)
             ) {
                 Column {
-                    InputField(icon = Icons.Default.Person, label = "Họ và tên", value = state.fullName, onValueChange = { viewModel.onEvent(ProfileEvent.FullNameChanged(it)) }, editable = state.isEditing)
+                    InputField(icon = Icons.Default.Person, label = stringResource(R.string.profile_full_name), value = state.fullName, onValueChange = { viewModel.onEvent(ProfileEvent.FullNameChanged(it)) }, editable = state.isEditing)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    InputField(icon = Icons.Default.Mail, label = "Email", value = state.email, onValueChange = {}, editable = false, keyboardType = KeyboardType.Email)
+                    InputField(icon = Icons.Default.Mail, label = stringResource(R.string.profile_email), value = state.email, onValueChange = {}, editable = false, keyboardType = KeyboardType.Email)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    InputField(icon = Icons.Default.Phone, label = "Số điện thoại", value = state.phone, onValueChange = { viewModel.onEvent(ProfileEvent.PhoneChanged(it)) }, editable = state.isEditing, keyboardType = KeyboardType.Phone)
+                    InputField(icon = Icons.Default.Phone, label = stringResource(R.string.profile_phone), value = state.phone, onValueChange = { viewModel.onEvent(ProfileEvent.PhoneChanged(it)) }, editable = state.isEditing, keyboardType = KeyboardType.Phone)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
 
                     Row(
@@ -336,10 +344,10 @@ fun ProfileScreen(
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Ngày sinh", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
+                            Text(stringResource(R.string.profile_birth_date), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = state.birthday.ifEmpty { "dd/mm/yyyy" },
+                                text = state.birthday.ifEmpty { stringResource(R.string.profile_birth_date_placeholder) },
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (state.birthday.isEmpty()) Color(0xFF94A3B8) else Color(0xFF1E293B)
@@ -348,14 +356,18 @@ fun ProfileScreen(
                     }
 
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    InputField(icon = Icons.Default.Cake, label = "Tuổi", value = state.age, onValueChange = {}, editable = false)
+                    InputField(icon = Icons.Default.Cake, label = stringResource(R.string.profile_age), value = state.age, onValueChange = {}, editable = false)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
 
                     SelectField(
                         icon = Icons.Default.Wc,
-                        label = "Giới tính",
+                        label = stringResource(R.string.profile_gender),
                         value = state.gender,
-                        options = listOf("MALE" to "Nam", "FEMALE" to "Nữ", "OTHER" to "Khác"),
+                        options = listOf(
+                            "MALE" to stringResource(R.string.profile_gender_male),
+                            "FEMALE" to stringResource(R.string.profile_gender_female),
+                            "OTHER" to stringResource(R.string.profile_gender_other)
+                        ),
                         editable = state.isEditing,
                         onSelect = { viewModel.onEvent(ProfileEvent.GenderChanged(it)) }
                     )
@@ -363,14 +375,14 @@ fun ProfileScreen(
 
                     SelectField(
                         icon = Icons.Default.Bloodtype,
-                        label = "Nhóm máu",
+                        label = stringResource(R.string.profile_blood_type),
                         value = state.bloodType,
                         options = listOf(
                             "A_POSITIVE" to "A+", "A_NEGATIVE" to "A-",
                             "B_POSITIVE" to "B+", "B_NEGATIVE" to "B-",
                             "AB_POSITIVE" to "AB+", "AB_NEGATIVE" to "AB-",
                             "O_POSITIVE" to "O+", "O_NEGATIVE" to "O-",
-                            "UNKNOWN" to "Chưa rõ"
+                            "UNKNOWN" to stringResource(R.string.profile_blood_unknown)
                         ),
                         editable = state.isEditing,
                         onSelect = { viewModel.onEvent(ProfileEvent.BloodTypeChanged(it)) }
@@ -378,7 +390,7 @@ fun ProfileScreen(
                 }
             }
 
-            SectionLabel("Cài đặt thông báo")
+            SectionLabel(stringResource(R.string.profile_notification_settings))
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(24.dp),
@@ -388,13 +400,13 @@ fun ProfileScreen(
                     .padding(bottom = 24.dp)
             ) {
                 Column {
-                    SettingsRowSwitch(icon = Icons.Default.Medication, iconBg = Color(0xFFF0F9FF), iconTint = Color(0xFF0EA5E9), label = "Nhắc uống thuốc", checked = state.medReminder, onCheckedChange = { viewModel.onEvent(ProfileEvent.MedReminderChanged(it)) })
+                    SettingsRowSwitch(icon = Icons.Default.Medication, iconBg = Color(0xFFF0F9FF), iconTint = Color(0xFF0EA5E9), label = stringResource(R.string.profile_medication_reminder), checked = state.medReminder, onCheckedChange = { viewModel.onEvent(ProfileEvent.MedReminderChanged(it)) })
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsRowSwitch(icon = Icons.Default.CalendarMonth, iconBg = Color(0xFFFDF2F8), iconTint = Color(0xFFDB2777), label = "Nhắc lịch tái khám", checked = state.apptReminder, onCheckedChange = { viewModel.onEvent(ProfileEvent.ApptReminderChanged(it)) })
+                    SettingsRowSwitch(icon = Icons.Default.CalendarMonth, iconBg = Color(0xFFFDF2F8), iconTint = Color(0xFFDB2777), label = stringResource(R.string.profile_appointment_reminder), checked = state.apptReminder, onCheckedChange = { viewModel.onEvent(ProfileEvent.ApptReminderChanged(it)) })
                 }
             }
 
-            SectionLabel("Ứng dụng")
+            SectionLabel(stringResource(R.string.profile_application))
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(24.dp),
@@ -405,22 +417,22 @@ fun ProfileScreen(
             ) {
                 Column {
                     if (state.role == "USER") {
-                        SettingsRow(icon = Icons.Default.Verified, iconBg = Color(0xFFECFDF5), iconTint = Color(0xFF16A34A), label = "Xác thực Bác sĩ", onClick = onNavigateToDoctorVerification)
+                        SettingsRow(icon = Icons.Default.Verified, iconBg = Color(0xFFECFDF5), iconTint = Color(0xFF16A34A), label = stringResource(R.string.profile_doctor_verification), onClick = onNavigateToDoctorVerification)
                         HorizontalDivider(color = Color(0xFFF1F5F9))
                     }
                     if (state.role == "DOCTOR") {
-                        SettingsRow(icon = Icons.Default.LocalHospital, iconBg = Color(0xFFEFF6FF), iconTint = Color(0xFF3B82F6), label = "Phòng khám của tôi", onClick = onNavigateToDoctorWorkspace)
+                        SettingsRow(icon = Icons.Default.LocalHospital, iconBg = Color(0xFFEFF6FF), iconTint = Color(0xFF3B82F6), label = stringResource(R.string.profile_my_clinic), onClick = onNavigateToDoctorWorkspace)
                         HorizontalDivider(color = Color(0xFFF1F5F9))
                     }
-                    SettingsRow(icon = Icons.Default.EventNote, iconBg = Color(0xFFF0FDF4), iconTint = Color(0xFF22C55E), label = "Lịch sử đặt khám", onClick = onNavigateToPatientBookingCenter)
+                    SettingsRow(icon = Icons.Default.EventNote, iconBg = Color(0xFFF0FDF4), iconTint = Color(0xFF22C55E), label = stringResource(R.string.profile_booking_history), onClick = onNavigateToPatientBookingCenter)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsRow(icon = Icons.Default.Language, iconBg = Color(0xFFF5F3FF), iconTint = Color(0xFF7C3AED), label = "Ngôn ngữ", value = "Tiếng Việt", enabled = false)
+                    SettingsRow(icon = Icons.Default.Language, iconBg = Color(0xFFF5F3FF), iconTint = Color(0xFF7C3AED), label = stringResource(R.string.profile_language), value = stringResource(R.string.profile_vietnamese), enabled = false)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsRow(icon = Icons.Default.Security, iconBg = Color(0xFFF0FDFA), iconTint = Color(0xFF0D9488), label = "Chính sách bảo mật", onClick = onNavigateToPolicy)
+                    SettingsRow(icon = Icons.Default.Security, iconBg = Color(0xFFF0FDFA), iconTint = Color(0xFF0D9488), label = stringResource(R.string.profile_privacy_policy), onClick = onNavigateToPolicy)
                 }
             }
 
-            SectionLabel("Hỗ trợ")
+            SectionLabel(stringResource(R.string.profile_support))
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(24.dp),
@@ -430,9 +442,9 @@ fun ProfileScreen(
                     .padding(bottom = 24.dp)
             ) {
                 Column {
-                    SettingsRow(icon = Icons.AutoMirrored.Filled.HelpCenter, iconBg = Color(0xFFFFF7ED), iconTint = Color(0xFFEA580C), label = "Trung tâm hỗ trợ", value = "Chưa bật", enabled = false)
+                    SettingsRow(icon = Icons.AutoMirrored.Filled.HelpCenter, iconBg = Color(0xFFFFF7ED), iconTint = Color(0xFFEA580C), label = stringResource(R.string.profile_help_center), value = stringResource(R.string.profile_not_enabled), enabled = false)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
-                    SettingsRow(icon = Icons.Default.BugReport, iconBg = Color(0xFFEFF6FF), iconTint = Color(0xFF2563EB), label = "Báo cáo sự cố", value = "Chưa bật", enabled = false)
+                    SettingsRow(icon = Icons.Default.BugReport, iconBg = Color(0xFFEFF6FF), iconTint = Color(0xFF2563EB), label = stringResource(R.string.profile_issue_report), value = stringResource(R.string.profile_not_enabled), enabled = false)
                 }
             }
 
@@ -448,7 +460,7 @@ fun ProfileScreen(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text("Đăng xuất tài khoản", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
+                    Text(stringResource(R.string.profile_logout), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEF4444))
                 }
             }
         }
@@ -460,7 +472,7 @@ fun ProfileScreen(
 @Composable
 fun SectionLabel(text: String) {
     Text(
-        text = text.uppercase(),
+        text = text.uppercase(Locale.ROOT),
         fontSize = 14.sp,
         fontWeight = FontWeight.ExtraBold,
         color = Color(0xFF64748B),
