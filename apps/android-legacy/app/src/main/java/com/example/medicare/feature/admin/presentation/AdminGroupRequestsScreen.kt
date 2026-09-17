@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +58,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.community.data.repository.CommunityRepository
@@ -260,15 +262,15 @@ fun AdminGroupRequestsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Quản lý hội nhóm") },
+                title = { Text(stringResource(R.string.admin_groups_title)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::loadRequests) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Làm mới")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_reload))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
@@ -307,12 +309,12 @@ fun AdminGroupRequestsScreen(
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Yêu cầu tạo nhóm", fontWeight = FontWeight.Bold) }
+                    text = { Text(stringResource(R.string.admin_groups_requests_tab), fontWeight = FontWeight.Bold) }
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Nhóm hiện tại", fontWeight = FontWeight.Bold) }
+                    text = { Text(stringResource(R.string.admin_groups_active_tab), fontWeight = FontWeight.Bold) }
                 )
             }
 
@@ -326,8 +328,8 @@ fun AdminGroupRequestsScreen(
                 selectedTab == 0 -> {
                     if (state.requests.isEmpty()) {
                         EmptyRequestState(
-                            title = "Không có yêu cầu nào",
-                            message = "Khi bác sĩ gửi yêu cầu tạo nhóm mới, danh sách sẽ xuất hiện ở đây.",
+                            title = stringResource(R.string.admin_groups_requests_empty_title),
+                            message = stringResource(R.string.admin_groups_requests_empty_message),
                             onRetry = viewModel::loadRequests,
                         )
                     } else {
@@ -354,8 +356,8 @@ fun AdminGroupRequestsScreen(
                 selectedTab == 1 -> {
                     if (state.activeGroups.isEmpty()) {
                         EmptyRequestState(
-                            title = "Không có nhóm nào",
-                            message = "Hiện chưa có nhóm nào hoạt động trên hệ thống.",
+                            title = stringResource(R.string.admin_groups_active_empty_title),
+                            message = stringResource(R.string.admin_groups_active_empty_message),
                             onRetry = viewModel::loadRequests,
                         )
                     } else {
@@ -391,18 +393,18 @@ fun AdminGroupRequestsScreen(
                 freezeTarget = null
                 freezeReason = ""
             },
-            title = { Text("Tạm khóa nhóm") },
+            title = { Text(stringResource(R.string.admin_groups_freeze_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Mọi thành viên sẽ thấy cảnh báo nhóm bị khóa và không thể gửi tin nhắn mới trong nhóm này.",
+                        text = stringResource(R.string.admin_groups_freeze_description),
                         color = Color(0xFF475569),
                         fontSize = 14.sp,
                     )
                     OutlinedTextField(
                         value = freezeReason,
                         onValueChange = { freezeReason = it },
-                        label = { Text("Lý do khóa nhóm") },
+                        label = { Text(stringResource(R.string.admin_groups_freeze_reason_label)) },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -418,7 +420,7 @@ fun AdminGroupRequestsScreen(
                     enabled = freezeReason.isNotBlank() && state.actingGroupId == null,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Khóa nhóm", color = Color.White)
+                    Text(stringResource(R.string.admin_groups_freeze_action), color = Color.White)
                 }
             },
             dismissButton = {
@@ -426,7 +428,7 @@ fun AdminGroupRequestsScreen(
                     freezeTarget = null
                     freezeReason = ""
                 }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -438,18 +440,18 @@ fun AdminGroupRequestsScreen(
                 unfreezeTarget = null
                 unfreezeReason = ""
             },
-            title = { Text("Mở khóa nhóm") },
+            title = { Text(stringResource(R.string.admin_groups_unfreeze_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Nhóm sẽ hoạt động trở lại bình thường, các thành viên có thể tiếp tục nhắn tin.",
+                        text = stringResource(R.string.admin_groups_unfreeze_description),
                         color = Color(0xFF475569),
                         fontSize = 14.sp,
                     )
                     OutlinedTextField(
                         value = unfreezeReason,
                         onValueChange = { unfreezeReason = it },
-                        label = { Text("Lý do mở khóa") },
+                        label = { Text(stringResource(R.string.admin_groups_unfreeze_reason_label)) },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -465,7 +467,7 @@ fun AdminGroupRequestsScreen(
                     enabled = unfreezeReason.isNotBlank() && state.actingGroupId == null,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                 ) {
-                    Text("Mở khóa", color = Color.White)
+                    Text(stringResource(R.string.admin_groups_unfreeze_action), color = Color.White)
                 }
             },
             dismissButton = {
@@ -473,7 +475,7 @@ fun AdminGroupRequestsScreen(
                     unfreezeTarget = null
                     unfreezeReason = ""
                 }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -485,18 +487,18 @@ fun AdminGroupRequestsScreen(
                 rejectTarget = null
                 rejectReason = ""
             },
-            title = { Text("Từ chối yêu cầu") },
+            title = { Text(stringResource(R.string.admin_groups_reject_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Nhập lý do để bác sĩ có thể chỉnh sửa và gửi lại chính xác hơn.",
+                        text = stringResource(R.string.admin_groups_reject_description),
                         color = Color(0xFF475569),
                         fontSize = 14.sp,
                     )
                     OutlinedTextField(
                         value = rejectReason,
                         onValueChange = { rejectReason = it },
-                        label = { Text("Lý do từ chối") },
+                        label = { Text(stringResource(R.string.admin_groups_reject_reason_label)) },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -512,7 +514,7 @@ fun AdminGroupRequestsScreen(
                     enabled = rejectReason.isNotBlank() && state.actingRequestId == null,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
-                    Text("Xác nhận")
+                    Text(stringResource(R.string.common_confirm))
                 }
             },
             dismissButton = {
@@ -520,7 +522,7 @@ fun AdminGroupRequestsScreen(
                     rejectTarget = null
                     rejectReason = ""
                 }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             },
         )
@@ -554,7 +556,7 @@ private fun BannerCard(
                 lineHeight = 20.sp,
             )
             TextButton(onClick = onDismiss) {
-                Text("Đóng", color = textColor)
+                Text(stringResource(R.string.common_close), color = textColor)
             }
         }
     }
@@ -601,7 +603,7 @@ private fun EmptyRequestState(
                     onClick = onRetry,
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                 ) {
-                    Text("Làm mới", color = Color.White)
+                    Text(stringResource(R.string.common_reload), color = Color.White)
                 }
             }
         }
@@ -668,15 +670,21 @@ private fun AdminGroupRequestCard(
 
             Spacer(modifier = Modifier.height(12.dp))
             RequestMetaRow(
-                label = "Loại nhóm",
-                value = if (request.groupType == "SPECIALTY_PUBLIC") "Cộng đồng chuyên khoa" else "Phòng khám số",
+                    label = stringResource(R.string.admin_groups_type_label),
+                value = if (request.groupType == "SPECIALTY_PUBLIC") {
+                    stringResource(R.string.admin_groups_public_type)
+                } else {
+                    stringResource(R.string.admin_groups_clinic_type)
+                },
             )
-            RequestMetaRow(label = "Chuyên khoa", value = request.category)
-            request.createdAt?.let { RequestMetaRow(label = "Gửi lúc", value = formatAdminRequestTime(it)) }
+            RequestMetaRow(label = stringResource(R.string.admin_groups_specialty_label), value = request.category)
+            request.createdAt?.let {
+                RequestMetaRow(label = stringResource(R.string.admin_groups_submitted_at_label), value = formatAdminRequestTime(it))
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Mục đích hoạt động",
+                text = stringResource(R.string.admin_groups_purpose_label),
                 fontSize = 13.sp,
                 color = Color(0xFF64748B),
                 fontWeight = FontWeight.SemiBold,
@@ -692,7 +700,7 @@ private fun AdminGroupRequestCard(
             if (!request.rejectionReason.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Lý do từ chối",
+                    text = stringResource(R.string.admin_groups_rejection_reason_label),
                     fontSize = 13.sp,
                     color = Color(0xFFB91C1C),
                     fontWeight = FontWeight.SemiBold,
@@ -724,7 +732,7 @@ private fun AdminGroupRequestCard(
                             .weight(1f)
                             .height(44.dp),
                     ) {
-                        Text("Từ chối", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.admin_groups_reject_action), fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = onApprove,
@@ -742,7 +750,7 @@ private fun AdminGroupRequestCard(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Duyệt ngay", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.admin_groups_approve_action), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -842,12 +850,25 @@ private fun AdminActiveGroupCard(
 
             Spacer(modifier = Modifier.height(12.dp))
             RequestMetaRow(
-                label = "Loại nhóm",
-                value = if (group.private) "Phòng khám số" else "Cộng đồng chuyên khoa",
+                label = stringResource(R.string.admin_groups_type_label),
+                value = if (group.private) {
+                    stringResource(R.string.admin_groups_clinic_type)
+                } else {
+                    stringResource(R.string.admin_groups_public_type)
+                },
             )
-            RequestMetaRow(label = "Chuyên khoa", value = group.category.orEmpty().ifBlank { "Không rõ" })
-            RequestMetaRow(label = "Trưởng nhóm", value = group.leadDoctorName.orEmpty().ifBlank { "Chưa gán" })
-            RequestMetaRow(label = "Thành viên", value = "${group.memberCount} thành viên")
+            RequestMetaRow(
+                label = stringResource(R.string.admin_groups_specialty_label),
+                value = group.category.orEmpty().ifBlank { stringResource(R.string.admin_groups_unknown) }
+            )
+            RequestMetaRow(
+                label = stringResource(R.string.admin_groups_lead_label),
+                value = group.leadDoctorName.orEmpty().ifBlank { stringResource(R.string.admin_groups_unassigned) }
+            )
+            RequestMetaRow(
+                label = stringResource(R.string.admin_groups_member_label),
+                value = stringResource(R.string.admin_groups_member_count, group.memberCount)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
             HorizontalDivider(color = Color(0xFFF1F5F9))
@@ -873,7 +894,7 @@ private fun AdminActiveGroupCard(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Mở khóa nhóm", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(R.string.admin_groups_unfreeze_title), fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 } else {
@@ -893,7 +914,7 @@ private fun AdminActiveGroupCard(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Tạm khóa nhóm", fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(stringResource(R.string.admin_groups_freeze_title), fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
