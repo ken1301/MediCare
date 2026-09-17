@@ -1,6 +1,7 @@
 package com.example.medicare.feature.chat.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -282,7 +287,13 @@ private fun FamilyChatFamilyCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .border(
+                width = if (isActive) 2.dp else 0.dp,
+                color = if (isActive) FamilyChatBlue else Color.Transparent,
+                shape = RoundedCornerShape(18.dp),
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { selected = isActive },
         color = CardBackground,
         shadowElevation = 2.dp,
         tonalElevation = 0.dp,
@@ -352,13 +363,7 @@ private fun FamilyChatHeader(
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
+                IconButton(onClick = onBack) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.family_chat_back_to_families),
@@ -446,7 +451,7 @@ private fun FamilyChatComposer(
                     onValueChange = onInputChange,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 44.dp, max = 112.dp),
+                    .heightIn(min = 44.dp, max = 112.dp),
                     placeholder = {
                         Text(
                             text = stringResource(
@@ -466,27 +471,25 @@ private fun FamilyChatComposer(
                     ),
                     shape = RoundedCornerShape(22.dp),
                     keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = { if (canSend) onSend() },
+                    ),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Box(
+                IconButton(
+                    onClick = onSend,
+                    enabled = canSend,
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(if (canSend) FamilyChatBlue else Color(0xFFCBD5E1)),
-                    contentAlignment = Alignment.Center,
                 ) {
-                    TextButton(
-                        onClick = onSend,
-                        enabled = canSend,
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.common_send),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = stringResource(R.string.common_send),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
