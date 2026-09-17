@@ -15,6 +15,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -670,7 +672,7 @@ private fun GrowthTabContent(
                     onValueChange = { viewModel.onGrowthNotesChange(it) },
                     label = { Text(stringResource(R.string.growth_notes_label)) },
                     placeholder = { stringResource(R.string.growth_notes_placeholder) },
-                    leadingIcon = { Icon(Icons.Default.Notes, contentDescription = null, tint = PrimaryBlue) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = null, tint = PrimaryBlue) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     minLines = 2
@@ -749,7 +751,7 @@ private fun GrowthEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
-                imageVector = if (error == null) Icons.Default.TrendingUp else Icons.Default.ErrorOutline,
+                imageVector = if (error == null) Icons.AutoMirrored.Filled.TrendingUp else Icons.Default.ErrorOutline,
                 contentDescription = null,
                 tint = if (error == null) PrimaryBlue else Color(0xFFB91C1C),
                 modifier = Modifier.size(42.dp)
@@ -793,7 +795,7 @@ private fun GrowthTrendPanel(points: List<GrowthChartPointResponse>) {
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.TrendingUp, contentDescription = null, tint = PrimaryBlue)
+                Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = PrimaryBlue)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.growth_trend_title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3A8A))
             }
