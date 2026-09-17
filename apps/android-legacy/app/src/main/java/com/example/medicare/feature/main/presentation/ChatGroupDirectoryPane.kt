@@ -80,15 +80,15 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private enum class GroupTab(val label: String) {
-    MINE("Nhóm của tôi"),
-    DISCOVER("Tất cả"),
+private enum class GroupTab {
+    MINE,
+    DISCOVER,
 }
 
-private enum class DiscoverGroupFilter(val label: String) {
-    ALL("Tất cả"),
-    COMMUNITY("Cộng đồng"),
-    CLINIC("Phòng khám số"),
+private enum class DiscoverGroupFilter {
+    ALL,
+    COMMUNITY,
+    CLINIC,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +110,7 @@ fun ChatGroupDirectoryPane(
     var showPreview by remember { mutableStateOf(false) }
     var selectedGroupForPreview by remember { mutableStateOf<ChatGroup?>(null) }
     val previewSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val defaultGroupName = stringResource(R.string.community_group_default_name)
 
     LaunchedEffect(refreshTrigger) {
         viewModel.refresh()
@@ -143,7 +144,7 @@ fun ChatGroupDirectoryPane(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             placeholder = {
                 Text(
-                    "Tìm nhóm, chuyên khoa hoặc bác sĩ...",
+                    stringResource(R.string.community_group_search_placeholder),
                     color = Color(0xFF94A3B8),
                     fontSize = 14.sp,
                 )
@@ -195,7 +196,13 @@ fun ChatGroupDirectoryPane(
                     onClick = { activeTab = tab },
                     text = {
                         Text(
-                            text = tab.label,
+                            text = stringResource(
+                                if (tab == GroupTab.MINE) {
+                                    R.string.community_group_mine_tab
+                                } else {
+                                    R.string.community_group_discover_tab
+                                }
+                            ),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (activeTab == tab) PrimaryBlue else Color(0xFF64748B),
@@ -228,7 +235,7 @@ fun ChatGroupDirectoryPane(
 
                 state.hasBlockingError -> {
                     BlockingErrorState(
-                        message = state.error ?: "Không thể tải danh sách hội nhóm.",
+                        message = state.error ?: stringResource(R.string.community_group_directory_load_error),
                         onRetry = viewModel::refresh
                     )
                 }
@@ -237,15 +244,15 @@ fun ChatGroupDirectoryPane(
                     ChatGroupList(
                         groups = state.myGroups,
                         emptyIcon = Icons.Default.Groups,
-                        emptyTitle = "Bạn chưa tham gia nhóm nào",
-                        emptyText = "Chuyển sang tab \"Tất cả\" để tìm cộng đồng phù hợp rồi tham gia.",
+                        emptyTitle = stringResource(R.string.community_group_mine_empty_title),
+                        emptyText = stringResource(R.string.community_group_mine_empty_message),
                         itemContent = { group ->
                             MyGroupItem(
                                 group = group,
                                 onClick = {
                                     onOpenGroupPosts(
                                         group.copy(
-                                            name = group.name.ifBlank { "Nhóm cộng đồng" },
+                                            name = group.name.ifBlank { defaultGroupName },
                                             latestMessage = group.latestMessage.orDefaultGroupSubtitle()
                                         )
                                     )
@@ -259,8 +266,8 @@ fun ChatGroupDirectoryPane(
                     ChatGroupList(
                         groups = filteredDiscoverGroups,
                         emptyIcon = Icons.Default.PersonSearch,
-                        emptyTitle = "Không tìm thấy nhóm phù hợp",
-                        emptyText = "Thử từ khóa khác hoặc đổi bộ lọc để xem thêm nhóm.",
+                        emptyTitle = stringResource(R.string.community_group_discover_empty_title),
+                        emptyText = stringResource(R.string.community_group_discover_empty_message),
                         itemContent = { group ->
                             DiscoverGroupItem(
                                 group = group,
@@ -274,7 +281,7 @@ fun ChatGroupDirectoryPane(
                                     if (group.joined) {
                                         onOpenGroupPosts(
                                             group.copy(
-                                                name = group.name.ifBlank { "Nhóm cộng đồng" },
+                                                name = group.name.ifBlank { defaultGroupName },
                                                 latestMessage = group.latestMessage.orDefaultGroupSubtitle()
                                             )
                                         )
@@ -282,7 +289,7 @@ fun ChatGroupDirectoryPane(
                                         viewModel.join(group) { joined ->
                                             onOpenGroupPosts(
                                                 joined.copy(
-                                                    name = joined.name.ifBlank { "Nhóm cộng đồng" },
+                                                    name = joined.name.ifBlank { defaultGroupName },
                                                     latestMessage = joined.latestMessage.orDefaultGroupSubtitle()
                                                 )
                                             )
@@ -363,9 +370,9 @@ fun ChatGroupDirectoryPane(
                     val leadDoctorName = preview?.leadDoctorName ?: basicGroup.leadDoctorName
                     val description = preview?.description
                         ?: basicGroup.description
-                        ?: "Không gian trao đổi kinh nghiệm chăm sóc sức khỏe trong cộng đồng MediCare."
+                        ?: stringResource(R.string.community_group_default_description)
                     val rules = preview?.rules
-                        ?: "Tôn trọng thành viên khác, không đăng nội dung sai lệch y khoa và giữ hội nhóm là nơi trao đổi an toàn."
+                        ?: stringResource(R.string.community_group_default_rules)
                     val joined = preview?.joined ?: basicGroup.joined
                     val isFrozen = preview?.isFrozen ?: basicGroup.isFrozen
 
@@ -388,7 +395,7 @@ fun ChatGroupDirectoryPane(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "Nhóm này đang tạm khóa bởi quản trị viên",
+                                stringResource(R.string.community_group_frozen_notice),
                                 color = Color(0xFFEF4444),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
@@ -444,7 +451,7 @@ fun ChatGroupDirectoryPane(
                                 viewModel.clearPreview()
                                 onOpenGroupPosts(
                                     basicGroup.copy(
-                                        name = basicGroup.name.ifBlank { "Nhóm cộng đồng" },
+                                        name = basicGroup.name.ifBlank { defaultGroupName },
                                         latestMessage = basicGroup.latestMessage.orDefaultGroupSubtitle()
                                     )
                                 )
@@ -454,7 +461,7 @@ fun ChatGroupDirectoryPane(
                                     viewModel.clearPreview()
                                     onOpenGroupPosts(
                                         joinedGroup.copy(
-                                            name = joinedGroup.name.ifBlank { "Nhóm cộng đồng" },
+                                            name = joinedGroup.name.ifBlank { defaultGroupName },
                                             latestMessage = joinedGroup.latestMessage.orDefaultGroupSubtitle()
                                         )
                                     )
@@ -465,7 +472,7 @@ fun ChatGroupDirectoryPane(
                                     viewModel.clearPreview()
                                     onOpenGroupPosts(
                                         joinedGroup.copy(
-                                            name = joinedGroup.name.ifBlank { "Nhóm cộng đồng" },
+                                            name = joinedGroup.name.ifBlank { defaultGroupName },
                                             latestMessage = joinedGroup.latestMessage.orDefaultGroupSubtitle()
                                         )
                                     )
@@ -486,7 +493,13 @@ fun ChatGroupDirectoryPane(
                             )
                         } else {
                             Text(
-                                if (joined) "Xem bài viết" else "Tham gia nhóm",
+                                stringResource(
+                                    if (joined) {
+                                        R.string.community_group_view_posts
+                                    } else {
+                                        R.string.community_group_join
+                                    }
+                                ),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
@@ -521,7 +534,13 @@ private fun DiscoverFilterRow(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = filter.label,
+                    text = stringResource(
+                        when (filter) {
+                            DiscoverGroupFilter.ALL -> R.string.community_group_filter_all
+                            DiscoverGroupFilter.COMMUNITY -> R.string.community_group_filter_community
+                            DiscoverGroupFilter.CLINIC -> R.string.community_group_filter_clinic
+                        }
+                    ),
                     color = if (isSelected) PrimaryBlue else Color(0xFF64748B),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -552,7 +571,7 @@ private fun InlineCommunityErrorBanner(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Dữ liệu chưa được làm mới",
+                    text = stringResource(R.string.community_group_stale_title),
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF9A3412),
                     fontSize = 13.sp
@@ -601,7 +620,7 @@ private fun BlockingErrorState(
                 Icon(Icons.Default.Groups, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(40.dp))
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Không thể tải hội nhóm",
+                    text = stringResource(R.string.community_group_directory_load_error_title),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF0F172A),
@@ -799,7 +818,7 @@ private fun DiscoverGroupItem(
                 Spacer(modifier = Modifier.height(5.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${group.memberCount} thành viên",
+                        stringResource(R.string.community_group_member_count, group.memberCount),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF64748B)
@@ -855,7 +874,13 @@ private fun DiscoverGroupItem(
                     )
                 } else {
                     Text(
-                        if (group.joined) "Xem" else "Tham gia",
+                        stringResource(
+                            if (group.joined) {
+                                R.string.community_group_view
+                            } else {
+                                R.string.community_group_join_short
+                            }
+                        ),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black
                     )
