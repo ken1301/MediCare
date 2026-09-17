@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.core.presentation.theme.PrimaryBlue
@@ -313,25 +315,53 @@ fun GroupGovernanceScreen(
     )
     val state by viewModel.uiState.collectAsState()
     var pendingAction by remember { mutableStateOf<GovernanceAction?>(null) }
+    val reopenGroupLabel = stringResource(R.string.community_governance_reopen_group)
+    val freezeGroupLabel = stringResource(R.string.community_governance_freeze_group)
+    val reopenLabel = stringResource(R.string.community_governance_reopen)
+    val freezeLabel = stringResource(R.string.community_governance_freeze)
+    val reopenDescription = stringResource(R.string.community_governance_reopen_description)
+    val freezeDescription = stringResource(R.string.community_governance_freeze_description)
+    val reasonLabel = stringResource(R.string.community_governance_reason_label)
+    val reopenReasonPlaceholder = stringResource(R.string.community_governance_reopen_reason_placeholder)
+    val freezeReasonPlaceholder = stringResource(R.string.community_governance_freeze_reason_placeholder)
+    val promoteModeratorLabel = stringResource(R.string.community_governance_promote_moderator)
+    val promoteModeratorDescription = stringResource(R.string.community_governance_promote_moderator_description)
+    val promoteReasonLabel = stringResource(R.string.community_governance_promote_reason_label)
+    val promoteReasonPlaceholder = stringResource(R.string.community_governance_promote_reason_placeholder)
+    val demoteMemberLabel = stringResource(R.string.community_governance_demote_member)
+    val demoteMemberDescription = stringResource(R.string.community_governance_demote_member_description)
+    val changeReasonLabel = stringResource(R.string.community_governance_change_reason_label)
+    val demoteReasonPlaceholder = stringResource(R.string.community_governance_demote_reason_placeholder)
+    val promoteHostLabel = stringResource(R.string.community_governance_promote_host)
+    val promoteHostDescription = stringResource(R.string.community_governance_promote_host_description)
+    val transferLabel = stringResource(R.string.community_governance_transfer)
+    val transferReasonLabel = stringResource(R.string.community_governance_transfer_reason_label)
+    val transferReasonPlaceholder = stringResource(R.string.community_governance_transfer_reason_placeholder)
+    val removeMemberLabel = stringResource(R.string.community_governance_remove_member)
+    val removeMemberDescription = stringResource(R.string.community_governance_remove_member_description)
+    val removeReasonLabel = stringResource(R.string.community_governance_remove_reason_label)
+    val removeReasonPlaceholder = stringResource(R.string.community_governance_remove_reason_placeholder)
+    val saveLabel = stringResource(R.string.common_save)
+    val confirmLabel = stringResource(R.string.common_confirm)
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Quản trị hội nhóm",
+                        text = stringResource(R.string.community_governance_title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::loadData) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Làm mới")
+                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_reload))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
@@ -388,19 +418,19 @@ fun GroupGovernanceScreen(
                                 isUpdating = state.isFreezeUpdating,
                                 onToggleFreeze = {
                                     pendingAction = GovernanceAction(
-                                        title = if (state.isGroupFrozen) "Mở lại nhóm" else "Tạm khóa nhóm",
+                                        title = if (state.isGroupFrozen) reopenGroupLabel else freezeGroupLabel,
                                         body = if (state.isGroupFrozen) {
-                                            "Nhóm sẽ hoạt động trở lại. Thành viên có thể đăng bài, bình luận và nhắn tin như trước."
+                                            reopenDescription
                                         } else {
-                                            "Nhóm bị tạm khóa sẽ dừng toàn bộ tương tác mới để đội vận hành xử lý sự cố hoặc moderation."
+                                            freezeDescription
                                         },
-                                        confirmLabel = if (state.isGroupFrozen) "Mở lại" else "Tạm khóa",
+                                        confirmLabel = if (state.isGroupFrozen) reopenLabel else freezeLabel,
                                         confirmColor = if (state.isGroupFrozen) Color(0xFF059669) else Color(0xFFDC2626),
-                                        reasonLabel = "Lý do",
+                                        reasonLabel = reasonLabel,
                                         reasonPlaceholder = if (state.isGroupFrozen) {
-                                            "Ví dụ: Đã xử lý xong vấn đề moderation"
+                                            reopenReasonPlaceholder
                                         } else {
-                                            "Ví dụ: Tạm khóa để xử lý báo cáo vi phạm"
+                                            freezeReasonPlaceholder
                                         },
                                         onConfirm = viewModel::toggleFreeze
                                     )
@@ -410,7 +440,7 @@ fun GroupGovernanceScreen(
                     }
 
                     item {
-                        SectionTitle("Thành viên (${state.members.size})")
+                        SectionTitle(stringResource(R.string.community_governance_members_count, state.members.size))
                     }
 
                     items(state.members, key = { it.userId }) { member ->
@@ -422,12 +452,12 @@ fun GroupGovernanceScreen(
                             isLoading = state.memberOperationUserId == member.userId,
                             onPromoteModerator = {
                                 pendingAction = GovernanceAction(
-                                    title = "Bổ nhiệm điều phối viên",
-                                    body = "Thành viên này sẽ có quyền duyệt bài và hỗ trợ điều phối hội nhóm.",
-                                    confirmLabel = "Cập nhật",
+                                    title = promoteModeratorLabel,
+                                    body = promoteModeratorDescription,
+                                    confirmLabel = saveLabel,
                                     confirmColor = PrimaryBlue,
-                                    reasonLabel = "Lý do bổ nhiệm",
-                                    reasonPlaceholder = "Ví dụ: Thành viên hỗ trợ moderation ổn định",
+                                    reasonLabel = promoteReasonLabel,
+                                    reasonPlaceholder = promoteReasonPlaceholder,
                                     onConfirm = { reason ->
                                         viewModel.updateRole(member.userId, "MODERATOR", reason)
                                     }
@@ -435,12 +465,12 @@ fun GroupGovernanceScreen(
                             },
                             onDemoteToMember = {
                                 pendingAction = GovernanceAction(
-                                    title = "Đặt về thành viên",
-                                    body = "Thành viên này sẽ mất quyền điều phối và quay về quyền cơ bản.",
-                                    confirmLabel = "Cập nhật",
+                                    title = demoteMemberLabel,
+                                    body = demoteMemberDescription,
+                                    confirmLabel = saveLabel,
                                     confirmColor = Color(0xFF475569),
-                                    reasonLabel = "Lý do thay đổi",
-                                    reasonPlaceholder = "Ví dụ: Không còn phụ trách moderation",
+                                    reasonLabel = changeReasonLabel,
+                                    reasonPlaceholder = demoteReasonPlaceholder,
                                     onConfirm = { reason ->
                                         viewModel.updateRole(member.userId, "MEMBER", reason)
                                     }
@@ -448,12 +478,12 @@ fun GroupGovernanceScreen(
                             },
                             onPromoteHost = {
                                 pendingAction = GovernanceAction(
-                                    title = "Chuyển quyền trưởng nhóm",
-                                    body = "Người này sẽ trở thành trưởng nhóm mới và có toàn quyền quản trị hội nhóm.",
-                                    confirmLabel = "Chuyển quyền",
+                                    title = promoteHostLabel,
+                                    body = promoteHostDescription,
+                                    confirmLabel = transferLabel,
                                     confirmColor = Color(0xFF7C3AED),
-                                    reasonLabel = "Lý do chuyển quyền",
-                                    reasonPlaceholder = "Ví dụ: Chuyển người phụ trách chính",
+                                    reasonLabel = transferReasonLabel,
+                                    reasonPlaceholder = transferReasonPlaceholder,
                                     onConfirm = { reason ->
                                         viewModel.updateRole(member.userId, "HOST", reason)
                                     }
@@ -461,12 +491,12 @@ fun GroupGovernanceScreen(
                             },
                             onKick = {
                                 pendingAction = GovernanceAction(
-                                    title = "Mời rời nhóm",
-                                    body = "Sau khi xác nhận, thành viên này sẽ mất quyền truy cập vào hội nhóm ngay lập tức.",
-                                    confirmLabel = "Xác nhận",
+                                    title = removeMemberLabel,
+                                    body = removeMemberDescription,
+                                    confirmLabel = confirmLabel,
                                     confirmColor = Color(0xFFDC2626),
-                                    reasonLabel = "Lý do mời rời nhóm",
-                                    reasonPlaceholder = "Ví dụ: Vi phạm quy tắc nhóm",
+                                    reasonLabel = removeReasonLabel,
+                                    reasonPlaceholder = removeReasonPlaceholder,
                                     onConfirm = { reason ->
                                         viewModel.kickMember(member.userId, reason)
                                     }
@@ -526,7 +556,7 @@ fun GroupGovernanceScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingAction = null }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -559,21 +589,25 @@ private fun GovernanceHeaderCard(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusChip(
-                    label = if (isAdmin) "Admin hệ thống" else roleLabel(currentGroupRole),
+                    label = if (isAdmin) stringResource(R.string.community_governance_system_admin)
+                    else roleLabel(currentGroupRole),
                     containerColor = if (isAdmin) Color(0xFFFFF7ED) else Color(0xFFEFF6FF),
                     textColor = if (isAdmin) Color(0xFFC2410C) else PrimaryBlue
                 )
                 StatusChip(
-                    label = if (isGroupFrozen) "Đang tạm khóa" else "Đang hoạt động",
+                    label = stringResource(
+                        if (isGroupFrozen) R.string.community_governance_group_frozen
+                        else R.string.community_governance_group_active
+                    ),
                     containerColor = if (isGroupFrozen) Color(0xFFFEE2E2) else Color(0xFFDCFCE7),
                     textColor = if (isGroupFrozen) Color(0xFFB91C1C) else Color(0xFF166534)
                 )
             }
             Text(
                 text = if (isAdmin) {
-                    "Bạn đang can thiệp ở cấp hệ thống. Mọi thao tác đóng băng nhóm hoặc đổi vai trò đều được ghi vào nhật ký quản trị."
+                    stringResource(R.string.community_governance_admin_description)
                 } else {
-                    "Trưởng nhóm có thể quản lý thành viên và điều phối viên. Admin hệ thống có thêm quyền tạm khóa hoặc mở lại nhóm."
+                    stringResource(R.string.community_governance_host_description)
                 },
                 color = Color(0xFF475569),
                 fontSize = 13.sp,
@@ -603,7 +637,7 @@ private fun AdminGovernanceCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Điều hành hệ thống",
+                    text = stringResource(R.string.community_governance_system_operations),
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = Color(0xFF0F172A)
@@ -611,9 +645,9 @@ private fun AdminGovernanceCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (isGroupFrozen) {
-                        "Nhóm đang bị tạm khóa. Thành viên chỉ có thể xem dữ liệu hiện có."
+                        stringResource(R.string.community_governance_frozen_description)
                     } else {
-                        "Tạm khóa khi cần chặn tương tác mới để xử lý báo cáo, kiểm tra nội dung hoặc sự cố vận hành."
+                        stringResource(R.string.community_governance_freeze_description)
                     },
                     color = Color(0xFF475569),
                     fontSize = 13.sp,
@@ -635,7 +669,12 @@ private fun AdminGovernanceCard(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text(if (isGroupFrozen) "Mở lại nhóm" else "Tạm khóa")
+                    Text(
+                        stringResource(
+                            if (isGroupFrozen) R.string.community_governance_reopen_group
+                            else R.string.community_governance_freeze
+                        )
+                    )
                 }
             }
         }
@@ -669,7 +708,7 @@ private fun GovernanceBanner(
                 lineHeight = 20.sp
             )
             TextButton(onClick = onDismiss) {
-                Text("Đóng", color = textColor)
+                Text(stringResource(R.string.common_close), color = textColor)
             }
         }
     }
@@ -725,7 +764,7 @@ private fun MemberItem(
                 if (!member.avatarUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = member.avatarUrl,
-                        contentDescription = "Avatar",
+                        contentDescription = stringResource(R.string.community_governance_avatar),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -769,7 +808,7 @@ private fun MemberItem(
             } else if (canHostManage || canAdminManage) {
                 Box {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Tùy chọn")
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.community_governance_options))
                     }
                     DropdownMenu(
                         expanded = showMenu,
@@ -778,7 +817,7 @@ private fun MemberItem(
                         if (canAdminManage) {
                             if (member.role != "HOST") {
                                 DropdownMenuItem(
-                                    text = { Text("Đặt làm trưởng nhóm") },
+                                    text = { Text(stringResource(R.string.community_governance_set_host)) },
                                     onClick = {
                                         showMenu = false
                                         onPromoteHost()
@@ -787,7 +826,7 @@ private fun MemberItem(
                             }
                             if (member.role != "MODERATOR") {
                                 DropdownMenuItem(
-                                    text = { Text("Đặt làm điều phối viên") },
+                                    text = { Text(stringResource(R.string.community_governance_set_moderator)) },
                                     onClick = {
                                         showMenu = false
                                         onPromoteModerator()
@@ -796,7 +835,7 @@ private fun MemberItem(
                             }
                             if (member.role != "MEMBER") {
                                 DropdownMenuItem(
-                                    text = { Text("Đặt làm thành viên") },
+                                    text = { Text(stringResource(R.string.community_governance_set_member)) },
                                     onClick = {
                                         showMenu = false
                                         onDemoteToMember()
@@ -804,7 +843,7 @@ private fun MemberItem(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Mời rời nhóm", color = Color(0xFFDC2626)) },
+                                text = { Text(stringResource(R.string.community_governance_remove_member), color = Color(0xFFDC2626)) },
                                 onClick = {
                                     showMenu = false
                                     onKick()
@@ -813,7 +852,7 @@ private fun MemberItem(
                         } else if (canHostManage) {
                             if (member.role == "MEMBER") {
                                 DropdownMenuItem(
-                                    text = { Text("Bổ nhiệm điều phối viên") },
+                                    text = { Text(stringResource(R.string.community_governance_assign_moderator)) },
                                     onClick = {
                                         showMenu = false
                                         onPromoteModerator()
@@ -822,7 +861,7 @@ private fun MemberItem(
                             }
                             if (member.role == "MODERATOR") {
                                 DropdownMenuItem(
-                                    text = { Text("Gỡ quyền điều phối") },
+                                    text = { Text(stringResource(R.string.community_governance_remove_moderator)) },
                                     onClick = {
                                         showMenu = false
                                         onDemoteToMember()
@@ -830,7 +869,7 @@ private fun MemberItem(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Mời rời nhóm", color = Color(0xFFDC2626)) },
+                                text = { Text(stringResource(R.string.community_governance_remove_member), color = Color(0xFFDC2626)) },
                                 onClick = {
                                     showMenu = false
                                     onKick()
@@ -856,12 +895,12 @@ private fun EmptyAuditCard() {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "Chưa có lịch sử quản trị",
+                text = stringResource(R.string.community_governance_empty_audit_title),
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF0F172A)
             )
             Text(
-                text = "Các thao tác đổi vai trò, mời rời nhóm, tạm khóa hoặc mở lại nhóm sẽ xuất hiện tại đây.",
+                text = stringResource(R.string.community_governance_empty_audit_description),
                 color = Color(0xFF64748B),
                 fontSize = 13.sp,
                 lineHeight = 18.sp
@@ -907,7 +946,7 @@ private fun AuditLogCard(entry: GroupGovernanceAuditEntry) {
             )
             entry.note?.takeIf { it.isNotBlank() }?.let { note ->
                 Text(
-                    text = "Lý do: $note",
+                    text = stringResource(R.string.community_governance_reason_format, note),
                     color = Color(0xFF475569),
                     fontSize = 13.sp,
                     lineHeight = 18.sp
