@@ -958,6 +958,29 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     @Override
     @Transactional(readOnly = true)
     public List<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogs(Long groupId) {
+        ensureCanViewGovernanceAuditLogs(groupId);
+        return groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(
+                        groupId,
+                        PageRequest.of(0, MAX_GOVERNANCE_AUDIT_LOGS)
+                )
+                .stream()
+                .map(this::toGovernanceAuditLogResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogsPage(
+            Long groupId,
+            Pageable pageable
+    ) {
+        ensureCanViewGovernanceAuditLogs(groupId);
+        return PageResponse.of(groupGovernanceAuditLogRepository
+                .findPageByGroupIdWithUsers(groupId, pageable)
+                .map(this::toGovernanceAuditLogResponse));
+    }
+
+    private void ensureCanViewGovernanceAuditLogs(Long groupId) {
         User currentUser = getCurrentUser();
         ChatGroup group = getChatGroupOrThrow(groupId);
         boolean isSystemAdmin = currentUser.getRole() == Role.ADMIN;
@@ -969,25 +992,21 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (!isSystemAdmin && !isHostOfThisGroup) {
             throw new AccessDeniedException("Bạn không có quyền xem nhật ký quản trị của nhóm này");
         }
+    }
 
-        return groupGovernanceAuditLogRepository.findRecentByGroupIdWithUsers(
-                        groupId,
-                        PageRequest.of(0, MAX_GOVERNANCE_AUDIT_LOGS)
-                )
-                .stream()
-                .map(log -> GroupGovernanceAuditLogResponse.builder()
-                        .id(log.getId())
-                        .action(log.getAction() != null ? log.getAction().name() : null)
-                        .actorId(log.getActor() != null ? log.getActor().getId() : null)
-                        .actorName(log.getActor() != null ? log.getActor().getFullName() : null)
-                        .targetUserId(log.getTargetUser() != null ? log.getTargetUser().getId() : null)
-                        .targetUserName(log.getTargetUser() != null ? log.getTargetUser().getFullName() : null)
-                        .previousRole(log.getPreviousRole() != null ? log.getPreviousRole().name() : null)
-                        .newRole(log.getNewRole() != null ? log.getNewRole().name() : null)
-                        .note(log.getNote())
-                        .createdAt(log.getCreatedAt())
-                        .build())
-                .toList();
+    private GroupGovernanceAuditLogResponse toGovernanceAuditLogResponse(GroupGovernanceAuditLog log) {
+        return GroupGovernanceAuditLogResponse.builder()
+                .id(log.getId())
+                .action(log.getAction() != null ? log.getAction().name() : null)
+                .actorId(log.getActor() != null ? log.getActor().getId() : null)
+                .actorName(log.getActor() != null ? log.getActor().getFullName() : null)
+                .targetUserId(log.getTargetUser() != null ? log.getTargetUser().getId() : null)
+                .targetUserName(log.getTargetUser() != null ? log.getTargetUser().getFullName() : null)
+                .previousRole(log.getPreviousRole() != null ? log.getPreviousRole().name() : null)
+                .newRole(log.getNewRole() != null ? log.getNewRole().name() : null)
+                .note(log.getNote())
+                .createdAt(log.getCreatedAt())
+                .build();
     }
 
     @Override

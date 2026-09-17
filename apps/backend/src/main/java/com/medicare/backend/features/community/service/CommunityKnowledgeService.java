@@ -102,6 +102,8 @@ public interface CommunityKnowledgeService {
 
     List<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogs(Long groupId);
 
+    PageResponse<GroupGovernanceAuditLogResponse> getGroupGovernanceAuditLogsPage(Long groupId, Pageable pageable);
+
     GroupMemberResponse updateGroupMemberRole(Long groupId, Long targetUserId, UpdateGroupMemberRoleRequest request);
 
     void kickMember(Long groupId, Long targetUserId, String reason);

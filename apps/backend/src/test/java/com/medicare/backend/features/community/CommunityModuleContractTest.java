@@ -158,6 +158,14 @@ class CommunityModuleContractTest {
         assertTrue(query.value().contains("JOIN FETCH audit.actor"));
         assertTrue(query.value().contains("LEFT JOIN FETCH audit.targetUser"));
         assertTrue(query.value().contains("ORDER BY audit.createdAt DESC"));
+
+        Method pagedMethod = com.medicare.backend.features.community.repository.GroupGovernanceAuditLogRepository.class
+                .getMethod("findPageByGroupIdWithUsers", Long.class, Pageable.class);
+        Query pagedQuery = pagedMethod.getAnnotation(Query.class);
+        assertNotNull(pagedQuery);
+        assertTrue(pagedQuery.value().contains("ORDER BY audit.createdAt DESC, audit.id DESC"));
+        assertTrue(pagedQuery.countQuery().contains("COUNT(audit)"));
+        assertFalse(pagedQuery.countQuery().contains("FETCH"));
     }
 
     @Test

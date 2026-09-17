@@ -857,6 +857,13 @@ internal class FakeCommunityApi : CommunityApi {
     override suspend fun getGovernanceAuditLogs(id: Long): Response<ApiResponse<List<GroupGovernanceAuditEntry>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
 
+    override suspend fun getGovernanceAuditLogsPage(
+        id: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<GroupGovernanceAuditEntry>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
     override suspend fun freezeGroup(id: Long, reason: String): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok"))
 

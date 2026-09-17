@@ -213,6 +213,13 @@ interface CommunityApi {
     @GET("/api/v1/communities/{id}/governance-audit-logs")
     suspend fun getGovernanceAuditLogs(@Path("id") id: Long): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupGovernanceAuditEntry>>>
 
+    @GET("/api/v1/communities/{id}/governance-audit-logs/v2")
+    suspend fun getGovernanceAuditLogsPage(
+        @Path("id") id: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupGovernanceAuditEntry>>>
+
     @POST("/api/v1/admin/groups/{id}/freeze")
     suspend fun freezeGroup(
         @Path("id") id: Long,

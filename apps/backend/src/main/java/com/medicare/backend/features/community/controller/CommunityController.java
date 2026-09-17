@@ -116,6 +116,14 @@ public class CommunityController {
         return ApiResponse.success(communityKnowledgeService.getGroupGovernanceAuditLogs(id));
     }
 
+    @GetMapping("/{id}/governance-audit-logs/v2")
+    public ApiResponse<PageResponse<GroupGovernanceAuditLogResponse>> getGroupGovernanceAuditLogsPage(
+            @PathVariable("id") Long id,
+            @PageableDefault(size = 50, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC)
+            Pageable pageable) {
+        return ApiResponse.success(communityKnowledgeService.getGroupGovernanceAuditLogsPage(id, pageable));
+    }
+
     @PatchMapping("/{id}/members/{targetUserId}/role")
     public ApiResponse<GroupMemberResponse> updateGroupMemberRole(
             @PathVariable("id") Long id,

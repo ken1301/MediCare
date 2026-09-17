@@ -266,7 +266,10 @@ class CommunityRepository(
     }
 
     suspend fun getGovernanceAuditLogs(id: Long): List<GroupGovernanceAuditEntry> {
-        return api.getGovernanceAuditLogs(id).requireList("Không thể lấy nhật ký quản trị")
+        return fetchAllPages { page, size ->
+            api.getGovernanceAuditLogsPage(id, page, size)
+                .requireData("Không thể lấy nhật ký quản trị")
+        }
     }
 
     suspend fun updatePost(postId: Long, title: String, content: String, tags: String?) {

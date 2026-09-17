@@ -81,5 +81,13 @@ class GroupGovernanceAuditLogPerformanceIntegrationTest {
         assertThat(rows).hasSize(200);
         assertThat(rows.get(0).getNote()).isEqualTo("synthetic-204");
         assertThat(statistics.getQueryExecutionCount()).isEqualTo(1);
+
+        statistics.clear();
+        var page = repository.findPageByGroupIdWithUsers(group.getId(), PageRequest.of(0, 50));
+
+        assertThat(page.getContent()).hasSize(50);
+        assertThat(page.getTotalElements()).isEqualTo(205);
+        assertThat(page.getContent().get(0).getNote()).isEqualTo("synthetic-204");
+        assertThat(statistics.getQueryExecutionCount()).isEqualTo(2);
     }
 }
