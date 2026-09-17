@@ -1,6 +1,7 @@
 package com.example.medicare.feature.family.data.remote
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.family.domain.model.CreateFamilyRequest
 import com.example.medicare.feature.family.domain.model.FamilyDetailResponse
 import com.example.medicare.feature.family.domain.model.FamilyInvitationItem
@@ -71,8 +72,20 @@ interface FamilyApi {
     @GET("/api/v1/invitations/received")
     suspend fun getReceivedInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>>
 
+    @GET("/api/v1/invitations/received/v2")
+    suspend fun getReceivedInvitationsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<FamilyInvitationItem>>>
+
     @GET("/api/v1/invitations/sent")
     suspend fun getSentInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>>
+
+    @GET("/api/v1/invitations/sent/v2")
+    suspend fun getSentInvitationsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<FamilyInvitationItem>>>
 
     @PUT("/api/v1/invitations/{id}")
     suspend fun updateInvitationStatus(

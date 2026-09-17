@@ -2,6 +2,7 @@ package com.example.medicare.feature.dashboard.presentation
 
 import androidx.lifecycle.viewModelScope
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.MediaUploadResponse
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.core.data.storage.SessionEvent
@@ -435,7 +436,11 @@ private class FakeFamilyApi : FamilyApi {
     override suspend fun joinFamilyByQr(image: MultipartBody.Part, role: String?): Response<ApiResponse<FamilyDetailResponse>> = TODO("Not implemented")
     override suspend fun inviteMember(familyId: Long, request: InviteMemberRequest): Response<ApiResponse<Unit>> = TODO("Not implemented")
     override suspend fun getReceivedInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>> = TODO("Not implemented")
+    override suspend fun getReceivedInvitationsPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilyInvitationItem>>> =
+        Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size)))
     override suspend fun getSentInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>> = TODO("Not implemented")
+    override suspend fun getSentInvitationsPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilyInvitationItem>>> =
+        Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size)))
     override suspend fun updateInvitationStatus(inviteId: Long, request: UpdateInvitationRequest): Response<ApiResponse<Unit>> = TODO("Not implemented")
     override suspend fun getFamilyJoinCode(): Response<ApiResponse<FamilyJoinCodeResponse>> = TODO("Not implemented")
     override suspend fun rotateFamilyJoinCode(): Response<ApiResponse<FamilyJoinCodeResponse>> = TODO("Not implemented")

@@ -3,6 +3,7 @@ package com.example.medicare.feature.family.data.repository
 import com.example.medicare.feature.family.domain.model.*
 import com.example.medicare.feature.family.data.remote.FamilyApi
 import com.example.medicare.core.data.network.errorMessage
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.requireSuccess
@@ -262,8 +263,10 @@ class FamilyRepository(
 
     override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> {
         return try {
-            val response = familyApi.getReceivedInvitations()
-            Result.success(response.requireList("Không thể tải lời mời đã nhận"))
+            Result.success(fetchAllPages { page, size ->
+                familyApi.getReceivedInvitationsPage(page, size)
+                    .requireData("Không thể tải lời mời đã nhận")
+            })
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -271,8 +274,10 @@ class FamilyRepository(
 
     override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> {
         return try {
-            val response = familyApi.getSentInvitations()
-            Result.success(response.requireList("Không thể tải lời mời đã gửi"))
+            Result.success(fetchAllPages { page, size ->
+                familyApi.getSentInvitationsPage(page, size)
+                    .requireData("Không thể tải lời mời đã gửi")
+            })
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -397,7 +402,35 @@ class FamilyRepository(
         }
     }
 
+    private suspend fun <T> fetchAllPages(
+        load: suspend (page: Int, size: Int) -> PageResponse<T>
+    ): List<T> {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+
+        repeat(MAX_INVITATION_PAGE_REQUESTS) {
+            val response = load(requestedPage, INVITATION_PAGE_SIZE)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (
+                nextPage <= requestedPage ||
+                response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
+    }
+
 }
+
+private const val INVITATION_PAGE_SIZE = 30
+private const val MAX_INVITATION_PAGE_REQUESTS = 1000
 
 internal fun FamilyDetailResponse.normalized(): FamilyDetailResponse {
     val normalizedMembers = members.map { member ->
