@@ -42,7 +42,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(BadRequestException ex) {
         log.warn("Bad request");
-        String message = ex.isMessageExposed() ? ex.getMessage() : "Yêu cầu không hợp lệ.";
+        String exposedMessage = ex.getMessage();
+        String message = ex.isMessageExposed() && exposedMessage != null && !exposedMessage.isBlank()
+                ? exposedMessage
+                : "Yêu cầu không hợp lệ.";
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error(message));

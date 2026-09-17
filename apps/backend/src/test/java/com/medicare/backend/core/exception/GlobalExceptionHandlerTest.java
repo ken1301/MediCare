@@ -172,6 +172,19 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleBadRequest_usesBoundedFallbackForMissingExposedMessage() {
+        ResponseEntity<ApiResponse<Void>> nullMessageResponse = handler.handleBadRequest(
+                new BadRequestException(null)
+        );
+        ResponseEntity<ApiResponse<Void>> blankMessageResponse = handler.handleBadRequest(
+                new BadRequestException("   ")
+        );
+
+        assertEquals("Yêu cầu không hợp lệ.", nullMessageResponse.getBody().getMessage());
+        assertEquals("Yêu cầu không hợp lệ.", blankMessageResponse.getBody().getMessage());
+    }
+
+    @Test
     void handleUnauthorized_usesFixedSafeMessage() {
         ResponseEntity<ApiResponse<Void>> response = handler.handleUnauthorized(
                 new UnauthorizedException("Token expired")
