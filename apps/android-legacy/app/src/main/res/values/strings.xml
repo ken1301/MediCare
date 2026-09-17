@@ -321,6 +321,7 @@
     <string name="family_add_dependent">+ Thêm người phụ thuộc</string>
     <string name="family_invite_section_title">THÊM THÀNH VIÊN</string>
     <string name="family_invalid_email">Email không đúng định dạng</string>
+    <string name="family_invite_email_placeholder">vidu@email.com</string>
     <string name="family_invite_loading">Đang gửi…</string>
     <string name="family_invite_action">Gửi lời mời</string>
     <string name="family_qr_title">QR tham gia</string>

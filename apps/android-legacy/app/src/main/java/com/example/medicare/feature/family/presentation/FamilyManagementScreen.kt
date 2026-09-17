@@ -464,7 +464,12 @@ fun ManagementContent(viewModel: FamilyViewModel, canManageFamily: Boolean, onNa
                 value = inviteEmail,
                 onValueChange = { inviteEmail = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("vidu@email.com", style = MediCareTextStyles.bodyMd) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.family_invite_email_placeholder),
+                        style = MediCareTextStyles.bodyMd
+                    )
+                },
                 leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(AppRadius.lg),
