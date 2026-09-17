@@ -738,6 +738,15 @@ internal class FakeCommunityApi : CommunityApi {
         return Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
     }
 
+    override suspend fun getGroupPostCommentsPage(
+        id: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<GroupPostComment>>> {
+        if (page == 0) return getGroupPostComments(id)
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+    }
+
     override suspend fun createGroupPostComment(
         id: Long,
         request: CreateGroupPostCommentRequest
@@ -764,6 +773,19 @@ internal class FakeCommunityApi : CommunityApi {
 
     override suspend fun getArticleComments(id: Long): Response<ApiResponse<List<ArticleComment>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun getArticlesPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<Article>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
+    override suspend fun getArticleCommentsPage(
+        id: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<ArticleComment>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
 
     override suspend fun createArticleComment(id: Long, request: com.example.medicare.feature.community.domain.model.CreateArticleCommentRequest): Response<ApiResponse<ArticleComment>> =
         Response.success(ApiResponse(true, ArticleComment(id = 1L, articleId = id, content = request.content), "ok"))
@@ -810,6 +832,26 @@ internal class FakeCommunityApi : CommunityApi {
     override suspend fun getMembers(id: Long): Response<ApiResponse<List<GroupMember>>> {
         membersHandler?.let { return it(id) }
         return Response.success(ApiResponse(true, emptyList(), "ok"))
+    }
+
+    override suspend fun getMembersPage(
+        id: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<GroupMember>>> {
+        if (page == 0) {
+            membersHandler?.let { response ->
+                val members = response(id).body()?.data.orEmpty()
+                return Response.success(
+                    ApiResponse(
+                        true,
+                        PageResponse(members, 0, size, members.size.toLong(), 1, true),
+                        "ok"
+                    )
+                )
+            }
+        }
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
     }
 
     override suspend fun getGovernanceAuditLogs(id: Long): Response<ApiResponse<List<GroupGovernanceAuditEntry>>> =

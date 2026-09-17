@@ -102,6 +102,13 @@ interface CommunityApi {
         @Path("id") id: Long
     ): Response<ApiResponse<PageResponse<GroupPostComment>>>
 
+    @GET("/api/v1/communities/posts/{id}/comments")
+    suspend fun getGroupPostCommentsPage(
+        @Path("id") id: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<GroupPostComment>>>
+
     @POST("/api/v1/communities/posts/{id}/comments")
     suspend fun createGroupPostComment(
         @Path("id") id: Long,
@@ -110,6 +117,12 @@ interface CommunityApi {
 
     @GET("/api/v1/articles")
     suspend fun getArticles(): Response<ApiResponse<List<Article>>>
+
+    @GET("/api/v1/articles/v2")
+    suspend fun getArticlesPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<Article>>>
 
     @POST("/api/v1/articles")
     suspend fun createArticle(
@@ -125,6 +138,13 @@ interface CommunityApi {
     suspend fun getArticleComments(
         @Path("id") id: Long
     ): Response<ApiResponse<List<ArticleComment>>>
+
+    @GET("/api/v1/articles/v2/{id}/comments")
+    suspend fun getArticleCommentsPage(
+        @Path("id") id: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<ArticleComment>>>
 
     @POST("/api/v1/articles/{id}/comments")
     suspend fun createArticleComment(
@@ -182,6 +202,13 @@ interface CommunityApi {
 
     @GET("/api/v1/communities/{id}/members")
     suspend fun getMembers(@Path("id") id: Long): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupMember>>>
+
+    @GET("/api/v1/communities/v2/{id}/members")
+    suspend fun getMembersPage(
+        @Path("id") id: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupMember>>>
 
     @GET("/api/v1/communities/{id}/governance-audit-logs")
     suspend fun getGovernanceAuditLogs(@Path("id") id: Long): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupGovernanceAuditEntry>>>

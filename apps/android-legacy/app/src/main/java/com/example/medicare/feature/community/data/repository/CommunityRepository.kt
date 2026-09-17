@@ -69,15 +69,21 @@ class CommunityRepository(
     }
 
     suspend fun posts(groupId: Long): List<GroupPost> {
-        return api.posts(groupId).requireData("Không thể tải bài viết của nhóm").content
+        return fetchAllPages { page, size ->
+            api.posts(groupId, page, size).requireData("Không thể tải bài viết của nhóm")
+        }
     }
 
     suspend fun myPosts(groupId: Long): List<GroupPost> {
-        return api.myPosts(groupId).requireData("Không thể tải danh sách bài viết").content
+        return fetchAllPages { page, size ->
+            api.myPosts(groupId, page, size).requireData("Không thể tải danh sách bài viết")
+        }
     }
 
     suspend fun pendingPosts(groupId: Long): List<GroupPost> {
-        return api.pendingPosts(groupId).requireData("Không thể tải danh sách chờ duyệt").content
+        return fetchAllPages { page, size ->
+            api.pendingPosts(groupId, page, size).requireData("Không thể tải danh sách chờ duyệt")
+        }
     }
 
     suspend fun approvePost(postId: Long) {
@@ -103,12 +109,10 @@ class CommunityRepository(
 
     suspend fun getGroupPostComments(postId: Long): Result<List<GroupPostComment>> {
         return try {
-            val response = api.getGroupPostComments(postId)
-            if (response.isSuccessful && response.body()?.data != null) {
-                Result.success(response.body()!!.data!!.content)
-            } else {
-                Result.failure(Exception(response.errorMessage("Không thể tải bình luận")))
-            }
+            Result.success(fetchAllPages { page, size ->
+                api.getGroupPostCommentsPage(postId, page, size)
+                    .requireData("Không thể tải bình luận")
+            })
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -152,7 +156,9 @@ class CommunityRepository(
     }
 
     suspend fun getArticles(): List<Article> {
-        return api.getArticles().requireList("Không thể tải bài viết")
+        return fetchAllPages { page, size ->
+            api.getArticlesPage(page, size).requireData("Không thể tải bài viết")
+        }
     }
 
     suspend fun createArticle(
@@ -197,7 +203,9 @@ class CommunityRepository(
     }
 
     suspend fun getArticleComments(articleId: Long): List<ArticleComment> {
-        return api.getArticleComments(articleId).requireList("Không thể tải bình luận")
+        return fetchAllPages { page, size ->
+            api.getArticleCommentsPage(articleId, page, size).requireData("Không thể tải bình luận")
+        }
     }
 
     suspend fun createArticleComment(articleId: Long, content: String): ArticleComment {
@@ -252,7 +260,9 @@ class CommunityRepository(
     }
 
     suspend fun getMembers(id: Long): List<com.example.medicare.feature.community.domain.model.GroupMember> {
-        return api.getMembers(id).requireList("Không thể lấy danh sách thành viên")
+        return fetchAllPages { page, size ->
+            api.getMembersPage(id, page, size).requireData("Không thể lấy danh sách thành viên")
+        }
     }
 
     suspend fun getGovernanceAuditLogs(id: Long): List<GroupGovernanceAuditEntry> {
