@@ -5,6 +5,8 @@ test_dir="$(mktemp -d)"
 receiver_pid=""
 alertmanager_container="medicare-alertmanager-delivery-test-$$"
 python_bin="${PYTHON_BIN:-python3}"
+receiver_ready=false
+alertmanager_ready=false
 
 cleanup() {
   if [[ -n "$receiver_pid" ]]; then
@@ -92,10 +94,16 @@ receiver_pid=$!
 
 for _ in $(seq 1 20); do
   if curl --fail --silent "http://127.0.0.1:${receiver_port}/" >/dev/null; then
+    receiver_ready=true
     break
   fi
   sleep 1
 done
+
+if [[ "$receiver_ready" != true ]]; then
+  echo "Synthetic webhook receiver did not become ready" >&2
+  exit 1
+fi
 
 MSYS_NO_PATHCONV=1 docker run --detach --rm \
   --name "$alertmanager_container" \
@@ -111,10 +119,17 @@ MSYS_NO_PATHCONV=1 docker run --detach --rm \
 
 for _ in $(seq 1 30); do
   if curl --fail --silent "http://127.0.0.1:${alertmanager_port}/-/ready" >/dev/null; then
+    alertmanager_ready=true
     break
   fi
   sleep 1
 done
+
+if [[ "$alertmanager_ready" != true ]]; then
+  docker logs "$alertmanager_container" >&2 || true
+  echo "Alertmanager did not become ready" >&2
+  exit 1
+fi
 
 curl --fail --silent --show-error \
   --header 'Content-Type: application/json' \
