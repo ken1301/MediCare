@@ -786,8 +786,20 @@ internal class FakeCommunityApi : CommunityApi {
     override suspend fun getMyGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
 
+    override suspend fun getMyGroupRequestsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+
     override suspend fun getAdminGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun getAdminGroupRequestsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
+        Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
 
     override suspend fun approveGroupRequest(id: Long): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok"))

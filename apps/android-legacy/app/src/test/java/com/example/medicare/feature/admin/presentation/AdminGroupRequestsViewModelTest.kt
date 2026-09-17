@@ -100,9 +100,22 @@ class AdminGroupRequestsViewModelTest {
             arrayOf(CommunityApi::class.java),
         ) { _, method, arguments ->
             when (method.name) {
-                "getAdminGroupRequests" -> {
+                "getAdminGroupRequestsPage" -> {
                     adminRequestReads.incrementAndGet()
-                    Response.success(ApiResponse(true, listOf(request), "ok"))
+                    Response.success(
+                        ApiResponse(
+                            true,
+                            PageResponse(
+                                content = listOf(request),
+                                page = arguments!![0] as Int,
+                                size = arguments[1] as Int,
+                                totalElements = 1L,
+                                totalPages = 1,
+                                last = true,
+                            ),
+                            "ok"
+                        )
+                    )
                 }
                 "discoverGroupsPage" -> {
                     groupReads.incrementAndGet()

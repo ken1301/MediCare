@@ -156,8 +156,20 @@ interface CommunityApi {
     @GET("/api/v1/group-requests/mine")
     suspend fun getMyGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
 
+    @GET("/api/v1/group-requests/v2/mine")
+    suspend fun getMyGroupRequestsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
+
     @GET("/api/v1/admin/group-requests")
     suspend fun getAdminGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
+
+    @GET("/api/v1/admin/group-requests/v2")
+    suspend fun getAdminGroupRequestsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
 
     @POST("/api/v1/admin/group-requests/{id}/approve")
     suspend fun approveGroupRequest(@Path("id") id: Long): Response<ApiResponse<Unit>>

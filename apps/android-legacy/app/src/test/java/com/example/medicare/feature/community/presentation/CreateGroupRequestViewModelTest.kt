@@ -3,6 +3,7 @@ package com.example.medicare.feature.community.presentation
 import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.core.data.network.MediaApi
 import com.example.medicare.core.data.network.MediaUploadResponse
+import com.example.medicare.feature.community.domain.model.PageResponse
 import com.example.medicare.feature.community.data.remote.CommunityApi
 import com.example.medicare.feature.community.data.repository.CommunityRepository
 import com.example.medicare.feature.community.domain.model.CreateGroupCreationRequest
@@ -72,13 +73,26 @@ class CreateGroupRequestViewModelTest {
         return Proxy.newProxyInstance(
             CommunityApi::class.java.classLoader,
             arrayOf(CommunityApi::class.java),
-        ) { _, method, _ ->
+        ) { _, method, arguments ->
             when (method.name) {
                 "createGroupRequest" -> {
                     createCalls.incrementAndGet()
                     Response.success(ApiResponse(true, request, "ok"))
                 }
-                "getMyGroupRequests" -> Response.success(ApiResponse(true, listOf(request), "ok"))
+                "getMyGroupRequestsPage" -> Response.success(
+                    ApiResponse(
+                        true,
+                        PageResponse(
+                            content = listOf(request),
+                            page = arguments!![0] as Int,
+                            size = arguments[1] as Int,
+                            totalElements = 1L,
+                            totalPages = 1,
+                            last = true,
+                        ),
+                        "ok"
+                    )
+                )
                 "toString" -> "CommunityApiProxy"
                 "hashCode" -> System.identityHashCode(this)
                 "equals" -> false

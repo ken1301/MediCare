@@ -232,11 +232,15 @@ class CommunityRepository(
     }
 
     suspend fun getMyGroupRequests(): List<com.example.medicare.feature.community.domain.model.GroupCreationRequest> {
-        return api.getMyGroupRequests().requireList("Không thể lấy trạng thái yêu cầu")
+        return fetchAllPages { page, size ->
+            api.getMyGroupRequestsPage(page, size).requireData("Không thể lấy trạng thái yêu cầu")
+        }
     }
 
     suspend fun getAdminGroupRequests(): List<com.example.medicare.feature.community.domain.model.GroupCreationRequest> {
-        return api.getAdminGroupRequests().requireList("Không thể lấy danh sách yêu cầu")
+        return fetchAllPages { page, size ->
+            api.getAdminGroupRequestsPage(page, size).requireData("Không thể lấy danh sách yêu cầu")
+        }
     }
 
     suspend fun approveGroupRequest(id: Long) {
