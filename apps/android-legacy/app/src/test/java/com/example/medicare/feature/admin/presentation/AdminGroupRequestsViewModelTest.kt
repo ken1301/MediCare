@@ -7,6 +7,7 @@ import com.example.medicare.feature.chat.domain.model.ChatGroup
 import com.example.medicare.feature.community.data.remote.CommunityApi
 import com.example.medicare.feature.community.data.repository.CommunityRepository
 import com.example.medicare.feature.community.domain.model.GroupCreationRequest
+import com.example.medicare.feature.community.domain.model.PageResponse
 import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
@@ -97,15 +98,28 @@ class AdminGroupRequestsViewModelTest {
         val api = Proxy.newProxyInstance(
             CommunityApi::class.java.classLoader,
             arrayOf(CommunityApi::class.java),
-        ) { _, method, _ ->
+        ) { _, method, arguments ->
             when (method.name) {
                 "getAdminGroupRequests" -> {
                     adminRequestReads.incrementAndGet()
                     Response.success(ApiResponse(true, listOf(request), "ok"))
                 }
-                "discoverGroups" -> {
+                "discoverGroupsPage" -> {
                     groupReads.incrementAndGet()
-                    Response.success(ApiResponse(true, listOf(ChatGroup(id = 21L, name = "Heart")), "ok"))
+                    Response.success(
+                        ApiResponse(
+                            true,
+                            PageResponse(
+                                content = listOf(ChatGroup(id = 21L, name = "Heart")),
+                                page = arguments!![1] as Int,
+                                size = arguments[2] as Int,
+                                totalElements = 1L,
+                                totalPages = 1,
+                                last = true,
+                            ),
+                            "ok"
+                        )
+                    )
                 }
                 "approveGroupRequest" -> {
                     approveCalls.incrementAndGet()

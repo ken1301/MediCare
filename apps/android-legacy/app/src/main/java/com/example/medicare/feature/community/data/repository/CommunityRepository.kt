@@ -35,7 +35,9 @@ class CommunityRepository(
     private val mediaApi: MediaApi
 ) {
     suspend fun myGroups(search: String?): List<ChatGroup> {
-        return api.myGroups(search).requireList("Không thể tải danh sách nhóm của bạn")
+        return fetchAllPages { page, size ->
+            api.myGroupsPage(search, page, size).requireData("Không thể tải danh sách nhóm của bạn")
+        }
     }
 
     suspend fun myGroupsPage(search: String?, page: Int, size: Int): PageResponse<ChatGroup> {
@@ -43,7 +45,9 @@ class CommunityRepository(
     }
 
     suspend fun discoverGroups(search: String?): List<ChatGroup> {
-        return api.discoverGroups(search).requireList("Không thể tải danh sách nhóm gợi ý")
+        return fetchAllPages { page, size ->
+            api.discoverGroupsPage(search, page, size).requireData("Không thể tải danh sách nhóm gợi ý")
+        }
     }
 
     suspend fun discoverGroupsPage(search: String?, page: Int, size: Int): PageResponse<ChatGroup> {
@@ -276,6 +280,32 @@ class CommunityRepository(
             userId,
             UpdateGroupRoleRequest(role = role, reason = reason)
         ).requireSuccess("Không thể cập nhật quyền")
+    }
+
+    private suspend fun <T> fetchAllPages(
+        load: suspend (page: Int, size: Int) -> PageResponse<T>
+    ): List<T> {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+        repeat(MAX_PAGE_REQUESTS) {
+            val response = load(requestedPage, PAGE_SIZE)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (nextPage <= requestedPage || response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 30
+        const val MAX_PAGE_REQUESTS = 1000
     }
 }
 
