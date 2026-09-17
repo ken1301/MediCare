@@ -1403,7 +1403,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private GroupRole parseGroupRole(String rawRole) {
-        String normalized = rawRole == null ? "" : rawRole.trim().toUpperCase();
+        String normalized = rawRole == null ? "" : rawRole.trim().toUpperCase(Locale.ROOT);
         try {
             return GroupRole.valueOf(normalized);
         } catch (IllegalArgumentException ex) {
@@ -1500,7 +1500,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private String normalizeGroupType(String rawType) {
-        String normalized = requireNormalizedText(rawType, "Loại nhóm không được để trống").toUpperCase();
+        String normalized = requireNormalizedText(rawType, "Loại nhóm không được để trống").toUpperCase(Locale.ROOT);
         if (!normalized.equals("SPECIALTY_PUBLIC") && !normalized.equals("DOCTOR_CLINIC")) {
             throw new BadRequestException("Loại nhóm không hợp lệ");
         }
@@ -1702,7 +1702,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (keyword == null) {
             return true;
         }
-        String normalized = keyword.toLowerCase();
+        String normalized = keyword.toLowerCase(Locale.ROOT);
         return containsIgnoreCase(group.getName(), normalized)
                 || containsIgnoreCase(group.getDescription(), normalized)
                 || containsIgnoreCase(group.getCategory(), normalized)
@@ -1711,7 +1711,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private boolean containsIgnoreCase(String value, String normalizedKeyword) {
-        return value != null && value.toLowerCase().contains(normalizedKeyword);
+        return value != null && value.toLowerCase(Locale.ROOT).contains(normalizedKeyword);
     }
 
     private ChatGroupResponse toGroupResponse(

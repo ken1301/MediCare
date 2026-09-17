@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -272,7 +273,7 @@ public class AdminServiceImpl implements AdminService {
     }
 
     private Role parseManageableRole(String rawRole) {
-        String normalized = rawRole == null ? "" : rawRole.trim().replace("ROLE_", "").toUpperCase();
+        String normalized = rawRole == null ? "" : rawRole.trim().replace("ROLE_", "").toUpperCase(Locale.ROOT);
         try {
             Role role = Role.valueOf(normalized);
             if (role == Role.DOCTOR) {

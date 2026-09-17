@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.Optional;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -204,6 +205,27 @@ class AdminServiceImplTest {
                 eq(3L)
         );
         verify(refreshTokenSessionService).revokeAll(user);
+    }
+
+    @Test
+    void updateUserRole_parsesLowercaseRoleIndependentlyOfDefaultLocale() {
+        User user = user(3L);
+        AdminUserRoleUpdateRequest request = new AdminUserRoleUpdateRequest();
+        request.setRole("admin");
+        request.setReason("Locale stability regression");
+
+        when(userRepository.findById(3L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+
+        Locale previousLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            var response = adminService.updateUserRole(3L, request, admin(1L));
+
+            assertEquals("ADMIN", response.getRole());
+        } finally {
+            Locale.setDefault(previousLocale);
+        }
     }
 
     @Test

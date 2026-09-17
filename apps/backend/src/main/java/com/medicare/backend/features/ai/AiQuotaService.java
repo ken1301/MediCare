@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
@@ -101,7 +102,7 @@ public class AiQuotaService {
         if (rawOperation == null) {
             return OPERATION_CHAT;
         }
-        String op = rawOperation.trim().toLowerCase();
+        String op = rawOperation.trim().toLowerCase(Locale.ROOT);
         if (OPERATION_OCR.equals(op)) {
             return OPERATION_OCR;
         }

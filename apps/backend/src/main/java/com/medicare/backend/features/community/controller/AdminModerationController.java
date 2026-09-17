@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.data.web.PageableDefault;
 
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/admin")
@@ -224,7 +225,7 @@ public class AdminModerationController {
 
     private ReportStatus parseStatus(String rawStatus) {
         try {
-            return ReportStatus.valueOf(rawStatus == null ? "PENDING" : rawStatus.trim().toUpperCase());
+            return ReportStatus.valueOf(rawStatus == null ? "PENDING" : rawStatus.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new BadRequestException("Trạng thái báo cáo không hợp lệ");
         }
