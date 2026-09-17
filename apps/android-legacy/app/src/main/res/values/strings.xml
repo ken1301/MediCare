@@ -1037,6 +1037,11 @@
     <string name="chat_hub_ai_disabled_title">AI Care đang tạm tắt</string>
     <string name="chat_hub_ai_disabled_description">Tính năng AI chỉ bật khi môi trường đã cấu hình provider thật và kiểm thử y tế. Trong lúc này, hãy dùng luồng tư vấn bác sĩ.</string>
     <string name="chat_hub_open_doctor_consultation">Mở tư vấn bác sĩ</string>
+    <string name="main_tab_home">Trang chủ</string>
+    <string name="main_tab_family">Gia đình</string>
+    <string name="main_tab_community">Cộng đồng</string>
+    <string name="main_tab_chat">Tin nhắn</string>
+    <string name="main_tab_profile">Tôi</string>
     <string name="admin_groups_title">Quản lý hội nhóm</string>
     <string name="admin_groups_requests_tab">Yêu cầu tạo nhóm</string>
     <string name="admin_groups_active_tab">Nhóm hiện tại</string>

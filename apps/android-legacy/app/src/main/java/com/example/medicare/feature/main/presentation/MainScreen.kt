@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
@@ -32,6 +33,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.components.MediCareIcon
 import com.example.medicare.core.presentation.navigation.ChatRoom
 import com.example.medicare.core.presentation.navigation.GroupPostDetail
@@ -205,36 +207,36 @@ fun MainScreen(
                 NavigationBarItem(
                     selected = selectedTab == TAB_HOME,
                     onClick = { handleTabSelection(TAB_HOME) },
-                    icon = { MediCareIcon(name = "home", contentDescription = "Trang chủ") },
-                    label = { NavLabel("Trang chủ") },
+                    icon = { MediCareIcon(name = "home", contentDescription = stringResource(R.string.main_tab_home)) },
+                    label = { NavLabel(stringResource(R.string.main_tab_home)) },
                     colors = navColors(),
                 )
                 NavigationBarItem(
                     selected = selectedTab == TAB_FAMILY,
                     onClick = { handleTabSelection(TAB_FAMILY) },
-                    icon = { MediCareIcon(name = "group", contentDescription = "Gia đình") },
-                    label = { NavLabel("Gia đình") },
+                    icon = { MediCareIcon(name = "group", contentDescription = stringResource(R.string.main_tab_family)) },
+                    label = { NavLabel(stringResource(R.string.main_tab_family)) },
                     colors = navColors(),
                 )
                 NavigationBarItem(
                     selected = selectedTab == TAB_COMMUNITY,
                     onClick = { handleTabSelection(TAB_COMMUNITY) },
-                    icon = { MediCareIcon(name = "globe", contentDescription = "Cộng đồng") },
-                    label = { NavLabel("Cộng đồng") },
+                    icon = { MediCareIcon(name = "globe", contentDescription = stringResource(R.string.main_tab_community)) },
+                    label = { NavLabel(stringResource(R.string.main_tab_community)) },
                     colors = navColors(),
                 )
                 NavigationBarItem(
                     selected = selectedTab == TAB_CHAT,
                     onClick = { handleTabSelection(TAB_CHAT) },
-                    icon = { MediCareIcon(name = "chat-processing", contentDescription = "Tin nhắn") },
-                    label = { NavLabel("Tin nhắn") },
+                    icon = { MediCareIcon(name = "chat-processing", contentDescription = stringResource(R.string.main_tab_chat)) },
+                    label = { NavLabel(stringResource(R.string.main_tab_chat)) },
                     colors = navColors(),
                 )
                 NavigationBarItem(
                     selected = selectedTab == TAB_PROFILE,
                     onClick = { handleTabSelection(TAB_PROFILE) },
-                    icon = { MediCareIcon(name = "person", contentDescription = "Tôi") },
-                    label = { NavLabel("Tôi") },
+                    icon = { MediCareIcon(name = "person", contentDescription = stringResource(R.string.main_tab_profile)) },
+                    label = { NavLabel(stringResource(R.string.main_tab_profile)) },
                     colors = navColors(),
                 )
             }
