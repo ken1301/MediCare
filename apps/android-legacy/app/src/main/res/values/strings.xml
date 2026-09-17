@@ -1078,4 +1078,20 @@
     <string name="admin_ekyc_revoke_title">Thu hồi quyền bác sĩ</string>
     <string name="admin_ekyc_revoke_confirmation">Bạn có chắc chắn muốn thu hồi tư cách bác sĩ của %1$s? Họ sẽ trở thành người dùng bình thường.</string>
     <string name="admin_ekyc_confirm_revoke_action">Đồng ý thu hồi</string>
+    <string name="admin_nav_dashboard">Tổng quan</string>
+    <string name="admin_nav_users">Người dùng</string>
+    <string name="admin_nav_doctors">Bác sĩ</string>
+    <string name="admin_nav_doctors_content_description">Duyệt bác sĩ</string>
+    <string name="admin_nav_moderation">Kiểm duyệt</string>
+    <string name="admin_logo_content_description">Logo MediCare</string>
+    <string name="admin_app_title">MediCare Admin</string>
+    <string name="admin_logout_content_description">Đăng xuất</string>
+    <string name="admin_dashboard_title">Tổng quan hệ thống</string>
+    <string name="admin_dashboard_trend_title">Xu hướng số lượng người dùng</string>
+    <string name="admin_dashboard_trend_description">Biểu đồ đường theo dõi biến động số lượng người dùng của hệ thống qua thời gian.</string>
+    <string name="admin_dashboard_total_users">Tổng người dùng</string>
+    <string name="admin_dashboard_active_doctors">Bác sĩ đang hoạt động</string>
+    <string name="admin_dashboard_pending_ekyc">Hồ sơ eKYC chờ duyệt</string>
+    <string name="admin_dashboard_pending_reports">Báo cáo chờ xử lý</string>
+    <string name="admin_dashboard_no_trend_data">Chưa có dữ liệu xu hướng</string>
 </resources>

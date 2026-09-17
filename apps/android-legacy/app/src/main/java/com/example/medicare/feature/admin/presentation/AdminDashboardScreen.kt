@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.feature.admin.data.AdminDashboardStatsResponse
 import com.example.medicare.feature.admin.presentation.components.AdminErrorState
 
@@ -80,7 +82,7 @@ fun AdminDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = "Tổng quan hệ thống",
+                    text = stringResource(R.string.admin_dashboard_title),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF181C1F), // LegacyOnSurface
@@ -101,14 +103,14 @@ fun AdminDashboardScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         Text(
-                            text = "Xu hướng số lượng người dùng",
+                            text = stringResource(R.string.admin_dashboard_trend_title),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFF181C1F), // LegacyOnSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Biểu đồ đường theo dõi biến động số lượng người dùng của hệ thống qua thời gian.",
+                            text = stringResource(R.string.admin_dashboard_trend_description),
                             fontSize = 13.sp,
                             color = Color(0xFF404751), // LegacyOnSurfaceVariant
                         )
@@ -131,14 +133,14 @@ private fun SummaryGrid(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SummaryCard(
-                title = "Tổng người dùng",
+                title = stringResource(R.string.admin_dashboard_total_users),
                 value = stats.totalUsers.toString(),
                 accent = Color(0xFF00629D), // LegacyPrimary
                 modifier = Modifier.weight(1f),
                 onClick = onOpenUsers,
             )
             SummaryCard(
-                title = "Bác sĩ đang hoạt động",
+                title = stringResource(R.string.admin_dashboard_active_doctors),
                 value = stats.totalDoctors.toString(),
                 accent = Color(0xFF42A5F5), // LegacyPrimaryContainer
                 modifier = Modifier.weight(1f),
@@ -147,14 +149,14 @@ private fun SummaryGrid(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SummaryCard(
-                title = "Hồ sơ eKYC chờ duyệt",
+                title = stringResource(R.string.admin_dashboard_pending_ekyc),
                 value = stats.pendingEkycCount.toString(),
                 accent = Color(0xFFFFB300), // Amber/Yellow
                 modifier = Modifier.weight(1f),
                 onClick = onOpenEkyc,
             )
             SummaryCard(
-                title = "Báo cáo chờ xử lý",
+                title = stringResource(R.string.admin_dashboard_pending_reports),
                 value = stats.moderationQueueCount.toString(),
                 accent = Color(0xFFBA1A1A), // LegacyError
                 modifier = Modifier.weight(1f),
@@ -199,7 +201,7 @@ private fun UserTrendLineChart(values: List<Long>) {
             modifier = Modifier.fillMaxWidth().height(160.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = "Chưa có dữ liệu xu hướng", color = Color(0xFF94A3B8))
+            Text(text = stringResource(R.string.admin_dashboard_no_trend_data), color = Color(0xFF94A3B8))
         }
         return
     }

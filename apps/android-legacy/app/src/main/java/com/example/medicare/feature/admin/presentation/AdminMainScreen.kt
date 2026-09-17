@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.medicare.R
@@ -43,29 +44,24 @@ import com.example.medicare.R
 private val AdminNavy = Color(0xFF00629D) // Sử dụng màu xanh chủ đạo của phía User
 
 private enum class AdminTab(
-    val title: String,
-    val label: String,
+    val labelRes: Int,
     val icon: @Composable () -> Unit,
 ) {
     DASHBOARD(
-        title = "Bảng điều khiển quản trị",
-        label = "Tổng quan",
-        icon = { Icon(Icons.Default.Analytics, contentDescription = "Tổng quan") },
+        labelRes = R.string.admin_nav_dashboard,
+        icon = { Icon(Icons.Default.Analytics, contentDescription = stringResource(R.string.admin_nav_dashboard)) },
     ),
     USERS(
-        title = "Quản lý người dùng",
-        label = "Người dùng",
-        icon = { Icon(Icons.Default.Group, contentDescription = "Người dùng") },
+        labelRes = R.string.admin_nav_users,
+        icon = { Icon(Icons.Default.Group, contentDescription = stringResource(R.string.admin_nav_users)) },
     ),
     EKYC(
-        title = "Duyệt hồ sơ bác sĩ",
-        label = "Bác sĩ",
-        icon = { Icon(Icons.Default.VerifiedUser, contentDescription = "Duyệt bác sĩ") },
+        labelRes = R.string.admin_nav_doctors,
+        icon = { Icon(Icons.Default.VerifiedUser, contentDescription = stringResource(R.string.admin_nav_doctors_content_description)) },
     ),
     MODERATION(
-        title = "Kiểm duyệt nội dung",
-        label = "Kiểm duyệt",
-        icon = { Icon(Icons.Default.Report, contentDescription = "Kiểm duyệt") },
+        labelRes = R.string.admin_nav_moderation,
+        icon = { Icon(Icons.Default.Report, contentDescription = stringResource(R.string.admin_nav_moderation)) },
     ),
 }
 
@@ -89,23 +85,23 @@ fun AdminMainScreen(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.medicare_logo_house),
-                            contentDescription = "MediCare Logo",
+                            contentDescription = stringResource(R.string.admin_logo_content_description),
                             modifier = Modifier.size(32.dp)
                         )
-                        Text("MediCare Admin", fontWeight = FontWeight.Black)
+                        Text(stringResource(R.string.admin_app_title), fontWeight = FontWeight.Black)
                     }
                 },
                 actions = {
                     if (selectedTab == AdminTab.USERS.ordinal) {
                         IconButton(onClick = { showAuditLogs = true }) {
-                            Icon(Icons.Default.History, contentDescription = "Nhật ký override")
+                            Icon(Icons.Default.History, contentDescription = stringResource(R.string.admin_audit_title))
                         }
                     }
                     IconButton(onClick = onNavigateToGroupRequests) {
-                        Icon(Icons.Default.Groups, contentDescription = "Duyệt yêu cầu nhóm")
+                        Icon(Icons.Default.Groups, contentDescription = stringResource(R.string.admin_groups_title))
                     }
                     IconButton(onClick = onLogout) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Đăng xuất")
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.admin_logout_content_description))
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -125,7 +121,7 @@ fun AdminMainScreen(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
                         icon = tab.icon,
-                        label = { Text(tab.label) },
+                        label = { Text(stringResource(tab.labelRes)) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color.White,
                             selectedTextColor = Color.White,
