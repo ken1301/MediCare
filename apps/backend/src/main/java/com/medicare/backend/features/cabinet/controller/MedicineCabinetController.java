@@ -79,7 +79,7 @@ public class MedicineCabinetController {
     @GetMapping("/cabinets/{id}/medicines")
     public ApiResponse<List<CabinetMedicineResponse>> getMedicines(
             @PathVariable("id") Long id,
-            @RequestParam(required = false, defaultValue = "all") String status) {
+            @RequestParam(name = "status", required = false, defaultValue = "all") String status) {
         List<CabinetMedicineResponse> responses = medicineCabinetService.getMedicines(id, status);
         return ApiResponse.success("Lấy danh sách thuốc thành công", responses);
     }
@@ -87,7 +87,7 @@ public class MedicineCabinetController {
     @GetMapping("/cabinets/{id}/medicines/v2")
     public ApiResponse<PageResponse<CabinetMedicineResponse>> getMedicinesPage(
             @PathVariable("id") Long id,
-            @RequestParam(required = false, defaultValue = "all") String status,
+            @RequestParam(name = "status", required = false, defaultValue = "all") String status,
             @PageableDefault(size = 50, sort = {"medicineName", "id"}, direction = Sort.Direction.ASC)
             Pageable pageable) {
         return ApiResponse.success(medicineCabinetService.getMedicinesPage(id, status, pageable));

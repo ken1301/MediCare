@@ -1,7 +1,9 @@
 package com.medicare.backend.features.cabinet.controller;
 
 import com.medicare.backend.core.exception.GlobalExceptionHandler;
+import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.cabinet.service.MedicineCabinetService;
+import com.medicare.backend.features.cabinet.dto.response.CabinetMedicineResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -10,10 +12,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,6 +42,7 @@ class MedicineCabinetControllerValidationTest {
         mockMvc = MockMvcBuilders.standaloneSetup(new MedicineCabinetController(medicineCabinetService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
+                .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .build();
     }
 
@@ -71,5 +80,16 @@ class MedicineCabinetControllerValidationTest {
                 .andExpect(jsonPath("$.message").value(containsString("Dữ liệu không hợp lệ")));
 
         verifyNoInteractions(medicineCabinetService);
+    }
+
+    @Test
+    void getMedicinesPage_bindsDefaultStatusWithoutParameterMetadata() throws Exception {
+        when(medicineCabinetService.getMedicinesPage(eq(7L), eq("all"), any()))
+                .thenReturn(new PageResponse<>(java.util.List.<CabinetMedicineResponse>of(), 0, 50, 0, 0, true));
+
+        mockMvc.perform(get("/cabinets/7/medicines/v2"))
+                .andExpect(status().isOk());
+
+        verify(medicineCabinetService).getMedicinesPage(eq(7L), eq("all"), any());
     }
 }
