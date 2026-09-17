@@ -36,8 +36,10 @@ class FamilyRepository(
 ) : FamilyDataSource, MedicalProfileDataSource {
     override suspend fun getMyFamilyList(): Result<List<FamilySummary>> {
         return try {
-            val response = familyApi.getMyFamilyList()
-            val families = response.requireList("Không thể tải danh sách gia đình")
+            val families = fetchAllPages(FAMILY_PAGE_SIZE) { page, size ->
+                familyApi.getMyFamilyListPage(page, size)
+                    .requireData("Không thể tải danh sách gia đình")
+            }
             families.forEach { it.id.requireValidFamilyId("Family response is missing a valid id") }
             Result.success(families)
         } catch (e: Exception) {
@@ -263,7 +265,7 @@ class FamilyRepository(
 
     override suspend fun getReceivedInvitations(): Result<List<FamilyInvitationItem>> {
         return try {
-            Result.success(fetchAllPages { page, size ->
+            Result.success(fetchAllPages(INVITATION_PAGE_SIZE) { page, size ->
                 familyApi.getReceivedInvitationsPage(page, size)
                     .requireData("Không thể tải lời mời đã nhận")
             })
@@ -274,7 +276,7 @@ class FamilyRepository(
 
     override suspend fun getSentInvitations(): Result<List<FamilyInvitationItem>> {
         return try {
-            Result.success(fetchAllPages { page, size ->
+            Result.success(fetchAllPages(INVITATION_PAGE_SIZE) { page, size ->
                 familyApi.getSentInvitationsPage(page, size)
                     .requireData("Không thể tải lời mời đã gửi")
             })
@@ -403,13 +405,14 @@ class FamilyRepository(
     }
 
     private suspend fun <T> fetchAllPages(
+        pageSize: Int,
         load: suspend (page: Int, size: Int) -> PageResponse<T>
     ): List<T> {
         val allItems = mutableListOf<T>()
         var requestedPage = 0
 
         repeat(MAX_INVITATION_PAGE_REQUESTS) {
-            val response = load(requestedPage, INVITATION_PAGE_SIZE)
+            val response = load(requestedPage, pageSize)
             allItems += response.content
             if (response.last) return allItems
 
@@ -430,6 +433,7 @@ class FamilyRepository(
 }
 
 private const val INVITATION_PAGE_SIZE = 30
+private const val FAMILY_PAGE_SIZE = 30
 private const val MAX_INVITATION_PAGE_REQUESTS = 1000
 
 internal fun FamilyDetailResponse.normalized(): FamilyDetailResponse {

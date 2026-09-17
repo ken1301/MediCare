@@ -378,6 +378,28 @@ private class FakeFamilyApi : FamilyApi {
         return familyListResponse ?: Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
+    override suspend fun getMyFamilyListPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilySummary>>> {
+        familyListException?.let { throw it }
+        val response = familyListResponse ?: Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
+        val envelope = response.body()
+        val families = envelope?.data.orEmpty()
+        val totalPages = if (families.isEmpty()) 0 else (families.size + size - 1) / size
+        return Response.success(
+            ApiResponse(
+                success = response.isSuccessful && envelope?.success == true,
+                data = PageResponse(
+                    content = families.drop(page * size).take(size),
+                    page = page,
+                    size = size,
+                    totalElements = families.size.toLong(),
+                    totalPages = totalPages,
+                    last = page + 1 >= totalPages,
+                ),
+                message = envelope?.message,
+            )
+        )
+    }
+
     override suspend fun getFamilyById(familyId: Long): Response<ApiResponse<FamilyDetailResponse>> {
         familyDetailException?.let { throw it }
         return familyDetailResponse ?: Response.success(

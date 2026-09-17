@@ -38,6 +38,12 @@ interface FamilyApi {
     @GET("/api/v1/families/my-list")
     suspend fun getMyFamilyList(): Response<ApiResponse<List<FamilySummary>>>
 
+    @GET("/api/v1/families/my-list/v2")
+    suspend fun getMyFamilyListPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<FamilySummary>>>
+
     @GET("/api/v1/families/{id}")
     suspend fun getFamilyById(@Path("id") familyId: Long): Response<ApiResponse<FamilyDetailResponse>>
 
