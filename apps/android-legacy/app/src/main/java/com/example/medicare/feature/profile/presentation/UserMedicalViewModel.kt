@@ -3,9 +3,10 @@ package com.example.medicare.feature.profile.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.core.data.network.errorMessage
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.feature.profile.domain.port.MedicalProfileDataSource
 import com.example.medicare.feature.health.data.remote.GrowthApi
@@ -37,6 +38,9 @@ private val MAX_HEIGHT_CM = BigDecimal("250.0")
 private val MIN_WEIGHT_KG = BigDecimal("1.0")
 private val MAX_WEIGHT_KG = BigDecimal("150.0")
 private val EMERGENCY_PHONE_PATTERN = Regex("^$|^(?=.*[0-9])\\+?[0-9\\s\\-\\(\\)]{7,20}$")
+private const val GROWTH_RECORD_PAGE_SIZE = 50
+private const val GROWTH_CHART_PAGE_SIZE = 100
+private const val MAX_GROWTH_PAGE_REQUESTS = 1000
 
 data class UserMedicalUiState(
     val isLoading: Boolean = false,
@@ -188,36 +192,24 @@ class UserMedicalViewModel(
             if (!isCurrentGrowthRequest(requestToken)) return@launch
             _uiState.update { it.copy(isGrowthLoading = true, growthError = null) }
             try {
-                val recordsResponse = growthApi.getGrowthRecords(profileId)
+                val records = fetchAllGrowthPages(
+                    load = { page, size -> growthApi.getGrowthRecordsPage(profileId, page, size) },
+                    pageSize = GROWTH_RECORD_PAGE_SIZE,
+                    fallback = "Không thể tải dữ liệu tăng trưởng"
+                ) { !isCurrentGrowthRequest(requestToken) } ?: return@launch
+                val chart = fetchAllGrowthPages(
+                    load = { page, size -> growthApi.getGrowthChartPage(profileId, page, size) },
+                    pageSize = GROWTH_CHART_PAGE_SIZE,
+                    fallback = "Không thể tải biểu đồ tăng trưởng"
+                ) { !isCurrentGrowthRequest(requestToken) } ?: return@launch
                 if (!isCurrentGrowthRequest(requestToken)) return@launch
-                val chartResponse = growthApi.getGrowthChart(profileId)
-                if (!isCurrentGrowthRequest(requestToken)) return@launch
-
-                if (recordsResponse.isSuccessful && chartResponse.isSuccessful) {
-                    val records = recordsResponse.requireList("Không thể tải dữ liệu tăng trưởng")
-                    val chart = chartResponse.requireList("Không thể tải biểu đồ tăng trưởng")
-                    if (!isCurrentGrowthRequest(requestToken)) return@launch
-                    _uiState.update {
-                        it.copy(
-                            isGrowthLoading = false,
-                            growthRecords = records,
-                            growthChart = chart,
-                            growthError = null
-                        )
-                    }
-                } else {
-                    val growthError = if (recordsResponse.isSuccessful) {
-                        chartResponse.errorMessage("Không thể tải biểu đồ tăng trưởng")
-                    } else {
-                        recordsResponse.errorMessage("Không thể tải dữ liệu tăng trưởng")
-                    }
-                    if (!isCurrentGrowthRequest(requestToken)) return@launch
-                    _uiState.update {
-                        it.copy(
-                            isGrowthLoading = false,
-                            growthError = growthError
-                        )
-                    }
+                _uiState.update {
+                    it.copy(
+                        isGrowthLoading = false,
+                        growthRecords = records,
+                        growthChart = chart,
+                        growthError = null
+                    )
                 }
             } catch (e: Exception) {
                 if (!isCurrentGrowthRequest(requestToken)) return@launch
@@ -229,6 +221,35 @@ class UserMedicalViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun <T> fetchAllGrowthPages(
+        load: suspend (page: Int, size: Int) -> retrofit2.Response<ApiResponse<PageResponse<T>>>,
+        pageSize: Int,
+        fallback: String,
+        shouldStop: () -> Boolean
+    ): List<T>? {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+
+        repeat(MAX_GROWTH_PAGE_REQUESTS) {
+            if (shouldStop()) return null
+            val response = load(requestedPage, pageSize).requireData(fallback)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (
+                nextPage <= requestedPage ||
+                response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
     }
 
     private fun isCurrentProfileRequest(requestToken: Long, profileId: Long): Boolean =

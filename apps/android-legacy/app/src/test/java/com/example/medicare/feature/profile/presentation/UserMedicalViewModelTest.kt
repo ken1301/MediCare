@@ -1,6 +1,7 @@
 package com.example.medicare.feature.profile.presentation
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.health.data.remote.GrowthApi
 import com.example.medicare.feature.health.domain.model.GrowthChartPointResponse
 import com.example.medicare.feature.health.domain.model.GrowthRecordCreateRequest
@@ -32,6 +33,35 @@ import java.util.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UserMedicalViewModelTest {
+
+    @Test
+    fun loadGrowthData_consumesAllRecordAndChartPagesInOrder() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val records = (1L..51L).map { id -> record().copy(id = id) }
+            val chart = (0L..100L).map { offset ->
+                chartPoint().copy(
+                    recordDate = LocalDate.of(2020, 1, 1).plusDays(offset).toString()
+                )
+            }
+            val growthApi = FakeGrowthApi().apply {
+                recordsResponse = Response.success(ApiResponse(success = true, data = records, message = "ok"))
+                chartResponse = Response.success(ApiResponse(success = true, data = chart, message = "ok"))
+            }
+            val viewModel = UserMedicalViewModel(FakeMedicalProfileDataSource(), growthApi)
+
+            viewModel.loadGrowthData(10L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(0, 1), growthApi.growthRecordPageRequests)
+            assertEquals(listOf(0, 1), growthApi.growthChartPageRequests)
+            assertEquals(records, viewModel.uiState.value.growthRecords)
+            assertEquals(chart, viewModel.uiState.value.growthChart)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     private val businessZone = ZoneId.of("Asia/Ho_Chi_Minh")
 
@@ -874,6 +904,8 @@ private class FakeGrowthApi : GrowthApi {
     var addGrowthCalls = 0
     var getGrowthRecordsCalls = 0
     var getGrowthChartCalls = 0
+    val growthRecordPageRequests = mutableListOf<Int>()
+    val growthChartPageRequests = mutableListOf<Int>()
     var getGrowthRecordsError: Throwable? = null
     var addGrowthError: Throwable? = null
     var getGrowthRecordsHandler: (suspend (Long) -> Response<ApiResponse<List<GrowthRecordResponse>>>)? = null
@@ -894,8 +926,66 @@ private class FakeGrowthApi : GrowthApi {
         return recordsResponse
     }
 
+    override suspend fun getGrowthRecordsPage(
+        profileId: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<GrowthRecordResponse>>> {
+        growthRecordPageRequests += page
+        val response = getGrowthRecords(profileId)
+        if (!response.isSuccessful) {
+            return Response.error(response.code(), response.errorBody()!!)
+        }
+        val envelope = response.body()
+        val records = envelope?.data.orEmpty()
+        val totalPages = if (records.isEmpty()) 0 else (records.size + size - 1) / size
+        return Response.success(
+            ApiResponse(
+                success = envelope?.success == true,
+                data = PageResponse(
+                    content = records.drop(page * size).take(size),
+                    page = page,
+                    size = size,
+                    totalElements = records.size.toLong(),
+                    totalPages = totalPages,
+                    last = page + 1 >= totalPages
+                ),
+                message = envelope?.message
+            )
+        )
+    }
+
     override suspend fun getGrowthChart(profileId: Long): Response<ApiResponse<List<GrowthChartPointResponse>>> {
         getGrowthChartCalls += 1
         return chartResponse
+    }
+
+    override suspend fun getGrowthChartPage(
+        profileId: Long,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<GrowthChartPointResponse>>> {
+        growthChartPageRequests += page
+        val response = getGrowthChart(profileId)
+        if (!response.isSuccessful) {
+            return Response.error(response.code(), response.errorBody()!!)
+        }
+        val envelope = response.body()
+        val chart = envelope?.data.orEmpty()
+        val totalPages = if (chart.isEmpty()) 0 else (chart.size + size - 1) / size
+        return Response.success(
+            ApiResponse(
+                success = envelope?.success == true,
+                data = PageResponse(
+                    content = chart.drop(page * size).take(size),
+                    page = page,
+                    size = size,
+                    totalElements = chart.size.toLong(),
+                    totalPages = totalPages,
+                    last = page + 1 >= totalPages
+                ),
+                message = envelope?.message
+            )
+        )
     }
 }
