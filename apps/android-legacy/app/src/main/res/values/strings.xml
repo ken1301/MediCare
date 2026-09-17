@@ -1031,6 +1031,12 @@
     <string name="family_chat_member_count">%1$d thành viên</string>
     <string name="family_chat_input_placeholder">Nhập tin nhắn gia đình...</string>
     <string name="ai_chat_input_placeholder">Nhập câu hỏi sức khỏe</string>
+    <string name="chat_hub_ai_tab">AI Care</string>
+    <string name="chat_hub_doctor_tab">Bác sĩ</string>
+    <string name="chat_hub_ai_content_description">AI Care</string>
+    <string name="chat_hub_ai_disabled_title">AI Care đang tạm tắt</string>
+    <string name="chat_hub_ai_disabled_description">Tính năng AI chỉ bật khi môi trường đã cấu hình provider thật và kiểm thử y tế. Trong lúc này, hãy dùng luồng tư vấn bác sĩ.</string>
+    <string name="chat_hub_open_doctor_consultation">Mở tư vấn bác sĩ</string>
     <string name="admin_groups_title">Quản lý hội nhóm</string>
     <string name="admin_groups_requests_tab">Yêu cầu tạo nhóm</string>
     <string name="admin_groups_active_tab">Nhóm hiện tại</string>

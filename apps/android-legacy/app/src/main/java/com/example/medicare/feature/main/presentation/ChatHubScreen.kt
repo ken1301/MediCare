@@ -1,7 +1,7 @@
 package com.example.medicare.feature.main.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,10 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.medicare.AppConfig
+import com.example.medicare.R
 import com.example.medicare.core.presentation.components.MediCareIcon
 import com.example.medicare.core.presentation.theme.AppRadius
 import com.example.medicare.core.presentation.theme.AppSpacing
@@ -42,9 +45,9 @@ import com.example.medicare.core.presentation.theme.TextSecondary
 import com.example.medicare.feature.chat.presentation.AiChatPane
 import com.example.medicare.feature.chat.presentation.ConsultationInboxPane
 
-private enum class ChatHubTab(val label: String) {
-    AI("AI Care"),
-    DOCTOR("Bác sĩ"),
+private enum class ChatHubTab {
+    AI,
+    DOCTOR,
 }
 
 @Composable
@@ -68,12 +71,22 @@ fun ChatHubScreen(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { activeTab = tab }
+                        .selectable(
+                            selected = activeTab == tab,
+                            role = Role.Tab,
+                            onClick = { activeTab = tab },
+                        )
                         .padding(top = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = tab.label,
+                        text = stringResource(
+                            if (tab == ChatHubTab.AI) {
+                                R.string.chat_hub_ai_tab
+                            } else {
+                                R.string.chat_hub_doctor_tab
+                            }
+                        ),
                         style = MediCareTextStyles.labelMd,
                         color = if (activeTab == tab) PrimaryBlue else Outline,
                     )
@@ -113,20 +126,20 @@ private fun AiCareDisabledPane(onOpenDoctorInbox: () -> Unit) {
     ) {
         MediCareIcon(
             name = "chat",
-            contentDescription = "AI Care",
+            contentDescription = stringResource(R.string.chat_hub_ai_content_description),
             tint = PrimaryBlue,
             modifier = Modifier.size(64.dp)
         )
         Spacer(modifier = Modifier.height(AppSpacing.lg))
         Text(
-            text = "AI Care đang tạm tắt",
+            text = stringResource(R.string.chat_hub_ai_disabled_title),
             style = MediCareTextStyles.titleMd,
             color = TextPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(AppSpacing.sm))
         Text(
-            text = "Tính năng AI chỉ bật khi môi trường đã cấu hình provider thật và kiểm thử y tế. Trong lúc này, hãy dùng luồng tư vấn bác sĩ.",
+            text = stringResource(R.string.chat_hub_ai_disabled_description),
             style = MediCareTextStyles.bodyMd.copy(lineHeight = 22.sp),
             color = TextSecondary,
             textAlign = TextAlign.Center,
@@ -142,7 +155,7 @@ private fun AiCareDisabledPane(onOpenDoctorInbox: () -> Unit) {
                 .height(48.dp)
         ) {
             Text(
-                text = "Mở tư vấn bác sĩ",
+                text = stringResource(R.string.chat_hub_open_doctor_consultation),
                 style = MediCareTextStyles.labelMd,
                 color = Color.White
             )
