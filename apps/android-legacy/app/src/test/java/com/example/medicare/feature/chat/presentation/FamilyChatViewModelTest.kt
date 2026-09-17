@@ -1,5 +1,6 @@
 package com.example.medicare.feature.chat.presentation
 
+import com.example.medicare.core.data.network.NetworkStateProvider
 import com.example.medicare.feature.chat.data.repository.ChatRepositoryEvent
 import com.example.medicare.feature.chat.data.repository.FamilyChatDataSource
 import com.example.medicare.feature.chat.domain.model.ChatMessage
@@ -15,6 +16,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,6 +116,36 @@ class FamilyChatViewModelTest {
         }
     }
 
+    @Test
+    fun disconnectEvent_separatesRetryHintFromTerminalError() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeFamilyChatDataSource()
+            val networkState = TestFamilyNetworkStateProvider()
+            val viewModel = FamilyChatViewModel(
+                api,
+                networkStateProvider = networkState,
+                ioDispatcher = dispatcher,
+            )
+
+            viewModel.bindFamily(505L)
+            runCurrent()
+            networkState.online.value = false
+            runCurrent()
+
+            api.emit(ChatRepositoryEvent.Disconnected("custom retry text", retrying = true))
+            assertEquals("custom retry text", viewModel.uiState.value.connectionHint)
+            assertEquals(null, viewModel.uiState.value.error)
+
+            api.emit(ChatRepositoryEvent.Disconnected("terminal text", retrying = false))
+            assertEquals(null, viewModel.uiState.value.connectionHint)
+            assertEquals("terminal text", viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private fun pageFor(familyId: Long, text: String) = FamilyChatPageResponse(
         content = listOf(
             FamilyChatMessageResponse(
@@ -130,11 +163,17 @@ class FamilyChatViewModelTest {
     )
 }
 
+private class TestFamilyNetworkStateProvider : NetworkStateProvider {
+    val online = MutableStateFlow(true)
+    override val isOnline: StateFlow<Boolean> = online
+}
+
 private class FakeFamilyChatDataSource : FamilyChatDataSource {
     var historyCalls = 0
     var emitConnected = false
     var sendHandler: ((Long, String, (Throwable) -> Unit) -> Boolean)? = null
     var historyHandler: (suspend (Long, Int, Int) -> FamilyChatPageResponse)? = null
+    var eventListener: ((ChatRepositoryEvent) -> Unit)? = null
 
     override suspend fun loadHistory(familyId: Long, page: Int, size: Int): FamilyChatPageResponse {
         historyCalls += 1
@@ -147,7 +186,12 @@ private class FakeFamilyChatDataSource : FamilyChatDataSource {
         }
 
     override fun connect(familyId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
+        eventListener = onEvent
         if (emitConnected) onEvent(ChatRepositoryEvent.Connected)
+    }
+
+    fun emit(event: ChatRepositoryEvent) {
+        eventListener?.invoke(event)
     }
 
     override fun send(familyId: Long, content: String, onError: (Throwable) -> Unit): Boolean =

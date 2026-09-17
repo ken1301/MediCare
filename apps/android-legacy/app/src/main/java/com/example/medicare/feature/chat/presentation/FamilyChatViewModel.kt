@@ -260,10 +260,19 @@ class FamilyChatViewModel(
 
                 is ChatRepositoryEvent.Disconnected -> {
                     _uiState.update {
-                        it.copy(
-                            isConnected = false,
-                            connectionHint = event.message,
-                        )
+                        if (event.retrying) {
+                            it.copy(
+                                isConnected = false,
+                                connectionHint = event.message,
+                                error = null,
+                            )
+                        } else {
+                            it.copy(
+                                isConnected = false,
+                                connectionHint = null,
+                                error = event.message,
+                            )
+                        }
                     }
                     reconnect(familyId)
                 }
