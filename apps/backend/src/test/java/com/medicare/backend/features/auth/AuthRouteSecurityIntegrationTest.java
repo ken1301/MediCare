@@ -1,5 +1,10 @@
 package com.medicare.backend.features.auth;
 
+import com.medicare.backend.config.security.JwtService;
+import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.auth.service.RefreshTokenSessionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -13,6 +18,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${test.datasource.url:jdbc:h2:mem:auth-route-security;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}",
@@ -32,6 +41,15 @@ class AuthRouteSecurityIntegrationTest {
 
     @MockBean
     private com.medicare.backend.features.auth.service.AuthRateLimitService rateLimitService;
+
+    @MockBean
+    private RefreshTokenSessionService refreshTokenSessionService;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     void unauthenticatedCurrentUserRoutesReturnUnauthorized() throws Exception {
@@ -79,6 +97,30 @@ class AuthRouteSecurityIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Refresh token khong hop le"));
+    }
+
+    @Test
+    void replayedValidRefreshTokenReturnsClientErrorAndRevokesAllSessions() throws Exception {
+        User user = userRepository.saveAndFlush(User.builder()
+                .email("refresh-replay-route@example.com")
+                .passwordHash("hash")
+                .fullName("Refresh Replay")
+                .role(Role.USER)
+                .isActive(true)
+                .isVerified(false)
+                .build());
+        String refreshToken = jwtService.generateRefreshToken(user);
+        when(refreshTokenSessionService.consume(any(User.class), eq(refreshToken))).thenReturn(false);
+
+        mockMvc.perform(post("/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Refresh token khong hop le"));
+
+        verify(refreshTokenSessionService).consume(any(User.class), eq(refreshToken));
+        verify(refreshTokenSessionService).revokeAll(any(User.class));
     }
 
     @Test

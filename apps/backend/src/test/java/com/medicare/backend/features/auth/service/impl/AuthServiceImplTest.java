@@ -2,6 +2,7 @@ package com.medicare.backend.features.auth.service.impl;
 
 import com.medicare.backend.config.security.JwtService;
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.DependencyUnavailableException;
 import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.dto.request.GoogleLoginRequest;
 import com.medicare.backend.features.auth.dto.request.LoginRequest;
@@ -333,6 +334,38 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void resetPassword_refreshSessionRevocationFailurePropagatesForTransactionRollback() {
+        ResetPasswordRequest request = new ResetPasswordRequest();
+        request.setEmail("test@example.com");
+        request.setOtp("123456");
+        request.setNewPassword("newpassword123");
+        request.setConfirmPassword("newpassword123");
+
+        User user = user("test@example.com");
+        DependencyUnavailableException failure = new DependencyUnavailableException(
+                "Refresh token session store unavailable",
+                new IllegalStateException("redis unavailable")
+        );
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(OTP_KEY)).thenReturn("otp-hash");
+        when(passwordEncoder.matches("123456", "otp-hash")).thenReturn(true);
+        when(redisTemplate.delete(OTP_KEY)).thenReturn(true);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("newpassword123")).thenReturn("new_hash");
+        doThrow(failure).when(refreshTokenSessionService).revokeAll(user);
+
+        assertSame(failure, assertThrows(
+                DependencyUnavailableException.class,
+                () -> authService.resetPassword(request)
+        ));
+
+        assertEquals("new_hash", user.getPasswordHash());
+        verify(userRepository).save(user);
+        verify(refreshTokenSessionService).revokeAll(user);
+    }
+
+    @Test
     void resetPassword_rejectsMissingOtpOrPasswordsBeforeRedisAccess() {
         ResetPasswordRequest request = new ResetPasswordRequest();
         request.setEmail("test@example.com");
@@ -537,6 +570,29 @@ class AuthServiceImplTest {
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> authService.login(request)));
 
+        assertOnlyOutcome("medicare.auth.password.login", "error");
+    }
+
+    @Test
+    void login_refreshSessionIssueFailure_recordsErrorAndRethrowsSameInstance() {
+        LoginRequest request = loginRequest("password123");
+        User user = user("patient@example.com");
+        DependencyUnavailableException failure = new DependencyUnavailableException(
+                "Refresh token session store unavailable",
+                new IllegalStateException("redis unavailable")
+        );
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn("access-token");
+        doThrow(failure).when(refreshTokenSessionService).issue(user);
+
+        assertSame(failure, assertThrows(
+                DependencyUnavailableException.class,
+                () -> authService.login(request)
+        ));
+
+        verify(healthProfileRepository, never())
+                .findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(any());
         assertOnlyOutcome("medicare.auth.password.login", "error");
     }
 
