@@ -284,6 +284,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
     @Override
     public PageResponse<AiChatMessageResponse> getSessionMessages(Long sessionId, Pageable pageable) {
+        if (sessionId == null || sessionId <= 0) {
+            throw BadRequestException.internal("Mã phiên trò chuyện không hợp lệ");
+        }
         User currentUser = familySecurityUtil.getCurrentUser();
         sessionRepository.findByIdAndUserId(sessionId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", sessionId));

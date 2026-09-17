@@ -27,6 +27,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -128,6 +129,23 @@ class ProviderAiChatServiceImplTest {
         verify(messageRepository, times(2)).save(messageCaptor.capture());
         assertEquals("USER", messageCaptor.getAllValues().get(0).getRole());
         assertEquals("ASSISTANT", messageCaptor.getAllValues().get(1).getRole());
+    }
+
+    @Test
+    void getSessionMessages_rejectsInvalidSessionIdBeforeRepositoryAccess() {
+        assertThrows(BadRequestException.class,
+                () -> service.getSessionMessages(0L, PageRequest.of(0, 10)));
+        assertThrows(BadRequestException.class,
+                () -> service.getSessionMessages(null, PageRequest.of(0, 10)));
+
+        verifyNoInteractions(
+                familySecurityUtil,
+                sessionRepository,
+                messageRepository,
+                aiGatewayClient,
+                aiQuotaService,
+                idempotencyRecordRepository
+        );
     }
 
     @Test
