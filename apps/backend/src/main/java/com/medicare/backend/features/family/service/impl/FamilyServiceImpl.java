@@ -95,6 +95,8 @@ public class FamilyServiceImpl implements FamilyService {
             "[A-HJ-NP-Z2-9]{" + JOIN_CODE_LENGTH + "}");
     private static final int JOIN_CODE_TTL_DAYS = 7;
     private static final int MAX_JOIN_CODE_GENERATION_ATTEMPTS = 32;
+    private static final long MAX_QR_IMAGE_BYTES = 2L * 1024 * 1024;
+    private static final int MAX_QR_IMAGE_DIMENSION = 4096;
     private static final long JOIN_CODE_ADVISORY_LOCK_KEY = 0x4D45444943415245L;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -998,14 +1000,16 @@ public class FamilyServiceImpl implements FamilyService {
     }
 
     private String decodeQrPayload(MultipartFile image) {
-        if (image == null || image.isEmpty()) {
-            throw new BadRequestException("Vui lòng tải lên ảnh QR");
-        }
+        validateQrUploadSize(image);
 
         try {
             BufferedImage bufferedImage = ImageIO.read(image.getInputStream());
             if (bufferedImage == null) {
                 throw new BadRequestException("Ảnh QR không hợp lệ");
+            }
+            if (bufferedImage.getWidth() > MAX_QR_IMAGE_DIMENSION
+                    || bufferedImage.getHeight() > MAX_QR_IMAGE_DIMENSION) {
+                throw new BadRequestException("Kích thước ảnh QR vượt quá giới hạn cho phép");
             }
             BinaryBitmap bitmap = new BinaryBitmap(
                     new HybridBinarizer(new BufferedImageLuminanceSource(bufferedImage)));
@@ -1014,6 +1018,15 @@ public class FamilyServiceImpl implements FamilyService {
             throw e;
         } catch (Exception e) {
             throw new BadRequestException("Không thể đọc mã QR gia đình");
+        }
+    }
+
+    static void validateQrUploadSize(MultipartFile image) {
+        if (image == null || image.isEmpty()) {
+            throw new BadRequestException("Vui lòng tải lên ảnh QR");
+        }
+        if (image.getSize() > MAX_QR_IMAGE_BYTES) {
+            throw new BadRequestException("Ảnh QR tải lên quá lớn");
         }
     }
 
