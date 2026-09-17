@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -65,6 +66,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.community.domain.model.Article
@@ -106,6 +109,11 @@ fun CommunityWikiScreen(
     val context = LocalContext.current
     val application = context.applicationContext as MediCareApplication
     val repository = application.communityRepository
+    val uploadErrorMessage = stringResource(R.string.community_wiki_upload_error)
+    val articleLoadErrorMessage = stringResource(R.string.community_wiki_load_error)
+    val likeErrorMessage = stringResource(R.string.community_wiki_like_error)
+    val commentsLoadErrorMessage = stringResource(R.string.community_wiki_comments_load_error)
+    val commentSendErrorMessage = stringResource(R.string.community_wiki_comment_send_error)
     val scope = rememberCoroutineScope()
     val commentSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val createSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -136,7 +144,7 @@ fun CommunityWikiScreen(
                 try {
                     imageUrl = withContext(Dispatchers.IO) { repository.uploadArticleImage(context, uri) }
                 } catch (e: Exception) {
-                    android.widget.Toast.makeText(context, e.userMessage("Không thể tải ảnh lên"), android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, e.userMessage(uploadErrorMessage), android.widget.Toast.LENGTH_SHORT).show()
                 } finally {
                     uploadingImage = false
                 }
@@ -155,7 +163,7 @@ fun CommunityWikiScreen(
             }
         } catch (e: Exception) {
             if (articleLoadToken.get() == requestToken) {
-                articleLoadError = e.userMessage("Không thể tải bài viết")
+                articleLoadError = e.userMessage(articleLoadErrorMessage)
             }
         } finally {
             if (articleLoadToken.get() == requestToken) {
@@ -174,7 +182,7 @@ fun CommunityWikiScreen(
             }
         } catch (e: Exception) {
             if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), articleId, selectedArticle?.id)) {
-                commentsLoadError = e.userMessage("Không thể tải bình luận")
+                commentsLoadError = e.userMessage(commentsLoadErrorMessage)
             }
         } finally {
             if (isCurrentWikiCommentRequest(requestToken, commentLoadToken.get(), articleId, selectedArticle?.id)) {
@@ -240,10 +248,10 @@ fun CommunityWikiScreen(
                         ) {
                             Icon(Icons.Default.Description, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(40.dp))
                             Spacer(modifier = Modifier.height(12.dp))
-                            Text("Chưa có bài viết", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                            Text(stringResource(R.string.community_wiki_empty_title), fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Nội dung wiki sẽ hiển thị tại đây khi bác sĩ đăng bài.",
+                                stringResource(R.string.community_wiki_empty_message),
                                 fontSize = 14.sp,
                                 color = Color(0xFF64748B),
                                 lineHeight = 20.sp,
@@ -270,10 +278,10 @@ fun CommunityWikiScreen(
                     }
                     item {
                         Column(modifier = Modifier.padding(horizontal = 4.dp)) {
-                            Text("Cẩm nang sức khỏe", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                            Text(stringResource(R.string.community_wiki_title), fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                "Bài viết chuyên môn từ bác sĩ và cộng đồng MediCare.",
+                                stringResource(R.string.community_wiki_subtitle),
                                 fontSize = 14.sp,
                                 color = Color(0xFF64748B),
                                 lineHeight = 20.sp,
@@ -299,7 +307,7 @@ fun CommunityWikiScreen(
                                                 ) else it
                                             }
                                         } catch (e: Exception) {
-                                            android.widget.Toast.makeText(context, e.userMessage("Không thể thích bài viết"), android.widget.Toast.LENGTH_SHORT).show()
+                                            android.widget.Toast.makeText(context, e.userMessage(likeErrorMessage), android.widget.Toast.LENGTH_SHORT).show()
                                         } finally {
                                             likingMap.remove(article.id)
                                         }
@@ -338,7 +346,7 @@ fun CommunityWikiScreen(
                 containerColor = PrimaryBlue,
                 contentColor = Color.White,
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Tạo bài viết")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.community_wiki_create_article))
             }
         }
     }
@@ -364,9 +372,9 @@ fun CommunityWikiScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Bình luận", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                    Text(stringResource(R.string.community_wiki_comments_title), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                     IconButton(onClick = ::closeComments) {
-                        Icon(Icons.Default.Close, contentDescription = "Đóng", tint = Color(0xFF0F172A))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color(0xFF0F172A))
                     }
                 }
                 Text(
@@ -412,10 +420,10 @@ fun CommunityWikiScreen(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    Text("Chưa có bình luận", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                                    Text(stringResource(R.string.community_wiki_comments_empty_title), fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Text(
-                                        "Hãy là người đầu tiên đặt câu hỏi hoặc chia sẻ thêm.",
+                                        stringResource(R.string.community_wiki_comments_empty_message),
                                         fontSize = 13.sp,
                                         color = Color(0xFF64748B),
                                         lineHeight = 19.sp,
@@ -442,7 +450,7 @@ fun CommunityWikiScreen(
                         value = commentDraft,
                         onValueChange = { commentDraft = it },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Viết bình luận...") },
+                        placeholder = { Text(stringResource(R.string.community_wiki_comment_placeholder)) },
                         maxLines = 4,
                         keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Send),
                         shape = RoundedCornerShape(16.dp),
@@ -467,7 +475,7 @@ fun CommunityWikiScreen(
                                             if (it.id == article.id) it.copy(commentCount = it.commentCount + 1) else it
                                         }
                                     } catch (e: Exception) {
-                                        android.widget.Toast.makeText(context, e.userMessage("Không thể gửi bình luận"), android.widget.Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, e.userMessage(commentSendErrorMessage), android.widget.Toast.LENGTH_SHORT).show()
                                     } finally {
                                         sendingComment = false
                                     }
@@ -483,7 +491,7 @@ fun CommunityWikiScreen(
                         if (sendingComment) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.Message, contentDescription = "Gửi", tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.Message, contentDescription = stringResource(R.string.common_send), tint = Color.White)
                         }
                     }
                 }
@@ -508,15 +516,15 @@ fun CommunityWikiScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
-                Text("Tạo bài viết", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                Text(stringResource(R.string.community_wiki_create_title), fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                 Spacer(modifier = Modifier.height(14.dp))
 
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Tiêu đề") },
-                    placeholder = { Text("Ví dụ: Chăm sóc trẻ sốt tại nhà") },
+                    label = { Text(stringResource(R.string.community_wiki_article_title_label)) },
+                    placeholder = { Text(stringResource(R.string.community_wiki_article_title_placeholder)) },
                     shape = RoundedCornerShape(16.dp),
                     maxLines = 2,
                 )
@@ -526,8 +534,8 @@ fun CommunityWikiScreen(
                     value = tags,
                     onValueChange = { tags = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Category / tags") },
-                    placeholder = { Text("Nhi khoa, sốt, dinh dưỡng") },
+                    label = { Text(stringResource(R.string.community_wiki_article_tags_label)) },
+                    placeholder = { Text(stringResource(R.string.community_wiki_article_tags_placeholder)) },
                     shape = RoundedCornerShape(16.dp),
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -545,13 +553,13 @@ fun CommunityWikiScreen(
                         Icon(Icons.Default.Image, contentDescription = null)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (imageUrl.isBlank()) "Chọn ảnh minh họa" else "Đổi ảnh minh họa")
+                    Text(stringResource(if (imageUrl.isBlank()) R.string.community_wiki_choose_image else R.string.community_wiki_change_image))
                 }
                 if (imageUrl.isNotBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     AsyncImage(
                         model = imageUrl,
-                        contentDescription = "Ảnh minh họa",
+                        contentDescription = stringResource(R.string.community_wiki_image_description),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
@@ -566,8 +574,8 @@ fun CommunityWikiScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp),
-                    label = { Text("Nội dung") },
-                    placeholder = { Text("Nhập nội dung bài viết...") },
+                    label = { Text(stringResource(R.string.community_wiki_article_content_label)) },
+                    placeholder = { Text(stringResource(R.string.community_wiki_article_content_placeholder)) },
                     shape = RoundedCornerShape(16.dp),
                     maxLines = 10,
                 )
@@ -606,7 +614,7 @@ fun CommunityWikiScreen(
                     if (savingArticle) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                     } else {
-                        Text("Đăng bài", color = Color.White)
+                        Text(stringResource(R.string.community_wiki_publish_article), color = Color.White)
                     }
                 }
             }
@@ -634,7 +642,7 @@ private fun WikiArticleLoadErrorState(
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "Không thể tải bài viết",
+            text = stringResource(R.string.community_wiki_load_error_title),
             fontSize = 16.sp,
             fontWeight = FontWeight.Black,
             color = Color(0xFF991B1B),
@@ -653,7 +661,7 @@ private fun WikiArticleLoadErrorState(
             onClick = onRetry,
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
         ) {
-            Text("Thử lại")
+            Text(stringResource(R.string.common_retry))
         }
     }
 }
@@ -680,7 +688,7 @@ private fun WikiArticleInlineError(
             onClick = onRetry,
             colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
         ) {
-            Text("Thử lại")
+            Text(stringResource(R.string.common_retry))
         }
     }
 }
@@ -722,13 +730,13 @@ private fun ArticleFeedCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(article.authorName ?: "MediCare Doctor", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                        Text(article.authorName ?: stringResource(R.string.community_wiki_default_doctor), fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                         if (article.authorRole == "DOCTOR") {
                             Spacer(modifier = Modifier.width(5.dp))
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF0EA5E9), modifier = Modifier.size(15.dp))
                         }
                     }
-                    Text(article.authorSpecialty ?: "Chuyên khoa", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
+                    Text(article.authorSpecialty ?: stringResource(R.string.community_wiki_default_specialty), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8))
                 }
             }
 
@@ -789,13 +797,13 @@ private fun ArticleFeedCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    if (article.likeCount > 0) "${article.likeCount} lượt thích" else "Chưa có lượt thích",
+                    if (article.likeCount > 0) stringResource(R.string.community_wiki_like_count, article.likeCount) else stringResource(R.string.community_wiki_no_likes),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
                 )
                 Text(
-                    if (article.commentCount > 0) "${article.commentCount} bình luận" else "Chưa có bình luận",
+                    if (article.commentCount > 0) stringResource(R.string.community_wiki_comment_count, article.commentCount) else stringResource(R.string.community_wiki_no_comments),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF64748B),
@@ -831,7 +839,7 @@ private fun ArticleFeedCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        if (liking) "Đang thích..." else "Thích",
+                        if (liking) stringResource(R.string.community_wiki_liking) else stringResource(R.string.community_wiki_like),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Black,
                         color = if (article.likedByMe) Color(0xFFEF4444) else Color(0xFF64748B),
@@ -849,13 +857,13 @@ private fun ArticleFeedCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Default.Message,
+                        Icons.AutoMirrored.Filled.Message,
                         contentDescription = null,
                         tint = Color(0xFF64748B),
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Bình luận", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
+                    Text(stringResource(R.string.community_wiki_comments_title), fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
                 }
             }
         }
@@ -872,7 +880,7 @@ private fun CommentRow(comment: ArticleComment, onDoctorClick: (Long) -> Unit) {
                 .background(Color(0xFFDBEAFE)),
             contentAlignment = Alignment.Center,
         ) {
-            Text((comment.authorName ?: "N").take(1), color = PrimaryBlue, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text((comment.authorName ?: stringResource(R.string.community_wiki_default_initial)).take(1), color = PrimaryBlue, fontSize = 13.sp, fontWeight = FontWeight.Black)
         }
         Spacer(modifier = Modifier.width(9.dp))
         Column(
@@ -891,7 +899,7 @@ private fun CommentRow(comment: ArticleComment, onDoctorClick: (Long) -> Unit) {
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(comment.authorName ?: "Người dùng MediCare", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                Text(comment.authorName ?: stringResource(R.string.community_wiki_default_user), fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
                 if (comment.authorRole == "DOCTOR") {
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF0EA5E9), modifier = Modifier.size(13.dp))
