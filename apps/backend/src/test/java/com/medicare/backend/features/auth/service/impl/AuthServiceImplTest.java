@@ -461,6 +461,27 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void refreshToken_rejectsBlankRotatedRefreshTokenBeforeBuildingResponse() {
+        User user = user("patient@example.com");
+        when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isRefreshTokenValid("old-refresh", user)).thenReturn(true);
+        when(refreshTokenSessionService.consume(user, "old-refresh")).thenReturn(true);
+        when(jwtService.generateToken(user)).thenReturn("new-access");
+        when(refreshTokenSessionService.issue(user)).thenReturn("\t");
+
+        IllegalStateException failure = assertThrows(
+                IllegalStateException.class,
+                () -> authService.refreshToken("old-refresh")
+        );
+
+        assertEquals("Authentication token generation failed", failure.getMessage());
+        verify(healthProfileRepository, never())
+                .findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(any());
+        assertOnlyOutcome("medicare.auth.token.refresh", "error");
+    }
+
+    @Test
     void refreshToken_rejectsSessionAlreadyConsumed() {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
@@ -549,6 +570,26 @@ class AuthServiceImplTest {
         assertEquals("patient@example.com", authenticationCaptor.getValue().getPrincipal());
         assertEquals(false, user.getIsVerified());
         assertOnlyOutcome("medicare.auth.password.login", "success");
+    }
+
+    @Test
+    void login_rejectsBlankGeneratedAccessTokenBeforeBuildingResponse() {
+        LoginRequest request = loginRequest("password123");
+        User user = user("patient@example.com");
+
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.generateToken(user)).thenReturn(" ");
+        when(refreshTokenSessionService.issue(user)).thenReturn("refresh-token");
+
+        IllegalStateException failure = assertThrows(
+                IllegalStateException.class,
+                () -> authService.login(request)
+        );
+
+        assertEquals("Authentication token generation failed", failure.getMessage());
+        verify(healthProfileRepository, never())
+                .findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(any());
+        assertOnlyOutcome("medicare.auth.password.login", "error");
     }
 
     @Test

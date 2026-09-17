@@ -578,6 +578,10 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private AuthResponse buildAuthResponse(User user, String jwtToken, String refreshToken, HealthProfile stub) {
+        if (jwtToken == null || jwtToken.isBlank() || refreshToken == null || refreshToken.isBlank()) {
+            throw new IllegalStateException("Authentication token generation failed");
+        }
+
         HealthProfile profile = stub != null ? stub : healthProfileRepository
                 .findFirstByUserIdAndFamilyIsNullAndIsChildFalseAndDeletedAtIsNull(user.getId())
                 .orElse(null);
