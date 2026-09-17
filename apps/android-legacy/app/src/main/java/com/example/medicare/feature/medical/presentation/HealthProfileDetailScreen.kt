@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import java.util.Locale
 import com.example.medicare.model.HealthProfile
+import com.example.medicare.R
 import com.example.medicare.viewmodel.ProfileViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,10 +46,10 @@ fun HealthProfileDetailScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("MediCare", fontWeight = FontWeight.ExtraBold, color = Color(0xFF0369A1)) },
+                title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.ExtraBold, color = Color(0xFF0369A1)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.White)
@@ -60,7 +62,7 @@ fun HealthProfileDetailScreen(
             }
         } else if (uiState.error != null) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(uiState.error ?: "Lỗi tải dữ liệu", color = Color.Red)
+                Text(uiState.error ?: stringResource(R.string.medical_load_error_title), color = Color.Red)
             }
         } else if (uiState.profileData != null) {
             val profileData = uiState.profileData ?: return@Scaffold
@@ -91,7 +93,7 @@ fun HealthProfileDetailScreen(
                 
                 AnimatedVisibility(visible = uiState.selectedTab == 1) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Text("Đang cập nhật biểu đồ theo dõi phát triển...", color = Color.Gray, modifier = Modifier.padding(32.dp))
+                        Text(stringResource(R.string.medical_growth_pending), color = Color.Gray, modifier = Modifier.padding(32.dp))
                     }
                 }
 
@@ -150,11 +152,15 @@ fun HeaderSection(profile: HealthProfile) {
                     .background(Color(0xFFDBEAFE))
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text(profile.role.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0369A1))
+                Text(profile.role.uppercase(Locale.ROOT), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0369A1))
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "${profile.age ?: "--"} tuổi • ${profile.location ?: "Chưa rõ"}",
+                text = stringResource(
+                    R.string.medical_age_location,
+                    profile.age ?: "--",
+                    profile.location ?: stringResource(R.string.medical_unknown_location),
+                ),
                 fontSize = 14.sp,
                 color = Color(0xFF64748B)
             )
@@ -164,7 +170,11 @@ fun HeaderSection(profile: HealthProfile) {
 
 @Composable
 fun CustomTabRow(selectedTab: Int, onTabSelected: (Int) -> Unit) {
-    val tabs = listOf("Thông tin", "Theo dõi phát triển", "Khẩn cấp")
+    val tabs = listOf(
+        stringResource(R.string.medical_tab_info),
+        stringResource(R.string.medical_tab_growth),
+        stringResource(R.string.medical_tab_emergency),
+    )
     
     Row(
         modifier = Modifier
@@ -209,9 +219,9 @@ fun HealthOverviewSection(profile: HealthProfile) {
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("NHÓM MÁU", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFBE185D))
+                Text(stringResource(R.string.medical_blood_type_label).uppercase(Locale.ROOT), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFBE185D))
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(profile.bloodType ?: "N/A", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFBE185D))
+                Text(profile.bloodType ?: stringResource(R.string.profile_blood_unknown), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFBE185D))
             }
         }
 
@@ -229,10 +239,10 @@ fun HealthOverviewSection(profile: HealthProfile) {
                     tint = Color(0xFFFFEDD5)
                 )
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("DỊ ỨNG", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC2410C))
+                    Text(stringResource(R.string.medical_allergies_label).uppercase(Locale.ROOT), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC2410C))
                     Spacer(modifier = Modifier.height(8.dp))
                     if (profile.allergies.isEmpty()) {
-                        Text("Không có ghi nhận", fontSize = 14.sp, color = Color(0xFF9A3412))
+                        Text(stringResource(R.string.medical_no_allergies), fontSize = 14.sp, color = Color(0xFF9A3412))
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             profile.allergies.forEach { allergy ->
@@ -242,7 +252,7 @@ fun HealthOverviewSection(profile: HealthProfile) {
                                         .background(Color(0xFFFFEDD5))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text(allergy.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC2410C))
+                                    Text(allergy.uppercase(Locale.ROOT), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC2410C))
                                 }
                             }
                         }
@@ -267,12 +277,12 @@ fun VitalsSection(profile: HealthProfile) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("Chiều cao", fontSize = 12.sp, color = Color.Gray)
-                    Text("${profile.height ?: "--"} cm", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                    Text(stringResource(R.string.medical_height_short_label), fontSize = 12.sp, color = Color.Gray)
+                    Text(stringResource(R.string.medical_height_value, profile.height ?: "--"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Cân nặng", fontSize = 12.sp, color = Color.Gray)
-                    Text("${profile.weight ?: "--"} kg", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                    Text(stringResource(R.string.medical_weight_short_label), fontSize = 12.sp, color = Color.Gray)
+                    Text(stringResource(R.string.medical_weight_value, profile.weight ?: "--"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
                 }
             }
 
@@ -280,11 +290,11 @@ fun VitalsSection(profile: HealthProfile) {
 
             val bmi = profile.bmi ?: 0f
             val bmiStatus = when {
-                bmi == 0f -> "Chưa rõ"
-                bmi < 18.5 -> "Thiếu cân"
-                bmi < 25 -> "Bình thường"
-                bmi < 30 -> "Thừa cân"
-                else -> "Béo phì"
+                bmi == 0f -> stringResource(R.string.profile_blood_unknown)
+                bmi < 18.5 -> stringResource(R.string.medical_bmi_underweight)
+                bmi < 25 -> stringResource(R.string.medical_bmi_normal)
+                bmi < 30 -> stringResource(R.string.medical_bmi_overweight)
+                else -> stringResource(R.string.medical_bmi_obese)
             }
             val progress = (bmi / 40f).coerceIn(0f, 1f)
             val barColor = when {
@@ -295,11 +305,11 @@ fun VitalsSection(profile: HealthProfile) {
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Chỉ số BMI", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
+                Text(stringResource(R.string.medical_bmi_label), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B))
                 Spacer(modifier = Modifier.weight(1f))
                 Text(String.format(Locale.getDefault(), "%.1f", bmi), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = barColor)
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("($bmiStatus)", fontSize = 12.sp, color = Color.Gray)
+                Text(stringResource(R.string.medical_bmi_status, bmiStatus), fontSize = 12.sp, color = Color.Gray)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -324,12 +334,12 @@ fun MedicalHistorySection(profile: HealthProfile) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.MedicalServices, contentDescription = null, tint = Color(0xFF0369A1))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("TIỀN SỬ BỆNH LÝ", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B))
+                Text(stringResource(R.string.medical_chronic_diseases_label).uppercase(Locale.ROOT), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B))
             }
             Spacer(modifier = Modifier.height(16.dp))
 
             if (profile.medicalHistory.isEmpty()) {
-                Text("Chưa có thông tin tiền sử bệnh lý.", color = Color.Gray, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                Text(stringResource(R.string.medical_history_empty), color = Color.Gray, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
             } else {
                 profile.medicalHistory.forEach { condition ->
                     Surface(
@@ -363,7 +373,7 @@ fun EmergencyContactCard(profile: HealthProfile) {
             Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(48.dp))
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Chưa có liên hệ khẩn cấp", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.medical_emergency_none), color = Color.White, fontWeight = FontWeight.Bold)
             }
         } else {
             Row(
@@ -378,7 +388,7 @@ fun EmergencyContactCard(profile: HealthProfile) {
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("LIÊN HỆ KHẨN CẤP", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF81D4FA))
+                    Text(stringResource(R.string.medical_emergency_section).uppercase(Locale.ROOT), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF81D4FA))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(contact.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(contact.relation, fontSize = 14.sp, color = Color(0xFFB3E5FC))
@@ -390,7 +400,7 @@ fun EmergencyContactCard(profile: HealthProfile) {
                     },
                     modifier = Modifier.size(48.dp).background(Color.White, CircleShape)
                 ) {
-                    Icon(Icons.Default.Call, contentDescription = "Gọi", tint = Color(0xFF01579B))
+                    Icon(Icons.Default.Call, contentDescription = stringResource(R.string.medical_call_action), tint = Color(0xFF01579B))
                 }
             }
         }

@@ -1094,4 +1094,21 @@
     <string name="admin_dashboard_pending_ekyc">Hồ sơ eKYC chờ duyệt</string>
     <string name="admin_dashboard_pending_reports">Báo cáo chờ xử lý</string>
     <string name="admin_dashboard_no_trend_data">Chưa có dữ liệu xu hướng</string>
+    <string name="medical_growth_pending">Đang cập nhật biểu đồ theo dõi phát triển…</string>
+    <string name="medical_age_location">%1$s tuổi • %2$s</string>
+    <string name="medical_unknown_location">Chưa rõ</string>
+    <string name="medical_no_allergies">Không có ghi nhận</string>
+    <string name="medical_height_short_label">Chiều cao</string>
+    <string name="medical_weight_short_label">Cân nặng</string>
+    <string name="medical_height_value">%1$s cm</string>
+    <string name="medical_weight_value">%1$s kg</string>
+    <string name="medical_bmi_label">Chỉ số BMI</string>
+    <string name="medical_bmi_status">(%1$s)</string>
+    <string name="medical_bmi_underweight">Thiếu cân</string>
+    <string name="medical_bmi_normal">Bình thường</string>
+    <string name="medical_bmi_overweight">Thừa cân</string>
+    <string name="medical_bmi_obese">Béo phì</string>
+    <string name="medical_history_empty">Chưa có thông tin tiền sử bệnh lý.</string>
+    <string name="medical_emergency_none">Chưa có liên hệ khẩn cấp</string>
+    <string name="medical_call_action">Gọi</string>
 </resources>
