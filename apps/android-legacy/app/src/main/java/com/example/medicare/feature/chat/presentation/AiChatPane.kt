@@ -35,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.CardBackground
 import com.example.medicare.core.presentation.theme.MediCareTextStyles
 import com.example.medicare.core.presentation.theme.PageBackground
@@ -132,7 +134,7 @@ fun AiChatPane() {
                 value = input,
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Nhập câu hỏi sức khỏe") },
+                placeholder = { Text(stringResource(R.string.ai_chat_input_placeholder)) },
                 maxLines = 4,
                 enabled = !isTyping
             )
@@ -147,7 +149,7 @@ fun AiChatPane() {
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Gửi",
+                    contentDescription = stringResource(R.string.common_send),
                     tint = if (input.isNotBlank() && !isTyping && consentGiven) PrimaryBlue else TextSecondary
                 )
             }
@@ -183,7 +185,7 @@ private fun AiMessageBubble(message: AiMessage, onRetry: (() -> Unit)? = null) {
                 )
                 if (onRetry != null) {
                     TextButton(onClick = onRetry) {
-                        Text("Thử lại")
+                        Text(stringResource(R.string.common_retry))
                     }
                 }
             }
