@@ -112,6 +112,12 @@ private class FakeDashboardAdminApi : AdminApi {
         return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
+    override suspend fun getUserAuditLogsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<AdminUserAuditLogItem>>> =
+        Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size, last = true), message = "ok"))
+
     override suspend fun updateUserStatus(
         userId: Long,
         request: AdminUserStatusUpdateRequest

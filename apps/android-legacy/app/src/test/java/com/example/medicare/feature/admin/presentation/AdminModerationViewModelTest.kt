@@ -153,6 +153,12 @@ private class FakeModerationAdminApi : AdminApi {
     override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> =
         Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
 
+    override suspend fun getUserAuditLogsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<AdminUserAuditLogItem>>> =
+        Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size, last = true), message = "ok"))
+
     override suspend fun getDashboardStats(): Response<ApiResponse<AdminDashboardStatsResponse>> {
         return Response.success(ApiResponse(success = true, data = AdminDashboardStatsResponse(), message = "ok"))
     }

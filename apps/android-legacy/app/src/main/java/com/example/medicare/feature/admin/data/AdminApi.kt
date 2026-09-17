@@ -107,6 +107,12 @@ interface AdminApi {
     @GET("/api/v1/admin/user-audit-logs")
     suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>>
 
+    @GET("/api/v1/admin/user-audit-logs/v2")
+    suspend fun getUserAuditLogsPage(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30,
+    ): Response<ApiResponse<PageResponse<AdminUserAuditLogItem>>>
+
     @PATCH("/api/v1/admin/users/{userId}/status")
     suspend fun updateUserStatus(
         @Path("userId") userId: Long,

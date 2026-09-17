@@ -34,6 +34,40 @@ import retrofit2.Response
 class AdminUserManagementViewModelTest {
 
     @Test
+    fun auditLogs_consumesAllPagesInServerOrder() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeAdminApi().apply {
+                auditPages += PageResponse(
+                    content = listOf(AdminUserAuditLogItem(id = 1L, action = "BAN")),
+                    page = 0,
+                    size = 30,
+                    totalElements = 2,
+                    totalPages = 2,
+                    last = false,
+                )
+                auditPages += PageResponse(
+                    content = listOf(AdminUserAuditLogItem(id = 2L, action = "UNBAN")),
+                    page = 1,
+                    size = 30,
+                    totalElements = 2,
+                    totalPages = 2,
+                    last = true,
+                )
+            }
+            val viewModel = AdminUserManagementViewModel(AdminRepository(api), dispatcher)
+
+            advanceUntilIdle()
+
+            assertEquals(listOf(1L, 2L), viewModel.uiState.value.auditLogs.map { it.id })
+            assertEquals(listOf(0, 1), api.auditPageCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun toggleAdminRole_rejectsLockedAccountBeforeCallingApi() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -193,9 +227,19 @@ private class FakeAdminApi : AdminApi {
     val roleExceptions = ArrayDeque<Throwable>()
     val statusUpdateCalls = mutableListOf<AdminUserStatusUpdateRequest>()
     val roleUpdateCalls = mutableListOf<AdminUserRoleUpdateRequest>()
+    val auditPages = ArrayDeque<PageResponse<AdminUserAuditLogItem>>()
+    val auditPageCalls = mutableListOf<Int>()
 
     override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> =
         Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
+
+    override suspend fun getUserAuditLogsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<AdminUserAuditLogItem>>> {
+        auditPageCalls += page
+        return Response.success(ApiResponse(success = true, data = auditPages.removeFirst(), message = "ok"))
+    }
 
     override suspend fun getDashboardStats(): Response<ApiResponse<AdminDashboardStatsResponse>> {
         return Response.success(ApiResponse(success = true, data = AdminDashboardStatsResponse(), message = "ok"))

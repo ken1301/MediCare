@@ -2,7 +2,6 @@ package com.example.medicare.feature.admin.data.repository
 
 import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.requireSuccess
 import com.example.medicare.feature.admin.data.AdminApi
 import com.example.medicare.feature.admin.data.AdminDashboardStatsResponse
@@ -31,7 +30,10 @@ class AdminRepository(
     }
 
     suspend fun getUserAuditLogs(): List<AdminUserAuditLogItem> {
-        return api.getUserAuditLogs().requireList("Không thể tải nhật ký override người dùng")
+        return fetchAllPages { page, size ->
+            api.getUserAuditLogsPage(page = page, size = size)
+                .requireData("Không thể tải nhật ký override người dùng")
+        }
     }
 
     suspend fun updateUserStatus(userId: Long, status: String, reason: String): AdminUserStatusUpdateResponse {
@@ -79,5 +81,31 @@ class AdminRepository(
 
     suspend fun dismissReport(reportId: Long) {
         api.dismissReport(reportId).requireSuccess("Không thể bỏ qua báo cáo")
+    }
+
+    private suspend fun <T> fetchAllPages(
+        load: suspend (page: Int, size: Int) -> PageResponse<T>
+    ): List<T> {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+        repeat(MAX_PAGE_REQUESTS) {
+            val response = load(requestedPage, AUDIT_LOG_PAGE_SIZE)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (nextPage <= requestedPage || response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
+    }
+
+    private companion object {
+        const val AUDIT_LOG_PAGE_SIZE = 30
+        const val MAX_PAGE_REQUESTS = 1000
     }
 }
