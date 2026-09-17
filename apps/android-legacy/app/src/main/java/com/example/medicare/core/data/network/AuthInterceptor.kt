@@ -22,16 +22,16 @@ class AuthInterceptor(private val secureSessionManager: SecureSessionManager) : 
 
         return chain.proceed(requestBuilder.build())
     }
+}
 
-    private fun shouldAttachActiveFamilyHeader(url: String): Boolean {
-        return !url.startsWith("/auth") &&
-            !url.startsWith("/media") &&
-            !url.startsWith("/articles") &&
-            !url.startsWith("/communities") &&
-            !url.startsWith("/posts") &&
-            !url.startsWith("/admin") &&
-            !url.startsWith("/families/my-list") &&
-            !url.startsWith("/families/join-by-code") &&
-            !url.startsWith("/families/join-by-qr")
-    }
+internal fun shouldAttachActiveFamilyHeader(url: String): Boolean {
+    return !url.startsWith("/auth") &&
+        !url.startsWith("/media") &&
+        !url.startsWith("/articles") &&
+        !url.startsWith("/communities") &&
+        !url.startsWith("/posts") &&
+        !url.startsWith("/admin") &&
+        !url.startsWith("/families/my-list") &&
+        !url.startsWith("/families/join-by-code") &&
+        !url.startsWith("/families/join-by-qr")
 }
