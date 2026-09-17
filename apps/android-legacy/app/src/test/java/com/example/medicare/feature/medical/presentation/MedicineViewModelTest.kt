@@ -1,6 +1,7 @@
 package com.example.medicare.feature.medical.presentation
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.core.data.storage.SessionEvent
 import com.example.medicare.core.data.storage.SessionGeneration
@@ -40,6 +41,37 @@ import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MedicineViewModelTest {
+
+    @Test
+    fun fetchCabinet_consumesAllMedicinePagesInStableOrder() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val medicines = (1L..51L).map { id ->
+                CabinetMedicineResponse(id = id, medicineName = "Medicine $id", quantity = id.toDouble())
+            }
+            val api = FakeMedicineApi().apply {
+                getCabinetResponse = Response.success(
+                    ApiResponse(
+                        success = true,
+                        data = CabinetResponse(id = 100L, medicines = medicines)
+                    )
+                )
+            }
+            val viewModel = MedicineViewModel(
+                api,
+                createFakeSecureSessionManager(familyId = "10"),
+                ioDispatcher = dispatcher
+            )
+            advanceUntilIdle()
+
+            assertEquals(listOf(0, 1), api.cabinetPageRequests)
+            val state = viewModel.cabinetState.value as CabinetState.Success
+            assertEquals((1L..51L).toList(), state.medicines.map { it.id })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test
     fun addMedicine_sequentialCallsRemainUsableAfterFetchCabinetRefresh() = runTest {
@@ -909,6 +941,7 @@ private class FakeMedicineApi : MedicineApi {
             )
         )
     )
+    val cabinetPageRequests = mutableListOf<Int>()
     val addMedicineCalls = mutableListOf<CreateCabinetMedicineRequest>()
     val addMedicineIdempotencyKeys = mutableListOf<String?>()
     var addMedicineGate: CompletableDeferred<Unit>? = null
@@ -948,6 +981,30 @@ private class FakeMedicineApi : MedicineApi {
         getCabinetGate?.await()
         cabinetError?.let { throw it }
         return getCabinetResponse
+    }
+
+    override suspend fun getCabinetMedicinesPage(
+        cabinetId: Long,
+        status: String,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<CabinetMedicineResponse>>> {
+        cabinetPageRequests += page
+        val medicines = getCabinetResponse.body()?.data?.medicines.orEmpty()
+        val totalPages = if (medicines.isEmpty()) 0 else (medicines.size + size - 1) / size
+        return Response.success(
+            ApiResponse(
+                success = true,
+                data = PageResponse(
+                    content = medicines.drop(page * size).take(size),
+                    page = page,
+                    size = size,
+                    totalElements = medicines.size.toLong(),
+                    totalPages = totalPages,
+                    last = page + 1 >= totalPages
+                )
+            )
+        )
     }
 
     override suspend fun addMedicineToCabinet(

@@ -1,6 +1,7 @@
 package com.example.medicare.feature.medical.data.remote
 
 import com.example.medicare.core.data.network.ApiResponse
+import com.example.medicare.core.data.network.PageResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -135,6 +136,14 @@ data class PagedMedicationResponse(
 interface MedicineApi {
     @GET("/api/v1/families/{familyId}/cabinets")
     suspend fun getCabinet(@Path("familyId") familyId: String): Response<ApiResponse<CabinetResponse>>
+
+    @GET("/api/v1/cabinets/{cabinetId}/medicines/v2")
+    suspend fun getCabinetMedicinesPage(
+        @Path("cabinetId") cabinetId: Long,
+        @Query("status") status: String = "all",
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 50
+    ): Response<ApiResponse<PageResponse<CabinetMedicineResponse>>>
 
     @POST("/api/v1/cabinets/{cabinetId}/medicines")
     suspend fun addMedicineToCabinet(

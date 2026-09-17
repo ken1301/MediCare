@@ -48,6 +48,8 @@ private const val CABINET_CONTEXT_CHANGED_MESSAGE = "Tủ thuốc đã thay đ�
 private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
 private const val INVALID_SCHEDULE_ID_MESSAGE = "Lịch thuốc không hợp lệ"
 private const val INVALID_MEDICINE_ID_MESSAGE = "Thuốc không hợp lệ"
+private const val CABINET_PAGE_SIZE = 50
+private const val MAX_CABINET_PAGE_REQUESTS = 1000
 
 sealed class CabinetState {
     data object Loading : CabinetState()
@@ -156,10 +158,17 @@ class MedicineViewModel(
                 if (fetchCabinetGeneration.get() != requestId) return@launch
                 if (response.isSuccessful) {
                     val cabinet = response.requireData("Không thể tải tủ thuốc")
+                    val medicines = if (cabinet.id > 0L) {
+                        fetchAllCabinetMedicinePages(cabinet.id) {
+                            fetchCabinetGeneration.get() != requestId
+                        } ?: return@launch
+                    } else {
+                        cabinet.medicines
+                    }
                     if (fetchCabinetGeneration.get() == requestId) {
                         _cabinetState.value = CabinetState.Success(
                             cabinetId = cabinet.id,
-                            medicines = cabinet.medicines,
+                            medicines = medicines,
                             familyId = fid
                         )
                     }
@@ -188,6 +197,38 @@ class MedicineViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun fetchAllCabinetMedicinePages(
+        cabinetId: Long,
+        shouldStop: () -> Boolean
+    ): List<CabinetMedicineResponse>? {
+        val medicines = mutableListOf<CabinetMedicineResponse>()
+        var requestedPage = 0
+
+        repeat(MAX_CABINET_PAGE_REQUESTS) {
+            if (shouldStop()) return null
+            val page = medicineApi.getCabinetMedicinesPage(
+                cabinetId,
+                status = "all",
+                page = requestedPage,
+                size = CABINET_PAGE_SIZE
+            ).requireData("Không thể tải danh sách thuốc")
+            medicines += page.content
+            if (page.last) return medicines
+
+            val nextPage = page.page + 1
+            if (
+                nextPage <= requestedPage ||
+                page.content.isEmpty() ||
+                (page.totalPages > 0 && nextPage >= page.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
     }
 
     fun addMedicine(
