@@ -292,7 +292,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (!articleRepository.existsById(articleId)) {
             throw new ResourceNotFoundException("Article", articleId);
         }
-        return articleCommentRepository.findAllByArticleIdOrderByCreatedAtAsc(articleId)
+        return articleCommentRepository.findTop100ByArticleIdOrderByCreatedAtAscIdAsc(articleId)
                 .stream()
                 .map(this::toArticleCommentResponse)
                 .toList();

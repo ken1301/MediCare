@@ -1012,6 +1012,25 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
+    void getArticleComments_usesBoundedLegacyRead() {
+        CommunityKnowledgeServiceImpl service = service();
+        Article article = Article.builder()
+                .title("Article")
+                .content("Content")
+                .author(user(3L, "author@example.com", Role.USER))
+                .build();
+        article.setId(20L);
+        when(articleRepository.existsById(20L)).thenReturn(true);
+        when(articleCommentRepository.findTop100ByArticleIdOrderByCreatedAtAscIdAsc(20L))
+                .thenReturn(List.of());
+
+        assertThat(service.getArticleComments(20L)).isEmpty();
+
+        verify(articleCommentRepository).findTop100ByArticleIdOrderByCreatedAtAscIdAsc(20L);
+        verify(articleCommentRepository, never()).findAllByArticleIdOrderByCreatedAtAsc(20L);
+    }
+
+    @Test
     void getArticleCommentsPage_preservesArticleBoundaryAndMapsPagedComments() {
         CommunityKnowledgeServiceImpl service = service();
         User author = user(3L, "comment-author@example.com", Role.USER);

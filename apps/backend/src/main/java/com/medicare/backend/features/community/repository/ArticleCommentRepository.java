@@ -29,6 +29,9 @@ public interface ArticleCommentRepository extends JpaRepository<ArticleComment, 
     List<ArticleComment> findAllByArticleIdOrderByCreatedAtAsc(Long articleId);
 
     @EntityGraph(attributePaths = {"author", "article"})
+    List<ArticleComment> findTop100ByArticleIdOrderByCreatedAtAscIdAsc(Long articleId);
+
+    @EntityGraph(attributePaths = {"author", "article"})
     @Query(
             value = "select c from ArticleComment c join fetch c.author join fetch c.article where c.article.id = :articleId order by c.createdAt asc, c.id asc",
             countQuery = "select count(c) from ArticleComment c where c.article.id = :articleId"
