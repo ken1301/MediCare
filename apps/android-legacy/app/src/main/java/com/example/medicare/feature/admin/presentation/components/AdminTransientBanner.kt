@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.example.medicare.R
 
 @Composable
 fun AdminTransientBanner(
@@ -44,7 +46,7 @@ fun AdminTransientBanner(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onDismiss) {
-                Text("Đóng", color = textColor, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.common_close), color = textColor, fontWeight = FontWeight.SemiBold)
             }
         }
     }

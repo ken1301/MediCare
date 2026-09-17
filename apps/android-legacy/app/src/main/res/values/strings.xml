@@ -1060,4 +1060,22 @@
     <string name="admin_groups_unassigned">Chưa gán</string>
     <string name="admin_groups_member_label">Thành viên</string>
     <string name="admin_groups_member_count">%1$d thành viên</string>
+    <string name="admin_ekyc_anonymous_doctor">Bác sĩ ẩn danh</string>
+    <string name="admin_ekyc_missing_email">Chưa cập nhật email</string>
+    <string name="admin_ekyc_specialty_label">Chuyên khoa</string>
+    <string name="admin_ekyc_hospital_label">Bệnh viện</string>
+    <string name="admin_ekyc_certification_number_label">Số chứng chỉ hành nghề</string>
+    <string name="admin_ekyc_attached_document_label">Ảnh chứng chỉ đính kèm:</string>
+    <string name="admin_ekyc_document_content_description">Chứng chỉ bác sĩ</string>
+    <string name="admin_ekyc_zoom_action">Phóng to</string>
+    <string name="admin_ekyc_reject_action">Từ chối</string>
+    <string name="admin_ekyc_approve_action">Phê duyệt</string>
+    <string name="admin_ekyc_document_title">Ảnh chứng chỉ</string>
+    <string name="admin_ekyc_avatar_content_description">Ảnh đại diện</string>
+    <string name="admin_ekyc_certification_label">Chứng chỉ</string>
+    <string name="admin_ekyc_not_updated">Chưa cập nhật</string>
+    <string name="admin_ekyc_revoke_action">Thu hồi quyền bác sĩ</string>
+    <string name="admin_ekyc_revoke_title">Thu hồi quyền bác sĩ</string>
+    <string name="admin_ekyc_revoke_confirmation">Bạn có chắc chắn muốn thu hồi tư cách bác sĩ của %1$s? Họ sẽ trở thành người dùng bình thường.</string>
+    <string name="admin_ekyc_confirm_revoke_action">Đồng ý thu hồi</string>
 </resources>

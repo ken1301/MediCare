@@ -41,12 +41,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
 import com.example.medicare.feature.ekyc.domain.model.DoctorVerificationResponse
@@ -84,13 +86,13 @@ fun PendingVerificationCard(
                 Spacer(modifier = Modifier.size(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.userFullName ?: "Bác sĩ ẩn danh",
+                        text = item.userFullName ?: stringResource(R.string.admin_ekyc_anonymous_doctor),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E293B),
                     )
                     Text(
-                        text = item.userEmail ?: "Chưa cập nhật email",
+                        text = item.userEmail ?: stringResource(R.string.admin_ekyc_missing_email),
                         fontSize = 13.sp,
                         color = Color(0xFF64748B),
                     )
@@ -101,13 +103,13 @@ fun PendingVerificationCard(
             HorizontalDivider(color = Color(0xFFF1F5F9))
             Spacer(modifier = Modifier.height(16.dp))
 
-            DetailRow(label = "Chuyên khoa", value = item.specialty)
-            DetailRow(label = "Bệnh viện", value = item.hospitalName)
-            DetailRow(label = "Số chứng chỉ hành nghề", value = item.certificationNumber)
+            DetailRow(label = stringResource(R.string.admin_ekyc_specialty_label), value = item.specialty)
+            DetailRow(label = stringResource(R.string.admin_ekyc_hospital_label), value = item.hospitalName)
+            DetailRow(label = stringResource(R.string.admin_ekyc_certification_number_label), value = item.certificationNumber)
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Ảnh chứng chỉ đính kèm:",
+                text = stringResource(R.string.admin_ekyc_attached_document_label),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF64748B),
@@ -126,7 +128,7 @@ fun PendingVerificationCard(
             ) {
                 AsyncImage(
                     model = item.documentUrl,
-                    contentDescription = "Chứng chỉ bác sĩ",
+                    contentDescription = stringResource(R.string.admin_ekyc_document_content_description),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -145,7 +147,7 @@ fun PendingVerificationCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.size(4.dp))
-                        Text("Phóng to", color = Color.White, fontSize = 10.sp)
+                        Text(stringResource(R.string.admin_ekyc_zoom_action), color = Color.White, fontSize = 10.sp)
                     }
                 }
             }
@@ -164,7 +166,7 @@ fun PendingVerificationCard(
                         .weight(1f)
                         .height(48.dp),
                 ) {
-                    Text("Từ chối", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.admin_ekyc_reject_action), fontWeight = FontWeight.Bold)
                 }
                 Button(
                     onClick = onApprove,
@@ -174,7 +176,7 @@ fun PendingVerificationCard(
                         .weight(1f)
                         .height(48.dp),
                 ) {
-                    Text("Phê duyệt", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(stringResource(R.string.admin_ekyc_approve_action), fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -183,11 +185,11 @@ fun PendingVerificationCard(
     if (showDocumentPreview) {
         AlertDialog(
             onDismissRequest = { showDocumentPreview = false },
-            title = { Text("Ảnh chứng chỉ", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.admin_ekyc_document_title), fontWeight = FontWeight.Bold) },
             text = {
                 AsyncImage(
                     model = item.documentUrl,
-                    contentDescription = "Ảnh chứng chỉ bác sĩ",
+                    contentDescription = stringResource(R.string.admin_ekyc_document_content_description),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -198,7 +200,7 @@ fun PendingVerificationCard(
             },
             confirmButton = {
                 TextButton(onClick = { showDocumentPreview = false }) {
-                    Text("Đóng")
+                    Text(stringResource(R.string.common_close))
                 }
             },
         )
@@ -223,7 +225,7 @@ fun DoctorSummaryCard(
                 if (item.avatarUrl != null) {
                     AsyncImage(
                         model = item.avatarUrl,
-                        contentDescription = "Ảnh đại diện",
+                        contentDescription = stringResource(R.string.admin_ekyc_avatar_content_description),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(50.dp)
@@ -265,9 +267,9 @@ fun DoctorSummaryCard(
             HorizontalDivider(color = Color(0xFFF1F5F9))
             Spacer(modifier = Modifier.height(16.dp))
 
-            DetailRow(label = "Chuyên khoa", value = item.specialty ?: "Chưa cập nhật")
-            DetailRow(label = "Bệnh viện", value = item.hospitalName ?: "Chưa cập nhật")
-            DetailRow(label = "Chứng chỉ", value = item.certificationNumber ?: "Chưa cập nhật")
+            DetailRow(label = stringResource(R.string.admin_ekyc_specialty_label), value = item.specialty ?: stringResource(R.string.admin_ekyc_not_updated))
+            DetailRow(label = stringResource(R.string.admin_ekyc_hospital_label), value = item.hospitalName ?: stringResource(R.string.admin_ekyc_not_updated))
+            DetailRow(label = stringResource(R.string.admin_ekyc_certification_label), value = item.certificationNumber ?: stringResource(R.string.admin_ekyc_not_updated))
 
             Spacer(modifier = Modifier.height(16.dp))
             Button(
@@ -287,7 +289,7 @@ fun DoctorSummaryCard(
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    "Thu hồi quyền bác sĩ",
+                    stringResource(R.string.admin_ekyc_revoke_action),
                     color = Color(0xFFEF4444),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
@@ -299,9 +301,9 @@ fun DoctorSummaryCard(
     if (showConfirmRevoke) {
         AlertDialog(
             onDismissRequest = { showConfirmRevoke = false },
-            title = { Text("Thu hồi quyền bác sĩ", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.admin_ekyc_revoke_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("Bạn có chắc chắn muốn thu hồi tư cách bác sĩ của ${item.fullName}? Họ sẽ trở thành người dùng bình thường.")
+                Text(stringResource(R.string.admin_ekyc_revoke_confirmation, item.fullName))
             },
             confirmButton = {
                 Button(
@@ -311,12 +313,12 @@ fun DoctorSummaryCard(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444)),
                 ) {
-                    Text("Đồng ý thu hồi", color = Color.White)
+                    Text(stringResource(R.string.admin_ekyc_confirm_revoke_action), color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmRevoke = false }) {
-                    Text("Hủy", color = Color(0xFF64748B))
+                    Text(stringResource(R.string.common_cancel), color = Color(0xFF64748B))
                 }
             },
         )

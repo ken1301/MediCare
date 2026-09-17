@@ -275,7 +275,7 @@ fun AdminUserManagementScreen(
             },
             dismissButton = {
                 TextButton(onClick = { roleDialogState.value = null }) {
-                    Text("Hủy")
+                    Text(stringResource(com.example.medicare.R.string.common_cancel))
                 }
             }
         )
@@ -334,7 +334,7 @@ fun AdminUserManagementScreen(
             },
             dismissButton = {
                 TextButton(onClick = { statusDialogState.value = null }) {
-                    Text("Hủy")
+                    Text(stringResource(com.example.medicare.R.string.common_cancel))
                 }
             }
         )
