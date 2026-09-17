@@ -269,21 +269,21 @@ class ChatViewModel(
 
                     is ChatRepositoryEvent.MessageReceived -> {
                         _uiState.update { current ->
-                            val optimisticIndex = if (event.message.isMe) {
-                                current.messages.indexOfFirst {
-                                    it.isMe && it.text == event.message.text && it.id.startsWith("local-")
-                                }
-                            } else {
-                                -1
-                            }
-                            val withoutOptimistic = if (optimisticIndex >= 0) {
-                                current.messages.filterIndexed { index, _ -> index != optimisticIndex }
-                            } else {
-                                current.messages
-                            }
-                            if (withoutOptimistic.any { it.id == event.message.id }) {
+                            if (current.messages.any { it.id == event.message.id }) {
                                 current
                             } else {
+                                val optimisticIndex = if (event.message.isMe) {
+                                    current.messages.indexOfFirst {
+                                        it.isMe && it.text == event.message.text && it.id.startsWith("local-")
+                                    }
+                                } else {
+                                    -1
+                                }
+                                val withoutOptimistic = if (optimisticIndex >= 0) {
+                                    current.messages.filterIndexed { index, _ -> index != optimisticIndex }
+                                } else {
+                                    current.messages
+                                }
                                 current.copy(messages = listOf(event.message) + withoutOptimistic)
                             }
                         }

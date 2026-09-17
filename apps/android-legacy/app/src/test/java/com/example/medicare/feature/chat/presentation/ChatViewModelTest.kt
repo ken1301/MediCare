@@ -170,6 +170,21 @@ class ChatViewModelTest {
             repository.emit(
                 ChatRepositoryEvent.MessageReceived(
                     ChatMessage(
+                        id = "server-1",
+                        text = "same message",
+                        isMe = true,
+                        senderName = "Me",
+                        timestamp = 1L,
+                    )
+                )
+            )
+
+            assertEquals(2, viewModel.uiState.value.messages.size)
+            assertTrue(viewModel.uiState.value.messages[1].id.startsWith("local-"))
+
+            repository.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
                         id = "server-2",
                         text = "same message",
                         isMe = false,

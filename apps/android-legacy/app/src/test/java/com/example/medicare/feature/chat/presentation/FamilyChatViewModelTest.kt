@@ -155,6 +155,21 @@ class FamilyChatViewModelTest {
             api.emit(
                 ChatRepositoryEvent.MessageReceived(
                     ChatMessage(
+                        id = "server-family-1",
+                        text = "same family message",
+                        isMe = true,
+                        senderName = "Me",
+                        timestamp = 1L,
+                    )
+                )
+            )
+
+            assertEquals(2, viewModel.uiState.value.messages.size)
+            assertTrue(viewModel.uiState.value.messages[1].id.startsWith("local-"))
+
+            api.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
                         id = "server-family-2",
                         text = "same family message",
                         isMe = false,
