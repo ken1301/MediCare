@@ -1,5 +1,6 @@
 package com.example.medicare.feature.admin.data.repository
 
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
 import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.requireSuccess
@@ -56,8 +57,12 @@ class AdminRepository(
     }
 
     suspend fun getPendingReports(page: Int, size: Int): List<AdminReportSummaryResponse> {
-        return api.getReports(status = "PENDING", page = page, size = size)
-            .requireList("Không thể tải danh sách báo cáo")
+        return getPendingReportsPage(page, size).content
+    }
+
+    suspend fun getPendingReportsPage(page: Int, size: Int): PageResponse<AdminReportSummaryResponse> {
+        return api.getReportsPage(status = "PENDING", page = page, size = size)
+            .requireData("Không thể tải danh sách báo cáo")
     }
 
     suspend fun deletePost(postId: Long) {

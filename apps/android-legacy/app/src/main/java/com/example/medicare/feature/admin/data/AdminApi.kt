@@ -126,6 +126,13 @@ interface AdminApi {
         @Query("size") size: Int = 20,
     ): Response<ApiResponse<List<AdminReportSummaryResponse>>>
 
+    @GET("/api/v1/admin/reports/v2")
+    suspend fun getReportsPage(
+        @Query("status") status: String = "PENDING",
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 20,
+    ): Response<ApiResponse<PageResponse<AdminReportSummaryResponse>>>
+
     @DELETE("/api/v1/admin/posts/{postId}")
     suspend fun deletePost(
         @Path("postId") postId: Long,

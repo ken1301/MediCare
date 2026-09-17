@@ -12,11 +12,11 @@ class AdminReportPagingSource(
         val page = params.key ?: 0
         val pageSize = params.loadSize.coerceAtLeast(20)
         return runCatching {
-            val reports = repository.getPendingReports(page = page, size = pageSize)
+            val response = repository.getPendingReportsPage(page = page, size = pageSize)
             LoadResult.Page(
-                data = reports,
+                data = response.content,
                 prevKey = if (page == 0) null else page - 1,
-                nextKey = if (reports.size < pageSize) null else page + 1,
+                nextKey = if (response.last) null else page + 1,
             )
         }.getOrElse { error ->
             LoadResult.Error(error)

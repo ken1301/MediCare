@@ -193,6 +193,13 @@ private class FakeModerationAdminApi : AdminApi {
         return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
+    override suspend fun getReportsPage(
+        status: String,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<AdminReportSummaryResponse>>> =
+        Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size, last = true), message = "ok"))
+
     override suspend fun deletePost(postId: Long): Response<ApiResponse<Unit>> {
         error("deletePost not expected in this test")
     }
