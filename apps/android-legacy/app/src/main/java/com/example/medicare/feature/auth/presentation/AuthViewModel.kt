@@ -10,6 +10,7 @@ import com.example.medicare.core.data.network.userMessage
 import com.example.medicare.core.data.storage.SecureSessionManager
 import com.example.medicare.feature.auth.domain.model.AppRole
 import com.example.medicare.feature.auth.data.remote.AuthApi
+import com.example.medicare.feature.auth.domain.model.hasUsableTokens
 import com.example.medicare.feature.auth.domain.model.ForgotPasswordRequest
 import com.example.medicare.feature.auth.domain.model.LoginRequest
 import com.example.medicare.feature.auth.domain.model.RegisterRequest
@@ -92,6 +93,7 @@ class AuthViewModel(
                             fallback = "Đăng nhập thất bại",
                             missingDataMessage = "Không nhận được dữ liệu đăng nhập"
                         )
+                        check(auth.hasUsableTokens()) { "Không nhận được token đăng nhập hợp lệ" }
                         withContext(Dispatchers.IO) {
                             secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)
@@ -128,6 +130,7 @@ class AuthViewModel(
                             fallback = "Đăng nhập bằng Google thất bại",
                             missingDataMessage = "Không nhận được dữ liệu đăng nhập"
                         )
+                        check(auth.hasUsableTokens()) { "Không nhận được token đăng nhập hợp lệ" }
                         withContext(Dispatchers.IO) {
                             secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)
@@ -166,6 +169,7 @@ class AuthViewModel(
                             return@launch
                         }
                     if (auth != null) {
+                        check(auth.hasUsableTokens()) { "Không nhận được token đăng nhập hợp lệ" }
                         withContext(Dispatchers.IO) {
                             secureSessionManager.clearAll()
                             secureSessionManager.saveSession(auth.accessToken, auth.refreshToken)

@@ -31,6 +31,9 @@ data class AuthResponse(
     val isProfileComplete: Boolean? = null
 )
 
+internal fun AuthResponse.hasUsableTokens(): Boolean =
+    accessToken.isNotBlank() && refreshToken.isNotBlank()
+
 data class UserInfo(
     val id: Long,
     val email: String,
