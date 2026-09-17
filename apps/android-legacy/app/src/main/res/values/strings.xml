@@ -849,6 +849,9 @@
     <string name="community_post_like">Thích</string>
     <string name="community_post_comment">Bình luận</string>
     <string name="community_group_content_load_error">Không thể tải nội dung nhóm</string>
+    <string name="community_group_clear_search">Xóa tìm kiếm</string>
+    <string name="community_group_create">Tạo hội nhóm</string>
+    <string name="community_group_locked">Nhóm đang bị khóa</string>
     <string name="chat_room_options">Tùy chọn phòng trò chuyện</string>
     <string name="chat_leave_group">Rời nhóm</string>
     <string name="chat_leave_group_description">Rời khỏi phòng trò chuyện cộng đồng này.</string>

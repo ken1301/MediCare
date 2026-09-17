@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.medicare.MediCareApplication
+import com.example.medicare.R
 import com.example.medicare.core.presentation.theme.PrimaryBlue
 import com.example.medicare.feature.chat.domain.model.ChatGroup
 import com.example.medicare.feature.chat.presentation.ChatGroupDirectoryViewModel
@@ -158,7 +160,7 @@ fun ChatGroupDirectoryPane(
                             viewModel.onSearchDiscoverChange("")
                         }
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "Xóa", tint = Color(0xFF94A3B8))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.community_group_clear_search), tint = Color(0xFF94A3B8))
                     }
                 }
             } else {
@@ -295,7 +297,7 @@ fun ChatGroupDirectoryPane(
 
             if (canCreateGroupRequest) {
                 ExtendedFloatingActionButton(
-                    text = { Text("Tạo hội nhóm", color = Color.White, fontWeight = FontWeight.Bold) },
+                    text = { Text(stringResource(R.string.community_group_create), color = Color.White, fontWeight = FontWeight.Bold) },
                     icon = { Icon(Icons.Default.Add, contentDescription = null, tint = Color.White) },
                     onClick = onNavigateToCreateGroupRequest,
                     containerColor = PrimaryBlue,
@@ -342,7 +344,7 @@ fun ChatGroupDirectoryPane(
                         showPreview = false
                         viewModel.clearPreview()
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "Đóng", tint = Color(0xFF64748B))
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color(0xFF64748B))
                     }
                 }
 
@@ -564,10 +566,10 @@ private fun InlineCommunityErrorBanner(
                 )
             }
             IconButton(onClick = onRetry) {
-                Icon(Icons.Default.Refresh, contentDescription = "Thử lại", tint = Color(0xFF9A3412))
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.common_retry), tint = Color(0xFF9A3412))
             }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "Đóng", tint = Color(0xFF9A3412))
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color(0xFF9A3412))
             }
         }
     }
@@ -619,7 +621,7 @@ private fun BlockingErrorState(
                     colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Thử lại", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.common_retry), color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -724,7 +726,7 @@ private fun MyGroupItem(group: ChatGroup, onClick: () -> Unit) {
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 Icons.Default.Lock,
-                                contentDescription = "Bị khóa",
+                                contentDescription = stringResource(R.string.community_group_locked),
                                 tint = Color(0xFFEF4444),
                                 modifier = Modifier.size(14.dp)
                             )
@@ -788,7 +790,7 @@ private fun DiscoverGroupItem(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             Icons.Default.Lock,
-                            contentDescription = "Bị khóa",
+                            contentDescription = stringResource(R.string.community_group_locked),
                             tint = Color(0xFFEF4444),
                             modifier = Modifier.size(14.dp)
                         )
