@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.core.data.network.MediaApi
 import com.example.medicare.core.data.network.MediaUploadResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.ekyc.data.remote.EkycApi
 import com.example.medicare.feature.ekyc.data.repository.EkycRepository
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
@@ -205,6 +206,13 @@ private class FakeDoctorEkycApi : EkycApi {
         error("getPendingVerifications not expected in this test")
     }
 
+    override suspend fun getPendingVerificationsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<DoctorVerificationResponse>>> {
+        error("getPendingVerificationsPage not expected in this test")
+    }
+
     override suspend fun approveVerification(id: Long): Response<ApiResponse<DoctorVerificationResponse>> {
         error("approveVerification not expected in this test")
     }
@@ -218,6 +226,13 @@ private class FakeDoctorEkycApi : EkycApi {
 
     override suspend fun getAllDoctors(): Response<ApiResponse<List<DoctorSummary>>> {
         error("getAllDoctors not expected in this test")
+    }
+
+    override suspend fun getAllDoctorsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<DoctorSummary>>> {
+        error("getAllDoctorsPage not expected in this test")
     }
 
     override suspend fun revokeDoctor(userId: Long): Response<ApiResponse<Unit>> {

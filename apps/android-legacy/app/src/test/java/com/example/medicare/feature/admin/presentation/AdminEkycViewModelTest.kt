@@ -3,6 +3,7 @@ package com.example.medicare.feature.admin.presentation
 import com.example.medicare.core.data.network.ApiResponse
 import com.example.medicare.core.data.network.MediaApi
 import com.example.medicare.core.data.network.MediaUploadResponse
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.feature.ekyc.data.remote.EkycApi
 import com.example.medicare.feature.ekyc.data.repository.EkycRepository
 import com.example.medicare.feature.ekyc.domain.model.DoctorSummary
@@ -30,6 +31,43 @@ import java.util.ArrayDeque
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminEkycViewModelTest {
+
+    @Test
+    fun loadPending_consumesAllPagesInServerOrder() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val first = verification(id = 10L, userId = 101L, userEmail = "first@example.com", userFullName = "Dr. First")
+            val second = verification(id = 11L, userId = 102L, userEmail = "second@example.com", userFullName = "Dr. Second")
+            val api = FakeEkycApi().apply {
+                pendingPageResponses += PageResponse(
+                    content = listOf(first),
+                    page = 0,
+                    size = 30,
+                    totalElements = 2,
+                    totalPages = 2,
+                    last = false,
+                )
+                pendingPageResponses += PageResponse(
+                    content = listOf(second),
+                    page = 1,
+                    size = 30,
+                    totalElements = 2,
+                    totalPages = 2,
+                    last = true,
+                )
+                doctorResponses += successDoctors(emptyList())
+            }
+            val viewModel = AdminEkycViewModel(EkycRepository(api, FakeMediaApi()), dispatcher)
+
+            advanceUntilIdle()
+
+            assertEquals(listOf(10L, 11L), viewModel.uiState.value.pendingList.map { it.id })
+            assertEquals(listOf(0, 1), api.pendingPageCalls)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test
     fun approveVerification_movesPendingDoctorIntoApprovedList() = runTest {
@@ -269,6 +307,8 @@ private class FakeEkycApi : EkycApi {
     val approveResponses = ArrayDeque<Response<ApiResponse<DoctorVerificationResponse>>>()
     val rejectResponses = ArrayDeque<Response<ApiResponse<DoctorVerificationResponse>>>()
     val revokeResponses = ArrayDeque<Response<ApiResponse<Unit>>>()
+    val pendingPageResponses = ArrayDeque<PageResponse<DoctorVerificationResponse>>()
+    val pendingPageCalls = mutableListOf<Int>()
     val approveCalls = mutableListOf<Long>()
     val rejectCalls = mutableListOf<Pair<Long, String>>()
     val revokeCalls = mutableListOf<Long>()
@@ -284,6 +324,24 @@ private class FakeEkycApi : EkycApi {
     override suspend fun getPendingVerifications(): Response<ApiResponse<List<DoctorVerificationResponse>>> {
         pendingThrowable?.let { throw it }
         return pendingResponses.removeFirst()
+    }
+
+    override suspend fun getPendingVerificationsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<DoctorVerificationResponse>>> {
+        pendingPageCalls += page
+        if (pendingPageResponses.isNotEmpty()) {
+            return Response.success(ApiResponse(success = true, data = pendingPageResponses.removeFirst(), message = "ok"))
+        }
+        val legacy = getPendingVerifications().body()?.data.orEmpty()
+        return Response.success(
+            ApiResponse(
+                success = true,
+                data = PageResponse(content = legacy, page = page, size = size, last = true),
+                message = "ok",
+            )
+        )
     }
 
     override suspend fun approveVerification(id: Long): Response<ApiResponse<DoctorVerificationResponse>> {
@@ -302,6 +360,20 @@ private class FakeEkycApi : EkycApi {
 
     override suspend fun getAllDoctors(): Response<ApiResponse<List<DoctorSummary>>> {
         return doctorResponses.removeFirst()
+    }
+
+    override suspend fun getAllDoctorsPage(
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<DoctorSummary>>> {
+        val legacy = getAllDoctors().body()?.data.orEmpty()
+        return Response.success(
+            ApiResponse(
+                success = true,
+                data = PageResponse(content = legacy, page = page, size = size, last = true),
+                message = "ok",
+            )
+        )
     }
 
     override suspend fun revokeDoctor(userId: Long): Response<ApiResponse<Unit>> {

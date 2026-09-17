@@ -1,8 +1,8 @@
 package com.example.medicare.feature.ekyc.data.repository
 
 import com.example.medicare.core.data.network.errorMessage
+import com.example.medicare.core.data.network.PageResponse
 import com.example.medicare.core.data.network.requireData
-import com.example.medicare.core.data.network.requireList
 import com.example.medicare.core.data.network.requireSuccess
 
 import android.content.Context
@@ -67,8 +67,10 @@ class EkycRepository(
     }
 
     suspend fun getPendingVerifications(): List<DoctorVerificationResponse> {
-        val response = ekycApi.getPendingVerifications()
-        return response.requireList("Không thể tải danh sách chờ duyệt")
+        return fetchAllPages { page, size ->
+            ekycApi.getPendingVerificationsPage(page = page, size = size)
+                .requireData("Không thể tải danh sách chờ duyệt")
+        }
     }
 
     suspend fun approveVerification(id: Long): DoctorVerificationResponse {
@@ -82,13 +84,41 @@ class EkycRepository(
     }
 
     suspend fun getAllDoctors(): List<DoctorSummary> {
-        val response = ekycApi.getAllDoctors()
-        return response.requireList("Không thể tải danh sách bác sĩ")
+        return fetchAllPages { page, size ->
+            ekycApi.getAllDoctorsPage(page = page, size = size)
+                .requireData("Không thể tải danh sách bác sĩ")
+        }
     }
 
     suspend fun revokeDoctor(userId: Long) {
         val response = ekycApi.revokeDoctor(userId)
         response.requireSuccess("Không thể thu hồi quyền bác sĩ")
+    }
+
+    private suspend fun <T> fetchAllPages(
+        load: suspend (page: Int, size: Int) -> PageResponse<T>
+    ): List<T> {
+        val allItems = mutableListOf<T>()
+        var requestedPage = 0
+        repeat(MAX_PAGE_REQUESTS) {
+            val response = load(requestedPage, PAGE_SIZE)
+            allItems += response.content
+            if (response.last) return allItems
+
+            val nextPage = response.page + 1
+            if (nextPage <= requestedPage || response.content.isEmpty() ||
+                (response.totalPages > 0 && nextPage >= response.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 30
+        const val MAX_PAGE_REQUESTS = 1000
     }
 }
 
