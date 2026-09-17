@@ -10,7 +10,7 @@ import ua.naiksoftware.stomp.dto.StompHeader
 
 sealed interface ChatSocketEvent {
     data object Connected : ChatSocketEvent
-    data class Disconnected(val message: String) : ChatSocketEvent
+    data class Disconnected(val message: String, val retrying: Boolean = false) : ChatSocketEvent
     data class MessageReceived(val payload: String) : ChatSocketEvent
 }
 
@@ -48,7 +48,7 @@ class ChatWebSocketClient(
 
                     LifecycleEvent.Type.CLOSED -> {
                         Log.w("GroupChat", "WebSocket closed")
-                        onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại..."))
+                        onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại...", retrying = true))
                     }
 
                     else -> Unit

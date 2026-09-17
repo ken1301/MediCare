@@ -45,7 +45,7 @@ class FamilyChatRepository(
             when (event) {
                 ChatSocketEvent.Connected -> onEvent(ChatRepositoryEvent.Connected)
                 is ChatSocketEvent.Disconnected -> {
-                    onEvent(ChatRepositoryEvent.Disconnected(event.message))
+                    onEvent(ChatRepositoryEvent.Disconnected(event.message, event.retrying))
                 }
                 is ChatSocketEvent.MessageReceived -> {
                     ChatMessagePayloadParser

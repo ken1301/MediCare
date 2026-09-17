@@ -248,8 +248,7 @@ class ChatViewModel(
 
                     is ChatRepositoryEvent.Disconnected -> {
                         val message = event.message
-                        val isReconnecting = message.contains("Đang kết nối lại", ignoreCase = true)
-                        if (isReconnecting) {
+                        if (event.retrying) {
                             _uiState.update {
                                 it.copy(
                                     isConnected = false,

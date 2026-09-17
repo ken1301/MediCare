@@ -42,7 +42,7 @@ class FamilyChatWebSocketClient(
 
                     LifecycleEvent.Type.CLOSED -> {
                         Log.w("FamilyChatWS", "WebSocket closed")
-                        onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại..."))
+                        onEvent(ChatSocketEvent.Disconnected("Đang kết nối lại...", retrying = true))
                     }
 
                     else -> Unit

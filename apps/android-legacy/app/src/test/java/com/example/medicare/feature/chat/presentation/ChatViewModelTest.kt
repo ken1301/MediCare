@@ -1,5 +1,6 @@
 package com.example.medicare.feature.chat.presentation
 
+import com.example.medicare.core.data.network.NetworkStateProvider
 import com.example.medicare.feature.chat.data.repository.ChatDataSource
 import com.example.medicare.feature.chat.data.repository.ChatRepositoryEvent
 import com.example.medicare.feature.chat.domain.model.ChatGroupPreview
@@ -13,6 +14,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -219,6 +222,35 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun disconnectEvent_usesTypedRetryingFlagInsteadOfMessageCopy() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeChatDataSource()
+            val networkState = TestNetworkStateProvider()
+            val viewModel = ChatViewModel(
+                7L,
+                repository,
+                networkStateProvider = networkState,
+                ioDispatcher = dispatcher,
+            )
+
+            runCurrent()
+            networkState.online.value = false
+            runCurrent()
+            repository.emit(ChatRepositoryEvent.Disconnected("custom retry text", retrying = true))
+            assertEquals("custom retry text", viewModel.uiState.value.connectionStatusHint)
+            assertEquals(null, viewModel.uiState.value.error)
+
+            repository.emit(ChatRepositoryEvent.Disconnected("terminal text", retrying = false))
+            assertEquals(null, viewModel.uiState.value.connectionStatusHint)
+            assertEquals("terminal text", viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun moderationActions_areSingleFlightPerTargetAndReleaseAfterCompletion() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -266,6 +298,11 @@ class ChatViewModelTest {
     )
 }
 
+private class TestNetworkStateProvider : NetworkStateProvider {
+    val online = MutableStateFlow(true)
+    override val isOnline: StateFlow<Boolean> = online
+}
+
 private class FakeChatDataSource : ChatDataSource {
     var historyCalls = 0
     var previewCalls = 0
@@ -277,6 +314,7 @@ private class FakeChatDataSource : ChatDataSource {
     var kickHandler: suspend () -> Unit = {}
     var historyHandler: suspend (Int) -> List<ChatMessage> = { emptyList() }
     var previewHandler: suspend (Int) -> ChatGroupPreview = { ChatGroupPreview(id = it.toLong(), name = "Group") }
+    var eventListener: ((ChatRepositoryEvent) -> Unit)? = null
 
     override suspend fun loadHistory(groupId: Long): List<ChatMessage> = historyHandler(++historyCalls)
 
@@ -288,7 +326,12 @@ private class FakeChatDataSource : ChatDataSource {
     }
 
     override fun connect(groupId: Long, onEvent: (ChatRepositoryEvent) -> Unit) {
+        eventListener = onEvent
         if (emitConnected) onEvent(ChatRepositoryEvent.Connected)
+    }
+
+    fun emit(event: ChatRepositoryEvent) {
+        eventListener?.invoke(event)
     }
 
     override fun sendOverSocket(groupId: Long, content: String, onError: (Throwable) -> Unit): Boolean =

@@ -15,7 +15,7 @@ import com.google.gson.Gson
 
 sealed interface ChatRepositoryEvent {
     data object Connected : ChatRepositoryEvent
-    data class Disconnected(val message: String) : ChatRepositoryEvent
+    data class Disconnected(val message: String, val retrying: Boolean = false) : ChatRepositoryEvent
     data class MessageReceived(val message: ChatMessage) : ChatRepositoryEvent
 }
 
@@ -61,7 +61,7 @@ class ChatRepository(
         webSocketClient.connect(groupId) { event ->
             when (event) {
                 ChatSocketEvent.Connected -> onEvent(ChatRepositoryEvent.Connected)
-                is ChatSocketEvent.Disconnected -> onEvent(ChatRepositoryEvent.Disconnected(event.message))
+                is ChatSocketEvent.Disconnected -> onEvent(ChatRepositoryEvent.Disconnected(event.message, event.retrying))
                 is ChatSocketEvent.MessageReceived -> {
                     ChatMessagePayloadParser
                         .parseGroup(event.payload, secureSessionManager.getUserId(), gson)
