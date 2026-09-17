@@ -20,6 +20,10 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
+    private static final String TOKEN_TYPE_CLAIM = "token_type";
+    private static final String ACCESS_TOKEN_TYPE = "access";
+    private static final String REFRESH_TOKEN_TYPE = "refresh";
+
     @Value("${app.jwt.secret}")
     private String secretKey;
 
@@ -56,12 +60,15 @@ public class JwtService {
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
-        return buildToken(extraClaims, userDetails, jwtExpiration);
+        Map<String, Object> claims = new HashMap<>(extraClaims);
+        claims.put(TOKEN_TYPE_CLAIM, ACCESS_TOKEN_TYPE);
+        return buildToken(claims, userDetails, jwtExpiration);
     }
 
     public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(Claims.ID, java.util.UUID.randomUUID().toString());
+        claims.put(TOKEN_TYPE_CLAIM, REFRESH_TOKEN_TYPE);
         return buildToken(claims, userDetails, refreshExpiration);
     }
 
@@ -81,6 +88,24 @@ public class JwtService {
             return username != null
                     && username.equals(userDetails.getUsername())
                     && !isTokenExpired(token);
+        } catch (JwtException | IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    public boolean isAccessTokenValid(String token, UserDetails userDetails) {
+        return isTokenOfTypeValid(token, userDetails, ACCESS_TOKEN_TYPE);
+    }
+
+    public boolean isRefreshTokenValid(String token, UserDetails userDetails) {
+        return isTokenOfTypeValid(token, userDetails, REFRESH_TOKEN_TYPE);
+    }
+
+    private boolean isTokenOfTypeValid(String token, UserDetails userDetails, String expectedType) {
+        try {
+            return isTokenValid(token, userDetails)
+                    && expectedType.equals(extractClaim(token,
+                    claims -> claims.get(TOKEN_TYPE_CLAIM, String.class)));
         } catch (JwtException | IllegalArgumentException ex) {
             return false;
         }

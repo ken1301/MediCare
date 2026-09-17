@@ -99,7 +99,7 @@ class JwtAuthFilterTest {
 
         when(jwtService.extractUsername("valid-token")).thenReturn("user@example.com");
         when(userDetailsService.loadUserByUsername("user@example.com")).thenReturn(user);
-        when(jwtService.isTokenValid("valid-token", user)).thenReturn(true);
+        when(jwtService.isAccessTokenValid("valid-token", user)).thenReturn(true);
 
         filter.doFilterInternal(request, new MockHttpServletResponse(), chain);
 
@@ -127,7 +127,7 @@ class JwtAuthFilterTest {
 
         when(jwtService.extractUsername("valid-token")).thenReturn("user@example.com");
         when(userDetailsService.loadUserByUsername("user@example.com")).thenReturn(user);
-        when(jwtService.isTokenValid("valid-token", user)).thenReturn(true);
+        when(jwtService.isAccessTokenValid("valid-token", user)).thenReturn(true);
         when(failingRegistry.counter("medicare.auth.jwt.validation", "outcome", "success"))
                 .thenThrow(new IllegalStateException("registry unavailable"));
 
@@ -150,7 +150,7 @@ class JwtAuthFilterTest {
 
         when(jwtService.extractUsername("valid-token")).thenReturn("locked@example.com");
         when(userDetailsService.loadUserByUsername("locked@example.com")).thenReturn(disabledUser);
-        when(jwtService.isTokenValid("valid-token", disabledUser)).thenReturn(true);
+        when(jwtService.isAccessTokenValid("valid-token", disabledUser)).thenReturn(true);
 
         MockFilterChain chain = new MockFilterChain();
         filter.doFilterInternal(request, response, chain);
@@ -175,7 +175,7 @@ class JwtAuthFilterTest {
 
         when(jwtService.extractUsername("invalid-token")).thenReturn("user@example.com");
         when(userDetailsService.loadUserByUsername("user@example.com")).thenReturn(user);
-        when(jwtService.isTokenValid("invalid-token", user)).thenReturn(false);
+        when(jwtService.isAccessTokenValid("invalid-token", user)).thenReturn(false);
 
         filter.doFilterInternal(request, new MockHttpServletResponse(), chain);
 

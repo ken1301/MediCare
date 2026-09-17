@@ -409,7 +409,7 @@ class AuthServiceImplTest {
 
         when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("old-refresh", user)).thenReturn(true);
+        when(jwtService.isRefreshTokenValid("old-refresh", user)).thenReturn(true);
         when(refreshTokenSessionService.consume(user, "old-refresh")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("new-access");
         when(refreshTokenSessionService.issue(user)).thenReturn("new-refresh");
@@ -432,7 +432,7 @@ class AuthServiceImplTest {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("old-refresh", user)).thenReturn(true);
+        when(jwtService.isRefreshTokenValid("old-refresh", user)).thenReturn(true);
         when(refreshTokenSessionService.consume(user, "old-refresh")).thenReturn(false);
 
         assertThrows(BadRequestException.class, () -> authService.refreshToken("old-refresh"));
@@ -446,7 +446,7 @@ class AuthServiceImplTest {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("expired-refresh")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("expired-refresh", user)).thenReturn(false);
+        when(jwtService.isRefreshTokenValid("expired-refresh", user)).thenReturn(false);
 
         assertThrows(BadRequestException.class, () -> authService.refreshToken("expired-refresh"));
 
@@ -469,7 +469,7 @@ class AuthServiceImplTest {
 
         assertEquals("Refresh token khong hop le", failure.getMessage());
         verify(refreshTokenSessionService).revokeAll(user);
-        verify(jwtService, never()).isTokenValid(anyString(), any());
+        verify(jwtService, never()).isRefreshTokenValid(anyString(), any());
         verify(refreshTokenSessionService, never()).consume(any(), anyString());
         verify(refreshTokenSessionService, never()).issue(any());
         assertOnlyOutcome("medicare.auth.token.refresh", "rejected");
@@ -480,7 +480,7 @@ class AuthServiceImplTest {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("refresh-token")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("refresh-token", user)).thenReturn(true);
+        when(jwtService.isRefreshTokenValid("refresh-token", user)).thenReturn(true);
         when(refreshTokenSessionService.consume(user, "refresh-token")).thenReturn(true);
 
         authService.logout("refresh-token");
@@ -546,7 +546,7 @@ class AuthServiceImplTest {
         IllegalStateException failure = new IllegalStateException("Refresh session store unavailable");
         when(jwtService.extractUsername("old-refresh")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("old-refresh", user)).thenReturn(true);
+        when(jwtService.isRefreshTokenValid("old-refresh", user)).thenReturn(true);
         when(refreshTokenSessionService.consume(user, "old-refresh")).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class,
@@ -586,7 +586,7 @@ class AuthServiceImplTest {
         User user = user("patient@example.com");
         when(jwtService.extractUsername("expired-token")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("expired-token", user)).thenReturn(false);
+        when(jwtService.isRefreshTokenValid("expired-token", user)).thenReturn(false);
 
         BadRequestException failure = assertThrows(BadRequestException.class,
                 () -> authService.logout("expired-token"));
@@ -602,7 +602,7 @@ class AuthServiceImplTest {
         IllegalStateException failure = new IllegalStateException("Refresh session store unavailable");
         when(jwtService.extractUsername("refresh-token")).thenReturn(user.getEmail());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        when(jwtService.isTokenValid("refresh-token", user)).thenReturn(true);
+        when(jwtService.isRefreshTokenValid("refresh-token", user)).thenReturn(true);
         when(refreshTokenSessionService.consume(user, "refresh-token")).thenThrow(failure);
 
         assertSame(failure, assertThrows(IllegalStateException.class,

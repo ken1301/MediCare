@@ -199,7 +199,7 @@ public class AuthServiceImpl implements AuthService {
                     refreshTokenSessionService.revokeAll(user);
                     throw new BadRequestException("Refresh token khong hop le");
                 }
-                if (jwtService.isTokenValid(refreshToken, user)) {
+                if (jwtService.isRefreshTokenValid(refreshToken, user)) {
                     if (!refreshTokenSessionService.consume(user, refreshToken)) {
                         refreshTokenSessionService.revokeAll(user);
                         throw new BadRequestException("Refresh token khong hop le");
@@ -246,7 +246,7 @@ public class AuthServiceImpl implements AuthService {
 
             User user = userRepository.findByEmail(userEmail)
                     .orElseThrow(() -> new BadRequestException("Refresh token khong hop le"));
-            if (!jwtService.isTokenValid(refreshToken, user)
+            if (!jwtService.isRefreshTokenValid(refreshToken, user)
                     || !refreshTokenSessionService.consume(user, refreshToken)) {
                 throw new BadRequestException("Refresh token khong hop le");
             }

@@ -68,7 +68,7 @@ class JwtChannelInterceptorTest {
 
         when(jwtService.extractUsername("valid-token")).thenReturn("locked@example.com");
         when(userDetailsService.loadUserByUsername("locked@example.com")).thenReturn(disabledUser);
-        when(jwtService.isTokenValid("valid-token", disabledUser)).thenReturn(true);
+        when(jwtService.isAccessTokenValid("valid-token", disabledUser)).thenReturn(true);
 
         assertThatThrownBy(() -> interceptor.preSend(message, channel))
                 .isInstanceOf(AccessDeniedException.class)

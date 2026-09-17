@@ -30,6 +30,8 @@ class JwtServiceTest {
 
         assertEquals("patient@example.com", jwtService.extractUsername(token));
         assertTrue(jwtService.isTokenValid(token, userDetails));
+        assertTrue(jwtService.isAccessTokenValid(token, userDetails));
+        assertFalse(jwtService.isRefreshTokenValid(token, userDetails));
     }
 
     @Test
@@ -55,6 +57,8 @@ class JwtServiceTest {
         assertFalse(jti.trim().isEmpty());
         assertEquals("patient@example.com", jwtService.extractUsername(refreshToken));
         assertTrue(jwtService.isTokenValid(refreshToken, userDetails));
+        assertTrue(jwtService.isRefreshTokenValid(refreshToken, userDetails));
+        assertFalse(jwtService.isAccessTokenValid(refreshToken, userDetails));
     }
 
     @Test
@@ -70,6 +74,8 @@ class JwtServiceTest {
         assertNull(jwtService.extractJti(accessToken));
         assertEquals("patient@example.com", jwtService.extractUsername(accessToken));
         assertTrue(jwtService.isTokenValid(accessToken, userDetails));
+        assertTrue(jwtService.isAccessTokenValid(accessToken, userDetails));
+        assertFalse(jwtService.isRefreshTokenValid(accessToken, userDetails));
     }
 
     @Test

@@ -76,7 +76,7 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
         }
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-        if (!jwtService.isTokenValid(jwt, userDetails)) {
+        if (!jwtService.isAccessTokenValid(jwt, userDetails)) {
             log.warn("[WS] CONNECT rejected: token expired or invalid.");
             throw new AccessDeniedException("Unauthorized WebSocket connection: Token expired or invalid.");
         }
