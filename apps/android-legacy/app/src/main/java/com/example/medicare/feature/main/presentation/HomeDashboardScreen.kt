@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -170,7 +171,10 @@ fun HomeDashboardScreen(
 
                     state.warning?.let { warning ->
                         Spacer(modifier = Modifier.height(AppSpacing.md))
-                        InlineDashboardWarning(message = warning)
+                        InlineDashboardWarning(
+                            message = warning,
+                            onRetry = viewModel::fetchDashboard,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(AppSpacing.x2))
@@ -616,7 +620,10 @@ fun HealthBriefCard(text: String) {
 }
 
 @Composable
-private fun InlineDashboardWarning(message: String) {
+private fun InlineDashboardWarning(
+    message: String,
+    onRetry: () -> Unit,
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppRadius.xl),
@@ -637,8 +644,18 @@ private fun InlineDashboardWarning(message: String) {
             Text(
                 text = message,
                 style = MediCareTextStyles.bodySm,
-                color = Color(0xFF9A3412)
+                color = Color(0xFF9A3412),
+                modifier = Modifier.weight(1f),
             )
+            TextButton(onClick = onRetry) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(AppSpacing.xs))
+                Text(stringResource(R.string.dashboard_retry))
+            }
         }
     }
 }
