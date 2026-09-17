@@ -151,7 +151,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> fieldErrors = new HashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
+            String defaultMessage = error.getDefaultMessage();
+            fieldErrors.put(error.getField(), defaultMessage == null || defaultMessage.isBlank()
+                    ? "Dữ liệu trường không hợp lệ."
+                    : defaultMessage);
         }
         log.warn("Validation failed");
         return ResponseEntity

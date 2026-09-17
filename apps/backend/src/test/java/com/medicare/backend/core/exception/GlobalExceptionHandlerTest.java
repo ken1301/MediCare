@@ -6,7 +6,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -182,6 +188,21 @@ class GlobalExceptionHandlerTest {
 
         assertEquals("Yêu cầu không hợp lệ.", nullMessageResponse.getBody().getMessage());
         assertEquals("Yêu cầu không hợp lệ.", blankMessageResponse.getBody().getMessage());
+    }
+
+    @Test
+    void handleValidation_usesBoundedFallbackForMissingFieldMessage() {
+        BeanPropertyBindingResult bindingResult = new BeanPropertyBindingResult(new Object(), "request");
+        bindingResult.addError(new FieldError("request", "profileName", null));
+        bindingResult.addError(new FieldError("request", "gender", "   "));
+
+        ResponseEntity<ApiResponse<Void>> response = handler.handleValidation(
+                new MethodArgumentNotValidException((MethodParameter) null, bindingResult)
+        );
+        Map<?, ?> errors = (Map<?, ?>) response.getBody().getErrors();
+
+        assertEquals("Dữ liệu trường không hợp lệ.", errors.get("profileName"));
+        assertEquals("Dữ liệu trường không hợp lệ.", errors.get("gender"));
     }
 
     @Test
