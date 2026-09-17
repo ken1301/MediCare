@@ -26,6 +26,68 @@ import java.io.IOException
 class VaccinationViewModelTest {
 
     @Test
+    fun loadVaccinations_consumesAllPagesInStableOrder() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val records = (1L..51L).map { id ->
+                VaccinationRecordResponse(
+                    id = id,
+                    healthProfileId = 1L,
+                    vaccineName = "Vaccine $id",
+                    totalDoses = 1,
+                    doseIntervalDays = null,
+                    notes = null,
+                    doses = emptyList()
+                )
+            }
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[1L] = records
+            }
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+
+            assertEquals(listOf(0, 1), api.vaccinationPageRequests.map { it.second })
+            assertEquals((1L..51L).toList(), viewModel.uiState.value.vaccinationGroups.map { it.recordId })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun loadVaccinations_malformedPageMetadata_failsClosed() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeVaccinationApi().apply {
+                recordsForProfile[1L] = (1L..51L).map { id ->
+                    VaccinationRecordResponse(
+                        id = id,
+                        healthProfileId = 1L,
+                        vaccineName = "Vaccine $id",
+                        totalDoses = 1,
+                        doseIntervalDays = null,
+                        notes = null,
+                        doses = emptyList()
+                    )
+                }
+                malformedPagination = true
+            }
+            val viewModel = VaccinationViewModel(api)
+
+            viewModel.loadVaccinations(1L)
+            advanceUntilIdle()
+
+            assertEquals("Phản hồi phân trang không hợp lệ", viewModel.uiState.value.error)
+            assertTrue(viewModel.uiState.value.vaccinationGroups.isEmpty())
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun loadVaccinations_userMessage_masksIOExceptionWithUrl() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
@@ -483,6 +545,8 @@ private class FakeVaccinationApi : VaccinationApi {
     var updateScheduledDoseCallCount = 0
     val recordsForProfile = mutableMapOf<Long, List<VaccinationRecordResponse>>()
     val profileDelays = mutableMapOf<Long, Long>()
+    val vaccinationPageRequests = mutableListOf<Pair<Long, Int>>()
+    var malformedPagination = false
 
     var createVaccinationPlanCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
     var administerDoseCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
@@ -503,16 +567,20 @@ private class FakeVaccinationApi : VaccinationApi {
         getVaccinationsException?.let { throw it }
         profileDelays[profileId]?.let { kotlinx.coroutines.delay(it) }
         val data = recordsForProfile[profileId] ?: emptyList()
+        vaccinationPageRequests += profileId to page
+        val totalPages = if (data.isEmpty()) 0 else (data.size + size - 1) / size
+        val content = data.drop(page * size).take(size)
+        val responsePage = if (malformedPagination && page > 0) 0 else page
         return Response.success(
             ApiResponse(
                 success = true,
                 data = PageResponse(
-                    content = data,
-                    page = page,
+                    content = content,
+                    page = responsePage,
                     size = size,
                     totalElements = data.size.toLong(),
-                    totalPages = if (data.isEmpty()) 0 else 1,
-                    last = true
+                    totalPages = totalPages,
+                    last = if (malformedPagination && page > 0) false else page + 1 >= totalPages
                 ),
                 message = "ok"
             )

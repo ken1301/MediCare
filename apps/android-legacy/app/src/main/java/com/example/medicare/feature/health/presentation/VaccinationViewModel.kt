@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 
 private const val INVALID_PROFILE_ID_MESSAGE = "Hồ sơ sức khỏe không hợp lệ"
 private const val INVALID_DOSE_ID_MESSAGE = "Mũi tiêm không hợp lệ"
+private const val VACCINATION_PAGE_SIZE = 50
+private const val MAX_VACCINATION_PAGE_REQUESTS = 1000
 
 data class VaccinationDoseUiModel(
     val doseId: Long,
@@ -81,27 +83,16 @@ class VaccinationViewModel(
                 )
             }
             try {
-                val response = vaccinationApi.getVaccinationsPage(profileId, page = 0, size = 50)
-                if (requestId != currentLoadRequestId) return@launch
-                if (response.isSuccessful) {
-                    val records = response.requireData("Không thể tải dữ liệu tiêm chủng").content
-                    _uiState.update { current ->
-                        if (requestId != currentLoadRequestId) current
-                        else current.copy(
-                            isLoading = false,
-                            profileId = profileId,
-                            vaccinationGroups = records.filter { it.id > 0L && it.healthProfileId == profileId }.toTrackerGroups()
-                        )
-                    }
-                } else {
-                    _uiState.update { current ->
-                        if (requestId != currentLoadRequestId) current
-                        else current.copy(
-                            isLoading = false,
-                            error = response.errorMessage("Không thể tải dữ liệu tiêm chủng"),
-                            vaccinationGroups = emptyList()
-                        )
-                    }
+                val records = fetchAllVaccinationPages(profileId) {
+                    requestId != currentLoadRequestId
+                } ?: return@launch
+                _uiState.update { current ->
+                    if (requestId != currentLoadRequestId) current
+                    else current.copy(
+                        isLoading = false,
+                        profileId = profileId,
+                        vaccinationGroups = records.filter { it.id > 0L && it.healthProfileId == profileId }.toTrackerGroups()
+                    )
                 }
             } catch (e: Exception) {
                 if (requestId != currentLoadRequestId) return@launch
@@ -115,6 +106,37 @@ class VaccinationViewModel(
                 }
             }
         }
+    }
+
+    private suspend fun fetchAllVaccinationPages(
+        profileId: Long,
+        shouldStop: () -> Boolean
+    ): List<VaccinationRecordResponse>? {
+        val records = mutableListOf<VaccinationRecordResponse>()
+        var requestedPage = 0
+
+        repeat(MAX_VACCINATION_PAGE_REQUESTS) {
+            if (shouldStop()) return null
+            val page = vaccinationApi.getVaccinationsPage(
+                profileId,
+                page = requestedPage,
+                size = VACCINATION_PAGE_SIZE
+            ).requireData("Không thể tải dữ liệu tiêm chủng")
+            records += page.content
+            if (page.last) return records
+
+            val nextPage = page.page + 1
+            if (
+                nextPage <= requestedPage ||
+                page.content.isEmpty() ||
+                (page.totalPages > 0 && nextPage >= page.totalPages)
+            ) {
+                throw IllegalStateException("Phản hồi phân trang không hợp lệ")
+            }
+            requestedPage = nextPage
+        }
+
+        throw IllegalStateException("Danh sách phân trang vượt quá giới hạn an toàn")
     }
 
     fun createVaccinationPlan(profileId: Long, request: CreateVaccinationRequest, onSuccess: () -> Unit) {
