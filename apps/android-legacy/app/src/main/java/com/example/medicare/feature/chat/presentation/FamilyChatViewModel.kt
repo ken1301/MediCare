@@ -154,7 +154,7 @@ class FamilyChatViewModel(
 
         _uiState.update { it.copy(inputText = "", isSending = true, error = null) }
         val optimistic = ChatMessage(
-            id = "local-${System.currentTimeMillis()}",
+            id = "local-${java.util.UUID.randomUUID()}",
             text = content,
             isMe = true,
             senderName = "Tôi",
@@ -279,8 +279,17 @@ class FamilyChatViewModel(
 
                 is ChatRepositoryEvent.MessageReceived -> {
                     _uiState.update { current ->
-                        val withoutOptimistic = current.messages.filterNot {
-                            it.isMe && it.text == event.message.text && it.id.startsWith("local-")
+                        val optimisticIndex = if (event.message.isMe) {
+                            current.messages.indexOfFirst {
+                                it.isMe && it.text == event.message.text && it.id.startsWith("local-")
+                            }
+                        } else {
+                            -1
+                        }
+                        val withoutOptimistic = if (optimisticIndex >= 0) {
+                            current.messages.filterIndexed { index, _ -> index != optimisticIndex }
+                        } else {
+                            current.messages
                         }
                         if (withoutOptimistic.any { it.id == event.message.id }) {
                             current

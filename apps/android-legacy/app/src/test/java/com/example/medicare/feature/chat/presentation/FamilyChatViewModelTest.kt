@@ -117,6 +117,60 @@ class FamilyChatViewModelTest {
     }
 
     @Test
+    fun incomingMessages_replaceOnlyOneMatchingOptimisticFamilyMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val api = FakeFamilyChatDataSource().apply {
+                emitConnected = true
+                sendHandler = { _, _, _ -> true }
+            }
+            val viewModel = FamilyChatViewModel(api, ioDispatcher = dispatcher)
+
+            viewModel.bindFamily(606L)
+            runCurrent()
+            viewModel.onInputChange("same family message")
+            viewModel.sendMessage()
+            runCurrent()
+            viewModel.onInputChange("same family message")
+            viewModel.sendMessage()
+            runCurrent()
+
+            api.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
+                        id = "server-family-1",
+                        text = "same family message",
+                        isMe = true,
+                        senderName = "Me",
+                        timestamp = 1L,
+                    )
+                )
+            )
+
+            assertEquals(2, viewModel.uiState.value.messages.size)
+            assertEquals("server-family-1", viewModel.uiState.value.messages.first().id)
+            assertTrue(viewModel.uiState.value.messages[1].id.startsWith("local-"))
+
+            api.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
+                        id = "server-family-2",
+                        text = "same family message",
+                        isMe = false,
+                        senderName = "Member",
+                        timestamp = 2L,
+                    )
+                )
+            )
+
+            assertEquals(3, viewModel.uiState.value.messages.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun disconnectEvent_separatesRetryHintFromTerminalError() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)

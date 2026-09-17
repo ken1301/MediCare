@@ -133,6 +133,59 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun incomingMessages_replaceOnlyOneMatchingOptimisticMessage() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        try {
+            val repository = FakeChatDataSource().apply {
+                emitConnected = true
+                sendOverSocketHandler = { _, _, _ -> true }
+            }
+            val viewModel = ChatViewModel(7L, repository, ioDispatcher = dispatcher)
+
+            runCurrent()
+            viewModel.onInputChange("same message")
+            viewModel.sendMessage()
+            advanceUntilIdle()
+            viewModel.onInputChange("same message")
+            viewModel.sendMessage()
+            advanceUntilIdle()
+
+            repository.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
+                        id = "server-1",
+                        text = "same message",
+                        isMe = true,
+                        senderName = "Me",
+                        timestamp = 1L,
+                    )
+                )
+            )
+
+            assertEquals(2, viewModel.uiState.value.messages.size)
+            assertEquals("server-1", viewModel.uiState.value.messages.first().id)
+            assertTrue(viewModel.uiState.value.messages[1].id.startsWith("local-"))
+
+            repository.emit(
+                ChatRepositoryEvent.MessageReceived(
+                    ChatMessage(
+                        id = "server-2",
+                        text = "same message",
+                        isMe = false,
+                        senderName = "Member",
+                        timestamp = 2L,
+                    )
+                )
+            )
+
+            assertEquals(3, viewModel.uiState.value.messages.size)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun staleSocketFailure_doesNotOverwriteNewerSend() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(dispatcher)
