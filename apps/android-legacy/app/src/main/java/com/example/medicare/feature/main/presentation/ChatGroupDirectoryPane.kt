@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +81,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private enum class GroupTab {
     MINE,
@@ -259,6 +262,8 @@ fun ChatGroupDirectoryPane(
                                 }
                             )
                         },
+                        onReachedEnd = viewModel::loadMoreMine,
+                        isLoadingMore = state.isLoadingMoreMine,
                     )
                 }
 
@@ -298,6 +303,8 @@ fun ChatGroupDirectoryPane(
                                 },
                             )
                         },
+                        onReachedEnd = viewModel::loadMoreDiscover,
+                        isLoadingMore = state.isLoadingMoreDiscover,
                     )
                 }
             }
@@ -654,6 +661,8 @@ private fun ChatGroupList(
     emptyTitle: String,
     emptyText: String,
     itemContent: @Composable (ChatGroup) -> Unit,
+    onReachedEnd: (() -> Unit)? = null,
+    isLoadingMore: Boolean = false,
 ) {
     if (groups.isEmpty()) {
         Column(
@@ -695,12 +704,36 @@ private fun ChatGroupList(
             }
         }
     } else {
+        val listState = rememberLazyListState()
+        LaunchedEffect(listState, groups.size, onReachedEnd, isLoadingMore) {
+            if (onReachedEnd == null) return@LaunchedEffect
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                .distinctUntilChanged()
+                .collect { lastVisibleIndex ->
+                    if (groups.isNotEmpty() && lastVisibleIndex >= groups.lastIndex - 3) {
+                        onReachedEnd()
+                    }
+                }
+        }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(items = groups, key = { it.id }) { group -> itemContent(group) }
+            if (isLoadingMore) {
+                item(key = "group-pagination-loading") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = PrimaryBlue)
+                    }
+                }
+            }
         }
     }
 }

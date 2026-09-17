@@ -639,6 +639,7 @@ internal class FakeCommunityApi : CommunityApi {
     var kickMemberCallCount = 0
     var leaveCallCount = 0
     var myGroupsCallCount = 0
+    var myGroupsPageCallCount = 0
     var joinCallCount = 0
     var approvePostCallCount = 0
     var rejectPostCallCount = 0
@@ -662,6 +663,8 @@ internal class FakeCommunityApi : CommunityApi {
     var membersHandler: (suspend (Long) -> Response<ApiResponse<List<GroupMember>>>)? = null
     var leaveCompletable: CompletableDeferred<Response<ApiResponse<Unit>>>? = null
     var myGroupsHandler: (suspend (String?) -> Response<ApiResponse<List<ChatGroup>>>)? = null
+    var myGroupsPageHandler: (suspend (String?, Int, Int) -> Response<ApiResponse<PageResponse<ChatGroup>>>)? = null
+    var discoverGroupsPageHandler: (suspend (String?, Int, Int) -> Response<ApiResponse<PageResponse<ChatGroup>>>)? = null
     var joinHandler: (suspend (Long) -> Response<ApiResponse<ChatGroupPreview>>)? = null
 
     override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> {
@@ -670,8 +673,27 @@ internal class FakeCommunityApi : CommunityApi {
         return Response.success(ApiResponse(true, emptyList(), "ok"))
     }
 
+    override suspend fun myGroupsPage(
+        search: String?,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<ChatGroup>>> {
+        myGroupsPageCallCount++
+        myGroupsPageHandler?.let { return it(search, page, size) }
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+    }
+
     override suspend fun discoverGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
         Response.success(ApiResponse(true, emptyList(), "ok"))
+
+    override suspend fun discoverGroupsPage(
+        search: String?,
+        page: Int,
+        size: Int
+    ): Response<ApiResponse<PageResponse<ChatGroup>>> {
+        discoverGroupsPageHandler?.let { return it(search, page, size) }
+        return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
+    }
 
     override suspend fun preview(id: Long): Response<ApiResponse<ChatGroupPreview>> =
         Response.success(ApiResponse(true, ChatGroupPreview(id = id, name = "Group", myRole = "MEMBER", joined = true), "ok"))

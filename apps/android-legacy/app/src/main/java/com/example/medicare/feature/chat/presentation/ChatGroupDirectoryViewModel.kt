@@ -25,6 +25,12 @@ data class ChatGroupDirectoryUiState(
     val searchDiscover: String = "",
     val myGroups: List<ChatGroup> = emptyList(),
     val discoverGroups: List<ChatGroup> = emptyList(),
+    val myGroupsPage: Int = 0,
+    val discoverGroupsPage: Int = 0,
+    val myGroupsLastPage: Boolean = true,
+    val discoverGroupsLastPage: Boolean = true,
+    val isLoadingMoreMine: Boolean = false,
+    val isLoadingMoreDiscover: Boolean = false,
     val error: String? = null,
     val hasBlockingError: Boolean = false,
     val joiningGroupId: Long? = null,
@@ -69,6 +75,64 @@ class ChatGroupDirectoryViewModel(
         viewModelScope.launch {
             loadMineGroups(_uiState.value.searchMine.trim())
             loadDiscoverGroups(_uiState.value.searchDiscover.trim())
+        }
+    }
+
+    fun loadMoreMine() {
+        val state = _uiState.value
+        if (state.isLoading || state.isLoadingMoreMine || state.myGroupsLastPage) return
+        val search = state.searchMine.trim().ifBlank { null }
+        val requestToken = mineLoadToken.get()
+        val nextPage = state.myGroupsPage + 1
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingMoreMine = true, error = null)
+            try {
+                val page = withContext(ioDispatcher) {
+                    repository.myGroupsPage(search, nextPage, GROUP_PAGE_SIZE)
+                }
+                if (mineLoadToken.get() != requestToken) return@launch
+                _uiState.value = _uiState.value.copy(
+                    myGroups = appendDistinct(_uiState.value.myGroups, page.content),
+                    myGroupsPage = page.page,
+                    myGroupsLastPage = page.last,
+                    isLoadingMoreMine = false
+                )
+            } catch (e: Exception) {
+                if (mineLoadToken.get() != requestToken) return@launch
+                _uiState.value = _uiState.value.copy(
+                    isLoadingMoreMine = false,
+                    error = e.userMessage("Không thể tải thêm nhóm của tôi")
+                )
+            }
+        }
+    }
+
+    fun loadMoreDiscover() {
+        val state = _uiState.value
+        if (state.isLoading || state.isLoadingMoreDiscover || state.discoverGroupsLastPage) return
+        val search = state.searchDiscover.trim().ifBlank { null }
+        val requestToken = discoverLoadToken.get()
+        val nextPage = state.discoverGroupsPage + 1
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoadingMoreDiscover = true, error = null)
+            try {
+                val page = withContext(ioDispatcher) {
+                    repository.discoverGroupsPage(search, nextPage, GROUP_PAGE_SIZE)
+                }
+                if (discoverLoadToken.get() != requestToken) return@launch
+                _uiState.value = _uiState.value.copy(
+                    discoverGroups = appendDistinct(_uiState.value.discoverGroups, page.content),
+                    discoverGroupsPage = page.page,
+                    discoverGroupsLastPage = page.last,
+                    isLoadingMoreDiscover = false
+                )
+            } catch (e: Exception) {
+                if (discoverLoadToken.get() != requestToken) return@launch
+                _uiState.value = _uiState.value.copy(
+                    isLoadingMoreDiscover = false,
+                    error = e.userMessage("Không thể tải thêm nhóm gợi ý")
+                )
+            }
         }
     }
 
@@ -177,18 +241,23 @@ class ChatGroupDirectoryViewModel(
         val currentState = _uiState.value
         _uiState.value = currentState.copy(
             isLoading = true,
+            isLoadingMoreMine = false,
+            myGroupsPage = 0,
+            myGroupsLastPage = true,
             error = null,
             hasBlockingError = false
         )
         try {
             val query = search.ifBlank { null }
             val mine = withContext(ioDispatcher) {
-                repository.myGroups(query)
+                repository.myGroupsPage(query, 0, GROUP_PAGE_SIZE)
             }
             if (mineLoadToken.get() != loadToken) return
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                myGroups = mine,
+                myGroups = mine.content,
+                myGroupsPage = mine.page,
+                myGroupsLastPage = mine.last,
                 error = null,
                 hasBlockingError = false
             )
@@ -208,18 +277,23 @@ class ChatGroupDirectoryViewModel(
         val currentState = _uiState.value
         _uiState.value = currentState.copy(
             isLoading = true,
+            isLoadingMoreDiscover = false,
+            discoverGroupsPage = 0,
+            discoverGroupsLastPage = true,
             error = null,
             hasBlockingError = false
         )
         try {
             val query = search.ifBlank { null }
             val discover = withContext(ioDispatcher) {
-                repository.discoverGroups(query)
+                repository.discoverGroupsPage(query, 0, GROUP_PAGE_SIZE)
             }
             if (discoverLoadToken.get() != loadToken) return
             _uiState.value = _uiState.value.copy(
                 isLoading = false,
-                discoverGroups = discover,
+                discoverGroups = discover.content,
+                discoverGroupsPage = discover.page,
+                discoverGroupsLastPage = discover.last,
                 error = null,
                 hasBlockingError = false
             )
@@ -232,6 +306,16 @@ class ChatGroupDirectoryViewModel(
                 hasBlockingError = !hadPreviousData
             )
         }
+    }
+
+    private fun appendDistinct(existing: List<ChatGroup>, additions: List<ChatGroup>): List<ChatGroup> {
+        if (additions.isEmpty()) return existing
+        val existingIds = existing.asSequence().map(ChatGroup::id).toHashSet()
+        return existing + additions.filter { existingIds.add(it.id) }
+    }
+
+    private companion object {
+        const val GROUP_PAGE_SIZE = 30
     }
 }
 

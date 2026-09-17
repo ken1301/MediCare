@@ -24,6 +24,7 @@ import com.example.medicare.feature.community.domain.model.GroupGovernanceAuditE
 import com.example.medicare.feature.community.domain.model.GroupPost
 import com.example.medicare.feature.community.domain.model.GroupPostComment
 import com.example.medicare.feature.community.domain.model.GroupPostInteractionResponse
+import com.example.medicare.feature.community.domain.model.PageResponse
 import com.example.medicare.feature.community.domain.model.UpdateGroupRoleRequest
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -37,8 +38,16 @@ class CommunityRepository(
         return api.myGroups(search).requireList("Không thể tải danh sách nhóm của bạn")
     }
 
+    suspend fun myGroupsPage(search: String?, page: Int, size: Int): PageResponse<ChatGroup> {
+        return api.myGroupsPage(search, page, size).requireData("Không thể tải danh sách nhóm của bạn")
+    }
+
     suspend fun discoverGroups(search: String?): List<ChatGroup> {
         return api.discoverGroups(search).requireList("Không thể tải danh sách nhóm gợi ý")
+    }
+
+    suspend fun discoverGroupsPage(search: String?, page: Int, size: Int): PageResponse<ChatGroup> {
+        return api.discoverGroupsPage(search, page, size).requireData("Không thể tải danh sách nhóm gợi ý")
     }
 
     suspend fun join(groupId: Long): ChatGroupPreview {

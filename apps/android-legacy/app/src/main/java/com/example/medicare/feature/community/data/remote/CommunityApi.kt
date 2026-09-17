@@ -31,8 +31,22 @@ interface CommunityApi {
     @GET("/api/v1/communities/my")
     suspend fun myGroups(@Query("search") search: String? = null): Response<ApiResponse<List<ChatGroup>>>
 
+    @GET("/api/v1/communities/v2/my")
+    suspend fun myGroupsPage(
+        @Query("search") search: String? = null,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<ChatGroup>>>
+
     @GET("/api/v1/communities/discover")
     suspend fun discoverGroups(@Query("search") search: String? = null): Response<ApiResponse<List<ChatGroup>>>
+
+    @GET("/api/v1/communities/v2/discover")
+    suspend fun discoverGroupsPage(
+        @Query("search") search: String? = null,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 30
+    ): Response<ApiResponse<PageResponse<ChatGroup>>>
 
     @GET("/api/v1/communities/{id}/preview")
     suspend fun preview(@Path("id") id: Long): Response<ApiResponse<ChatGroupPreview>>
