@@ -22,13 +22,13 @@ class BackupSystemdContractTest(unittest.TestCase):
         self.assertIn("NoNewPrivileges=true", service)
         self.assertIn("ProtectSystem=strict", service)
 
-    def test_timer_is_persistent_and_daily(self):
+    def test_timer_is_persistent_and_meets_fifteen_minute_rpo(self):
         timer = TIMER.read_text(encoding="utf-8")
 
-        self.assertIn("OnCalendar=*-*-* 02:00:00 UTC", timer)
+        self.assertIn("OnCalendar=*-*-* *:00/15:00 UTC", timer)
         self.assertIn("Persistent=true", timer)
-        self.assertIn("RandomizedDelaySec=15m", timer)
-        self.assertIn("AccuracySec=1m", timer)
+        self.assertNotIn("RandomizedDelaySec=", timer)
+        self.assertIn("AccuracySec=1s", timer)
         self.assertIn("Unit=medicare-backup.service", timer)
 
     def test_shell_scripts_are_checked_out_with_linux_line_endings(self):
