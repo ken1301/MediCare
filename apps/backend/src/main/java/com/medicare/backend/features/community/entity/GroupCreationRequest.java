@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -46,7 +45,6 @@ public class GroupCreationRequest extends BaseEntity {
     @Column(name = "short_description", nullable = false, length = 255)
     private String shortDescription;
 
-    @Lob
     @Column(name = "detailed_purpose", nullable = false, columnDefinition = "TEXT")
     private String detailedPurpose;
 
@@ -59,7 +57,6 @@ public class GroupCreationRequest extends BaseEntity {
     @Column(name = "moderation_intent", length = 120)
     private String moderationIntent;
 
-    @Lob
     @Column(name = "community_rules", columnDefinition = "TEXT")
     private String communityRules;
 
@@ -68,7 +65,6 @@ public class GroupCreationRequest extends BaseEntity {
     @Builder.Default
     private GroupCreationRequestStatus status = GroupCreationRequestStatus.PENDING;
 
-    @Lob
     @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
