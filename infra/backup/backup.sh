@@ -21,6 +21,8 @@ cd "$ROOT_DIR"
 : "${BACKUP_STATUS_FILE:=$BACKUP_DIR/status.env}"
 : "${BACKUP_SECONDARY_DIR:=}"
 : "${BACKUP_SECONDARY_REQUIRED:=false}"
+: "${BACKUP_BLOB_URL_FILE:=}"
+: "${BACKUP_BLOB_REQUIRED:=false}"
 
 if [[ ! "$BACKUP_RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]]; then
   echo "BACKUP_RETENTION_DAYS must be a positive decimal integer: $BACKUP_RETENTION_DAYS" >&2
@@ -40,13 +42,35 @@ case "$BACKUP_SECONDARY_REQUIRED" in
   true|false) ;;
   *) echo "BACKUP_SECONDARY_REQUIRED must be true or false" >&2; exit 1 ;;
 esac
-if [[ "$BACKUP_SECONDARY_REQUIRED" == "true" && -z "$BACKUP_SECONDARY_DIR" ]]; then
-  echo "BACKUP_SECONDARY_DIR must be set when BACKUP_SECONDARY_REQUIRED=true" >&2
+if [[ "$BACKUP_SECONDARY_REQUIRED" == "true" && -z "$BACKUP_SECONDARY_DIR" && -z "$BACKUP_BLOB_URL_FILE" ]]; then
+  echo "A secondary directory or required Azure Blob target must be set when BACKUP_SECONDARY_REQUIRED=true" >&2
+  exit 1
+fi
+
+case "$BACKUP_BLOB_REQUIRED" in
+  true|false) ;;
+  *) echo "BACKUP_BLOB_REQUIRED must be true or false" >&2; exit 1 ;;
+esac
+if [[ "$BACKUP_BLOB_REQUIRED" == "true" && -z "$BACKUP_BLOB_URL_FILE" ]]; then
+  echo "BACKUP_BLOB_URL_FILE must be set when BACKUP_BLOB_REQUIRED=true" >&2
   exit 1
 fi
 
 [[ -f "$ENV_FILE" ]] || { echo "Missing env file: $ENV_FILE" >&2; exit 1; }
 [[ -s "$AGE_RECIPIENT_FILE" ]] || { echo "Missing age recipient file" >&2; exit 1; }
+blob_url=""
+if [[ -n "$BACKUP_BLOB_URL_FILE" ]]; then
+  [[ -s "$BACKUP_BLOB_URL_FILE" ]] || { echo "Missing Azure Blob URL file" >&2; exit 1; }
+  blob_url="$(tr -d '\r\n' < "$BACKUP_BLOB_URL_FILE")"
+  [[ "$blob_url" =~ ^https://[^[:space:]/]+\.blob\.core\.windows\.net/[^[:space:]]+$ ]] || {
+    echo "Azure Blob URL file must contain an HTTPS blob.core.windows.net container URL" >&2
+    exit 1
+  }
+  [[ "$blob_url" != *"?"* && "$blob_url" != *"<"* && "$blob_url" != *">"* ]] || {
+    echo "Azure Blob URL file must not contain a SAS query or placeholder" >&2
+    exit 1
+  }
+fi
 validate_external_database_config() {
   [[ "$BACKUP_DATABASE_URL" =~ ^postgres(ql)?:// ]] || {
     echo "BACKUP_DATABASE_URL must be a PostgreSQL URI" >&2
@@ -74,6 +98,12 @@ for command_name in age sha256sum docker awk realpath stat; do
     exit 1
   }
 done
+if [[ -n "$BACKUP_BLOB_URL_FILE" ]]; then
+  command -v azcopy >/dev/null || {
+    echo "Required command is unavailable for Azure Blob backup: azcopy" >&2
+    exit 1
+  }
+fi
 
 if [[ -n "$BACKUP_SECONDARY_DIR" ]]; then
   primary_dir_abs="$(realpath -m -- "$BACKUP_DIR")"
@@ -136,7 +166,7 @@ write_status() {
   if [[ -z "$success_at" ]]; then
     success_at="$previous_success"
   fi
-  if [[ -z "$BACKUP_SECONDARY_DIR" ]]; then
+  if [[ -z "$BACKUP_SECONDARY_DIR" && -z "$BACKUP_BLOB_URL_FILE" ]]; then
     secondary_success_at=0
   elif [[ -z "$secondary_success_at" ]]; then
     secondary_success_at="$previous_secondary_success"
@@ -162,7 +192,7 @@ cleanup() {
   local exit_status=$?
   if (( exit_status == 0 )); then
     success_timestamp="$(date -u +%s)"
-    if [[ -n "$BACKUP_SECONDARY_DIR" ]]; then
+    if [[ -n "$BACKUP_SECONDARY_DIR" || -n "$BACKUP_BLOB_URL_FILE" ]]; then
       write_status "$attempt_timestamp" "$success_timestamp" "$success_timestamp" || true
     else
       write_status "$attempt_timestamp" "$success_timestamp" "0" || true
@@ -233,6 +263,16 @@ if [[ -n "$BACKUP_SECONDARY_DIR" ]]; then
   echo "Encrypted secondary backup created: $secondary_final_dir"
 fi
 
+if [[ -n "$BACKUP_BLOB_URL_FILE" ]]; then
+  # Azure VM deployments use managed identity; no SAS/client secret is stored
+  # in the environment or passed to AzCopy.
+  export AZCOPY_AUTO_LOGIN_TYPE=MSI
+  azcopy copy "$final_dir" "${blob_url%/}/$timestamp" \
+    --recursive=true --overwrite=false --output-level=essential --log-level=ERROR \
+    >/dev/null
+  echo "Encrypted backup uploaded to the configured Azure Blob target"
+fi
+
 echo "Encrypted backup created: $final_dir"
 
 now_sec="$(date -u +%s)"
@@ -266,4 +306,3 @@ fi
 if (( pruned_count > 0 )); then
   echo "Pruned $pruned_count old backup directory(ies)."
 fi
-

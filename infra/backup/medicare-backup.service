@@ -13,6 +13,7 @@ WorkingDirectory=/opt/medicare
 EnvironmentFile=/etc/medicare/backup.env
 Environment=BACKUP_SECONDARY_REQUIRED=true
 Environment=BACKUP_DATABASE_REQUIRED_EXTERNAL=true
+Environment=BACKUP_BLOB_REQUIRED=true
 ExecStart=/opt/medicare/infra/backup/backup.sh
 UMask=0077
 NoNewPrivileges=true

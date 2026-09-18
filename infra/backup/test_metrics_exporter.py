@@ -35,7 +35,9 @@ class MetricsExporterTest(unittest.TestCase):
         self.assertIn('medicare_backup_secondary_available{component="postgresql_media"} 1', body)
         self.assertIn('medicare_backup_secondary_required{component="postgresql_media"} 1', body)
         self.assertIn('medicare_backup_last_attempt_timestamp_seconds{component="postgresql_media"} 200.000', body)
-        self.assertGreaterEqual(_metric_value(body, "medicare_backup_age_seconds"), before)
+        # The exporter intentionally renders age to milliseconds; allow the
+        # rounded sample to be just below the nanosecond-resolution bound.
+        self.assertGreaterEqual(_metric_value(body, "medicare_backup_age_seconds") + 0.01, before)
         self.assertLessEqual(_metric_value(body, "medicare_backup_age_seconds"), after + 1)
 
 

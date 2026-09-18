@@ -18,6 +18,7 @@ class BackupSystemdContractTest(unittest.TestCase):
         self.assertIn("EnvironmentFile=/etc/medicare/backup.env", service)
         self.assertIn("Environment=BACKUP_SECONDARY_REQUIRED=true", service)
         self.assertIn("Environment=BACKUP_DATABASE_REQUIRED_EXTERNAL=true", service)
+        self.assertIn("Environment=BACKUP_BLOB_REQUIRED=true", service)
         self.assertIn("ExecStart=/opt/medicare/infra/backup/backup.sh", service)
         self.assertIn("NoNewPrivileges=true", service)
         self.assertIn("ProtectSystem=strict", service)
