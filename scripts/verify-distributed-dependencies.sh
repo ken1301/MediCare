@@ -103,9 +103,13 @@ case "${SPRING_DATA_REDIS_SSL_ENABLED:-true}" in
   false) ;;
   *) echo "SPRING_DATA_REDIS_SSL_ENABLED must be true or false" >&2; exit 1 ;;
 esac
-docker run --rm \
+redis_response="$(docker run --rm \
   -e "REDISCLI_AUTH=$SPRING_DATA_REDIS_PASSWORD" \
   redis:7-alpine \
-  "${redis_args[@]}" | grep -Fxq PONG
+  "${redis_args[@]}" 2>&1)"
+[[ "$redis_response" == "PONG" ]] || {
+  echo "Redis dependency smoke returned an unexpected response" >&2
+  exit 1
+}
 
 echo "Distributed PostgreSQL and Redis dependency smoke passed"
