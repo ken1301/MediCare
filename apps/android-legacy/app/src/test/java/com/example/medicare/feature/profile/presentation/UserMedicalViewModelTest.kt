@@ -82,8 +82,6 @@ class UserMedicalViewModelTest {
 
             assertEquals(0, repository.getFamilyProfileCalls)
             assertEquals(0, repository.updateProfileCalls)
-            assertEquals(0, growthApi.getGrowthRecordsCalls)
-            assertEquals(0, growthApi.getGrowthChartCalls)
             assertEquals(0, growthApi.addGrowthCalls)
             assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.profileLoadError)
             assertEquals("Hồ sơ sức khỏe không hợp lệ", viewModel.uiState.value.error)
@@ -902,8 +900,6 @@ private class FakeGrowthApi : GrowthApi {
         ApiResponse(success = true, data = emptyList(), message = "ok")
     )
     var addGrowthCalls = 0
-    var getGrowthRecordsCalls = 0
-    var getGrowthChartCalls = 0
     val growthRecordPageRequests = mutableListOf<Int>()
     val growthChartPageRequests = mutableListOf<Int>()
     var getGrowthRecordsError: Throwable? = null
@@ -919,20 +915,14 @@ private class FakeGrowthApi : GrowthApi {
         return addGrowthResponse
     }
 
-    override suspend fun getGrowthRecords(profileId: Long): Response<ApiResponse<List<GrowthRecordResponse>>> {
-        getGrowthRecordsCalls += 1
-        getGrowthRecordsError?.let { throw it }
-        getGrowthRecordsHandler?.let { return it(profileId) }
-        return recordsResponse
-    }
-
     override suspend fun getGrowthRecordsPage(
         profileId: Long,
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<GrowthRecordResponse>>> {
         growthRecordPageRequests += page
-        val response = getGrowthRecords(profileId)
+        getGrowthRecordsError?.let { throw it }
+        val response = getGrowthRecordsHandler?.invoke(profileId) ?: recordsResponse
         if (!response.isSuccessful) {
             return Response.error(response.code(), response.errorBody()!!)
         }
@@ -955,18 +945,13 @@ private class FakeGrowthApi : GrowthApi {
         )
     }
 
-    override suspend fun getGrowthChart(profileId: Long): Response<ApiResponse<List<GrowthChartPointResponse>>> {
-        getGrowthChartCalls += 1
-        return chartResponse
-    }
-
     override suspend fun getGrowthChartPage(
         profileId: Long,
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<GrowthChartPointResponse>>> {
         growthChartPageRequests += page
-        val response = getGrowthChart(profileId)
+        val response = chartResponse
         if (!response.isSuccessful) {
             return Response.error(response.code(), response.errorBody()!!)
         }

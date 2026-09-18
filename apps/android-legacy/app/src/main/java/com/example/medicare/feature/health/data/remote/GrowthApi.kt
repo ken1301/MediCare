@@ -19,21 +19,11 @@ interface GrowthApi {
     ): Response<ApiResponse<GrowthRecordResponse>>
 
     @GET("/api/v1/health-profiles/{profileId}/growth-records")
-    suspend fun getGrowthRecords(
-        @Path("profileId") profileId: Long
-    ): Response<ApiResponse<List<GrowthRecordResponse>>>
-
-    @GET("/api/v1/health-profiles/{profileId}/growth-records")
     suspend fun getGrowthRecordsPage(
         @Path("profileId") profileId: Long,
         @retrofit2.http.Query("page") page: Int = 0,
         @retrofit2.http.Query("size") size: Int = 50
     ): Response<ApiResponse<PageResponse<GrowthRecordResponse>>>
-
-    @GET("/api/v1/health-profiles/{profileId}/growth-chart")
-    suspend fun getGrowthChart(
-        @Path("profileId") profileId: Long
-    ): Response<ApiResponse<List<GrowthChartPointResponse>>>
 
     @GET("/api/v1/health-profiles/{profileId}/growth-chart/v2")
     suspend fun getGrowthChartPage(
