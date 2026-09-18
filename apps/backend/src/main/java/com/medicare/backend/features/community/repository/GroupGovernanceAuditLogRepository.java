@@ -16,7 +16,7 @@ public interface GroupGovernanceAuditLogRepository extends JpaRepository<GroupGo
             JOIN FETCH audit.actor
             LEFT JOIN FETCH audit.targetUser
             WHERE audit.group.id = :groupId
-            ORDER BY audit.createdAt DESC
+            ORDER BY audit.createdAt DESC, audit.id DESC
             """)
     java.util.List<GroupGovernanceAuditLog> findRecentByGroupIdWithUsers(
             @Param("groupId") Long groupId,

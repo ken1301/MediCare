@@ -277,6 +277,15 @@
                 </configuration>
             </plugin>
 
+            <!-- Keep JDBC integration tests portable across host timezone aliases. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Duser.timezone=UTC</argLine>
+                </configuration>
+            </plugin>
+
             <!-- Annotation Processor: Lombok + MapStruct -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
