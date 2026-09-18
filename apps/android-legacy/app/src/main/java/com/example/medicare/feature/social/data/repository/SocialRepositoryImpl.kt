@@ -20,6 +20,7 @@ import com.example.medicare.feature.social.domain.model.ReactionType
 import com.example.medicare.feature.social.domain.repository.SocialRepository
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("DEPRECATION")
 class SocialRepositoryImpl(
     private val api: SocialApi
 ) : SocialRepository {

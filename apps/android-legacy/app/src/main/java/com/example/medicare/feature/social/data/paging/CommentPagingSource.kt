@@ -8,6 +8,7 @@ import androidx.paging.PagingState
 import com.example.medicare.feature.social.data.remote.SocialApi
 import com.example.medicare.feature.social.domain.model.Comment
 
+@Suppress("DEPRECATION")
 class CommentPagingSource(
     private val api: SocialApi,
     private val postId: Long,
