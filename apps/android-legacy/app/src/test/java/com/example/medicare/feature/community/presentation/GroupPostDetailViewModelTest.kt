@@ -722,17 +722,15 @@ internal class FakeCommunityApi : CommunityApi {
             ?: Response.success(ApiResponse(true, GroupPostInteractionResponse(id, true, 1L), "ok"))
     }
 
-    override suspend fun getGroupPostComments(id: Long): Response<ApiResponse<PageResponse<GroupPostComment>>> {
-        commentsHandler?.let { return it(id) }
-        return Response.success(ApiResponse(true, PageResponse(emptyList(), 0, 10, 0, 0, true), "ok"))
-    }
-
     override suspend fun getGroupPostCommentsPage(
         id: Long,
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<GroupPostComment>>> {
-        if (page == 0) return getGroupPostComments(id)
+        if (page == 0) {
+            commentsHandler?.let { return it(id) }
+            return Response.success(ApiResponse(true, PageResponse(emptyList(), 0, size, 0, 0, true), "ok"))
+        }
         return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
     }
 

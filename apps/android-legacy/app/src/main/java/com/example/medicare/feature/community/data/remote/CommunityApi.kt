@@ -92,11 +92,6 @@ interface CommunityApi {
     ): Response<ApiResponse<GroupPostInteractionResponse>>
 
     @GET("/api/v1/communities/posts/{id}/comments")
-    suspend fun getGroupPostComments(
-        @Path("id") id: Long
-    ): Response<ApiResponse<PageResponse<GroupPostComment>>>
-
-    @GET("/api/v1/communities/posts/{id}/comments")
     suspend fun getGroupPostCommentsPage(
         @Path("id") id: Long,
         @Query("page") page: Int = 0,
