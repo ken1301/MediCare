@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND_COMPOSE = ROOT / "apps" / "backend" / "docker-compose.yml"
 MEDICARE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.yml"
 DISTRIBUTED_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.distributed.yml"
+DISTRIBUTED_ENV_EXAMPLE = ROOT / "infra" / "compose" / "distributed.env.example"
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
 PROD_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-prod.yml"
@@ -84,6 +85,18 @@ class ComposeSecurityContractTest(unittest.TestCase):
 
         self.assertIn("username: ${SPRING_DATA_REDIS_USERNAME:}", config)
         self.assertIn("enabled: ${SPRING_DATA_REDIS_SSL_ENABLED:false}", config)
+
+    def test_distributed_env_template_contains_no_populated_secrets(self):
+        env_example = DISTRIBUTED_ENV_EXAMPLE.read_text(encoding="utf-8")
+
+        self.assertIn("SPRING_DATASOURCE_URL=jdbc:postgresql://<postgres-host>/", env_example)
+        self.assertIn("SPRING_DATA_REDIS_HOST=<redis-host>", env_example)
+        self.assertIn("# SPRING_DATASOURCE_PASSWORD=<secret-manager-injected-value>", env_example)
+        self.assertIn("# SPRING_DATA_REDIS_PASSWORD=<secret-manager-injected-value>", env_example)
+        self.assertIn("# JWT_SECRET=<secret-manager-injected-value>", env_example)
+        self.assertIn("# AI_SERVICE_TOKEN=<secret-manager-injected-value>", env_example)
+        self.assertNotIn("actual-", env_example)
+        self.assertNotIn("change-me", env_example.lower())
 
     def test_backend_image_build_uses_maven_cache_and_excludes_local_artifacts(self):
         dockerfile = BACKEND_DOCKERFILE.read_text(encoding="utf-8")
