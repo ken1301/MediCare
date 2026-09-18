@@ -125,6 +125,8 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("medicare-backend:8080", caddyfile)
         self.assertIn("reverse_proxy", caddyfile)
         self.assertIn("TLS_CONTACT_EMAIL", caddyfile)
+        self.assertIn("../proxy/Caddyfile:/etc/caddy/Caddyfile:ro", proxy)
+        self.assertNotIn("./infra/proxy/Caddyfile", proxy)
         self.assertIn('"${PROXY_HTTP_BIND:-0.0.0.0}:${PROXY_HTTP_PORT:-80}:80"', proxy)
         self.assertIn('"${PROXY_HTTPS_BIND:-0.0.0.0}:${PROXY_HTTPS_PORT:-443}:443"', proxy)
         self.assertIn("medicare-backend", proxy)
