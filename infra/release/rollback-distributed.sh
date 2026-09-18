@@ -12,6 +12,7 @@ cd "$ROOT_DIR"
 : "${CONFIRM_ROLLBACK:?Set CONFIRM_ROLLBACK=YES to authorize an immutable rollback}"
 : "${ROLLBACK_BACKEND_IMAGE:?ROLLBACK_BACKEND_IMAGE must be set}"
 : "${ROLLBACK_AI_IMAGE:?ROLLBACK_AI_IMAGE must be set}"
+: "${ROLLBACK_PROXY_IMAGE:?ROLLBACK_PROXY_IMAGE must be set}"
 : "${ROLLBACK_SCHEMA_VERSION:?Set ROLLBACK_SCHEMA_VERSION to the backend image latest Flyway version}"
 : "${SPRING_DATASOURCE_URL:?SPRING_DATASOURCE_URL must be set}"
 : "${SPRING_DATASOURCE_USERNAME:?SPRING_DATASOURCE_USERNAME must be set}"
@@ -43,6 +44,10 @@ immutable_image "$ROLLBACK_AI_IMAGE" || {
   echo "ROLLBACK_AI_IMAGE must use an immutable @sha256 digest" >&2
   exit 1
 }
+immutable_image "$ROLLBACK_PROXY_IMAGE" || {
+  echo "ROLLBACK_PROXY_IMAGE must use an immutable @sha256 digest" >&2
+  exit 1
+}
 [[ "$ROLLBACK_SCHEMA_VERSION" =~ ^[0-9]+$ ]] || {
   echo "ROLLBACK_SCHEMA_VERSION must be a non-negative integer" >&2
   exit 1
@@ -54,11 +59,15 @@ database_url="${SPRING_DATASOURCE_URL#jdbc:}"
   exit 1
 }
 
+export PROXY_IMAGE="$ROLLBACK_PROXY_IMAGE"
+
 compose=(
   docker compose
   --project-name "${DISTRIBUTED_COMPOSE_PROJECT:-medicare-distributed-release}"
   -f infra/compose/docker-compose.distributed.yml
+  -f infra/compose/docker-compose.proxy.yml
   -f infra/compose/docker-compose.release.yml
+  -f infra/compose/docker-compose.proxy.release.yml
 )
 if [[ -n "${ENV_FILE:-}" ]]; then
   [[ -f "$ENV_FILE" ]] || { echo "Missing ENV_FILE: $ENV_FILE" >&2; exit 1; }
@@ -96,4 +105,4 @@ fi
 
 export ROLLBACK_BACKEND_IMAGE ROLLBACK_AI_IMAGE
 # Never rebuild, pull mutable tags, or rewrite Flyway history during rollback.
-"${compose[@]}" up -d --no-build --pull never --wait medicare-backend medicare-ai
+"${compose[@]}" up -d --no-build --pull never --wait medicare-backend medicare-ai medicare-proxy
