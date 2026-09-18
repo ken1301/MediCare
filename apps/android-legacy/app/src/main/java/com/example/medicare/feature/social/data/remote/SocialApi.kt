@@ -23,6 +23,17 @@ data class CreateCommentRequest(
     val parentCommentId: Long? = null,
 )
 
+/**
+ * Legacy social contract retained for source compatibility only.
+ *
+ * The active client uses feature.community and the /communities contracts.
+ * Keep this module available until the owner approves removal or a dedicated
+ * compatibility migration, but do not wire new navigation or DI to it.
+ */
+@Deprecated(
+    message = "Legacy social contract; use feature.community APIs instead",
+    level = DeprecationLevel.WARNING,
+)
 interface SocialApi {
     @GET("/api/v1/groups")
     suspend fun getGroups(
