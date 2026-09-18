@@ -28,18 +28,12 @@ data class ReportPostRequest(
 )
 
 interface CommunityApi {
-    @GET("/api/v1/communities/my")
-    suspend fun myGroups(@Query("search") search: String? = null): Response<ApiResponse<List<ChatGroup>>>
-
     @GET("/api/v1/communities/v2/my")
     suspend fun myGroupsPage(
         @Query("search") search: String? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 30
     ): Response<ApiResponse<PageResponse<ChatGroup>>>
-
-    @GET("/api/v1/communities/discover")
-    suspend fun discoverGroups(@Query("search") search: String? = null): Response<ApiResponse<List<ChatGroup>>>
 
     @GET("/api/v1/communities/v2/discover")
     suspend fun discoverGroupsPage(
@@ -115,9 +109,6 @@ interface CommunityApi {
         @Body request: CreateGroupPostCommentRequest
     ): Response<ApiResponse<GroupPostComment>>
 
-    @GET("/api/v1/articles")
-    suspend fun getArticles(): Response<ApiResponse<List<Article>>>
-
     @GET("/api/v1/articles/v2")
     suspend fun getArticlesPage(
         @Query("page") page: Int = 0,
@@ -133,11 +124,6 @@ interface CommunityApi {
     suspend fun toggleArticleLike(
         @Path("id") id: Long
     ): Response<ApiResponse<ArticleLikeResponse>>
-
-    @GET("/api/v1/articles/{id}/comments")
-    suspend fun getArticleComments(
-        @Path("id") id: Long
-    ): Response<ApiResponse<List<ArticleComment>>>
 
     @GET("/api/v1/articles/v2/{id}/comments")
     suspend fun getArticleCommentsPage(
@@ -173,17 +159,11 @@ interface CommunityApi {
         @Body request: com.example.medicare.feature.community.domain.model.CreateGroupCreationRequest
     ): Response<ApiResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>
 
-    @GET("/api/v1/group-requests/mine")
-    suspend fun getMyGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
-
     @GET("/api/v1/group-requests/v2/mine")
     suspend fun getMyGroupRequestsPage(
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 30
     ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
-
-    @GET("/api/v1/admin/group-requests")
-    suspend fun getAdminGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>>
 
     @GET("/api/v1/admin/group-requests/v2")
     suspend fun getAdminGroupRequestsPage(
@@ -200,18 +180,12 @@ interface CommunityApi {
         @Query("reason") reason: String
     ): Response<ApiResponse<Unit>>
 
-    @GET("/api/v1/communities/{id}/members")
-    suspend fun getMembers(@Path("id") id: Long): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupMember>>>
-
     @GET("/api/v1/communities/v2/{id}/members")
     suspend fun getMembersPage(
         @Path("id") id: Long,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 30
     ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupMember>>>
-
-    @GET("/api/v1/communities/{id}/governance-audit-logs")
-    suspend fun getGovernanceAuditLogs(@Path("id") id: Long): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupGovernanceAuditEntry>>>
 
     @GET("/api/v1/communities/{id}/governance-audit-logs/v2")
     suspend fun getGovernanceAuditLogsPage(

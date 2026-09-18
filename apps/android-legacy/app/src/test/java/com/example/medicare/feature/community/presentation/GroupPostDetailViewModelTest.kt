@@ -638,7 +638,6 @@ internal class FakeCommunityApi : CommunityApi {
     var deletePostCallCount = 0
     var kickMemberCallCount = 0
     var leaveCallCount = 0
-    var myGroupsCallCount = 0
     var myGroupsPageCallCount = 0
     var joinCallCount = 0
     var approvePostCallCount = 0
@@ -662,16 +661,9 @@ internal class FakeCommunityApi : CommunityApi {
     var commentsHandler: (suspend (Long) -> Response<ApiResponse<PageResponse<GroupPostComment>>>)? = null
     var membersHandler: (suspend (Long) -> Response<ApiResponse<List<GroupMember>>>)? = null
     var leaveCompletable: CompletableDeferred<Response<ApiResponse<Unit>>>? = null
-    var myGroupsHandler: (suspend (String?) -> Response<ApiResponse<List<ChatGroup>>>)? = null
     var myGroupsPageHandler: (suspend (String?, Int, Int) -> Response<ApiResponse<PageResponse<ChatGroup>>>)? = null
     var discoverGroupsPageHandler: (suspend (String?, Int, Int) -> Response<ApiResponse<PageResponse<ChatGroup>>>)? = null
     var joinHandler: (suspend (Long) -> Response<ApiResponse<ChatGroupPreview>>)? = null
-
-    override suspend fun myGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> {
-        myGroupsCallCount++
-        myGroupsHandler?.let { return it(search) }
-        return Response.success(ApiResponse(true, emptyList(), "ok"))
-    }
 
     override suspend fun myGroupsPage(
         search: String?,
@@ -682,9 +674,6 @@ internal class FakeCommunityApi : CommunityApi {
         myGroupsPageHandler?.let { return it(search, page, size) }
         return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
     }
-
-    override suspend fun discoverGroups(search: String?): Response<ApiResponse<List<ChatGroup>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
 
     override suspend fun discoverGroupsPage(
         search: String?,
@@ -762,17 +751,11 @@ internal class FakeCommunityApi : CommunityApi {
         )
     }
 
-    override suspend fun getArticles(): Response<ApiResponse<List<Article>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
-
     override suspend fun createArticle(request: CreateArticleRequest): Response<ApiResponse<Article>> =
         Response.success(ApiResponse(true, Article(id = 1L, title = request.title, content = request.content), "ok"))
 
     override suspend fun toggleArticleLike(id: Long): Response<ApiResponse<ArticleLikeResponse>> =
         Response.success(ApiResponse(true, ArticleLikeResponse(id, true, 1L), "ok"))
-
-    override suspend fun getArticleComments(id: Long): Response<ApiResponse<List<ArticleComment>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
 
     override suspend fun getArticlesPage(
         page: Int,
@@ -805,17 +788,11 @@ internal class FakeCommunityApi : CommunityApi {
     override suspend fun createGroupRequest(request: com.example.medicare.feature.community.domain.model.CreateGroupCreationRequest): Response<ApiResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>> =
         throw UnsupportedOperationException("Not implemented")
 
-    override suspend fun getMyGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
-
     override suspend fun getMyGroupRequestsPage(
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
         Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
-
-    override suspend fun getAdminGroupRequests(): Response<ApiResponse<List<com.example.medicare.feature.community.domain.model.GroupCreationRequest>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
 
     override suspend fun getAdminGroupRequestsPage(
         page: Int,
@@ -828,11 +805,6 @@ internal class FakeCommunityApi : CommunityApi {
 
     override suspend fun rejectGroupRequest(id: Long, reason: String): Response<ApiResponse<Unit>> =
         Response.success(ApiResponse(true, Unit, "ok"))
-
-    override suspend fun getMembers(id: Long): Response<ApiResponse<List<GroupMember>>> {
-        membersHandler?.let { return it(id) }
-        return Response.success(ApiResponse(true, emptyList(), "ok"))
-    }
 
     override suspend fun getMembersPage(
         id: Long,
@@ -853,9 +825,6 @@ internal class FakeCommunityApi : CommunityApi {
         }
         return Response.success(ApiResponse(true, PageResponse(emptyList(), page, size, 0, 0, true), "ok"))
     }
-
-    override suspend fun getGovernanceAuditLogs(id: Long): Response<ApiResponse<List<GroupGovernanceAuditEntry>>> =
-        Response.success(ApiResponse(true, emptyList(), "ok"))
 
     override suspend fun getGovernanceAuditLogsPage(
         id: Long,
