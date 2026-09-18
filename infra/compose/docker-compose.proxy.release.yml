@@ -1,0 +1,4 @@
+# Release-only proxy override. The edge image must be pinned by digest.
+services:
+  medicare-proxy:
+    image: ${PROXY_IMAGE:?PROXY_IMAGE must be an immutable digest}

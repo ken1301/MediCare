@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND_COMPOSE = ROOT / "apps" / "backend" / "docker-compose.yml"
 MEDICARE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.yml"
 DISTRIBUTED_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.distributed.yml"
+DISTRIBUTED_PROXY_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.proxy.yml"
+DISTRIBUTED_PROXY_RELEASE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.proxy.release.yml"
 DISTRIBUTED_ENV_EXAMPLE = ROOT / "infra" / "compose" / "distributed.env.example"
 DEPENDENCY_PREFLIGHT = ROOT / "scripts" / "verify-distributed-dependencies.sh"
 ENV_EXAMPLE = ROOT / ".env.example"
@@ -113,6 +115,22 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertNotIn("set -x", script)
         self.assertNotIn("printenv", script)
         self.assertNotIn("env |", script)
+
+    def test_distributed_proxy_is_the_only_public_edge_and_release_pins_its_image(self):
+        proxy = DISTRIBUTED_PROXY_COMPOSE.read_text(encoding="utf-8")
+        release = DISTRIBUTED_PROXY_RELEASE_COMPOSE.read_text(encoding="utf-8")
+        caddyfile = (ROOT / "infra" / "proxy" / "Caddyfile").read_text(encoding="utf-8")
+
+        self.assertIn("medicare-backend:8080", caddyfile)
+        self.assertIn("reverse_proxy", caddyfile)
+        self.assertIn("TLS_CONTACT_EMAIL", caddyfile)
+        self.assertIn('"${PROXY_HTTP_BIND:-0.0.0.0}:${PROXY_HTTP_PORT:-80}:80"', proxy)
+        self.assertIn('"${PROXY_HTTPS_BIND:-0.0.0.0}:${PROXY_HTTPS_PORT:-443}:443"', proxy)
+        self.assertIn("medicare-backend", proxy)
+        self.assertIn("condition: service_healthy", proxy)
+        self.assertNotIn("SPRING_DATASOURCE_PASSWORD", proxy)
+        self.assertNotIn("SPRING_DATA_REDIS_PASSWORD", proxy)
+        self.assertIn("PROXY_IMAGE:?PROXY_IMAGE must be an immutable digest", release)
 
     def test_backend_image_build_uses_maven_cache_and_excludes_local_artifacts(self):
         dockerfile = BACKEND_DOCKERFILE.read_text(encoding="utf-8")
