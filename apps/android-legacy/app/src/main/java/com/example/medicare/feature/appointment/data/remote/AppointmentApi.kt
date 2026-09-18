@@ -35,11 +35,6 @@ data class CreateAppointmentRequest(
 )
 
 interface AppointmentApi {
-    @GET("/api/v1/health-profiles/{profileId}/appointments")
-    suspend fun getAppointments(
-        @Path("profileId") profileId: Long
-    ): Response<ApiResponse<List<AppointmentResponse>>>
-
     @GET("/api/v1/health-profiles/{profileId}/appointments/v2")
     suspend fun getAppointmentsPage(
         @Path("profileId") profileId: Long,

@@ -552,13 +552,6 @@ private class FakeVaccinationApi : VaccinationApi {
     var administerDoseCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
     var updateScheduledDoseCompletable: CompletableDeferred<Response<ApiResponse<VaccinationRecordResponse>>>? = null
 
-    override suspend fun getVaccinations(profileId: Long): Response<ApiResponse<List<VaccinationRecordResponse>>> {
-        getVaccinationsException?.let { throw it }
-        profileDelays[profileId]?.let { kotlinx.coroutines.delay(it) }
-        val data = recordsForProfile[profileId] ?: emptyList()
-        return Response.success(ApiResponse(success = true, data = data, message = "ok"))
-    }
-
     override suspend fun getVaccinationsPage(
         profileId: Long,
         page: Int,

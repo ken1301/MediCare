@@ -15,11 +15,6 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface VaccinationApi {
-    @GET("/api/v1/health-profiles/{profileId}/vaccinations")
-    suspend fun getVaccinations(
-        @Path("profileId") profileId: Long
-    ): Response<ApiResponse<List<VaccinationRecordResponse>>>
-
     @GET("/api/v1/health-profiles/{profileId}/vaccinations/v2")
     suspend fun getVaccinationsPage(
         @Path("profileId") profileId: Long,

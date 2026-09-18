@@ -409,21 +409,15 @@ private class FakeAppointmentApi(
     val appointmentPageRequests = mutableListOf<Int>()
     var cancelCompletable: CompletableDeferred<Response<ApiResponse<AppointmentResponse>>>? = null
     var getAppointmentsHandler: (suspend (Long) -> Response<ApiResponse<List<AppointmentResponse>>>)? = null
-    override suspend fun getAppointments(
-        profileId: Long,
-    ): Response<ApiResponse<List<AppointmentResponse>>> {
-        getAppointmentsError?.let { throw it }
-        getAppointmentsHandler?.let { return it(profileId) }
-        return Response.success(ApiResponse(success = true, data = appointments))
-    }
-
     override suspend fun getAppointmentsPage(
         profileId: Long,
         page: Int,
         size: Int,
     ): Response<ApiResponse<PageResponse<AppointmentResponse>>> {
         appointmentPageRequests += page
-        val response = getAppointments(profileId)
+        getAppointmentsError?.let { throw it }
+        val response = getAppointmentsHandler?.invoke(profileId)
+            ?: Response.success(ApiResponse(success = true, data = appointments))
         val envelope = response.body()
         val records = envelope?.data.orEmpty()
         val totalPages = if (records.isEmpty()) 0 else (records.size + size - 1) / size
