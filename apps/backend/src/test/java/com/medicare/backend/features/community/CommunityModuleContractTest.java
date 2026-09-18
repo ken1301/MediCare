@@ -6,6 +6,7 @@ import com.medicare.backend.features.community.controller.ArticleController;
 import com.medicare.backend.features.community.controller.GroupCreationRequestController;
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
+import com.medicare.backend.features.community.entity.Article;
 import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
@@ -13,11 +14,14 @@ import com.medicare.backend.features.community.repository.ArticleRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.GroupCreationRequestRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
+import jakarta.persistence.Column;
+import jakarta.persistence.Lob;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collection;
 
@@ -40,6 +44,16 @@ class CommunityModuleContractTest {
         assertNotNull(preAuthorize);
         assertTrue(preAuthorize.value().contains("DOCTOR"));
         assertTrue(preAuthorize.value().contains("ADMIN"));
+    }
+
+    @Test
+    void articleContent_usesPostgresTextMappingInsteadOfLobOid() throws NoSuchFieldException {
+        Field content = Article.class.getDeclaredField("content");
+        Column column = content.getAnnotation(Column.class);
+
+        assertNotNull(column);
+        assertTrue(column.columnDefinition().equalsIgnoreCase("TEXT"));
+        assertFalse(content.isAnnotationPresent(Lob.class));
     }
 
     @Test
