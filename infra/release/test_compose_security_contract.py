@@ -10,6 +10,7 @@ DISTRIBUTED_PROXY_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.proxy.y
 DISTRIBUTED_PROXY_RELEASE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.proxy.release.yml"
 DISTRIBUTED_ENV_EXAMPLE = ROOT / "infra" / "compose" / "distributed.env.example"
 DEPENDENCY_PREFLIGHT = ROOT / "scripts" / "verify-distributed-dependencies.sh"
+DISTRIBUTED_RELEASE_PREFLIGHT = ROOT / "scripts" / "verify-distributed-release.sh"
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
 PROD_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-prod.yml"
@@ -141,6 +142,23 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("target", dockerignore)
         self.assertIn(".secrets", dockerignore)
         self.assertIn(".env", dockerignore)
+
+    def test_distributed_release_preflight_is_config_only_and_covers_the_public_edge(self):
+        script = DISTRIBUTED_RELEASE_PREFLIGHT.read_text(encoding="utf-8")
+
+        self.assertIn("set -Eeuo pipefail", script)
+        self.assertIn("--config-only", script)
+        self.assertIn("docker-compose.distributed.yml", script)
+        self.assertIn("docker-compose.proxy.yml", script)
+        self.assertIn("docker-compose.release.yml", script)
+        self.assertIn("docker-compose.proxy.release.yml", script)
+        self.assertIn("PROXY_IMAGE", script)
+        self.assertIn("MEDICARE_API_DOMAIN", script)
+        self.assertIn('config --quiet', script)
+        self.assertNotIn(' compose up ', script)
+        self.assertNotIn(' compose down ', script)
+        self.assertNotIn("printenv", script)
+        self.assertNotIn("env |", script)
 
 
 if __name__ == "__main__":
