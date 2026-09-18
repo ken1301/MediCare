@@ -150,9 +150,6 @@ private class FakeModerationAdminApi : AdminApi {
     var dismissThrowable: Throwable? = null
     var deleteCommentThrowable: Throwable? = null
 
-    override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> =
-        Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
-
     override suspend fun getUserAuditLogsPage(
         page: Int,
         size: Int
@@ -189,14 +186,6 @@ private class FakeModerationAdminApi : AdminApi {
         request: AdminUserRoleUpdateRequest
     ): Response<ApiResponse<AdminUserRoleUpdateResponse>> {
         error("updateUserRole not expected in this test")
-    }
-
-    override suspend fun getReports(
-        status: String,
-        page: Int,
-        size: Int
-    ): Response<ApiResponse<List<AdminReportSummaryResponse>>> {
-        return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
     override suspend fun getReportsPage(

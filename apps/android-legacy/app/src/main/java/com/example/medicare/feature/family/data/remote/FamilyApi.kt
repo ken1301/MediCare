@@ -35,9 +35,6 @@ interface FamilyApi {
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 20
     ): Response<ApiResponse<FamilyChatPageResponse>>
-    @GET("/api/v1/families/my-list")
-    suspend fun getMyFamilyList(): Response<ApiResponse<List<FamilySummary>>>
-
     @GET("/api/v1/families/my-list/v2")
     suspend fun getMyFamilyListPage(
         @Query("page") page: Int = 0,
@@ -75,17 +72,11 @@ interface FamilyApi {
         @Body request: InviteMemberRequest
     ): Response<ApiResponse<Unit>>
 
-    @GET("/api/v1/invitations/received")
-    suspend fun getReceivedInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>>
-
     @GET("/api/v1/invitations/received/v2")
     suspend fun getReceivedInvitationsPage(
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 30
     ): Response<ApiResponse<PageResponse<FamilyInvitationItem>>>
-
-    @GET("/api/v1/invitations/sent")
-    suspend fun getSentInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>>
 
     @GET("/api/v1/invitations/sent/v2")
     suspend fun getSentInvitationsPage(

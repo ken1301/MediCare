@@ -23,9 +23,6 @@ interface EkycApi {
         @Body request: SubmitDoctorVerificationRequest
     ): Response<ApiResponse<DoctorVerificationResponse>>
 
-    @GET("/api/v1/admin/doctor-verifications/pending")
-    suspend fun getPendingVerifications(): Response<ApiResponse<List<DoctorVerificationResponse>>>
-
     @GET("/api/v1/admin/doctor-verifications/pending/v2")
     suspend fun getPendingVerificationsPage(
         @Query("page") page: Int = 0,
@@ -42,9 +39,6 @@ interface EkycApi {
         @Path("id") id: Long,
         @Body request: RejectVerificationRequest
     ): Response<ApiResponse<DoctorVerificationResponse>>
-
-    @GET("/api/v1/admin/doctor-verifications/doctors")
-    suspend fun getAllDoctors(): Response<ApiResponse<List<DoctorSummary>>>
 
     @GET("/api/v1/admin/doctor-verifications/doctors/v2")
     suspend fun getAllDoctorsPage(

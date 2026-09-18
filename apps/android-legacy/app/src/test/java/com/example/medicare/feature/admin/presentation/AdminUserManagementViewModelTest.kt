@@ -230,9 +230,6 @@ private class FakeAdminApi : AdminApi {
     val auditPages = ArrayDeque<PageResponse<AdminUserAuditLogItem>>()
     val auditPageCalls = mutableListOf<Int>()
 
-    override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> =
-        Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
-
     override suspend fun getUserAuditLogsPage(
         page: Int,
         size: Int
@@ -279,14 +276,6 @@ private class FakeAdminApi : AdminApi {
             throw roleExceptions.removeFirst()
         }
         return roleResponses.removeFirst()
-    }
-
-    override suspend fun getReports(
-        status: String,
-        page: Int,
-        size: Int
-    ): Response<ApiResponse<List<AdminReportSummaryResponse>>> {
-        return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
     override suspend fun getReportsPage(

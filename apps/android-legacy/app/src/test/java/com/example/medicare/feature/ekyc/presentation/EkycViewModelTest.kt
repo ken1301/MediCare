@@ -202,10 +202,6 @@ private class FakeDoctorEkycApi : EkycApi {
         return submitResponses.removeFirst()
     }
 
-    override suspend fun getPendingVerifications(): Response<ApiResponse<List<DoctorVerificationResponse>>> {
-        error("getPendingVerifications not expected in this test")
-    }
-
     override suspend fun getPendingVerificationsPage(
         page: Int,
         size: Int
@@ -222,10 +218,6 @@ private class FakeDoctorEkycApi : EkycApi {
         request: RejectVerificationRequest
     ): Response<ApiResponse<DoctorVerificationResponse>> {
         error("rejectVerification not expected in this test")
-    }
-
-    override suspend fun getAllDoctors(): Response<ApiResponse<List<DoctorSummary>>> {
-        error("getAllDoctors not expected in this test")
     }
 
     override suspend fun getAllDoctorsPage(

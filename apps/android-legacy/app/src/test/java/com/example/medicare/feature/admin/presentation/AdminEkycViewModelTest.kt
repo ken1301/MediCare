@@ -321,11 +321,6 @@ private class FakeEkycApi : EkycApi {
         error("submitVerification not expected in this test")
     }
 
-    override suspend fun getPendingVerifications(): Response<ApiResponse<List<DoctorVerificationResponse>>> {
-        pendingThrowable?.let { throw it }
-        return pendingResponses.removeFirst()
-    }
-
     override suspend fun getPendingVerificationsPage(
         page: Int,
         size: Int
@@ -334,7 +329,8 @@ private class FakeEkycApi : EkycApi {
         if (pendingPageResponses.isNotEmpty()) {
             return Response.success(ApiResponse(success = true, data = pendingPageResponses.removeFirst(), message = "ok"))
         }
-        val legacy = getPendingVerifications().body()?.data.orEmpty()
+        pendingThrowable?.let { throw it }
+        val legacy = pendingResponses.removeFirst().body()?.data.orEmpty()
         return Response.success(
             ApiResponse(
                 success = true,
@@ -358,15 +354,11 @@ private class FakeEkycApi : EkycApi {
         return rejectResponses.removeFirst()
     }
 
-    override suspend fun getAllDoctors(): Response<ApiResponse<List<DoctorSummary>>> {
-        return doctorResponses.removeFirst()
-    }
-
     override suspend fun getAllDoctorsPage(
         page: Int,
         size: Int
     ): Response<ApiResponse<PageResponse<DoctorSummary>>> {
-        val legacy = getAllDoctors().body()?.data.orEmpty()
+        val legacy = doctorResponses.removeFirst().body()?.data.orEmpty()
         return Response.success(
             ApiResponse(
                 success = true,

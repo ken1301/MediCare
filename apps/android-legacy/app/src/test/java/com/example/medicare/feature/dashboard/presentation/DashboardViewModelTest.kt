@@ -373,11 +373,6 @@ private class FakeFamilyApi : FamilyApi {
     var myHealthProfileResponse: Response<ApiResponse<RawHealthProfileResponse>>? = null
     var myHealthProfileException: Throwable? = null
 
-    override suspend fun getMyFamilyList(): Response<ApiResponse<List<FamilySummary>>> {
-        familyListException?.let { throw it }
-        return familyListResponse ?: Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
-    }
-
     override suspend fun getMyFamilyListPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilySummary>>> {
         familyListException?.let { throw it }
         val response = familyListResponse ?: Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
@@ -457,10 +452,8 @@ private class FakeFamilyApi : FamilyApi {
     override suspend fun joinFamilyByCode(request: JoinFamilyByCodeRequest): Response<ApiResponse<FamilyDetailResponse>> = TODO("Not implemented")
     override suspend fun joinFamilyByQr(image: MultipartBody.Part, role: String?): Response<ApiResponse<FamilyDetailResponse>> = TODO("Not implemented")
     override suspend fun inviteMember(familyId: Long, request: InviteMemberRequest): Response<ApiResponse<Unit>> = TODO("Not implemented")
-    override suspend fun getReceivedInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>> = TODO("Not implemented")
     override suspend fun getReceivedInvitationsPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilyInvitationItem>>> =
         Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size)))
-    override suspend fun getSentInvitations(): Response<ApiResponse<List<FamilyInvitationItem>>> = TODO("Not implemented")
     override suspend fun getSentInvitationsPage(page: Int, size: Int): Response<ApiResponse<PageResponse<FamilyInvitationItem>>> =
         Response.success(ApiResponse(success = true, data = PageResponse(page = page, size = size)))
     override suspend fun updateInvitationStatus(inviteId: Long, request: UpdateInvitationRequest): Response<ApiResponse<Unit>> = TODO("Not implemented")

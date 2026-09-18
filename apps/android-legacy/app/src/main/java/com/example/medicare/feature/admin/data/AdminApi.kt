@@ -104,9 +104,6 @@ interface AdminApi {
         @Query("search") search: String? = null,
     ): Response<ApiResponse<PageResponse<AdminUserSummaryResponse>>>
 
-    @GET("/api/v1/admin/user-audit-logs")
-    suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>>
-
     @GET("/api/v1/admin/user-audit-logs/v2")
     suspend fun getUserAuditLogsPage(
         @Query("page") page: Int = 0,
@@ -124,13 +121,6 @@ interface AdminApi {
         @Path("userId") userId: Long,
         @Body request: AdminUserRoleUpdateRequest,
     ): Response<ApiResponse<AdminUserRoleUpdateResponse>>
-
-    @GET("/api/v1/admin/reports")
-    suspend fun getReports(
-        @Query("status") status: String = "PENDING",
-        @Query("page") page: Int = 0,
-        @Query("size") size: Int = 20,
-    ): Response<ApiResponse<List<AdminReportSummaryResponse>>>
 
     @GET("/api/v1/admin/reports/v2")
     suspend fun getReportsPage(

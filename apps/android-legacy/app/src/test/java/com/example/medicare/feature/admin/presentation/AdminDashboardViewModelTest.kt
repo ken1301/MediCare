@@ -108,10 +108,6 @@ private class FakeDashboardAdminApi : AdminApi {
         )
     }
 
-    override suspend fun getUserAuditLogs(): Response<ApiResponse<List<AdminUserAuditLogItem>>> {
-        return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
-    }
-
     override suspend fun getUserAuditLogsPage(
         page: Int,
         size: Int
@@ -130,14 +126,6 @@ private class FakeDashboardAdminApi : AdminApi {
         request: AdminUserRoleUpdateRequest
     ): Response<ApiResponse<AdminUserRoleUpdateResponse>> {
         throw UnsupportedOperationException("Not implemented for test")
-    }
-
-    override suspend fun getReports(
-        status: String,
-        page: Int,
-        size: Int
-    ): Response<ApiResponse<List<AdminReportSummaryResponse>>> {
-        return Response.success(ApiResponse(success = true, data = emptyList(), message = "ok"))
     }
 
     override suspend fun getReportsPage(
