@@ -1,0 +1,106 @@
+# MediCare - distributed staging/runtime shape
+#
+# This file intentionally defines only the application tier. PostgreSQL and
+# Redis are external managed services (for example Neon and Upstash). Keep
+# their credentials in the deployment secret manager or process environment;
+# never commit a populated env file.
+#
+# Local contract check:
+#   docker compose --env-file .env.distributed \
+#     -f infra/compose/docker-compose.distributed.yml config
+
+name: medicare-distributed
+
+services:
+  medicare-backend:
+    build:
+      context: ../../apps/backend
+      dockerfile: Dockerfile
+    container_name: medicare-backend
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+
+      # External PostgreSQL (Neon or an approved equivalent).
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?SPRING_DATASOURCE_URL must be set}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?SPRING_DATASOURCE_USERNAME must be set}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?SPRING_DATASOURCE_PASSWORD must be set}
+
+      # External Redis (Upstash or an approved equivalent).
+      SPRING_DATA_REDIS_HOST: ${SPRING_DATA_REDIS_HOST:?SPRING_DATA_REDIS_HOST must be set}
+      SPRING_DATA_REDIS_PORT: ${SPRING_DATA_REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_USERNAME: ${SPRING_DATA_REDIS_USERNAME:-default}
+      SPRING_DATA_REDIS_PASSWORD: ${SPRING_DATA_REDIS_PASSWORD:?SPRING_DATA_REDIS_PASSWORD must be set}
+      SPRING_DATA_REDIS_SSL_ENABLED: ${SPRING_DATA_REDIS_SSL_ENABLED:-true}
+      REDIS_CONNECT_TIMEOUT: ${REDIS_CONNECT_TIMEOUT:-2s}
+      REDIS_COMMAND_TIMEOUT: ${REDIS_COMMAND_TIMEOUT:-3s}
+
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-900000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
+
+      AI_SERVICE_BASE_URL: ${AI_SERVICE_BASE_URL:-http://medicare-ai:8000}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
+      AI_SERVICE_TIMEOUT_MS: ${AI_SERVICE_TIMEOUT_MS:-15000}
+      APP_FEATURE_AI_CHAT_ENABLED: ${APP_FEATURE_AI_CHAT_ENABLED:-false}
+      APP_FEATURE_OCR_ENABLED: ${APP_FEATURE_OCR_ENABLED:-false}
+
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms256m -Xmx512m}
+      METRICS_SCRAPE_TOKEN_FILE: /run/secrets/metrics_scrape_token
+    ports:
+      # Public traffic should terminate at the host reverse proxy on 80/443.
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "java", "-cp", "/app/healthcheck", "Healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - media_data:/app/uploads/media
+    secrets:
+      - metrics_scrape_token
+    networks:
+      - medicare-network
+
+  medicare-ai:
+    build:
+      context: ../../apps/ai
+      dockerfile: Dockerfile
+    container_name: medicare-ai
+    restart: unless-stopped
+    environment:
+      AI_ENABLED: ${AI_ENABLED:-false}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set}
+      AI_BASE_URL: ${AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/models}
+      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-gemini-2.5-flash}
+      AI_MODEL_OCR: ${AI_MODEL_OCR:-gemini-2.5-flash}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
+      AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
+      AI_PROVIDER_ATTEMPT_TIMEOUT_MS: ${AI_PROVIDER_ATTEMPT_TIMEOUT_MS:-4000}
+      AI_PROVIDER_TOTAL_TIMEOUT_MS: ${AI_PROVIDER_TOTAL_TIMEOUT_MS:-13000}
+      AI_PROVIDER_MAX_RETRIES: ${AI_PROVIDER_MAX_RETRIES:-2}
+      AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-262144}
+    expose:
+      - "8000"
+    networks:
+      - medicare-network
+
+volumes:
+  media_data:
+    name: ${MEDIA_VOLUME_NAME:-medicare_distributed_media_data}
+    driver: local
+
+networks:
+  medicare-network:
+    driver: bridge
+
+secrets:
+  metrics_scrape_token:
+    file: ${METRICS_SCRAPE_TOKEN_FILE:?METRICS_SCRAPE_TOKEN_FILE must point to a local secret file}

@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND_COMPOSE = ROOT / "apps" / "backend" / "docker-compose.yml"
 MEDICARE_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.yml"
+DISTRIBUTED_COMPOSE = ROOT / "infra" / "compose" / "docker-compose.distributed.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
 PROD_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-prod.yml"
@@ -60,6 +61,29 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("- metrics_scrape_token", monitoring)
         self.assertNotIn("metrics_scrape_token:\n    file:", monitoring)
         self.assertIn("METRICS_SCRAPE_TOKEN_FILE=../../.secrets/metrics_scrape_token", env_example)
+
+    def test_distributed_compose_requires_external_state_and_keeps_state_private(self):
+        compose = DISTRIBUTED_COMPOSE.read_text(encoding="utf-8")
+
+        self.assertIn("SPRING_DATASOURCE_URL:?SPRING_DATASOURCE_URL must be set", compose)
+        self.assertIn("SPRING_DATASOURCE_USERNAME:?SPRING_DATASOURCE_USERNAME must be set", compose)
+        self.assertIn("SPRING_DATASOURCE_PASSWORD:?SPRING_DATASOURCE_PASSWORD must be set", compose)
+        self.assertIn("SPRING_DATA_REDIS_HOST:?SPRING_DATA_REDIS_HOST must be set", compose)
+        self.assertIn("SPRING_DATA_REDIS_PASSWORD:?SPRING_DATA_REDIS_PASSWORD must be set", compose)
+        self.assertIn("SPRING_DATA_REDIS_SSL_ENABLED:-true", compose)
+        self.assertIn('"127.0.0.1:${BACKEND_PORT:-8080}:8080"', compose)
+        self.assertNotIn("medicare-db:", compose)
+        self.assertNotIn("medicare-redis:", compose)
+        self.assertNotIn('"5432:', compose)
+        self.assertNotIn('"6379:', compose)
+        self.assertIn("AI_SERVICE_BASE_URL: ${AI_SERVICE_BASE_URL:-http://medicare-ai:8000}", compose)
+        self.assertIn("METRICS_SCRAPE_TOKEN_FILE: /run/secrets/metrics_scrape_token", compose)
+
+    def test_production_profile_supports_external_redis_tls_and_username(self):
+        config = PROD_APPLICATION.read_text(encoding="utf-8")
+
+        self.assertIn("username: ${SPRING_DATA_REDIS_USERNAME:}", config)
+        self.assertIn("enabled: ${SPRING_DATA_REDIS_SSL_ENABLED:false}", config)
 
     def test_backend_image_build_uses_maven_cache_and_excludes_local_artifacts(self):
         dockerfile = BACKEND_DOCKERFILE.read_text(encoding="utf-8")
