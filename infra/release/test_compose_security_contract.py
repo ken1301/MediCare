@@ -113,6 +113,7 @@ class ComposeSecurityContractTest(unittest.TestCase):
         self.assertIn("PGPASSWORD=$SPRING_DATASOURCE_PASSWORD", script)
         self.assertIn("REDISCLI_AUTH=$SPRING_DATA_REDIS_PASSWORD", script)
         self.assertIn("redis_args+=(--tls)", script)
+        self.assertIn('[[ "$redis_response" == "PONG" ]]', script)
         self.assertNotIn("set -x", script)
         self.assertNotIn("printenv", script)
         self.assertNotIn("env |", script)
