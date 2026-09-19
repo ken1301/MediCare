@@ -260,6 +260,7 @@ fun MainScreen(
                         navigateWithProfile(currentProfileId, onNavigateToVaccinations)
                     },
                     onNavigateToNotifications = onNavigateToNotifications,
+                    onNavigateToProfile = { handleTabSelection(TAB_PROFILE) },
                     onNavigateToTask = { task ->
                         when (task.type?.uppercase()) {
                             "MEDICATION" -> onNavigateToMedicineSchedule()
