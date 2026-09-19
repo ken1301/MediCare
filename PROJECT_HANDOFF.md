@@ -1,0 +1,1148 @@
+# MediCare Handoff
+
+## Current scope priority — local-first đồ án (operator decision 2026-09-18)
+
+Đồ án hiện được ưu tiên hoàn thiện và nghiệm thu ở local bằng Docker Desktop.
+Azure VM + Neon + Upstash + Azure Blob là kiến trúc mục tiêu cho production
+sau báo cáo, chưa phải yêu cầu deploy ngay. Vì vậy các gate cloud, domain,
+managed identity, secret manager, signed artifact, backup off-host và UAT
+thiết bị thật được giữ ở trạng thái pending; chỉ chuẩn bị contract/preflight
+offline và không dùng chúng để claim production evidence. Không cần gửi secret
+cloud; local test chỉ dùng synthetic fixtures.
+
+## Purpose
+
+This file is a handoff for a new Codex chat or a later work session. Read it
+before taking any action. It records the project state and operating rules
+from the previous conversation. It is an internal file and must never be
+committed or pushed to GitHub.
+
+## Current Project Identity
+
+- Product name: MediCare
+- Local project path: `D:\DoAn1\MediCare`
+- Old path `D:\DoAn_MB1` is no longer the active project path.
+- GitHub repository: `https://github.com/ken1301/MediCare.git`
+- Default branch: `main`
+- Current HEAD at handoff: `f1ef67b1` (`chore(android): suppress legacy social deprecation warnings`)
+- Git status at handoff: clean; local `main` is synchronized with the pushed
+  `origin/main` at the verified HEAD.
+- There is no separate AI-service repository for this project. Do not search
+  for or use an unrelated `ai-service` repository.
+
+## Product Direction
+
+MediCare is a family health-management application with an Android client,
+Spring Boot backend, REST APIs, and an independent AI/OCR service. The primary
+objective is to finish and stabilize the existing product and business logic
+before starting a new expansion phase. A future React Native migration is
+planned, but it must be enabled by stable API contracts, domain rules, data
+ownership, authorization, and test coverage. React Native work is not the
+current phase unless the checklist explicitly reaches it.
+
+## Non-Negotiable Operating Rules
+
+1. Treat `PROJECT_EXECUTION_CHECKLIST.md` as the local execution source of
+   truth. Preserve completed items and update status rather than deleting
+   history.
+2. Work on codebase correctness and business logic first. Defer the full
+   runtime user-journey test phase until the codebase checklist is complete,
+   unless a code task requires a focused reproduction.
+3. Do not expand product scope during the stabilization phase. Fix confirmed
+   defects, missing invariants, security issues, tests, and regressions only.
+4. Codex owns the core design and final review. Google Antigravity CLI may be
+   used as a sub-agent for bounded auth/security-source audits or patches when
+   explicitly authorized, but never receive secret-bearing files or values.
+5. Never give Antigravity a large unbounded task. Give it a precise allowlist
+   of files, one objective, explicit forbidden areas, expected validation, and
+   a required summary of changed files.
+6. Review every Antigravity output and diff. Do not trust claims that a task
+   was completed without inspecting the files and running the relevant tests.
+7. Commit only source, tests, migrations, configuration templates, and other
+   release-required files. Never commit internal audit notes, checklists,
+   handoffs, local credentials, `.env` files, build output, caches, backups,
+   `node_modules`, `.cxx`, or generated artifacts.
+8. Keep commits local when useful, but group related work into a larger push to
+   avoid consuming GitHub Actions quota. Push to `main` only after validation
+   and a clean staged-file review.
+9. Never expose or copy values from `.env`, `.env.prod`, `.secrets`, tokens,
+   OAuth codes, Docker credentials, private keys, or API keys into chat,
+   prompts, commits, logs, or handoff files.
+10. Do not run global Docker cleanup commands such as `docker system prune`,
+    `docker volume prune`, or builder-wide pruning. Other projects use the
+    same Docker installation.
+
+## Antigravity CLI Procedure
+
+The installed CLI is:
+
+```powershell
+& "$env:LOCALAPPDATA\agy\bin\agy.exe"
+```
+
+For a bounded headless task, use the project directory explicitly and select
+the configured economical model when available. Do not pass secrets or the
+whole home directory as context. Example shape:
+
+```powershell
+& "$env:LOCALAPPDATA\agy\bin\agy.exe" --print "<bounded task prompt>" --add-dir "D:\DoAn1\MediCare" --model gemini-3.6-flash-medium --print-timeout 10m
+```
+
+If headless mode reports that a command permission was denied, fix the CLI
+permission rule or ask the user to approve it. Do not bypass permissions
+blindly for a code-changing task. Prefer read-only audit mode first. For a
+patch, require the sub-agent to list the exact files changed and the commands
+used for validation.
+
+Recommended prompt contract:
+
+```text
+You are a bounded sub-agent for MediCare.
+Read only the explicitly listed files under D:\DoAn1\MediCare.
+Objective: <one objective>.
+Do not expand scope, refactor unrelated code, modify secrets, docs, CI, or
+dependencies unless explicitly listed.
+Preserve existing APIs and business behavior unless the objective requires a
+specific correction.
+Before finishing, inspect the diff, run only the named focused tests, and
+report: findings, files changed, invariants preserved, tests run, failures,
+and remaining risks.
+```
+
+## Work Completed Before This Handoff
+
+- Audited core logic, data integrity, authentication, family membership, and
+  cross-family/profile visibility concerns.
+- Established the compatibility-first direction: a member may belong to
+  multiple families while family members can still view each other's allowed
+  profiles through explicit membership and authorization rules.
+- Refactored the repository identity and layout toward MediCare, including
+  the application folders under `apps` and backend/infrastructure separation.
+- Completed multiple bounded remediation batches covering community/group/post
+  reads, AI session history validation, Android recovery, duplicate chat
+  acknowledgement handling, streaming AI request limits, and related tests.
+- CI/CD was disabled or hidden for the development phase rather than removed;
+  preserve the workflow files for later reactivation unless the checklist says
+  otherwise.
+- Internal audit and execution documents remain local-only and must not be
+  pushed. The tracked product README and security policy are release-facing;
+  internal audit reports are not release documentation.
+- Previous recorded verification included a full backend suite with 961 tests
+  passing and 3 skipped, plus successful Android unit-test, lint, and debug
+  build checks. Re-run focused and full checks after any new code change.
+
+## Docker Cleanup State
+
+The following stale or validation volumes were permanently deleted after
+explicit user approval:
+
+- `carenest_postgres_data`
+- `carenest_redis_data`
+- `medicare_runtime_validation_data`
+- `medicare_runtime_validation_redis`
+
+The primary MediCare data volumes were intentionally retained:
+
+- `medicare_postgres_data`
+- `medicare_redis_data`
+- `medicare_media_data`
+- `medicare_prometheus_data`
+- `medicare_grafana_data`
+- `medicare_alertmanager_data`
+
+The Docker runtime repair on 2026-09-18 also rotated only the protected
+runtime directories that held stale socket reparse points:
+
+- `%LOCALAPPDATA%\Docker\run.stale-20260918-1724`
+- `%LOCALAPPDATA%\docker-secrets-engine.stale-20260918-1724`
+
+Fresh `run` and `docker-secrets-engine` directories were recreated. The
+stale-directory backups are recoverable and contain runtime socket markers,
+not project volumes. Docker Engine 29.7.2 then passed an Alpine disposable
+smoke and the disposable MediCare topology passed Backend/AI/DB/Redis health,
+HTTP actuator 200, Redis PONG, and Flyway V40; all exact disposable resources
+were removed afterward. A fresh backend Docker build was separately stopped
+after Maven dependency-offline stalled, so the runtime evidence reused the
+existing cached backend image.
+
+At handoff there were no related MediCare/CareNest containers or project
+images. Do not delete the retained primary volumes without a new explicit
+confirmation because that is destructive data loss.
+
+## Internal Files and Release Boundary
+
+The following are internal working materials and must remain local unless the
+user explicitly changes the policy:
+
+- `ANTIGRAVITY_WORKFLOW.md`
+- `AUDIT_REMEDIATION_STATUS.md`
+- `CORE_LOGIC_DATA_INTEGRITY_AUDIT.md`
+- `FOLDER_REFACTOR_PLAN.md`
+- `PRODUCTION_READINESS_AUDIT.md`
+- `PROJECT_EXECUTION_CHECKLIST.md`
+- `PROJECT_HANDOFF.md`
+- local credentials, environment files, backups, generated reports, and test
+  scratch data
+
+The local Git exclude file contains the checklist exclusion. This handoff is
+also excluded locally. Before any push, inspect `git status`, `git diff
+--cached --name-status`, and the complete staged file list.
+
+## How To Continue
+
+1. Read this file and `D:\DoAn1\MediCare\PROJECT_EXECUTION_CHECKLIST.md`.
+2. Inspect the current branch, remote, working tree, and the latest commits.
+3. Find the first incomplete codebase task. Do not assume the entire checklist
+   is complete just because prior audits passed.
+4. For a low-risk task, dispatch a small Antigravity read-only audit with an
+   exact file allowlist. For a patch, dispatch only after the intended fix and
+   acceptance criteria are clear.
+5. Review the sub-agent output and diff yourself. Check authorization,
+   ownership, transaction boundaries, pagination/limits, null/duplicate data,
+   idempotency, concurrency, error mapping, and backward compatibility.
+6. Run focused tests, then the relevant module checks. Keep the full runtime
+   user simulation phase for the final validation stage.
+7. Update the local checklist, create a meaningful local commit, and push only
+   a validated grouped batch. Verify the remote branch after pushing.
+8. Before moving to a new phase, record residual risks and confirm that no
+   secrets, internal documents, backups, build output, or unrelated files are
+   staged.
+
+## Current Next Action
+
+The current source HEAD is `f1ef67b1`. The distributed dependency verifier now
+fails closed when Redis authentication returns an error containing `PONG`; its
+positive/negative disposable smoke, Compose security contract, and 9 shell
+syntax checks passed. Docker Engine 29.7.2 is currently healthy after the
+runtime-directory repair, but Docker Desktop 4.90.0 can recreate stale socket
+markers after a normal stop/start. With the owner decision for local-first
+operation, the `MediCare Docker Runtime Repair` Scheduled Task is now
+registered for user `Hi` at logon with highest available local privilege. It
+checks engine health first, rotates only stale socket runtime directories when
+needed, and starts Docker Desktop; it never touches MediCare volumes or
+database data. A manual task run returned success and left the healthy engine
+unchanged.
+The Alertmanager delivery harness was also rerun after recovery and delivered
+the synthetic alert successfully; its exact container and temporary receiver
+files were removed.
+
+The local backend regression was rerun after the local-first scope decision:
+`apps/backend/mvnw.cmd test -DskipITs` passed 976 tests with zero
+failures/errors and 3 existing skips. An Android rerun was blocked before
+Gradle by the Codex sandbox's `Access is denied`; it is not a source/test
+failure. The latest valid Android evidence remains 358/358 unit tests, lint
+with 0 errors, and a passing debug assemble. Final APK/UAT verification should
+be executed from the user's Android/Developer PowerShell when needed.
+
+The Android unit gate was then rerun from that context with
+`testDebugUnitTest --rerun-tasks`: XML reports aggregate to 358 tests with zero
+failures, errors, or skips. The existing lint/debug-assemble pass remains valid
+for the unchanged source; only non-blocking lint warnings remain.
+
+After the latest Android API cleanup, the current source was rechecked again:
+the full backend regression passed `976` tests with zero failures/errors and 3
+existing skips; Android unit tests passed `358/358`, `lintDebug` passed with 0
+errors, `assembleDebug` passed, and `assembleRelease` passed using a
+synthetic one-day keystore created outside the repository. The release APK was
+created locally and the synthetic signing fixture was removed immediately;
+no real signing material was read or retained.
+
+The local SDK contains `adb`, but no Android emulator binary was found and an
+elevated `adb devices` check returned an empty device list. Manual device/UAT
+execution is therefore not currently runnable in this workspace; this is an
+environment gate, not an Android source failure. Android Studio itself is
+installed, but the checked SDK has neither `emulator.exe` nor the command-line
+`sdkmanager`, so installing an emulator requires an explicit environment setup
+step.
+
+The AI service contract suite was also rerun with the pinned requirements in a
+temporary target outside the repository and passed 53/53. The target was
+removed afterward; no provider credential or live provider call was used.
+
+The local release/backup contracts were rerun with the bundled Python runtime:
+`infra/release` passed 15/15 and `infra/backup` passed 12/12; all shell scripts
+under `scripts/`, `infra/backup/`, and `infra/release/` passed `bash -n`.
+These checks did not contact providers or perform a restore.
+
+The same release/backup contract suites were rechecked on the current HEAD:
+release `15/15`, backup `12/12`, and all 9 shell scripts passed syntax checks
+using the installed Git Bash executable. The initial Windows `bash` command
+resolved to a broken WSL shim; no source defect was involved.
+
+The next planned phase is `Goal RN-V2`: a local-first React Native CLI +
+TypeScript migration that preserves the current Android UI and behavior. The
+RN checklist is recorded in `PROJECT_EXECUTION_CHECKLIST.md`. RN-0 is the
+current next action: freeze the screen/route/design baseline and parity matrix
+without changing source code. Only after RN-0 passes may `apps/mobile-rn/` be
+created. `apps/android-legacy` remains the reference and rollback client;
+cloud deployment is explicitly deferred.
+
+The monitoring-secret validator also passed with three synthetic files and a
+loopback HTTPS webhook URL; the temporary fixture directory was removed and no
+real secret file was read.
+
+A Docker-enabled local context also reran both distributed config-only
+preflights successfully: dependency and release Compose merges passed with
+synthetic values. No service started, image was pulled, migration ran, provider
+was contacted, or synthetic secret value was printed; temporary fixture
+material was removed.
+
+The active Android booking/community client audit found no runtime calls to the
+unbounded legacy list routes; only unused Retrofit declarations remained. They
+were removed with their test-double overrides in local commit `9371a8a0`.
+The orphaned `feature.social` `/groups` and `/posts` contract was deliberately
+left pending owner decision. Android verification after the cleanup passed
+358/358 unit tests, lint with 0 errors, and `assembleDebug`.
+
+A follow-up audit removed the remaining same-route group-comment helper that
+omitted `page/size`; the active `CommunityApi` now exposes only the paged
+comment declaration. Local commit `7229e5f1` contains this cleanup and the
+full Android gate passed again: 358/358 tests, lint with 0 errors, and
+`assembleDebug`.
+
+The local Android legacy-contract cleanup then removed unused Retrofit
+declarations for growth records/chart, vaccination, appointments, admin eKYC,
+admin audit/reports, and family list/invitation legacy routes. The domain
+repository methods remain intact and continue to load through the paged v2
+contracts. Growth cleanup is in commit `a4b7b845`; the admin/family/eKYC batch
+is in commit `1e17f83f`. The current Android gate passed `358/358` unit tests
+with zero failures/errors/skips, `lintDebug` passed with 0 errors, and
+`assembleDebug` passed. The orphaned `feature.social` declarations remain
+retained for source compatibility and are now covered by the deprecated
+`SocialApi` decision recorded below.
+
+The owner-safe decision for the orphaned SocialApi was applied locally in
+commit `b96029ae`: the interface is retained for source compatibility but
+marked deprecated with guidance to use `feature.community`. No route, screen,
+DI, or runtime behavior was changed. The full Android gate after this change
+passed `358/358`, lint with 0 errors, and `assembleDebug`.
+
+The release artifact was rebuilt on `b96029ae` with the same synthetic
+one-day signing fixture: `assembleRelease` passed and produced the local APK;
+the fixture was removed after the build.
+
+The three internal legacy SocialApi consumers now explicitly suppress the
+intentional deprecation warning in commit `f1ef67b1`; new callers still see
+the deprecation guidance. The current Android gate remains green at 358/358
+unit tests, lint with 0 errors, and `assembleDebug`.
+
+For the active local-first scope, the automated acceptance gates are now
+current: Docker Engine 29.7.2 is healthy and the disposable Alpine smoke
+returned `docker-smoke-ok`; the disposable MediCare topology evidence above
+already covers PostgreSQL/Redis/AI/Backend/Caddy health, actuator 200, Redis
+PONG, and Flyway V40; and the current Android source passed 358/358 unit
+tests, `lintDebug` with 0 errors, and `assembleDebug`. The remaining local
+work is manual device/UAT and report capture, plus the owner decision for the
+orphaned `feature.social` SocialApi contract. Cloud inputs and provider-backed
+gates remain deferred until the operator explicitly starts the production
+phase.
+
+PLAN-S1-01 is verified through the isolated PostgreSQL 16.13
+`FamilyProfileAuthorizationIntegrationTest` run (9/9), including the bounded
+concurrent membership-removal scenario. PLAN-S1-02 auth/session coverage is
+expanded and its focused suite passes 51/51; PostgreSQL concurrency passes
+4/4 and PostgreSQL pagination/query-budget passes 9/9. The authenticated
+medication/cabinet runtime slice is now covered: after fixing the explicit
+`status` request-parameter binding in commit `8ce5c920`, the real PostgreSQL/
+Redis image returned 200 for both cabinet list routes and preserved page
+metadata; focused cabinet tests pass 30/30 and the latest clean full backend
+regression reports 929/929 with zero failures/errors/skips. The temporary
+diagnostic-only exception-log line used during the cabinet investigation was
+reverted and is not in the current source.
+The medication/cabinet, community/group, and booking/consultation runtime
+slices are now covered on disposable PostgreSQL/Redis fixtures. The community
+batch passed moderation and cleanup transitions; booking passed create/
+duplicate replay, correct-doctor approval, future scheduling, consultation
+thread provisioning/replay, and paged inbox reads. The no-body cancel 500 was
+reproduced as a harness media-type error and is now mapped to the existing 400
+client-payload contract; JSON-empty cancel remains 200/idempotent. Current
+source full backend regression passed 929/929 with zero failures, errors, or
+skips, and all disposable domain resources were removed.
+
+A further disposable HTTP batch covered the remaining health-domain slice:
+vaccination create/schedule/administer plus completed-dose replay rejection,
+growth same-day upsert with exactly one paged record, and appointment create/
+update/cancel with idempotent cancel replay and upcoming exclusion. A second
+synthetic user was denied the primary user's profile with HTTP 403. This adds
+runtime evidence for vaccination/growth/appointment ownership and terminal
+transitions; no production source changed and the fixture was fully removed.
+
+PLAN-S1-03 now has bounded local HTTP smoke evidence: 50/50 concurrent 200s
+for the main v2 reads with p95 below 45 ms on the disposable QA fixture, plus
+legacy list samples below 18 ms. This is not representative staging/production
+load evidence because the QA dataset is sparse. Unmapped legacy social routes
+now fail with safe 404 responses instead of 500; the old Android social module
+still references `/groups` and `/posts` while the active backend/client
+community module uses `/communities`.
+
+A representative article-feed fixture was also run with 205 synthetic articles:
+the v2 page reported 7 pages and the final page 25 records; 50/50 concurrent
+v2 requests returned 200 with p95 121.44 ms, while the legacy list returned
+200 with p95 165.06 ms. This remains local topology evidence, not a staging
+soak or production SLO sign-off.
+
+The follow-up PostgreSQL mapping audit found the same OID risk on the remaining
+TEXT-backed strings. Commit `076ca85e` removes `@Lob` from 9 fields across 6
+entities while retaining explicit `TEXT` column definitions, and adds a
+reflection contract regression. Focused mapping/article/community coverage
+passed 22/22; the latest full backend regression passed 966/966 with zero
+failures or errors and 3 existing skips. Rebuilt disposable PostgreSQL load
+verification returned 205 article rows across 7 pages, 50/50 v2 HTTP 200
+responses at p95 74.02 ms, and 10/10 legacy HTTP 200 responses at p95 139.34
+ms. Exact disposable resources and synthetic token material were removed.
+The full backend source inventory now finds no remaining `@Lob` mapping. This
+remains local representative-data evidence; staging/production SLO and
+release-owner sign-off remain open.
+
+A matching representative community/booking fixture then contained 208
+community rows and 211 patient-booking rows, including 205 synthetic rows per
+domain. With throttle 10, 50/50 concurrent requests returned HTTP 200 for each
+v2 endpoint; p95 was 68.37 ms for `/communities/v2` and 61.34 ms for
+`/bookings/patient/v2`. Legacy `/communities` measured 88.27 ms p95 and
+`/bookings/patient` 76.74 ms p95, also 50/50 HTTP 200. The exact disposable
+containers, network, and harness were removed. This strengthens local
+representative-data evidence but does not replace approved staging/production
+soak or SLO sign-off.
+
+The Android release-adjacent gate was rechecked: `testDebugUnitTest` 335/335,
+`lintDebug` 0 errors with 54 non-blocking warnings, `assembleDebug` passed,
+and `assembleRelease` passed with R8 using an HTTPS URL held only in process
+memory. Release Gradle configuration now requires process-only keystore/alias
+inputs and fails closed when signing material is absent. A synthetic JKS test
+keystore produced an APK verified by `apksigner` with APK v2 and one signer;
+the keystore and APK were not retained. Production signing custody, approved
+certificate verification, and device/UAT evidence remain open.
+
+Release infrastructure contracts were also rechecked: base Compose renders,
+release override fails closed without immutable rollback digests, and the five
+infra contract suites pass 16/16. This is contract evidence only; no external
+backup/restore, signed-artifact custody, or production-like staging operation
+was executed.
+
+The local Alertmanager delivery gate was also executed with a synthetic webhook:
+Alertmanager `v0.27.0` accepted a synthetic alert and delivered a payload whose
+`alertname` matched the fixture. The disposable container and receiver were
+removed. This closes only the local delivery path; secret rotation, approved
+destination and retention, production delivery/recovery, and owner sign-off
+remain external gates.
+
+The production backup/restore scripts were then exercised against an isolated
+PostgreSQL 16/container-volume fixture with synthetic markers and the official
+age binary. Encrypted primary and secondary archives were created, database and
+media were mutated, restore recovered both markers, and the script emitted
+SUCCESS within the configured RPO/RTO budgets. The separate-device guard also
+failed closed on the same Windows filesystem. This closes only the disposable
+script/format/restore rehearsal; an approved off-host different-device copy,
+scheduled run, and representative production restore are still required.
+
+A fresh reachability audit confirmed that the active Android `MainScreen` and
+`Navigation` use `feature.community`; the older `feature.social` module is
+still compiled/tested but has no active navigation reference and still calls
+unmapped `/groups` and `/posts` routes. Retrofit wiring registers 15 of 16
+declared API interfaces; `SocialApi` is the only unregistered one. No
+compatibility alias or migration was added. Keep this as an S1-03 product
+compatibility/deprecation decision until an owner selects the supported
+contract.
+
+The current decision log independently confirms that existing APIs must be
+preserved unless a versioned change is explicitly approved. Therefore the
+unmapped `/groups` and `/posts` contract cannot be aliased or migrated by
+assumption; an owner decision is required before this S1-03 gate can change.
+
+The bounded auth batch was attempted through Antigravity with source paths only
+(no `.env`, token, credential, private key, or user data). The CLI stopped before
+the batch because its OAuth session is not authenticated. A GPT-5.6 Luna medium
+read-only fallback completed CP0/CP1; Codex accepted the JWT/type validation,
+refresh rotation and replay revocation, Redis fail-closed, and Android
+concurrent-401 findings. Local backend auth/security focused tests passed 80/80.
+The fallback correctly left family/profile ownership, SecureSessionManager CAS,
+end-to-end concurrent refresh, and Android interceptor path-matrix coverage as
+UNKNOWN/DEFERRED because those files or evidence were outside the bounded
+packet. No auth source patch was accepted.
+
+A disposable HTTP runtime batch then verified the auth envelope and legacy
+route contracts: synthetic register/me/login returned 201/200/200, refresh
+rotation issued a new refresh token, logout consumed it, logout replay and
+pre-rotation refresh replay returned 400, and legacy `/articles`,
+`/communities`, and `/bookings/patient` returned 200. Unmapped legacy social
+`/groups` and `/posts/**` returned safe 404s. The first attempt exposed only a
+harness ordering issue because replay correctly revokes all sessions; the
+corrected rerun passed all checks. Exact disposable resources and the harness
+were removed; no production source changed.
+
+The Android client gap from the bounded auth audit is now covered locally:
+`AuthInterceptor` keeps the active-family header policy in an `internal` pure
+function, and `AuthInterceptorTest` covers all excluded public/auth/admin/media
+routes plus representative family-scoped routes. Full Android
+`testDebugUnitTest` passed 337/337 with zero failures/errors/skips; `lintDebug`
+and `assembleDebug` passed. Commit `7d1f6368` contains only this source/test
+batch. Runtime device/UAT and SecureSessionManager persistence evidence remain
+separate gates.
+
+The release signing review found that the current Gradle configuration-cache
+report records the signing env inputs during configuration. The tracked Android
+Gradle properties now disable configuration cache by default; do not override
+this with `--configuration-cache` for a signed release. With a synthetic JKS
+outside the repository and explicit `--no-configuration-cache`, `assembleRelease`
+passed 54/54 tasks and `apksigner` verified APK v2 with one signer. The follow-up
+Android run passed `testDebugUnitTest` 335/335, `lintDebug`, and `assembleDebug`.
+Synthetic keystore/APK and cache/report artifacts were removed; no secret value
+was printed or retained by the verification batch.
+
+The current-host gate audit found no `.env.staging`, no rollback image/schema
+inputs, and no `BACKUP_SECONDARY_ROOT`. The Android SDK contains `adb.exe`, but
+`adb devices` reports zero online devices; `emulator.exe` and AVDs are absent.
+The metrics secret file was identified by filename only and was not read.
+These are external-state prerequisites for staging load/rollback, approved
+off-host backup scheduling/restore, and device/UAT; do not fabricate evidence
+until an operator supplies the approved topology/artifact/device.
+
+The local Alertmanager delivery gate is now also verified: the disposable
+Alertmanager `v0.27.0` accepted a synthetic alert and delivered it to a
+loopback-only receiver. The exact test container and temporary files were
+removed, and the portable harness changes are committed as `0b69eb10` and
+`49826090` (portable routing plus fail-fast readiness diagnostics).
+
+A bounded PLAN-S1-03 consultation-message query-budget test was then added in
+commit `1e7ade8e`. It populated 205 synthetic messages and exercised the
+authenticated v2 page service at size 200; H2 returned 200/205/two pages with
+exactly four SQL statements (user, thread, content, count) and no per-row
+sender queries. Focused coverage passed `1/1`, and the full backend regression
+passed `972` tests with zero failures/errors and 3 skips. This strengthens local
+query-budget evidence only; PostgreSQL/staging latency, concurrency, approved
+SLO, and legacy-route rollout remain external gates.
+
+The bounded booking follow-up in commit `c681cbdd` added
+`PatientBookingPagePerformanceIntegrationTest`. With 205 synthetic bookings,
+the authenticated `/bookings/patient/v2` service returned 200/205/two pages
+using exactly four SQL statements (user, booking content/count, batched doctor
+verification); response mapping preserved the health-profile name without
+per-row queries. Focused coverage passed `1/1`, and the full backend regression
+passed `973` tests with zero failures/errors and 3 skips. This is still local
+query-budget evidence; PostgreSQL/staging latency, concurrency, approved SLO,
+and legacy-route rollout remain external gates.
+
+The consultation-inbox follow-up in commit `13a74aa4` added
+`ConsultationInboxPagePerformanceIntegrationTest`. It populated 205 synthetic
+threads/bookings and exercised the authenticated `/bookings/consultation-inbox/v2`
+page at size 200; H2 returned 200/205/two pages with exactly four SQL
+statements (user, thread content/count, batched latest bookings) and no
+per-thread mapping queries. Focused coverage passed `1/1`, and the full backend
+regression passed `974` tests with zero failures/errors and 3 skips. This is
+local query-budget evidence only; PostgreSQL/staging latency, concurrency,
+approved SLO, and legacy-route rollout remain external gates.
+
+The available-doctor follow-up in commit `16eb09b8` added
+`AvailableDoctorPagePerformanceIntegrationTest`. It populated 205 synthetic
+approved active doctors and exercised the available-doctors page service at
+size 200; H2 returned 200/205/two pages with exactly two SQL statements (the
+user entity-graph content query and count), preserving specialty without
+per-row user queries. Focused coverage passed `1/1`, and the full backend
+regression passed `975` tests with zero failures/errors and 3 skips. This is
+local query-budget evidence only; PostgreSQL/staging latency, concurrency,
+approved SLO, and legacy-route rollout remain external gates.
+
+The doctor-booking follow-up in commit `fdc95e14` added
+`DoctorBookingPagePerformanceIntegrationTest`. It populated 205 synthetic
+completed bookings for an approved doctor and exercised the authenticated
+`/bookings/doctor/v2` page at size 200; H2 returned 200/205/two pages with at
+most five SQL statements (user lookup, approval guard, booking content/count,
+and batched doctor verification), preserving specialty and health-profile
+name without per-row queries. Focused coverage passed `1/1`, and the full
+backend regression passed `976` tests with zero failures/errors and 3 skips.
+This is local query-budget evidence only; PostgreSQL/staging latency,
+concurrency, approved SLO, and legacy-route rollout remain external gates.
+
+The Android release-adjacent gate was rechecked from the current source after
+the backend stabilization batch: `testDebugUnitTest` passed `358/358` with
+zero failures/errors/skips, `lintDebug` reported zero errors and 54 warnings,
+and `assembleDebug` completed successfully. No Android source change was made
+by this recheck; device/UAT, signed release custody, and runtime staging
+evidence remain external gates.
+
+The AI service contract gate was also rechecked from the current source: the
+complete unittest suite passed `53/53` using the pinned
+`apps/ai/requirements.txt` dependencies in an exact temporary target outside
+the repository. No provider credential or secret was used, and the temporary
+target was removed afterward. Live provider, container-runtime, and deployment
+evidence remain external release gates.
+
+The optional follow-up Prometheus `promtool` recheck was not run in the latest
+session: Docker Engine was unavailable (`com.docker.service` remained stopped)
+after a non-destructive Docker Desktop relaunch attempt, and no host
+`promtool` binary was installed. This does not invalidate the earlier
+Prometheus rule/runtime evidence recorded below; retry only when Docker is
+healthy, and do not reset or prune Docker data merely for this optional
+recheck.
+
+The next actionable batch is therefore the operator-owned S1-03/S2-01/S2-02/
+S2-04 packet below; local evidence cannot replace approved staging topology,
+off-host backup custody, immutable release references, current secret rotation,
+retention, or device/UAT inputs.
+
+The current HEAD then passed the full backend regression with `967` tests,
+zero failures/errors, and `3` skipped using `-DskipITs`. This is a clean source
+regression checkpoint only; it does not promote any external release gate.
+
+The Android auth/session regression was rerun with the elevated Gradle launcher
+policy and completed successfully: `337` tests, zero failures/errors/skips.
+This revalidates the current `SecureSessionManager`,
+`TokenRefreshCoordinator`, and `AuthInterceptor` contracts; device/UAT remains
+external.
+
+The follow-up auth header boundary hardening changed `AuthInterceptor` exclusions
+from raw prefix matching to complete path-segment matching. Four near-miss path
+regressions were added; `testDebugUnitTest` passed `338/338`, `lintDebug` and
+`assembleDebug` passed, and commit `ccb9bf2b` contains only this source/test
+batch. Existing public exclusions and active family-scoped routes are preserved.
+
+The next auth hardening batch added a shared `hasUsableTokens()` invariant and
+rejects blank access/refresh tokens in login, Google login, and register before
+session persistence. Focused coverage passed, then full Android
+`testDebugUnitTest` passed `339/339`; `lintDebug` and `assembleDebug` passed.
+Commit `5d18a251` contains only this auth source/test batch, and no token values
+were logged or recorded.
+
+The follow-up local compatibility audit confirmed that the active Android
+navigation reaches `feature.community`, whose Retrofit contract uses
+`/communities`. The older `feature.social` module remains compiled/tested but
+has no active navigation or DI wiring; its sole `SocialApi` interface still
+references `/groups` and `/posts`. The backend intentionally exposes neither
+legacy feed contract, and unmapped legacy probes remain safe 404s. No alias or
+migration was added; keep the route choice as an owner-approved S1-03
+compatibility/deprecation gate.
+
+The backend auth response boundary now applies the same fail-closed token
+invariant: `AuthServiceImpl.buildAuthResponse` rejects null/blank access or
+refresh tokens before profile lookup or response construction. The focused
+auth/security suite passed 58/58 and the full backend regression passed 969
+tests with zero failures/errors and 3 skipped. No token values were logged.
+
+An independent bounded PLAN-S1-03 audit confirmed that legacy community group,
+booking, consultation-inbox, and consultation-message list routes still
+materialize full authorized lists; their `/v2` equivalents are database-paged.
+Codex did not add a silent top-N cap because that would hide authorized records
+and violate the current compatibility rule. The remaining fix requires an
+owner-approved rollout/deprecation or explicitly versioned limit contract,
+followed by representative staging evidence.
+
+The active Android `feature.community` group directory now uses the existing
+paginated `/communities/v2/my` and `/communities/v2/discover` contracts. It
+requests 30 records per page, appends near the end of each list with group-ID
+deduplication, and resets pagination on refresh/search. Full Android
+focused directory tests passed `3/3`, and full Android `testDebugUnitTest`
+passed `340/340` with zero failures/errors/skips;
+`lintDebug` reported 0 errors and 54 non-blocking warnings; `assembleDebug`
+passed. Commit `48552066` contains only this source/test batch. The backend
+legacy routes remain available for compatibility and still require the owner
+decision and representative staging evidence described below.
+
+The active Android booking/consultation client now consumes the existing paged
+contracts for available doctors, patient bookings, doctor bookings, consultation
+inbox, and consultation messages. Repository list ports fetch every page until
+`last=true` with guards for malformed pagination; the inbox UI loads additional
+pages as the grouped list is scrolled. Focused pagination tests passed `5/5`
+for `BookingRepositoryPaginationTest` and `1/1` for
+`ConsultationInboxViewModelTest`; full Android `testDebugUnitTest` passed
+`346/346` with zero failures/errors/skips, `lintDebug` reported 0 errors and 54
+non-blocking warnings, and `assembleDebug` passed. Commit `831f92fc` contains
+this bounded source/test batch. Legacy Retrofit declarations remain for
+compatibility only; no active repository call uses the unbounded legacy list
+methods.
+
+The active Android admin group-discovery flow and community compatibility
+wrappers now also use the existing paged `/communities/v2/discover` and
+`/communities/v2/my` contracts. They consume every page until `last=true` and
+fail closed on malformed pagination. The community repository pagination and
+admin regression tests passed; the latest full Android `testDebugUnitTest`
+passed `347/347` with zero failures/errors/skips, `lintDebug` reported 0 errors
+and 54 non-blocking warnings, and `assembleDebug` passed. Commit `a1648e7`
+contains this bounded batch. Legacy Retrofit declarations remain only for
+compatibility; no active repository call uses the unbounded group-list methods.
+
+The active Android doctor/admin group-request wrappers now use the existing
+`/group-requests/v2/mine` and `/admin/group-requests/v2` contracts, consume
+every page until `last=true`, and preserve the existing list/UI contract.
+Focused admin/community regression tests passed; the latest full Android
+`testDebugUnitTest` passed `347/347` with zero failures/errors/skips,
+`lintDebug` reported 0 errors and 54 non-blocking warnings, and `assembleDebug`
+passed. Commit `ddfcf61b` contains this bounded batch. Legacy Retrofit
+declarations remain for compatibility only; active Android repository calls no
+longer use the unbounded group-request methods.
+
+The active Android community content wrappers now consume paged responses for
+group posts, pending/my posts, articles, article comments, group-post comments,
+and group members until `last=true`, with focused coverage for multi-page
+ordering. The latest full Android `testDebugUnitTest` passed `350/350` with zero
+failures/errors/skips, `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `beec7928` contains this bounded
+batch. Legacy declarations remain only for compatibility; governance audit
+logs are still unpaged because the backend has no v2 contract, so that owner
+decision and representative staging evidence remain open under PLAN-S1-03.
+
+The Android vaccination history flow now consumes all pages from the existing
+`/health-profiles/{id}/vaccinations/v2` contract instead of only page 0. The
+loader preserves record order, stops stale profile requests, and fails closed
+on malformed page metadata. Focused vaccination coverage passed `15/15`, and
+the latest full Android `testDebugUnitTest` passed `352/352` with zero
+failures/errors/skips; `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `67fea3e3` contains this bounded
+batch. Remaining client v2 rollouts and representative staging evidence stay
+active Android scope is complete; representative staging evidence and external
+owner gates stay open under PLAN-S1-03.
+
+The active Android appointment flow now consumes all pages from
+`/health-profiles/{id}/appointments/v2` before splitting records into upcoming
+and history sections. The existing sorting, profile filtering, stale-request
+handling, and mutation flows remain unchanged. Focused appointment coverage
+passed, and the latest full Android `testDebugUnitTest` passed `353/353` with
+zero failures/errors/skips; `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `be0ececd` contains this bounded
+batch. Active Android v2 read rollouts are complete for this scope;
+representative staging evidence and external owner gates stay open under
+PLAN-S1-03.
+
+The active Android medicine-cabinet loader now consumes all records from
+`/cabinets/{id}/medicines/v2` with the `all` status instead of relying on the
+unbounded aggregate medicine list. The existing cabinet state, UI filters,
+and mutation flows remain unchanged. Focused medical coverage passed, and the
+latest full Android `testDebugUnitTest` passed `354/354` with zero
+failures/errors/skips; `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `de29dfc5` contains this bounded
+batch. Remaining client v2 rollouts and representative staging evidence stay
+open under PLAN-S1-03.
+
+The active Android family invitation repository now consumes all pages from
+`/invitations/received/v2` and `/invitations/sent/v2`, preserving the existing
+`Result<List<FamilyInvitationItem>>` contract used by the UI. Concrete
+repository pagination coverage and family/dashboard regressions passed; the
+latest full Android `testDebugUnitTest` passed `355/355` with zero
+failures/errors/skips, `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `7db13469` contains this bounded
+batch. Remaining client v2 rollouts and representative staging evidence stay
+open under PLAN-S1-03.
+
+The active Android multi-family selector now consumes all pages from
+`/families/my-list/v2`, preserving family ID validation and the existing
+`Result<List<FamilySummary>>` contract. Concrete repository and dashboard
+regressions passed; the latest full Android `testDebugUnitTest` passed `355/355`
+with zero failures/errors/skips, `lintDebug` reported 0 errors and 54
+non-blocking warnings, and `assembleDebug` passed. Commit `fdffb42b` contains
+this bounded batch. Remaining client v2 rollouts and representative staging
+evidence stay open under PLAN-S1-03.
+
+The Android profile growth flow now consumes all pages for growth records and
+the `/growth-chart/v2` contract before updating the existing medical-profile
+state. Record/chart ordering, stale-request handling, and safe error mapping
+remain unchanged. Focused profile/growth coverage passed; the latest full
+Android `testDebugUnitTest` passed `356/356` with zero failures/errors/skips,
+`lintDebug` reported 0 errors and 54 non-blocking warnings, and `assembleDebug`
+passed. Commit `8729657b` contains this bounded batch. Remaining client v2
+rollouts and representative staging evidence stay open under PLAN-S1-03.
+
+The active Android admin moderation-report flow now consumes the existing
+`/admin/reports/v2` metadata contract through `AdminRepository` and
+`AdminReportPagingSource`, using `last=true` for page termination while
+preserving the existing report-list UI contract. Focused admin suites passed;
+the latest full Android `testDebugUnitTest` passed `356/356` with zero
+failures/errors/skips, `lintDebug` reported 0 errors and 54 non-blocking
+warnings, and `assembleDebug` passed. Commit `6f08ce6c` contains this bounded
+batch. Remaining client v2 rollouts and representative staging evidence stay
+open under PLAN-S1-03.
+
+The active Android admin user-management audit-log flow now consumes all pages
+from `/admin/user-audit-logs/v2` through a bounded repository adapter while
+preserving the existing `List<AdminUserAuditLogItem>` UI contract. Focused
+admin coverage verified multi-page ordering; the latest full Android
+`testDebugUnitTest` passed `357/357` with zero failures/errors/skips,
+`lintDebug` reported 0 errors and 54 non-blocking warnings, and `assembleDebug`
+passed. Commit `1ec782fa` contains this bounded batch. Remaining client v2
+rollouts for the active Android scope are complete; representative staging
+evidence and external owner gates stay open under PLAN-S1-03.
+
+The active Android admin eKYC flow now consumes all pages from
+`/admin/doctor-verifications/pending/v2` and `/admin/doctor-verifications/doctors/v2`
+through a bounded repository adapter, preserving the existing list contracts
+and approval/rejection/revoke flows. Focused eKYC/admin coverage verified
+multi-page pending ordering; the latest full Android `testDebugUnitTest` passed
+`358/358` with zero failures/errors/skips, `lintDebug` reported 0 errors and 54
+non-blocking warnings, and `assembleDebug` passed. Commit `988b5a3d` contains
+this bounded batch. Active Android v2 read rollouts are complete for this
+scope; representative staging evidence and external owner gates stay open
+under PLAN-S1-03.
+
+The next executable step is therefore the operator-input batch in the section
+below: obtain references for approved staging topology/dataset/SLO and the
+owner decision for legacy contracts, then run the bounded staging/runtime
+evidence. The local distributed rollback preflight is now also implemented and
+verified; until the operator supplies real immutable artifact references and
+cloud access, do not claim PLAN-S1-03 or overall stabilization complete.
+
+The operator has now approved a cost-constrained distributed staging shape:
+Azure VM in Southeast Asia for Backend, AI, HTTPS reverse proxy, and persistent
+media; Neon for PostgreSQL; Upstash for Redis; and Azure Blob Storage for
+encrypted off-host backups. Deployment is intentionally staged: continue
+development and contract verification with the existing local Docker Compose
+first, then provision cloud resources only for real-topology latency, external
+backup/restore, immutable-image rollback, and device/UAT evidence. No Azure,
+Neon, Upstash, or Blob credential may be copied into the repository or chat.
+
+Local implementation commit `45c4ea9d` adds the distributed Compose profile for
+the application tier only, requiring external PostgreSQL/Redis references,
+Redis username/TLS settings, loopback-only backend binding, and no public
+database/cache ports. The release override also validates with synthetic
+immutable image digests. The compose security contract passed 8/8 and the
+full backend regression passed 966/966 with zero failures/errors and 3 skips.
+No cloud resource was provisioned; the distributed env template is now
+available without populated secrets. Commit `67c93b42` adds a provider-neutral
+dependency preflight with config-only and real-smoke modes; the config contract
+passed 10/10 and a disposable PostgreSQL/Redis smoke passed without printing
+or retaining credentials. The distributed migration smoke then booted the
+current application tier against disposable PostgreSQL 16/Redis 7, reached
+backend health, and reported Flyway schema version `40`. An initial attempt
+failed closed because its synthetic JWT was only 232 bits; the corrected rerun
+used a synthetic key of at least 256 bits and passed. Exact resources were
+removed. This remains local evidence; provider-neutral local verification is
+complete for dependency config, migration boot, and rollback preflight. The
+next external gates are Neon/Upstash connectivity, immutable artifact
+references, off-host backup/restore, and real-topology/UAT evidence; do not
+create cloud resources until the operator chooses to start that batch.
+
+Local rollback checkpoint 2026-09-18: commit `ce00c26a` adds
+`infra/release/rollback-distributed.sh`, a provider-neutral rollback contract
+for the Backend/AI application tier. It requires immutable `@sha256` image
+references, explicit `CONFIRM_ROLLBACK=YES`, an external PostgreSQL JDBC URL,
+and a non-empty metrics-token file; it validates the merged distributed release
+Compose contract, reads the current Flyway version through a disposable
+PostgreSQL client, fails closed when the database is newer than the rollback
+artifact, and supports a read-only `--preflight-only` mode. The shell syntax
+and rollback contract suite passed 3/3. A disposable PostgreSQL fixture at
+schema V40 passed the real preflight, while no application image was pulled or
+started. The existing local-database rollback script was not changed. Cloud
+rollback, signed artifact custody, and production approval remain open.
+
+Local application-image build checkpoint 2026-09-18: both production
+Dockerfiles built successfully with disposable tags after the earlier backend
+Maven dependency-resolution stall. The backend image resolved to the pinned
+distroless Java 17 runtime and ran as numeric non-root `65532:65532`; the AI
+image ran as non-root `medicare`. The exact tags were inspected and removed.
+This closes only the local reproducible build gate; registry push,
+signing/provenance, immutable digest custody, and promotion remain external
+gates.
+
+Local distributed-edge checkpoint 2026-09-18: commit `f79f5be5` adds the Caddy
+edge overlay and release proxy override. `infra/proxy/Caddyfile` contains no
+domain or credential value; the deployment injects the domain and contact
+email. The proxy is the only public edge on ports 80/443, Backend remains
+loopback-only, and the proxy waits for backend health. Compose security
+coverage passed 11/11, merged distributed/release config passed with
+synthetic values, Caddy validation passed, and a disposable HTTP smoke
+successfully routed an upstream response. Exact containers, network, token,
+and Caddy image were removed. DNS, certificate issuance, firewall rules, and
+real-domain HTTPS evidence remain cloud gates.
+
+Local distributed-release preflight checkpoint 2026-09-18: commit `1672a972`
+adds `scripts/verify-distributed-release.sh`. It validates the complete
+distributed Compose merge (Backend, AI, external-state contract, Caddy proxy,
+and immutable release overrides) in config-only mode. It requires only
+presence/shape checks for external references, domain/TLS inputs, metrics-token
+file, and immutable image digests; it never starts, stops, pulls, or migrates
+services and does not print secret values. Contract coverage passed 12/12,
+Bash syntax passed, and the synthetic full-merge preflight passed. Provider
+connectivity, registry artifacts, and cloud rollout remain external gates.
+
+Local backup off-host adapter checkpoint 2026-09-18: commit `2e4a11a5` extends
+`infra/backup/backup.sh` to upload completed encrypted PostgreSQL/media
+archives to an Azure Blob container through AzCopy managed identity. The Blob
+container URL is read from a file, must be HTTPS on the Azure Blob endpoint,
+and SAS/query strings are rejected. `fetch-azure-blob-backup.sh` downloads one
+timestamped encrypted backup and verifies `SHA256SUMS`; it does not decrypt or
+restore data. The systemd unit now requires the Blob secondary target for the
+approved topology. Blob backup/fetch contracts passed 2/2 each, systemd 3/3,
+restore 3/3, metrics 2/2, release 12/12 plus rollback 3/3, and backup shell
+syntax passed. No Azure endpoint was contacted; managed-identity role
+assignment, Blob lifecycle policy, upload, and restore evidence remain open.
+
+Local distributed rollback checkpoint 2026-09-18: commit `e8c828ae` extends
+`infra/release/rollback-distributed.sh` to require an immutable proxy digest,
+merge the Caddy proxy/release overlays, and replace Backend, AI, and proxy as
+one `--no-build --pull never --wait` operation. The proxy digest is exported
+before Compose config validation; a review caught and fixed the ordering
+issue. Rollback contract passed 3/3 and disposable PostgreSQL Flyway V40
+preflight passed. No service/image was started or pulled; signed artifact
+selection and real rollback approval remain external.
+
+Local distributed topology smoke checkpoint 2026-09-18: commit `a12cc626`
+corrects the Caddyfile bind path relative to the Compose file and adds a
+regression assertion. A clean disposable PostgreSQL 16 / Redis 7 / Backend /
+AI / Caddy topology was rebuilt locally: direct and edge
+`GET /api/v1/actuator/health` returned HTTP 200, Flyway reached schema version
+40, Redis returned `PONG`, and Backend was published only on
+`127.0.0.1:18082`. The local Caddy fixture was corrected to listen on
+container port 80 while mapping host port 18080; production domain behavior is
+unchanged. Exact disposable resources and synthetic fixture files were removed
+after verification. This remains local topology evidence, not Neon/Upstash,
+real-domain HTTPS, signed-artifact, backup/restore, or UAT evidence.
+
+Local distributed release recheck 2026-09-18: after `a12cc626`, all 9 shell
+scripts under `infra/` and `scripts/` passed Git Bash `bash -n`, and
+`scripts/verify-distributed-release.sh --config-only` passed the full
+distributed/proxy/immutable-release Compose merge with synthetic values. It
+performed no service start, pull, migration, or provider access; signed
+artifact custody, secret-manager references, and cloud rollout remain open.
+
+Local distributed dependency recheck 2026-09-18: the safe
+`scripts/verify-distributed-dependencies.sh --config-only` path passed with
+synthetic PostgreSQL/Redis references and a synthetic metrics-token file. It
+performed no provider connection or disposable-client smoke; Neon/Upstash
+connectivity and latency evidence remain external.
+
+Local monitoring-secret contract recheck 2026-09-18: structural and semantic
+runs of `scripts/validate-monitoring-secrets.sh` passed with synthetic metrics,
+Grafana, and Alertmanager files. No secret value was printed; real rotation,
+destination ownership, retention, and long-window sanitized-log evidence remain
+PLAN-S2-04 external gates.
+
+Local tracked-secret filename audit 2026-09-18: the repository contains 917
+tracked files; only the safe `.env.example` template and the monitoring-secret
+validator match the narrow secret-risk filename patterns. Local `.env`,
+`.env.prod`, and `.secrets` remain untracked/local-only. This is a filename
+hygiene check only; it does not replace secret rotation, dependency/image
+scanning, or sanitized runtime-log evidence under PLAN-S2-04.
+
+Local Alertmanager delivery recheck 2026-09-18: the existing
+`scripts/verify-alertmanager-delivery.sh` passed with a synthetic alert,
+bundled Python runtime, and disposable Alertmanager `v0.27.0` container.
+The webhook receiver observed the expected synthetic alert payload and the
+script removed its exact container/temp files. This proves local delivery
+wiring only; real destination ownership, secret rotation, retention, and
+long-window alert-delivery evidence remain PLAN-S2-04 external gates.
+
+Local PLAN-S1-03 query-budget recheck 2026-09-18: focused H2 integration
+performance tests for community post pages, post-comment pages, governance
+audit pagination, and family-profile pagination passed `4/4` with zero
+failures/errors/skips. This is local synthetic query-budget evidence only;
+PostgreSQL/staging latency, approved SLO, and legacy-route rollout remain open.
+
+Local PLAN-S1-03 PostgreSQL query-budget recheck 2026-09-18: the same four
+focused integration tests passed `4/4` against disposable PostgreSQL 16.15
+with 205-row synthetic fixtures, zero failures/errors/skips, and the exact
+disposable container/volume removed afterward. The first attempt exposed a
+host-only `Asia/Saigon` JDBC timezone incompatibility; rerun with process-only
+JVM timezone `UTC` passed without source changes. This strengthens local
+PostgreSQL query-count evidence but does not close staging/Neon latency,
+concurrency, approved SLO, or legacy-route rollout gates.
+
+Local PLAN-S1-03 portability/order fix 2026-09-18: `pom.xml` now fixes
+Surefire fork timezone to UTC so PostgreSQL tests do not depend on host
+timezone aliases, and the governance recent-window query now orders by
+`createdAt DESC, id DESC` to make equal-timestamp results deterministic.
+Focused governance coverage passed `1/1`, full backend regression passed
+`971` tests with zero failures/errors and 3 skips, and the PostgreSQL
+performance batch passed `4/4` after both changes. Staging/Neon latency,
+concurrency, approved SLO, and legacy-route rollout remain external gates.
+
+Local backup/release contract recheck 2026-09-18: with the bundled Python
+runtime, seven focused suites passed `27/27`: Azure Blob backup/fetch, metrics
+exporter, restore, systemd backup, Compose security, and distributed rollback.
+This validates source contracts only; off-host upload, scheduled execution,
+representative restore, signed artifact custody, and live rollback remain open.
+
+Full backend regression recheck 2026-09-18: current HEAD `a12cc626` passed
+`apps/backend/.\mvnw.cmd test -DskipITs` with 971 tests, zero failures/errors,
+and 3 existing skips. This confirms the stabilization source remains clean
+after the distributed release/backup batches; it does not substitute for
+cloud topology, signed artifacts, owner decisions, or device/UAT evidence.
+
+## Operator Input Packet For The Next External Batch
+
+Provide references only; never paste secret values into chat, prompts, commits,
+logs, or this handoff.
+
+- PLAN-S1-03: approved staging base URL/topology, dataset fixture revision and
+  target concurrency/SLO budget; owner decision for the legacy list contracts.
+  The concrete unbounded legacy reads are `GET /communities`,
+  `GET /communities/my`, `GET /communities/discover`, `GET /bookings/doctors`,
+  `GET /bookings/doctor`, `GET /bookings/patient`,
+  `GET /bookings/consultation-inbox`, and
+  `GET /consultations/threads/{threadId}/messages`. Select retain-and-accept
+  (with an approved cost budget), staged migration to the existing `/v2`
+  contracts with client page navigation, or an explicitly versioned limit/
+  failure contract. Also decide the orphan Android `SocialApi` `/groups` and
+  `/posts` feed contract (retain compatibility, deprecate, or replace by an
+  approved versioned contract); do not silently cap either family of routes.
+  The active community group directory has already migrated to the existing
+  paged `/communities/v2/my` and `/communities/v2/discover` client flow; this
+  does not close the backend compatibility decision for other clients.
+  The active Android booking/consultation client likewise consumes all pages
+  from the existing booking and message `/v2` contracts; this does not remove
+  legacy declarations or substitute for staging load evidence.
+  The orphaned Android `feature.social` source was audited locally: its
+  `SocialApi` still declares `/groups` and `/posts`, but no active navigation
+  or dependency wiring references `SocialApi`, `SocialRepositoryImpl`,
+  `SocialFeedScreen`, or `PostDetailScreen`; the active community flow uses
+  the `/communities` contracts. No route rewrite or silent cap was applied.
+The owner-safe local decision is to retain that orphan contract for source
+compatibility but deprecate it; no new navigation or DI may wire to it. A
+future production compatibility gate may still replace or remove it after
+staged evidence.
+  The active admin/community group wrappers now follow the same paged contract;
+  the backend legacy compatibility decision remains owner-controlled.
+  The active group-request wrappers also consume the existing paged contracts;
+  legacy server routes remain available until an owner-approved deprecation.
+- PLAN-S2-01: approved Azure Blob container URL reference, VM managed-identity
+  role assignment, lifecycle/retention policy, scheduler host/time window,
+  restore target, and operator-approved RPO/RTO values. Supply the URL through
+  an ignored file/host secret manager only; never paste SAS/client secrets into
+  chat or the repository.
+- PLAN-S2-02: signed immutable backend/AI image references, matching schema
+  version and rollback artifact manifest, plus the approved rollback decision
+  owner. Do not provide private signing keys.
+- PLAN-S2-04: approved secret-manager references and rotation window for current
+  runtime secrets, metrics/alert destination, retention window, and log-review
+  owner. Only presence/rotation result and bounded scan summaries belong in the
+  evidence packet.
+- RPO/cadence decision: the pre-remediation audit found a daily timer with
+  15-minute jitter against the 900-second restore RPO. The local candidate fix
+  now schedules `medicare-backup.timer` every 15 minutes with no randomized
+  delay and one-second accuracy, preserving the existing RPO contract. Before
+  production, the operator must approve backup capacity/retention impact and
+  provide scheduled-run evidence, or explicitly select a PITR/two-tier or
+  larger-RPO alternative. Commit `f8307993` contains the local timer/test
+  remediation. Do not silently revert the cadence or nudge the RPO.
+- PLAN-S4/device-UAT: attached device serial/OS/API-level matrix or approved
+  emulator image, release APK reference, disposable persona/fixture revision,
+  and network/process-death test window. Do not provide real patient data or
+  production credentials.
+
+Acceptance evidence must include timestamps, commit/image/schema identifiers,
+HTTP/load summaries, RPO/RTO metrics, rollback health and data-marker results,
+device/UAT pass/fail with issue IDs, and owner decision IDs. It must not include
+secret contents, access tokens, private keys, or patient data.
+
+A focused TASK-023C backend regression passed 139 tests with zero failures or
+errors and two pre-existing skipped media cases. It covers auth rate limits,
+Redis atomic counters, AI chat/OCR quotas, media-upload limits, community
+cooldowns, and 429 mapping. A disposable PostgreSQL/Redis/backend HTTP fixture
+also verified register source limiting as `201,201,201,201,201,429` and
+same-subject login limiting as `401,401,401,401,401,429`; it used synthetic
+payloads only and was fully removed.
+
+A separate realtime/observability focused regression passed 38/38 with zero
+failures, errors, or skips. It covers JWT STOMP authorization and destination
+guards, consultation/family/group chat failure contracts, actuator health and
+metrics authentication, request correlation, and notification service behavior.
+Device reconnect/network recovery, alert delivery, and UAT remain external
+gates.
+
+`AUDIT-GROUP-003` is now verified for its bounded runtime gate. Two disposable
+backend nodes sharing one Redis instance returned 201 for the first member post
+and 429 for the next post through the other node; after Redis restart within the
+five-second slow-mode TTL, the next post remained 429. The fixture used only
+synthetic accounts/group/posts and was fully removed. Production topology and
+device/UAT evidence remain separate gates.
+
+The current backend image also passed a clean disposable PostgreSQL 16/Flyway
+deployment: all 38 recorded migrations succeeded through version 40 and the
+backend health endpoint returned HTTP 200. This provides the live migration
+evidence for GROUP-006, GROUP-007 and SCHEMA-001; approved staging rollback,
+representative data replay and production promotion remain separate gates.
+
+The release contract suite was refreshed with the bundled Python runtime and
+passed 16/16: Compose security 6/6, rollback 2/2, systemd backup 3/3, restore
+3/3, and metrics exporter 2/2. No secret contents were read or printed; this
+does not substitute for approved staging/production operations.
+
+The AI service boundary suite was also refreshed using a disposable target with
+the exact pinned requirements and passed 53/53. It covers auth, chat/OCR/voice
+contracts, provider request handling and input limits without provider
+credentials; the temporary dependency target was removed.
+
+`AUDIT-OBS-001` is now verified for the bounded runtime sanitization gate. A
+disposable backend exercised health, metrics auth/deny and authenticated safe
+404; the resulting log scan found zero raw secret/authorization/token/password,
+health/chat-content, stack-trace or `caused by` pattern lines. No log content was
+printed and the synthetic fixture was removed. Centralized retention, alert
+delivery and longer production traffic review remain operational gates.
+
+The monitoring secret preflight also passed with three disposable synthetic
+files and a valid HTTPS webhook URL; contents were not printed and the temporary
+directory was removed. The bounded `scripts/verify-alertmanager-delivery.sh`
+batch then passed with Alertmanager `v0.27.0`, a disposable bridge-network
+container, and a loopback-only synthetic receiver; the expected synthetic alert
+name was present in the delivered payload and all exact temporary resources were
+removed. The harness now supports `PYTHON_BIN` and Git Bash/Docker Desktop path
+and host routing. This verifies local delivery wiring only, not current-secret
+rotation, approved destination/retention, production delivery/recovery, or
+owner sign-off.
+
+PLAN-S2-03 now has a local owner-decision packet in
+`PROJECT_EXECUTION_CHECKLIST.md`, covering immediate irreversible
+anonymization, a bounded recovery hold, and a legal-hold variant. No policy was
+selected or implemented; retention classes, recovery duration, legal-hold
+authority, restore approval, and audit/notification requirements still require
+an owner decision before enforcement and restored-backup verification.
+
+PLAN-S1-02 is now verified against its stated transition/permission-matrix
+exit: the auth/session, health-domain, booking/consultation, and
+community/moderation batches have runtime and test evidence, including the
+relevant PostgreSQL races and Redis recovery. Realtime reconnect, client/device
+UAT, and release promotion remain separate gates.
+
+Continue with PLAN-S1-03 latency-under-load and legacy-client gates. The
+legacy Android social client currently references `/groups` and `/posts`,
+while the backend exposes `/communities`; treat this as a bounded compatibility
+decision/verification gate, not permission to start a broad migration. The
+active Android community group-directory pagination and booking/consultation
+client pagination, including admin community discovery, are now verified, and the legacy list and auth
+envelope/refresh/logout runtime subgate is otherwise verified;
+active community content and group-request wrappers are also verified against
+their paged contracts;
+vaccination history now consumes all available v2 pages as well;
+appointment history now consumes all available v2 pages before UI splitting;
+the medicine-cabinet loader now consumes all available v2 medicine pages;
+family invitations now consume all available v2 invitation pages;
+the multi-family selector now consumes all available v2 family pages;
+growth records and chart now consume all available v2 pages;
+admin moderation reports now consume v2 metadata through the active paging
+source;
+admin user audit logs now consume all available v2 pages through the active
+repository;
+admin eKYC pending verifications and doctor directory now consume all available
+v2 pages through the active repository;
+community governance audit logs now consume all available pages from the new
+`/communities/{id}/governance-audit-logs/v2` contract through the active
+repository, while the legacy list route remains available for compatibility;
+the focused community suite passed 20/20 and the latest full backend
+regression passed 964/964 with zero failures/errors/skips; the full Android
+gate remains 358/358 with lint and assembleDebug passing;
+a disposable Docker runtime built from the current source also reached healthy
+PostgreSQL/Redis/AI/backend status. Synthetic register/login/me/refresh/logout
+and replay checks returned the expected 201/200/200/200/200/400 contracts;
+protected v2 returned 401 without auth and authenticated `/groups` returned
+404. The disposable backend/AI image IDs were
+`sha256:ed735cfa50109fb57e96c4489f4033d1de3ff7c9918c28037ec4d4ed7757a656`
+and `sha256:a680a8f4423fbe163b61c2796b6e5a2c2042ee9144f14b4de3f7bf0fd049bd9e`;
+all exact containers, network, volumes, disposable images, and synthetic token
+material were removed afterward. This is local runtime evidence, not approved staging/SLO
+evidence;
+The representative article-load rerun then exposed and fixed a real PostgreSQL
+compatibility defect: `Article.content` was annotated as `@Lob` while the schema
+column is `TEXT`, causing `/articles/v2` to return HTTP 500 with `Bad value for
+type long`. Commit `64e69798` removes the OID-oriented mapping and adds a
+regression contract. After rebuilding, 205 synthetic articles returned
+`totalElements=205`, `totalPages=7`, a 25-row final page, and 50/50 v2 HTTP 200
+responses with p95 74.02 ms; ten legacy `/articles` samples all returned 200
+with p95 139.34 ms. The fixture and exact images/containers/network/volumes/
+token file were removed afterward. This is local representative-data evidence,
+not staging/production SLO sign-off;
+remaining work is approved staging/production load evidence, the compatibility or
+deprecation decision, and client/device/UAT gates. Do not claim PLAN-S1-03 or
+the overall stabilization/release objective complete until the remaining
+release evidence, client/device gates, and approved-topology runtime checks
+are resolved.
+Preserve the stabilization scope and prioritize bounded domain transition
+matrices and cross-entity correctness.
+Use Antigravity only for small bounded work, then verify patches locally. Do
+not start React Native migration or broad feature expansion until the
+stabilization checklist and release gates are complete.
