@@ -13,6 +13,7 @@ import com.example.medicare.feature.auth.data.remote.AuthApi
 import com.example.medicare.feature.auth.domain.model.UpdateCurrentUserRequest
 import com.example.medicare.feature.auth.domain.model.UserInfo
 import com.example.medicare.feature.family.data.repository.FamilyRepository
+import com.example.medicare.model.HealthProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -177,6 +178,7 @@ class ProfileViewModel(
                         response.requireData("Không thể tải thông tin tài khoản")
                     }.onSuccess { user ->
                         applyUserInfo(user)
+                        mergePersonalHealthProfile()
                     }.onFailure { error ->
                         _state.update {
                             it.copy(error = error.userMessage("Không thể tải thông tin tài khoản"))
@@ -258,6 +260,30 @@ class ProfileViewModel(
         }
     }
 
+    private suspend fun mergePersonalHealthProfile() {
+        repository.getMyHealthProfile().onSuccess { profile ->
+            applyHealthProfileFallback(profile)
+        }
+    }
+
+    private fun applyHealthProfileFallback(profile: HealthProfile) {
+        _state.update { current ->
+            val profileBirthday = profile.dateOfBirth.orEmpty()
+            val birthday = current.birthday.ifBlank { profileBirthday.toDisplayDateOrBlank() }
+            val age = current.age.ifBlank {
+                profile.age?.toString() ?: profileBirthday.extractAge()
+            }
+            current.copy(
+                fullName = current.fullName.ifBlank { profile.name },
+                birthday = birthday,
+                age = age,
+                gender = current.gender.takeUnless { it.isBlank() || it == "OTHER" } ?: profile.gender.orDefaultGender(),
+                bloodType = current.bloodType.takeUnless { it.isBlank() || it == "UNKNOWN" } ?: profile.bloodType.orDefaultBloodType(),
+                avatarUri = current.avatarUri ?: profile.avatarUrl?.let(Uri::parse),
+            )
+        }
+    }
+
     private fun applyUserInfo(user: UserInfo) {
         sessionManager.saveUserIdSync(user.id)
         sessionManager.saveUserRoleSync(user.role.normalizedRole())
@@ -290,6 +316,9 @@ class ProfileViewModel(
         }
     }
 
+    private fun String.toDisplayDateOrBlank(): String =
+        if (isBlank()) "" else toDisplayDate()
+
     private fun String.extractAge(): String {
         val birthDate = runCatching { LocalDate.parse(this) }.getOrNull() ?: return ""
         return Period.between(birthDate, LocalDate.now(BUSINESS_ZONE)).years.coerceAtLeast(0).toString()
@@ -302,6 +331,12 @@ class ProfileViewModel(
 }
 
 private fun String.normalizedRole(): String = removePrefix("ROLE_").uppercase()
+
+private fun String?.orDefaultGender(): String =
+    takeUnless { it.isNullOrBlank() } ?: "OTHER"
+
+private fun String?.orDefaultBloodType(): String =
+    takeUnless { it.isNullOrBlank() } ?: "UNKNOWN"
 
 sealed interface ProfileEvent {
     data object EditClicked : ProfileEvent

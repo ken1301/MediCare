@@ -92,6 +92,7 @@ fun HomeDashboardScreen(
     onNavigateToAppointment: () -> Unit,
     onNavigateToVaccine: () -> Unit,
     onNavigateToNotifications: () -> Unit,
+    onNavigateToProfile: () -> Unit,
     onNavigateToTask: (DashboardTask) -> Unit
 ) {
     val uiState by viewModel.dashboardState.collectAsState()
@@ -166,7 +167,8 @@ fun HomeDashboardScreen(
                         hasMultipleFamilies = dashboard.families.size > 1,
                         unreadCount = state.unreadCount,
                         onOpenSwitcher = { showFamilySwitcher = true },
-                        onNavigateToNotifications = onNavigateToNotifications
+                        onNavigateToNotifications = onNavigateToNotifications,
+                        onNavigateToProfile = onNavigateToProfile
                     )
 
                     state.warning?.let { warning ->
@@ -287,7 +289,8 @@ fun HomeHeader(
     hasMultipleFamilies: Boolean,
     unreadCount: Int,
     onOpenSwitcher: () -> Unit,
-    onNavigateToNotifications: () -> Unit
+    onNavigateToNotifications: () -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -312,7 +315,9 @@ fun HomeHeader(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(SurfaceHigh),
+                    .background(SurfaceHigh)
+                    .clickable { onNavigateToProfile() }
+                    .semantics { role = Role.Button },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.Person, contentDescription = null, tint = Outline, modifier = Modifier.size(24.dp))
@@ -435,45 +440,105 @@ fun HeroCard(memberCount: Int, unreadCount: Int, medCount: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(240.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF007BFF), Color(0xFF0047AB))))
-            .padding(AppSpacing.x2)
+            .height(220.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF0EA5E9),
+                        Color(0xFF2563EB),
+                        Color(0xFF1D4ED8),
+                    )
+                )
+            )
+            .padding(20.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .size(150.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 48.dp, y = (-56).dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.10f))
+        )
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-42).dp, y = 46.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.08f))
+        )
+
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                Column {
-                    Text(stringResource(R.string.dashboard_today), style = MediCareTextStyles.bodyMd, color = Color.White.copy(alpha = 0.7f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.dashboard_today),
+                        style = MediCareTextStyles.labelMd.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        color = Color.White.copy(alpha = 0.78f)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         if (unreadCount > 0) stringResource(R.string.dashboard_attention) else stringResource(R.string.dashboard_all_good),
-                        style = MediCareTextStyles.headlineLg,
-                        color = Color.White
+                        style = MediCareTextStyles.headlineLg.copy(fontSize = 25.sp, lineHeight = 30.sp),
+                        color = Color.White,
                     )
                 }
-                Icon(Icons.Default.WbSunny, contentDescription = null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(40.dp))
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GlassModule(stringResource(R.string.dashboard_members_stat), memberCount.toString(), Modifier.weight(1f))
-                GlassModule(stringResource(R.string.dashboard_reminders_stat), unreadCount.toString(), Modifier.weight(1f))
-                GlassModule(stringResource(R.string.dashboard_medication_stat), medCount.toString(), Modifier.weight(1f))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlassModule(
+                    label = stringResource(R.string.dashboard_members_stat),
+                    value = memberCount.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                GlassModule(
+                    label = stringResource(R.string.dashboard_reminders_stat),
+                    value = unreadCount.toString(),
+                    modifier = Modifier.weight(1f)
+                )
+                GlassModule(
+                    label = stringResource(R.string.dashboard_medication_stat),
+                    value = medCount.toString(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
 }
 
 @Composable
-fun GlassModule(label: String, value: String, modifier: Modifier) {
+fun GlassModule(
+    label: String,
+    value: String,
+    modifier: Modifier
+) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = 0.2f))
-            .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
-            .padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .height(76.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.16f))
+            .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(label.uppercase(Locale.ROOT), style = MediCareTextStyles.labelSm.copy(fontSize = 9.sp), color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
-        Spacer(modifier = Modifier.height(AppSpacing.xs))
-        Text(value, style = MediCareTextStyles.labelMd, color = Color.White)
+        Text(value, style = MediCareTextStyles.titleLg.copy(fontSize = 20.sp), color = Color.White)
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            label.uppercase(Locale.ROOT),
+            style = MediCareTextStyles.labelSm.copy(fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold),
+            color = Color.White.copy(alpha = 0.78f),
+            textAlign = TextAlign.Center,
+            maxLines = 2
+        )
     }
 }
 
