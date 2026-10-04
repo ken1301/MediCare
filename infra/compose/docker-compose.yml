@@ -91,6 +91,7 @@ services:
       APP_SEED_QA_DEMO_ENABLED: ${APP_SEED_QA_DEMO_ENABLED:-false}
       # No built-in seed password. Provide it explicitly only when QA seeding is enabled.
       APP_SEED_QA_DEMO_DEFAULT_PASSWORD: ${APP_SEED_QA_DEMO_DEFAULT_PASSWORD:-}
+      APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS: ${APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS:-false}
 
       # ── Redis ────────────────────────────────────────────────
       # Point to Docker service name "medicare-redis", NOT localhost

@@ -1,0 +1,448 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { createAppointment, getAppointments } from '../src/api/appointment';
+import { getGrowthChart, getGrowthRecords } from '../src/api/growth';
+import {
+  administerDose,
+  createVaccination,
+  getVaccinations,
+} from '../src/api/vaccination';
+import { AppointmentScreen } from '../src/screens/AppointmentScreen';
+import { GrowthScreen } from '../src/screens/GrowthScreen';
+import { VaccinationScreen } from '../src/screens/VaccinationScreen';
+import { getColors } from '../src/theme/tokens';
+
+jest.mock('../src/api/appointment', () => ({
+  cancelAppointment: jest.fn(),
+  completeAppointment: jest.fn(),
+  createAppointment: jest.fn(),
+  getAppointments: jest.fn(),
+}));
+
+jest.mock('../src/api/growth', () => ({
+  addGrowthRecord: jest.fn(),
+  getGrowthChart: jest.fn(),
+  getGrowthRecords: jest.fn(),
+}));
+
+jest.mock('../src/api/vaccination', () => ({
+  administerDose: jest.fn(),
+  createVaccination: jest.fn(),
+  getVaccinations: jest.fn(),
+}));
+
+const colors = getColors('light');
+const page = <T,>(content: T[]) => ({
+  content,
+  page: 0,
+  size: 50,
+  totalElements: content.length,
+  totalPages: content.length ? 1 : 0,
+  last: true,
+});
+
+describe('P1 screen source states', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it('keeps vaccination behind the selected health-profile guard', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={null}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        children: 'Hoàn tất hồ sơ sức khỏe để theo dõi tiêm chủng.',
+      }),
+    ).not.toHaveLength(0);
+    expect(getVaccinations).not.toHaveBeenCalled();
+  });
+
+  it('renders the vaccination loading state while the paged request is pending', async () => {
+    (getVaccinations as jest.Mock).mockReturnValue(new Promise(() => {}));
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Đang tải lịch tiêm chủng',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('requires review and a valid actual date before recording a vaccine dose', async () => {
+    (getVaccinations as jest.Mock).mockResolvedValue(
+      page([
+        {
+          id: 3,
+          healthProfileId: 7,
+          vaccineName: 'Vắc-xin thử nghiệm',
+          doses: [{ id: 12, doseNumber: 1, status: 'PENDING' }],
+        },
+      ]),
+    );
+    (administerDose as jest.Mock).mockResolvedValue({ id: 3 });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Đánh dấu đã tiêm mũi 1' })
+        .props.onPress();
+    });
+    expect(administerDose).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1' })
+        .props.onChangeText('31/02/2026');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Xác nhận đã tiêm mũi 1' })
+        .props.onPress();
+    });
+    expect(administerDose).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1' })
+        .props.onChangeText('01/01/2026');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Xác nhận đã tiêm mũi 1' })
+        .props.onPress();
+    });
+    expect(administerDose).toHaveBeenCalledWith('access-token', 12, {
+      dateAdministered: '2026-01-01',
+      location: undefined,
+      notes: undefined,
+    });
+  });
+
+  it('shows a local scheduled date and sends backend LocalDate only after validation', async () => {
+    (getVaccinations as jest.Mock).mockResolvedValue(page([]));
+    (createVaccination as jest.Mock).mockResolvedValue({ id: 3 });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Thêm lịch tiêm chủng' })
+        .props.onPress();
+    });
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Ngày dự kiến *' }).props
+        .value,
+    ).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Tên vắc-xin *' })
+        .props.onChangeText('Vắc-xin thử nghiệm');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày dự kiến *' })
+        .props.onChangeText('31/02/2030');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu lịch tiêm' })
+        .props.onPress();
+    });
+    expect(createVaccination).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày dự kiến *' })
+        .props.onChangeText('31/12/2030');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu lịch tiêm' })
+        .props.onPress();
+    });
+    expect(createVaccination).toHaveBeenCalledWith(
+      'access-token',
+      7,
+      expect.objectContaining({
+        vaccineName: 'Vắc-xin thử nghiệm',
+        date: '2030-12-31',
+        status: 'PENDING',
+      }),
+    );
+  });
+
+  it('renders a pending vaccination action from the paged contract', async () => {
+    (getVaccinations as jest.Mock).mockResolvedValue(
+      page([
+        {
+          id: 1,
+          healthProfileId: 7,
+          vaccineName: 'Hexaxim',
+          totalDoses: 2,
+          doses: [
+            {
+              id: 11,
+              doseNumber: 1,
+              scheduledDate: '2026-10-01',
+              status: 'PENDING',
+            },
+          ],
+        },
+      ]),
+    );
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Đánh dấu đã tiêm mũi 1',
+      }),
+    ).not.toHaveLength(0);
+  });
+
+  it('keeps growth records behind the selected health-profile guard', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <GrowthScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={null}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Chưa có chỉ số' }),
+    ).not.toHaveLength(0);
+    expect(getGrowthRecords).not.toHaveBeenCalled();
+    expect(getGrowthChart).not.toHaveBeenCalled();
+  });
+
+  it('renders the bounded growth trend from records and chart points', async () => {
+    (getGrowthRecords as jest.Mock).mockResolvedValue(
+      page([
+        {
+          id: 1,
+          recordDate: '2026-09-20',
+          weightKg: 65,
+          heightCm: 170,
+        },
+      ]),
+    );
+    (getGrowthChart as jest.Mock).mockResolvedValue(
+      page([
+        {
+          recordDate: '2026-09-20',
+          weightKg: 65,
+          heightCm: 170,
+        },
+      ]),
+    );
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <GrowthScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Xu hướng tăng trưởng',
+      }),
+    ).not.toHaveLength(0);
+  });
+
+  it('filters appointment records to the selected health profile', async () => {
+    (getAppointments as jest.Mock).mockResolvedValue(
+      page([
+        {
+          id: 1,
+          healthProfileId: 7,
+          hospitalName: 'Bệnh viện được phép xem',
+          appointmentDate: '2026-09-01T09:00:00Z',
+          status: 'COMPLETED',
+        },
+        {
+          id: 2,
+          healthProfileId: 99,
+          hospitalName: 'Hồ sơ khác không được xem',
+          appointmentDate: '2026-09-02T09:00:00Z',
+          status: 'COMPLETED',
+        },
+      ]),
+    );
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AppointmentScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Bệnh viện được phép xem' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({
+        children: 'Hồ sơ khác không được xem',
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('validates readable local appointment input before sending an Instant', async () => {
+    (getAppointments as jest.Mock).mockResolvedValue(page([]));
+    (createAppointment as jest.Mock).mockResolvedValue({ id: 1 });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AppointmentScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Thêm lịch hẹn' })
+        .props.onPress();
+    });
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Thời gian (ISO 8601) *',
+      }),
+    ).toHaveLength(0);
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày hẹn *' })
+        .props.onChangeText('31/02/2030');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu lịch hẹn' })
+        .props.onPress();
+    });
+    expect(createAppointment).not.toHaveBeenCalled();
+    expect(
+      renderer!.root.findAllByProps({ accessibilityRole: 'alert' }),
+    ).not.toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày hẹn *' })
+        .props.onChangeText('31/12/2030');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Giờ hẹn *' })
+        .props.onChangeText('09:30');
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu lịch hẹn' })
+        .props.onPress();
+    });
+    expect(createAppointment).toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({
+        healthProfileId: 7,
+        appointmentDate: new Date(2030, 11, 31, 9, 30).toISOString(),
+      }),
+    );
+  });
+
+  it('retries a recoverable P1 loading error', async () => {
+    (getAppointments as jest.Mock)
+      .mockRejectedValueOnce(new Error('temporary outage'))
+      .mockResolvedValueOnce(page([]));
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AppointmentScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        children: 'Không thể tải lịch hẹn.',
+      }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Thử tải lại' })
+        .props.onPress();
+    });
+    expect(getAppointments).toHaveBeenCalledTimes(2);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Chưa có lịch hẹn' }),
+    ).not.toHaveLength(0);
+  });
+});

@@ -1,0 +1,250 @@
+# RN local runtime and Docker recovery
+
+This is the local đồ án environment, not a cloud deployment. Legacy Android
+remains the UI reference; RN-0 screenshots passed and `apps/mobile-rn` is now
+the active migration workspace. Keep the legacy app available for parity and
+rollback comparisons.
+
+## Start or recover Docker
+
+```powershell
+powershell.exe -NoProfile -File D:\DoAn1\MediCare\scripts\Start-MediCareDocker.ps1 -Recover
+```
+
+The script probes Engine first, serializes concurrent recovery attempts, and
+does nothing if healthy. When unavailable, it stops only verified Docker
+Desktop processes and quarantines the two known IPC directories. It accepts
+both `.sock` and `.sock.stale`: failure can occur before `.stale` exists.
+Unexpected entries abort recovery. If Docker races the quarantine and recreates
+an empty/allowlisted parent, the script validates and preserves that directory.
+VHDX, volumes, settings and source are not deleted. This is a guarded workaround for recurring Desktop IPC failure, not
+proof that the upstream AF_UNIX bug is fixed. Never run it during an unrelated
+Docker outage without checking the error first.
+
+On this host, the existing `MediCare Docker Runtime Repair` logon task calls
+`D:\DoAn1\medicare-docker-startup-repair.ps1`, which delegates here. Its log is
+`%LOCALAPPDATA%\Docker\medicare-startup-repair.log`. Keep this repository path
+available. The task does not replace opening Docker manually later in a session;
+use the command above if a manual reopen fails.
+
+Do not delete quarantine directories blindly: Windows error 1920 can also
+prevent deleting individual socket entries. Do not reset, prune or remove data
+disks just to reclaim these small IPC artifacts.
+
+## Isolated synthetic backend
+
+Generate once. The RN-local override may resynchronize passwords only for its
+synthetic `@rn-local.example.test` accounts; it never targets real-domain
+accounts or the primary MediCare volumes:
+
+```powershell
+.\scripts\Initialize-RnLocal.ps1
+docker compose --env-file .env.rn-local -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml -f infra/compose/docker-compose.rn-local.yml up -d --build
+.\scripts\Test-RnLocal.ps1
+.\scripts\Test-RnLocalFeatures.ps1
+```
+
+The generated `.env.rn-local` and `.secrets/rn-local-metrics` are ignored by Git.
+All passwords/tokens are random local-only values; never paste them into logs,
+handoff, prompts or commits. The synthetic seed users have addresses under
+`rn-local.example.test`. Local profiles are `qa,prod` (QA seed plus hardened
+runtime), AI/OCR provider calls are disabled, and SMTP credentials are blank.
+
+Backend binds to `127.0.0.1:8080`, PostgreSQL to `127.0.0.1:5434`, Redis to
+`127.0.0.1:6380`. Volumes use the `medicare_rn_local_*` prefix. Compose container
+names still match MediCare's standard stack: do not run this concurrently with
+another MediCare Compose environment. Existing non-RN data volumes are not used.
+
+The auth smoke tests health, anonymous denial, USER/DOCTOR/ADMIN login/identity,
+refresh rotation, replay rejection and logout refresh revocation. It prints
+assertions only. It does not establish Google Sign-In, UI, or production parity.
+The feature smoke is read-only: it checks the patient dashboard, family,
+notifications, profile-owned medication/vaccination/growth/appointment paths,
+community and patient booking paths, plus doctor booking and admin moderation
+list access. It prints only pass markers and does not create or mutate records.
+
+## Device and RN-0 gate
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices -l
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:8080 tcp:8080
+```
+
+After building the debug APK, the repeatable install/tunnel step is:
+
+```powershell
+.\scripts\Test-RnDevice.ps1 -Launch
+```
+
+For multiple connected devices, pass `-Serial <adb-serial>`. The script only
+installs the local RN debug APK and configures reverse ports `8080`/`8081`; it
+does not read or print credentials, tokens or response bodies. It resolves
+`adb.exe` from `PATH` first, then the standard `ANDROID_HOME`/
+`ANDROID_SDK_ROOT` locations.
+
+For the one final closure session, start Metro in a separate terminal and run
+the preparation helper after the device is authorized:
+
+```powershell
+Set-Location D:\DoAn1\MediCare\apps\mobile-rn
+& 'D:\DoAn1\tooling\node-v22.22.1-win-x64\npm.cmd' start
+
+# In another terminal:
+Set-Location D:\DoAn1\MediCare
+.\scripts\Prepare-RnFinalDevice.ps1 -Serial <adb-serial> -WaitSeconds 60
+```
+
+The helper waits briefly for ADB to enumerate the device, installs the already-gated debug APK, configures both reverse
+ports, and places the non-sensitive `MediCare-RN-eKYC-fixture.png` in the
+device Downloads folder. It does not enter any account password or select a
+Google account.
+
+To collect screenshots during the same connection, manually navigate to each
+state and capture the current screen without logcat or API bodies:
+
+```powershell
+.\scripts\Capture-RnDeviceEvidence.ps1 -Serial <adb-serial> -Name 01-login
+.\scripts\Capture-RnDeviceEvidence.ps1 -Serial <adb-serial> -Name 02-home
+```
+
+The script writes PNG plus non-sensitive device metadata under the ignored
+`RN_RUNTIME_EVIDENCE/` directory. Use one capture per named baseline state
+(auth, P0, P1/P2, Google and realtime); OCR is currently deferred. This is designed for one connected
+device session rather than repeated reconnects.
+
+Unlock and authorize the physical device. With this reverse tunnel the existing
+debug `HOST_IP=127.0.0.1` is correct; no legacy source change is needed. The
+complete patient/community reference archive is now under `RN_V2_BASELINE/`.
+Compare RN renders with that archive and record dimensions, SDK level,
+orientation and measurements in `RN_V2_PARITY_BASELINE.md`.
+Use `RN_DEVICE_UAT_CHECKLIST.md` for the ordered one-session auth, P0, role,
+Google, realtime and back-navigation evidence matrix. OCR rows are retained
+only as deferred historical context while the separate AI/OCR track is closed.
+
+For the remaining cold-start measurement, run this after the APK is installed;
+it force-stops/reopens only the RN package and records timing metadata without
+capturing logcat or application data:
+
+```powershell
+.\scripts\Measure-RnDeviceColdStart.ps1 -Runs 3
+```
+
+Before declaring Docker recovery accepted: test the existing task, two
+stop/recovery cycles, Compose health and auth after recovery, then a real Windows
+reboot/logon when the user is ready. Do not reboot an active user session
+silently. RN-0 visual evidence passed on 2026-09-23; proceed to the RN-1
+toolchain preflight below. Keep the archive immutable.
+
+## RN-1 toolchain preflight (after RN-0)
+
+RN-1 is pinned to React Native `0.87.1`, CLI `20.2.0`, Node `22.22.1` LTS and
+JDK 17. On this host use the portable Node runtime at
+`D:\DoAn1\tooling\node-v22.22.1-win-x64` and set `JAVA_HOME` to
+`C:\Users\Hi\.jdks\jbr-17.0.14`; do not use system Node `25.6.1` or PATH Java
+8 for builds. RN-0 has passed. RN-1 now contains the token layer and typed
+local API client; run `npm exec -- tsc --noEmit`, `npm run lint` and
+`npm test -- --runInBand` from `apps/mobile-rn` before a device smoke.
+The checked-in `apps/mobile-rn/.env.example` documents the build-time RN
+endpoint. PowerShell can override it without creating a tracked file:
+
+```powershell
+$env:RN_API_BASE_URL='http://127.0.0.1:8080/api/v1'
+$env:RN_API_TIMEOUT_MS='8000'
+```
+
+On this host Gradle must use a writable workspace cache because Java reports
+an inaccessible default home:
+
+```powershell
+$env:JAVA_HOME='C:\Users\Hi\.jdks\jbr-17.0.14'
+$env:Path="$env:JAVA_HOME\bin;D:\DoAn1\tooling\node-v22.22.1-win-x64;$env:Path"
+$env:GRADLE_USER_HOME='D:\DoAn1\MediCare\.gradle-rn-user'
+$env:JAVA_TOOL_OPTIONS='-Duser.home=D:\DoAn1\MediCare'
+.\gradlew.bat assembleDebug
+```
+
+Device-to-backend verification still requires a connected device and the
+`adb reverse tcp:8080 tcp:8080` tunnel. The RN-local override can resynchronize
+only its synthetic account passwords on startup, so the auth smoke is
+reproducible without deleting volumes. Never use that opt-in against real
+domains or the primary MediCare volumes.
+
+### Source-only RN gate (does not require a device)
+
+Run this gate after a source batch while the phone is unavailable:
+
+```powershell
+Set-Location D:\DoAn1\MediCare
+.\scripts\Test-RnSource.ps1
+```
+
+To skip the host Android lint/build while iterating on JavaScript only, use
+`.\scripts\Test-RnSource.ps1 -SkipAndroid`.
+
+The 2026-09-27 source gate script passed with the accessibility static audit
+(122 Pressable and 23 TextInput controls across RN screens/components/ui), Jest
+`81/81` across 22 suites, a successful Metro bundle, `lintDebug` and
+`assembleDebug`. This proves source/build integrity
+only; it does not substitute for visual, Google, camera, picker, WebSocket or
+physical back-button evidence.
+The App root regression tests also cover onboarding, login, profile setup,
+admin isolation and the authenticated main shell.
+
+Metro may report a stale cache deserialization warning and fall back to a full
+crawl; this is non-fatal when the gate still writes the bundle and ends with
+`[RN] Source gate passed.`
+
+## RN-2 Google Sign-In configuration
+
+RN uses application ID `com.example.medicare.rn`, intentionally separate from
+the legacy `com.example.medicare` package. The current local debug keystore
+fingerprint is:
+
+```text
+SHA-1  5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25
+SHA-256 FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C
+```
+
+That package/SHA-1 pair was registered as an Android OAuth client in the same
+Google project as the backend web client on 2026-09-26. Provider cancellation
+and online sign-in then passed on the physical debug device; provider-offline
+handling remains an open UAT row. The previously supplied SHA-1 for
+`com.example.medicare` is for the legacy package and does not authorize the RN
+package. `RN_GOOGLE_WEB_CLIENT_ID` is a public client ID only; do not place a
+Google client secret, refresh credential or service-account key in the app.
+The debug keystore is intentionally ignored and never committed. After a clone
+on another machine, read that machine's fingerprint instead of copying a
+private key:
+
+```powershell
+keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey `
+  -storepass android -keypass android
+```
+
+Register the resulting SHA-1 for that machine's debug OAuth client.
+Google provider connectivity and Google Play Services are required for the
+real sign-in smoke. The local backend remains reachable through the same
+reverse tunnel after Google returns the ID token.
+
+The Google success capture contains a real test identity and remains under the
+ignored `RN_RUNTIME_EVIDENCE/` directory. Do not commit or publish that evidence.
+
+RN eKYC follows the legacy role flow: a USER opens `Xác thực bác sĩ` from
+Profile, chooses an image certificate, submits the metadata, and becomes a
+pending applicant; an ADMIN then approves or rejects the request. A DOCTOR
+already has the approved role and does not see the applicant action. The
+implementation uses the native document picker and
+`/media/upload?category=doctor-verifications`; physical picker/upload and
+admin approval still require one connected-device closure run.
+
+For the final local device run, combine the RN-local compose override with the
+optional closure fixtures. It adds one newest ACTIVE `ONLINE_CHAT` booking for
+the patient fixture and 120 synthetic notifications for the Notifications
+`FlatList`; the fixture is disabled by default outside
+`docker-compose.rn-local.yml` and contains no production data.
+
+AI Chat and OCR are intentionally disabled for the current RN/local phase:
+`APP_FEATURE_AI_CHAT_ENABLED=false`, `APP_FEATURE_OCR_ENABLED=false`, and the
+RN OCR entrypoint is behind `RN_FEATURE_OCR_ENABLED=false`. Their source is
+preserved for the separate AI/OCR development track; no provider key or OCR
+fixture is required for the current đồ án gate.

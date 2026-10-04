@@ -1,0 +1,363 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  getConsultationMessages,
+  provisionConsultationThread,
+  ConsultationSocket,
+  type ConsultationMessage,
+  type ConsultationThread,
+} from '../api/consultation';
+import { ApiError } from '../api/http';
+import {
+  radius,
+  spacing,
+  typography,
+  type MediCareColors,
+} from '../theme/tokens';
+
+export function ConsultationScreen({
+  colors,
+  accessToken,
+  bookingId,
+  currentUserId,
+  onBack,
+}: {
+  colors: MediCareColors;
+  accessToken: string;
+  bookingId: number;
+  currentUserId?: number;
+  onBack: () => void;
+}) {
+  const [thread, setThread] = useState<ConsultationThread | null>(null);
+  const [messages, setMessages] = useState<ConsultationMessage[]>([]);
+  const [isLoading, setLoading] = useState(true);
+  const [isConnected, setConnected] = useState(false);
+  const [isSending, setSending] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const socketRef = useRef<ConsultationSocket | null>(null);
+  const reconnectAttempt = useRef(0);
+  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectionGeneration = useRef(0);
+
+  const connect = useCallback(
+    (nextThread: ConsultationThread, generation: number) => {
+      if (generation !== connectionGeneration.current) return;
+      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+      socketRef.current?.disconnect();
+      const socket = new ConsultationSocket();
+      socketRef.current = socket;
+      socket.connect(accessToken, nextThread.id, {
+        onConnected: () => {
+          if (generation !== connectionGeneration.current) return;
+          reconnectAttempt.current = 0;
+          setConnected(true);
+          setError(null);
+        },
+        onDisconnected: () => {
+          if (generation !== connectionGeneration.current) return;
+          setConnected(false);
+          if (reconnectAttempt.current >= 5) {
+            setError(
+              'Không thể kết nối phòng tư vấn. Hãy quay lại và thử lại.',
+            );
+            return;
+          }
+          setError(current => current || 'Mất kết nối. Đang thử lại...');
+          const delay = 1000 * 2 ** reconnectAttempt.current;
+          reconnectAttempt.current += 1;
+          reconnectTimer.current = setTimeout(
+            () => connect(nextThread, generation),
+            delay,
+          );
+        },
+        onMessage: message => {
+          if (generation !== connectionGeneration.current) return;
+          setMessages(current =>
+            current.some(item => item.id === message.id)
+              ? current
+              : [...current, message],
+          );
+        },
+        onError: message => {
+          if (generation === connectionGeneration.current) setError(message);
+        },
+      });
+    },
+    [accessToken],
+  );
+
+  useEffect(() => {
+    let active = true;
+    const generation = ++connectionGeneration.current;
+    reconnectAttempt.current = 0;
+    setConnected(false);
+    setError(null);
+    async function load() {
+      if (bookingId <= 0) {
+        setError('Yêu cầu tư vấn không hợp lệ.');
+        setLoading(false);
+        return;
+      }
+      try {
+        const nextThread = await provisionConsultationThread(
+          accessToken,
+          bookingId,
+        );
+        const page = await getConsultationMessages(accessToken, nextThread.id);
+        if (!active || generation !== connectionGeneration.current) return;
+        setThread(nextThread);
+        setMessages(page.content);
+        setLoading(false);
+        connect(nextThread, generation);
+      } catch (requestError) {
+        if (!active || generation !== connectionGeneration.current) return;
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể mở phòng tư vấn.',
+        );
+        setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+      connectionGeneration.current += 1;
+      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+      reconnectTimer.current = null;
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+    };
+  }, [accessToken, bookingId, connect]);
+
+  function send() {
+    const content = draft.trim();
+    if (!thread || !content || !isConnected || isSending) return;
+    setSending(true);
+    const queued = socketRef.current?.send(thread.id, content) ?? false;
+    if (!queued) {
+      setError('Phòng tư vấn chưa sẵn sàng để gửi tin nhắn.');
+    } else {
+      setDraft('');
+    }
+    setSending(false);
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityLabel="Quay lại"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.backButton}
+        >
+          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+        </Pressable>
+        <View style={styles.headerBody}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Phòng tư vấn
+          </Text>
+          <Text
+            style={[
+              styles.subtitle,
+              { color: isConnected ? colors.success : colors.textSecondary },
+            ]}
+          >
+            {isConnected
+              ? 'Đã kết nối'
+              : error
+              ? 'Chưa kết nối'
+              : 'Đang kết nối...'}
+          </Text>
+        </View>
+      </View>
+      {error ? (
+        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+      ) : null}
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
+      ) : !thread ? (
+        <Empty colors={colors} />
+      ) : (
+        <>
+          <ScrollView
+            contentContainerStyle={styles.messageList}
+            keyboardShouldPersistTaps="handled"
+          >
+            {messages.length === 0 ? (
+              <Empty colors={colors} />
+            ) : (
+              messages.map(message => (
+                <MessageBubble
+                  key={message.id}
+                  colors={colors}
+                  message={message}
+                  own={message.senderId === currentUserId}
+                />
+              ))
+            )}
+          </ScrollView>
+          <View style={[styles.composer, { backgroundColor: colors.surface }]}>
+            <TextInput
+              accessibilityLabel="Nội dung tin nhắn"
+              multiline
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Nhập tin nhắn..."
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.outline,
+                  color: colors.text,
+                },
+              ]}
+            />
+            <Pressable
+              accessibilityLabel="Gửi tin nhắn"
+              accessibilityRole="button"
+              disabled={!isConnected || !draft.trim() || isSending}
+              onPress={send}
+              style={[
+                styles.sendButton,
+                { backgroundColor: colors.primary },
+                (!isConnected || !draft.trim()) && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.sendText, { color: colors.onPrimary }]}>
+                Gửi
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function MessageBubble({
+  colors,
+  message,
+  own,
+}: {
+  colors: MediCareColors;
+  message: ConsultationMessage;
+  own: boolean;
+}) {
+  return (
+    <View
+      style={[
+        styles.message,
+        own ? styles.ownMessage : styles.otherMessage,
+        { backgroundColor: own ? colors.primary : colors.surface },
+      ]}
+    >
+      <Text
+        style={[
+          styles.sender,
+          { color: own ? colors.primarySoft : colors.textSecondary },
+        ]}
+      >
+        {message.senderName}
+      </Text>
+      <Text
+        style={[
+          styles.messageText,
+          { color: own ? colors.onPrimary : colors.text },
+        ]}
+      >
+        {message.content}
+      </Text>
+    </View>
+  );
+}
+function Empty({ colors }: { colors: MediCareColors }) {
+  return (
+    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>
+        Chưa có tin nhắn
+      </Text>
+      <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+        Bắt đầu cuộc trò chuyện với bác sĩ.
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: {
+    minHeight: 70,
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  backButton: { width: 44, height: 44, justifyContent: 'center' },
+  backText: { fontSize: 36, lineHeight: 40 },
+  headerBody: { flex: 1 },
+  title: typography.headline,
+  subtitle: typography.bodySmall,
+  error: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    ...typography.bodySmall,
+  },
+  loader: { marginTop: spacing.xxl },
+  messageList: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+  },
+  message: {
+    maxWidth: '84%',
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  ownMessage: { alignSelf: 'flex-end' },
+  otherMessage: { alignSelf: 'flex-start' },
+  sender: typography.bodySmall,
+  messageText: typography.body,
+  composer: {
+    padding: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    maxHeight: 120,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    fontSize: 15,
+    textAlignVertical: 'top',
+  },
+  sendButton: {
+    minHeight: 48,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+  },
+  sendText: typography.label,
+  disabled: { opacity: 0.5 },
+  empty: { borderRadius: radius.md, padding: spacing.lg, margin: spacing.lg },
+  emptyTitle: typography.title,
+  emptyText: { ...typography.body, marginTop: spacing.xs },
+});

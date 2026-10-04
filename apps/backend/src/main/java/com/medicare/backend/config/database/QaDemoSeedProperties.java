@@ -5,6 +5,8 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.Locale;
+
 @Getter
 @Setter
 @Component
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class QaDemoSeedProperties {
 
     private boolean enabled = false;
+    private boolean resetSyntheticPasswords = false;
     private String defaultPassword = "";
     private String adminEmail = "admin@medicare.com";
     private String patientPrimaryEmail = "anhkhoa.vv@gmail.com";
@@ -25,11 +28,19 @@ public class QaDemoSeedProperties {
     private String doctorPediatricFullName = "Bác sĩ Nhi Khoa";
     private String doctorGeneralFullName = "Bác sĩ Đa Khoa";
     private String moderatorFullName = "QA Moderator";
+    private boolean rnClosureFixturesEnabled = false;
+    private int rnClosureLargeNotificationCount = 120;
 
     public String requireDefaultPassword() {
         if (defaultPassword == null || defaultPassword.isBlank()) {
             throw new IllegalStateException("Missing required seed property: app.seed.qa-demo.default-password");
         }
         return defaultPassword.trim();
+    }
+
+    public boolean shouldResetSyntheticPassword(String email) {
+        return resetSyntheticPasswords
+                && email != null
+                && email.trim().toLowerCase(Locale.ROOT).endsWith("@rn-local.example.test");
     }
 }

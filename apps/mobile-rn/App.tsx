@@ -1,0 +1,530 @@
+/**
+ * Sample React Native App
+ * https://github.com/facebook/react-native
+ *
+ * @format
+ */
+
+import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import { AuthSession } from './src/api/auth';
+import { configureAuthRecovery } from './src/api/http';
+import { hasCompletedOnboarding } from './src/auth/session';
+import {
+  refreshStoredSession,
+  restoreStoredSession,
+} from './src/auth/sessionManager';
+import { BottomTabBar, MainTab } from './src/components/BottomTabBar';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { RegisterScreen } from './src/screens/RegisterScreen';
+import { ForgotPasswordScreen } from './src/screens/ForgotPasswordScreen';
+import { AdminLandingScreen } from './src/screens/AdminLandingScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
+import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
+import { FamilyScreen } from './src/screens/FamilyScreen';
+import { MedicationScreen } from './src/screens/MedicationScreen';
+import { OcrScreen } from './src/screens/OcrScreen';
+import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
+import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
+import { NotificationScreen } from './src/screens/NotificationScreen';
+import { MedicalProfileScreen } from './src/screens/MedicalProfileScreen';
+import { VaccinationScreen } from './src/screens/VaccinationScreen';
+import { GrowthScreen } from './src/screens/GrowthScreen';
+import { AppointmentScreen } from './src/screens/AppointmentScreen';
+import { BookingScreen } from './src/screens/BookingScreen';
+import { ConsultationScreen } from './src/screens/ConsultationScreen';
+import { CommunityScreen } from './src/screens/CommunityScreen';
+import { GroupChatScreen } from './src/screens/GroupChatScreen';
+import { MessagesScreen } from './src/screens/MessagesScreen';
+import { FamilyChatScreen } from './src/screens/FamilyChatScreen';
+import { DoctorVerificationScreen } from './src/screens/DoctorVerificationScreen';
+import { SplashScreen } from './src/screens/SplashScreen';
+import type { NotificationItem } from './src/api/notifications';
+import { getColors } from './src/theme/tokens';
+import { resolveNotificationRouting } from './src/navigation/notificationRouting';
+import { OCR_FEATURE_ENABLED } from './src/config/runtime';
+import { resolveRootRoute } from './src/navigation/guards';
+import {
+  resolveBackAction,
+  type ConsultationReturnOverlay,
+  type OverlayRoute,
+} from './src/navigation/backNavigation';
+
+function App() {
+  // The redesign currently uses one tested light palette; dark mode needs its own UAT.
+  const colors = getColors('light');
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [isSessionLoading, setSessionLoading] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [hasOnboarded, setHasOnboarded] = useState(false);
+  const [authRoute, setAuthRoute] = useState<'login' | 'register' | 'forgot'>(
+    'login',
+  );
+  const [adminOverlay, setAdminOverlay] = useState<
+    'moderation' | 'ekyc' | null
+  >(null);
+  const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [activeFamilyId, setActiveFamilyId] = useState<number | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<number | null>(
+    null,
+  );
+  const [consultationReturnOverlay, setConsultationReturnOverlay] =
+    useState<ConsultationReturnOverlay>(null);
+  const [selectedFamilyChat, setSelectedFamilyChat] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
+  const [notificationGroupId, setNotificationGroupId] = useState<number>();
+  const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
+  const rootRoute = resolveRootRoute(session, hasOnboarded);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (rootRoute === 'admin' && adminOverlay) {
+          setAdminOverlay(null);
+          return true;
+        }
+        const action = resolveBackAction({
+          rootRoute,
+          activeTab,
+          activeOverlay,
+          selectedBookingId,
+          consultationReturnOverlay,
+        });
+        if (action.type === 'exit') {
+          return false;
+        }
+        if (action.type === 'open-overlay') {
+          setActiveOverlay(action.overlay);
+        } else if (action.type === 'close-overlay') {
+          setActiveOverlay(null);
+        } else {
+          setActiveTab(action.tab);
+        }
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [
+    activeOverlay,
+    activeTab,
+    adminOverlay,
+    consultationReturnOverlay,
+    rootRoute,
+    selectedBookingId,
+  ]);
+
+  useEffect(() => {
+    let mounted = true;
+    configureAuthRecovery(async () => {
+      const next = await refreshStoredSession();
+      if (!mounted) {
+        return next?.accessToken ?? null;
+      }
+      if (next) {
+        setSession(next);
+      } else {
+        setSession(null);
+        setActiveFamilyId(null);
+        setActiveOverlay(null);
+        setAuthRoute('login');
+        setSessionNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      }
+      return next?.accessToken ?? null;
+    });
+    Promise.all([
+      restoreStoredSession(() => {
+        if (mounted) {
+          setSessionNotice(
+            'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+          );
+        }
+      }),
+      hasCompletedOnboarding(),
+    ])
+      .then(([storedSession, onboarded]) => {
+        if (mounted) {
+          setSession(storedSession);
+          setHasOnboarded(onboarded);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          setSessionLoading(false);
+        }
+      });
+    return () => {
+      mounted = false;
+      configureAuthRecovery(null);
+    };
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView
+        edges={['top', 'left', 'right', 'bottom']}
+        style={[styles.container, { backgroundColor: colors.background }]}
+      >
+        {isSessionLoading ? (
+          <SplashScreen colors={colors} />
+        ) : rootRoute === 'admin' && session ? (
+          adminOverlay === 'moderation' ? (
+            <AdminModerationScreen
+              accessToken={session.accessToken}
+              colors={colors}
+              onBack={() => setAdminOverlay(null)}
+            />
+          ) : adminOverlay === 'ekyc' ? (
+            <AdminEkycScreen
+              accessToken={session.accessToken}
+              colors={colors}
+              onBack={() => setAdminOverlay(null)}
+            />
+          ) : (
+            <AdminLandingScreen
+              colors={colors}
+              session={session}
+              onLoggedOut={() => {
+                setSession(null);
+                setActiveFamilyId(null);
+                setAdminOverlay(null);
+                setAuthRoute('login');
+              }}
+              onOpenModeration={() => setAdminOverlay('moderation')}
+              onOpenEkyc={() => setAdminOverlay('ekyc')}
+            />
+          )
+        ) : rootRoute === 'profile-setup' && session ? (
+          <ProfileSetupScreen
+            colors={colors}
+            session={session}
+            onCompleted={profileId =>
+              setSession({
+                ...session,
+                profileId,
+                isProfileComplete: true,
+              })
+            }
+          />
+        ) : rootRoute === 'main' && session ? (
+          <>
+            {activeOverlay === 'notifications' ? (
+              <NotificationScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                onOpenReference={item =>
+                  openNotificationReference(item, session.user.role, {
+                    onSetTab: tab => {
+                      setActiveOverlay(null);
+                      setActiveTab(tab);
+                    },
+                    onSetOverlay: overlay => setActiveOverlay(overlay),
+                    onSetGroupId: groupId => setNotificationGroupId(groupId),
+                    onSetConsultationBookingId: bookingId => {
+                      setSelectedBookingId(bookingId);
+                      setConsultationReturnOverlay('notifications');
+                      setActiveOverlay('consultation');
+                    },
+                  })
+                }
+              />
+            ) : activeOverlay === 'medications' ? (
+              <MedicationScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                onOpenOcr={
+                  OCR_FEATURE_ENABLED
+                    ? () => setActiveOverlay('ocr')
+                    : undefined
+                }
+                profileId={session.profileId}
+              />
+            ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
+              <OcrScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay('medications')}
+                profileId={session.profileId}
+              />
+            ) : activeOverlay === 'vaccinations' ? (
+              <VaccinationScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                profileId={session.profileId}
+              />
+            ) : activeOverlay === 'growth' ? (
+              <GrowthScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                profileId={session.profileId}
+              />
+            ) : activeOverlay === 'appointments' ? (
+              <AppointmentScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                profileId={session.profileId}
+              />
+            ) : activeOverlay === 'booking' ? (
+              <BookingScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                profileId={session.profileId}
+                role={session.user.role}
+                onOpenConsultation={bookingId => {
+                  setSelectedBookingId(bookingId);
+                  setConsultationReturnOverlay('booking');
+                  setActiveOverlay('consultation');
+                }}
+              />
+            ) : activeOverlay === 'consultation' && selectedBookingId ? (
+              <ConsultationScreen
+                accessToken={session.accessToken}
+                bookingId={selectedBookingId}
+                colors={colors}
+                currentUserId={session.user.id}
+                onBack={() => setActiveOverlay(consultationReturnOverlay)}
+              />
+            ) : activeOverlay === 'medical-profile' ? (
+              <MedicalProfileScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+                onOpenGrowth={() => setActiveOverlay('growth')}
+                onOpenMedication={() => setActiveOverlay('medications')}
+                onOpenAppointments={() => setActiveOverlay('appointments')}
+                onOpenVaccinations={() => setActiveOverlay('vaccinations')}
+              />
+            ) : activeOverlay === 'family-chat' && selectedFamilyChat ? (
+              <FamilyChatScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                currentUserId={session.user.id}
+                familyId={selectedFamilyChat.id}
+                familyName={selectedFamilyChat.name}
+                onBack={() => setActiveOverlay(null)}
+              />
+            ) : activeOverlay === 'doctor-verification' ? (
+              <DoctorVerificationScreen
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+              />
+            ) : (
+              <View style={styles.content}>
+                {activeTab === 'home' ? (
+                  <HomeScreen
+                    accessToken={session.accessToken}
+                    colors={colors}
+                    displayName={
+                      session.user.fullName?.trim() || session.user.email
+                    }
+                    profileId={session.profileId}
+                    activeFamilyId={activeFamilyId}
+                    onOpenFamily={() => setActiveTab('family')}
+                    onOpenNotifications={() =>
+                      setActiveOverlay('notifications')
+                    }
+                    onOpenMedicine={() => setActiveOverlay('medications')}
+                    onOpenAppointment={() => setActiveOverlay('appointments')}
+                    onOpenVaccination={() => setActiveOverlay('vaccinations')}
+                  />
+                ) : activeTab === 'family' ? (
+                  <FamilyScreen
+                    accessToken={session.accessToken}
+                    activeFamilyId={activeFamilyId}
+                    colors={colors}
+                    onSelectFamilyId={setActiveFamilyId}
+                    onOpenMedicine={() => setActiveOverlay('medications')}
+                    onOpenChat={family => {
+                      setSelectedFamilyChat(family);
+                      setActiveOverlay('family-chat');
+                    }}
+                  />
+                ) : activeTab === 'profile' ? (
+                  <ProfileScreen
+                    colors={colors}
+                    session={session}
+                    onOpenMedicalProfile={() =>
+                      setActiveOverlay('medical-profile')
+                    }
+                    onOpenBooking={() => setActiveOverlay('booking')}
+                    onOpenDoctorVerification={() =>
+                      setActiveOverlay('doctor-verification')
+                    }
+                    onLoggedOut={() => {
+                      setSession(null);
+                      setActiveFamilyId(null);
+                      setActiveTab('home');
+                      setAuthRoute('login');
+                    }}
+                  />
+                ) : activeTab === 'messages' ? (
+                  notificationGroupId ? (
+                    <GroupChatScreen
+                      accessToken={session.accessToken}
+                      colors={colors}
+                      currentUserId={session.user.id}
+                      initialGroupId={notificationGroupId}
+                    />
+                  ) : (
+                    <MessagesScreen
+                      accessToken={session.accessToken}
+                      colors={colors}
+                      role={session.user.role}
+                      onOpenConsultation={bookingId => {
+                        setSelectedBookingId(bookingId);
+                        setConsultationReturnOverlay(null);
+                        setActiveOverlay('consultation');
+                      }}
+                    />
+                  )
+                ) : (
+                  <CommunityScreen
+                    accessToken={session.accessToken}
+                    colors={colors}
+                    initialGroupId={notificationGroupId}
+                  />
+                )}
+              </View>
+            )}
+            {activeOverlay === null ? (
+              <BottomTabBar
+                activeTab={activeTab}
+                colors={colors}
+                onSelect={tab => {
+                  setNotificationGroupId(undefined);
+                  setActiveTab(tab);
+                }}
+              />
+            ) : null}
+          </>
+        ) : rootRoute === 'login' ? (
+          authRoute === 'register' ? (
+            <RegisterScreen
+              colors={colors}
+              onBack={() => setAuthRoute('login')}
+              onAuthenticated={authenticatedSession => {
+                setSessionNotice(null);
+                setActiveFamilyId(null);
+                setSession(authenticatedSession);
+              }}
+            />
+          ) : authRoute === 'forgot' ? (
+            <ForgotPasswordScreen
+              colors={colors}
+              onBack={() => setAuthRoute('login')}
+            />
+          ) : (
+            <LoginScreen
+              colors={colors}
+              sessionNotice={sessionNotice}
+              onAuthenticated={authenticatedSession => {
+                setSessionNotice(null);
+                setActiveFamilyId(null);
+                setSession(authenticatedSession);
+              }}
+              onOpenForgotPassword={() => setAuthRoute('forgot')}
+              onOpenRegister={() => setAuthRoute('register')}
+            />
+          )
+        ) : (
+          <OnboardingScreen
+            colors={colors}
+            onComplete={() => {
+              setHasOnboarded(true);
+              setAuthRoute('login');
+            }}
+          />
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+function openNotificationReference(
+  item: NotificationItem,
+  role: AuthSession['user']['role'],
+  actions: {
+    onSetTab: (tab: MainTab) => void;
+    onSetOverlay: (
+      overlay:
+        | 'notifications'
+        | 'medications'
+        | 'vaccinations'
+        | 'appointments'
+        | 'booking'
+        | 'consultation'
+        | 'growth'
+        | 'medical-profile'
+        | 'doctor-verification',
+    ) => void;
+    onSetGroupId: (groupId: number | undefined) => void;
+    onSetConsultationBookingId: (bookingId: number) => void;
+  },
+) {
+  const decision = resolveNotificationRouting(item, role);
+  actions.onSetGroupId(
+    decision.destination === 'group-chat' ||
+      decision.destination === 'group-post'
+      ? decision.groupId
+      : undefined,
+  );
+  switch (decision.destination) {
+    case 'home':
+      actions.onSetTab('home');
+      return;
+    case 'family':
+      actions.onSetTab('family');
+      return;
+    case 'profile':
+      actions.onSetTab('profile');
+      return;
+    case 'medications':
+      actions.onSetOverlay('medications');
+      return;
+    case 'medical-profile':
+      actions.onSetOverlay('medical-profile');
+      return;
+    case 'doctor-verification':
+      actions.onSetOverlay('doctor-verification');
+      return;
+    case 'booking':
+      actions.onSetOverlay('booking');
+      return;
+    case 'consultation':
+      actions.onSetConsultationBookingId(decision.bookingId);
+      return;
+    case 'group-chat':
+      actions.onSetTab('messages');
+      return;
+    case 'group-post':
+      actions.onSetTab('community');
+      return;
+    case 'consume':
+    case 'unhandled':
+      return;
+  }
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
+  },
+});
+
+export default App;

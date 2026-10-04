@@ -1,0 +1,127 @@
+import * as Keychain from 'react-native-keychain';
+import { AuthSession, UserRole } from '../api/auth';
+
+const SESSION_SERVICE = 'com.example.medicare.rn.session';
+const ONBOARDING_SERVICE = 'com.example.medicare.rn.onboarding';
+
+export class SecureStorageError extends Error {
+  constructor(message = 'Secure storage is unavailable on this device.') {
+    super(message);
+    this.name = 'SecureStorageError';
+  }
+}
+
+async function setEncryptedCredential(
+  service: string,
+  username: string,
+  password: string,
+): Promise<void> {
+  const options = {
+    service,
+    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  };
+
+  try {
+    const result = await Keychain.setGenericPassword(username, password, {
+      ...options,
+      storage: Keychain.STORAGE_TYPE.AES_GCM_NO_AUTH,
+    });
+    if (result !== false) {
+      return;
+    }
+  } catch {
+    // Some Android OEM keystores fail to generate an AES-GCM key. Retry below
+    // with the library's encrypted Android Keystore AES-CBC implementation.
+  }
+
+  try {
+    await Keychain.resetGenericPassword({ service });
+    const fallbackResult = await Keychain.setGenericPassword(
+      username,
+      password,
+      {
+        ...options,
+        storage: Keychain.STORAGE_TYPE.AES_CBC,
+      },
+    );
+    if (fallbackResult !== false) {
+      return;
+    }
+  } catch {
+    // Fail closed: authentication tokens must never fall back to plaintext.
+  }
+
+  throw new SecureStorageError();
+}
+
+function isUserRole(value: unknown): value is UserRole {
+  return value === 'USER' || value === 'DOCTOR' || value === 'ADMIN';
+}
+
+function isAuthSession(value: unknown): value is AuthSession {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const session = value as Partial<AuthSession>;
+  return Boolean(
+    typeof session.accessToken === 'string' &&
+      session.accessToken &&
+      typeof session.refreshToken === 'string' &&
+      session.refreshToken &&
+      session.user &&
+      typeof session.user.email === 'string' &&
+      isUserRole(session.user.role),
+  );
+}
+
+export async function saveSession(session: AuthSession): Promise<void> {
+  if (!isAuthSession(session)) {
+    throw new Error('Cannot persist an invalid authentication session.');
+  }
+
+  await setEncryptedCredential(
+    SESSION_SERVICE,
+    session.user.email,
+    JSON.stringify(session),
+  );
+}
+
+export async function loadSession(): Promise<AuthSession | null> {
+  let credentials: Keychain.UserCredentials | false;
+  try {
+    credentials = await Keychain.getGenericPassword({
+      service: SESSION_SERVICE,
+    });
+  } catch {
+    return null;
+  }
+  if (!credentials) {
+    return null;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(credentials.password);
+    return isAuthSession(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearSession(): Promise<void> {
+  await Keychain.resetGenericPassword({ service: SESSION_SERVICE });
+}
+
+export async function hasCompletedOnboarding(): Promise<boolean> {
+  try {
+    const credentials = await Keychain.getGenericPassword({
+      service: ONBOARDING_SERVICE,
+    });
+    return Boolean(credentials && credentials.password === 'completed');
+  } catch {
+    return false;
+  }
+}
+
+export async function markOnboardingCompleted(): Promise<void> {
+  await setEncryptedCredential(ONBOARDING_SERVICE, 'onboarding', 'completed');
+}

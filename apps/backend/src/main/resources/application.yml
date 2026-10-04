@@ -72,7 +72,7 @@ app:
     access-token-expiration: ${JWT_ACCESS_EXPIRATION:900000}
     refresh-token-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
   google:
-    client-id: ${GOOGLE_CLIENT_ID:18905220308-m8gqr5h99mq9jq14obv08gch3e6bqq1m.apps.googleusercontent.com}
+    client-id: ${GOOGLE_CLIENT_ID:848627235778-ksttuv5prb2pvf4gq0dl67igl3lng7rc.apps.googleusercontent.com}
   auth:
     retention:
       cron: ${APP_AUTH_RETENTION_CRON:0 0 * * * *}
@@ -117,6 +117,7 @@ app:
     qa-demo:
       enabled: ${APP_SEED_QA_DEMO_ENABLED:false}
       default-password: ${APP_SEED_QA_DEMO_DEFAULT_PASSWORD:}
+      reset-synthetic-passwords: ${APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS:false}
       admin-email: ${APP_SEED_QA_DEMO_ADMIN_EMAIL:admin@medicare.com}
       patient-primary-email: ${APP_SEED_QA_DEMO_PATIENT_PRIMARY_EMAIL:anhkhoa.vv@gmail.com}
       patient-secondary-email: ${APP_SEED_QA_DEMO_PATIENT_SECONDARY_EMAIL:doletuankiet06@gmail.com}
@@ -130,6 +131,8 @@ app:
       doctor-pediatric-full-name: ${APP_SEED_QA_DEMO_DOCTOR_PEDIATRIC_FULL_NAME:Bác sĩ Nhi Khoa}
       doctor-general-full-name: ${APP_SEED_QA_DEMO_DOCTOR_GENERAL_FULL_NAME:Bác sĩ Đa Khoa}
       moderator-full-name: ${APP_SEED_QA_DEMO_MODERATOR_FULL_NAME:QA Moderator}
+      rn-closure-fixtures-enabled: ${APP_SEED_QA_DEMO_RN_CLOSURE_FIXTURES_ENABLED:false}
+      rn-closure-large-notification-count: ${APP_SEED_QA_DEMO_RN_CLOSURE_LARGE_NOTIFICATION_COUNT:120}
 
 logging:
   pattern:
