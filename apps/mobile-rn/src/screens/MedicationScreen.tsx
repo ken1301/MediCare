@@ -20,6 +20,7 @@ import {
   type MedicationLog,
 } from '../api/medication';
 import { ApiError } from '../api/http';
+import { PickerShortcut } from '../components/PickerShortcut';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import {
@@ -494,6 +495,16 @@ function MedicationEditor({
           />
         </View>
         <View style={styles.editorHalf}>
+          <PickerShortcut
+            colors={colors}
+            label="Chọn ngày bắt đầu uống thuốc"
+            mode="date"
+            format="iso-date"
+            value={draft.startDate}
+            onChange={startDate =>
+              onChange(current => ({ ...current, startDate }))
+            }
+          />
           <EditorField
             colors={colors}
             label="Ngày bắt đầu *"

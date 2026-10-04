@@ -52,6 +52,7 @@ capture logcat or paste tokens/API bodies into the report.
 | `07-notifications` | Open notification center and tap a valid item | Correct scoped destination opens; invalid target is safely consumed | RN-3/RN-5 |
 | `08-medication` | Open Medicine and inspect empty/list/form states | Profile guard, list, add/edit and check-in states work | RN-3 |
 | `09-health-slices` | Visit vaccination, growth and appointment | Loading/empty/error/retry and bounded form states render | RN-4 |
+| `09a-native-date-picker` | Open date/time controls in ProfileSetup, MedicalProfile, medication, vaccination, growth and appointment | Native picker opens; selection updates the field in local calendar order; Cancel leaves it unchanged; manual input remains available; invalid/past/future values are rejected according to each form | RN-4 |
 | `10-booking` | Open booking as USER | Doctor list and patient request flow are role-scoped | RN-4 |
 | `11-doctor` | Re-login as `doctor@rn-local.example.test` | Doctor queue, approval/rejection and verification entrypoint are visible | RN-2/RN-4/RN-5 |
 | `12-admin` | Re-login as `admin@rn-local.example.test` | Admin landing/moderation only; patient shell is inaccessible | RN-2/RN-5 |

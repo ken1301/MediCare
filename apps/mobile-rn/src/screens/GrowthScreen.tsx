@@ -19,6 +19,7 @@ import {
 import { ApiError } from '../api/http';
 import { IconTile } from '../ui/IconTile';
 import { RetryBanner } from '../components/RetryBanner';
+import { PickerShortcut } from '../components/PickerShortcut';
 import {
   radius,
   spacing,
@@ -284,6 +285,17 @@ function GrowthForm({
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm chỉ số
       </Text>
+      <PickerShortcut
+        colors={colors}
+        label="Chọn ngày ghi nhận"
+        mode="date"
+        format="iso-date"
+        value={draft.recordDate}
+        maximumDate={new Date()}
+        onChange={recordDate =>
+          onChange(current => ({ ...current, recordDate }))
+        }
+      />
       <Field
         colors={colors}
         label="Ngày ghi nhận *"
