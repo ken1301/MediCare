@@ -45,6 +45,9 @@ import com.medicare.backend.features.medication.enums.MedicationLogStatus;
 import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
+import com.medicare.backend.features.notification.entity.Notification;
+import com.medicare.backend.features.notification.enums.NotificationType;
+import com.medicare.backend.features.notification.repository.NotificationRepository;
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
 import com.medicare.backend.features.vaccination.entity.VaccinationRecord;
 import com.medicare.backend.features.vaccination.enums.DoseStatus;
@@ -97,6 +100,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final ConsultationThreadRepository consultationThreadRepository;
     private final ConsultationMessageRepository consultationMessageRepository;
     private final AppointmentRepository appointmentRepository;
+    private final NotificationRepository notificationRepository;
 
     @Override
     @Transactional
@@ -128,7 +132,16 @@ public class DatabaseSeeder implements CommandLineRunner {
 
     private User seedUser(String email, String password, String fullName, Role role) {
         String canonicalEmail = canonicalize(email);
-        return userRepository.findByEmail(canonicalEmail).orElseGet(() -> {
+        return userRepository.findByEmail(canonicalEmail).map(user -> {
+            if (seedProperties.shouldResetSyntheticPassword(canonicalEmail)) {
+                user.setPasswordHash(passwordEncoder.encode(password));
+                user.setIsActive(true);
+                user.setIsVerified(true);
+                userRepository.save(user);
+                log.info("Synchronized password for synthetic QA account role={}", user.getRole().name());
+            }
+            return user;
+        }).orElseGet(() -> {
             User newUser = new User();
             newUser.setEmail(canonicalEmail);
             newUser.setPasswordHash(passwordEncoder.encode(password));
@@ -593,7 +606,53 @@ public class DatabaseSeeder implements CommandLineRunner {
             "Phong kham MediCare - Tang 1, Toa nha Y te Xanh, Cau Giay, Ha Noi"
         );
 
+        if (seedProperties.isRnClosureFixturesEnabled()) {
+            ensureRnClosureFixtures(patient1, profileP1, doctor2, thread2);
+        }
+
         log.info("QA booking and consultation seed ensured.");
+    }
+
+    private void ensureRnClosureFixtures(
+        User patient,
+        HealthProfile profile,
+        User doctor,
+        ConsultationThread thread
+    ) {
+        boolean hasActiveOnlineBooking = bookingRequestRepository
+            .findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                patient.getId(),
+                doctor.getId(),
+                BookingRequestType.ONLINE_CHAT,
+                List.of(BookingStatus.ACTIVE)
+            )
+            .isPresent();
+        if (!hasActiveOnlineBooking) {
+            ensureBooking(
+                patient, doctor, profile, BookingRequestType.ONLINE_CHAT, BookingStatus.ACTIVE,
+                "RN closure online consultation", null, null, null, null, null, thread, null
+            );
+        }
+
+        int notificationCount = Math.max(0, seedProperties.getRnClosureLargeNotificationCount());
+        for (long index = 1; index <= notificationCount; index++) {
+            String referenceType = "RN_CLOSURE_LARGE_LIST";
+            if (notificationRepository.existsByUser_IdAndReferenceTypeAndReferenceId(
+                patient.getId(), referenceType, index
+            )) {
+                continue;
+            }
+            notificationRepository.save(Notification.builder()
+                .user(patient)
+                .title("RN synthetic notification " + index)
+                .message("Synthetic local performance fixture item " + index + ".")
+                .type(NotificationType.SYSTEM)
+                .referenceType(referenceType)
+                .referenceId(index)
+                .isRead(false)
+                .build());
+        }
+        log.info("RN closure fixtures ensured: active online consultation and {} notifications.", notificationCount);
     }
 
     private HealthProfile findPrimaryProfile(User user) {

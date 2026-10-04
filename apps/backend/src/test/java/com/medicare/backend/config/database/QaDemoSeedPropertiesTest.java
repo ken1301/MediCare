@@ -21,4 +21,17 @@ class QaDemoSeedPropertiesTest {
 
         assertEquals("DemoPassword123!", properties.requireDefaultPassword());
     }
+
+    @Test
+    void resetSyntheticPassword_requiresExplicitOptInAndSyntheticDomain() {
+        QaDemoSeedProperties properties = new QaDemoSeedProperties();
+
+        assertEquals(false, properties.shouldResetSyntheticPassword("patient@rn-local.example.test"));
+
+        properties.setResetSyntheticPasswords(true);
+
+        assertEquals(true, properties.shouldResetSyntheticPassword(" PATIENT@RN-LOCAL.EXAMPLE.TEST "));
+        assertEquals(false, properties.shouldResetSyntheticPassword("patient@example.com"));
+        assertEquals(false, properties.shouldResetSyntheticPassword(null));
+    }
 }

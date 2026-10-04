@@ -1,0 +1,360 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type NotificationItem,
+} from '../api/notifications';
+import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
+import {
+  radius,
+  spacing,
+  typography,
+  uiColors,
+  type MediCareColors,
+} from '../theme/tokens';
+
+export function NotificationScreen({
+  colors,
+  accessToken,
+  onBack,
+  onOpenReference,
+}: {
+  colors: MediCareColors;
+  accessToken: string;
+  onBack: () => void;
+  onOpenReference?: (item: NotificationItem) => void;
+}) {
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [isLoading, setLoading] = useState(true);
+  const [isMarkingAll, setMarkingAll] = useState(false);
+  const [isLoadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
+  const nextPage = useRef(1);
+  const hasMore = useRef(false);
+  const initialLoadInFlight = useRef(false);
+  const loadMoreInFlight = useRef(false);
+
+  const load = useCallback(async () => {
+    const requestGeneration = ++generation.current;
+    initialLoadInFlight.current = true;
+    loadMoreInFlight.current = false;
+    hasMore.current = false;
+    nextPage.current = 1;
+    setLoading(true);
+    setLoadingMore(false);
+    setError(null);
+    try {
+      const page = await getNotifications(accessToken, 0);
+      if (requestGeneration !== generation.current) return;
+      setItems(page.content);
+      hasMore.current = !page.last && page.content.length > 0;
+    } catch (requestError) {
+      if (requestGeneration !== generation.current) return;
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải thông báo.',
+      );
+    } finally {
+      if (requestGeneration === generation.current) {
+        initialLoadInFlight.current = false;
+        setLoading(false);
+      }
+    }
+  }, [accessToken]);
+
+  const loadMore = useCallback(async () => {
+    if (
+      initialLoadInFlight.current ||
+      loadMoreInFlight.current ||
+      !hasMore.current
+    ) {
+      return;
+    }
+    const requestGeneration = generation.current;
+    const pageNumber = nextPage.current;
+    loadMoreInFlight.current = true;
+    setLoadingMore(true);
+    try {
+      const page = await getNotifications(accessToken, pageNumber);
+      if (requestGeneration !== generation.current) return;
+      setItems(current => {
+        const knownIds = new Set(current.map(item => item.id));
+        return [
+          ...current,
+          ...page.content.filter(item => !knownIds.has(item.id)),
+        ];
+      });
+      nextPage.current = pageNumber + 1;
+      hasMore.current = !page.last && page.content.length > 0;
+      setError(null);
+    } catch (requestError) {
+      if (requestGeneration !== generation.current) return;
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải thêm thông báo.',
+      );
+    } finally {
+      if (requestGeneration === generation.current) {
+        loadMoreInFlight.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    load();
+    return () => {
+      generation.current += 1;
+    };
+  }, [load]);
+
+  async function markAllRead() {
+    setMarkingAll(true);
+    try {
+      await markAllNotificationsRead(accessToken);
+      setItems(current => current.map(item => ({ ...item, isRead: true })));
+    } catch {
+      setError('Không thể đánh dấu tất cả là đã đọc.');
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
+  async function markRead(item: NotificationItem) {
+    if (item.isRead) {
+      onOpenReference?.(item);
+      return;
+    }
+    setItems(current =>
+      current.map(candidate =>
+        candidate.id === item.id ? { ...candidate, isRead: true } : candidate,
+      ),
+    );
+    try {
+      await markNotificationRead(accessToken, item.id);
+      onOpenReference?.(item);
+    } catch {
+      setItems(current =>
+        current.map(candidate =>
+          candidate.id === item.id
+            ? { ...candidate, isRead: false }
+            : candidate,
+        ),
+      );
+      setError('Không thể đánh dấu thông báo.');
+    }
+  }
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityLabel="Quay lại"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.backButton}
+        >
+          <Text style={[styles.backText, { color: colors.text }]}>←</Text>
+        </Pressable>
+        <Text style={[styles.title, { color: colors.primaryStrong }]}>
+          Trung tâm thông báo
+        </Text>
+        <Pressable
+          accessibilityLabel="Làm mới thông báo"
+          accessibilityRole="button"
+          disabled={isLoading || isMarkingAll}
+          onPress={load}
+          style={styles.headerAction}
+        >
+          <Text style={[styles.refreshText, { color: colors.primary }]}>↻</Text>
+        </Pressable>
+      </View>
+
+      {items.some(item => !item.isRead) ? (
+        <Pressable
+          accessibilityLabel="Đánh dấu tất cả đã đọc"
+          accessibilityRole="button"
+          disabled={isMarkingAll}
+          onPress={markAllRead}
+          style={styles.markAllButton}
+        >
+          <Text style={[styles.markAll, { color: colors.primary }]}>
+            {isMarkingAll ? '...' : 'Đọc hết'}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {error ? (
+        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+      ) : null}
+      {isLoading ? (
+        <ActivityIndicator
+          accessibilityLabel="Đang tải thông báo"
+          color={colors.primary}
+          style={styles.loader}
+        />
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={item => String(item.id)}
+          contentContainerStyle={items.length ? styles.list : styles.emptyList}
+          onRefresh={load}
+          refreshing={isLoading}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isLoadingMore ? (
+              <ActivityIndicator
+                accessibilityLabel="Đang tải thêm thông báo"
+                color={colors.primary}
+                style={styles.loader}
+              />
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${item.title}. ${item.message}`}
+              onPress={() => markRead(item)}
+              style={({ pressed }) => [
+                styles.card,
+                { backgroundColor: colors.surface },
+                !item.isRead && {
+                  borderLeftColor: colors.primary,
+                  borderLeftWidth: 4,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                style={[styles.icon, { backgroundColor: colors.primarySoft }]}
+              >
+                <Glyph name="bell" color={colors.primary} size={22} />
+              </View>
+              <View style={styles.cardBody}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                  {item.title}
+                </Text>
+                <Text style={[styles.message, { color: colors.textSecondary }]}>
+                  {item.message}
+                </Text>
+                <Text style={[styles.time, { color: colors.textMuted }]}>
+                  {formatTime(item.createdAt)}
+                </Text>
+              </View>
+              {!item.isRead ? (
+                <View
+                  style={[styles.dot, { backgroundColor: colors.primary }]}
+                />
+              ) : null}
+            </Pressable>
+          )}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Glyph name="bell" color={colors.outline} size={80} />
+              <Text style={[styles.emptyTitle, { color: colors.textMuted }]}>
+                Không có thông báo nào
+              </Text>
+              <Text style={[styles.emptyText, { color: colors.outline }]}>
+                MediCare sẽ cập nhật tại đây khi có lịch hẹn, lời mời gia đình
+                hoặc nhắc nhở mới.
+              </Text>
+            </View>
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+function formatTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('vi-VN');
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 64,
+    paddingHorizontal: spacing.sm,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backText: { fontSize: 30, lineHeight: 34 },
+  title: { ...typography.title, flex: 1, fontSize: 18 },
+  headerAction: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshText: { fontSize: 34, lineHeight: 38, fontWeight: '500' },
+  markAllButton: { alignSelf: 'flex-end', paddingHorizontal: spacing.md },
+  markAll: typography.label,
+  error: {
+    ...typography.bodySmall,
+    marginHorizontal: spacing.md,
+    marginVertical: spacing.sm,
+  },
+  loader: { marginTop: spacing.xxl },
+  list: { paddingBottom: spacing.xxl },
+  emptyList: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  card: {
+    minHeight: 94,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: spacing.md,
+    gap: spacing.md,
+    borderBottomColor: uiColors.divider,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  icon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardBody: { flex: 1 },
+  cardTitle: typography.label,
+  message: { ...typography.bodySmall, marginTop: 2 },
+  time: { ...typography.overline, marginTop: spacing.xs },
+  dot: { width: 9, height: 9, borderRadius: radius.pill },
+  empty: {
+    maxWidth: 340,
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    transform: [{ translateY: -36 }],
+  },
+  emptyTitle: {
+    ...typography.title,
+    fontSize: 18,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  emptyText: {
+    ...typography.bodySmall,
+    marginTop: spacing.xs,
+    textAlign: 'center',
+  },
+  pressed: { opacity: 0.78 },
+});

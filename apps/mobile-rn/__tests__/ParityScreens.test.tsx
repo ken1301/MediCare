@@ -1,0 +1,451 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import { getPatientBookings } from '../src/api/booking';
+import { getCommunityPosts, getMyCommunityGroups } from '../src/api/community';
+import {
+  getFamilyDetail,
+  getMyFamilies,
+  getReceivedInvitations,
+} from '../src/api/family';
+import { getMyHealthProfile } from '../src/api/healthProfile';
+import { getMedications, getTodayMedicationLogs } from '../src/api/medication';
+import { getNotifications } from '../src/api/notifications';
+import type { AuthSession } from '../src/api/auth';
+import { BottomTabBar } from '../src/components/BottomTabBar';
+import { CommunityScreen } from '../src/screens/CommunityScreen';
+import { FamilyScreen } from '../src/screens/FamilyScreen';
+import { MessagesScreen } from '../src/screens/MessagesScreen';
+import { MedicalProfileScreen } from '../src/screens/MedicalProfileScreen';
+import { MedicationScreen } from '../src/screens/MedicationScreen';
+import { NotificationScreen } from '../src/screens/NotificationScreen';
+import { ProfileScreen } from '../src/screens/ProfileScreen';
+import { getColors } from '../src/theme/tokens';
+
+jest.mock('../src/api/family', () => ({
+  createFamily: jest.fn(),
+  getFamilyDetail: jest.fn(),
+  getMyFamilies: jest.fn(),
+  getReceivedInvitations: jest.fn(),
+  handleFamilyInvitation: jest.fn(),
+  joinFamilyByCode: jest.fn(),
+}));
+
+jest.mock('../src/api/community', () => ({
+  createCommunityPost: jest.fn(),
+  createCommunityPostComment: jest.fn(),
+  getCommunityPostComments: jest.fn(),
+  getCommunityPosts: jest.fn(),
+  getDiscoverCommunityGroups: jest.fn(),
+  getMyCommunityGroups: jest.fn(),
+  joinCommunityGroup: jest.fn(),
+  reportCommunityComment: jest.fn(),
+  reportCommunityPost: jest.fn(),
+  toggleCommunityPostLike: jest.fn(),
+}));
+
+jest.mock('../src/api/booking', () => ({
+  getDoctorBookings: jest.fn(),
+  getPatientBookings: jest.fn(),
+}));
+
+jest.mock('../src/api/healthProfile', () => ({
+  getMyHealthProfile: jest.fn(),
+  updateHealthProfile: jest.fn(),
+}));
+
+jest.mock('../src/api/medication', () => ({
+  checkInMedication: jest.fn(),
+  createMedication: jest.fn(),
+  getMedications: jest.fn(),
+  getTodayMedicationLogs: jest.fn(),
+  updateMedication: jest.fn(),
+}));
+
+jest.mock('../src/api/notifications', () => ({
+  getNotifications: jest.fn(),
+  markAllNotificationsRead: jest.fn(),
+  markNotificationRead: jest.fn(),
+}));
+
+jest.mock('../src/auth/sessionManager', () => ({
+  logoutStoredSession: jest.fn().mockResolvedValue(undefined),
+}));
+
+const colors = getColors('light');
+const emptyPage = {
+  content: [],
+  page: 0,
+  size: 30,
+  totalElements: 0,
+  totalPages: 0,
+  last: true,
+};
+const session: AuthSession = {
+  accessToken: 'access-token',
+  refreshToken: 'refresh-token',
+  profileId: 7,
+  isProfileComplete: true,
+  user: {
+    id: 2,
+    email: 'patient@rn-local.example.test',
+    fullName: 'RN Demo Patient',
+    role: 'USER',
+  },
+};
+
+describe('legacy visual hierarchy contracts', () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it('keeps the compact five-tab shell and selected tab semantics', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <BottomTabBar
+          activeTab="community"
+          colors={colors}
+          onSelect={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Cộng đồng' }).props
+        .accessibilityState,
+    ).toEqual({ selected: true });
+    for (const label of [
+      'Trang chủ',
+      'Gia đình',
+      'Cộng đồng',
+      'Tin nhắn',
+      'Tôi',
+    ]) {
+      expect(
+        renderer!.root.findByProps({ accessibilityLabel: label }).props
+          .accessibilityRole,
+      ).toBe('tab');
+      expect(
+        renderer!.root.findByProps({ children: label }).props.numberOfLines,
+      ).toBe(2);
+    }
+  });
+
+  it('keeps Family on the legacy three-section hierarchy', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([
+      {
+        id: 1,
+        name: 'Gia đình A',
+        memberCount: 1,
+        myRole: 'OWNER',
+        ownerName: 'RN Demo Patient',
+      },
+    ]);
+    (getReceivedInvitations as jest.Mock).mockResolvedValue([]);
+    (getFamilyDetail as jest.Mock).mockResolvedValue({
+      id: 1,
+      name: 'Gia đình A',
+      members: [],
+    });
+    const openMedicine = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <FamilyScreen
+          accessToken="access-token"
+          colors={colors}
+          onOpenMedicine={openMedicine}
+        />,
+      );
+    });
+
+    for (const label of ['Thành viên', 'Tủ thuốc', 'Trò chuyện']) {
+      expect(
+        renderer!.root.findByProps({ accessibilityLabel: label }).props
+          .accessibilityRole,
+      ).toBe('tab');
+    }
+    expect(
+      renderer!.root.findAllByProps({ children: 'Gia đình' }),
+    ).not.toHaveLength(0);
+
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Tủ thuốc' })
+        .props.onPress();
+    });
+    expect(
+      renderer!.root.findAllByProps({ children: 'Tủ thuốc gia đình' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Mở tủ thuốc' })
+        .props.onPress();
+    });
+    expect(openMedicine).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Community on Cẩm nang by default and preserves Hội nhóm', async () => {
+    (getMyCommunityGroups as jest.Mock).mockResolvedValue(emptyPage);
+    (getCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CommunityScreen accessToken="access-token" colors={colors} />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Chưa có bài viết' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Hội nhóm' })
+        .props.onPress();
+    });
+    expect(
+      renderer!.root.findAllByProps({ children: 'Cộng đồng' }),
+    ).not.toHaveLength(0);
+  });
+
+  it('keeps Messages as the AI Care/doctor consultation hub', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 11,
+          patientId: 2,
+          patientFullName: 'RN Demo Patient',
+          doctorId: 3,
+          doctorFullName: 'RN Demo Doctor',
+          requestType: 'ONLINE_CHAT',
+          status: 'ACTIVE',
+          note: 'Synthetic consultation',
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    const openConsultation = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          onOpenConsultation={openConsultation}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'AI Care' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'BS. RN Demo Doctor' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({
+          accessibilityLabel: 'Mở tư vấn với RN Demo Doctor',
+        })
+        .props.onPress();
+    });
+    expect(openConsultation).toHaveBeenCalledWith(11);
+  });
+
+  it('does not open consultation for offline or pending bookings', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 12,
+          patientId: 2,
+          patientFullName: 'RN Demo Patient',
+          doctorId: 3,
+          doctorFullName: 'RN Offline Doctor',
+          requestType: 'OFFLINE_CLINIC',
+          status: 'APPROVED',
+          note: 'Synthetic clinic visit',
+        },
+        {
+          id: 13,
+          patientId: 2,
+          patientFullName: 'RN Demo Patient',
+          doctorId: 4,
+          doctorFullName: 'RN Pending Doctor',
+          requestType: 'ONLINE_CHAT',
+          status: 'PENDING',
+          note: 'Synthetic pending consultation',
+        },
+      ],
+      totalElements: 2,
+      totalPages: 1,
+    });
+    const openConsultation = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          onOpenConsultation={openConsultation}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Mở tư vấn với RN Offline Doctor',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Mở tư vấn với RN Pending Doctor',
+      }),
+    ).toHaveLength(0);
+    expect(openConsultation).not.toHaveBeenCalled();
+  });
+
+  it('keeps Profile on account, medical-record and personal-info hierarchy', async () => {
+    const openMedicalProfile = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ProfileScreen
+          colors={colors}
+          session={session}
+          onLoggedOut={jest.fn()}
+          onOpenMedicalProfile={openMedicalProfile}
+          onOpenBooking={jest.fn()}
+          onOpenDoctorVerification={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Thông tin tài khoản' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Thông tin cá nhân' }),
+    ).not.toHaveLength(0);
+    ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Mở hồ sơ y tế' })
+        .props.onPress();
+    });
+    expect(openMedicalProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the legacy notification-center empty state and refresh action', async () => {
+    (getNotifications as jest.Mock).mockResolvedValue(emptyPage);
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <NotificationScreen
+          accessToken="access-token"
+          colors={colors}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Trung tâm thông báo' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Không có thông báo nào' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Làm mới thông báo' })
+        .props.accessibilityRole,
+    ).toBe('button');
+  });
+
+  it('shows one primary CTA for an empty medication schedule', async () => {
+    (getMedications as jest.Mock).mockResolvedValue(emptyPage);
+    (getTodayMedicationLogs as jest.Mock).mockResolvedValue([]);
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MedicationScreen
+          accessToken="access-token"
+          colors={colors}
+          profileId={7}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({ children: 'Lịch uống thuốc' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })
+        .props.accessibilityRole,
+    ).toBe('button');
+    expect(
+      renderer!.root.findAllByProps({ accessibilityLabel: 'Thêm đơn thuốc' }),
+    ).toHaveLength(0);
+  });
+
+  it('restores the four-tab legacy medical-profile hierarchy', async () => {
+    (getMyHealthProfile as jest.Mock).mockResolvedValue({
+      id: 7,
+      fullName: 'RN Demo Patient',
+      dateOfBirth: '2002-01-01',
+      gender: 'OTHER',
+      bloodType: 'A_POSITIVE',
+    });
+    const openMedication = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MedicalProfileScreen
+          accessToken="access-token"
+          colors={colors}
+          onBack={jest.fn()}
+          onOpenMedication={openMedication}
+        />,
+      );
+    });
+
+    for (const label of [
+      'Thông tin',
+      'Tăng trưởng',
+      'Khẩn cấp',
+      'Lịch trình',
+    ]) {
+      expect(
+        renderer!.root.findByProps({ accessibilityLabel: label }).props
+          .accessibilityRole,
+      ).toBe('tab');
+    }
+    expect(
+      renderer!.root.findAllByProps({ children: 'Thông tin cá nhân' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Thông tin sức khỏe' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lịch trình' })
+        .props.onPress();
+    });
+    expect(
+      renderer!.root.findAllByProps({ children: 'Lịch chăm sóc' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lịch uống thuốc' })
+        .props.onPress();
+    });
+    expect(openMedication).toHaveBeenCalledTimes(1);
+  });
+});

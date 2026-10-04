@@ -1,0 +1,298 @@
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import type { AuthSession } from '../api/auth';
+import {
+  createMyHealthProfile,
+  HealthProfileGender,
+  updateHealthProfile,
+} from '../api/healthProfile';
+import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
+import {
+  radius,
+  spacing,
+  typography,
+  type MediCareColors,
+} from '../theme/tokens';
+
+export function ProfileSetupScreen({
+  colors,
+  session,
+  onCompleted,
+}: {
+  colors: MediCareColors;
+  session: AuthSession;
+  onCompleted: (profileId?: number) => void;
+}) {
+  const [fullName, setFullName] = useState(session.user.fullName || '');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<HealthProfileGender | null>(null);
+  const [isSaving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit() {
+    const normalizedName = fullName.trim();
+    const normalizedDate = dateOfBirth.trim();
+    if (
+      !normalizedName ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) ||
+      !gender
+    ) {
+      setError(
+        'Vui lòng nhập họ tên, ngày sinh theo dạng YYYY-MM-DD và giới tính.',
+      );
+      return;
+    }
+
+    setError(null);
+    setSaving(true);
+    try {
+      const payload = {
+        fullName: normalizedName,
+        dateOfBirth: normalizedDate,
+        gender,
+      };
+      const profile = session.profileId
+        ? await updateHealthProfile(
+            session.accessToken,
+            session.profileId,
+            payload,
+          )
+        : await createMyHealthProfile(session.accessToken, payload);
+      onCompleted(profile.id);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tạo hồ sơ. Vui lòng thử lại.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
+        <View style={[styles.logo, { backgroundColor: colors.primarySoft }]}>
+          <Glyph name="profile" color={colors.primary} size={28} />
+        </View>
+        <Text style={[styles.title, { color: colors.text }]}>
+          Hoàn tất hồ sơ sức khỏe
+        </Text>
+        <Text style={[styles.description, { color: colors.textSecondary }]}>
+          Thêm thông tin cơ bản để sử dụng các tính năng chăm sóc phù hợp.
+        </Text>
+
+        <Field
+          label="Họ và tên"
+          value={fullName}
+          onChangeText={setFullName}
+          colors={colors}
+          placeholder="Nguyễn Văn A"
+        />
+        <Field
+          label="Ngày sinh"
+          value={dateOfBirth}
+          onChangeText={setDateOfBirth}
+          colors={colors}
+          placeholder="YYYY-MM-DD"
+          keyboardType="numbers-and-punctuation"
+        />
+        <Text style={[styles.helper, { color: colors.textSecondary }]}>
+          Nhập theo thứ tự năm-tháng-ngày, ví dụ 2000-01-31.
+        </Text>
+
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          Giới tính
+        </Text>
+        <View style={styles.genderRow}>
+          {(['MALE', 'FEMALE', 'OTHER'] as const).map(option => {
+            const selected = gender === option;
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={genderLabel(option)}
+                onPress={() => setGender(option)}
+                style={({ pressed }) => [
+                  styles.genderOption,
+                  {
+                    backgroundColor: selected ? colors.primary : colors.surface,
+                    borderColor: selected ? colors.primary : colors.outline,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.genderText,
+                    {
+                      color: selected ? colors.onPrimary : colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {genderLabel(option)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {error ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.error, { color: colors.error }]}
+          >
+            {error}
+          </Text>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Lưu hồ sơ sức khỏe"
+          disabled={isSaving}
+          onPress={handleSubmit}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            { backgroundColor: colors.primary },
+            pressed && styles.pressed,
+            isSaving && styles.disabled,
+          ]}
+        >
+          {isSaving ? <ActivityIndicator color={colors.onPrimary} /> : null}
+          <Text style={[styles.primaryText, { color: colors.onPrimary }]}>
+            {isSaving ? 'Đang lưu...' : 'Tiếp tục'}
+          </Text>
+        </Pressable>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChangeText,
+  colors,
+  placeholder,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  colors: MediCareColors;
+  placeholder: string;
+  keyboardType?: 'default' | 'numbers-and-punctuation';
+}) {
+  return (
+    <View style={styles.fieldGroup}>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <TextInput
+        accessibilityLabel={label}
+        autoCapitalize={label === 'Họ và tên' ? 'words' : 'none'}
+        keyboardType={keyboardType}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.outline,
+            color: colors.text,
+          },
+        ]}
+        value={value}
+      />
+    </View>
+  );
+}
+
+function genderLabel(gender: HealthProfileGender) {
+  return gender === 'MALE' ? 'Nam' : gender === 'FEMALE' ? 'Nữ' : 'Khác';
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: { flexGrow: 1, padding: spacing.xl, paddingBottom: spacing.xxl },
+  logo: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
+  description: {
+    ...typography.body,
+    marginTop: spacing.xs,
+    marginBottom: spacing.lg,
+  },
+  fieldGroup: { marginBottom: spacing.md },
+  label: { ...typography.label, marginBottom: spacing.xs },
+  input: {
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    fontSize: 16,
+  },
+  helper: {
+    ...typography.bodySmall,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.lg,
+  },
+  genderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  genderOption: {
+    flexGrow: 1,
+    minWidth: 88,
+    minHeight: 52,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  genderText: { ...typography.label, textAlign: 'center' },
+  error: { ...typography.bodySmall, marginBottom: spacing.md },
+  primaryButton: {
+    minHeight: 52,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: 'auto',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  primaryText: { ...typography.label, fontSize: 16, lineHeight: 23 },
+  pressed: { opacity: 0.78 },
+  disabled: { opacity: 0.6 },
+});

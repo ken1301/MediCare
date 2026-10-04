@@ -1,0 +1,481 @@
+import React, { useState } from 'react';
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { AuthSession, login } from '../api/auth';
+import { saveSession, SecureStorageError } from '../auth/session';
+import { ApiError } from '../api/http';
+import { GoogleSignInError, signInWithGoogle } from '../auth/google';
+import {
+  MediCareColors,
+  radius,
+  spacing,
+  typography,
+  uiColors,
+} from '../theme/tokens';
+import { Glyph } from '../ui/Glyph';
+
+const logo = require('../assets/medicare_logo_house.png');
+
+type LoginScreenProps = {
+  colors: MediCareColors;
+  sessionNotice?: string | null;
+  onAuthenticated: (session: AuthSession) => void;
+  onOpenRegister: () => void;
+  onOpenForgotPassword: () => void;
+};
+
+export function LoginScreen({
+  colors,
+  sessionNotice,
+  onAuthenticated,
+  onOpenRegister,
+  onOpenForgotPassword,
+}: LoginScreenProps) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isPasswordVisible, setPasswordVisible] = useState(false);
+  const [isLoading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  async function handleLogin() {
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail || !password) {
+      setErrorMessage('Vui lòng nhập email và mật khẩu.');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const session = await login(normalizedEmail, password);
+      await saveSession(session);
+      onAuthenticated(session);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof SecureStorageError
+          ? 'Không thể lưu phiên đăng nhập an toàn trên thiết bị này.'
+          : error instanceof ApiError
+          ? error.status === 401
+            ? 'Email hoặc mật khẩu không chính xác.'
+            : error.message
+          : 'Không thể kết nối máy chủ. Vui lòng thử lại.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleLogin() {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const session = await signInWithGoogle();
+      await saveSession(session);
+      onAuthenticated(session);
+    } catch (error) {
+      if (error instanceof GoogleSignInError && error.code === 'CANCELLED') {
+        setErrorMessage('Bạn đã hủy đăng nhập bằng Google.');
+      } else if (
+        error instanceof GoogleSignInError &&
+        error.code === 'UNAVAILABLE'
+      ) {
+        setErrorMessage(
+          'Không thể kết nối mạng hoặc máy chủ. Vui lòng thử lại.',
+        );
+      } else if (error instanceof ApiError) {
+        setErrorMessage(error.message);
+      } else if (error instanceof SecureStorageError) {
+        setErrorMessage(
+          'Không thể lưu phiên đăng nhập an toàn trên thiết bị này.',
+        );
+      } else {
+        setErrorMessage('Không thể đăng nhập bằng Google. Vui lòng thử lại.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
+      <View pointerEvents="none" style={styles.decorativeCircleTop} />
+      <View pointerEvents="none" style={styles.decorativeCircleBottom} />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.brandBlock}>
+          <View
+            accessible
+            accessibilityLabel="MediCare"
+            style={styles.brandLogo}
+          >
+            <Image
+              accessible={false}
+              source={logo}
+              resizeMode="contain"
+              style={styles.logo}
+            />
+            <Text style={[styles.wordmark, { color: colors.primary }]}>
+              MediCare
+            </Text>
+          </View>
+          <Text style={[styles.welcome, { color: colors.text }]}>
+            Chào mừng trở lại
+          </Text>
+          <Text style={[styles.welcomeNote, { color: colors.textMuted }]}>
+            Đăng nhập để xem lịch chăm sóc của gia đình.
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.surfaceMuted,
+            },
+          ]}
+        >
+          <FieldLabel colors={colors} text="Email" />
+          <View
+            style={[
+              styles.inputShell,
+              { backgroundColor: colors.surfaceMuted },
+            ]}
+          >
+            <View style={styles.inputIcon}>
+              <Glyph color={colors.textMuted} name="mail" size={22} />
+            </View>
+            <TextInput
+              accessibilityLabel="Email"
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="email@vi-du.com"
+              placeholderTextColor={colors.outline}
+              returnKeyType="next"
+              style={[styles.input, { color: colors.text }]}
+              textContentType="emailAddress"
+              value={email}
+            />
+          </View>
+
+          <FieldLabel colors={colors} text="Mật khẩu" />
+          <View
+            style={[
+              styles.inputShell,
+              { backgroundColor: colors.surfaceMuted },
+            ]}
+          >
+            <View style={styles.inputIcon}>
+              <Glyph color={colors.textMuted} name="lock" size={22} />
+            </View>
+            <TextInput
+              accessibilityLabel="Mật khẩu"
+              autoCapitalize="none"
+              onChangeText={setPassword}
+              placeholder="••••••••"
+              placeholderTextColor={colors.outline}
+              secureTextEntry={!isPasswordVisible}
+              style={[
+                styles.input,
+                styles.passwordInput,
+                { color: colors.text },
+              ]}
+              textContentType="password"
+              value={password}
+            />
+            <Pressable
+              accessibilityLabel={
+                isPasswordVisible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'
+              }
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setPasswordVisible(value => !value)}
+              style={({ pressed }) => [
+                styles.eyeButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Glyph color={colors.textMuted} name="eye" size={24} />
+            </Pressable>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quên mật khẩu?"
+            onPress={onOpenForgotPassword}
+            style={({ pressed }) => [
+              styles.forgotButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.forgotText, { color: colors.primary }]}>
+              Quên mật khẩu?
+            </Text>
+          </Pressable>
+
+          {errorMessage ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.error, { color: colors.error }]}
+            >
+              {errorMessage}
+            </Text>
+          ) : null}
+
+          {sessionNotice ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.sessionNotice, { color: colors.primary }]}
+            >
+              {sessionNotice}
+            </Text>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isLoading ? 'Đang đăng nhập' : 'Đăng nhập'}
+            disabled={isLoading}
+            onPress={handleLogin}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              { backgroundColor: colors.primary },
+              pressed && styles.pressed,
+              isLoading && styles.disabled,
+            ]}
+          >
+            <View style={styles.primaryButtonContent}>
+              <Text style={styles.primaryButtonText}>
+                {isLoading ? 'Đang đăng nhập…' : 'Đăng nhập'}
+              </Text>
+              {!isLoading ? (
+                <Glyph name="arrowRight" color={uiColors.onPrimary} size={20} />
+              ) : null}
+            </View>
+          </Pressable>
+
+          <View style={styles.dividerRow}>
+            <View
+              style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
+            />
+            <Text style={[styles.dividerText, { color: colors.textMuted }]}>
+              hoặc
+            </Text>
+            <View
+              style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
+            />
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đăng nhập bằng Google"
+            disabled={isLoading}
+            onPress={handleGoogleLogin}
+            style={({ pressed }) => [
+              styles.googleButton,
+              { borderColor: colors.surfaceMuted },
+              pressed && styles.pressed,
+              isLoading && styles.disabled,
+            ]}
+          >
+            <Text accessibilityElementsHidden style={styles.googleIcon}>
+              G
+            </Text>
+            <Text style={[styles.googleText, { color: colors.text }]}>
+              Đăng nhập bằng Google
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.registerRow}>
+          <Text
+            style={[styles.registerPrompt, { color: colors.textSecondary }]}
+          >
+            Chưa có tài khoản?
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đăng ký"
+            onPress={onOpenRegister}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Text style={[styles.registerAction, { color: colors.primary }]}>
+              Đăng ký
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function FieldLabel({
+  colors,
+  text,
+}: {
+  colors: MediCareColors;
+  text: string;
+}) {
+  return (
+    <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+      {text}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  decorativeCircleTop: {
+    backgroundColor: uiColors.inputBackground,
+    borderRadius: 220,
+    height: 440,
+    position: 'absolute',
+    right: -155,
+    top: -92,
+    width: 440,
+  },
+  decorativeCircleBottom: {
+    backgroundColor: uiColors.inputBackground,
+    borderRadius: 180,
+    bottom: -130,
+    height: 360,
+    left: -235,
+    position: 'absolute',
+    width: 360,
+  },
+  brandBlock: { alignItems: 'center', marginBottom: spacing.xl },
+  brandLogo: { alignItems: 'center' },
+  logo: { height: 100, width: 104 },
+  wordmark: {
+    ...typography.title,
+    fontSize: 24,
+    lineHeight: 30,
+    marginTop: spacing.xxs,
+  },
+  welcome: { ...typography.title, textAlign: 'center' },
+  welcomeNote: {
+    ...typography.bodySmall,
+    textAlign: 'center',
+    marginTop: spacing.xs,
+  },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.lg,
+  },
+  fieldLabel: { ...typography.label, marginBottom: spacing.xs },
+  inputShell: {
+    alignItems: 'center',
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    minHeight: 56,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  inputIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+    width: 28,
+  },
+  input: { flex: 1, fontSize: 16, minHeight: 52, paddingVertical: 0 },
+  passwordInput: { paddingRight: 4 },
+  eyeButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    minWidth: 48,
+  },
+  forgotButton: {
+    alignSelf: 'flex-end',
+    minHeight: 48,
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  forgotText: typography.label,
+  error: { fontSize: 14, lineHeight: 20, marginBottom: spacing.md },
+  sessionNotice: {
+    fontSize: 15,
+    fontWeight: '600',
+    lineHeight: 21,
+    marginBottom: spacing.md,
+  },
+  primaryButton: {
+    alignItems: 'center',
+    borderRadius: radius.pill,
+    minHeight: 52,
+    justifyContent: 'center',
+    paddingVertical: spacing.xs,
+  },
+  primaryButtonContent: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  primaryButtonText: {
+    color: uiColors.onPrimary,
+    ...typography.label,
+    fontSize: 16,
+    lineHeight: 23,
+  },
+  dividerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginVertical: spacing.lg,
+  },
+  divider: { flex: 1, height: 2 },
+  dividerText: typography.bodySmall,
+  googleButton: {
+    alignItems: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    flexDirection: 'row',
+    minHeight: 52,
+    justifyContent: 'center',
+    paddingVertical: spacing.xs,
+  },
+  googleIcon: {
+    color: uiColors.googleBlue,
+    fontSize: 22,
+    fontWeight: '700',
+    marginRight: spacing.md,
+  },
+  googleText: {
+    ...typography.label,
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  registerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: spacing.xxs,
+    marginTop: spacing.xl,
+  },
+  registerPrompt: typography.bodySmall,
+  registerAction: typography.label,
+  pressed: { opacity: 0.72 },
+  disabled: { opacity: 0.6 },
+});

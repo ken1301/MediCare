@@ -1,0 +1,58 @@
+import type { MainTab } from '../components/BottomTabBar';
+import type { RootRoute } from './guards';
+
+export type OverlayRoute =
+  | 'notifications'
+  | 'medications'
+  | 'ocr'
+  | 'vaccinations'
+  | 'appointments'
+  | 'booking'
+  | 'consultation'
+  | 'growth'
+  | 'medical-profile'
+  | 'family-chat'
+  | 'doctor-verification'
+  | null;
+
+export type BackAction =
+  | { type: 'open-overlay'; overlay: OverlayRoute }
+  | { type: 'close-overlay' }
+  | { type: 'select-tab'; tab: MainTab }
+  | { type: 'exit' };
+
+export type ConsultationReturnOverlay = Exclude<OverlayRoute, 'consultation'>;
+
+export function resolveBackAction({
+  rootRoute,
+  activeTab,
+  activeOverlay,
+  selectedBookingId,
+  consultationReturnOverlay,
+}: {
+  rootRoute: RootRoute;
+  activeTab: MainTab;
+  activeOverlay: OverlayRoute;
+  selectedBookingId?: number | null;
+  consultationReturnOverlay?: ConsultationReturnOverlay;
+}): BackAction {
+  if (rootRoute !== 'main') {
+    return { type: 'exit' };
+  }
+
+  if (activeOverlay === 'consultation' && selectedBookingId) {
+    return consultationReturnOverlay
+      ? { type: 'open-overlay', overlay: consultationReturnOverlay }
+      : { type: 'close-overlay' };
+  }
+  if (activeOverlay === 'ocr') {
+    return { type: 'open-overlay', overlay: 'medications' };
+  }
+  if (activeOverlay) {
+    return { type: 'close-overlay' };
+  }
+  if (activeTab !== 'home') {
+    return { type: 'select-tab', tab: 'home' };
+  }
+  return { type: 'exit' };
+}

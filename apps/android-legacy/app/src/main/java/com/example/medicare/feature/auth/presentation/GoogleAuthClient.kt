@@ -13,7 +13,7 @@ class GoogleAuthClient(private val context: Context) {
 
     private val googleSignInClient by lazy {
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken("18905220308-m8gqr5h99mq9jq14obv08gch3e6bqq1m.apps.googleusercontent.com")
+            .requestIdToken("848627235778-ksttuv5prb2pvf4gq0dl67igl3lng7rc.apps.googleusercontent.com")
             .requestEmail()
             .build()
         GoogleSignIn.getClient(context, gso)

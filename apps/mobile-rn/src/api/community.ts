@@ -1,0 +1,150 @@
+import { requestJson } from './http';
+import type { PageResponse } from './notifications';
+
+export type CommunityGroup = {
+  id: number;
+  name: string;
+  description?: string;
+  category?: string;
+  tags?: string;
+  isPrivate?: boolean;
+  leadDoctorId?: number;
+  leadDoctorName?: string;
+  memberCount: number;
+  joined: boolean;
+  isFrozen?: boolean;
+  latestMessage?: string;
+  latestActivityAt?: string;
+};
+
+export type CommunityPost = {
+  id: number;
+  chatGroupId: number;
+  chatGroupName?: string;
+  authorId?: number;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  authorRole?: string;
+  title?: string;
+  content: string;
+  tags?: string;
+  replyToPostId?: number;
+  imageUrl?: string;
+  createdAt?: string;
+  status?: string;
+  rejectionReason?: string;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+};
+
+export type CreateCommunityPostRequest = {
+  title: string;
+  content: string;
+  tags?: string;
+  imageUrl?: string;
+};
+
+export type CommunityComment = {
+  id: number;
+  groupPostId: number;
+  authorId?: number;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  authorRole?: string;
+  content: string;
+  createdAt?: string;
+};
+
+export type CommunityReportRequest = {
+  reason: string;
+};
+
+export function getMyCommunityGroups(accessToken: string) {
+  return requestJson<PageResponse<CommunityGroup>>(
+    '/communities/v2/my?page=0&size=30',
+    { accessToken },
+  );
+}
+
+export function getDiscoverCommunityGroups(accessToken: string) {
+  return requestJson<PageResponse<CommunityGroup>>(
+    '/communities/v2/discover?page=0&size=30',
+    { accessToken },
+  );
+}
+
+export function joinCommunityGroup(accessToken: string, groupId: number) {
+  return requestJson<CommunityGroup>(`/communities/${groupId}/join`, {
+    method: 'POST',
+    accessToken,
+  });
+}
+
+export function getCommunityPosts(accessToken: string, groupId: number) {
+  return requestJson<PageResponse<CommunityPost>>(
+    `/communities/${groupId}/posts?page=0&size=30`,
+    { accessToken },
+  );
+}
+
+export function createCommunityPost(
+  accessToken: string,
+  groupId: number,
+  body: CreateCommunityPostRequest,
+) {
+  return requestJson<CommunityPost>(`/communities/${groupId}/posts`, {
+    method: 'POST',
+    accessToken,
+    body,
+  });
+}
+
+export function toggleCommunityPostLike(accessToken: string, postId: number) {
+  return requestJson<{ postId: number; likedByMe: boolean; likeCount: number }>(
+    `/communities/posts/${postId}/like`,
+    { method: 'POST', accessToken },
+  );
+}
+
+export function getCommunityPostComments(accessToken: string, postId: number) {
+  return requestJson<PageResponse<CommunityComment>>(
+    `/communities/posts/${postId}/comments?page=0&size=30`,
+    { accessToken },
+  );
+}
+
+export function createCommunityPostComment(
+  accessToken: string,
+  postId: number,
+  content: string,
+) {
+  return requestJson<CommunityComment>(
+    `/communities/posts/${postId}/comments`,
+    { method: 'POST', accessToken, body: { content } },
+  );
+}
+
+export function reportCommunityPost(
+  accessToken: string,
+  postId: number,
+  reason: string,
+) {
+  return requestJson<void>(`/posts/${postId}/report`, {
+    method: 'POST',
+    accessToken,
+    body: { reason } satisfies CommunityReportRequest,
+  });
+}
+
+export function reportCommunityComment(
+  accessToken: string,
+  commentId: number,
+  reason: string,
+) {
+  return requestJson<void>(`/posts/comments/${commentId}/report`, {
+    method: 'POST',
+    accessToken,
+    body: { reason } satisfies CommunityReportRequest,
+  });
+}

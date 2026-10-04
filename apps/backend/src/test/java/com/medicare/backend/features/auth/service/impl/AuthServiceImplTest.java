@@ -42,8 +42,10 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -753,6 +755,44 @@ class AuthServiceImplTest {
 
         assertEquals("google-access-token", response.getAccessToken());
         assertEquals("google-refresh-token", response.getRefreshToken());
+        assertOnlyOutcome("medicare.auth.google.login", "success");
+    }
+
+    @Test
+    void loginWithGoogle_createsPasswordlessGoogleUser() throws Exception {
+        GoogleLoginRequest request = googleLoginRequest("valid-token");
+        GoogleIdToken idToken = googleIdToken(" New.Google@Example.COM ");
+        idToken.getPayload().set("name", "Google User");
+        AuthServiceImpl service = spy(authService);
+        doReturn(idToken).when(service).verifyGoogleIdToken("valid-token");
+
+        when(userRepository.findByEmail("new.google@example.com")).thenReturn(Optional.empty());
+        when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+            User candidate = invocation.getArgument(0);
+            candidate.setId(42L);
+            return candidate;
+        });
+        when(healthProfileRepository.save(any(HealthProfile.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(jwtService.generateToken(any(User.class))).thenReturn("google-access-token");
+        when(refreshTokenSessionService.issue(any(User.class))).thenReturn("google-refresh-token");
+        when(userMapper.toUserInfoResponse(any(User.class))).thenReturn(new UserInfoResponse());
+
+        AuthResponse response = service.loginWithGoogle(request);
+
+        assertEquals("google-access-token", response.getAccessToken());
+        assertEquals("google-refresh-token", response.getRefreshToken());
+        verify(userRepository).save(org.mockito.ArgumentMatchers.argThat(user -> {
+            assertEquals("new.google@example.com", user.getEmail());
+            assertEquals(AuthProvider.GOOGLE, user.getAuthProvider());
+            assertNull(user.getPasswordHash());
+            return true;
+        }));
+        verify(healthProfileRepository).save(org.mockito.ArgumentMatchers.argThat(profile -> {
+            assertEquals("Google User", profile.getFullName());
+            assertTrue(Boolean.FALSE.equals(profile.getIsChild()));
+            return true;
+        }));
         assertOnlyOutcome("medicare.auth.google.login", "success");
     }
 

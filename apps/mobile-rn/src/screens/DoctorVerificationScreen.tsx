@@ -1,0 +1,393 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  getMyDoctorVerification,
+  submitDoctorVerification,
+  type DoctorVerification,
+  type PickedDocument,
+  uploadDoctorVerificationDocument,
+} from '../api/doctorVerification';
+import { ApiError } from '../api/http';
+import { pickDoctorVerificationDocument } from '../native/documentPicker';
+import {
+  radius,
+  spacing,
+  typography,
+  type MediCareColors,
+} from '../theme/tokens';
+
+export function DoctorVerificationScreen({
+  colors,
+  accessToken,
+  onBack,
+}: {
+  colors: MediCareColors;
+  accessToken: string;
+  onBack: () => void;
+}) {
+  const [verification, setVerification] = useState<DoctorVerification | null>(
+    null,
+  );
+  const [certificationNumber, setCertificationNumber] = useState('');
+  const [specialty, setSpecialty] = useState('');
+  const [hospitalName, setHospitalName] = useState('');
+  const [document, setDocument] = useState<PickedDocument | null>(null);
+  const [isLoading, setLoading] = useState(true);
+  const [isSubmitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const loadStatus = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const current = await getMyDoctorVerification(accessToken);
+      setVerification(current);
+      setCertificationNumber(current?.certificationNumber ?? '');
+      setSpecialty(current?.specialty ?? '');
+      setHospitalName(current?.hospitalName ?? '');
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải trạng thái xác thực bác sĩ.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+
+  const status = verification?.status?.toUpperCase();
+  const isLocked =
+    isSubmitting || status === 'PENDING' || status === 'APPROVED';
+  const hasDocument = Boolean(document || verification?.documentUrl);
+
+  async function chooseDocument() {
+    setError(null);
+    setMessage(null);
+    try {
+      const selected = await pickDoctorVerificationDocument();
+      if (selected) {
+        setDocument(selected);
+      }
+    } catch (pickerError) {
+      setError(
+        pickerError instanceof Error
+          ? pickerError.message
+          : 'Không thể chọn ảnh chứng chỉ.',
+      );
+    }
+  }
+
+  async function submit() {
+    if (
+      isLocked ||
+      !certificationNumber.trim() ||
+      !specialty.trim() ||
+      !hospitalName.trim() ||
+      !hasDocument
+    ) {
+      setError('Vui lòng nhập đủ thông tin và chọn ảnh chứng chỉ.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    setMessage('Đang tải ảnh chứng chỉ lên...');
+    try {
+      const documentUrl = document
+        ? (await uploadDoctorVerificationDocument(accessToken, document)).url
+        : verification?.documentUrl;
+      if (!documentUrl) {
+        throw new Error('Không nhận được URL ảnh chứng chỉ.');
+      }
+
+      const next = await submitDoctorVerification(accessToken, {
+        certificationNumber: certificationNumber.trim(),
+        specialty: specialty.trim(),
+        hospitalName: hospitalName.trim(),
+        documentUrl,
+      });
+      setVerification(next);
+      setDocument(null);
+      setMessage('Hồ sơ đã được gửi và đang chờ admin duyệt.');
+    } catch (submitError) {
+      setMessage(null);
+      setError(
+        submitError instanceof ApiError
+          ? submitError.message
+          : submitError instanceof Error
+          ? submitError.message
+          : 'Không thể gửi hồ sơ xác thực bác sĩ.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      style={{ backgroundColor: colors.background }}
+    >
+      <Pressable
+        accessibilityLabel="Quay lại hồ sơ"
+        accessibilityRole="button"
+        onPress={onBack}
+        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+      >
+        <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+      </Pressable>
+
+      <Text style={[styles.title, { color: colors.text }]}>
+        Xác thực bác sĩ
+      </Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        Gửi thông tin và chứng chỉ hành nghề để admin xét duyệt.
+      </Text>
+
+      {isLoading ? (
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
+      ) : (
+        <>
+          <StatusCard colors={colors} verification={verification} />
+          <View style={[styles.card, { backgroundColor: colors.surface }]}>
+            <Field
+              colors={colors}
+              label="Số chứng chỉ hành nghề"
+              value={certificationNumber}
+              editable={!isLocked}
+              onChangeText={value => {
+                setCertificationNumber(value);
+                setError(null);
+              }}
+            />
+            <Field
+              colors={colors}
+              label="Chuyên khoa"
+              value={specialty}
+              editable={!isLocked}
+              onChangeText={value => {
+                setSpecialty(value);
+                setError(null);
+              }}
+            />
+            <Field
+              colors={colors}
+              label="Nơi công tác"
+              value={hospitalName}
+              editable={!isLocked}
+              onChangeText={value => {
+                setHospitalName(value);
+                setError(null);
+              }}
+            />
+
+            <Pressable
+              accessibilityLabel="Chọn ảnh chứng chỉ hành nghề"
+              accessibilityRole="button"
+              disabled={isLocked}
+              onPress={chooseDocument}
+              style={({ pressed }) => [
+                styles.documentButton,
+                { borderColor: colors.primary },
+                pressed && styles.pressed,
+                isLocked && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.documentTitle, { color: colors.primary }]}>
+                {document?.name ||
+                  (verification?.documentUrl
+                    ? 'Đã có chứng chỉ đã tải lên'
+                    : 'Chọn ảnh chứng chỉ')}
+              </Text>
+              <Text style={[styles.documentHint, { color: colors.textMuted }]}>
+                Chỉ chọn ảnh từ thiết bị, không gửi dữ liệu ngoài màn hình này.
+              </Text>
+            </Pressable>
+
+            {message ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[styles.message, { color: colors.primary }]}
+              >
+                {message}
+              </Text>
+            ) : null}
+            {error ? (
+              <Text
+                accessibilityRole="alert"
+                style={[styles.error, { color: colors.error }]}
+              >
+                {error}
+              </Text>
+            ) : null}
+
+            <Pressable
+              accessibilityLabel={
+                isSubmitting ? 'Đang gửi hồ sơ' : 'Gửi hồ sơ xác thực'
+              }
+              accessibilityRole="button"
+              disabled={isLocked}
+              onPress={submit}
+              style={({ pressed }) => [
+                styles.submitButton,
+                { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+                isLocked && styles.disabled,
+              ]}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color={colors.onPrimary} />
+              ) : (
+                <Text style={[styles.submitText, { color: colors.onPrimary }]}>
+                  {status === 'REJECTED'
+                    ? 'Gửi lại hồ sơ'
+                    : 'Gửi hồ sơ xác thực'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function StatusCard({
+  colors,
+  verification,
+}: {
+  colors: MediCareColors;
+  verification: DoctorVerification | null;
+}) {
+  const status = verification?.status?.toUpperCase();
+  const title =
+    status === 'APPROVED'
+      ? 'Hồ sơ đã được duyệt'
+      : status === 'PENDING'
+      ? 'Hồ sơ đang chờ duyệt'
+      : status === 'REJECTED'
+      ? 'Hồ sơ cần gửi lại'
+      : 'Chưa có hồ sơ xác thực';
+  const body =
+    status === 'REJECTED'
+      ? verification?.rejectionReason ||
+        'Vui lòng kiểm tra và cập nhật lại thông tin.'
+      : status === 'APPROVED'
+      ? 'Bạn có thể sử dụng các tính năng dành cho bác sĩ đã xác thực.'
+      : status === 'PENDING'
+      ? 'Thông tin đang được admin kiểm tra.'
+      : 'Hoàn thiện thông tin để gửi hồ sơ cho admin.';
+
+  return (
+    <View style={[styles.statusCard, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.statusTitle, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
+        {body}
+      </Text>
+    </View>
+  );
+}
+
+function Field({
+  colors,
+  label,
+  value,
+  editable,
+  onChangeText,
+}: {
+  colors: MediCareColors;
+  label: string;
+  value: string;
+  editable: boolean;
+  onChangeText: (value: string) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <TextInput
+        accessibilityLabel={label}
+        editable={editable}
+        onChangeText={onChangeText}
+        placeholder={label}
+        placeholderTextColor={colors.outline}
+        style={[
+          styles.input,
+          { borderColor: colors.outline, color: colors.text },
+          !editable && styles.disabledInput,
+        ]}
+        value={value}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: spacing.xl, paddingBottom: 40 },
+  backButton: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  backText: { fontSize: 34, lineHeight: 38 },
+  title: { ...typography.title, fontSize: 28, marginTop: spacing.md },
+  subtitle: { ...typography.body, lineHeight: 22, marginTop: spacing.sm },
+  loader: { marginTop: 48 },
+  statusCard: {
+    borderRadius: radius.md,
+    marginTop: spacing.xl,
+    padding: spacing.lg,
+  },
+  statusTitle: { ...typography.title, fontSize: 18 },
+  statusBody: { ...typography.body, lineHeight: 21, marginTop: spacing.sm },
+  card: { borderRadius: radius.lg, marginTop: spacing.lg, padding: spacing.lg },
+  field: { marginBottom: spacing.md },
+  label: { ...typography.label, marginBottom: spacing.xs },
+  input: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    fontSize: 16,
+    minHeight: 52,
+    paddingHorizontal: spacing.md,
+  },
+  disabledInput: { opacity: 0.55 },
+  documentButton: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    marginTop: spacing.xs,
+    minHeight: 72,
+    padding: spacing.md,
+  },
+  documentTitle: { fontSize: 16, fontWeight: '700' },
+  documentHint: { fontSize: 13, lineHeight: 18, marginTop: 4 },
+  message: { fontSize: 14, lineHeight: 20, marginTop: spacing.md },
+  error: { fontSize: 14, lineHeight: 20, marginTop: spacing.md },
+  submitButton: {
+    alignItems: 'center',
+    borderRadius: radius.pill,
+    minHeight: 52,
+    justifyContent: 'center',
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
+  submitText: { fontSize: 16, fontWeight: '700' },
+  disabled: { opacity: 0.55 },
+  pressed: { opacity: 0.78 },
+});

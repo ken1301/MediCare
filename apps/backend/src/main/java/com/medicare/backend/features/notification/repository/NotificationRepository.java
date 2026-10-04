@@ -13,6 +13,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+    boolean existsByUser_IdAndReferenceTypeAndReferenceId(
+            Long userId, String referenceType, Long referenceId);
+
     @Query("SELECT COUNT(n) FROM Notification n WHERE n.user.id = :userId AND n.isRead = false")
     long countUnreadNotifications(@Param("userId") Long userId);
 

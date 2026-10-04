@@ -12,6 +12,10 @@
 
 # Gradle / Maven build outputs
 .gradle/
+**/.gradle-rn-user/
+/.gradle-rn-user/
+/.android/
+/.m2/
 build/
 target/
 !**/src/main/**/target/
@@ -29,8 +33,13 @@ Thumbs.db
 
 # Node
 node_modules/
+**/.npm-cache/
+/.npm-cache-rn/
 .next/
 out/
+
+# Tooling-local generated state
+**/.bundle/
 
 # Docker and local runtime data
 /backups/
@@ -74,6 +83,8 @@ docs/qa/
 /resources/
 
 # Generated diagnostics and local data
+RN_RUNTIME_EVIDENCE/
+/RN_V2_BASELINE/
 logcat*.txt
 crash*.txt
 *.dumpstream

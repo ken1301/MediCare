@@ -1,0 +1,116 @@
+import { requestJson } from './http';
+import type { PageResponse } from './notifications';
+
+export type DoctorSummary = {
+  id: number;
+  email: string;
+  fullName: string;
+  avatarUrl?: string;
+  certificationNumber?: string;
+  specialty?: string;
+  hospitalName?: string;
+  documentUrl?: string;
+  approvedAt?: string;
+};
+
+export type BookingStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'RESTRICTED'
+  | string;
+export type BookingRequestType = 'ONLINE_CHAT' | 'OFFLINE_CLINIC';
+
+export type Booking = {
+  id: number;
+  patientId: number;
+  patientFullName: string;
+  patientAvatarUrl?: string;
+  doctorId: number;
+  doctorFullName?: string;
+  doctorAvatarUrl?: string;
+  doctorSpecialty?: string;
+  doctorHospitalName?: string;
+  healthProfileId?: number;
+  healthProfileName?: string;
+  requestType: BookingRequestType;
+  status: BookingStatus;
+  note: string;
+  preferredTimeNote?: string;
+  rejectReason?: string;
+  scheduledAt?: string;
+  confirmedLocation?: string;
+  confirmedNote?: string;
+  cancellationReason?: string;
+  appointmentId?: number;
+  appointmentStatus?: string;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type CreateBookingRequest = {
+  doctorId: number;
+  healthProfileId: number;
+  requestType: BookingRequestType;
+  note: string;
+  preferredTimeNote?: string;
+};
+
+export function getDoctors(accessToken: string) {
+  return requestJson<PageResponse<DoctorSummary>>(
+    '/bookings/doctors/v2?page=0&size=30',
+    { accessToken },
+  );
+}
+
+export function getPatientBookings(accessToken: string) {
+  return requestJson<PageResponse<Booking>>(
+    '/bookings/patient/v2?page=0&size=30',
+    { accessToken },
+  );
+}
+
+export function getDoctorBookings(accessToken: string) {
+  return requestJson<PageResponse<Booking>>(
+    '/bookings/doctor/v2?page=0&size=30',
+    { accessToken },
+  );
+}
+
+export function createBooking(accessToken: string, body: CreateBookingRequest) {
+  return requestJson<Booking>('/bookings', {
+    method: 'POST',
+    accessToken,
+    body,
+  });
+}
+
+export function cancelBooking(accessToken: string, bookingId: number) {
+  return requestJson<Booking>(`/bookings/${bookingId}/cancel`, {
+    method: 'POST',
+    accessToken,
+    body: {},
+  });
+}
+
+export function approveBooking(accessToken: string, bookingId: number) {
+  return requestJson<Booking>(`/bookings/${bookingId}/approve`, {
+    method: 'POST',
+    accessToken,
+  });
+}
+
+export function rejectBooking(
+  accessToken: string,
+  bookingId: number,
+  rejectionReason: string,
+) {
+  return requestJson<Booking>(`/bookings/${bookingId}/reject`, {
+    method: 'POST',
+    accessToken,
+    body: { rejectionReason },
+  });
+}

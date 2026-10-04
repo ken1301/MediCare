@@ -1,0 +1,590 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  addGrowthRecord,
+  getGrowthChart,
+  getGrowthRecords,
+  type GrowthChartPoint,
+  type GrowthRecord,
+  type GrowthRecordCreateRequest,
+} from '../api/growth';
+import { ApiError } from '../api/http';
+import { IconTile } from '../ui/IconTile';
+import { RetryBanner } from '../components/RetryBanner';
+import {
+  radius,
+  spacing,
+  typography,
+  type MediCareColors,
+} from '../theme/tokens';
+
+export function GrowthScreen({
+  colors,
+  accessToken,
+  profileId,
+  onBack,
+}: {
+  colors: MediCareColors;
+  accessToken: string;
+  profileId?: number | null;
+  onBack: () => void;
+}) {
+  const [records, setRecords] = useState<GrowthRecord[]>([]);
+  const [chartPoints, setChartPoints] = useState<GrowthChartPoint[]>([]);
+  const [isLoading, setLoading] = useState(true);
+  const [isSaving, setSaving] = useState(false);
+  const [isFormOpen, setFormOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<GrowthRecordCreateRequest>(() =>
+    emptyDraft(),
+  );
+
+  const load = useCallback(async () => {
+    if (!profileId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [recordsPage, chartPage] = await Promise.all([
+        getGrowthRecords(accessToken, profileId),
+        getGrowthChart(accessToken, profileId),
+      ]);
+      setRecords(recordsPage.content);
+      setChartPoints(chartPage.content);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải chỉ số tăng trưởng.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken, profileId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function save() {
+    if (
+      !profileId ||
+      !draft.recordDate ||
+      draft.weightKg <= 0 ||
+      draft.heightCm <= 0
+    ) {
+      setError('Vui lòng nhập ngày, cân nặng và chiều cao hợp lệ.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await addGrowthRecord(accessToken, profileId, {
+        ...draft,
+        notes: draft.notes?.trim() || undefined,
+      });
+      setFormOpen(false);
+      setDraft(emptyDraft());
+      await load();
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể lưu chỉ số tăng trưởng.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      style={{ backgroundColor: colors.background }}
+    >
+      <View style={styles.header}>
+        <Pressable
+          accessibilityLabel="Quay lại"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.backButton}
+        >
+          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+        </Pressable>
+        <View style={styles.headerBody}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Tăng trưởng
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Cân nặng và chiều cao theo hồ sơ đang xem
+          </Text>
+        </View>
+        {profileId ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thêm chỉ số"
+            onPress={() => {
+              setDraft(emptyDraft());
+              setFormOpen(true);
+              setError(null);
+            }}
+            style={({ pressed }) => [
+              styles.addButton,
+              { backgroundColor: colors.primary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.addText, { color: colors.onPrimary }]}>+</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {error ? (
+        <RetryBanner colors={colors} message={error} onRetry={load} />
+      ) : null}
+      {!profileId ? (
+        <Empty colors={colors} />
+      ) : isLoading ? (
+        <ActivityIndicator
+          accessibilityLabel="Đang tải chỉ số tăng trưởng"
+          color={colors.primary}
+          style={styles.loader}
+        />
+      ) : (
+        <>
+          {isFormOpen ? (
+            <GrowthForm
+              colors={colors}
+              draft={draft}
+              isSaving={isSaving}
+              onCancel={() => setFormOpen(false)}
+              onChange={setDraft}
+              onSave={save}
+            />
+          ) : null}
+          {chartPoints.length > 0 ? (
+            <GrowthChart colors={colors} points={chartPoints} />
+          ) : null}
+          {records.length === 0 ? (
+            <Empty colors={colors} />
+          ) : (
+            records.map(record => (
+              <RecordCard key={record.id} colors={colors} record={record} />
+            ))
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function GrowthChart({
+  colors,
+  points,
+}: {
+  colors: MediCareColors;
+  points: GrowthChartPoint[];
+}) {
+  const visiblePoints = [...points]
+    .sort((first, second) => first.recordDate.localeCompare(second.recordDate))
+    .slice(-6);
+  const weights = visiblePoints.map(point => point.weightKg);
+  const heights = visiblePoints.map(point => point.heightCm);
+  const weightRange = range(weights);
+  const heightRange = range(heights);
+
+  return (
+    <View
+      accessibilityLabel="Xu hướng tăng trưởng"
+      style={[styles.chart, { backgroundColor: colors.surface }]}
+    >
+      <Text style={[styles.chartTitle, { color: colors.text }]}>Xu hướng</Text>
+      <Text style={[styles.chartSubtitle, { color: colors.textSecondary }]}>
+        6 lần ghi nhận gần nhất
+      </Text>
+      {visiblePoints.map(point => (
+        <View
+          key={point.recordDate}
+          style={[styles.chartRow, { borderTopColor: colors.outline }]}
+        >
+          <Text style={[styles.chartDate, { color: colors.text }]}>
+            {point.recordDate}
+          </Text>
+          <Text style={[styles.chartValue, { color: colors.textSecondary }]}>
+            {point.weightKg} kg · {point.heightCm} cm
+          </Text>
+          <View style={styles.chartMeasure}>
+            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+              Cân nặng
+            </Text>
+            <View
+              style={[styles.track, { backgroundColor: colors.surfaceLow }]}
+            >
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    backgroundColor: colors.primary,
+                    width: `${barPercent(point.weightKg, weightRange)}%`,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+          <View style={styles.chartMeasure}>
+            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+              Chiều cao
+            </Text>
+            <View
+              style={[styles.track, { backgroundColor: colors.surfaceLow }]}
+            >
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    backgroundColor: colors.success,
+                    width: `${barPercent(point.heightCm, heightRange)}%`,
+                  },
+                ]}
+              />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function GrowthForm({
+  colors,
+  draft,
+  isSaving,
+  onCancel,
+  onChange,
+  onSave,
+}: {
+  colors: MediCareColors;
+  draft: GrowthRecordCreateRequest;
+  isSaving: boolean;
+  onCancel: () => void;
+  onChange: React.Dispatch<React.SetStateAction<GrowthRecordCreateRequest>>;
+  onSave: () => void;
+}) {
+  return (
+    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.formTitle, { color: colors.text }]}>
+        Thêm chỉ số
+      </Text>
+      <Field
+        colors={colors}
+        label="Ngày ghi nhận *"
+        value={draft.recordDate}
+        onChangeText={value =>
+          onChange(current => ({ ...current, recordDate: value }))
+        }
+      />
+      <View style={styles.formRow}>
+        <View style={styles.formHalf}>
+          <Field
+            colors={colors}
+            label="Cân nặng (kg) *"
+            keyboardType="decimal-pad"
+            value={String(draft.weightKg || '')}
+            onChangeText={value =>
+              onChange(current => ({
+                ...current,
+                weightKg: parseNumber(value),
+              }))
+            }
+          />
+        </View>
+        <View style={styles.formHalf}>
+          <Field
+            colors={colors}
+            label="Chiều cao (cm) *"
+            keyboardType="decimal-pad"
+            value={String(draft.heightCm || '')}
+            onChangeText={value =>
+              onChange(current => ({
+                ...current,
+                heightCm: parseNumber(value),
+              }))
+            }
+          />
+        </View>
+      </View>
+      <Field
+        colors={colors}
+        label="Vòng đầu (cm)"
+        keyboardType="decimal-pad"
+        value={
+          draft.headCircumferenceCm ? String(draft.headCircumferenceCm) : ''
+        }
+        onChangeText={value =>
+          onChange(current => ({
+            ...current,
+            headCircumferenceCm: parseOptionalNumber(value),
+          }))
+        }
+      />
+      <Field
+        colors={colors}
+        label="Ghi chú"
+        multiline
+        value={draft.notes || ''}
+        onChangeText={value =>
+          onChange(current => ({ ...current, notes: value }))
+        }
+      />
+      <View style={styles.formActions}>
+        <Pressable
+          accessibilityLabel="Hủy thêm chỉ số tăng trưởng"
+          accessibilityRole="button"
+          onPress={onCancel}
+          style={styles.cancelButton}
+        >
+          <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
+            Hủy
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Lưu chỉ số tăng trưởng"
+          accessibilityRole="button"
+          disabled={isSaving}
+          onPress={onSave}
+          style={({ pressed }) => [
+            styles.saveButton,
+            { backgroundColor: colors.primary },
+            isSaving && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          {isSaving ? (
+            <ActivityIndicator color={colors.onPrimary} />
+          ) : (
+            <Text style={[styles.saveText, { color: colors.onPrimary }]}>
+              Lưu
+            </Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function RecordCard({
+  colors,
+  record,
+}: {
+  colors: MediCareColors;
+  record: GrowthRecord;
+}) {
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.surface, borderColor: colors.outline },
+      ]}
+    >
+      <View style={styles.cardHeader}>
+        <IconTile domain="growth" icon="growth" />
+        <Text style={[styles.recordDate, { color: colors.text }]}>
+          {record.recordDate}
+        </Text>
+      </View>
+      <Text style={[styles.recordText, { color: colors.textSecondary }]}>
+        {record.weightKg} kg · {record.heightCm} cm
+        {record.bmi ? ` · BMI ${record.bmi}` : ''}
+      </Text>
+      {record.isAnomalous ? (
+        <Text style={[styles.warning, { color: colors.error }]}>
+          Cần theo dõi thêm
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Field({
+  colors,
+  label,
+  value,
+  onChangeText,
+  keyboardType,
+  multiline,
+}: {
+  colors: MediCareColors;
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  keyboardType?: 'default' | 'decimal-pad';
+  multiline?: boolean;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <TextInput
+        accessibilityLabel={label}
+        keyboardType={keyboardType}
+        multiline={multiline}
+        onChangeText={onChangeText}
+        placeholderTextColor={colors.textMuted}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.background,
+            borderColor: colors.outline,
+            color: colors.text,
+          },
+          multiline && styles.multiline,
+        ]}
+        value={value}
+      />
+    </View>
+  );
+}
+
+function Empty({ colors }: { colors: MediCareColors }) {
+  return (
+    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>
+        Chưa có chỉ số
+      </Text>
+      <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+        Thêm cân nặng và chiều cao để theo dõi xu hướng tăng trưởng.
+      </Text>
+    </View>
+  );
+}
+
+function emptyDraft(): GrowthRecordCreateRequest {
+  return { recordDate: todayIsoDate(), weightKg: 0, heightCm: 0 };
+}
+
+function parseNumber(value: string) {
+  const number = Number(value.trim());
+  return Number.isFinite(number) ? number : 0;
+}
+function parseOptionalNumber(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const number = Number(trimmed);
+  return Number.isFinite(number) ? number : undefined;
+}
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+function range(values: number[]) {
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+function barPercent(value: number, bounds: { min: number; max: number }) {
+  if (bounds.max <= bounds.min) return 72;
+  return Math.max(
+    8,
+    Math.min(100, ((value - bounds.min) / (bounds.max - bounds.min)) * 92 + 8),
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+  header: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  backButton: { width: 48, height: 48, justifyContent: 'center' },
+  backText: { fontSize: 36, lineHeight: 40 },
+  headerBody: { flex: 1 },
+  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
+  subtitle: typography.bodySmall,
+  addButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addText: { fontSize: 28, lineHeight: 30 },
+  loader: { marginVertical: spacing.xl },
+  form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
+  formTitle: typography.section,
+  formRow: { gap: spacing.sm },
+  formHalf: { width: '100%' },
+  field: { gap: spacing.xs },
+  fieldLabel: typography.label,
+  input: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    fontSize: 16,
+  },
+  multiline: {
+    minHeight: 82,
+    textAlignVertical: 'top',
+    paddingTop: spacing.sm,
+  },
+  formActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: spacing.lg,
+    marginTop: spacing.sm,
+  },
+  cancelButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  cancelText: typography.label,
+  saveButton: {
+    minHeight: 48,
+    minWidth: 82,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  saveText: typography.label,
+  disabled: { opacity: 0.65 },
+  pressed: { opacity: 0.78 },
+  card: {
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  recordDate: { ...typography.section, flex: 1 },
+  recordText: typography.body,
+  warning: typography.label,
+  empty: { borderRadius: radius.md, padding: spacing.lg },
+  emptyTitle: typography.title,
+  emptyText: { ...typography.body, marginTop: spacing.xs },
+  chart: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+  chartTitle: typography.section,
+  chartSubtitle: typography.bodySmall,
+  chartRow: {
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  chartDate: typography.label,
+  chartValue: typography.body,
+  chartMeasure: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  trackLabel: { ...typography.bodySmall, width: 78 },
+  track: { flex: 1, height: 7, borderRadius: radius.pill, overflow: 'hidden' },
+  bar: { height: '100%', borderRadius: radius.pill },
+});
