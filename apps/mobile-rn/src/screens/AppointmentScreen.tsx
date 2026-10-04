@@ -18,6 +18,7 @@ import {
 } from '../api/appointment';
 import { ApiError } from '../api/http';
 import { RetryBanner } from '../components/RetryBanner';
+import { PickerShortcut } from '../components/PickerShortcut';
 import {
   radius,
   spacing,
@@ -283,6 +284,15 @@ function AppointmentForm({
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm lịch hẹn
       </Text>
+      <PickerShortcut
+        colors={colors}
+        label="Chọn ngày hẹn"
+        mode="date"
+        format="display-date"
+        value={dateTime.date}
+        minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
+        onChange={date => onDateTimeChange(current => ({ ...current, date }))}
+      />
       <Field
         colors={colors}
         label="Ngày hẹn *"
@@ -296,6 +306,14 @@ function AppointmentForm({
             date: maskDisplayDate(value, current.date),
           }))
         }
+      />
+      <PickerShortcut
+        colors={colors}
+        label="Chọn giờ hẹn"
+        mode="time"
+        format="time"
+        value={dateTime.time}
+        onChange={time => onDateTimeChange(current => ({ ...current, time }))}
       />
       <Field
         colors={colors}

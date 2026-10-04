@@ -20,6 +20,7 @@ import {
 import { ApiError } from '../api/http';
 import { IconTile } from '../ui/IconTile';
 import { RetryBanner } from '../components/RetryBanner';
+import { PickerShortcut } from '../components/PickerShortcut';
 import {
   radius,
   spacing,
@@ -330,6 +331,16 @@ function RecordCard({
                   Ngày thực tế đã tiêm (DD/MM/YYYY). Các mũi tiếp theo có thể
                   được dời lịch.
                 </Text>
+                <PickerShortcut
+                  colors={colors}
+                  label={`Chọn ngày đã tiêm mũi ${dose.doseNumber}`}
+                  mode="date"
+                  format="display-date"
+                  value={administerDate}
+                  maximumDate={new Date()}
+                  onChange={onAdministerDateChange}
+                  disabled={isAdministering}
+                />
                 <TextInput
                   accessibilityLabel={`Ngày đã tiêm mũi ${dose.doseNumber}`}
                   keyboardType="numeric"
@@ -472,6 +483,18 @@ function CreateForm({
           />
         </View>
         <View style={styles.formHalf}>
+          <PickerShortcut
+            colors={colors}
+            label="Chọn ngày dự kiến tiêm"
+            mode="date"
+            format="display-date"
+            value={draft.date}
+            minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
+            onChange={date => {
+              onChange(current => ({ ...current, date }));
+              onDateErrorClear();
+            }}
+          />
           <Field
             colors={colors}
             label="Ngày dự kiến *"

@@ -17,6 +17,7 @@ import {
   updateHealthProfile,
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
+import { PickerShortcut } from '../components/PickerShortcut';
 import { Glyph } from '../ui/Glyph';
 import {
   radius,
@@ -107,6 +108,17 @@ export function ProfileSetupScreen({
           colors={colors}
           placeholder="Nguyễn Văn A"
         />
+        <PickerShortcut
+          colors={colors}
+          label="Chọn ngày sinh"
+          mode="date"
+          format="iso-date"
+          value={dateOfBirth}
+          fallbackDate={new Date(2000, 0, 1)}
+          minimumDate={new Date(1900, 0, 1)}
+          maximumDate={new Date()}
+          onChange={setDateOfBirth}
+        />
         <Field
           label="Ngày sinh"
           value={dateOfBirth}
@@ -116,7 +128,7 @@ export function ProfileSetupScreen({
           keyboardType="numbers-and-punctuation"
         />
         <Text style={[styles.helper, { color: colors.textSecondary }]}>
-          Nhập theo thứ tự năm-tháng-ngày, ví dụ 2000-01-31.
+          Chọn từ lịch hoặc nhập YYYY-MM-DD, ví dụ 2000-01-31.
         </Text>
 
         <Text style={[styles.label, { color: colors.textSecondary }]}>

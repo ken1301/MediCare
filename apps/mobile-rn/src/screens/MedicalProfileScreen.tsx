@@ -16,6 +16,7 @@ import {
   type HealthProfileGender,
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
+import { PickerShortcut } from '../components/PickerShortcut';
 import {
   radius,
   spacing,
@@ -268,6 +269,19 @@ function InfoTab({
           onChangeText={fullName => onChange({ fullName })}
           value={profile.fullName}
         />
+        {editable ? (
+          <PickerShortcut
+            colors={colors}
+            label="Chọn ngày sinh"
+            mode="date"
+            format="iso-date"
+            value={profile.dateOfBirth}
+            fallbackDate={new Date(2000, 0, 1)}
+            minimumDate={new Date(1900, 0, 1)}
+            maximumDate={new Date()}
+            onChange={dateOfBirth => onChange({ dateOfBirth })}
+          />
+        ) : null}
         <Field
           colors={colors}
           editable={editable}
