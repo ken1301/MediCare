@@ -83,6 +83,7 @@ docs/qa/
 /resources/
 
 # Generated diagnostics and local data
+/ocr-spike/
 RN_RUNTIME_EVIDENCE/
 /RN_V2_BASELINE/
 logcat*.txt
