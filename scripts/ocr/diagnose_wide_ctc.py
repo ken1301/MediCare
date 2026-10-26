@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inspect one wide recognizer batch before spending time on training."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -8,24 +9,24 @@ import paddle
 import yaml
 
 
-PADDLEOCR_SRC = Path(r"D:/HocTap/Projects/NCKH-Medicare/runtime/PaddleOCR-src")
-CONFIG = Path(r"D:/HocTap/Projects/MediCare/scripts/ocr/recognizer_wide_corrected.yml")
-
-sys.path.insert(0, str(PADDLEOCR_SRC))
-
-from ppocr.data import build_dataloader  # noqa: E402
-from ppocr.losses import build_loss  # noqa: E402
-from ppocr.metrics import build_metric  # noqa: E402
-from ppocr.modeling.architectures import build_model  # noqa: E402
-from ppocr.postprocess import build_post_process  # noqa: E402
-from ppocr.utils.logging import get_logger  # noqa: E402
-from ppocr.utils.save_load import load_model  # noqa: E402
-
-
 def main():
-    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--paddleocr-src", required=True, type=Path)
+    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--device", choices=("gpu", "cpu"), default="gpu")
+    args = parser.parse_args()
+
+    sys.path.insert(0, str(args.paddleocr_src.resolve()))
+    from ppocr.data import build_dataloader
+    from ppocr.losses import build_loss
+    from ppocr.modeling.architectures import build_model
+    from ppocr.postprocess import build_post_process
+    from ppocr.utils.logging import get_logger
+    from ppocr.utils.save_load import load_model
+
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     logger = get_logger()
-    paddle.set_device("gpu")
+    paddle.set_device(args.device)
 
     post_process = build_post_process(config["PostProcess"], config["Global"])
     char_num = len(post_process.character)
@@ -34,7 +35,7 @@ def main():
         "NRTRLabelDecode": char_num + 3,
     }
 
-    loader = build_dataloader(config, "Train", "gpu", logger)
+    loader = build_dataloader(config, "Train", args.device, logger)
     model = build_model(config["Architecture"])
     load_model(config, model, model_type="rec")
     loss_func = build_loss(config["Loss"])

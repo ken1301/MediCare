@@ -1,3 +1,5 @@
+# Template only: materialize local paths with prepare_wide_training_config.py before training.
+# Requires the PaddleOCR wide_rec source patch documented in the NO-GO report.
 Global:
   model_name: vaipe_ppocrv5_mobile_rec64_wide_long_corrected
   debug: false
