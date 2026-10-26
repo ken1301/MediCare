@@ -76,6 +76,7 @@ android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
+    compileSdkMinor = rootProject.ext.compileSdkMinorVersion
 
     namespace "com.example.medicare.rn"
     defaultConfig {
