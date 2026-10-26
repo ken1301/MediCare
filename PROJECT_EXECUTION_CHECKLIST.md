@@ -2,23 +2,24 @@
 
 ## Current phase checkpoint — 2026-10-26
 
-- RN-only V1 and the production target remain as recorded below. Source
-  hardening/closeout is on [PR #3](https://github.com/ken1301/MediCare/pull/3),
-  head `e39590cc1de093800ad446cfcf80ac4e69f1baa7`. Production remains **NO-GO**
-  pending the legal, clinical, hosting, migration-rehearsal, and device-UAT
-  gates in `PRODUCTION_READINESS_STATUS.md`.
-- PR #2 (OCR phase closeout) is already merged to `origin/main`; the current
-  closeout branch now contains the latest `origin/main` history.
+- RN-only V1 and the production target remain as recorded below. PR #3 is
+  merged to `main` at `908cbffeff05f39cbc8eae9662668391a0ded492`; local `main`
+  is synchronized. Post-merge migration evidence is recorded below and in
+  `PRODUCTION_READINESS_STATUS.md`. Production remains **NO-GO** pending the gates in
+  `PRODUCTION_READINESS_STATUS.md`.
+- PR #2 (OCR phase closeout) and PR #3 are merged to `main`.
 - Backend focused regression on this checkout: **51 tests passed, 0 failed**
   across WebSocket delivery, consultation authorization, doctor verification,
   expiry policy, and migration contract tests.
 - Full backend Maven suite passed: **1,033 tests, 0 failures, 0 errors,
   3 skipped**. The final run used H2/local fixtures; it does not exercise the
   PostgreSQL migration SQL.
-- The 2026-10-23 disposable PostgreSQL evidence predates the current V42/V43
-  hardening and V44. The current V42–V44 set has **not** been rehearsed; Docker
-  is stopped, so do not treat the previous rehearsal as evidence for these
-  exact migration files.
+- Current V42–V44 were rehearsed on disposable PostgreSQL 16.15 on 2026-10-26.
+  The clean V41-to-V44 replay passed after expected V42 null-profile and V43
+  open-booking guard failures were resolved in synthetic fixtures. V44 unique
+  indexes and append-only audit behavior passed synthetic SQL checks. See
+  `PRODUCTION_READINESS_STATUS.md` for the remaining production-like
+  reconciliation and recovery gate.
 - Latest RN gate passed: Prettier, TypeScript, ESLint, accessibility audit
   (134 Pressable / 28 TextInput), 23-route inventory, Jest **35 suites / 146
   tests**, Metro Android bundle, Android `lintDebug`, and `assembleDebug`.
@@ -28,6 +29,10 @@
 - Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
   passed all eight jobs on the current source commit, including Android
   `lintDebug` and `assembleDebug`.
+- The post-merge disposable migration rehearsal used tmpfs and no volume.
+  Temporary test resources were removed; the 50-volume and four-container
+  inventories match their pre-test baseline. No shared/staging/production DB
+  or live data was accessed.
 
 ## Current release-readiness objective — real-user production (owner decision 2026-10-16)
 
@@ -86,10 +91,10 @@
   Python **16/16**; backend Docker image build passed. `apps/backend/.dockerignore`
   now excludes local `pgdata/`. The 2026-10-23 isolated PostgreSQL 16.15
   rehearsal used the then-current V42/V43 migration contents and a separate
-  migration identity; it does not verify the current V42/V43 hardening or V44.
-   Current V42–V44 rehearsal, device UAT, signed Android release key/artifact,
-   production-like target reconciliation and recovery rehearsal, and production
-   approval remain open. Hosted CI is green for the source head above.
+  migration identity. Current V42–V44 rehearsal passed on 2026-10-26; device
+  UAT, signed Android release key/artifact, production-like target
+  reconciliation and recovery rehearsal, and production approval remain open.
+  Hosted CI is green for the source head above.
 
 ### Independent-doctor onboarding — V1 release gate
 
@@ -155,12 +160,13 @@
       confirmation and credential guards. The runner was invoked successfully
       against a disposable synthetic PostgreSQL database in the completed
       rehearsal below.
-- [ ] Rehearse the current V42–V44 migration files on an authorized disposable
-      PostgreSQL 16.15 database with synthetic fixtures and a distinct migration
-      identity. The 2026-10-23 rehearsal covered earlier V42/V43 contents only;
-      it does not verify the current V42/V43 hardening or V44. Docker is stopped,
-      so this gate remains open. Target-history reconciliation, backup, restore,
-      and forward-fix rehearsal remain separate release gates.
+- [x] Rehearse the current V42–V44 migration files on disposable PostgreSQL
+      16.15 with synthetic fixtures and a distinct migration identity. On
+      2026-10-26, V42's null-profile guard and V43's open-booking guard failed
+      safely and rolled back; after resolving the synthetic fixtures, V42–V44
+      applied. V44 uniqueness and append-only audit checks passed. Target-history
+      reconciliation, backup, restore, and forward-fix rehearsal remain
+      separate release gates.
 - [ ] Legal and clinical owners approve whether this document-only evidence
       set and criteria are sufficient for the actual clinical service, and set
       expiry/recheck, appeal, suspension/revocation, doctor agreement, and any
