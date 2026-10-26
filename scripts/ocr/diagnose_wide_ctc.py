@@ -48,7 +48,7 @@ def main():
     gtc = predicts["gtc"]
     print({
         "batch_shapes": [list(x.shape) for x in batch if hasattr(x, "shape")],
-        "batch_dtypes": [str(x.dtype) for x in batch if hasattr(x, "shape")],
+        "batch_dtypes": [str(x.dtype) for x in batch if hasattr(x, "dtype")],
         "gtc_shape": list(gtc.shape),
     })
     losses = loss_func(predicts, batch)
