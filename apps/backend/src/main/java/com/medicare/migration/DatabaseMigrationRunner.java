@@ -66,11 +66,12 @@ public final class DatabaseMigrationRunner {
         if (url == null || !url.startsWith("jdbc:postgresql://")
                 || username == null || username.isBlank()
                 || password == null || password.isBlank()
+                || runtimeUsername == null || runtimeUsername.isBlank()
                 || username.equals(runtimeUsername)) {
             throw new IllegalStateException(
                     "Migration requires PostgreSQL and separate non-empty "
-                            + "MIGRATION_DATASOURCE_URL/USERNAME/PASSWORD settings and a distinct "
-                            + "database identity from the runtime app.");
+                            + "MIGRATION_DATASOURCE_URL/USERNAME/PASSWORD settings plus a known, "
+                            + "distinct SPRING_DATASOURCE_USERNAME runtime identity.");
         }
 
         Map<String, Object> properties = new LinkedHashMap<>();

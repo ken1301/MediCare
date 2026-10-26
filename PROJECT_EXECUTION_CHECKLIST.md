@@ -42,9 +42,10 @@
   is **not** approval to provision cloud resources, connect production data,
   or launch publicly. The current NO-GO and open gates are tracked in
   `PRODUCTION_READINESS_STATUS.md`.
-- Production app startup now hard-forces Flyway, AI chat, and OCR off even if
-  environment variables attempt to enable them; the one-shot migration mode is
-  separate and requires its own explicit confirmation and migration identity.
+- Production app startup now hard-forces Flyway/baseline off, Hibernate
+  `ddl-auto=validate`, and AI chat/OCR off even if environment variables attempt
+  to change them; the one-shot migration mode is separate and requires its own
+  explicit confirmation and distinct migration identity.
 - AI/OCR default-off behavior is covered in the backend and Python AI service;
   AI tests passed 55/55, and active CI now runs that suite with pinned GitHub
   Actions dependencies. Active CI also compiles both Azure templates with a
@@ -57,9 +58,11 @@
   evidence reviewed, credential/scope assessment, notes, and validity in an
   append-only audit, with detailed audit metadata ADMIN-only. This internal
   document review is not independent proof of authenticity or legal/clinical
-  sufficiency. V42/V43 passed a disposable PostgreSQL 16.15 synthetic
-  rehearsal; reconciliation against the eventual production-like schema and
-  qualified Vietnamese legal/clinical review remain open. Qualified owners must
+  sufficiency. A disposable PostgreSQL rehearsal on 2026-10-23 covered earlier
+  V42/V43 migration contents only; it does not verify the current V42/V43
+  hardening or V44. The current V42–V44 set remains unrehearsed. Reconciliation
+  against the eventual production-like schema and qualified Vietnamese
+  legal/clinical review remain open. Qualified owners must
   approve the evidence set and review criteria, and define expiry/recheck,
   suspension, and doctor-platform terms. Counsel must also determine whether
   the actual service requires a practice-location/facility arrangement despite
@@ -77,11 +80,11 @@
   static accessibility (134 Pressable / 28 TextInput), 23 routes, Metro,
   Android `lintDebug` and `assembleDebug`; AI **55/55**; release-contract
   Python **16/16**; backend Docker image build passed. `apps/backend/.dockerignore`
-  now excludes local `pgdata/`. V42/V43 also passed an isolated PostgreSQL
-  16.15 rehearsal with a separate migration identity, including V42 backfill,
-  fail-closed rollback on ambiguous synthetic ownership, and V43 legacy doctor
-  locking. Device UAT, hosted CI, production-like target reconciliation and
-  recovery rehearsal, and production approval remain open.
+  now excludes local `pgdata/`. The 2026-10-23 isolated PostgreSQL 16.15
+  rehearsal used the then-current V42/V43 migration contents and a separate
+  migration identity; it does not verify the current V42/V43 hardening or V44.
+  Current V42–V44 rehearsal, device UAT, hosted CI, production-like target
+  reconciliation and recovery rehearsal, and production approval remain open.
 
 ### Independent-doctor onboarding — V1 release gate
 
@@ -126,9 +129,10 @@
 - [x] Add the locked-until-re-reviewed V43 rollout for old approvals without a
       matching audit, without fabricating reviewer identity/evidence/validity;
       allow replacement upload when a legacy pending row has missing/purged
-      evidence. The replacement path is covered by local regression tests; V42/
-      V43 migration behavior passed the isolated PostgreSQL 16.15 rehearsal
-      below. Actual target-history reconciliation and backup/recovery remain open.
+      evidence. The replacement path is covered by local regression tests. The
+      2026-10-23 PostgreSQL rehearsal covered earlier V42/V43 migration
+      contents, not the current migration files. Actual target-history
+      reconciliation and backup/recovery remain open.
 - [x] Execute focused backend approval/rejection/revocation, expiry, booking,
       appointment and REST/WebSocket access tests. Focused booking, concurrency,
       eligibility and access regression passed 26/26; the last complete backend
@@ -139,19 +143,19 @@
       release-contract Python tests passed 16/16 on 2026-10-23.
 - [x] Implement a guarded migration-only entrypoint in the backend artifact:
       requires `--run-database-migrations --confirm-migration-run`, separate
-      PostgreSQL `MIGRATION_DATASOURCE_URL/USERNAME/PASSWORD`, and a username
-      distinct from the runtime app identity; forces validation, disables
+      PostgreSQL `MIGRATION_DATASOURCE_URL/USERNAME/PASSWORD`, and an explicit
+      `SPRING_DATASOURCE_USERNAME` distinct from the migration identity; forces
+      validation, disables
       baseline/clean, and starts without HTTP/JPA/Redis. JUnit covers its
       confirmation and credential guards. The runner was invoked successfully
       against a disposable synthetic PostgreSQL database in the completed
       rehearsal below.
-- [x] Rehearse V42/V43 migration behavior on an authorized disposable
+- [ ] Rehearse the current V42–V44 migration files on an authorized disposable
       PostgreSQL 16.15 database with synthetic fixtures and a distinct migration
-      identity. V42 backfilled an unambiguous thread; ambiguous ownership failed
-      and rolled back at V41; V43 locked a legacy approved doctor as
-      `PENDING/USER` without fabricating audit rows. This does not validate an
-      actual staging/production history or replace the still-open target
-      reconciliation, backup, restore, and forward-fix rehearsal.
+      identity. The 2026-10-23 rehearsal covered earlier V42/V43 contents only;
+      it does not verify the current V42/V43 hardening or V44. Docker is stopped,
+      so this gate remains open. Target-history reconciliation, backup, restore,
+      and forward-fix rehearsal remain separate release gates.
 - [ ] Legal and clinical owners approve whether this document-only evidence
       set and criteria are sufficient for the actual clinical service, and set
       expiry/recheck, appeal, suspension/revocation, doctor agreement, and any
@@ -159,8 +163,9 @@
 
 ### Release safety and owner proposals
 
-- [x] Disable Flyway and baseline-on-migrate by default for the production app
-      profile; Hibernate validates the schema. Static contract tests pass.
+- [x] Force Flyway/baseline off and Hibernate `ddl-auto=validate` for production
+      app replicas, even when environment overrides attempt a schema mutation.
+      Static contract tests pass.
 - [x] Compile both Azure Bicep templates with CLI 0.48.1 after checking the
       official release package SHA-256; remove the temporary compiler afterward.
       Both `main.bicep` and `backend.bicep` compiled successfully. No `what-if`
@@ -181,7 +186,7 @@
       the hosting topology is approved; reconcile actual target migration
       history and rehearse backup/recovery/forward-fix using reviewed synthetic
       data. Never give app replicas migration-owner credentials.
-- [ ] Resolve proposals P-01 through P-07 in
+- [ ] Resolve proposals P-01 through P-08 in
       `PRODUCTION_DECISION_REGISTER.md`; proposal text is not approval or
       deployment authorization. Keep the current Azure/Neon/Upstash templates
       synthetic-only until data location, recurring budget, clinical/legal

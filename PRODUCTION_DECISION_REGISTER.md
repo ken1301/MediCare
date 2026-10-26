@@ -28,6 +28,7 @@
 | P-05 | Keep the owner-selected document-only ADMIN review as an internal workflow, but do not describe it as independent credential authentication. Ask counsel/clinical owners to approve the document set and criteria; where legally available, prefer authoritative verification or documented independent corroboration. | The owner explicitly chose uploaded-document-only review. This proposal does not silently replace that decision; it is an additional release gate because source review cannot prove authenticity or legal scope. | Pending |
 | P-06 | Name the actual MediCare operator, privacy owner, clinical owner, and doctor-side contacts; have counsel assign data-protection roles from the real purposes and control of each flow rather than assuming labels. Approve a purpose/recipient/retention/deletion/rights/incident matrix before real data. | No accountable legal entity, named privacy/clinical owner, or signed doctor/platform terms are recorded in the repository. | Pending |
 | P-07 | Use a first-pilot reliability strawman of 99.5% monthly API availability, RPO ≤ 1 hour, and RTO ≤ 4 hours; require a documented human support/escalation path while clinical chat is advertised. Clinical owner and operator must approve targets and fund the controls before staging acceptance. | These are planning targets, not a promise or evidence that the current stack meets them. Revise if clinical risk analysis requires stricter targets. | Pending |
+| P-08 | Run doctor-credential expiry processing independently of API replica availability, using an always-on worker or a platform-scheduled job; if the chosen host instead guarantees a minimum live replica, document and monitor that guarantee. | The current expiry/cancellation job runs inside the backend process, while the Azure demo template allows scale-to-zero. A stopped replica can delay cancellation and patient notifications even though request-time doctor access checks deny expired credentials. | Pending |
 
 ## Current read-only Azure evidence
 
@@ -48,7 +49,7 @@
 
 ## Approval workflow
 
-1. Owner approves or edits P-01 through P-07. RN-only V1 is already an
+1. Owner approves or edits P-01 through P-08. RN-only V1 is already an
    owner-confirmed decision above, not a pending proposal.
 2. Counsel and clinical owners sign the items assigned to them; a product-owner
    choice cannot substitute for those reviews.

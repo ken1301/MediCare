@@ -51,6 +51,18 @@ class DatabaseMigrationRunnerTest {
                         "medicare_migrator",
                         "synthetic-test-secret",
                         "medicare_app"));
+        assertThrows(IllegalStateException.class, () ->
+                DatabaseMigrationRunner.migrationDataSourceProperties(
+                        "jdbc:postgresql://database.example.test:5432/medicare",
+                        "medicare_migrator",
+                        "synthetic-test-secret",
+                        null));
+        assertThrows(IllegalStateException.class, () ->
+                DatabaseMigrationRunner.migrationDataSourceProperties(
+                        "jdbc:postgresql://database.example.test:5432/medicare",
+                        "medicare_migrator",
+                        "synthetic-test-secret",
+                        " "));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.medicare.backend.config;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -18,6 +19,7 @@ class ProductionRuntimeSafetyPolicyTest {
         environment.getPropertySources().addFirst(new MapPropertySource("unsafe-environment", Map.of(
                 "spring.flyway.enabled", true,
                 "spring.flyway.baseline-on-migrate", true,
+                "spring.jpa.hibernate.ddl-auto", "update",
                 "app.features.ai-chat-enabled", true,
                 "app.features.ocr-enabled", true,
                 "app.ocr.enabled", true)));
@@ -26,6 +28,7 @@ class ProductionRuntimeSafetyPolicyTest {
 
         assertFalse(environment.getProperty("spring.flyway.enabled", Boolean.class));
         assertFalse(environment.getProperty("spring.flyway.baseline-on-migrate", Boolean.class));
+        assertEquals("validate", environment.getProperty("spring.jpa.hibernate.ddl-auto"));
         assertFalse(environment.getProperty("app.features.ai-chat-enabled", Boolean.class));
         assertFalse(environment.getProperty("app.features.ocr-enabled", Boolean.class));
         assertFalse(environment.getProperty("app.ocr.enabled", Boolean.class));

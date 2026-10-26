@@ -35,6 +35,7 @@ public final class ProductionRuntimeSafetyPolicy {
         environment.getPropertySources().addFirst(new MapPropertySource(PROPERTY_SOURCE_NAME, Map.of(
                 "spring.flyway.enabled", false,
                 "spring.flyway.baseline-on-migrate", false,
+                "spring.jpa.hibernate.ddl-auto", "validate",
                 "app.features.ai-chat-enabled", false,
                 "app.features.ocr-enabled", false,
                 "app.ocr.enabled", false)));

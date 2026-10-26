@@ -59,14 +59,15 @@ revocation is blocked until a reinstatement process is defined. The V43
 migration source is designed to move legacy pre-V43 approvals without a
 matching audit to locked PENDING/USER state without fabricated evidence; an
 application missing or losing its old document may upload replacement
-evidence. A disposable PostgreSQL 16 rehearsal completed on 2026-10-23 with
-synthetic rows and a distinct migration identity: V42 backfilled the single
-unambiguous consultation profile; a deliberately ambiguous two-profile case
-failed and rolled back to V41 without leaving a partial column/history row;
-V43 moved a pre-V43 APPROVED doctor to PENDING/USER without fabricating audit
-records and preserved an existing PENDING request. This does not reconcile or
-validate any actual shared, staging, or production database. RN and backend
-local gates pass. Qualified
+  evidence. A disposable PostgreSQL 16 rehearsal completed on 2026-10-23 with
+  synthetic rows and a distinct migration identity, but it exercised the then-
+  current V42/V43 migration contents only: V42 backfilled the single
+  unambiguous consultation profile; an ambiguous two-profile case failed and
+  rolled back to V41; V43 moved a legacy APPROVED doctor to PENDING/USER without
+  fabricating audit records. That run does not verify the current V42/V43
+  hardening or V44. The current V42–V44 set has not been replayed. This does not
+  reconcile or validate any actual shared, staging, or production database. RN
+  and backend local gates pass. Qualified
 legal and clinical owners must still
 approve the evidence set, criteria, validity/recheck policy, reinstatement, and
 doctor-platform terms; every doctor must fail closed until review is complete
@@ -75,15 +76,19 @@ evidence snapshot, internal notes, and verified scope) is ADMIN-only; the
 applicant-facing request response retains status and any rejection reason but
 does not expose that audit record.
 
-Production app replicas hard-force Flyway and baseline-on-migrate off and use
-Hibernate schema validation. A migration-only entrypoint is
+Production app replicas hard-force Flyway and baseline-on-migrate off and
+Hibernate schema validation, even if environment properties attempt to change
+them. A migration-only entrypoint is
 now implemented in the backend artifact; it requires an explicit confirmation
-flag and separate PostgreSQL migration credentials, disables baseline/clean,
+flag, separate PostgreSQL migration credentials, and an explicit runtime
+`SPRING_DATASOURCE_USERNAME` so it can fail closed unless identities differ.
+It disables baseline/clean,
 and starts without the API, JPA, or Redis. The first prod-profile rehearsal
 found that API readiness configuration expected Redis even though the migration
 context excludes it; a migration-only override now suppresses that irrelevant
-health-group membership check. Focused runner tests pass 4/4 and the current
-artifact completed the disposable PostgreSQL rehearsal. No hosting job is wired.
+  health-group membership check. Focused runner tests passed 4/4. The earlier
+  disposable PostgreSQL run does not cover current V42–V44 files. No hosting job
+  is wired.
 
 Current source also gates doctor-authored public articles and article-media
 uploads on current credential eligibility, keeps patient access to historical
@@ -103,9 +108,9 @@ notification, and history retained. Source implementation is now present, but
 it is not yet runtime or release evidence. The owner also selected the rollout policy:
 pre-V43 approved doctors without an audit remain locked until ADMIN reviews the
 documents again and records a new validity decision. Do not backfill invented
-reviewer identity or evidence. Only the isolated synthetic PostgreSQL
-rehearsal described above was authorized and run. No shared/staging/production
-migration, deployment, commit, or push is authorized by this work.
+reviewer identity or evidence. The current V42–V44 migration rehearsal is NOT
+RUN because Docker is stopped. No shared/staging/production migration or
+deployment was performed.
 
 ## Historical scope priority — local-first đồ án (operator decision 2026-09-18; superseded for release target on 2026-10-16)
 

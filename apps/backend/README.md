@@ -112,9 +112,12 @@ Linux/macOS:
 
 ## Chạy migration một lần
 
-Production app replicas mặc định không chạy Flyway. Backend artifact có chế độ
+Production app replicas hard-force Flyway tắt và Hibernate `ddl-auto=validate`.
+Backend artifact có chế độ
 migration-only; chế độ này yêu cầu xác nhận tường minh và chỉ nhận bộ credential
-PostgreSQL riêng dành cho migration, không dùng credential runtime của API.
+PostgreSQL riêng dành cho migration, không dùng credential runtime của API. Phải
+đặt `SPRING_DATASOURCE_USERNAME` tường minh để runner xác nhận hai identity khác
+nhau; nếu thiếu, runner dừng trước khi kết nối.
 Ví dụ (chỉ dùng với database local/disposable có dữ liệu tổng hợp; không chạy
 vào shared, staging hoặc production khi chưa có phê duyệt và diễn tập):
 
@@ -122,6 +125,7 @@ vào shared, staging hoặc production khi chưa có phê duyệt và diễn t�
 $env:MIGRATION_DATASOURCE_URL="jdbc:postgresql://localhost:5433/medicare"
 $env:MIGRATION_DATASOURCE_USERNAME="<migration-only user>"
 $env:MIGRATION_DATASOURCE_PASSWORD="<local secret>"
+$env:SPRING_DATASOURCE_USERNAME="<runtime app user>"
 java -jar .\target\medicare-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod --run-database-migrations --confirm-migration-run
 ```
 

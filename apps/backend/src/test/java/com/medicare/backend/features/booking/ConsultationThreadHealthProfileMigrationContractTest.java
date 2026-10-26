@@ -26,6 +26,13 @@ class ConsultationThreadHealthProfileMigrationContractTest {
         assertTrue(migration.contains("DROP INDEX IF EXISTS ux_booking_requests_single_active_online_consultation"));
         assertTrue(migration.contains("ON booking_requests (patient_id, doctor_id, health_profile_id)"));
         assertTrue(migration.contains("request_type = 'ONLINE_CHAT'"));
+        assertTrue(migration.contains("""
+                CREATE UNIQUE INDEX ux_booking_requests_active_online_null_profile
+                    ON booking_requests (patient_id, doctor_id)
+                    WHERE request_type = 'ONLINE_CHAT'
+                      AND status IN ('PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED')
+                      AND health_profile_id IS NULL;
+                """));
     }
 
     private String read(String filename) throws IOException {

@@ -31,8 +31,9 @@ This is a separate, opt-in Azure deployment path. It does not replace Docker Com
 
 ### Database migration boundary
 
-The production Spring profile disables Flyway by default, and Hibernate only
-validates the schema. Do not enable Flyway on ordinary backend replicas. The
+Production runtime policy hard-forces Flyway off and Hibernate schema
+validation, even if an environment override attempts to change them. Do not
+enable Flyway on ordinary backend replicas. The
 backend artifact now has a one-shot, migration-only mode:
 
 ```text
@@ -41,16 +42,16 @@ java -jar medicare-backend.jar --spring.profiles.active=prod --run-database-migr
 
 It requires separate `MIGRATION_DATASOURCE_URL`,
 `MIGRATION_DATASOURCE_USERNAME`, and `MIGRATION_DATASOURCE_PASSWORD` values;
-the JDBC URL must be PostgreSQL, and the migration username must differ from
-`SPRING_DATASOURCE_USERNAME` when the latter is supplied. It forces Flyway
+the JDBC URL must be PostgreSQL, `SPRING_DATASOURCE_USERNAME` must be explicitly
+set, and the migration username must differ from it. Missing runtime identity
+fails closed before connecting. It forces Flyway
 validation, disables baseline and clean, restricts migrations to the packaged
 `db/migration` directory, and starts without the API, JPA/Hibernate, or Redis.
-Do not put these migration credentials on ordinary app replicas. V42/V43 and
-the migration-only entrypoint were rehearsed on 2026-10-23 against disposable
-PostgreSQL 16.15 databases containing synthetic rows: V42 backfilled one
-unambiguous thread and fully rolled back an ambiguous case; V43 locked a legacy
-approved doctor without fabricating audit facts. Focused runner tests passed
-4/4. This did not inspect or change any shared, staging, or production
+Do not put these migration credentials on ordinary app replicas. The
+migration-only entrypoint and then-current V42/V43 revisions were rehearsed on
+2026-10-23 against disposable PostgreSQL 16.15 databases containing synthetic
+rows. That rehearsal does not cover the current V42/V43 hardening or V44. It did
+not inspect or change any shared, staging, or production
 database, and no hosting job is wired. Before a real target connection, review
 that target's schema/Flyway history, back it up, rehearse the reviewed
 migration plan on a production-like disposable database, and document
