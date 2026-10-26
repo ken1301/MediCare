@@ -50,6 +50,8 @@ apps/backend/pgdata/
 
 # Local dev configs
 local.properties
+/apps/mobile-rn/android/app/*.keystore
+/apps/mobile-rn/android/app/*.jks
 
 # Git patch leftovers
 *.rej
