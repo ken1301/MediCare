@@ -8,8 +8,7 @@ the focused new-risk regression passed **51/51**. The RN full-source gate also
 passed: 35 suites / 146 tests, TypeScript, ESLint, formatting, accessibility,
 Metro, lint, and debug APK build. PR #2 (OCR closeout) is already merged; the
 remaining closeout source is tracked in this handoff.
-This working tree is based on a commit before the merged OCR PRs and must be
-reconciled with `origin/main` before delivery. The exact current V42, V43, and
+The closeout branch is reconciled with `origin/main`. Current V42, V43, and
 V44 migrations have not been replayed against PostgreSQL; Docker is currently
 stopped. Production remains **NO-GO**; no cloud or shared database was touched.
 

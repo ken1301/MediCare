@@ -6,9 +6,8 @@
   hardening/closeout work is local; production remains **NO-GO** pending the
   legal, clinical, hosting, hosted-CI, migration-rehearsal, and device-UAT gates
   in `PRODUCTION_READINESS_STATUS.md`.
-- PR #2 (OCR phase closeout) is already merged to `origin/main`. Local `main`
-  and `origin/main` have diverged (3 local-only and 14 remote-only commits at
-  the last fetch); reconcile that history before delivering this work.
+- PR #2 (OCR phase closeout) is already merged to `origin/main`; the current
+  closeout branch now contains the latest `origin/main` history.
 - Backend focused regression on this checkout: **51 tests passed, 0 failed**
   across WebSocket delivery, consultation authorization, doctor verification,
   expiry policy, and migration contract tests.
