@@ -11,6 +11,7 @@ import {
 import DateTimePicker, {
   DateTimePickerAndroid,
 } from '@react-native-community/datetimepicker';
+import { Glyph } from '../ui/Glyph';
 import {
   radius,
   spacing,
@@ -80,8 +81,16 @@ export function PickerShortcut({
     <>
       <Pressable
         accessibilityLabel={label}
+        accessibilityHint={
+          value
+            ? `Đã chọn ${value}. Nhấn để thay đổi.`
+            : mode === 'date'
+            ? 'Mở bộ chọn ngày.'
+            : 'Mở bộ chọn giờ.'
+        }
         accessibilityRole="button"
         accessibilityState={{ disabled }}
+        accessibilityValue={{ text: value || 'Chưa chọn' }}
         disabled={disabled}
         onPress={open}
         style={({ pressed }) => [
@@ -91,10 +100,17 @@ export function PickerShortcut({
           disabled && styles.disabled,
         ]}
       >
-        <Text style={[styles.triggerText, { color: colors.primary }]}>
-          {mode === 'date' ? '▦' : '◷'} {label}
-          {value ? ` · ${value}` : ''}
-        </Text>
+        <View style={styles.triggerContent}>
+          <Glyph
+            name={mode === 'date' ? 'calendar' : 'clock'}
+            color={colors.primary}
+            size={20}
+          />
+          <Text style={[styles.triggerText, { color: colors.primary }]}>
+            {label}
+            {value ? ` · ${value}` : ''}
+          </Text>
+        </View>
       </Pressable>
       {Platform.OS === 'ios' ? (
         <Modal
@@ -170,7 +186,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
-  triggerText: typography.label,
+  triggerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  triggerText: { ...typography.label, flexShrink: 1 },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.5 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },

@@ -6,6 +6,12 @@
 # ═══════════════════════════════════════════════════════
 
 spring:
+  # Production app replicas must never mutate the schema on startup. A separately
+  # approved, one-shot migration runner may opt in explicitly when rehearsed.
+  flyway:
+    enabled: false
+    baseline-on-migrate: false
+
   # ── Database override for production ────────────────
   # URL, username, password đều được inject qua ENV từ docker-compose
   datasource:
@@ -39,6 +45,12 @@ logging:
     org.springframework.security: WARN
 
 app:
+  # AI/OCR are deferred and must remain inaccessible in the production release.
+  features:
+    ai-chat-enabled: false
+    ocr-enabled: false
+  ocr:
+    enabled: false
   jwt:
     secret: ${JWT_SECRET}
   cors:

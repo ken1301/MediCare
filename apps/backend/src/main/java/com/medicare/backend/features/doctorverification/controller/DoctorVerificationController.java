@@ -7,6 +7,7 @@ import com.medicare.backend.features.doctorverification.service.DoctorVerificati
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,6 +24,7 @@ public class DoctorVerificationController {
     private final DoctorVerificationService doctorVerificationService;
 
     @PostMapping
+    @PreAuthorize("hasRole('USER')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DoctorVerificationResponse> submitRequest(
             @Valid @RequestBody SubmitDoctorVerificationRequest request) {

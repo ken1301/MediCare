@@ -1,6 +1,5 @@
 package com.medicare.backend.features.booking.repository;
 
-import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.entity.ConsultationThread;
@@ -17,7 +16,15 @@ import java.util.Optional;
 
 @Repository
 public interface ConsultationThreadRepository extends JpaRepository<ConsultationThread, Long> {
-    Optional<ConsultationThread> findByPatientAndDoctor(User patient, User doctor);
+    Optional<ConsultationThread> findByPatientIdAndDoctorIdAndHealthProfileId(
+            Long patientId, Long doctorId, Long healthProfileId);
+
+    @EntityGraph(attributePaths = {
+            "patient", "doctor", "healthProfile", "healthProfile.user", "healthProfile.family"
+    })
+    @Query("SELECT thread FROM ConsultationThread thread WHERE thread.id = :threadId")
+    Optional<ConsultationThread> findAccessContextById(@Param("threadId") Long threadId);
+
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"patient", "doctor"})
     java.util.List<ConsultationThread> findAllByPatientIdOrDoctorId(Long patientId, Long doctorId);
 

@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtChannelInterceptor jwtChannelInterceptor;
+    private final DoctorCredentialOutboundInterceptor doctorCredentialOutboundInterceptor;
 
     @Value("${app.cors.allowed-origins:}")
     private String allowedOrigins;
@@ -50,6 +51,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         registration.interceptors(jwtChannelInterceptor);
+    }
+
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(doctorCredentialOutboundInterceptor);
     }
 
     static String[] parseAllowedOriginPatterns(String configuredOrigins) {

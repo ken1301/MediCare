@@ -52,6 +52,10 @@ describe('PickerShortcut', () => {
     const options = (DateTimePickerAndroid.open as jest.Mock).mock.calls[0][0];
     expect(options.mode).toBe('date');
     expect(options.value.getFullYear()).toBe(2000);
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Chọn ngày sinh' }).props
+        .accessibilityValue,
+    ).toEqual({ text: '2000-01-01' });
     ReactTestRenderer.act(() => {
       options.onValueChange({}, new Date(1999, 11, 31));
     });

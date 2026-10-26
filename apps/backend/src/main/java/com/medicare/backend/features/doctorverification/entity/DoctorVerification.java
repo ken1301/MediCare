@@ -4,6 +4,7 @@ import com.medicare.backend.core.entity.BaseEntity;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import java.time.Instant;
+import java.time.LocalDate;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -69,4 +70,14 @@ public class DoctorVerification extends BaseEntity {
 
     @Column(name = "cleanup_last_attempt_at")
     private Instant cleanupLastAttemptAt;
+
+    @Column(name = "credential_valid_until")
+    private LocalDate credentialValidUntil;
+
+    @Column(name = "credential_no_expiry_confirmed", nullable = false)
+    @Builder.Default
+    private boolean credentialNoExpiryConfirmed = false;
+
+    @Column(name = "credential_no_expiry_reason", length = 1000)
+    private String credentialNoExpiryReason;
 }

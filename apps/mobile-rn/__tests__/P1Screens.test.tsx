@@ -10,6 +10,7 @@ import {
 import { AppointmentScreen } from '../src/screens/AppointmentScreen';
 import { GrowthScreen } from '../src/screens/GrowthScreen';
 import { VaccinationScreen } from '../src/screens/VaccinationScreen';
+import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/appointment', () => ({
@@ -139,11 +140,16 @@ describe('P1 screen source states', () => {
         .findByProps({ accessibilityLabel: 'Xác nhận đã tiêm mũi 1' })
         .props.onPress();
     });
-    expect(administerDose).toHaveBeenCalledWith('access-token', 12, {
-      dateAdministered: '2026-01-01',
-      location: undefined,
-      notes: undefined,
-    });
+    expect(administerDose).toHaveBeenCalledWith(
+      'access-token',
+      12,
+      {
+        dateAdministered: '2026-01-01',
+        location: undefined,
+        notes: undefined,
+      },
+      undefined,
+    );
   });
 
   it('shows a local scheduled date and sends backend LocalDate only after validation', async () => {
@@ -203,6 +209,7 @@ describe('P1 screen source states', () => {
         date: '2030-12-31',
         status: 'PENDING',
       }),
+      undefined,
     );
   });
 
@@ -264,6 +271,33 @@ describe('P1 screen source states', () => {
     ).not.toHaveLength(0);
     expect(getGrowthRecords).not.toHaveBeenCalled();
     expect(getGrowthChart).not.toHaveBeenCalled();
+  });
+
+  it('defaults a new growth record to the local calendar day', async () => {
+    (getGrowthRecords as jest.Mock).mockResolvedValue(page([]));
+    (getGrowthChart as jest.Mock).mockResolvedValue(page([]));
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <GrowthScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Thêm chỉ số' })
+        .props.onPress();
+    });
+
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Ngày ghi nhận *' })
+        .props.value,
+    ).toBe(todayLocalIsoDate());
   });
 
   it('renders the bounded growth trend from records and chart points', async () => {
@@ -410,6 +444,7 @@ describe('P1 screen source states', () => {
         healthProfileId: 7,
         appointmentDate: new Date(2030, 11, 31, 9, 30).toISOString(),
       }),
+      undefined,
     );
   });
 

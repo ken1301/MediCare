@@ -47,10 +47,14 @@ export type AdministerDoseRequest = {
   notes?: string;
 };
 
-export function getVaccinations(accessToken: string, profileId: number) {
+export function getVaccinations(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<PageResponse<VaccinationRecord>>(
     `/health-profiles/${profileId}/vaccinations/v2?page=0&size=50`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
@@ -58,10 +62,11 @@ export function createVaccination(
   accessToken: string,
   profileId: number,
   body: CreateVaccinationRequest,
+  familyId?: number | null,
 ) {
   return requestJson<VaccinationRecord>(
     `/health-profiles/${profileId}/vaccinations`,
-    { method: 'POST', accessToken, body },
+    { method: 'POST', accessToken, body, familyId },
   );
 }
 
@@ -81,9 +86,10 @@ export function administerDose(
   accessToken: string,
   doseId: number,
   body: AdministerDoseRequest,
+  familyId?: number | null,
 ) {
   return requestJson<VaccinationRecord>(
     `/vaccination-doses/${doseId}/administer`,
-    { method: 'PUT', accessToken, body },
+    { method: 'PUT', accessToken, body, familyId },
   );
 }

@@ -21,6 +21,8 @@ import {
 } from '../api/medication';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
+import { todayLocalIsoDate } from './localCalendarDate';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import {
@@ -36,12 +38,18 @@ export function MedicationScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
   onOpenOcr,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack?: () => void;
   onOpenOcr?: () => void;
 }) {
@@ -67,8 +75,8 @@ export function MedicationScreen({
     setError(null);
     try {
       const [medicationPage, today] = await Promise.all([
-        getMedications(accessToken, profileId),
-        getTodayMedicationLogs(accessToken, profileId),
+        getMedications(accessToken, profileId, familyId),
+        getTodayMedicationLogs(accessToken, profileId, familyId),
       ]);
       setMedications(medicationPage.content);
       setLogs(today);
@@ -81,15 +89,16 @@ export function MedicationScreen({
     } finally {
       setLoading(false);
     }
-  }, [accessToken, profileId]);
+  }, [accessToken, profileId, familyId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function checkIn(log: MedicationLog) {
+    if (!canEdit) return;
     try {
-      await checkInMedication(accessToken, log.id, 'TAKEN');
+      await checkInMedication(accessToken, log.id, 'TAKEN', familyId);
       setLogs(current =>
         current.map(item =>
           item.id === log.id
@@ -107,6 +116,7 @@ export function MedicationScreen({
   }
 
   function openCreate() {
+    if (!canEdit) return;
     setEditingMedication(null);
     setDraft(emptyDraft());
     setError(null);
@@ -114,6 +124,7 @@ export function MedicationScreen({
   }
 
   function openEdit(medication: Medication) {
+    if (!canEdit) return;
     setEditingMedication(medication);
     setDraft({
       medicineName: medication.medicineName,
@@ -123,7 +134,7 @@ export function MedicationScreen({
       frequency: (medication.frequency as MedicationFrequency) || 'ONCE_DAILY',
       timesPerDay: medication.timesPerDay,
       timeSlots: medication.timeSlots,
-      startDate: medication.startDate || todayIsoDate(),
+      startDate: medication.startDate || todayLocalIsoDate(),
       endDate: medication.endDate,
       notes: medication.notes,
     });
@@ -132,6 +143,7 @@ export function MedicationScreen({
   }
 
   async function saveMedication() {
+    if (!canEdit) return;
     if (!profileId || !draft.medicineName.trim() || !draft.startDate) {
       setError('Vui lòng nhập tên thuốc và ngày bắt đầu.');
       return;
@@ -147,9 +159,14 @@ export function MedicationScreen({
         timeSlots: draft.timeSlots?.filter(Boolean),
       };
       if (editingMedication) {
-        await updateMedication(accessToken, editingMedication.id, payload);
+        await updateMedication(
+          accessToken,
+          editingMedication.id,
+          payload,
+          familyId,
+        );
       } else {
-        await createMedication(accessToken, profileId, payload);
+        await createMedication(accessToken, profileId, payload, familyId);
       }
       setEditorOpen(false);
       await load();
@@ -197,6 +214,11 @@ export function MedicationScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <CareContextBanner
+          colors={colors}
+          profileName={profileName}
+          canEdit={canEdit}
+        />
         {error ? (
           <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
         ) : null}
@@ -208,7 +230,7 @@ export function MedicationScreen({
           />
         ) : isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.loader} />
-        ) : isEditorOpen ? (
+        ) : isEditorOpen && canEdit ? (
           <>
             {onOpenOcr ? (
               <Pressable
@@ -252,23 +274,27 @@ export function MedicationScreen({
             <Text
               style={[styles.emptyScheduleText, { color: colors.textMuted }]}
             >
-              Chưa có lịch thuốc. Tạo lịch để theo dõi giờ uống.
+              {canEdit
+                ? 'Chưa có lịch thuốc. Tạo lịch để theo dõi giờ uống.'
+                : 'Chưa có lịch thuốc cho hồ sơ này.'}
             </Text>
-            <Pressable
-              accessibilityLabel="Tạo lịch đầu tiên"
-              accessibilityRole="button"
-              onPress={openCreate}
-              style={[
-                styles.createFirstButton,
-                { backgroundColor: colors.primary },
-              ]}
-            >
-              <Text
-                style={[styles.createFirstText, { color: colors.onPrimary }]}
+            {canEdit ? (
+              <Pressable
+                accessibilityLabel="Tạo lịch đầu tiên"
+                accessibilityRole="button"
+                onPress={openCreate}
+                style={[
+                  styles.createFirstButton,
+                  { backgroundColor: colors.primary },
+                ]}
               >
-                Tạo lịch đầu tiên
-              </Text>
-            </Pressable>
+                <Text
+                  style={[styles.createFirstText, { color: colors.onPrimary }]}
+                >
+                  Tạo lịch đầu tiên
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : (
           <>
@@ -282,6 +308,7 @@ export function MedicationScreen({
                     key={log.id}
                     colors={colors}
                     log={log}
+                    canEdit={canEdit}
                     onCheckIn={() => checkIn(log)}
                   />
                 ))}
@@ -297,6 +324,7 @@ export function MedicationScreen({
                     key={medication.id}
                     colors={colors}
                     medication={medication}
+                    canEdit={canEdit}
                     onEdit={() => openEdit(medication)}
                   />
                 ))}
@@ -306,7 +334,11 @@ export function MedicationScreen({
         )}
       </ScrollView>
 
-      {profileId && !isLoading && !isEditorOpen && !isScheduleEmpty ? (
+      {profileId &&
+      canEdit &&
+      !isLoading &&
+      !isEditorOpen &&
+      !isScheduleEmpty ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Thêm đơn thuốc"
@@ -327,10 +359,12 @@ export function MedicationScreen({
 function LogCard({
   colors,
   log,
+  canEdit,
   onCheckIn,
 }: {
   colors: MediCareColors;
   log: MedicationLog;
+  canEdit: boolean;
   onCheckIn: () => void;
 }) {
   const completed = log.status === 'TAKEN' || log.status === 'SKIPPED';
@@ -362,7 +396,7 @@ function LogCard({
         >
           {log.status === 'TAKEN' ? 'Đã uống' : 'Đã bỏ qua'}
         </Text>
-      ) : (
+      ) : canEdit ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Đánh dấu đã uống ${log.medicineName}`}
@@ -377,7 +411,7 @@ function LogCard({
             Đã uống
           </Text>
         </Pressable>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -385,10 +419,12 @@ function LogCard({
 function MedicationCard({
   colors,
   medication,
+  canEdit,
   onEdit,
 }: {
   colors: MediCareColors;
   medication: Medication;
+  canEdit: boolean;
   onEdit: () => void;
 }) {
   return (
@@ -411,14 +447,19 @@ function MedicationCard({
         {medicationFrequencyLabel(medication.frequency)} ·{' '}
         {(medication.timeSlots || []).join(', ') || 'Chưa đặt giờ'}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
-        onPress={onEdit}
-        style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
-      >
-        <Text style={[styles.editText, { color: colors.primary }]}>Sửa</Text>
-      </Pressable>
+      {canEdit ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
+          onPress={onEdit}
+          style={({ pressed }) => [
+            styles.editButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.editText, { color: colors.primary }]}>Sửa</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -661,12 +702,8 @@ function emptyDraft(): MedicationCreateRequest {
     frequency: 'ONCE_DAILY',
     timesPerDay: 1,
     timeSlots: ['08:00'],
-    startDate: todayIsoDate(),
+    startDate: todayLocalIsoDate(),
   };
-}
-
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
 }
 
 function parseNumber(value: string) {

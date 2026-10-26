@@ -4,6 +4,7 @@ import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.doctor.service.impl.DoctorProfileServiceImpl;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +23,9 @@ class DoctorProfileServiceTest {
     @Mock
     private DoctorVerificationRepository doctorVerificationRepository;
 
+    @Mock
+    private DoctorCredentialPolicy doctorCredentialPolicy;
+
     @InjectMocks
     private DoctorProfileServiceImpl doctorProfileService;
 
@@ -30,6 +34,6 @@ class DoctorProfileServiceTest {
         assertThrows(BadRequestException.class,
                 () -> doctorProfileService.getDoctorPublicProfile(0L));
 
-        verifyNoInteractions(userRepository, doctorVerificationRepository);
+        verifyNoInteractions(userRepository, doctorVerificationRepository, doctorCredentialPolicy);
     }
 }

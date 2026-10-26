@@ -2,6 +2,7 @@ package com.medicare.backend.features.doctorverification.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.core.api.PageResponse;
+import com.medicare.backend.features.doctorverification.dto.request.ApproveDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
@@ -44,8 +45,10 @@ public class AdminVerificationController {
     }
 
     @PatchMapping("/{id}/approve")
-    public ApiResponse<DoctorVerificationResponse> approveRequest(@PathVariable("id") Long id) {
-        return ApiResponse.success("Đã phê duyệt hồ sơ bác sĩ", doctorVerificationService.approveRequest(id));
+    public ApiResponse<DoctorVerificationResponse> approveRequest(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody ApproveDoctorVerificationRequest request) {
+        return ApiResponse.success("Đã phê duyệt hồ sơ bác sĩ", doctorVerificationService.approveRequest(id, request));
     }
 
     @PatchMapping("/{id}/reject")

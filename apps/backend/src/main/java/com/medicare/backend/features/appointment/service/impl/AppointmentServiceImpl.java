@@ -18,6 +18,7 @@ import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
@@ -50,6 +51,7 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final AppointmentMapper appointmentMapper;
     private final FamilySecurityUtil familySecurityUtil;
     private final BookingRequestRepository bookingRequestRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
 
     @Override
     @Transactional
@@ -366,6 +368,9 @@ public class AppointmentServiceImpl implements AppointmentService {
                     && currentUser.getRole() == Role.DOCTOR
                     && booking.getDoctor() != null
                     && Objects.equals(booking.getDoctor().getId(), currentUser.getId())) {
+                if (!doctorCredentialPolicy.isEligibleDoctor(currentUser)) {
+                    throw new AccessDeniedException("Quyền truy cập hồ sơ khám của bác sĩ đã hết hạn");
+                }
                 return;
             }
             familySecurityUtil.checkCanReadHealthProfile(appointment.getHealthProfile().getId());
@@ -383,6 +388,10 @@ public class AppointmentServiceImpl implements AppointmentService {
                     && currentUser.getRole() == Role.DOCTOR
                     && booking.getDoctor() != null
                     && Objects.equals(booking.getDoctor().getId(), currentUser.getId());
+
+            if (isAssignedDoctor && !doctorCredentialPolicy.isEligibleDoctor(currentUser)) {
+                throw new AccessDeniedException("Quyền cập nhật hồ sơ khám của bác sĩ đã hết hạn");
+            }
 
             if (!isAdmin && !isAssignedDoctor) {
                 throw new AccessDeniedException(

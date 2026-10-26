@@ -2,6 +2,7 @@ import { getBackendHealth } from '../src/api/health';
 import { getDashboardOverview } from '../src/api/dashboard';
 import {
   createMyHealthProfile,
+  getHealthProfileById,
   updateHealthProfile,
 } from '../src/api/healthProfile';
 import {
@@ -204,6 +205,25 @@ describe('RN API client', () => {
         body: expect.stringContaining('emergencyContactPhone'),
       }),
     );
+  });
+
+  it('scopes a selected family profile read and care request to that family', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, data: { id: 9 } }),
+    } as Response);
+
+    await getHealthProfileById('access-token-test', 9, 4);
+    await getMedications('access-token-test', 9, 4);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    for (const [, request] of fetchSpy.mock.calls) {
+      expect(request).toEqual(
+        expect.objectContaining({
+          headers: expect.objectContaining({ 'X-Family-Id': '4' }),
+        }),
+      );
+    }
   });
 
   it('keeps P0 family, notification and medication paths typed and authenticated', async () => {

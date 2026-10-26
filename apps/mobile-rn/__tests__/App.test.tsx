@@ -12,6 +12,8 @@ let mockHasCompletedOnboarding = false;
 
 jest.mock('../src/auth/session', () => ({
   hasCompletedOnboarding: jest.fn(async () => mockHasCompletedOnboarding),
+  loadCareContext: jest.fn(async () => null),
+  saveCareContext: jest.fn(async () => undefined),
 }));
 
 jest.mock('../src/auth/sessionManager', () => ({

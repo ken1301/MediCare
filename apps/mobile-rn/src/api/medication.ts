@@ -73,17 +73,25 @@ export type MedicationCreateRequest = {
 
 export type MedicationUpdateRequest = Partial<MedicationCreateRequest>;
 
-export function getMedications(accessToken: string, profileId: number) {
+export function getMedications(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<PageResponse<Medication>>(
     `/health-profiles/${profileId}/medications?page=0&size=30`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
-export function getTodayMedicationLogs(accessToken: string, profileId: number) {
+export function getTodayMedicationLogs(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<MedicationLog[]>(
     `/medications/today?profileId=${profileId}`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
@@ -91,11 +99,13 @@ export function createMedication(
   accessToken: string,
   profileId: number,
   body: MedicationCreateRequest,
+  familyId?: number | null,
 ) {
   return requestJson<Medication>(`/health-profiles/${profileId}/medications`, {
     method: 'POST',
     accessToken,
     body,
+    familyId,
   });
 }
 
@@ -103,11 +113,13 @@ export function updateMedication(
   accessToken: string,
   medicationId: number,
   body: MedicationUpdateRequest,
+  familyId?: number | null,
 ) {
   return requestJson<Medication>(`/medications/${medicationId}`, {
     method: 'PUT',
     accessToken,
     body,
+    familyId,
   });
 }
 
@@ -115,10 +127,12 @@ export function checkInMedication(
   accessToken: string,
   logId: number,
   status: 'TAKEN' | 'SKIPPED',
+  familyId?: number | null,
 ) {
   return requestJson<void>(`/medication-logs/${logId}/check-in`, {
     method: 'POST',
     accessToken,
     body: { status },
+    familyId,
   });
 }

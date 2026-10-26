@@ -94,6 +94,8 @@ export const uiColors = {
   onboardingBottom: '#F8FAFF',
   homeStatusText: '#D7EAFF',
   homeStatusBorder: 'rgba(255,255,255,0.38)',
+  heroOverlay: 'rgba(255,255,255,0.14)',
+  heroOverlayBorder: 'rgba(255,255,255,0.24)',
   onPrimary: '#FFFFFF',
 } as const;
 

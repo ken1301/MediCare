@@ -10,8 +10,7 @@ import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.service.BookingService;
-import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
-import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.doctorverification.DoctorCredentialTestFixtures;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
@@ -70,13 +69,8 @@ class DoctorBookingPagePerformanceIntegrationTest {
                 Role.USER);
         entityManager.persist(doctor);
         entityManager.persist(patient);
-        entityManager.persist(DoctorVerification.builder()
-                .user(doctor)
-                .certificationNumber("CERT-DOCTOR-BOOKING")
-                .specialty("General practice")
-                .hospitalName("Synthetic hospital")
-                .status(VerificationStatus.APPROVED)
-                .build());
+        DoctorCredentialTestFixtures.persistEligibleDoctor(
+                entityManager, doctor, "CERT-DOCTOR-BOOKING", "General practice", "Synthetic hospital");
         HealthProfile profile = HealthProfile.builder()
                 .user(patient)
                 .fullName("Synthetic patient profile")
@@ -115,8 +109,8 @@ class DoctorBookingPagePerformanceIntegrationTest {
                     assertThat(response.getHealthProfileName()).isEqualTo("Synthetic patient profile");
                 });
         assertThat(statistics.getQueryExecutionCount())
-                .as("user lookup, approval check, booking content/count, and batched doctor verification")
-                .isLessThanOrEqualTo(5);
+                .as("user and current credential/audit checks, booking content/count, batched doctor verification")
+                .isLessThanOrEqualTo(7);
     }
 
     private static User user(String email, String fullName, Role role) {

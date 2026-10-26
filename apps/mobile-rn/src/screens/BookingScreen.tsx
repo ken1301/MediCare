@@ -22,6 +22,7 @@ import {
 } from '../api/booking';
 import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
+import { CareContextBanner } from '../components/CareContextBanner';
 import { RetryBanner } from '../components/RetryBanner';
 import {
   radius,
@@ -35,6 +36,9 @@ export function BookingScreen({
   colors,
   accessToken,
   profileId,
+  profileName,
+  familyName,
+  canEdit,
   role,
   onBack,
   onOpenConsultation,
@@ -42,11 +46,16 @@ export function BookingScreen({
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  profileName?: string;
+  familyName?: string;
+  canEdit: boolean;
   role: AuthSession['user']['role'];
   onBack: () => void;
   onOpenConsultation: (bookingId: number) => void;
 }) {
   const isDoctor = role === 'DOCTOR';
+  const canCreatePatientBooking =
+    !isDoctor && canEdit && typeof profileId === 'number' && profileId > 0;
   const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setLoading] = useState(true);
@@ -57,6 +66,12 @@ export function BookingScreen({
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
     emptyDraft(profileId),
   );
+
+  useEffect(() => {
+    setFormOpen(false);
+    setDraft(emptyDraft(profileId));
+    setError(null);
+  }, [canEdit, profileId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,6 +103,16 @@ export function BookingScreen({
   }, [load]);
 
   async function save() {
+    if (
+      !canCreatePatientBooking ||
+      !profileId ||
+      draft.healthProfileId !== profileId
+    ) {
+      setFormOpen(false);
+      setDraft(emptyDraft(profileId));
+      setError('Hồ sơ này không có quyền gửi yêu cầu tư vấn.');
+      return;
+    }
     if (!draft.doctorId || !draft.healthProfileId || !draft.note.trim()) {
       setError('Vui lòng chọn bác sĩ, hồ sơ và nhập nội dung tư vấn.');
       return;
@@ -97,11 +122,14 @@ export function BookingScreen({
     try {
       await createBooking(accessToken, {
         ...draft,
+        healthProfileId: profileId,
         note: draft.note.trim(),
         preferredTimeNote: draft.preferredTimeNote?.trim() || undefined,
       });
       setFormOpen(false);
-      setDraft(emptyDraft(profileId));
+      setDraft(current =>
+        current.healthProfileId === profileId ? emptyDraft(profileId) : current,
+      );
       await load();
     } catch (requestError) {
       setError(
@@ -160,11 +188,12 @@ export function BookingScreen({
             {isDoctor ? 'Quản lý yêu cầu khám' : 'Kết nối với bác sĩ'}
           </Text>
         </View>
-        {!isDoctor && profileId ? (
+        {canCreatePatientBooking ? (
           <Pressable
             accessibilityLabel="Tạo yêu cầu tư vấn"
             accessibilityRole="button"
             onPress={() => {
+              if (!canCreatePatientBooking) return;
               setFormOpen(true);
               setError(null);
             }}
@@ -174,6 +203,19 @@ export function BookingScreen({
           </Pressable>
         ) : null}
       </View>
+      {!isDoctor ? (
+        <CareContextBanner
+          colors={colors}
+          familyName={familyName}
+          profileName={profileName}
+          canEdit={canEdit}
+        />
+      ) : null}
+      {!isDoctor && profileId && !canEdit ? (
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Hồ sơ này chỉ có quyền xem; không thể gửi yêu cầu tư vấn.
+        </Text>
+      ) : null}
       {error ? (
         <RetryBanner colors={colors} message={error} onRetry={load} />
       ) : null}
@@ -190,7 +232,7 @@ export function BookingScreen({
         />
       ) : (
         <>
-          {isFormOpen && !isDoctor ? (
+          {isFormOpen && canCreatePatientBooking ? (
             <BookingForm
               colors={colors}
               doctors={doctors}
@@ -374,6 +416,10 @@ function BookingCard({
 }) {
   const pending = booking.status === 'PENDING';
   const canOpen = booking.status === 'APPROVED' || booking.status === 'ACTIVE';
+  const canViewHistory =
+    !isDoctor &&
+    booking.requestType === 'ONLINE_CHAT' &&
+    ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
@@ -388,6 +434,11 @@ function BookingCard({
             ? 'Tư vấn trực tuyến'
             : 'Khám tại cơ sở')}
       </Text>
+      {!isDoctor && booking.healthProfileName ? (
+        <Text style={[styles.profileContext, { color: colors.primaryStrong }]}>
+          Hồ sơ · {booking.healthProfileName}
+        </Text>
+      ) : null}
       <Text style={[styles.cardNote, { color: colors.text }]}>
         {booking.note}
       </Text>
@@ -396,7 +447,7 @@ function BookingCard({
       >
         {statusLabel(booking.status)}
       </Text>
-      {pending || canOpen ? (
+      {pending || canOpen || canViewHistory ? (
         <View style={styles.actions}>
           {pending && isDoctor ? (
             <>
@@ -434,12 +485,14 @@ function BookingCard({
             </Pressable>
           ) : (
             <Pressable
-              accessibilityLabel="Mở phòng tư vấn"
+              accessibilityLabel={
+                canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'
+              }
               accessibilityRole="button"
               onPress={() => onOpenConsultation(booking.id)}
             >
               <Text style={[styles.link, { color: colors.primary }]}>
-                Mở phòng tư vấn
+                {canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'}
               </Text>
             </Pressable>
           )}
@@ -598,6 +651,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: typography.title,
   cardMeta: typography.bodySmall,
+  profileContext: typography.label,
   cardNote: { ...typography.body, marginTop: spacing.xs },
   status: { ...typography.bodySmall, marginTop: spacing.xs },
   actions: {

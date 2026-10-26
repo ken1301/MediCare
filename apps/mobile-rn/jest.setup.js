@@ -1,6 +1,6 @@
 /* global jest */
 
-let mockStoredCredentials = null;
+const mockStoredCredentialsByService = new Map();
 
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: {
@@ -10,13 +10,22 @@ jest.mock('react-native-keychain', () => ({
     AES_CBC: 'KeystoreAESCBC',
     AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth',
   },
-  setGenericPassword: jest.fn(async (username, password) => {
-    mockStoredCredentials = { username, password };
+  setGenericPassword: jest.fn(async (username, password, options = {}) => {
+    mockStoredCredentialsByService.set(options.service || 'default', {
+      username,
+      password,
+    });
     return { service: 'test', storage: 'test' };
   }),
-  getGenericPassword: jest.fn(async () => mockStoredCredentials),
-  resetGenericPassword: jest.fn(async () => {
-    mockStoredCredentials = null;
+  getGenericPassword: jest.fn(async (options = {}) =>
+    mockStoredCredentialsByService.get(options.service || 'default') || false,
+  ),
+  resetGenericPassword: jest.fn(async (options = {}) => {
+    if (options.service) {
+      mockStoredCredentialsByService.delete(options.service);
+    } else {
+      mockStoredCredentialsByService.clear();
+    }
     return true;
   }),
 }));

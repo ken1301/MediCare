@@ -60,14 +60,27 @@ export function getMyHealthProfile(accessToken: string) {
   return requestJson<HealthProfile>('/health-profiles/me', { accessToken });
 }
 
+export function getHealthProfileById(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
+  return requestJson<HealthProfile>(`/health-profiles/${profileId}`, {
+    accessToken,
+    familyId,
+  });
+}
+
 export function updateHealthProfile(
   accessToken: string,
   profileId: number,
   payload: HealthProfileUpdateRequest,
+  familyId?: number | null,
 ) {
   return requestJson<HealthProfile>(`/health-profiles/${profileId}/full`, {
     method: 'PUT',
     accessToken,
     body: payload,
+    familyId,
   });
 }

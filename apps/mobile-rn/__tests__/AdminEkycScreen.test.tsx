@@ -1,6 +1,7 @@
 import React from 'react';
-import { Alert, Image } from 'react-native';
+import { Image } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { PickerShortcut } from '../src/components/PickerShortcut';
 import {
   approveDoctorVerification,
   getPendingDoctorVerifications,
@@ -94,30 +95,142 @@ describe('ADMIN eKYC screen', () => {
     });
   });
 
-  it('asks for confirmation before approving and refreshes pending records', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  it('requires scope, notes, and an explicit credential validity choice', async () => {
     (getPendingDoctorVerifications as jest.Mock)
       .mockResolvedValueOnce(page([pending]))
       .mockResolvedValueOnce(page([]));
     const renderer = await renderScreen();
-    const button = renderer.root.findByProps({
+    const approveButton = renderer.root.findByProps({
       accessibilityLabel: 'Phê duyệt',
     });
-    await ReactTestRenderer.act(async () => button?.props.onPress());
+    await ReactTestRenderer.act(async () => approveButton.props.onPress());
+
+    const submitButton = renderer.root.findByProps({
+      accessibilityLabel: 'Xác nhận phê duyệt',
+    });
+    await ReactTestRenderer.act(async () => submitButton.props.onPress());
     expect(approveDoctorVerification).not.toHaveBeenCalled();
-    const confirm = alert.mock.calls[0][2]?.find(
-      action => action.text === 'Phê duyệt',
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Vui lòng nhập phạm vi đã xác minh.',
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Vui lòng nhập ghi chú rà soát.',
+      }),
+    ).not.toHaveLength(0);
+
+    const scopeInput = renderer.root.findByProps({
+      accessibilityLabel: 'Phạm vi đã xác minh (bắt buộc)',
+    });
+    await ReactTestRenderer.act(async () =>
+      scopeInput.props.onChangeText('  Nội khoa theo tài liệu  '),
     );
-    await ReactTestRenderer.act(async () => confirm?.onPress?.());
-    expect(approveDoctorVerification).toHaveBeenCalledWith('admin-token', 17);
+    await ReactTestRenderer.act(async () => submitButton.props.onPress());
+    expect(approveDoctorVerification).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Vui lòng nhập ghi chú rà soát.',
+      }),
+    ).not.toHaveLength(0);
+
+    const notesInput = renderer.root.findByProps({
+      accessibilityLabel: 'Ghi chú rà soát (bắt buộc)',
+    });
+    await ReactTestRenderer.act(async () =>
+      notesInput.props.onChangeText('  Đã rà soát tài liệu tải lên  '),
+    );
+    await ReactTestRenderer.act(async () => submitButton.props.onPress());
+    expect(approveDoctorVerification).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({
+        children:
+          'Chọn ngày hết hạn trên chứng chỉ hoặc xác nhận rõ chứng chỉ không có thời hạn.',
+      }),
+    ).not.toHaveLength(0);
+
+    const noExpiryCheckbox = renderer.root.findByProps({
+      accessibilityLabel: 'Xác nhận chứng chỉ không có thời hạn',
+    });
+    expect(noExpiryCheckbox.props.accessibilityRole).toBe('checkbox');
+    expect(noExpiryCheckbox.props.accessibilityState).toEqual({
+      checked: false,
+    });
+    await ReactTestRenderer.act(async () => noExpiryCheckbox.props.onPress());
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Xác nhận chứng chỉ không có thời hạn',
+      }).props.accessibilityState,
+    ).toEqual({ checked: true });
+    expect(renderer.root.findAllByType(PickerShortcut)).toHaveLength(0);
+    await ReactTestRenderer.act(async () => submitButton.props.onPress());
+    expect(approveDoctorVerification).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Vui lòng ghi căn cứ xác nhận chứng chỉ không có thời hạn.',
+      }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({
+          accessibilityLabel:
+            'Căn cứ xác nhận chứng chỉ không thời hạn (bắt buộc)',
+        })
+        .props.onChangeText('Tài liệu ghi chứng chỉ có giá trị vô thời hạn'),
+    );
+    await ReactTestRenderer.act(async () => submitButton.props.onPress());
+    expect(approveDoctorVerification).toHaveBeenCalledWith('admin-token', 17, {
+      verifiedScope: 'Nội khoa theo tài liệu',
+      reviewNotes: 'Đã rà soát tài liệu tải lên',
+      credentialValidUntil: null,
+      credentialNoExpiryConfirmed: true,
+      credentialNoExpiryReason: 'Tài liệu ghi chứng chỉ có giá trị vô thời hạn',
+    });
     expect(getPendingDoctorVerifications).toHaveBeenCalledTimes(2);
-    alert.mockRestore();
+  });
+
+  it('includes the credential expiry date selected through the date picker', async () => {
+    const renderer = await renderScreen();
+    const approveButton = renderer.root.findByProps({
+      accessibilityLabel: 'Phê duyệt',
+    });
+    await ReactTestRenderer.act(async () => approveButton.props.onPress());
+
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({
+          accessibilityLabel: 'Phạm vi đã xác minh (bắt buộc)',
+        })
+        .props.onChangeText('Nội khoa'),
+    );
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Ghi chú rà soát (bắt buộc)' })
+        .props.onChangeText('Rà soát tài liệu'),
+    );
+    await ReactTestRenderer.act(async () =>
+      renderer.root.findByType(PickerShortcut).props.onChange('15/06/2030'),
+    );
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Xác nhận phê duyệt' })
+        .props.onPress(),
+    );
+
+    expect(approveDoctorVerification).toHaveBeenCalledWith('admin-token', 17, {
+      verifiedScope: 'Nội khoa',
+      reviewNotes: 'Rà soát tài liệu',
+      credentialValidUntil: '2030-06-15',
+      credentialNoExpiryConfirmed: false,
+      credentialNoExpiryReason: null,
+    });
   });
 
   it('switches to verified doctors without a revoke side effect', async () => {
     const renderer = await renderScreen();
     const tab = renderer.root.findByProps({
-      accessibilityLabel: 'Bác sĩ đã xác thực',
+      accessibilityLabel: 'Hồ sơ bác sĩ đã duyệt',
     });
     await ReactTestRenderer.act(async () => tab?.props.onPress());
     expect(getVerifiedDoctors).toHaveBeenCalledWith('admin-token', 0);

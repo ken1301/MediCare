@@ -8,8 +8,8 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.doctor.dto.DoctorPublicProfileResponse;
 import com.medicare.backend.features.doctor.service.DoctorProfileService;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
-import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +20,7 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
 
     private final UserRepository userRepository;
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,9 +36,9 @@ public class DoctorProfileServiceImpl implements DoctorProfileService {
         }
 
         DoctorVerification verification = doctorVerificationRepository.findByUserId(doctorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ chưa được xác thực"));
+                .orElseThrow(() -> new ResourceNotFoundException("Bác sĩ chưa có hồ sơ được duyệt"));
 
-        if (verification.getStatus() != VerificationStatus.APPROVED) {
+        if (!doctorCredentialPolicy.isEligibleDoctor(user, verification)) {
             throw new ResourceNotFoundException("Hồ sơ bác sĩ chưa được duyệt");
         }
 

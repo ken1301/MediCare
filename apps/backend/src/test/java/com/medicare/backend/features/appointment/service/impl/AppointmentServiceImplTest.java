@@ -14,6 +14,8 @@ import com.medicare.backend.features.appointment.repository.AppointmentRepositor
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
+import org.junit.jupiter.api.BeforeEach;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -52,9 +55,17 @@ class AppointmentServiceImplTest {
     private FamilySecurityUtil familySecurityUtil;
     @Mock
     private BookingRequestRepository bookingRequestRepository;
+    @Mock
+    private DoctorCredentialPolicy doctorCredentialPolicy;
 
     @InjectMocks
     private AppointmentServiceImpl appointmentService;
+
+    @BeforeEach
+    void configureCredentialPolicy() {
+        lenient().when(doctorCredentialPolicy.isEligibleDoctor(org.mockito.ArgumentMatchers.any(User.class)))
+                .thenReturn(true);
+    }
 
     @Test
     void invalidAppointmentIds_failClosedBeforeRepositoryOrAuthorizationAccess() {

@@ -8,11 +8,13 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.media.dto.response.MediaUploadResponse;
 import com.medicare.backend.features.media.entity.MediaFile;
 import com.medicare.backend.features.media.enums.MediaFileStatus;
 import com.medicare.backend.features.media.repository.MediaFileRepository;
 import com.medicare.backend.features.media.service.MediaService;
+import com.medicare.backend.features.media.storage.MediaStorage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -48,8 +50,10 @@ public class MediaServiceImpl implements MediaService {
     private static final java.time.ZoneId BUSINESS_ZONE = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
     private final MediaFileRepository mediaFileRepository;
     private final RedisAtomicCounter redisAtomicCounter;
+    private final MediaStorage mediaStorage;
 
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "image/jpeg",
@@ -59,6 +63,9 @@ public class MediaServiceImpl implements MediaService {
 
     @Value("${app.media.upload-dir:uploads/media}")
     private String uploadDir;
+
+    @Value("${app.media.storage-provider:filesystem}")
+    private String storageProvider = "filesystem";
 
     @Value("${app.media.max-image-size-bytes:5242880}")
     private long maxImageSizeBytes;
@@ -104,24 +111,26 @@ public class MediaServiceImpl implements MediaService {
                     storedName
             );
         }
-        Path root = Path.of(uploadDir).toAbsolutePath().normalize();
-        final Path target;
+        String normalizedRelativePath = relativePath.toString().replace('\\', '/');
+        Path target = null;
         try {
-            target = resolveSafeTarget(root, relativePath);
-        } catch (IOException ex) {
-            throw new BadRequestException("Không thể chuẩn bị đường dẫn tải lên");
-        }
-
-        try {
-            Files.createDirectories(target.getParent());
-            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            if (isAzureBlobStorage()) {
+                mediaStorage.store(normalizedRelativePath, file.getInputStream(), file.getSize(), file.getContentType());
+            } else {
+                Path root = Path.of(uploadDir).toAbsolutePath().normalize();
+                target = resolveSafeTarget(root, relativePath);
+                Files.createDirectories(target.getParent());
+                Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
+            if (isAzureBlobStorage()) {
+                throw new IllegalStateException("Could not store uploaded media", e);
+            }
             throw new BadRequestException("Không thể lưu tệp đã tải lên");
         }
 
         if ("doctor-verifications".equals(safeCategory)) {
             User currentUser = currentUser();
-            String normalizedRelativePath = relativePath.toString().replace('\\', '/');
             MediaFile mediaFile = MediaFile.builder()
                     .owner(currentUser)
                     .category(safeCategory)
@@ -134,7 +143,11 @@ public class MediaServiceImpl implements MediaService {
                 mediaFileRepository.saveAndFlush(mediaFile);
             } catch (Exception ex) {
                 try {
-                    Files.deleteIfExists(target);
+                    if (isAzureBlobStorage()) {
+                        mediaStorage.deleteIfExists(normalizedRelativePath);
+                    } else if (target != null) {
+                        Files.deleteIfExists(target);
+                    }
                 } catch (Exception ignored) {
                 }
                 throw ex;
@@ -209,6 +222,16 @@ public class MediaServiceImpl implements MediaService {
     }
 
     private Resource loadFile(Path safeRelativePath, String normalizedPath) {
+        if (isAzureBlobStorage()) {
+            try {
+                return mediaStorage.loadResource(normalizedPath);
+            } catch (java.nio.file.NoSuchFileException ex) {
+                throw new ResourceNotFoundException("Media file not found: " + normalizedPath);
+            } catch (IOException ex) {
+                throw new IllegalStateException("Could not load media from Azure Blob Storage", ex);
+            }
+        }
+
         Path root = Path.of(uploadDir).toAbsolutePath().normalize();
         final Path realRoot;
         try {
@@ -478,12 +501,24 @@ public class MediaServiceImpl implements MediaService {
 
     private boolean canPublishArticleMedia() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null
-                && authentication.isAuthenticated()
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof User user)) {
+            return false;
+        }
+        if (user.getRole() == Role.ADMIN) {
+            return authentication.getAuthorities().stream()
+                    .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        }
+        return user.getRole() == Role.DOCTOR
                 && authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority())
-                        || "ROLE_ADMIN".equals(authority.getAuthority()));
+                        .anyMatch(authority -> "ROLE_DOCTOR".equals(authority.getAuthority()))
+                && doctorCredentialPolicy.isEligibleDoctor(user);
     }
+
+    private boolean isAzureBlobStorage() {
+        return "azure-blob".equalsIgnoreCase(storageProvider);
+    }
+
     private Path resolveSafeTarget(Path root, Path relativePath) throws IOException {
         if (!Files.exists(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
             Files.createDirectories(root);

@@ -7,8 +7,7 @@ import com.medicare.backend.features.auth.enums.Gender;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.booking.service.BookingService;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
-import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
-import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.doctorverification.DoctorCredentialTestFixtures;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -53,13 +52,8 @@ class AvailableDoctorPagePerformanceIntegrationTest {
                     "available-doctor-performance-" + index + "@example.com",
                     "Available doctor " + index);
             entityManager.persist(doctor);
-            entityManager.persist(DoctorVerification.builder()
-                    .user(doctor)
-                    .certificationNumber("CERT-" + index)
-                    .specialty("General practice")
-                    .hospitalName("Synthetic hospital")
-                    .status(VerificationStatus.APPROVED)
-                    .build());
+            DoctorCredentialTestFixtures.persistEligibleDoctor(
+                    entityManager, doctor, "CERT-" + index, "General practice", "Synthetic hospital");
         }
         entityManager.flush();
         entityManager.clear();

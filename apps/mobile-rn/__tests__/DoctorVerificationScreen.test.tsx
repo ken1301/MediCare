@@ -66,4 +66,41 @@ describe('DoctorVerificationScreen states', () => {
     expect(submitDoctorVerification).not.toHaveBeenCalled();
     expect(uploadDoctorVerificationDocument).not.toHaveBeenCalled();
   });
+
+  it('allows replacing evidence for a pending legacy request without a document', async () => {
+    (getMyDoctorVerification as jest.Mock).mockResolvedValue({
+      id: 12,
+      certificationNumber: 'CERT-12',
+      specialty: 'Pediatrics',
+      hospitalName: 'Clinic',
+      documentUrl: null,
+      status: 'PENDING',
+    });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <DoctorVerificationScreen
+          accessToken="access-token-test"
+          colors={getColors('light')}
+          onBack={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Số chứng chỉ hành nghề',
+      }).props.editable,
+    ).toBe(true);
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Chọn ảnh chứng chỉ hành nghề',
+      }).props.disabled,
+    ).toBe(false);
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Gửi hồ sơ xác thực' })
+        .props.disabled,
+    ).toBe(false);
+  });
 });

@@ -552,9 +552,9 @@ public class DatabaseSeeder implements CommandLineRunner {
         HealthProfile profileP1 = findPrimaryProfile(patient1);
         HealthProfile profileP2 = findPrimaryProfile(patient2);
 
-        ConsultationThread thread1 = getOrCreateThread(patient1, doctor1);
-        ConsultationThread thread2 = getOrCreateThread(patient1, doctor2);
-        ConsultationThread thread3 = getOrCreateThread(patient2, doctor1);
+        ConsultationThread thread1 = getOrCreateThread(patient1, doctor1, profileP1);
+        ConsultationThread thread2 = getOrCreateThread(patient1, doctor2, profileP1);
+        ConsultationThread thread3 = getOrCreateThread(patient2, doctor1, profileP2);
 
         ensureConsultationMessage(thread1, patient1, "Chao bac si, be nha em hay ho khan vao buoi toi.");
         ensureConsultationMessage(thread1, doctor1, "Be co sot, kho tho, hay bo an khong?");
@@ -620,9 +620,10 @@ public class DatabaseSeeder implements CommandLineRunner {
         ConsultationThread thread
     ) {
         boolean hasActiveOnlineBooking = bookingRequestRepository
-            .findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+            .findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 patient.getId(),
                 doctor.getId(),
+                profile.getId(),
                 BookingRequestType.ONLINE_CHAT,
                 List.of(BookingStatus.ACTIVE)
             )
@@ -662,11 +663,13 @@ public class DatabaseSeeder implements CommandLineRunner {
             .orElse(null);
     }
 
-    private ConsultationThread getOrCreateThread(User patient, User doctor) {
-        return consultationThreadRepository.findByPatientAndDoctor(patient, doctor)
+    private ConsultationThread getOrCreateThread(User patient, User doctor, HealthProfile profile) {
+        return consultationThreadRepository.findByPatientIdAndDoctorIdAndHealthProfileId(
+                patient.getId(), doctor.getId(), profile.getId())
             .orElseGet(() -> consultationThreadRepository.save(ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(profile)
                 .build()));
     }
 

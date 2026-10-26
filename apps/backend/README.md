@@ -110,6 +110,26 @@ Linux/macOS:
 ./mvnw test
 ```
 
+## Chạy migration một lần
+
+Production app replicas mặc định không chạy Flyway. Backend artifact có chế độ
+migration-only; chế độ này yêu cầu xác nhận tường minh và chỉ nhận bộ credential
+PostgreSQL riêng dành cho migration, không dùng credential runtime của API.
+Ví dụ (chỉ dùng với database local/disposable có dữ liệu tổng hợp; không chạy
+vào shared, staging hoặc production khi chưa có phê duyệt và diễn tập):
+
+```powershell
+$env:MIGRATION_DATASOURCE_URL="jdbc:postgresql://localhost:5433/medicare"
+$env:MIGRATION_DATASOURCE_USERNAME="<migration-only user>"
+$env:MIGRATION_DATASOURCE_PASSWORD="<local secret>"
+java -jar .\target\medicare-backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod --run-database-migrations --confirm-migration-run
+```
+
+Chế độ này không khởi động HTTP, JPA/Hibernate hoặc Redis; nó bắt buộc
+Flyway validation, baseline tắt và `clean` bị cấm. Cần backup, review lịch sử
+migration và diễn tập V42/V43 trên PostgreSQL disposable trước khi nối vào bất kỳ
+database dùng chung nào.
+
 ## Kiểm tra runtime
 
 - Health: [http://localhost:8080/api/v1/actuator/health](http://localhost:8080/api/v1/actuator/health)

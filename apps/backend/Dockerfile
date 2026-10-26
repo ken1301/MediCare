@@ -14,12 +14,9 @@ FROM maven:3.9.6-eclipse-temurin-17 AS builder
 
 WORKDIR /build
 
-# Resolve dependencies in a reusable BuildKit cache before source changes
-# invalidate the application compilation layer.
+# Keep the Maven repository in a BuildKit cache. Resolving during the actual
+# package step avoids a separate go-offline pass over every configured repo.
 COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2/repository \
-    mvn dependency:go-offline -B --no-transfer-progress
-
 COPY src ./src
 COPY healthcheck ./healthcheck
 

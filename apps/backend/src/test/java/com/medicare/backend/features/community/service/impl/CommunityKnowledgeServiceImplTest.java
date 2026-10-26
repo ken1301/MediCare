@@ -42,9 +42,11 @@ import com.medicare.backend.features.community.dto.response.GroupMemberResponse;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -71,6 +73,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
@@ -90,12 +93,18 @@ class CommunityKnowledgeServiceImplTest {
     @Mock private ReportTicketRepository reportTicketRepository;
     @Mock private UserRepository userRepository;
     @Mock private DoctorVerificationRepository doctorVerificationRepository;
+    @Mock private DoctorCredentialPolicy doctorCredentialPolicy;
     @Mock private RedisAtomicCounter redisAtomicCounter;
     @Mock private NotificationService notificationService;
 
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @BeforeEach
+    void configureCredentialPolicy() {
+        lenient().when(doctorCredentialPolicy.isEligibleDoctor(any(User.class))).thenReturn(true);
     }
 
     @Test
@@ -350,7 +359,7 @@ class CommunityKnowledgeServiceImplTest {
         SecurityContextHolder.getContext().setAuthentication(authenticated(doctor.getEmail()));
 
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
-        when(doctorVerificationRepository.existsByUserIdAndStatus(6L, VerificationStatus.APPROVED)).thenReturn(false);
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
 
         assertThatThrownBy(() -> service.createGroupRequest(groupRequestPayload()))
                 .isInstanceOf(AccessDeniedException.class);
@@ -366,6 +375,23 @@ class CommunityKnowledgeServiceImplTest {
                 .hasMessageContaining("bài viết");
 
         verifyNoInteractions(articleRepository, userRepository);
+    }
+
+    @Test
+    void createArticle_rejectsDoctorWhoseCredentialIsNoLongerEligible() {
+        CommunityKnowledgeServiceImpl service = service();
+        User doctor = user(6L, "doctor@example.com", Role.DOCTOR);
+        CreateArticleRequest request = new CreateArticleRequest();
+        request.setTitle("Health article");
+        request.setContent("Article content");
+        SecurityContextHolder.getContext().setAuthentication(authenticated(doctor.getEmail()));
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.createArticle(request))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(articleRepository, never()).save(any());
     }
 
     @Test
@@ -1856,6 +1882,7 @@ class CommunityKnowledgeServiceImplTest {
                 reportTicketRepository,
                 userRepository,
                 doctorVerificationRepository,
+                doctorCredentialPolicy,
                 redisAtomicCounter,
                 notificationService
         );

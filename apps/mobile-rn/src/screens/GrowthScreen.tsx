@@ -20,6 +20,8 @@ import { ApiError } from '../api/http';
 import { IconTile } from '../ui/IconTile';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
+import { todayLocalIsoDate } from './localCalendarDate';
 import {
   radius,
   spacing,
@@ -31,11 +33,17 @@ export function GrowthScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack: () => void;
 }) {
   const [records, setRecords] = useState<GrowthRecord[]>([]);
@@ -57,8 +65,8 @@ export function GrowthScreen({
     setError(null);
     try {
       const [recordsPage, chartPage] = await Promise.all([
-        getGrowthRecords(accessToken, profileId),
-        getGrowthChart(accessToken, profileId),
+        getGrowthRecords(accessToken, profileId, familyId),
+        getGrowthChart(accessToken, profileId, familyId),
       ]);
       setRecords(recordsPage.content);
       setChartPoints(chartPage.content);
@@ -71,13 +79,14 @@ export function GrowthScreen({
     } finally {
       setLoading(false);
     }
-  }, [accessToken, profileId]);
+  }, [accessToken, profileId, familyId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function save() {
+    if (!canEdit) return;
     if (
       !profileId ||
       !draft.recordDate ||
@@ -90,10 +99,15 @@ export function GrowthScreen({
     setSaving(true);
     setError(null);
     try {
-      await addGrowthRecord(accessToken, profileId, {
-        ...draft,
-        notes: draft.notes?.trim() || undefined,
-      });
+      await addGrowthRecord(
+        accessToken,
+        profileId,
+        {
+          ...draft,
+          notes: draft.notes?.trim() || undefined,
+        },
+        familyId,
+      );
       setFormOpen(false);
       setDraft(emptyDraft());
       await load();
@@ -130,7 +144,7 @@ export function GrowthScreen({
             Cân nặng và chiều cao theo hồ sơ đang xem
           </Text>
         </View>
-        {profileId ? (
+        {profileId && canEdit ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Thêm chỉ số"
@@ -149,6 +163,11 @@ export function GrowthScreen({
           </Pressable>
         ) : null}
       </View>
+      <CareContextBanner
+        colors={colors}
+        profileName={profileName}
+        canEdit={canEdit}
+      />
       {error ? (
         <RetryBanner colors={colors} message={error} onRetry={load} />
       ) : null}
@@ -162,7 +181,7 @@ export function GrowthScreen({
         />
       ) : (
         <>
-          {isFormOpen ? (
+          {isFormOpen && canEdit ? (
             <GrowthForm
               colors={colors}
               draft={draft}
@@ -481,7 +500,7 @@ function Empty({ colors }: { colors: MediCareColors }) {
 }
 
 function emptyDraft(): GrowthRecordCreateRequest {
-  return { recordDate: todayIsoDate(), weightKg: 0, heightCm: 0 };
+  return { recordDate: todayLocalIsoDate(), weightKg: 0, heightCm: 0 };
 }
 
 function parseNumber(value: string) {
@@ -493,9 +512,6 @@ function parseOptionalNumber(value: string) {
   if (!trimmed) return undefined;
   const number = Number(trimmed);
   return Number.isFinite(number) ? number : undefined;
-}
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
 }
 function range(values: number[]) {
   return { min: Math.min(...values), max: Math.max(...values) };

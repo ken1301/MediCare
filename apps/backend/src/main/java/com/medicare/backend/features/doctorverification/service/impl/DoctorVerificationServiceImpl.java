@@ -3,6 +3,7 @@ package com.medicare.backend.features.doctorverification.service.impl;
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.features.doctorverification.dto.request.ApproveDoctorVerificationRequest;
 import com.medicare.backend.features.appointment.entity.Appointment;
 import com.medicare.backend.features.appointment.enums.AppointmentStatus;
 import com.medicare.backend.features.appointment.repository.AppointmentRepository;
@@ -24,9 +25,14 @@ import com.medicare.backend.features.doctorverification.dto.request.RejectDoctor
 import com.medicare.backend.features.doctorverification.dto.request.SubmitDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
+import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationReviewAuditResponse;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerificationAudit;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.enums.DoctorVerificationDecision;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationAuditRepository;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.doctorverification.service.DoctorVerificationService;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.media.service.MediaService;
@@ -37,12 +43,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
+import java.time.Instant;
+import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -53,8 +62,13 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     private static final int MAX_HOSPITAL_NAME_LENGTH = 200;
     private static final int MAX_DOCUMENT_URL_LENGTH = 1000;
     private static final int MAX_REJECTION_REASON_LENGTH = 1000;
+    private static final int MAX_REVIEW_TEXT_LENGTH = 4000;
+    private static final int MAX_NO_EXPIRY_REASON_LENGTH = 1000;
+    private static final String REVIEW_METHOD_UPLOADED_DOCUMENTS = "UPLOADED_DOCUMENTS";
+    private static final String REVIEW_METHOD_ADMIN_ACTION = "ADMIN_ACTION";
 
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorVerificationAuditRepository doctorVerificationAuditRepository;
     private final UserRepository userRepository;
     private final FamilySecurityUtil familySecurityUtil;
     private final ChatGroupRepository chatGroupRepository;
@@ -87,18 +101,32 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("User", authenticatedUser.getId()));
 
-        if (currentUser.getRole() == Role.DOCTOR) {
-            throw new BadRequestException("Tài khoản đã được xác thực là bác sĩ");
-        }
-
-        if (doctorVerificationRepository.existsByUserIdAndStatus(currentUser.getId(), VerificationStatus.PENDING)) {
-            throw new BadRequestException("Bạn đã có hồ sơ xác thực bác sĩ đang chờ duyệt");
+        if (currentUser.getRole() != Role.USER) {
+            throw new BadRequestException("Chỉ tài khoản người dùng mới được gửi hồ sơ xác thực bác sĩ");
         }
 
         DoctorVerification verification = doctorVerificationRepository.findByUserId(currentUser.getId())
                 .orElseGet(() -> DoctorVerification.builder()
                         .user(currentUser)
                         .build());
+
+        // A pending application with retained evidence is already reviewable and
+        // must not be replaced by another submission. If the private document
+        // was purged or is missing, let the applicant upload a replacement so
+        // pre-V43 accounts can complete the selected ADMIN re-review flow.
+        if (verification.getStatus() == VerificationStatus.PENDING
+                && verification.getDocumentUrl() != null
+                && !verification.getDocumentUrl().isBlank()
+                && verification.getDocumentPurgedAt() == null) {
+            throw new BadRequestException("Bạn đã có hồ sơ xác thực bác sĩ đang chờ duyệt");
+        }
+
+        if (verification.getId() != null
+                && doctorVerificationAuditRepository.existsByDoctorVerificationIdAndDecision(
+                verification.getId(), DoctorVerificationDecision.REVOKED)) {
+            throw new BadRequestException(
+                    "Quyền bác sĩ của tài khoản đã bị thu hồi; vui lòng liên hệ quản trị viên");
+        }
 
         if (verification.getStatus() == VerificationStatus.APPROVED) {
             throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
@@ -119,8 +147,11 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         verification.setCleanupLastAttemptAt(null);
         verification.setStatus(VerificationStatus.PENDING);
         verification.setRejectionReason(null);
+        verification.setCredentialValidUntil(null);
+        verification.setCredentialNoExpiryConfirmed(false);
+        verification.setCredentialNoExpiryReason(null);
 
-        return toResponse(doctorVerificationRepository.save(verification));
+        return toResponse(doctorVerificationRepository.save(verification), null);
     }
 
     @Override
@@ -129,42 +160,81 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         User currentUser = familySecurityUtil.getCurrentUser();
         DoctorVerification verification = doctorVerificationRepository.findByUserId(currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("DoctorVerification", "userId", currentUser.getId().toString()));
-        return toResponse(verification);
+        // Reviewer identity, internal notes, and the evidence snapshot are ADMIN-only.
+        return toResponse(verification, null);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<DoctorVerificationResponse> getPendingRequests() {
-        return doctorVerificationRepository.findAllByStatusOrderByCreatedAtAsc(VerificationStatus.PENDING)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(doctorVerificationRepository.findAllByStatusOrderByCreatedAtAsc(VerificationStatus.PENDING));
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResponse<DoctorVerificationResponse> getPendingRequestsPage(Pageable pageable) {
-        return PageResponse.of(doctorVerificationRepository
-                .findPageByStatusOrderByCreatedAtAscIdAsc(VerificationStatus.PENDING, pageable)
-                .map(this::toResponse));
+        Page<DoctorVerification> page = doctorVerificationRepository
+                .findPageByStatusOrderByCreatedAtAscIdAsc(VerificationStatus.PENDING, pageable);
+        Map<Long, DoctorVerificationAudit> latestAudits = loadLatestAudits(page.getContent());
+        return PageResponse.of(page.map(verification -> toResponse(verification, latestAudits.get(verification.getId()))));
     }
 
     @Override
     @Transactional
-    public DoctorVerificationResponse approveRequest(Long requestId) {
+    public DoctorVerificationResponse approveRequest(Long requestId, ApproveDoctorVerificationRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Doctor verification approval request is required");
+        }
+        String verifiedScope = requireBoundedText(request.getVerifiedScope(),
+                "Vui lòng nhập phạm vi đã xác minh", MAX_REVIEW_TEXT_LENGTH, "Phạm vi đã xác minh");
+        String reviewNotes = requireBoundedText(request.getReviewNotes(),
+                "Vui lòng nhập ghi chú đánh giá", MAX_REVIEW_TEXT_LENGTH, "Ghi chú đánh giá");
+        LocalDate credentialValidUntil = request.getCredentialValidUntil();
+        boolean credentialNoExpiryConfirmed = Boolean.TRUE.equals(request.getCredentialNoExpiryConfirmed());
+        String credentialNoExpiryReason = trimToNull(request.getCredentialNoExpiryReason());
+        if (credentialValidUntil != null) {
+            if (credentialValidUntil.isBefore(LocalDate.now(DoctorCredentialPolicy.BUSINESS_ZONE))) {
+                throw new BadRequestException("Không thể phê duyệt chứng chỉ đã hết hạn");
+            }
+            if (credentialNoExpiryConfirmed || credentialNoExpiryReason != null) {
+                throw new BadRequestException("Không thể đồng thời khai báo ngày hết hạn và không hết hạn");
+            }
+        } else {
+            if (!credentialNoExpiryConfirmed) {
+                throw new BadRequestException(
+                        "Cần xác nhận rõ chứng chỉ không có ngày hết hạn trên tài liệu đã tải lên");
+            }
+            credentialNoExpiryReason = requireBoundedText(
+                    request.getCredentialNoExpiryReason(),
+                    "Vui lòng nêu lý do xác nhận chứng chỉ không có ngày hết hạn",
+                    MAX_NO_EXPIRY_REASON_LENGTH,
+                    "Lý do không có ngày hết hạn");
+        }
+        User reviewer = requireAdminReviewer();
         LockedVerification locked = lockVerificationAndUser(requestId);
         DoctorVerification verification = locked.verification();
-
-        if (verification.getStatus() == VerificationStatus.APPROVED) {
-            throw new BadRequestException("Hồ sơ xác thực bác sĩ đã được phê duyệt");
-        }
-
+        requireReviewablePendingRequest(verification, locked.user());
         User user = locked.user();
 
         verification.setStatus(VerificationStatus.APPROVED);
         verification.setRejectionReason(null);
+        verification.setCredentialValidUntil(credentialValidUntil);
+        verification.setCredentialNoExpiryConfirmed(credentialNoExpiryConfirmed);
+        verification.setCredentialNoExpiryReason(credentialNoExpiryReason);
         user.setRole(Role.DOCTOR);
         userRepository.save(user);
+
+        doctorVerificationAuditRepository.save(createAudit(
+                verification,
+                reviewer,
+                DoctorVerificationDecision.APPROVED,
+                REVIEW_METHOD_UPLOADED_DOCUMENTS,
+                verifiedScope,
+                reviewNotes,
+                credentialValidUntil,
+                credentialNoExpiryConfirmed,
+                credentialNoExpiryReason
+        ));
 
         createCommunityChannelsForDoctor(verification, user);
 
@@ -185,14 +255,25 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         }
         String rejectionReason = requireBoundedText(request.getRejectionReason(),
                 "Vui lòng nhập lý do từ chối", MAX_REJECTION_REASON_LENGTH, "Lý do từ chối");
-        DoctorVerification verification = lockVerificationAndUser(requestId).verification();
-
-        if (verification.getStatus() == VerificationStatus.APPROVED) {
-            throw new BadRequestException("Không thể từ chối hồ sơ bác sĩ đã được phê duyệt");
-        }
+        User reviewer = requireAdminReviewer();
+        LockedVerification locked = lockVerificationAndUser(requestId);
+        DoctorVerification verification = locked.verification();
+        requireReviewablePendingRequest(verification, locked.user());
 
         verification.setStatus(VerificationStatus.REJECTED);
         verification.setRejectionReason(rejectionReason);
+        verification.setCredentialValidUntil(null);
+        verification.setCredentialNoExpiryConfirmed(false);
+        verification.setCredentialNoExpiryReason(null);
+        doctorVerificationAuditRepository.save(createAudit(
+                verification,
+                reviewer,
+                DoctorVerificationDecision.REJECTED,
+                REVIEW_METHOD_UPLOADED_DOCUMENTS,
+                null,
+                rejectionReason,
+                null
+        ));
 
         DoctorVerification saved = doctorVerificationRepository.save(verification);
         notifyDoctorVerificationUser(
@@ -221,6 +302,67 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
             throw new BadRequestException("Chủ sở hữu hồ sơ xác thực bác sĩ đã thay đổi");
         }
         return new LockedVerification(verification, user);
+    }
+
+    private User requireAdminReviewer() {
+        User reviewer = familySecurityUtil.getCurrentUser();
+        if (reviewer == null || reviewer.getId() == null || reviewer.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Only administrators may review doctor verification requests");
+        }
+        return reviewer;
+    }
+
+    private void requireReviewablePendingRequest(DoctorVerification verification, User applicant) {
+        if (verification.getStatus() != VerificationStatus.PENDING) {
+            throw new BadRequestException("Chỉ hồ sơ đang chờ duyệt mới có thể được đánh giá");
+        }
+        if (applicant.getRole() != Role.USER) {
+            throw new BadRequestException("Chỉ hồ sơ của tài khoản người dùng mới có thể được đánh giá");
+        }
+        if (verification.getDocumentUrl() == null || verification.getDocumentUrl().isBlank()
+                || verification.getDocumentPurgedAt() != null) {
+            throw new BadRequestException("Không tìm thấy tài liệu xác thực đã tải lên");
+        }
+    }
+
+    private DoctorVerificationAudit createAudit(
+            DoctorVerification verification,
+            User reviewer,
+            DoctorVerificationDecision decision,
+            String reviewMethod,
+            String verifiedScope,
+            String reviewNotes,
+            java.time.LocalDate credentialValidUntil) {
+        return createAudit(verification, reviewer, decision, reviewMethod, verifiedScope, reviewNotes,
+                credentialValidUntil, false, null);
+    }
+
+    private DoctorVerificationAudit createAudit(
+            DoctorVerification verification,
+            User reviewer,
+            DoctorVerificationDecision decision,
+            String reviewMethod,
+            String verifiedScope,
+            String reviewNotes,
+            java.time.LocalDate credentialValidUntil,
+            boolean credentialNoExpiryConfirmed,
+            String credentialNoExpiryReason) {
+        return DoctorVerificationAudit.builder()
+                .doctorVerificationId(verification.getId())
+                .decision(decision)
+                .reviewerUserId(reviewer.getId())
+                .decidedAt(Instant.now())
+                .reviewMethod(reviewMethod)
+                .evidenceDocumentUrl(verification.getDocumentUrl())
+                .evidenceCertificationNumber(verification.getCertificationNumber())
+                .evidenceSpecialty(verification.getSpecialty())
+                .evidenceHospitalName(verification.getHospitalName())
+                .verifiedScope(verifiedScope)
+                .reviewNotes(reviewNotes)
+                .credentialValidUntil(credentialValidUntil)
+                .credentialNoExpiryConfirmed(credentialNoExpiryConfirmed)
+                .credentialNoExpiryReason(credentialNoExpiryReason)
+                .build();
     }
 
     private String requireBoundedText(String value, String requiredMessage, int maxLength, String fieldLabel) {
@@ -268,22 +410,15 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
             }
         }
 
-        return doctors.stream()
-                .map(user -> {
-                    DoctorVerification verification = verificationByUserId.get(user.getId());
-                    return DoctorSummaryResponse.builder()
-                            .id(user.getId())
-                            .email(user.getEmail())
-                            .fullName(user.getFullName())
-                            .avatarUrl(user.getAvatarUrl())
-                            .certificationNumber(verification != null ? verification.getCertificationNumber() : null)
-                            .specialty(verification != null ? verification.getSpecialty() : null)
-                            .hospitalName(verification != null ? verification.getHospitalName() : null)
-                            .documentUrl(verification != null ? verification.getDocumentUrl() : null)
-                            .approvedAt(verification != null ? verification.getUpdatedAt() : null)
-                            .build();
-                })
-                .toList();
+        Map<Long, DoctorVerificationAudit> latestAudits =
+                loadLatestAudits(new java.util.ArrayList<>(verificationByUserId.values()));
+        return doctors.stream().map(user -> {
+            DoctorVerification verification = verificationByUserId.get(user.getId());
+            DoctorVerificationAudit latestAudit = verification != null && verification.getId() != null
+                    ? latestAudits.get(verification.getId())
+                    : null;
+            return toDoctorSummary(user, verification, latestAudit);
+        }).toList();
     }
 
     @Override
@@ -302,10 +437,19 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 }
             }
         }
-        return PageResponse.of(doctors.map(user -> toDoctorSummary(user, verificationByUserId.get(user.getId()))));
+        Map<Long, DoctorVerificationAudit> latestAudits =
+                loadLatestAudits(new java.util.ArrayList<>(verificationByUserId.values()));
+        return PageResponse.of(doctors.map(user -> {
+            DoctorVerification verification = verificationByUserId.get(user.getId());
+            return toDoctorSummary(
+                    user,
+                    verification,
+                    verification != null ? latestAudits.get(verification.getId()) : null);
+        }));
     }
 
-    private DoctorSummaryResponse toDoctorSummary(User user, DoctorVerification verification) {
+    private DoctorSummaryResponse toDoctorSummary(
+            User user, DoctorVerification verification, DoctorVerificationAudit latestAudit) {
         return DoctorSummaryResponse.builder()
                 .id(user.getId())
                 .email(user.getEmail())
@@ -316,12 +460,19 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 .hospitalName(verification != null ? verification.getHospitalName() : null)
                 .documentUrl(verification != null ? verification.getDocumentUrl() : null)
                 .approvedAt(verification != null ? verification.getUpdatedAt() : null)
+                .credentialValidUntil(verification != null ? verification.getCredentialValidUntil() : null)
+                .credentialNoExpiryConfirmed(verification != null && verification.isCredentialNoExpiryConfirmed())
+                .verifiedScope(latestAudit != null
+                        && latestAudit.getDecision() == DoctorVerificationDecision.APPROVED
+                        ? latestAudit.getVerifiedScope()
+                        : null)
                 .build();
     }
 
     @Override
     @Transactional
     public void revokeDoctorRights(Long userId) {
+        User reviewer = requireAdminReviewer();
         User user = userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(userId)).stream()
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
@@ -373,8 +524,21 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
         userRepository.save(user);
 
         doctorVerificationRepository.findByUserId(userId).ifPresent(verification -> {
+            String revocationReason = "Quyền bác sĩ đã bị thu hồi bởi Admin";
+            doctorVerificationAuditRepository.save(createAudit(
+                    verification,
+                    reviewer,
+                    DoctorVerificationDecision.REVOKED,
+                    REVIEW_METHOD_ADMIN_ACTION,
+                    null,
+                    revocationReason,
+                    null
+            ));
             verification.setStatus(VerificationStatus.REJECTED);
-            verification.setRejectionReason("Quyền bác sĩ đã bị thu hồi bởi Admin");
+            verification.setRejectionReason(revocationReason);
+            verification.setCredentialValidUntil(null);
+            verification.setCredentialNoExpiryConfirmed(false);
+            verification.setCredentialNoExpiryReason(null);
             DoctorVerification saved = doctorVerificationRepository.save(verification);
             notifyDoctorVerificationUser(
                     saved,
@@ -459,6 +623,38 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
     }
 
     private DoctorVerificationResponse toResponse(DoctorVerification verification) {
+        if (verification.getId() == null) {
+            return toResponse(verification, null);
+        }
+        Map<Long, DoctorVerificationAudit> latestAudits = loadLatestAudits(List.of(verification));
+        return toResponse(verification, latestAudits.get(verification.getId()));
+    }
+
+    private List<DoctorVerificationResponse> toResponses(List<DoctorVerification> verifications) {
+        Map<Long, DoctorVerificationAudit> latestAudits = loadLatestAudits(verifications);
+        return verifications.stream()
+                .map(verification -> toResponse(verification, latestAudits.get(verification.getId())))
+                .toList();
+    }
+
+    private Map<Long, DoctorVerificationAudit> loadLatestAudits(List<DoctorVerification> verifications) {
+        List<Long> verificationIds = verifications.stream()
+                .map(DoctorVerification::getId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (verificationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, DoctorVerificationAudit> latestByVerificationId = new HashMap<>();
+        doctorVerificationAuditRepository.findLatestByDoctorVerificationIds(verificationIds)
+                .forEach(audit -> latestByVerificationId.put(audit.getDoctorVerificationId(), audit));
+        return latestByVerificationId;
+    }
+
+    private DoctorVerificationResponse toResponse(
+            DoctorVerification verification,
+            DoctorVerificationAudit latestAudit) {
         User user = verification.getUser();
         return DoctorVerificationResponse.builder()
                 .id(verification.getId())
@@ -471,8 +667,40 @@ public class DoctorVerificationServiceImpl implements DoctorVerificationService 
                 .documentUrl(verification.getDocumentUrl())
                 .status(verification.getStatus())
                 .rejectionReason(verification.getRejectionReason())
+                .credentialValidUntil(verification.getCredentialValidUntil())
+                .credentialNoExpiryConfirmed(verification.isCredentialNoExpiryConfirmed())
+                .latestAudit(toAuditResponse(latestAudit))
                 .createdAt(verification.getCreatedAt())
                 .updatedAt(verification.getUpdatedAt())
                 .build();
+    }
+
+    private DoctorVerificationReviewAuditResponse toAuditResponse(DoctorVerificationAudit audit) {
+        if (audit == null) {
+            return null;
+        }
+        return DoctorVerificationReviewAuditResponse.builder()
+                .decision(audit.getDecision())
+                .reviewerUserId(audit.getReviewerUserId())
+                .decidedAt(audit.getDecidedAt())
+                .reviewMethod(audit.getReviewMethod())
+                .evidenceDocumentUrl(audit.getEvidenceDocumentUrl())
+                .evidenceCertificationNumber(audit.getEvidenceCertificationNumber())
+                .evidenceSpecialty(audit.getEvidenceSpecialty())
+                .evidenceHospitalName(audit.getEvidenceHospitalName())
+                .verifiedScope(audit.getVerifiedScope())
+                .reviewNotes(audit.getReviewNotes())
+                .credentialValidUntil(audit.getCredentialValidUntil())
+                .credentialNoExpiryConfirmed(audit.isCredentialNoExpiryConfirmed())
+                .credentialNoExpiryReason(audit.getCredentialNoExpiryReason())
+                .build();
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

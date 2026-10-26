@@ -13,6 +13,7 @@ export type ConsultationThread = {
   doctorFullName: string;
   doctorAvatarUrl?: string;
   status?: string;
+  readOnly?: boolean;
 };
 
 export type ConsultationMessage = {
@@ -35,9 +36,13 @@ export function provisionConsultationThread(
   );
 }
 
-export function getConsultationMessages(accessToken: string, threadId: number) {
+export function getConsultationMessages(
+  accessToken: string,
+  threadId: number,
+  page = 0,
+) {
   return requestJson<PageResponse<ConsultationMessage>>(
-    `/consultations/threads/${threadId}/messages/v2?page=0&size=50`,
+    `/consultations/threads/${threadId}/messages/v2?page=${page}&size=50`,
     { accessToken },
   );
 }

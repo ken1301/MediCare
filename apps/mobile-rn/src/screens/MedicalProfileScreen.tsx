@@ -11,12 +11,20 @@ import {
 } from 'react-native';
 import {
   getMyHealthProfile,
+  getHealthProfileById,
   updateHealthProfile,
   type HealthProfile,
   type HealthProfileGender,
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
+import {
+  displayIsoDate,
+  maskDisplayDate,
+  parseDisplayDate,
+  todayLocalIsoDate,
+} from './localCalendarDate';
 import {
   radius,
   spacing,
@@ -51,6 +59,10 @@ const bloodTypes = [
 export function MedicalProfileScreen({
   colors,
   accessToken,
+  profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
   onOpenGrowth,
   onOpenMedication,
@@ -59,6 +71,10 @@ export function MedicalProfileScreen({
 }: {
   colors: MediCareColors;
   accessToken: string;
+  profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack: () => void;
   onOpenGrowth?: () => void;
   onOpenMedication?: () => void;
@@ -70,13 +86,20 @@ export function MedicalProfileScreen({
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
   const [isEditing, setEditing] = useState(false);
+  const [birthdayInput, setBirthdayInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setProfile(null);
+    setEditing(false);
     setError(null);
     try {
-      setProfile(await getMyHealthProfile(accessToken));
+      const loaded = await (profileId
+        ? getHealthProfileById(accessToken, profileId, familyId)
+        : getMyHealthProfile(accessToken));
+      setProfile(loaded);
+      setBirthdayInput(displayIsoDate(loaded.dateOfBirth));
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -86,33 +109,55 @@ export function MedicalProfileScreen({
     } finally {
       setLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, profileId, familyId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function save() {
+    if (!canEdit) return;
     if (!profile?.id || !profile.fullName.trim()) return;
+    const birthday = parseDisplayDate(birthdayInput);
+    if (
+      !birthday ||
+      birthday < '1900-01-01' ||
+      birthday > todayLocalIsoDate()
+    ) {
+      setError(
+        'Ngày sinh không hợp lệ. Hãy chọn từ lịch hoặc nhập DD/MM/YYYY.',
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      const updated = await updateHealthProfile(accessToken, profile.id, {
-        fullName: profile.fullName.trim(),
-        dateOfBirth: profile.dateOfBirth,
-        gender: profile.gender,
-        relationship: profile.relationship,
-        notes: profile.notes,
-        avatarUrl: profile.avatarUrl,
-        height: profile.height,
-        weight: profile.weight,
-        bloodType: profile.bloodType,
-        allergies: profile.allergies,
-        chronicDiseases: profile.chronicDiseases,
-        emergencyContactName: profile.emergencyContactName,
-        emergencyContactPhone: profile.emergencyContactPhone,
+      const updated = await updateHealthProfile(
+        accessToken,
+        profile.id,
+        {
+          fullName: profile.fullName.trim(),
+          dateOfBirth: birthday,
+          gender: profile.gender,
+          relationship: profile.relationship,
+          notes: profile.notes,
+          avatarUrl: profile.avatarUrl,
+          height: profile.height,
+          weight: profile.weight,
+          bloodType: profile.bloodType,
+          allergies: profile.allergies,
+          chronicDiseases: profile.chronicDiseases,
+          emergencyContactName: profile.emergencyContactName,
+          emergencyContactPhone: profile.emergencyContactPhone,
+        },
+        familyId,
+      );
+      setProfile({
+        ...profile,
+        ...updated,
+        dateOfBirth: updated.dateOfBirth || birthday,
       });
-      setProfile(updated);
+      setBirthdayInput(displayIsoDate(updated.dateOfBirth || birthday));
       setEditing(false);
     } catch (requestError) {
       setError(
@@ -143,7 +188,7 @@ export function MedicalProfileScreen({
         <Text style={[styles.title, { color: colors.primaryStrong }]}>
           Hồ sơ y tế
         </Text>
-        {profile && selectedTab === 'info' ? (
+        {profile && canEdit && selectedTab === 'info' ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isEditing ? 'Lưu hồ sơ' : 'Chỉnh sửa hồ sơ'}
@@ -159,6 +204,12 @@ export function MedicalProfileScreen({
           <View style={styles.headerButton} />
         )}
       </View>
+
+      <CareContextBanner
+        colors={colors}
+        profileName={profileName}
+        canEdit={canEdit}
+      />
 
       <View
         accessibilityRole="tablist"
@@ -210,7 +261,12 @@ export function MedicalProfileScreen({
           {selectedTab === 'info' ? (
             <InfoTab
               colors={colors}
-              editable={isEditing}
+              editable={canEdit && isEditing}
+              birthdayInput={birthdayInput}
+              onBirthdayChange={value => {
+                setBirthdayInput(value);
+                setError(null);
+              }}
               onChange={updateProfile}
               profile={profile}
             />
@@ -246,11 +302,15 @@ function InfoTab({
   colors,
   profile,
   editable,
+  birthdayInput,
+  onBirthdayChange,
   onChange,
 }: {
   colors: MediCareColors;
   profile: HealthProfile;
   editable: boolean;
+  birthdayInput: string;
+  onBirthdayChange: (value: string) => void;
   onChange: (values: Partial<HealthProfile>) => void;
 }) {
   return (
@@ -274,20 +334,23 @@ function InfoTab({
             colors={colors}
             label="Chọn ngày sinh"
             mode="date"
-            format="iso-date"
-            value={profile.dateOfBirth}
+            format="display-date"
+            value={birthdayInput}
             fallbackDate={new Date(2000, 0, 1)}
             minimumDate={new Date(1900, 0, 1)}
             maximumDate={new Date()}
-            onChange={dateOfBirth => onChange({ dateOfBirth })}
+            onChange={onBirthdayChange}
           />
         ) : null}
         <Field
           colors={colors}
           editable={editable}
           label="Ngày sinh"
-          onChangeText={dateOfBirth => onChange({ dateOfBirth })}
-          value={profile.dateOfBirth}
+          keyboardType="numeric"
+          onChangeText={value =>
+            onBirthdayChange(maskDisplayDate(value, birthdayInput))
+          }
+          value={birthdayInput}
         />
         <Text style={[styles.label, { color: colors.textSecondary }]}>
           Giới tính
@@ -550,7 +613,7 @@ function Field({
   value: string;
   editable: boolean;
   onChangeText: (value: string) => void;
-  keyboardType?: 'default' | 'decimal-pad';
+  keyboardType?: 'default' | 'decimal-pad' | 'numeric';
   multiline?: boolean;
 }) {
   return (

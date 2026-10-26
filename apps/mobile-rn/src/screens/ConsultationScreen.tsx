@@ -38,6 +38,10 @@ export function ConsultationScreen({
 }) {
   const [thread, setThread] = useState<ConsultationThread | null>(null);
   const [messages, setMessages] = useState<ConsultationMessage[]>([]);
+  const [isReadOnly, setReadOnly] = useState(false);
+  const [isLoadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [nextOlderPage, setNextOlderPage] = useState(1);
   const [isLoading, setLoading] = useState(true);
   const [isConnected, setConnected] = useState(false);
   const [isSending, setSending] = useState(false);
@@ -101,6 +105,7 @@ export function ConsultationScreen({
     const generation = ++connectionGeneration.current;
     reconnectAttempt.current = 0;
     setConnected(false);
+    setReadOnly(false);
     setError(null);
     async function load() {
       if (bookingId <= 0) {
@@ -116,9 +121,12 @@ export function ConsultationScreen({
         const page = await getConsultationMessages(accessToken, nextThread.id);
         if (!active || generation !== connectionGeneration.current) return;
         setThread(nextThread);
-        setMessages(page.content);
+        setReadOnly(nextThread.readOnly === true);
+        setMessages([...page.content].reverse());
+        setHasOlderMessages(page.page + 1 < page.totalPages);
+        setNextOlderPage(page.page + 1);
         setLoading(false);
-        connect(nextThread, generation);
+        if (nextThread.readOnly !== true) connect(nextThread, generation);
       } catch (requestError) {
         if (!active || generation !== connectionGeneration.current) return;
         setError(
@@ -139,6 +147,35 @@ export function ConsultationScreen({
       socketRef.current = null;
     };
   }, [accessToken, bookingId, connect]);
+
+  async function loadOlderMessages() {
+    if (!thread || isLoadingOlder || !hasOlderMessages) return;
+    setLoadingOlder(true);
+    try {
+      const page = await getConsultationMessages(
+        accessToken,
+        thread.id,
+        nextOlderPage,
+      );
+      setMessages(current => {
+        const existingIds = new Set(current.map(message => message.id));
+        const older = [...page.content]
+          .reverse()
+          .filter(message => !existingIds.has(message.id));
+        return [...older, ...current];
+      });
+      setHasOlderMessages(page.page + 1 < page.totalPages);
+      setNextOlderPage(page.page + 1);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải thêm lịch sử tư vấn.',
+      );
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   function send() {
     const content = draft.trim();
@@ -191,10 +228,30 @@ export function ConsultationScreen({
         <Empty colors={colors} />
       ) : (
         <>
+          {isReadOnly ? (
+            <Text
+              style={[styles.readOnlyNotice, { color: colors.textSecondary }]}
+            >
+              Lịch sử tư vấn ở chế độ chỉ xem.
+            </Text>
+          ) : null}
           <ScrollView
             contentContainerStyle={styles.messageList}
             keyboardShouldPersistTaps="handled"
           >
+            {hasOlderMessages ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tải tin nhắn cũ hơn"
+                disabled={isLoadingOlder}
+                onPress={loadOlderMessages}
+                style={styles.loadOlderButton}
+              >
+                <Text style={[styles.loadOlderText, { color: colors.primary }]}>
+                  {isLoadingOlder ? 'Đang tải…' : 'Tải tin nhắn cũ hơn'}
+                </Text>
+              </Pressable>
+            ) : null}
             {messages.length === 0 ? (
               <Empty colors={colors} />
             ) : (
@@ -208,39 +265,43 @@ export function ConsultationScreen({
               ))
             )}
           </ScrollView>
-          <View style={[styles.composer, { backgroundColor: colors.surface }]}>
-            <TextInput
-              accessibilityLabel="Nội dung tin nhắn"
-              multiline
-              value={draft}
-              onChangeText={setDraft}
-              placeholder="Nhập tin nhắn..."
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: colors.outline,
-                  color: colors.text,
-                },
-              ]}
-            />
-            <Pressable
-              accessibilityLabel="Gửi tin nhắn"
-              accessibilityRole="button"
-              disabled={!isConnected || !draft.trim() || isSending}
-              onPress={send}
-              style={[
-                styles.sendButton,
-                { backgroundColor: colors.primary },
-                (!isConnected || !draft.trim()) && styles.disabled,
-              ]}
+          {!isReadOnly ? (
+            <View
+              style={[styles.composer, { backgroundColor: colors.surface }]}
             >
-              <Text style={[styles.sendText, { color: colors.onPrimary }]}>
-                Gửi
-              </Text>
-            </Pressable>
-          </View>
+              <TextInput
+                accessibilityLabel="Nội dung tin nhắn"
+                multiline
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Nhập tin nhắn..."
+                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: colors.outline,
+                    color: colors.text,
+                  },
+                ]}
+              />
+              <Pressable
+                accessibilityLabel="Gửi tin nhắn"
+                accessibilityRole="button"
+                disabled={!isConnected || !draft.trim() || isSending}
+                onPress={send}
+                style={[
+                  styles.sendButton,
+                  { backgroundColor: colors.primary },
+                  (!isConnected || !draft.trim()) && styles.disabled,
+                ]}
+              >
+                <Text style={[styles.sendText, { color: colors.onPrimary }]}>
+                  Gửi
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
         </>
       )}
     </View>
@@ -315,6 +376,13 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     ...typography.bodySmall,
   },
+  readOnlyNotice: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xs,
+    ...typography.bodySmall,
+  },
+  loadOlderButton: { alignItems: 'center', paddingVertical: spacing.sm },
+  loadOlderText: typography.label,
   loader: { marginTop: spacing.xxl },
   messageList: {
     padding: spacing.lg,

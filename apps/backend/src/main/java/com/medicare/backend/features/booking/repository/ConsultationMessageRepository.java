@@ -25,4 +25,15 @@ public interface ConsultationMessageRepository extends JpaRepository<Consultatio
     )
     Page<ConsultationMessage> findPageByThreadIdOrderByCreatedAtAscIdAsc(
             @Param("threadId") Long threadId, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "sender")
+    @Query(
+        value = "SELECT message FROM ConsultationMessage message " +
+                "WHERE message.thread.id = :threadId " +
+                "ORDER BY message.createdAt DESC, message.id DESC",
+        countQuery = "SELECT COUNT(message) FROM ConsultationMessage message " +
+                "WHERE message.thread.id = :threadId"
+    )
+    Page<ConsultationMessage> findLatestPageByThreadId(
+            @Param("threadId") Long threadId, Pageable pageable);
 }

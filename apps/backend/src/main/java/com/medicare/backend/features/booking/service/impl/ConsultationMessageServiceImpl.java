@@ -18,8 +18,8 @@ import com.medicare.backend.features.booking.repository.ConsultationMessageRepos
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
 import com.medicare.backend.features.booking.service.ConsultationMessageService;
 import com.medicare.backend.features.auth.enums.Role;
-import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
-import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +39,8 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
     private final ConsultationMessageRepository consultationMessageRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
     private final BookingRequestRepository bookingRequestRepository;
-    private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
+    private final FamilySecurityUtil familySecurityUtil;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
 
@@ -52,7 +53,7 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
 
         User currentUser = getCurrentUser();
         ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
-        ensureDoctorCanMessage(thread, currentUser);
+        ensureDoctorCanReadHistory(thread, currentUser);
 
         return consultationMessageRepository.findAllByThreadIdOrderByCreatedAtAscIdAsc(thread.getId())
                 .stream()
@@ -67,10 +68,10 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
 
         User currentUser = getCurrentUser();
         ConsultationThread thread = getThreadAndValidateAccess(threadId, currentUser);
-        ensureDoctorCanMessage(thread, currentUser);
+        ensureDoctorCanReadHistory(thread, currentUser);
 
         return PageResponse.of(consultationMessageRepository
-                .findPageByThreadIdOrderByCreatedAtAscIdAsc(thread.getId(), pageable)
+                .findLatestPageByThreadId(thread.getId(), pageable)
                 .map(this::mapToResponse));
     }
 
@@ -135,18 +136,35 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
             throw new BadRequestException("Bạn không có quyền truy cập vào luồng tư vấn này.");
         }
 
+        if (thread.getPatient().getId().equals(user.getId())) {
+            if (thread.getHealthProfile() == null) {
+                throw new AccessDeniedException("Luồng tư vấn chưa được gắn với hồ sơ sức khỏe");
+            }
+            if (thread.getHealthProfile().getDeletedAt() != null) {
+                throw new AccessDeniedException("Hồ sơ sức khỏe này không còn khả dụng");
+            }
+            familySecurityUtil.checkCanReadHealthProfile(thread.getHealthProfile(), user);
+        }
+
         return thread;
     }
 
     private void ensureDoctorCanMessage(ConsultationThread thread, User user) {
-        if (!thread.getDoctor().getId().equals(user.getId())) {
-            return;
+        if (!doctorCredentialPolicy.isEligibleDoctor(thread.getDoctor())) {
+            throw new AccessDeniedException("Phiên tư vấn không còn được phép do hồ sơ bác sĩ hết hạn hoặc chưa đủ điều kiện");
         }
-        if (user.getRole() != Role.DOCTOR || !Boolean.TRUE.equals(user.getIsActive())) {
+        if (thread.getDoctor().getId().equals(user.getId())
+                && (user.getRole() != Role.DOCTOR || !Boolean.TRUE.equals(user.getIsActive()))) {
             throw new AccessDeniedException("Tài khoản bác sĩ không còn được phép nhắn tin");
         }
-        if (!doctorVerificationRepository.existsByUserIdAndStatus(user.getId(), VerificationStatus.APPROVED)) {
-            throw new AccessDeniedException("Hồ sơ bác sĩ chưa được phê duyệt hoặc đã bị thu hồi");
+    }
+
+    private void ensureDoctorCanReadHistory(ConsultationThread thread, User user) {
+        // Patients retain read-only access to their existing history. The assigned
+        // doctor remains subject to current credential eligibility, even for reads.
+        if (thread.getDoctor().getId().equals(user.getId())
+                && !doctorCredentialPolicy.isEligibleDoctor(thread.getDoctor())) {
+            throw new AccessDeniedException("Quyền truy cập lịch sử tư vấn của bác sĩ đã hết hạn");
         }
     }
 
@@ -159,25 +177,11 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
         notificationService.createNotificationForUser(
                 recipient,
                 "Tin nhắn tư vấn mới",
-                displayName(message.getSender()) + ": " + preview(message.getContent()),
+                "Bạn có tin nhắn tư vấn mới.",
                 NotificationType.CHAT,
                 "BOOKING_REQUEST",
                 booking.getId()
         );
-    }
-
-    private String displayName(User user) {
-        if (user.getFullName() != null && !user.getFullName().isBlank()) {
-            return user.getFullName().trim();
-        }
-        return user.getEmail();
-    }
-
-    private String preview(String content) {
-        if (content.length() <= 80) {
-            return content;
-        }
-        return content.substring(0, 77) + "...";
     }
 
     private String normalizeContent(String content) {

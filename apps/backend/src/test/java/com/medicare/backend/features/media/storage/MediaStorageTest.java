@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -35,6 +36,37 @@ class MediaStorageTest {
 
         assertThat(deleted).isTrue();
         assertThat(Files.exists(targetFile)).isFalse();
+    }
+
+    @Test
+    void storeAndLoadResource_localProviderPreservesContentAndFilename() throws IOException {
+        byte[] content = new byte[]{1, 2, 3, 4};
+
+        mediaStorage.store(
+                "articles/2026/08/article-image.png",
+                new ByteArrayInputStream(content),
+                content.length,
+                "image/png"
+        );
+
+        var resource = mediaStorage.loadResource("articles/2026/08/article-image.png");
+        assertThat(resource.getFilename()).isEqualTo("article-image.png");
+        try (var input = resource.getInputStream()) {
+            assertThat(input.readAllBytes()).containsExactly(content);
+        }
+    }
+
+    @Test
+    void storeAndLoadResource_rejectsTraversalAndUnknownCategories() {
+        assertThatThrownBy(() -> mediaStorage.store(
+                "articles/../private/image.png",
+                new ByteArrayInputStream(new byte[]{1}),
+                1,
+                "image/png"
+        )).isInstanceOf(IllegalArgumentException.class);
+
+        assertThatThrownBy(() -> mediaStorage.loadResource("other/2026/image.png"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

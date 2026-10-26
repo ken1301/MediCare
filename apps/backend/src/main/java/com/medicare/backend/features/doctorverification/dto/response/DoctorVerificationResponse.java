@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Data
 @Builder
@@ -20,6 +21,9 @@ public class DoctorVerificationResponse {
     private String documentUrl;
     private VerificationStatus status;
     private String rejectionReason;
+    private LocalDate credentialValidUntil;
+    private boolean credentialNoExpiryConfirmed;
+    private DoctorVerificationReviewAuditResponse latestAudit;
     private Instant createdAt;
     private Instant updatedAt;
 }

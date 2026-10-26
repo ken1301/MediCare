@@ -70,6 +70,7 @@ class BookingRepositoryFetchPlanContractTest {
                 "findPageByStatusAndUserRoleAndUserActive",
                 com.medicare.backend.features.doctorverification.enums.VerificationStatus.class,
                 com.medicare.backend.features.auth.enums.Role.class,
+                java.time.LocalDate.class,
                 org.springframework.data.domain.Pageable.class);
         EntityGraph graph = method.getAnnotation(EntityGraph.class);
         Query query = method.getAnnotation(Query.class);
@@ -113,6 +114,21 @@ class BookingRepositoryFetchPlanContractTest {
         assertNotNull(query);
         assertTrue(query.value().contains("message.thread.id = :threadId"));
         assertTrue(query.value().contains("ORDER BY message.createdAt ASC, message.id ASC"));
+        assertTrue(!query.countQuery().isBlank());
+    }
+
+    @Test
+    void latestConsultationMessagePageIsOrderedNewestFirstForBoundedHistoryLoading() throws NoSuchMethodException {
+        Method method = ConsultationMessageRepository.class.getMethod(
+                "findLatestPageByThreadId",
+                Long.class, org.springframework.data.domain.Pageable.class);
+        EntityGraph graph = method.getAnnotation(EntityGraph.class);
+        Query query = method.getAnnotation(Query.class);
+
+        assertNotNull(graph);
+        assertTrue(Arrays.asList(graph.attributePaths()).contains("sender"));
+        assertNotNull(query);
+        assertTrue(query.value().contains("ORDER BY message.createdAt DESC, message.id DESC"));
         assertTrue(!query.countQuery().isBlank());
     }
 }

@@ -19,6 +19,7 @@ import {
 import { ApiError } from '../api/http';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
 import {
   radius,
   spacing,
@@ -38,11 +39,17 @@ export function AppointmentScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack: () => void;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -68,7 +75,7 @@ export function AppointmentScreen({
     setLoading(true);
     setError(null);
     try {
-      const page = await getAppointments(accessToken, profileId);
+      const page = await getAppointments(accessToken, profileId, familyId);
       setAppointments(
         page.content.filter(item => item.healthProfileId === profileId),
       );
@@ -81,13 +88,14 @@ export function AppointmentScreen({
     } finally {
       setLoading(false);
     }
-  }, [accessToken, profileId]);
+  }, [accessToken, profileId, familyId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function save() {
+    if (!canEdit) return;
     const appointmentDate = parseAppointmentDateTime(dateTime);
     if (!profileId || !appointmentDate) {
       setDateTimeError('Nhập ngày DD/MM/YYYY và giờ HH:mm trong tương lai.');
@@ -97,15 +105,19 @@ export function AppointmentScreen({
     setError(null);
     setDateTimeError(null);
     try {
-      await createAppointment(accessToken, {
-        ...draft,
-        healthProfileId: profileId,
-        appointmentDate,
-        hospitalName: draft.hospitalName?.trim() || undefined,
-        doctorName: draft.doctorName?.trim() || undefined,
-        address: draft.address?.trim() || undefined,
-        notes: draft.notes?.trim() || undefined,
-      });
+      await createAppointment(
+        accessToken,
+        {
+          ...draft,
+          healthProfileId: profileId,
+          appointmentDate,
+          hospitalName: draft.hospitalName?.trim() || undefined,
+          doctorName: draft.doctorName?.trim() || undefined,
+          address: draft.address?.trim() || undefined,
+          notes: draft.notes?.trim() || undefined,
+        },
+        familyId,
+      );
       setFormOpen(false);
       setDraft(emptyDraft(profileId));
       setDateTime(defaultAppointmentDateTime());
@@ -125,13 +137,13 @@ export function AppointmentScreen({
     appointment: Appointment,
     action: 'cancel' | 'complete',
   ) {
-    if (actionId !== null) return;
+    if (!canEdit || actionId !== null) return;
     setActionId(appointment.id);
     setError(null);
     try {
       if (action === 'cancel')
-        await cancelAppointment(accessToken, appointment.id);
-      else await completeAppointment(accessToken, appointment.id);
+        await cancelAppointment(accessToken, appointment.id, familyId);
+      else await completeAppointment(accessToken, appointment.id, familyId);
       await load();
     } catch (requestError) {
       setError(
@@ -173,7 +185,7 @@ export function AppointmentScreen({
             Thời gian và địa điểm khám theo hồ sơ đang xem
           </Text>
         </View>
-        {profileId ? (
+        {profileId && canEdit ? (
           <Pressable
             accessibilityLabel="Thêm lịch hẹn"
             accessibilityRole="button"
@@ -194,6 +206,11 @@ export function AppointmentScreen({
           </Pressable>
         ) : null}
       </View>
+      <CareContextBanner
+        colors={colors}
+        profileName={profileName}
+        canEdit={canEdit}
+      />
       {error ? (
         <RetryBanner colors={colors} message={error} onRetry={load} />
       ) : null}
@@ -207,7 +224,7 @@ export function AppointmentScreen({
         />
       ) : (
         <>
-          {isFormOpen ? (
+          {isFormOpen && canEdit ? (
             <AppointmentForm
               colors={colors}
               draft={draft}
@@ -232,6 +249,7 @@ export function AppointmentScreen({
               appointment={item}
               colors={colors}
               actionId={actionId}
+              canEdit={canEdit}
               onAction={runAction}
             />
           ))}
@@ -244,6 +262,7 @@ export function AppointmentScreen({
               appointment={item}
               colors={colors}
               actionId={actionId}
+              canEdit={canEdit}
               onAction={runAction}
             />
           ))}
@@ -410,11 +429,13 @@ function AppointmentCard({
   appointment,
   colors,
   actionId,
+  canEdit,
   onAction,
 }: {
   appointment: Appointment;
   colors: MediCareColors;
   actionId: number | null;
+  canEdit: boolean;
   onAction: (appointment: Appointment, action: 'cancel' | 'complete') => void;
 }) {
   const active = appointment.status === 'SCHEDULED';
@@ -442,7 +463,7 @@ function AppointmentCard({
       <Text style={[styles.status, { color: colors.textSecondary }]}>
         {statusLabel(appointment.status)}
       </Text>
-      {active ? (
+      {active && canEdit ? (
         <View style={styles.actions}>
           <Pressable
             accessibilityLabel={`Hủy lịch hẹn tại ${

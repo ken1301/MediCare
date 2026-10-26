@@ -1,5 +1,7 @@
 package com.medicare.backend;
 
+import com.medicare.migration.DatabaseMigrationRunner;
+import com.medicare.backend.config.ProductionRuntimeSafetyPolicy;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cache.annotation.EnableCaching;
@@ -18,6 +20,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class MediCareBackendApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(MediCareBackendApplication.class, args);
+        if (DatabaseMigrationRunner.isRequested(args)) {
+            DatabaseMigrationRunner.run(args);
+            return;
+        }
+        SpringApplication application = new SpringApplication(MediCareBackendApplication.class);
+        application.addInitializers(ProductionRuntimeSafetyPolicy::apply);
+        application.run(args);
     }
 }

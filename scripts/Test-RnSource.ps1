@@ -12,6 +12,7 @@ $rnAndroidHome = 'C:\Users\Hi\AppData\Local\Android\Sdk'
 $rnNdkHome = Join-Path $rnAndroidHome 'ndk\27.1.12297006'
 $oldPath = $env:Path
 $oldLocation = Get-Location
+$jestCachePath = $null
 
 function Invoke-RnStep {
   param(
@@ -51,7 +52,12 @@ try {
     '-ExecutionPolicy', 'Bypass',
     '-File', (Join-Path $repoRoot 'scripts\Test-RnRouteInventory.ps1')
   )
-  Invoke-RnStep 'Jest' (Join-Path $rnRoot 'node_modules\.bin\jest.cmd') @('--runInBand')
+  $jestCachePath = Join-Path $rnRoot ("build\rn-source-gate\jest-cache-" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force -Path $jestCachePath | Out-Null
+  Invoke-RnStep 'Jest' (Join-Path $rnRoot 'node_modules\.bin\jest.cmd') @(
+    '--runInBand',
+    '--cacheDirectory', $jestCachePath
+  )
   Invoke-RnStep 'Metro' (Join-Path $rnRoot 'node_modules\.bin\react-native.cmd') @(
     'bundle',
     '--platform', 'android',
@@ -67,7 +73,7 @@ try {
     $env:ANDROID_SDK_ROOT = $rnAndroidHome
     $env:ANDROID_NDK_HOME = $rnNdkHome
     $env:ANDROID_NDK_ROOT = $rnNdkHome
-    $env:GRADLE_USER_HOME = Join-Path $rnRoot '.gradle-rn-user'
+    $env:GRADLE_USER_HOME = 'D:\DoAn1\tooling\medicare-gradle-home'
     $env:JAVA_TOOL_OPTIONS = '-Duser.home=D:\DoAn1\MediCare'
 
     Push-Location (Join-Path $rnRoot 'android')
@@ -78,6 +84,15 @@ try {
   Write-Host '[RN] Source gate passed.'
 }
 finally {
+  if ($jestCachePath -and (Test-Path -LiteralPath $jestCachePath)) {
+    $cacheRoot = [System.IO.Path]::GetFullPath((Join-Path $rnRoot 'build\rn-source-gate'))
+    $cacheTarget = [System.IO.Path]::GetFullPath($jestCachePath)
+    $cachePrefix = $cacheRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $cacheTarget.StartsWith($cachePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      throw "Refusing to remove Jest cache outside the RN source-gate build directory: $cacheTarget"
+    }
+    Remove-Item -LiteralPath $cacheTarget -Recurse -Force
+  }
   while ((Get-Location).Path -ne $oldLocation.Path) {
     Pop-Location
   }

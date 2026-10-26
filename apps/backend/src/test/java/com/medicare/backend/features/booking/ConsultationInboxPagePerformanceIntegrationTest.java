@@ -14,6 +14,8 @@ import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
 import com.medicare.backend.features.booking.service.BookingService;
+import com.medicare.backend.features.doctorverification.DoctorCredentialTestFixtures;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -73,14 +75,22 @@ class ConsultationInboxPagePerformanceIntegrationTest {
         User doctor = userRepository.save(user(
                 "consultation-inbox-performance-doctor@example.com",
                 "Consultation inbox performance doctor", Role.DOCTOR));
+        DoctorCredentialTestFixtures.persistEligibleDoctor(
+                entityManager, doctor, "CERT-CONSULTATION-INBOX", "General practice", "Synthetic hospital");
 
         for (int index = 0; index < 205; index++) {
             User patient = userRepository.save(user(
                     "consultation-inbox-performance-patient-" + index + "@example.com",
                     "Consultation inbox patient " + index, Role.USER));
+            HealthProfile profile = HealthProfile.builder()
+                    .user(patient)
+                    .fullName(patient.getFullName())
+                    .build();
+            entityManager.persist(profile);
             ConsultationThread thread = consultationThreadRepository.save(ConsultationThread.builder()
                     .patient(patient)
                     .doctor(doctor)
+                    .healthProfile(profile)
                     .build());
             entityManager.persist(BookingRequest.builder()
                     .patient(patient)
@@ -108,8 +118,8 @@ class ConsultationInboxPagePerformanceIntegrationTest {
         assertThat(page.getContent())
                 .allSatisfy(response -> assertThat(response.getDoctorId()).isEqualTo(doctor.getId()));
         assertThat(statistics.getQueryExecutionCount())
-                .as("user lookup plus thread content/count and batched latest bookings")
-                .isLessThanOrEqualTo(4);
+                .as("user and current credential/audit checks, thread content/count, batched latest bookings")
+                .isLessThanOrEqualTo(7);
     }
 
     private static User user(String email, String fullName, Role role) {

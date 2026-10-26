@@ -158,7 +158,7 @@ an inaccessible default home:
 ```powershell
 $env:JAVA_HOME='C:\Users\Hi\.jdks\jbr-17.0.14'
 $env:Path="$env:JAVA_HOME\bin;D:\DoAn1\tooling\node-v22.22.1-win-x64;$env:Path"
-$env:GRADLE_USER_HOME='D:\DoAn1\MediCare\.gradle-rn-user'
+$env:GRADLE_USER_HOME='D:\DoAn1\tooling\medicare-gradle-home'
 $env:JAVA_TOOL_OPTIONS='-Duser.home=D:\DoAn1\MediCare'
 .\gradlew.bat assembleDebug
 ```

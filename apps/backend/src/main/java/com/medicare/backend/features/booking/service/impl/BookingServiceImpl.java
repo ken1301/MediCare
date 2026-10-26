@@ -28,6 +28,7 @@ import com.medicare.backend.features.doctorverification.dto.response.DoctorSumma
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
@@ -60,6 +61,7 @@ public class BookingServiceImpl implements BookingService {
     private final ConsultationThreadRepository consultationThreadRepository;
     private final UserRepository userRepository;
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
     private final HealthProfileRepository healthProfileRepository;
     private final AppointmentRepository appointmentRepository;
     private final FamilySecurityUtil familySecurityUtil;
@@ -68,10 +70,8 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional(readOnly = true)
     public List<DoctorSummaryResponse> getAvailableDoctors() {
-        return doctorVerificationRepository.findAllByStatusOrderByUpdatedAtDesc(VerificationStatus.APPROVED).stream()
-                .filter(verification -> verification.getUser() != null)
-                .filter(verification -> verification.getUser().getRole() == Role.DOCTOR)
-                .filter(verification -> Boolean.TRUE.equals(verification.getUser().getIsActive()))
+        return doctorVerificationRepository.findEligibleDoctors(
+                        VerificationStatus.APPROVED, Role.DOCTOR, doctorCredentialPolicy.businessDate()).stream()
                 .map(this::toDoctorSummary)
                 .toList();
     }
@@ -81,7 +81,7 @@ public class BookingServiceImpl implements BookingService {
     public PageResponse<DoctorSummaryResponse> getAvailableDoctorsPage(Pageable pageable) {
         return PageResponse.of(doctorVerificationRepository
                 .findPageByStatusAndUserRoleAndUserActive(
-                        VerificationStatus.APPROVED, Role.DOCTOR, pageable)
+                        VerificationStatus.APPROVED, Role.DOCTOR, doctorCredentialPolicy.businessDate(), pageable)
                 .map(this::toDoctorSummary));
     }
 
@@ -155,16 +155,18 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Bác sĩ hiện không hoạt động.");
         }
 
-        boolean isVerified = doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED);
-        if (!isVerified) {
-            throw new BadRequestException("Bác sĩ chưa được phê duyệt hồ sơ xác thực.");
+        boolean isVerified = doctorVerificationRepository.existsByUserIdAndStatus(
+                doctor.getId(), VerificationStatus.APPROVED);
+        if (!isVerified || !doctorCredentialPolicy.isEligibleDoctor(doctor)) {
+            throw new BadRequestException("Hồ sơ bác sĩ chưa được duyệt hoặc không còn hiệu lực.");
         }
 
         // Check for active consultations if ONLINE_CHAT while locks are held
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 patient.getId(),
                 doctor.getId(),
+                healthProfile.getId(),
                 BookingRequestType.ONLINE_CHAT,
                 List.of(BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)
             ).ifPresent(activeBooking -> {
@@ -178,11 +180,13 @@ public class BookingServiceImpl implements BookingService {
 
         ConsultationThread thread = null;
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            thread = consultationThreadRepository.findByPatientAndDoctor(patient, doctor)
+            thread = consultationThreadRepository.findByPatientIdAndDoctorIdAndHealthProfileId(
+                            patient.getId(), doctor.getId(), healthProfile.getId())
                     .orElseGet(() -> {
                         ConsultationThread newThread = ConsultationThread.builder()
                                 .patient(patient)
                                 .doctor(doctor)
+                                .healthProfile(healthProfile)
                                 .build();
                         return consultationThreadRepository.save(newThread);
                     });
@@ -285,6 +289,10 @@ public class BookingServiceImpl implements BookingService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
+        if (user.getRole() == Role.DOCTOR) {
+            ensureDoctorIsApproved(user);
+        }
+
         List<ConsultationThread> threads = consultationThreadRepository.findAllByPatientIdOrDoctorId(user.getId(), user.getId());
         return mapConsultationInbox(threads);
     }
@@ -295,6 +303,10 @@ public class BookingServiceImpl implements BookingService {
         String email = AuthenticationContext.requireName();
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+        if (user.getRole() == Role.DOCTOR) {
+            ensureDoctorIsApproved(user);
+        }
 
         org.springframework.data.domain.Page<ConsultationThread> page =
                 consultationThreadRepository.findPageByParticipantIdAndBookingStatusIn(
@@ -359,11 +371,12 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Lịch khám trực tiếp bắt buộc phải được xác nhận với thời gian cụ thể (sử dụng confirmSchedule).");
         }
 
-        // Guard: block if an APPROVED, ACTIVE or RESTRICTED online chat session already exists for this patient-doctor pair
+        // Guard only against an active session for this patient, doctor, and health profile.
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 request.getPatient().getId(),
                 request.getDoctor().getId(),
+                request.getHealthProfile() == null ? null : request.getHealthProfile().getId(),
                 BookingRequestType.ONLINE_CHAT,
                 List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)
             ).ifPresent(existing -> {
@@ -440,9 +453,10 @@ public class BookingServiceImpl implements BookingService {
 
         // Apply same guard as approveBooking for ONLINE_CHAT
         if (booking.getRequestType() == BookingRequestType.ONLINE_CHAT) {
-            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+            bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 booking.getPatient().getId(),
                 booking.getDoctor().getId(),
+                booking.getHealthProfile() == null ? null : booking.getHealthProfile().getId(),
                 BookingRequestType.ONLINE_CHAT,
                 List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED)
             ).ifPresent(existing -> {
@@ -719,6 +733,10 @@ public class BookingServiceImpl implements BookingService {
         User currentUser = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
+        if (currentUser.getRole() == Role.DOCTOR) {
+            ensureDoctorIsApproved(currentUser);
+        }
+
         BookingRequest request = bookingRequestRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
 
@@ -730,10 +748,19 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Phòng tư vấn chỉ khả dụng cho yêu cầu tư vấn trực tuyến.");
         }
 
+        boolean isPatient = request.getPatient().getId().equals(currentUser.getId());
+        if (isPatient && request.getHealthProfile() != null) {
+            if (request.getHealthProfile().getDeletedAt() != null) {
+                throw new AccessDeniedException("Hồ sơ sức khỏe này không còn khả dụng");
+            }
+            familySecurityUtil.checkCanReadHealthProfile(request.getHealthProfile(), currentUser);
+        }
+
         if (request.getStatus() != BookingStatus.APPROVED
                 && request.getStatus() != BookingStatus.ACTIVE
                 && request.getStatus() != BookingStatus.COMPLETED
-                && request.getStatus() != BookingStatus.RESTRICTED) {
+                && request.getStatus() != BookingStatus.RESTRICTED
+                && !(isPatient && request.getStatus() == BookingStatus.CANCELLED)) {
             throw new BadRequestException("Phòng tư vấn không khả dụng với trạng thái này.");
         }
 
@@ -752,6 +779,9 @@ public class BookingServiceImpl implements BookingService {
                 .doctorFullName(resolveDoctorName(request.getDoctor()))
                 .doctorAvatarUrl(request.getDoctor().getAvatarUrl())
                 .status(request.getStatus())
+                .readOnly((request.getStatus() != BookingStatus.APPROVED
+                        && request.getStatus() != BookingStatus.ACTIVE)
+                        || !doctorCredentialPolicy.isEligibleDoctor(request.getDoctor()))
                 .build();
     }
 
@@ -832,8 +862,9 @@ public class BookingServiceImpl implements BookingService {
         if (!Boolean.TRUE.equals(doctor.getIsActive())) {
             throw new AccessDeniedException("Tài khoản bác sĩ đã bị khóa");
         }
-        boolean approved = doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED);
-        if (!approved) {
+        boolean approved = doctorVerificationRepository.existsByUserIdAndStatus(
+                doctor.getId(), VerificationStatus.APPROVED);
+        if (!approved || !doctorCredentialPolicy.isEligibleDoctor(doctor)) {
             throw new AccessDeniedException("Hồ sơ bác sĩ chưa được phê duyệt hoặc đã bị thu hồi");
         }
     }
