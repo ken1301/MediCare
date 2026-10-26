@@ -246,5 +246,7 @@ jobs:
         working-directory: apps/mobile-rn
 
       - name: Run Android lint and debug build
-        run: ./gradlew --no-daemon lintDebug assembleDebug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon lintDebug assembleDebug
         working-directory: apps/mobile-rn/android
