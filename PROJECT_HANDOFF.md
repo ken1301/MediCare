@@ -2,16 +2,32 @@
 
 ## Current handoff checkpoint — 2026-10-26
 
-The RN/backend source closeout and review fixes are on [PR #3](https://github.com/ken1301/MediCare/pull/3),
-head `e39590cc1de093800ad446cfcf80ac4e69f1baa7`. Backend full Maven suite
-passed **1,033 tests (0 failures/errors, 3 skipped)**; focused new-risk
-regression passed **51/51**. The RN full-source gate passed: 35 suites / 146
-tests, TypeScript, ESLint, formatting, accessibility, Metro, lint, and debug APK
-build. Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
-passed all eight jobs, including Android lint/debug build. PR #2 (OCR closeout)
-is already merged, and this branch is based on the latest `origin/main`.
-Current V42–V44 migrations have not been replayed against PostgreSQL; Docker is
-stopped. Production remains **NO-GO**; no cloud or shared database was touched.
+[PR #3](https://github.com/ken1301/MediCare/pull/3) is merged to `main` at
+`908cbffeff05f39cbc8eae9662668391a0ded492`; local `main` is synchronized and
+this follow-up records the post-merge migration evidence and remaining gates.
+The PR recorded the full backend suite (**1,033 tests,
+0 failures/errors, 3 skipped**), focused regression (**51/51**), RN source/build
+gate (**35 suites / 146 tests** plus TypeScript, ESLint, accessibility, Metro,
+Android lint/debug build), AI service (**55/55**), release-contract (**16/16**),
+and hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
+passing all eight jobs.
+
+The current V42–V44 migrations have now been rehearsed from a clean V41 schema
+on disposable PostgreSQL 16.15 with synthetic records. V42 rejected a legacy
+booking with a null profile and rolled back, then applied after the synthetic
+profile was resolved. V43 blocked downgrading a legacy approved doctor while
+an ACTIVE booking remained; after the synthetic booking was cancelled, V43/V44
+applied and moved that unaudited legacy doctor to USER/PENDING. V44 uniqueness
+indexes, duplicate rejection, and append-only audit behavior also passed
+synthetic SQL checks.
+
+The PostgreSQL container used tmpfs and no Docker volume. The temporary
+container, builder, network, and downloaded PostgreSQL image were removed;
+volume and container inventories match the recorded pre-test baseline. No
+cloud, shared/staging/production database, or live data was accessed.
+Production remains **NO-GO**; device UAT, production-like schema/history
+reconciliation, backup/recovery rehearsal, signed release artifact, and
+legal/clinical/operations approvals remain separate gates.
 
 ### Closeout evidence and remaining gates
 
@@ -23,10 +39,10 @@ stopped. Production remains **NO-GO**; no cloud or shared database was touched.
   `lintDebug`/`assembleDebug`.
 - AI service and release-contract tests: **55/55** and **16/16** passed via
   Python `unittest`.
-- Hosted CI is green for the PR head above. Do not mark production deployment
-  ready from source tests: the current disposable V42–V44 PostgreSQL rehearsal,
-  device UAT, signed release key/artifact, and legal/clinical/operations
-  approvals remain separate gates.
+- Hosted CI passed for the PR head above. Do not mark production deployment
+  ready from source tests and the disposable migration rehearsal: device UAT,
+  production-like schema/history reconciliation, backup/recovery, signed
+  release key/artifact, and legal/clinical/operations approvals remain open.
 
 ## Current objective — production readiness for real-user health data (owner decision 2026-10-16)
 
@@ -66,9 +82,10 @@ application missing or losing its old document may upload replacement
   current V42/V43 migration contents only: V42 backfilled the single
   unambiguous consultation profile; an ambiguous two-profile case failed and
   rolled back to V41; V43 moved a legacy APPROVED doctor to PENDING/USER without
-  fabricating audit records. That run does not verify the current V42/V43
-  hardening or V44. The current V42–V44 set has not been replayed. This does not
-  reconcile or validate any actual shared, staging, or production database. RN
+  fabricating audit records. That 2026-10-23 run does not verify the current
+  V42/V43 hardening or V44. The 2026-10-26 rehearsal is recorded above; neither
+  rehearsal reconciles or validates any actual shared, staging, or production
+  database. RN
   and backend local gates pass. Qualified
 legal and clinical owners must still
 approve the evidence set, criteria, validity/recheck policy, reinstatement, and
@@ -110,9 +127,10 @@ notification, and history retained. Source implementation is now present, but
 it is not yet runtime or release evidence. The owner also selected the rollout policy:
 pre-V43 approved doctors without an audit remain locked until ADMIN reviews the
 documents again and records a new validity decision. Do not backfill invented
-reviewer identity or evidence. The current V42–V44 migration rehearsal is NOT
-RUN because Docker is stopped. No shared/staging/production migration or
-deployment was performed.
+reviewer identity or evidence. The current V42–V44 migration rehearsal passed
+on disposable PostgreSQL 16.15 with synthetic fixtures on 2026-10-26, as
+described above. No shared/staging/production migration or deployment was
+performed.
 
 ## Historical scope priority — local-first đồ án (operator decision 2026-09-18; superseded for release target on 2026-10-16)
 
@@ -460,6 +478,31 @@ also excluded locally. Before any push, inspect `git status`, `git diff
    staged.
 
 ## Current Next Action
+
+### Post-merge database migration rehearsal — 2026-10-26
+
+- PR #3 is merged; local `main` is at merge commit
+  `908cbffeff05f39cbc8eae9662668391a0ded492`; this follow-up records the
+  post-merge migration evidence.
+- A fresh Maven/JDK 17 build from the merged backend source succeeded with
+  tests skipped. The migration-only runner applied the current V42–V44 set
+  from a clean V41 schema on PostgreSQL 16.15 and validated the final V44
+  schema. The 44 migration files validated; version numbering has gaps.
+- V42's null-profile guard and V43's open-booking guard each failed with the
+  expected diagnostic and transaction rollback. After resolving only the
+  synthetic fixtures, V42–V44 completed; the legacy unaudited doctor became
+  USER/PENDING and the V44 indexes were present.
+- Synthetic SQL checks confirmed duplicate consultation-thread pairs,
+  duplicate active bookings with a profile, duplicate active bookings with a
+  NULL profile, and audit UPDATE mutation are rejected. Smoke-test rows were
+  rolled back; migration fixtures stayed only in the disposable DB.
+- Cleanup comparison: Docker volume inventory **50 before / 50 after**, no
+  volume added or missing; all four pre-existing containers remained present
+  and exited. The temporary builder, DB container, network, and newly pulled
+  `postgres:16.15` image were removed. No cloud or shared database was touched.
+- Next: close production-like schema/history reconciliation and backup/recovery
+  using synthetic data, current device UAT, signed release artifact, and legal,
+  clinical, hosting, and operations approvals. Production remains **NO-GO**.
 
 ### Local source checkpoint — 2026-10-23
 
