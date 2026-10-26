@@ -16,18 +16,14 @@ Model Rec64 là **recognizer**: nó nhận crop của một dòng chữ và tr�
 
 Không đưa ảnh toa thuốc hoặc dữ liệu bệnh nhân vào spike. Chỉ dùng crop trong bộ kiểm thử nghiên cứu được phép sử dụng; không gửi ảnh hay văn bản OCR tới agent/dịch vụ ngoài.
 
-## Trạng thái môi trường được kiểm tra
+## Trạng thái hiện tại (2026-10-26)
 
-- Python 3.12.10: có.
-- ONNX Runtime 1.20.1 trong Python hiện tại: có.
-- PaddlePaddle và Paddle2ONNX: chưa cài.
-- Model nghiên cứu chưa có trong workspace.
-- Android app hiện dùng ML Kit; native bridge trả `string | null` và chưa nạp ONNX model.
-- MediCare Android đang đặt `minSdkVersion 24`. Mẫu Android PaddleOCR hiện công bố `minSdk 26`, ONNX Runtime 1.21.1 và OpenCV 4.5.3; không tích hợp nguyên mẫu này nếu chưa chấp nhận bỏ hỗ trợ Android 24/25. Cần thử runtime ONNX trực tiếp hoặc chứng minh SDK tương thích mà không nâng minSdk.
-
-Không cài package hoặc tải model tự động. Tạo một Python virtual environment riêng ngoài repo sau khi chọn được bộ phiên bản tương thích; ghi lại chính xác phiên bản Python, PaddlePaddle, Paddle2ONNX, ONNX, ONNX Runtime và NumPy khi export thành công.
-
-Tài liệu Paddle2ONNX hiện mô tả export từ cặp `.json` + `.pdiparams`; việc model PIR cụ thể này có chuyển được hay không vẫn phải xác minh bằng spike. [Tài liệu Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX/blob/develop/README_en.md)
+- Python 3.12.10 và ONNX Runtime 1.20.1 đã được dùng cho smoke CPU; PaddlePaddle/Paddle2ONNX chưa có trong môi trường hiện tại.
+- Repo MediCare tại commit `a5ad928e9449a22ca76f6f9a1f911c4290e43a1a` đã lưu hai model ONNX bằng Git LFS và dictionary tại `artifacts/ocr/`.
+- Smoke zero-tensor đã qua trên `CPUExecutionProvider`: Rec64 với input `[1,3,48,320]` trả `[1,40,178]`; model wide với input `[1,3,48,640]` trả `[1,80,178]`; output hữu hạn. Đây chỉ là graph-load/runtime smoke, không phải kiểm tra text accuracy, parity với Paddle, hay Android.
+- Ứng dụng hiện vẫn chỉ tích hợp ML Kit. Chưa có ONNX Runtime Android, detector, routing/fallback giữa các engine, hoặc đo thiết bị. `minSdkVersion` vẫn là 24.
+- Không có thiết bị ADB kết nối trong lần closeout. Không cài thêm package và không dùng ảnh toa bệnh nhân.
+- Quyết định hiện tại là **NO-GO tích hợp** cho tới khi qua đủ các gate trong [báo cáo đóng phase](OCR_PHASE_CLOSEOUT.md). Báo cáo lịch sử có số liệu thử nghiệm, nhưng không xem đó là kết quả được tái lập trong lượt closeout này.
 
 ## Chạy export có kiểm soát
 

@@ -1,6 +1,6 @@
 # HANDOFF — Phase OCR on-device cho MediCare RN
 
-**Trạng thái:** Đang chuẩn bị spike; chưa chuyển đổi model thành công, chưa tích hợp ONNX vào app, chưa bật tính năng để phát hành.
+**Trạng thái (2026-10-26):** Đã đóng phase theo quyết định **NO-GO tích hợp**. Hai model ONNX có trong repo và đã qua smoke CPU; chưa đạt cổng dữ liệu/parity, detector-to-recognizer, Android/device, license và ngưỡng được duyệt. App vẫn dùng ML Kit; chưa có ONNX Runtime hay fallback giữa hai engine. Xem [báo cáo đóng phase](OCR_PHASE_CLOSEOUT.md).
 **Người nhận:** Co-dev phụ trách phase OCR — tên chưa được chỉ định.
 **Product approver:** Chủ dự án MediCare.
 **Phạm vi repo:** `apps/mobile-rn` và các tài liệu/script OCR liên quan.
@@ -52,8 +52,10 @@ Không coi việc “export ra được file ONNX” là hoàn thành phase.
 
 - [ON_DEVICE_OCR_CONVERSION_SPIKE.md](ON_DEVICE_OCR_CONVERSION_SPIKE.md): quy trình export, privacy boundary, cổng nghiệm thu và command mẫu.
 - [convert_rec64_to_onnx.py](../../scripts/ocr/convert_rec64_to_onnx.py): yêu cầu model/dictionary/output-dir rõ ràng; không cài package/tải model; chặn output nằm trong repo; chạy ONNX Runtime CPU zero-tensor smoke; ghi SHA-256 manifest.
-- Kiểm tra môi trường lần trước: Python 3.12.10 và ONNX Runtime 1.20.1 có sẵn; PaddlePaddle, Paddle2ONNX và model chưa có trong workspace. Co-dev cần xác minh lại trước khi chạy.
-- Chưa có file ONNX, chưa tích hợp dependency Android và chưa chạy trên thiết bị.
+- Xác minh ngày 2026-10-26: Python 3.12.10 và ONNX Runtime 1.20.1 có sẵn; PaddlePaddle/Paddle2ONNX không được cài trong môi trường hiện tại.
+- Repo hiện có `artifacts/ocr/vaipe_rec64.onnx`, `artifacts/ocr/vaipe_rec64_wide.onnx` và dictionary. Cả hai graph load/chạy zero-tensor trên ONNX Runtime CPU; việc export từ Paddle checkpoint chưa được tái lập ở lượt này.
+- Chưa tích hợp ONNX Runtime vào Android và chưa đo trên thiết bị. `adb devices -l` không có thiết bị tại thời điểm closeout.
+- Chưa có crop images/detector corpus và patch `wide_rec` trong các repo đã ghim; provenance/license của model/dữ liệu chưa được xác nhận. Chi tiết và lệnh kiểm tra ở [báo cáo đóng phase](OCR_PHASE_CLOSEOUT.md).
 
 Paddle2ONNX chính thức nhận cặp `.json` + `.pdiparams`, nhưng đó không đảm bảo graph PIR cụ thể của VAIPe-P chuyển đổi/chạy đúng. Mẫu Android PaddleOCR hiện yêu cầu `minSdk 26` trong khi MediCare là 24; không đưa nguyên SDK mẫu vào app hoặc nâng minSdk nếu chưa có phê duyệt. Tham khảo [Paddle2ONNX](https://github.com/PaddlePaddle/Paddle2ONNX/blob/develop/README_en.md), [PaddleOCR Android](https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/inference_deployment/cross_platform/android_deployment.md), và [ONNX Runtime Mobile](https://onnxruntime.ai/docs/get-started/with-mobile.html).
 
