@@ -1,6 +1,7 @@
 package com.medicare.backend.features.doctorverification.service;
 
 import com.medicare.backend.core.api.PageResponse;
+import com.medicare.backend.features.doctorverification.dto.request.ApproveDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.request.SubmitDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
@@ -19,7 +20,7 @@ public interface DoctorVerificationService {
 
     PageResponse<DoctorVerificationResponse> getPendingRequestsPage(Pageable pageable);
 
-    DoctorVerificationResponse approveRequest(Long requestId);
+    DoctorVerificationResponse approveRequest(Long requestId, ApproveDoctorVerificationRequest request);
 
     DoctorVerificationResponse rejectRequest(Long requestId, RejectDoctorVerificationRequest request);
 

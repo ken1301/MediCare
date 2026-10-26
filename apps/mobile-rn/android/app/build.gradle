@@ -72,6 +72,22 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def releaseSigningEnvironment = [
+    storeFile: System.getenv("MEDICARE_ANDROID_RELEASE_STORE_FILE"),
+    storePassword: System.getenv("MEDICARE_ANDROID_RELEASE_STORE_PASSWORD"),
+    keyAlias: System.getenv("MEDICARE_ANDROID_RELEASE_KEY_ALIAS"),
+    keyPassword: System.getenv("MEDICARE_ANDROID_RELEASE_KEY_PASSWORD"),
+]
+def hasAnyReleaseSigningValue = releaseSigningEnvironment.values().any { it?.trim() }
+def hasCompleteReleaseSigning = releaseSigningEnvironment.values().every { it?.trim() }
+if (hasAnyReleaseSigningValue && !hasCompleteReleaseSigning) {
+    throw new GradleException("Set all MEDICARE_ANDROID_RELEASE_* signing values or none of them.")
+}
+def releaseKeystoreFile = hasCompleteReleaseSigning ? file(releaseSigningEnvironment.storeFile) : null
+if (hasCompleteReleaseSigning && !releaseKeystoreFile.isFile()) {
+    throw new GradleException("MEDICARE_ANDROID_RELEASE_STORE_FILE must point to an existing keystore file.")
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +108,25 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasCompleteReleaseSigning) {
+            release {
+                storeFile releaseKeystoreFile
+                storePassword releaseSigningEnvironment.storePassword
+                keyAlias releaseSigningEnvironment.keyAlias
+                keyPassword releaseSigningEnvironment.keyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Release variants stay unsigned until a project-owned key is provided.
+            // Never sign a production build with Android's public debug credentials.
+            if (hasCompleteReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

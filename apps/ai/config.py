@@ -73,8 +73,8 @@ def load_settings() -> Settings:
     max_request_bytes = _as_request_limit(os.getenv("AI_MAX_REQUEST_BYTES"), DEFAULT_MAX_REQUEST_BYTES)
 
     return Settings(
-        ai_enabled=_as_bool(os.getenv("AI_ENABLED"), True),
-        ocr_enabled=_as_bool(os.getenv("OCR_ENABLED"), True),
+        ai_enabled=_as_bool(os.getenv("AI_ENABLED"), False),
+        ocr_enabled=_as_bool(os.getenv("OCR_ENABLED"), False),
         ai_provider=os.getenv("AI_PROVIDER", "gemini").strip() or "gemini",
         ai_api_key=os.getenv("AI_API_KEY", ""),
         ai_service_token=os.getenv("AI_SERVICE_TOKEN", "").strip(),

@@ -19,4 +19,5 @@ public class ConsultationThreadResponse {
     private String doctorFullName;
     private String doctorAvatarUrl;
     private com.medicare.backend.features.booking.enums.BookingStatus status;
+    private boolean readOnly;
 }

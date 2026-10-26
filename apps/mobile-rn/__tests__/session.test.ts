@@ -1,10 +1,13 @@
 import * as Keychain from 'react-native-keychain';
 import { AuthSession } from '../src/api/auth';
 import {
+  clearCareContext,
   clearSession,
   hasCompletedOnboarding,
+  loadCareContext,
   loadSession,
   saveSession,
+  saveCareContext,
   SecureStorageError,
 } from '../src/auth/session';
 
@@ -16,6 +19,7 @@ const session: AuthSession = {
 
 describe('secure session store', () => {
   afterEach(async () => {
+    await clearCareContext();
     await clearSession();
     jest.clearAllMocks();
   });
@@ -75,5 +79,29 @@ describe('secure session store', () => {
       new Error('synthetic keystore failure'),
     );
     await expect(hasCompletedOnboarding()).resolves.toBe(false);
+  });
+
+  it('round-trips family/profile IDs in encrypted storage scoped to the user', async () => {
+    await saveCareContext(42, { familyId: 7, profileId: 99 });
+
+    await expect(loadCareContext(42)).resolves.toEqual({
+      familyId: 7,
+      profileId: 99,
+    });
+    await expect(loadCareContext(43)).resolves.toBeNull();
+    expect(Keychain.setGenericPassword).toHaveBeenCalledWith(
+      '42',
+      JSON.stringify({ familyId: 7, profileId: 99 }),
+      expect.objectContaining({
+        service: 'com.example.medicare.rn.care-context',
+        storage: Keychain.STORAGE_TYPE.AES_GCM_NO_AUTH,
+      }),
+    );
+  });
+
+  it('rejects a profile context without an active family', async () => {
+    await expect(
+      saveCareContext(42, { familyId: null, profileId: 99 }),
+    ).rejects.toThrow('Cannot persist an invalid care context.');
   });
 });

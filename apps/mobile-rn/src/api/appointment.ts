@@ -31,37 +31,50 @@ export type AppointmentCreateRequest = {
   notes?: string;
 };
 
-export function getAppointments(accessToken: string, profileId: number) {
+export function getAppointments(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<PageResponse<Appointment>>(
     `/health-profiles/${profileId}/appointments/v2?page=0&size=50`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
 export function createAppointment(
   accessToken: string,
   body: AppointmentCreateRequest,
+  familyId?: number | null,
 ) {
   return requestJson<Appointment>('/appointments', {
     method: 'POST',
     accessToken,
     body,
+    familyId,
   });
 }
 
-export function cancelAppointment(accessToken: string, appointmentId: number) {
+export function cancelAppointment(
+  accessToken: string,
+  appointmentId: number,
+  familyId?: number | null,
+) {
   return requestJson<Appointment>(`/appointments/${appointmentId}/cancel`, {
     method: 'PUT',
     accessToken,
+    familyId,
   });
 }
 
 export function completeAppointment(
   accessToken: string,
   appointmentId: number,
+  familyId?: number | null,
 ) {
   return requestJson<Appointment>(`/appointments/${appointmentId}/complete`, {
     method: 'PUT',
     accessToken,
+    familyId,
   });
 }

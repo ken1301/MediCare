@@ -16,6 +16,9 @@ import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,10 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import com.medicare.backend.core.exception.BadRequestException;
 
@@ -60,9 +63,18 @@ class ConsultationMessageServiceImplTest {
     private UserRepository userRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private DoctorCredentialPolicy doctorCredentialPolicy;
+    @Mock
+    private FamilySecurityUtil familySecurityUtil;
 
     @InjectMocks
     private ConsultationMessageServiceImpl consultationMessageService;
+
+    @BeforeEach
+    void configureCredentialPolicy() {
+        lenient().when(doctorCredentialPolicy.isEligibleDoctor(any(User.class))).thenReturn(true);
+    }
 
     @AfterEach
     void tearDown() {
@@ -100,12 +112,37 @@ class ConsultationMessageServiceImplTest {
     }
 
     @Test
+    void patientCannotReadOrSendWhenConsultationThreadHasNoHealthProfile() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        thread.setId(99L);
+        SendConsultationMessageRequest request = new SendConsultationMessageRequest();
+        request.setContent("Follow-up question");
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+
+        assertThrows(AccessDeniedException.class, () -> consultationMessageService.getMessages(99L));
+        assertThrows(AccessDeniedException.class,
+                () -> consultationMessageService.sendMessage(99L, request));
+
+        verifyNoInteractions(consultationMessageRepository, bookingRequestRepository, notificationService);
+    }
+
+    @Test
     void getMessagesPage_preservesThreadAuthorizationAndCount() {
         User patient = user(1L, "patient@example.com", "Patient", Role.USER);
         User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
         ConsultationThread thread = ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(personalProfile(patient))
                 .build();
         thread.setId(99L);
         ConsultationMessage message = ConsultationMessage.builder()
@@ -119,7 +156,7 @@ class ConsultationMessageServiceImplTest {
                 UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
-        when(consultationMessageRepository.findPageByThreadIdOrderByCreatedAtAscIdAsc(
+        when(consultationMessageRepository.findLatestPageByThreadId(
                 eq(99L), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(message), PageRequest.of(0, 1), 4));
 
@@ -134,12 +171,88 @@ class ConsultationMessageServiceImplTest {
     }
 
     @Test
+    void getMessages_keepsPatientReadOnlyAccessToHistoryAfterDoctorExpires() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.USER);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(personalProfile(patient))
+                .build();
+        thread.setId(99L);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+        when(consultationMessageRepository.findAllByThreadIdOrderByCreatedAtAscIdAsc(99L)).thenReturn(List.of());
+
+        assertTrue(consultationMessageService.getMessages(99L).isEmpty());
+        verify(consultationMessageRepository).findAllByThreadIdOrderByCreatedAtAscIdAsc(99L);
+    }
+
+    @Test
+    void patientLosesConsultationReadAndSendAccessAfterFamilyProfileAccessIsRevoked() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
+        var family = com.medicare.backend.features.family.entity.Family.builder().build();
+        family.setId(55L);
+        var profile = com.medicare.backend.features.healthprofile.entity.HealthProfile.builder()
+                .family(family)
+                .fullName("Dependent")
+                .build();
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(profile)
+                .build();
+        thread.setId(99L);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+        org.mockito.Mockito.doThrow(new AccessDeniedException("family membership revoked"))
+                .when(familySecurityUtil).checkCanReadHealthProfile(profile, patient);
+
+        assertThrows(AccessDeniedException.class, () -> consultationMessageService.getMessages(99L));
+        assertThrows(AccessDeniedException.class,
+                () -> consultationMessageService.getMessagesPage(99L, PageRequest.of(0, 50)));
+        assertThrows(AccessDeniedException.class,
+                () -> consultationMessageService.sendMessage(99L, new SendConsultationMessageRequest()));
+
+        verifyNoInteractions(consultationMessageRepository, bookingRequestRepository, notificationService);
+    }
+
+    @Test
+    void sendMessage_rejectsPatientActionAfterDoctorExpires() {
+        User patient = user(1L, "patient@example.com", "Patient", Role.USER);
+        User doctor = user(2L, "doctor@example.com", "Doctor", Role.USER);
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(personalProfile(patient))
+                .build();
+        thread.setId(99L);
+        SendConsultationMessageRequest request = new SendConsultationMessageRequest();
+        request.setContent("Follow-up question");
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class,
+                () -> consultationMessageService.sendMessage(99L, request));
+        verifyNoInteractions(bookingRequestRepository, consultationMessageRepository, notificationService);
+    }
+
+    @Test
     void sendMessage_notifiesOtherThreadParticipant() {
         User patient = user(1L, "patient@example.com", "Patient", Role.USER);
         User doctor = user(2L, "doctor@example.com", "Doctor", Role.DOCTOR);
         ConsultationThread thread = ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(personalProfile(patient))
                 .build();
         thread.setId(99L);
         BookingRequest booking = BookingRequest.builder()
@@ -192,7 +305,7 @@ class ConsultationMessageServiceImplTest {
         verify(notificationService).createNotificationForUser(
                 eq(doctor),
                 eq("Tin nhắn tư vấn mới"),
-                contains("Patient: Xin chào bác sĩ"),
+                eq("Bạn có tin nhắn tư vấn mới."),
                 eq(NotificationType.CHAT),
                 eq("BOOKING_REQUEST"),
                 eq(501L)
@@ -207,6 +320,7 @@ class ConsultationMessageServiceImplTest {
         ConsultationThread thread = ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(personalProfile(patient))
                 .build();
         thread.setId(99L);
 
@@ -229,6 +343,7 @@ class ConsultationMessageServiceImplTest {
         ConsultationThread thread = ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(personalProfile(patient))
                 .build();
         thread.setId(99L);
 
@@ -236,12 +351,12 @@ class ConsultationMessageServiceImplTest {
                 UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of()));
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
-        when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
-                .thenReturn(false);
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
 
         AccessDeniedException exception = assertThrows(AccessDeniedException.class,
                 () -> consultationMessageService.sendMessage(99L, new SendConsultationMessageRequest()));
-        assertEquals("Hồ sơ bác sĩ chưa được phê duyệt hoặc đã bị thu hồi", exception.getMessage());
+        assertEquals("Phiên tư vấn không còn được phép do hồ sơ bác sĩ hết hạn hoặc chưa đủ điều kiện",
+                exception.getMessage());
 
         verifyNoInteractions(bookingRequestRepository, consultationMessageRepository, notificationService);
     }
@@ -253,6 +368,7 @@ class ConsultationMessageServiceImplTest {
         ConsultationThread thread = ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(personalProfile(patient))
                 .build();
         thread.setId(99L);
         BookingRequest booking = BookingRequest.builder()
@@ -286,5 +402,12 @@ class ConsultationMessageServiceImplTest {
                 .build();
         user.setId(id);
         return user;
+    }
+
+    private static com.medicare.backend.features.healthprofile.entity.HealthProfile personalProfile(User patient) {
+        return com.medicare.backend.features.healthprofile.entity.HealthProfile.builder()
+                .user(patient)
+                .fullName(patient.getFullName())
+                .build();
     }
 }

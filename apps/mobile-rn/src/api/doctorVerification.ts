@@ -1,7 +1,11 @@
 import { ApiError, requestJson } from './http';
 import type { PageResponse } from './notifications';
 
-export type VerificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type VerificationStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'EXPIRED';
 
 export type DoctorVerification = {
   id: number;
@@ -11,9 +15,11 @@ export type DoctorVerification = {
   certificationNumber: string;
   specialty: string;
   hospitalName: string;
-  documentUrl: string;
+  documentUrl: string | null;
   status: VerificationStatus | string;
   rejectionReason?: string;
+  credentialValidUntil?: string | null;
+  credentialNoExpiryConfirmed?: boolean;
   createdAt?: string;
   updatedAt?: string;
 };
@@ -28,6 +34,17 @@ export type VerifiedDoctor = {
   hospitalName?: string | null;
   documentUrl?: string | null;
   approvedAt?: string | null;
+  credentialValidUntil?: string | null;
+  credentialNoExpiryConfirmed?: boolean;
+  verifiedScope?: string | null;
+};
+
+export type ApproveDoctorVerificationRequest = {
+  verifiedScope: string;
+  reviewNotes: string;
+  credentialValidUntil?: string | null;
+  credentialNoExpiryConfirmed: boolean;
+  credentialNoExpiryReason?: string | null;
 };
 
 export function getPendingDoctorVerifications(
@@ -48,11 +65,16 @@ export function getVerifiedDoctors(accessToken: string, page = 0, size = 30) {
   );
 }
 
-export function approveDoctorVerification(accessToken: string, id: number) {
-  return requestJson<DoctorVerification>(
-    `/admin/doctor-verifications/${id}/approve`,
-    { method: 'PATCH', accessToken },
-  );
+export function approveDoctorVerification(
+  accessToken: string,
+  id: number,
+  payload: ApproveDoctorVerificationRequest,
+) {
+  return requestJson<unknown>(`/admin/doctor-verifications/${id}/approve`, {
+    method: 'PATCH',
+    accessToken,
+    body: payload,
+  });
 }
 
 export function rejectDoctorVerification(

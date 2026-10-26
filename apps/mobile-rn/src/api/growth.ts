@@ -34,17 +34,25 @@ export type GrowthRecordCreateRequest = {
   notes?: string;
 };
 
-export function getGrowthRecords(accessToken: string, profileId: number) {
+export function getGrowthRecords(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<PageResponse<GrowthRecord>>(
     `/health-profiles/${profileId}/growth-records?page=0&size=50`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
-export function getGrowthChart(accessToken: string, profileId: number) {
+export function getGrowthChart(
+  accessToken: string,
+  profileId: number,
+  familyId?: number | null,
+) {
   return requestJson<PageResponse<GrowthChartPoint>>(
     `/health-profiles/${profileId}/growth-chart/v2?page=0&size=100`,
-    { accessToken },
+    { accessToken, familyId },
   );
 }
 
@@ -52,9 +60,10 @@ export function addGrowthRecord(
   accessToken: string,
   profileId: number,
   body: GrowthRecordCreateRequest,
+  familyId?: number | null,
 ) {
   return requestJson<GrowthRecord>(
     `/health-profiles/${profileId}/growth-records`,
-    { method: 'POST', accessToken, body },
+    { method: 'POST', accessToken, body, familyId },
   );
 }

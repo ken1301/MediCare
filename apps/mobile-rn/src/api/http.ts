@@ -25,6 +25,7 @@ type RequestOptions = {
   retryOnUnauthorized?: boolean;
   idempotencyKey?: string;
   timeoutMs?: number;
+  familyId?: number | null;
 };
 
 type AuthRecoveryHandler = () => Promise<string | null>;
@@ -67,6 +68,9 @@ export async function requestJson<T>(
   }
   if (options.idempotencyKey) {
     headers['X-Idempotency-Key'] = options.idempotencyKey;
+  }
+  if (options.familyId && options.familyId > 0) {
+    headers['X-Family-Id'] = String(options.familyId);
   }
 
   try {

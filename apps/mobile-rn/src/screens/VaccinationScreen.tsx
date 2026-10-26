@@ -21,6 +21,7 @@ import { ApiError } from '../api/http';
 import { IconTile } from '../ui/IconTile';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
 import {
   radius,
   spacing,
@@ -38,11 +39,17 @@ export function VaccinationScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack?: () => void;
 }) {
   const [records, setRecords] = useState<VaccinationRecord[]>([]);
@@ -68,7 +75,7 @@ export function VaccinationScreen({
     setLoading(true);
     setError(null);
     try {
-      const page = await getVaccinations(accessToken, profileId);
+      const page = await getVaccinations(accessToken, profileId, familyId);
       setRecords(page.content);
     } catch (requestError) {
       setError(
@@ -79,13 +86,14 @@ export function VaccinationScreen({
     } finally {
       setLoading(false);
     }
-  }, [accessToken, profileId]);
+  }, [accessToken, profileId, familyId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   async function save() {
+    if (!canEdit) return;
     if (!profileId || !draft.vaccineName.trim()) {
       setError('Vui lòng nhập tên vắc-xin.');
       return;
@@ -99,13 +107,18 @@ export function VaccinationScreen({
     setError(null);
     setDateError(null);
     try {
-      await createVaccination(accessToken, profileId, {
-        ...draft,
-        date: scheduledDate,
-        vaccineName: draft.vaccineName.trim(),
-        location: draft.location?.trim() || undefined,
-        notes: draft.notes?.trim() || undefined,
-      });
+      await createVaccination(
+        accessToken,
+        profileId,
+        {
+          ...draft,
+          date: scheduledDate,
+          vaccineName: draft.vaccineName.trim(),
+          location: draft.location?.trim() || undefined,
+          notes: draft.notes?.trim() || undefined,
+        },
+        familyId,
+      );
       setFormOpen(false);
       setDraft(emptyDraft());
       setDateError(null);
@@ -122,12 +135,14 @@ export function VaccinationScreen({
   }
 
   function reviewDose(dose: VaccinationDose) {
+    if (!canEdit) return;
     setPendingDose(dose);
     setAdministerDate(displayIsoDate(todayLocalIsoDate()));
     setAdministerError(null);
   }
 
   async function markAdministered() {
+    if (!canEdit) return;
     if (!pendingDose || isAdministering) return;
     const dateAdministered = parseDisplayDate(administerDate);
     if (!dateAdministered || dateAdministered > todayLocalIsoDate()) {
@@ -138,11 +153,16 @@ export function VaccinationScreen({
     setError(null);
     setAdministerError(null);
     try {
-      await administerDose(accessToken, pendingDose.id, {
-        dateAdministered,
-        location: pendingDose.location,
-        notes: pendingDose.notes,
-      });
+      await administerDose(
+        accessToken,
+        pendingDose.id,
+        {
+          dateAdministered,
+          location: pendingDose.location,
+          notes: pendingDose.notes,
+        },
+        familyId,
+      );
       setPendingDose(null);
       await load();
     } catch (requestError) {
@@ -178,7 +198,7 @@ export function VaccinationScreen({
             Các mũi tiêm theo hồ sơ đang xem
           </Text>
         </View>
-        {profileId ? (
+        {profileId && canEdit ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Thêm lịch tiêm chủng"
@@ -198,6 +218,11 @@ export function VaccinationScreen({
           </Pressable>
         ) : null}
       </View>
+      <CareContextBanner
+        colors={colors}
+        profileName={profileName}
+        canEdit={canEdit}
+      />
       {error ? (
         <RetryBanner colors={colors} message={error} onRetry={load} />
       ) : null}
@@ -214,7 +239,7 @@ export function VaccinationScreen({
         />
       ) : (
         <>
-          {isFormOpen ? (
+          {isFormOpen && canEdit ? (
             <CreateForm
               colors={colors}
               draft={draft}
@@ -237,6 +262,7 @@ export function VaccinationScreen({
                 key={record.id}
                 colors={colors}
                 record={record}
+                canEdit={canEdit}
                 pendingDoseId={pendingDose?.id ?? null}
                 administerDate={administerDate}
                 administerError={administerError}
@@ -260,6 +286,7 @@ export function VaccinationScreen({
 function RecordCard({
   colors,
   record,
+  canEdit,
   pendingDoseId,
   administerDate,
   administerError,
@@ -271,6 +298,7 @@ function RecordCard({
 }: {
   colors: MediCareColors;
   record: VaccinationRecord;
+  canEdit: boolean;
   pendingDoseId: number | null;
   administerDate: string;
   administerError: string | null;
@@ -314,7 +342,7 @@ function RecordCard({
               ? displayIsoDate(dose.scheduledDate)
               : 'Chưa có ngày'}
           </Text>
-          {dose.status === 'PENDING' ? (
+          {dose.status === 'PENDING' && canEdit ? (
             pendingDoseId === dose.id ? (
               <View
                 style={[

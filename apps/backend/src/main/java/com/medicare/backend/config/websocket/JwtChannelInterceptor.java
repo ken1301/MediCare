@@ -6,7 +6,9 @@ import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
+import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -35,6 +37,8 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
     private final UserGroupMembershipRepository userGroupMembershipRepository;
     private final FamilyMemberRepository familyMemberRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
+    private final FamilySecurityUtil familySecurityUtil;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -46,6 +50,13 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
         if (StompCommand.CONNECT.equals(accessor.getCommand())) {
             authenticateConnect(accessor);
+        }
+
+        String destination = accessor.getDestination();
+        if (StompCommand.SEND.equals(accessor.getCommand())
+                && destination != null
+                && destination.startsWith("/app/consultation/thread/")) {
+            validateSendAccount(accessor);
         }
 
         if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
@@ -94,13 +105,28 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
         log.info("[WS] CONNECT accepted.");
     }
 
+    private void validateSendAccount(StompHeaderAccessor accessor) {
+        Principal principal = accessor.getUser();
+        User currentUser = principal == null
+                ? null
+                : userRepository.findByEmail(principal.getName()).orElse(null);
+        if (currentUser == null || !isAccountAllowed(currentUser)
+                || (currentUser.getRole() == Role.DOCTOR
+                    && !doctorCredentialPolicy.isEligibleDoctor(currentUser))) {
+            throw new AccessDeniedException("Unauthorized WebSocket send.");
+        }
+    }
+
     private void validateTopicSubscription(StompHeaderAccessor accessor) {
         String destination = accessor.getDestination();
         if (destination == null || destination.isBlank()) {
             throw new AccessDeniedException("Invalid WebSocket subscription destination.");
         }
 
-        User user = resolveUser(accessor.getUser());
+        Principal principal = accessor.getUser();
+        User user = principal == null
+                ? null
+                : userRepository.findByEmail(principal.getName()).orElse(null);
         if (user == null || !isAccountAllowed(user)) {
             throw new AccessDeniedException("Unauthorized WebSocket subscription.");
         }
@@ -125,8 +151,25 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
 
         if (destination.startsWith("/topic/consultation/thread/")) {
             Long threadId = parseId(destination, "/topic/consultation/thread/");
-            boolean isParticipant = consultationThreadRepository.existsByIdAndParticipantId(threadId, user.getId());
-            if (!isParticipant && user.getRole() != Role.ADMIN) {
+            var thread = consultationThreadRepository.findAccessContextById(threadId).orElse(null);
+            if (thread == null) {
+                throw new AccessDeniedException("Forbidden WebSocket consultation subscription.");
+            }
+            if (thread.getDoctor().getId().equals(user.getId())) {
+                if (!doctorCredentialPolicy.isEligibleDoctor(thread.getDoctor())) {
+                    throw new AccessDeniedException("Forbidden WebSocket consultation subscription.");
+                }
+            } else if (thread.getPatient().getId().equals(user.getId())) {
+                if (thread.getHealthProfile() != null) {
+                    if (thread.getHealthProfile().getDeletedAt() != null) {
+                        throw new AccessDeniedException("Forbidden WebSocket consultation subscription.");
+                    }
+                    familySecurityUtil.checkCanReadHealthProfile(thread.getHealthProfile(), user);
+                }
+                if (!doctorCredentialPolicy.isEligibleDoctor(thread.getDoctor())) {
+                    throw new AccessDeniedException("Forbidden WebSocket consultation subscription.");
+                }
+            } else {
                 throw new AccessDeniedException("Forbidden WebSocket consultation subscription.");
             }
             return;

@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Data
 @Builder
@@ -17,4 +18,7 @@ public class DoctorSummaryResponse {
     private String hospitalName;
     private String documentUrl;
     private Instant approvedAt;
+    private LocalDate credentialValidUntil;
+    private boolean credentialNoExpiryConfirmed;
+    private String verifiedScope;
 }

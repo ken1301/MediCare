@@ -23,15 +23,18 @@ import com.medicare.backend.features.doctorverification.dto.response.DoctorSumma
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -48,12 +51,16 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -78,9 +85,18 @@ class BookingServiceImplTest {
     private FamilySecurityUtil familySecurityUtil;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private DoctorCredentialPolicy doctorCredentialPolicy;
 
     @InjectMocks
     private BookingServiceImpl bookingService;
+
+    @BeforeEach
+    void configureCredentialPolicy() {
+        lenient().when(doctorCredentialPolicy.isEligibleDoctor(any(User.class))).thenReturn(true);
+        lenient().when(doctorCredentialPolicy.businessDate()).thenReturn(
+                java.time.LocalDate.now(DoctorCredentialPolicy.BUSINESS_ZONE));
+    }
 
     @AfterEach
     void tearDown() {
@@ -424,11 +440,12 @@ class BookingServiceImplTest {
         nonDoctor.setRole(Role.USER);
         nonDoctor.setIsActive(true);
 
-        when(doctorVerificationRepository.findAllByStatusOrderByUpdatedAtDesc(VerificationStatus.APPROVED))
+        when(doctorVerificationRepository.findEligibleDoctors(
+                VerificationStatus.APPROVED,
+                Role.DOCTOR,
+                java.time.LocalDate.now(DoctorCredentialPolicy.BUSINESS_ZONE)))
                 .thenReturn(List.of(
-                        approvedVerification(activeDoctor, "CERT-123456"),
-                        approvedVerification(inactiveDoctor, "CERT-INACTIVE"),
-                        approvedVerification(nonDoctor, "CERT-USER")
+                        approvedVerification(activeDoctor, "CERT-123456")
                 ));
 
         List<DoctorSummaryResponse> response = bookingService.getAvailableDoctors();
@@ -451,6 +468,72 @@ class BookingServiceImplTest {
         assertThrows(AccessDeniedException.class, () -> bookingService.getDoctorBookings());
 
         verify(bookingRequestRepository, never()).findAllByDoctorIdOrderByCreatedAtDescIdDesc(any());
+    }
+
+    @Test
+    void provisionConsultationThread_deniesExpiredDoctorBeforeLoadingBooking() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
+        );
+        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
+                .thenReturn(true);
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> bookingService.provisionConsultationThread(1L));
+
+        verify(bookingRequestRepository, never()).findById(1L);
+    }
+
+    @Test
+    void provisionConsultationThread_allowsPatientReadOnlyHistoryAfterExpiredDoctorCancellation() {
+        User patient = User.builder().email("patient@example.com").fullName("Patient").role(Role.USER).build();
+        patient.setId(20L);
+        User doctor = doctor();
+        ConsultationThread thread = ConsultationThread.builder().patient(patient).doctor(doctor).build();
+        thread.setId(77L);
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        booking.setPatient(patient);
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancellationReason("Doctor credential expired");
+        booking.setThread(thread);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(bookingRequestRepository.findById(booking.getId())).thenReturn(Optional.of(booking));
+        var response = bookingService.provisionConsultationThread(booking.getId());
+
+        assertEquals(BookingStatus.CANCELLED, response.getStatus());
+        assertEquals(true, response.isReadOnly());
+    }
+
+    @Test
+    void provisionConsultationThread_deniesPatientAfterFamilyMembershipWasRevoked() {
+        User patient = User.builder().email("patient@example.com").fullName("Patient").role(Role.USER).build();
+        patient.setId(20L);
+        User doctor = doctor();
+        var family = com.medicare.backend.features.family.entity.Family.builder().build();
+        family.setId(55L);
+        HealthProfile profile = HealthProfile.builder().family(family).fullName("Dependent").build();
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient).doctor(doctor).healthProfile(profile).build();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        booking.setPatient(patient);
+        booking.setHealthProfile(profile);
+        booking.setThread(thread);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(bookingRequestRepository.findById(booking.getId())).thenReturn(Optional.of(booking));
+        org.mockito.Mockito.doThrow(new AccessDeniedException("family membership revoked"))
+                .when(familySecurityUtil).checkCanReadHealthProfile(profile, patient);
+
+        assertThrows(AccessDeniedException.class,
+                () -> bookingService.provisionConsultationThread(booking.getId()));
     }
 
     @Test
@@ -545,7 +628,7 @@ class BookingServiceImplTest {
         User doctor = doctor();
         DoctorVerification verification = approvedVerification(doctor, "CERT-123456");
         when(doctorVerificationRepository.findPageByStatusAndUserRoleAndUserActive(
-                eq(VerificationStatus.APPROVED), eq(Role.DOCTOR), any(PageRequest.class)))
+                eq(VerificationStatus.APPROVED), eq(Role.DOCTOR), any(java.time.LocalDate.class), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(
                         List.of(verification), PageRequest.of(0, 1), 4));
 
@@ -569,9 +652,10 @@ class BookingServiceImplTest {
         when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
         when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(20L),
                 eq(10L),
+                isNull(),
                 eq(BookingRequestType.ONLINE_CHAT),
                 any()
         )).thenReturn(Optional.empty());
@@ -791,7 +875,7 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void createBookingRequest_acquiresUserLocksInAscendingOrderBeforeDuplicateCheckAndFlushesSave() {
+    void createBookingRequest_acquiresLocksAndScopesThreadAndActiveLookupToHealthProfile() {
         User doctor = doctor();
         doctor.setIsActive(true);
         User patient = User.builder()
@@ -813,15 +897,29 @@ class BookingServiceImplTest {
 
         HealthProfile profile = HealthProfile.builder().fullName("Child Profile").build();
         profile.setId(50L);
+        HealthProfile siblingProfile = HealthProfile.builder().fullName("Sibling Profile").build();
+        siblingProfile.setId(49L);
+        ConsultationThread siblingThread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(siblingProfile)
+                .build();
+        siblingThread.setId(89L);
 
         when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
-                eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(20L), eq(10L), eq(50L), eq(BookingRequestType.ONLINE_CHAT), any()
         )).thenReturn(Optional.empty());
-        when(consultationThreadRepository.findByPatientAndDoctor(patient, doctor)).thenReturn(Optional.empty());
+        when(consultationThreadRepository.findByPatientIdAndDoctorIdAndHealthProfileId(eq(20L), eq(10L), any()))
+                .thenAnswer(invocation -> {
+                    Long requestedProfileId = invocation.getArgument(2);
+                    return requestedProfileId.equals(siblingProfile.getId())
+                            ? Optional.of(siblingThread)
+                            : Optional.empty();
+                });
         when(consultationThreadRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(bookingRequestRepository.saveAndFlush(any(BookingRequest.class))).thenAnswer(invocation -> {
             BookingRequest b = invocation.getArgument(0);
@@ -834,12 +932,19 @@ class BookingServiceImplTest {
         assertNotNull(response);
         assertEquals(100L, response.getId());
 
+        ArgumentCaptor<BookingRequest> savedBookingCaptor = ArgumentCaptor.forClass(BookingRequest.class);
+        verify(bookingRequestRepository).saveAndFlush(savedBookingCaptor.capture());
+        assertNotNull(savedBookingCaptor.getValue().getThread());
+        assertEquals(50L, savedBookingCaptor.getValue().getThread().getHealthProfile().getId());
+        assertNotSame(siblingThread, savedBookingCaptor.getValue().getThread());
+
         InOrder inOrder = inOrder(userRepository, doctorVerificationRepository, bookingRequestRepository, notificationService);
         inOrder.verify(userRepository).findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L));
         inOrder.verify(doctorVerificationRepository).existsByUserIdAndStatus(10L, VerificationStatus.APPROVED);
-        inOrder.verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
-                eq(20L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        inOrder.verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(20L), eq(10L), eq(50L), eq(BookingRequestType.ONLINE_CHAT), any()
         );
+        verify(consultationThreadRepository).findByPatientIdAndDoctorIdAndHealthProfileId(20L, 10L, 50L);
         inOrder.verify(bookingRequestRepository).saveAndFlush(any(BookingRequest.class));
         inOrder.verify(notificationService).createNotificationForUser(
                 eq(doctor),
@@ -849,6 +954,122 @@ class BookingServiceImplTest {
                 eq("BOOKING_REQUEST"),
                 eq(100L)
         );
+    }
+
+    @Test
+    void createBookingRequest_reusesThreadForSameHealthProfile() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        HealthProfile profile = HealthProfile.builder().fullName("Child Profile").build();
+        profile.setId(50L);
+        ConsultationThread existingThread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(profile)
+                .build();
+        existingThread.setId(90L);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
+        );
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Need a follow-up consultation");
+
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(20L), eq(10L), eq(50L), eq(BookingRequestType.ONLINE_CHAT), any()
+        )).thenReturn(Optional.empty());
+        when(consultationThreadRepository.findByPatientIdAndDoctorIdAndHealthProfileId(20L, 10L, 50L))
+                .thenReturn(Optional.of(existingThread));
+        when(bookingRequestRepository.saveAndFlush(any(BookingRequest.class))).thenAnswer(invocation -> {
+            BookingRequest booking = invocation.getArgument(0);
+            booking.setId(101L);
+            return booking;
+        });
+
+        bookingService.createBookingRequest(request);
+
+        ArgumentCaptor<BookingRequest> savedBookingCaptor = ArgumentCaptor.forClass(BookingRequest.class);
+        verify(bookingRequestRepository).saveAndFlush(savedBookingCaptor.capture());
+        assertSame(existingThread, savedBookingCaptor.getValue().getThread());
+        verify(consultationThreadRepository, never()).save(any(ConsultationThread.class));
+    }
+
+    @Test
+    void createBookingRequest_activeConsultationForAnotherHealthProfileDoesNotBlockRequest() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(5L);
+        HealthProfile requestedProfile = HealthProfile.builder().fullName("Requested Profile").build();
+        requestedProfile.setId(50L);
+        HealthProfile otherProfile = HealthProfile.builder().fullName("Other Profile").build();
+        otherProfile.setId(49L);
+        BookingRequest otherProfileActiveBooking = BookingRequest.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .healthProfile(otherProfile)
+                .requestType(BookingRequestType.ONLINE_CHAT)
+                .status(BookingStatus.ACTIVE)
+                .note("Active for another family member")
+                .build();
+        assertEquals(49L, otherProfileActiveBooking.getHealthProfile().getId());
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
+        );
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.ONLINE_CHAT);
+        request.setNote("Consultation for requested profile");
+
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(requestedProfile));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(5L, 10L))).thenReturn(List.of(patient, doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(5L), eq(10L), any(), eq(BookingRequestType.ONLINE_CHAT), any()
+        )).thenAnswer(invocation -> {
+            Long queriedProfileId = invocation.getArgument(2);
+            return otherProfileActiveBooking.getHealthProfile().getId().equals(queriedProfileId)
+                    ? Optional.of(otherProfileActiveBooking)
+                    : Optional.empty();
+        });
+        when(consultationThreadRepository.findByPatientIdAndDoctorIdAndHealthProfileId(5L, 10L, 50L))
+                .thenReturn(Optional.empty());
+        when(consultationThreadRepository.save(any(ConsultationThread.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(bookingRequestRepository.saveAndFlush(any(BookingRequest.class))).thenAnswer(invocation -> {
+            BookingRequest booking = invocation.getArgument(0);
+            booking.setId(102L);
+            return booking;
+        });
+
+        BookingResponse response = bookingService.createBookingRequest(request);
+
+        assertNotNull(response);
+        assertEquals(50L, response.getHealthProfileId());
+        verify(bookingRequestRepository).findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(5L), eq(10L), eq(50L), eq(BookingRequestType.ONLINE_CHAT), any()
+        );
+        verify(consultationThreadRepository).findByPatientIdAndDoctorIdAndHealthProfileId(5L, 10L, 50L);
     }
 
     @Test
@@ -878,13 +1099,14 @@ class BookingServiceImplTest {
         BookingRequest activeBooking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
         activeBooking.setId(88L);
         activeBooking.setStatus(BookingStatus.ACTIVE);
+        activeBooking.setHealthProfile(profile);
 
         when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(5L, 10L))).thenReturn(List.of(patient, doctor));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
-        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
-                eq(5L), eq(10L), eq(BookingRequestType.ONLINE_CHAT), any()
+        when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(5L), eq(10L), eq(50L), eq(BookingRequestType.ONLINE_CHAT), any()
         )).thenReturn(Optional.of(activeBooking));
 
         DuplicateActiveConsultationException ex = assertThrows(
@@ -938,6 +1160,8 @@ class BookingServiceImplTest {
                 UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
+                .thenReturn(true);
         when(consultationThreadRepository.findAllByPatientIdOrDoctorId(doctor.getId(), doctor.getId()))
                 .thenReturn(List.of(firstThread, secondThread));
         when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
@@ -956,6 +1180,42 @@ class BookingServiceImplTest {
         verify(bookingRequestRepository, never()).findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 any(), any(), any()
         );
+    }
+
+    @Test
+    void getConsultationInbox_preservesPatientHistoryWhenDoctorCredentialExpires() {
+        User patient = User.builder()
+                .email("patient@example.com")
+                .fullName("Patient")
+                .role(Role.USER)
+                .build();
+        patient.setId(20L);
+        User doctor = doctor();
+        ConsultationThread thread = ConsultationThread.builder()
+                .patient(patient)
+                .doctor(doctor)
+                .build();
+        thread.setId(100L);
+        BookingRequest completed = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
+        completed.setId(2L);
+        completed.setStatus(BookingStatus.COMPLETED);
+        completed.setThread(thread);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
+        );
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(consultationThreadRepository.findAllByPatientIdOrDoctorId(patient.getId(), patient.getId()))
+                .thenReturn(List.of(thread));
+        when(bookingRequestRepository.findAllByThreadIdInAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                eq(List.of(100L)), eq(BookingRequestType.ONLINE_CHAT), any()))
+                .thenReturn(List.of(completed));
+        List<ConsultationThreadInboxResponse> response = bookingService.getConsultationInbox();
+
+        assertEquals(1, response.size());
+        assertEquals(100L, response.get(0).getId());
+        assertEquals(2L, response.get(0).getLatestBookingId());
+        verify(doctorCredentialPolicy, never()).isEligibleDoctor(doctor);
     }
 
     @Test
@@ -982,6 +1242,8 @@ class BookingServiceImplTest {
                 UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
         );
         when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(doctor.getId(), VerificationStatus.APPROVED))
+                .thenReturn(true);
         when(consultationThreadRepository.findPageByParticipantIdAndBookingStatusIn(
                 eq(doctor.getId()), eq(BookingRequestType.ONLINE_CHAT), any(), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(thread), PageRequest.of(0, 1), 4));

@@ -3,6 +3,12 @@ import { AuthSession, UserRole } from '../api/auth';
 
 const SESSION_SERVICE = 'com.example.medicare.rn.session';
 const ONBOARDING_SERVICE = 'com.example.medicare.rn.onboarding';
+const CARE_CONTEXT_SERVICE = 'com.example.medicare.rn.care-context';
+
+export type StoredCareContext = {
+  familyId: number | null;
+  profileId: number | null;
+};
 
 export class SecureStorageError extends Error {
   constructor(message = 'Secure storage is unavailable on this device.') {
@@ -109,6 +115,76 @@ export async function loadSession(): Promise<AuthSession | null> {
 
 export async function clearSession(): Promise<void> {
   await Keychain.resetGenericPassword({ service: SESSION_SERVICE });
+}
+
+export async function saveCareContext(
+  sessionUserId: number,
+  context: StoredCareContext,
+): Promise<void> {
+  if (
+    !Number.isSafeInteger(sessionUserId) ||
+    sessionUserId <= 0 ||
+    (context.familyId !== null &&
+      (!Number.isSafeInteger(context.familyId) || context.familyId <= 0)) ||
+    (context.profileId !== null &&
+      (!Number.isSafeInteger(context.profileId) || context.profileId <= 0)) ||
+    (context.profileId !== null && context.familyId === null)
+  ) {
+    throw new Error('Cannot persist an invalid care context.');
+  }
+
+  await setEncryptedCredential(
+    CARE_CONTEXT_SERVICE,
+    String(sessionUserId),
+    JSON.stringify(context),
+  );
+}
+
+export async function loadCareContext(
+  sessionUserId: number,
+): Promise<StoredCareContext | null> {
+  let credentials: Keychain.UserCredentials | false;
+  try {
+    credentials = await Keychain.getGenericPassword({
+      service: CARE_CONTEXT_SERVICE,
+    });
+  } catch {
+    return null;
+  }
+  if (!credentials || credentials.username !== String(sessionUserId)) {
+    return null;
+  }
+
+  try {
+    const value: unknown = JSON.parse(credentials.password);
+    if (!value || typeof value !== 'object') return null;
+    const context = value as Partial<StoredCareContext>;
+    const validFamily =
+      context.familyId === null ||
+      (Number.isSafeInteger(context.familyId) &&
+        (context.familyId as number) > 0);
+    const validProfile =
+      context.profileId === null ||
+      (Number.isSafeInteger(context.profileId) &&
+        (context.profileId as number) > 0);
+    if (
+      !validFamily ||
+      !validProfile ||
+      (context.profileId !== null && context.familyId === null)
+    ) {
+      return null;
+    }
+    return {
+      familyId: context.familyId ?? null,
+      profileId: context.profileId ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearCareContext(): Promise<void> {
+  await Keychain.resetGenericPassword({ service: CARE_CONTEXT_SERVICE });
 }
 
 export async function hasCompletedOnboarding(): Promise<boolean> {

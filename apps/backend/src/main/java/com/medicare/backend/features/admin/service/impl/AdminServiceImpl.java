@@ -277,7 +277,7 @@ public class AdminServiceImpl implements AdminService {
         try {
             Role role = Role.valueOf(normalized);
             if (role == Role.DOCTOR) {
-                throw new BadRequestException("Quyền bác sĩ phải được xử lý qua luồng xác thực bác sĩ");
+                throw new BadRequestException("Quyền bác sĩ phải được xử lý qua quy trình duyệt hồ sơ bác sĩ");
             }
             return role;
         } catch (IllegalArgumentException ex) {

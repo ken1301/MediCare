@@ -1,6 +1,7 @@
 package com.medicare.backend.features.media.service.impl;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,16 +14,17 @@ import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.media.dto.response.MediaUploadResponse;
 import com.medicare.backend.features.media.entity.MediaFile;
 import com.medicare.backend.features.media.enums.MediaFileStatus;
 import com.medicare.backend.features.media.repository.MediaFileRepository;
+import com.medicare.backend.features.media.storage.MediaStorage;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.mock.web.MockMultipartFile;
@@ -33,7 +35,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 import java.util.TimeZone;
 
@@ -54,13 +55,24 @@ class MediaServiceImplTest {
     private DoctorVerificationRepository doctorVerificationRepository;
 
     @Mock
+    private DoctorCredentialPolicy doctorCredentialPolicy;
+
+    @Mock
     private MediaFileRepository mediaFileRepository;
 
     @Mock
     private RedisAtomicCounter redisAtomicCounter;
 
+    @Mock
+    private MediaStorage mediaStorage;
+
     @InjectMocks
     private MediaServiceImpl mediaService;
+
+    @BeforeEach
+    void configureCredentialPolicy() {
+        lenient().when(doctorCredentialPolicy.isEligibleDoctor(any(User.class))).thenReturn(true);
+    }
 
     @AfterEach
     void tearDown() {
@@ -81,7 +93,7 @@ class MediaServiceImplTest {
 
     @Test
     void userCannotUploadPublicArticleMedia() {
-        authenticate("ROLE_USER");
+        authenticate(user(41L, Role.USER));
         ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
 
         assertThrows(AccessDeniedException.class, () -> mediaService.uploadImage(
@@ -91,7 +103,7 @@ class MediaServiceImplTest {
     @Test
     void uploadRejectsAuthenticatedSubjectAfterUploadRateLimit() {
         ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
-        authenticate("ROLE_DOCTOR");
+        authenticate(user(42L, Role.DOCTOR));
         when(redisAtomicCounter.increment(anyString(), eq(java.time.Duration.ofMinutes(1))))
                 .thenReturn(11L);
 
@@ -101,7 +113,7 @@ class MediaServiceImplTest {
     }
     @Test
     void doctorCanUploadPublicArticleMedia() {
-        authenticate("ROLE_DOCTOR");
+        authenticate(user(42L, Role.DOCTOR));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setScheme("http");
         request.setServerName("localhost");
@@ -111,6 +123,41 @@ class MediaServiceImplTest {
         ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
 
         assertDoesNotThrow(() -> mediaService.uploadImage(image(), "articles"));
+        verifyNoInteractions(mediaFileRepository);
+    }
+
+    @Test
+    void expiredDoctorCannotUploadPublicArticleMedia() {
+        User doctor = user(42L, Role.DOCTOR);
+        authenticate(doctor);
+        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
+        ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
+
+        assertThrows(AccessDeniedException.class, () -> mediaService.uploadImage(image(), "articles"));
+
+        verifyNoInteractions(mediaStorage, mediaFileRepository, redisAtomicCounter);
+    }
+
+    @Test
+    void azureBlobUploadFailureIsReportedAsServerFailure() throws Exception {
+        authenticate(user(42L, Role.DOCTOR));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setScheme("https");
+        request.setServerName("medicare.example.test");
+        request.setServerPort(443);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        ReflectionTestUtils.setField(mediaService, "storageProvider", "azure-blob");
+        ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
+        doThrow(new IOException("storage unavailable")).when(mediaStorage).store(
+                anyString(),
+                any(java.io.InputStream.class),
+                org.mockito.ArgumentMatchers.anyLong(),
+                anyString()
+        );
+
+        assertThrows(IllegalStateException.class, () -> mediaService.uploadImage(image(), "articles"));
+        verify(mediaStorage).store(anyString(), any(java.io.InputStream.class),
+                org.mockito.ArgumentMatchers.anyLong(), anyString());
         verifyNoInteractions(mediaFileRepository);
     }
 
@@ -585,14 +632,6 @@ class MediaServiceImplTest {
         assertThrows(ResourceNotFoundException.class, () -> mediaService.bindVerificationDocumentUrl(url, 42L, null));
     }
 
-    private void authenticate(String authority) {
-        RequestContextHolder.resetRequestAttributes();
-        var authentication = new UsernamePasswordAuthenticationToken(
-                "user@example.com", "n/a", List.of(new SimpleGrantedAuthority(authority)));
-        org.springframework.security.core.context.SecurityContextHolder.getContext()
-                .setAuthentication(authentication);
-    }
-
     private void authenticate(User user) {
         RequestContextHolder.resetRequestAttributes();
         var authentication = new UsernamePasswordAuthenticationToken(
@@ -606,6 +645,7 @@ class MediaServiceImplTest {
                 .email(id + "@example.com")
                 .fullName("Test User")
                 .role(role)
+                .isActive(true)
                 .build();
         user.setId(id);
         return user;
@@ -621,7 +661,7 @@ class MediaServiceImplTest {
     }
     @Test
     void uploadFailsClosedWhenCategoryDirectoryIsSymlinkedWhereSupported() throws Exception {
-        authenticate("ROLE_DOCTOR");
+        authenticate(user(42L, Role.DOCTOR));
         ReflectionTestUtils.setField(mediaService, "uploadDir", uploadDir.toString());
         ReflectionTestUtils.setField(mediaService, "maxImageSizeBytes", 5L * 1024 * 1024);
         Path outsideDir = Files.createTempDirectory("outside-media");

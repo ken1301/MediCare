@@ -32,6 +32,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Value("${app.media.upload-dir:uploads/media}")
     private String mediaUploadDir;
 
+    @Value("${app.media.storage-provider:filesystem}")
+    private String mediaStorageProvider;
+
     @Value("${app.api.pagination.max-page-size:100}")
     private int configuredMaxPageSize;
 
@@ -67,6 +70,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // Blob-backed deployments must proxy article assets through MediaController.
+        // This keeps blob containers private while preserving their existing public URL.
+        if ("azure-blob".equalsIgnoreCase(mediaStorageProvider)) {
+            return;
+        }
         String mediaLocation = Path.of(mediaUploadDir).toAbsolutePath().normalize().toUri().toString();
         if (!mediaLocation.endsWith("/")) {
             mediaLocation = mediaLocation + "/";

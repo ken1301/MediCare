@@ -18,17 +18,24 @@ import com.medicare.backend.features.community.repository.SocialGroupRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.doctorverification.dto.request.RejectDoctorVerificationRequest;
+import com.medicare.backend.features.doctorverification.dto.request.ApproveDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.request.SubmitDoctorVerificationRequest;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorSummaryResponse;
 import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationResponse;
+import com.medicare.backend.features.doctorverification.dto.response.DoctorVerificationReviewAuditResponse;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerificationAudit;
+import com.medicare.backend.features.doctorverification.enums.DoctorVerificationDecision;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationAuditRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.doctorverification.service.impl.DoctorVerificationServiceImpl;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.media.service.MediaService;
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +49,7 @@ import org.springframework.data.domain.PageRequest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +60,9 @@ class DoctorVerificationServiceTest {
 
     @Mock
     private DoctorVerificationRepository doctorVerificationRepository;
+
+    @Mock
+    private DoctorVerificationAuditRepository doctorVerificationAuditRepository;
 
     @Mock
     private UserRepository userRepository;
@@ -87,6 +98,7 @@ class DoctorVerificationServiceTest {
     private DoctorVerificationServiceImpl doctorVerificationService;
 
     private User testUser;
+    private User adminReviewer;
     private SubmitDoctorVerificationRequest submitRequest;
 
     @BeforeEach
@@ -97,6 +109,13 @@ class DoctorVerificationServiceTest {
                 .role(Role.USER)
                 .build();
         testUser.setId(1L);
+        adminReviewer = User.builder()
+                .email("admin@medicare.com")
+                .fullName("Admin Reviewer")
+                .role(Role.ADMIN)
+                .build();
+        adminReviewer.setId(99L);
+        lenient().when(familySecurityUtil.getCurrentUser()).thenReturn(adminReviewer);
         lenient().when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(1L)))
                 .thenReturn(List.of(testUser));
 
@@ -144,7 +163,6 @@ class DoctorVerificationServiceTest {
     void submitRequest_shouldCreateNewRequest_whenNoneExists() {
         String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
-        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
         when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.empty());
         when(mediaService.bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, null))
                 .thenReturn(canonicalUrl);
@@ -203,9 +221,25 @@ class DoctorVerificationServiceTest {
     }
 
     @Test
+    void submitRequest_rejectsAdminEvenWhenCalledDirectly() {
+        testUser.setRole(Role.ADMIN);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
+
+        verifyNoInteractions(doctorVerificationRepository, mediaService);
+    }
+
+    @Test
     void submitRequest_shouldThrowBadRequest_whenRequestIsAlreadyPending() {
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
-        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(true);
+        DoctorVerification pending = DoctorVerification.builder()
+                .user(testUser)
+                .documentUrl("https://medicare.com/docs/already-pending.pdf")
+                .status(VerificationStatus.PENDING)
+                .build();
+        pending.setId(10L);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(pending));
 
         assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
         verify(doctorVerificationRepository, never()).save(any());
@@ -213,10 +247,32 @@ class DoctorVerificationServiceTest {
     }
 
     @Test
+    void submitRequest_allowsReplacementWhenPendingLegacyEvidenceIsMissing() {
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        DoctorVerification pendingWithoutEvidence = DoctorVerification.builder()
+                .user(testUser)
+                .status(VerificationStatus.PENDING)
+                .build();
+        pendingWithoutEvidence.setId(10L);
+        when(doctorVerificationRepository.findByUserId(1L))
+                .thenReturn(Optional.of(pendingWithoutEvidence));
+        String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
+        when(mediaService.bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, null))
+                .thenReturn(canonicalUrl);
+        when(doctorVerificationRepository.save(pendingWithoutEvidence)).thenReturn(pendingWithoutEvidence);
+
+        DoctorVerificationResponse response = doctorVerificationService.submitRequest(submitRequest);
+
+        assertEquals(VerificationStatus.PENDING, response.getStatus());
+        assertEquals(canonicalUrl, response.getDocumentUrl());
+        verify(mediaService).bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, null);
+        verify(doctorVerificationRepository).save(pendingWithoutEvidence);
+    }
+
+    @Test
     void submitRequest_shouldUpdateExistingRequest_whenStatusIsRejected() {
         String canonicalUrl = "http://localhost:8080/media/files/doctor-verifications/1/2026/08/550e8400-e29b-41d4-a716-446655440000.png";
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
-        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
         when(mediaService.bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, "http://old.pdf"))
                 .thenReturn(canonicalUrl);
 
@@ -243,9 +299,37 @@ class DoctorVerificationServiceTest {
         assertEquals("CERT-12345", response.getCertificationNumber());
         assertEquals(canonicalUrl, response.getDocumentUrl());
         assertNull(existingRejected.getDocumentPurgedAt());
+        assertNull(response.getLatestAudit());
 
         verify(mediaService).bindVerificationDocumentUrl(submitRequest.getDocumentUrl(), 1L, "http://old.pdf");
         verify(doctorVerificationRepository).save(existingRejected);
+        verify(doctorVerificationAuditRepository, never()).findLatestByDoctorVerificationIds(any());
+    }
+
+    @Test
+    void submitRequest_blocksSelfResubmissionAfterDoctorRightsWereRevoked() {
+        DoctorVerification revokedVerification = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("OLD-CERT")
+                .specialty("General")
+                .hospitalName("Old Hospital")
+                .documentUrl("http://old.pdf")
+                .status(VerificationStatus.REJECTED)
+                .rejectionReason("Quyền bác sĩ đã bị thu hồi bởi Admin")
+                .build();
+        revokedVerification.setId(10L);
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(revokedVerification));
+        when(doctorVerificationAuditRepository.existsByDoctorVerificationIdAndDecision(
+                10L, DoctorVerificationDecision.REVOKED)).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.submitRequest(submitRequest));
+
+        verify(doctorVerificationAuditRepository).existsByDoctorVerificationIdAndDecision(
+                10L, DoctorVerificationDecision.REVOKED);
+        verify(doctorVerificationRepository, never()).save(any());
+        verifyNoInteractions(mediaService);
     }
 
     @Test
@@ -255,7 +339,6 @@ class DoctorVerificationServiceTest {
         submitRequest.setDocumentUrl(inputUrl);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
-        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
         when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.empty());
         when(mediaService.bindVerificationDocumentUrl(inputUrl, 1L, null)).thenReturn(canonicalUrl);
         when(doctorVerificationRepository.save(any(DoctorVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -285,7 +368,6 @@ class DoctorVerificationServiceTest {
         existingRejected.setId(10L);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
-        when(doctorVerificationRepository.existsByUserIdAndStatus(1L, VerificationStatus.PENDING)).thenReturn(false);
         when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(existingRejected));
         when(mediaService.bindVerificationDocumentUrl(invalidUrl, 1L, "http://old.pdf"))
                 .thenThrow(new BadRequestException("Cấu trúc đường dẫn tài liệu xác thực không hợp lệ"));
@@ -305,6 +387,8 @@ class DoctorVerificationServiceTest {
                 .user(testUser)
                 .certificationNumber("CERT-12345")
                 .specialty("Nhi khoa")
+                .hospitalName("MediCare Children Hospital")
+                .documentUrl("/media/files/doctor-verifications/1/2026/10/certificate.png")
                 .status(VerificationStatus.PENDING)
                 .build();
         pendingVerification.setId(10L);
@@ -332,7 +416,11 @@ class DoctorVerificationServiceTest {
         when(membershipRepository.findByGroupIdAndUserId(anyLong(), eq(1L))).thenReturn(Optional.empty());
         when(doctorVerificationRepository.save(any(DoctorVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        DoctorVerificationResponse response = doctorVerificationService.approveRequest(10L);
+        ApproveDoctorVerificationRequest approvalRequest = new ApproveDoctorVerificationRequest();
+        approvalRequest.setVerifiedScope("Pediatrics at the submitted clinic");
+        approvalRequest.setReviewNotes("Uploaded document reviewed by an administrator.");
+        approvalRequest.setCredentialValidUntil(LocalDate.of(2030, 5, 31));
+        DoctorVerificationResponse response = doctorVerificationService.approveRequest(10L, approvalRequest);
 
         InOrder lockOrder = inOrder(doctorVerificationRepository, userRepository);
         lockOrder.verify(doctorVerificationRepository).findById(10L);
@@ -342,6 +430,22 @@ class DoctorVerificationServiceTest {
         assertNotNull(response);
         assertEquals(VerificationStatus.APPROVED, response.getStatus());
         assertEquals(Role.DOCTOR, testUser.getRole());
+
+        org.mockito.ArgumentCaptor<DoctorVerificationAudit> auditCaptor =
+                org.mockito.ArgumentCaptor.forClass(DoctorVerificationAudit.class);
+        verify(doctorVerificationAuditRepository).save(auditCaptor.capture());
+        DoctorVerificationAudit audit = auditCaptor.getValue();
+        assertEquals(DoctorVerificationDecision.APPROVED, audit.getDecision());
+        assertEquals(99L, audit.getReviewerUserId());
+        assertNotNull(audit.getDecidedAt());
+        assertEquals("UPLOADED_DOCUMENTS", audit.getReviewMethod());
+        assertEquals(pendingVerification.getDocumentUrl(), audit.getEvidenceDocumentUrl());
+        assertEquals("CERT-12345", audit.getEvidenceCertificationNumber());
+        assertEquals("Nhi khoa", audit.getEvidenceSpecialty());
+        assertEquals("MediCare Children Hospital", audit.getEvidenceHospitalName());
+        assertEquals("Pediatrics at the submitted clinic", audit.getVerifiedScope());
+        assertEquals("Uploaded document reviewed by an administrator.", audit.getReviewNotes());
+        assertEquals(LocalDate.of(2030, 5, 31), audit.getCredentialValidUntil());
 
         verify(userRepository).save(testUser);
         verify(chatGroupRepository, times(2)).save(any(ChatGroup.class));
@@ -358,6 +462,100 @@ class DoctorVerificationServiceTest {
     }
 
     @Test
+    void applicantRequestResponseDoesNotExposeAdminReviewRationaleOrAuditDetails() throws Exception {
+        testUser.setRole(Role.USER);
+        DoctorVerification verification = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("City Clinic")
+                .documentUrl("/media/files/doctor-verifications/1/certificate.pdf")
+                .status(VerificationStatus.PENDING)
+                .credentialNoExpiryConfirmed(true)
+                .credentialNoExpiryReason("Administrative internal review rationale")
+                .build();
+        verification.setId(10L);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(verification));
+
+        DoctorVerificationResponse response = doctorVerificationService.getMyRequest();
+        String applicantJson = new ObjectMapper().writeValueAsString(response);
+        String adminAuditJson = new ObjectMapper().writeValueAsString(
+                DoctorVerificationReviewAuditResponse.builder()
+                        .credentialNoExpiryReason("Administrative internal review rationale")
+                        .reviewNotes("Reviewed uploaded evidence")
+                        .reviewerUserId(99L)
+                        .build());
+
+        assertTrue(response.isCredentialNoExpiryConfirmed());
+        assertNull(response.getLatestAudit());
+        assertFalse(applicantJson.contains("credentialNoExpiryReason"));
+        assertFalse(applicantJson.contains("reviewNotes"));
+        assertFalse(applicantJson.contains("reviewerUserId"));
+        assertTrue(adminAuditJson.contains("credentialNoExpiryReason"));
+    }
+
+    @Test
+    void approveRequest_rejectsNonPendingRequestsWithoutAppendingAudit() {
+        DoctorVerification rejectedVerification = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("City Clinic")
+                .documentUrl("/media/files/doctor-verifications/1/2026/10/certificate.png")
+                .status(VerificationStatus.REJECTED)
+                .build();
+        rejectedVerification.setId(10L);
+        when(doctorVerificationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(rejectedVerification));
+
+        ApproveDoctorVerificationRequest request = new ApproveDoctorVerificationRequest();
+        request.setVerifiedScope("Pediatrics");
+        request.setReviewNotes("Reviewed uploaded document.");
+        request.setCredentialValidUntil(java.time.LocalDate.now(DoctorCredentialPolicy.BUSINESS_ZONE).plusDays(30));
+        when(doctorVerificationRepository.findById(10L)).thenReturn(Optional.of(rejectedVerification));
+        when(doctorVerificationRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(rejectedVerification));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(testUser.getId())))
+                .thenReturn(List.of(testUser));
+
+        assertThrows(BadRequestException.class, () -> doctorVerificationService.approveRequest(10L, request));
+
+        verifyNoInteractions(doctorVerificationAuditRepository, chatGroupRepository, notificationService);
+    }
+
+    @Test
+    void approveRequestRequiresExplicitCurrentValidityAndRejectsConflictingOrPastDates() {
+        ApproveDoctorVerificationRequest pastDate = approvalRequest();
+        pastDate.setCredentialValidUntil(LocalDate.now(
+                com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy.BUSINESS_ZONE)
+                .minusDays(1));
+
+        ApproveDoctorVerificationRequest missingValidityDecision = approvalRequest();
+
+        ApproveDoctorVerificationRequest conflictingDecision = approvalRequest();
+        conflictingDecision.setCredentialValidUntil(LocalDate.now(
+                com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy.BUSINESS_ZONE));
+        conflictingDecision.setCredentialNoExpiryConfirmed(true);
+        conflictingDecision.setCredentialNoExpiryReason("No printed expiry");
+
+        assertThrows(BadRequestException.class,
+                () -> doctorVerificationService.approveRequest(10L, pastDate));
+        assertThrows(BadRequestException.class,
+                () -> doctorVerificationService.approveRequest(10L, missingValidityDecision));
+        assertThrows(BadRequestException.class,
+                () -> doctorVerificationService.approveRequest(10L, conflictingDecision));
+
+        verifyNoInteractions(doctorVerificationRepository, doctorVerificationAuditRepository,
+                userRepository, chatGroupRepository, notificationService);
+    }
+
+    private ApproveDoctorVerificationRequest approvalRequest() {
+        ApproveDoctorVerificationRequest request = new ApproveDoctorVerificationRequest();
+        request.setVerifiedScope("Pediatrics");
+        request.setReviewNotes("Uploaded document reviewed by an administrator.");
+        return request;
+    }
+
+    @Test
     void revokeDoctorRights_shouldRemovePrivateDoctorGroupAndPosts() {
         testUser.setRole(Role.DOCTOR);
         ChatGroup privateGroup = ChatGroup.builder()
@@ -369,6 +567,10 @@ class DoctorVerificationServiceTest {
 
         DoctorVerification approvedVerification = DoctorVerification.builder()
                 .user(testUser)
+                .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("City Clinic")
+                .documentUrl("/media/files/doctor-verifications/1/2026/10/certificate.png")
                 .status(VerificationStatus.APPROVED)
                 .build();
         approvedVerification.setId(11L);
@@ -385,6 +587,23 @@ class DoctorVerificationServiceTest {
         assertEquals(Role.USER, testUser.getRole());
         assertEquals(VerificationStatus.REJECTED, approvedVerification.getStatus());
         assertEquals("Quyền bác sĩ đã bị thu hồi bởi Admin", approvedVerification.getRejectionReason());
+
+        org.mockito.ArgumentCaptor<DoctorVerificationAudit> auditCaptor =
+                org.mockito.ArgumentCaptor.forClass(DoctorVerificationAudit.class);
+        verify(doctorVerificationAuditRepository).save(auditCaptor.capture());
+        DoctorVerificationAudit audit = auditCaptor.getValue();
+        assertEquals(DoctorVerificationDecision.REVOKED, audit.getDecision());
+        assertEquals(99L, audit.getReviewerUserId());
+        assertNotNull(audit.getDecidedAt());
+        assertEquals("ADMIN_ACTION", audit.getReviewMethod());
+        assertEquals(approvedVerification.getDocumentUrl(), audit.getEvidenceDocumentUrl());
+        assertEquals("Quyền bác sĩ đã bị thu hồi bởi Admin", audit.getReviewNotes());
+
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        DoctorVerificationResponse response = doctorVerificationService.getMyRequest();
+        assertEquals(VerificationStatus.REJECTED, response.getStatus());
+        assertNull(response.getLatestAudit());
+        verify(doctorVerificationAuditRepository, never()).findLatestByDoctorVerificationIds(any());
 
         verify(groupPostRepository).clearRepliesByChatGroupId(99L);
         verify(groupPostRepository).deleteAllByChatGroupId(99L);
@@ -562,6 +781,9 @@ class DoctorVerificationServiceTest {
         DoctorVerification pendingVerification = DoctorVerification.builder()
                 .user(testUser)
                 .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("City Clinic")
+                .documentUrl("/media/files/doctor-verifications/1/2026/10/certificate.png")
                 .status(VerificationStatus.PENDING)
                 .build();
         pendingVerification.setId(10L);
@@ -590,5 +812,40 @@ class DoctorVerificationServiceTest {
                 eq("DOCTOR_VERIFICATION"),
                 eq(10L)
         );
+
+        org.mockito.ArgumentCaptor<DoctorVerificationAudit> auditCaptor =
+                org.mockito.ArgumentCaptor.forClass(DoctorVerificationAudit.class);
+        verify(doctorVerificationAuditRepository).save(auditCaptor.capture());
+        DoctorVerificationAudit audit = auditCaptor.getValue();
+        assertEquals(DoctorVerificationDecision.REJECTED, audit.getDecision());
+        assertEquals(99L, audit.getReviewerUserId());
+        assertNotNull(audit.getDecidedAt());
+        assertEquals("UPLOADED_DOCUMENTS", audit.getReviewMethod());
+        assertEquals(pendingVerification.getDocumentUrl(), audit.getEvidenceDocumentUrl());
+        assertEquals("CERT-12345", audit.getEvidenceCertificationNumber());
+        assertEquals("Pediatrics", audit.getEvidenceSpecialty());
+        assertEquals("City Clinic", audit.getEvidenceHospitalName());
+        assertNull(audit.getVerifiedScope());
+        assertEquals("Document is unreadable.", audit.getReviewNotes());
+        assertNull(audit.getCredentialValidUntil());
+    }
+
+    @Test
+    void getMyRequest_doesNotExposeAdminAuditMetadataToApplicant() {
+        DoctorVerification verification = DoctorVerification.builder()
+                .user(testUser)
+                .certificationNumber("CERT-12345")
+                .specialty("Pediatrics")
+                .hospitalName("City Clinic")
+                .documentUrl("/media/files/doctor-verifications/1/2026/10/certificate.png")
+                .status(VerificationStatus.APPROVED)
+                .build();
+        verification.setId(10L);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(testUser);
+        when(doctorVerificationRepository.findByUserId(1L)).thenReturn(Optional.of(verification));
+        DoctorVerificationResponse response = doctorVerificationService.getMyRequest();
+
+        assertNull(response.getLatestAudit());
+        verifyNoInteractions(doctorVerificationAuditRepository);
     }
 }

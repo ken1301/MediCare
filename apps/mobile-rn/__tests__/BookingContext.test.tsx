@@ -1,0 +1,418 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import App from '../App';
+import type { AuthSession } from '../src/api/auth';
+import {
+  approveBooking,
+  createBooking,
+  getDoctorBookings,
+  getDoctors,
+  getPatientBookings,
+  rejectBooking,
+} from '../src/api/booking';
+import { BookingScreen } from '../src/screens/BookingScreen';
+import { getColors } from '../src/theme/tokens';
+
+let mockStoredSession: AuthSession | null = null;
+
+jest.mock('../src/api/booking', () => ({
+  approveBooking: jest.fn(),
+  cancelBooking: jest.fn(),
+  createBooking: jest.fn(),
+  getDoctorBookings: jest.fn(),
+  getDoctors: jest.fn(),
+  getPatientBookings: jest.fn(),
+  rejectBooking: jest.fn(),
+}));
+
+jest.mock('../src/auth/session', () => ({
+  hasCompletedOnboarding: jest.fn(async () => true),
+  loadCareContext: jest.fn(async () => null),
+  saveCareContext: jest.fn(async () => undefined),
+}));
+
+jest.mock('../src/auth/sessionManager', () => ({
+  refreshStoredSession: jest.fn(async () => mockStoredSession),
+  restoreStoredSession: jest.fn(async () => mockStoredSession),
+}));
+
+jest.mock('../src/api/http', () => ({
+  configureAuthRecovery: jest.fn(),
+  ApiError: class ApiError extends Error {},
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
+  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+jest.mock('../src/components/BottomTabBar', () => ({
+  BottomTabBar: ({ onSelect }: { onSelect: (tab: string) => void }) => {
+    const ReactRuntime = require('react');
+    const {
+      Pressable: NativePressable,
+      Text: NativeText,
+    } = require('react-native');
+    return ReactRuntime.createElement(
+      ReactRuntime.Fragment,
+      null,
+      ...(['home', 'family', 'profile'] as const).map(tab =>
+        ReactRuntime.createElement(
+          NativePressable,
+          {
+            key: tab,
+            accessibilityLabel: `Tab ${tab}`,
+            accessibilityRole: 'button',
+            onPress: () => onSelect(tab),
+          },
+          ReactRuntime.createElement(NativeText, null, tab),
+        ),
+      ),
+    );
+  },
+}));
+
+jest.mock('../src/screens/HomeScreen', () => ({
+  HomeScreen: () => {
+    const ReactRuntime = require('react');
+    const { Text: NativeText } = require('react-native');
+    return ReactRuntime.createElement(NativeText, null, 'Home');
+  },
+}));
+
+jest.mock('../src/screens/FamilyScreen', () => ({
+  FamilyScreen: ({
+    onSelectCareProfile,
+  }: {
+    onSelectCareProfile: (profile: {
+      profileId: number;
+      fullName: string;
+      canEdit: boolean;
+      familyId: number;
+      sessionUserId: number;
+    }) => void;
+  }) => {
+    const ReactRuntime = require('react');
+    const {
+      Pressable: NativePressable,
+      Text: NativeText,
+    } = require('react-native');
+    const select = (canEdit: boolean) =>
+      onSelectCareProfile({
+        profileId: 77,
+        fullName: 'Hồ sơ người thân',
+        canEdit,
+        familyId: 4,
+        sessionUserId: 1,
+      });
+    return ReactRuntime.createElement(
+      ReactRuntime.Fragment,
+      null,
+      ...[
+        { label: 'Select editable care profile', canEdit: true },
+        { label: 'Select read-only care profile', canEdit: false },
+      ].map(option =>
+        ReactRuntime.createElement(
+          NativePressable,
+          {
+            key: option.label,
+            accessibilityLabel: option.label,
+            accessibilityRole: 'button',
+            onPress: () => select(option.canEdit),
+          },
+          ReactRuntime.createElement(NativeText, null, option.label),
+        ),
+      ),
+    );
+  },
+}));
+
+jest.mock('../src/screens/ProfileScreen', () => ({
+  ProfileScreen: ({ onOpenBooking }: { onOpenBooking: () => void }) => {
+    const ReactRuntime = require('react');
+    const {
+      Pressable: NativePressable,
+      Text: NativeText,
+    } = require('react-native');
+    return ReactRuntime.createElement(
+      NativePressable,
+      {
+        accessibilityLabel: 'Open doctor bookings',
+        accessibilityRole: 'button',
+        onPress: onOpenBooking,
+      },
+      ReactRuntime.createElement(NativeText, null, 'Tư vấn bác sĩ'),
+    );
+  },
+}));
+
+const colors = getColors('light');
+const userSession: AuthSession = {
+  accessToken: 'access-token',
+  refreshToken: 'refresh-token',
+  user: { id: 1, email: 'patient@example.test', role: 'USER' },
+  profileId: 10,
+  isProfileComplete: true,
+};
+
+async function flush() {
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  await Promise.resolve();
+}
+
+async function press(
+  renderer: ReactTestRenderer.ReactTestRenderer,
+  accessibilityLabel: string,
+) {
+  const button = renderer.root.findByProps({ accessibilityLabel });
+  await ReactTestRenderer.act(async () => {
+    button.props.onPress();
+    await flush();
+  });
+}
+
+async function renderApp() {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<App />);
+    await flush();
+  });
+  return renderer;
+}
+
+async function openBookingForProfile(
+  renderer: ReactTestRenderer.ReactTestRenderer,
+  selectionLabel: string,
+) {
+  await press(renderer, 'Tab family');
+  await press(renderer, selectionLabel);
+  await press(renderer, 'Tab profile');
+  await press(renderer, 'Open doctor bookings');
+}
+
+async function renderBookingScreen(
+  profileId: number | null,
+  canEdit: boolean,
+  role: AuthSession['user']['role'] = 'USER',
+) {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <BookingScreen
+        accessToken="access-token"
+        canEdit={canEdit}
+        colors={colors}
+        onBack={jest.fn()}
+        onOpenConsultation={jest.fn()}
+        profileId={profileId}
+        role={role}
+      />,
+    );
+    await flush();
+  });
+  return renderer;
+}
+
+describe('booking care-profile context', () => {
+  beforeEach(() => {
+    mockStoredSession = userSession;
+    jest.clearAllMocks();
+    (getDoctors as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 8,
+          email: 'doctor@example.test',
+          fullName: 'Bác sĩ thử',
+          specialty: 'Nội khoa',
+        },
+      ],
+    });
+    (getPatientBookings as jest.Mock).mockResolvedValue({ content: [] });
+    (getDoctorBookings as jest.Mock).mockResolvedValue({ content: [] });
+    (createBooking as jest.Mock).mockResolvedValue({ id: 101 });
+    (approveBooking as jest.Mock).mockResolvedValue({});
+    (rejectBooking as jest.Mock).mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    mockStoredSession = null;
+  });
+
+  it('submits the selected care profile through App to the booking request', async () => {
+    const renderer = await renderApp();
+    await openBookingForProfile(renderer, 'Select editable care profile');
+
+    await press(renderer, 'Tạo yêu cầu tư vấn');
+    await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
+    const note = renderer.root.findByProps({
+      accessibilityLabel: 'Nội dung cần tư vấn *',
+    });
+    await ReactTestRenderer.act(async () => {
+      note.props.onChangeText('Tôi cần được tư vấn.');
+    });
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+
+    expect(createBooking).toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({
+        doctorId: 8,
+        healthProfileId: 77,
+        note: 'Tôi cần được tư vấn.',
+      }),
+    );
+    expect(createBooking).not.toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({ healthProfileId: userSession.profileId }),
+    );
+  });
+
+  it('does not open the patient booking form for a read-only selected profile', async () => {
+    const renderer = await renderApp();
+    await openBookingForProfile(renderer, 'Select read-only care profile');
+
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Tạo yêu cầu tư vấn',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Gửi yêu cầu tư vấn',
+      }),
+    ).toHaveLength(0);
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
+  it('closes and resets the draft when the selected profile changes', async () => {
+    let renderer = await renderBookingScreen(77, true);
+    await press(renderer, 'Tạo yêu cầu tư vấn');
+    await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
+    const oldNote = renderer.root.findByProps({
+      accessibilityLabel: 'Nội dung cần tư vấn *',
+    });
+    await ReactTestRenderer.act(async () => {
+      oldNote.props.onChangeText('Nội dung thuộc hồ sơ cũ.');
+    });
+
+    await ReactTestRenderer.act(async () => {
+      renderer.update(
+        <BookingScreen
+          accessToken="access-token"
+          canEdit
+          colors={colors}
+          onBack={jest.fn()}
+          onOpenConsultation={jest.fn()}
+          profileId={88}
+          role="USER"
+        />,
+      );
+      await flush();
+    });
+
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Nội dung cần tư vấn *',
+      }),
+    ).toHaveLength(0);
+    await press(renderer, 'Tạo yêu cầu tư vấn');
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Nội dung cần tư vấn *',
+      }).props.value,
+    ).toBe('');
+    await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
+    const newNote = renderer.root.findByProps({
+      accessibilityLabel: 'Nội dung cần tư vấn *',
+    });
+    await ReactTestRenderer.act(async () => {
+      newNote.props.onChangeText('Nội dung thuộc hồ sơ mới.');
+    });
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+
+    expect(createBooking).toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({ healthProfileId: 88 }),
+    );
+    expect(createBooking).not.toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({ healthProfileId: 77 }),
+    );
+  });
+
+  it('does not offer patient booking when the profile is unavailable', async () => {
+    const renderer = await renderBookingScreen(null, true);
+
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Tạo yêu cầu tư vấn',
+      }),
+    ).toHaveLength(0);
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
+  it('keeps doctor booking review controls available without a patient profile', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 202,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'PENDING',
+          note: 'Cần tư vấn',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+
+    expect(
+      renderer.root.findAll(
+        node =>
+          node.props.accessibilityLabel === 'Chấp nhận yêu cầu tư vấn' &&
+          typeof node.props.onPress === 'function',
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAll(
+        node =>
+          node.props.accessibilityLabel === 'Từ chối yêu cầu tư vấn' &&
+          typeof node.props.onPress === 'function',
+      ),
+    ).not.toHaveLength(0);
+    const approveButton = renderer.root.findAll(
+      node =>
+        node.props.accessibilityLabel === 'Chấp nhận yêu cầu tư vấn' &&
+        typeof node.props.onPress === 'function',
+    )[0];
+    await ReactTestRenderer.act(async () => {
+      approveButton.props.onPress();
+      await flush();
+    });
+    expect(approveBooking).toHaveBeenCalledWith('access-token', 202);
+  });
+
+  it('keeps cancelled online consultation history reachable for patients', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 203,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          doctorFullName: 'Bác sĩ thử',
+          requestType: 'ONLINE_CHAT',
+          status: 'CANCELLED',
+          note: 'Lịch sử tư vấn',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(77, true);
+
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Xem lịch sử tư vấn',
+      }),
+    ).not.toHaveLength(0);
+  });
+});

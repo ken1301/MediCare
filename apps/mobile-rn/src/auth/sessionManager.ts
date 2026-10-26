@@ -5,7 +5,12 @@ import {
 } from '../api/auth';
 import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
-import { clearSession, loadSession, saveSession } from './session';
+import {
+  clearCareContext,
+  clearSession,
+  loadSession,
+  saveSession,
+} from './session';
 import { signOutGoogle } from './google';
 
 let refreshInFlight: Promise<AuthSession | null> | null = null;
@@ -91,7 +96,15 @@ export async function logoutStoredSession(): Promise<void> {
       await requestLogout(current.refreshToken);
     }
   } finally {
-    await signOutGoogle();
-    await clearSession();
+    try {
+      await signOutGoogle();
+    } finally {
+      try {
+        await clearCareContext();
+      } catch {
+        // Session tokens must still be cleared if preference storage fails.
+      }
+      await clearSession();
+    }
   }
 }

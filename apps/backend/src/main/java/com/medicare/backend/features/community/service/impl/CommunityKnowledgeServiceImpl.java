@@ -62,6 +62,7 @@ import com.medicare.backend.features.community.service.CommunityKnowledgeService
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
+import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -118,6 +119,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private final ReportTicketRepository reportTicketRepository;
     private final UserRepository userRepository;
     private final DoctorVerificationRepository doctorVerificationRepository;
+    private final DoctorCredentialPolicy doctorCredentialPolicy;
     private final RedisAtomicCounter redisAtomicCounter;
     private final NotificationService notificationService;
 
@@ -247,6 +249,11 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         String normalizedImageUrl = normalizeBoundedOptionalText(request.getImageUrl(), MAX_ARTICLE_IMAGE_URL_LENGTH,
                 "Đường dẫn ảnh");
         User currentUser = getCurrentUser();
+        if (currentUser.getRole() == Role.DOCTOR) {
+            ensureDoctorAccess(currentUser);
+        } else if (currentUser.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException("Chỉ bác sĩ đủ điều kiện hoặc quản trị viên mới được đăng bài");
+        }
         Article article = Article.builder()
                 .title(normalizedTitle)
                 .content(normalizedContent)
@@ -1453,13 +1460,13 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     private void ensureEligibleDoctorCanCreateGroup(User currentUser) {
         if (currentUser.getRole() != Role.DOCTOR) {
-            throw new AccessDeniedException("Chỉ bác sĩ đã xác thực mới được gửi yêu cầu tạo nhóm");
+            throw new AccessDeniedException("Chỉ tài khoản bác sĩ mới được gửi yêu cầu tạo nhóm");
         }
         if (!Boolean.TRUE.equals(currentUser.getIsActive())) {
             throw new BadRequestException("Tài khoản bác sĩ đang bị khóa");
         }
-        if (!doctorVerificationRepository.existsByUserIdAndStatus(currentUser.getId(), VerificationStatus.APPROVED)) {
-            throw new AccessDeniedException("Bác sĩ chưa được phê duyệt hồ sơ xác thực");
+        if (!doctorCredentialPolicy.isEligibleDoctor(currentUser)) {
+            throw new AccessDeniedException("Hồ sơ bác sĩ chưa được duyệt hoặc không còn hiệu lực");
         }
     }
 
@@ -1469,6 +1476,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
         if (!Boolean.TRUE.equals(currentUser.getIsActive())) {
             throw new BadRequestException("Tai khoan bac si da bi khoa");
+        }
+        if (!doctorCredentialPolicy.isEligibleDoctor(currentUser)) {
+            throw new AccessDeniedException("Bác sĩ không còn quyền truy cập do hồ sơ chứng chỉ chưa hợp lệ");
         }
     }
 

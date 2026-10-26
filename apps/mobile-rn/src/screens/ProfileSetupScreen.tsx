@@ -18,6 +18,11 @@ import {
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
+import {
+  maskDisplayDate,
+  parseDisplayDate,
+  todayLocalIsoDate,
+} from './localCalendarDate';
 import { Glyph } from '../ui/Glyph';
 import {
   radius,
@@ -43,14 +48,16 @@ export function ProfileSetupScreen({
 
   async function handleSubmit() {
     const normalizedName = fullName.trim();
-    const normalizedDate = dateOfBirth.trim();
+    const normalizedDate = parseDisplayDate(dateOfBirth);
     if (
       !normalizedName ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) ||
+      !normalizedDate ||
+      normalizedDate < '1900-01-01' ||
+      normalizedDate > todayLocalIsoDate() ||
       !gender
     ) {
       setError(
-        'Vui lòng nhập họ tên, ngày sinh theo dạng YYYY-MM-DD và giới tính.',
+        'Vui lòng nhập họ tên, ngày sinh hợp lệ theo dạng DD/MM/YYYY và giới tính.',
       );
       return;
     }
@@ -112,7 +119,7 @@ export function ProfileSetupScreen({
           colors={colors}
           label="Chọn ngày sinh"
           mode="date"
-          format="iso-date"
+          format="display-date"
           value={dateOfBirth}
           fallbackDate={new Date(2000, 0, 1)}
           minimumDate={new Date(1900, 0, 1)}
@@ -122,13 +129,15 @@ export function ProfileSetupScreen({
         <Field
           label="Ngày sinh"
           value={dateOfBirth}
-          onChangeText={setDateOfBirth}
+          onChangeText={value =>
+            setDateOfBirth(current => maskDisplayDate(value, current))
+          }
           colors={colors}
-          placeholder="YYYY-MM-DD"
-          keyboardType="numbers-and-punctuation"
+          placeholder="DD/MM/YYYY"
+          keyboardType="numeric"
         />
         <Text style={[styles.helper, { color: colors.textSecondary }]}>
-          Chọn từ lịch hoặc nhập YYYY-MM-DD, ví dụ 2000-01-31.
+          Chọn từ lịch hoặc nhập DD/MM/YYYY, ví dụ 31/01/2000.
         </Text>
 
         <Text style={[styles.label, { color: colors.textSecondary }]}>
@@ -211,7 +220,7 @@ function Field({
   onChangeText: (value: string) => void;
   colors: MediCareColors;
   placeholder: string;
-  keyboardType?: 'default' | 'numbers-and-punctuation';
+  keyboardType?: 'default' | 'numeric';
 }) {
   return (
     <View style={styles.fieldGroup}>

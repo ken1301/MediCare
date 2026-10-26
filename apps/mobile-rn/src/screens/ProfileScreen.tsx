@@ -65,17 +65,17 @@ export function ProfileScreen({
           style={[
             styles.avatar,
             {
-              backgroundColor: colors.surfaceMuted,
+              backgroundColor: colors.primarySoft,
               borderColor: colors.surface,
             },
           ]}
         >
-          <Glyph name="profile" color={colors.primary} size={36} />
+          <Glyph name="profile" color={colors.primary} size={44} />
         </View>
         <View style={styles.identityText}>
           <Text style={[styles.name, { color: colors.text }]}>{fullName}</Text>
-          <Text style={[styles.membership, { color: colors.textMuted }]}>
-            Thành viên MediCare
+          <Text style={[styles.roleSubtitle, { color: colors.textSecondary }]}>
+            {roleLabel(session.user.role)}
           </Text>
         </View>
       </View>
@@ -102,7 +102,7 @@ export function ProfileScreen({
             Xem tiền sử, dị ứng và nhóm máu
           </Text>
         </View>
-        <Text style={[styles.chevron, { color: colors.outline }]}>›</Text>
+        <Glyph name="arrowRight" color={colors.outline} size={20} />
       </Pressable>
 
       <Text style={[styles.sectionLabel, { color: colors.text }]}>
@@ -144,36 +144,33 @@ export function ProfileScreen({
         />
       </View>
 
-      <Pressable
-        accessibilityLabel="Mở tư vấn bác sĩ"
-        accessibilityRole="button"
-        onPress={onOpenBooking}
-        style={[styles.outlineButton, { borderColor: colors.primary }]}
-      >
-        <Text style={[styles.outlineText, { color: colors.primary }]}>
-          Tư vấn bác sĩ
-        </Text>
-        <Text style={[styles.chevron, { color: colors.primary }]}>›</Text>
-      </Pressable>
-      {session.user.role === 'USER' ? (
-        <Pressable
-          accessibilityLabel="Mở xác thực bác sĩ"
-          accessibilityRole="button"
-          onPress={onOpenDoctorVerification}
-          style={[styles.outlineButton, { borderColor: colors.primary }]}
-        >
-          <Text style={[styles.outlineText, { color: colors.primary }]}>
-            Xác thực Bác sĩ
-          </Text>
-          <Text style={[styles.chevron, { color: colors.primary }]}>›</Text>
-        </Pressable>
-      ) : null}
+      <Text style={[styles.sectionLabel, { color: colors.text }]}>Dịch vụ</Text>
+      <View style={[styles.actionGroup, { backgroundColor: colors.surface }]}>
+        <ActionRow
+          accessibilityLabel="Mở tư vấn bác sĩ"
+          colors={colors}
+          icon="calendar"
+          label="Tư vấn bác sĩ"
+          onPress={onOpenBooking}
+          last={session.user.role !== 'USER'}
+        />
+        {session.user.role === 'USER' ? (
+          <ActionRow
+            accessibilityLabel="Mở xác thực bác sĩ"
+            colors={colors}
+            icon="profile"
+            label="Xác thực bác sĩ"
+            onPress={onOpenDoctorVerification}
+            last
+          />
+        ) : null}
+      </View>
       <Pressable
         accessibilityLabel="Đăng xuất"
         accessibilityRole="button"
         disabled={isLoggingOut}
         onPress={handleLogout}
-        style={[styles.logoutButton, { borderColor: colors.error }]}
+        style={[styles.logoutButton, { backgroundColor: colors.surface }]}
       >
         {isLoggingOut ? (
           <ActivityIndicator color={colors.error} />
@@ -185,6 +182,42 @@ export function ProfileScreen({
         </Text>
       </Pressable>
     </ScrollView>
+  );
+}
+
+function ActionRow({
+  accessibilityLabel,
+  colors,
+  icon,
+  label,
+  onPress,
+  last,
+}: {
+  accessibilityLabel: string;
+  colors: MediCareColors;
+  icon: Parameters<typeof Glyph>[0]['name'];
+  label: string;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.actionRow,
+        !last && {
+          borderBottomColor: colors.surfaceMuted,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+        },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Glyph name={icon} color={colors.primary} size={21} />
+      <Text style={[styles.actionLabel, { color: colors.text }]}>{label}</Text>
+      <Glyph name="arrowRight" color={colors.outline} size={18} />
+    </Pressable>
   );
 }
 
@@ -211,9 +244,7 @@ function InfoRow({
         },
       ]}
     >
-      <View style={[styles.infoIcon, { backgroundColor: colors.primarySoft }]}>
-        <Glyph name={icon} color={colors.primary} size={22} />
-      </View>
+      <Glyph name={icon} color={colors.primary} size={20} />
       <View style={styles.flex}>
         <Text style={[styles.infoLabel, { color: colors.textMuted }]}>
           {label}
@@ -224,12 +255,25 @@ function InfoRow({
   );
 }
 
+function roleLabel(role: string) {
+  switch (role) {
+    case 'DOCTOR':
+      return 'Bác sĩ';
+    case 'ADMIN':
+      return 'Quản trị viên';
+    case 'USER':
+      return 'Người dùng MediCare';
+    default:
+      return 'Tài khoản MediCare';
+  }
+}
+
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 18,
-    paddingTop: 18,
+    paddingTop: 12,
     paddingBottom: 34,
-    gap: 16,
+    gap: spacing.sm,
   },
   header: {
     minHeight: 48,
@@ -240,27 +284,34 @@ const styles = StyleSheet.create({
     ...typography.title,
   },
   identity: {
-    minHeight: 88,
-    flexDirection: 'row',
+    minHeight: 160,
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: spacing.md,
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
   },
-  identityText: { flex: 1 },
+  identityText: { alignItems: 'center', flexShrink: 1 },
   avatar: {
-    width: 72,
-    height: 72,
+    width: 96,
+    height: 96,
     borderRadius: radius.pill,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { ...typography.title, fontSize: 22, lineHeight: 29 },
-  membership: { ...typography.bodySmall, marginTop: spacing.xxs },
+  name: {
+    ...typography.title,
+    fontSize: 23,
+    lineHeight: 31,
+    textAlign: 'center',
+  },
+  roleSubtitle: { ...typography.bodySmall, marginTop: spacing.xxs },
   medicalCard: {
-    minHeight: 88,
+    minHeight: 76,
     borderRadius: radius.md,
-    borderWidth: 1,
-    padding: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -268,51 +319,42 @@ const styles = StyleSheet.create({
   medicalTitle: typography.title,
   medicalSubtitle: { ...typography.bodySmall, marginTop: 2 },
   flex: { flex: 1 },
-  chevron: { fontSize: 30, lineHeight: 32 },
   sectionLabel: {
     ...typography.section,
+    fontSize: 17,
+    lineHeight: 24,
     marginTop: spacing.xs,
   },
   infoCard: {
     borderRadius: radius.md,
-    borderWidth: 1,
     overflow: 'hidden',
   },
   infoRow: {
-    minHeight: 76,
+    minHeight: 68,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  infoIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoLabel: typography.bodySmall,
+  infoLabel: { ...typography.bodySmall, fontSize: 13, lineHeight: 19 },
   infoValue: {
     ...typography.label,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 22,
     marginTop: 2,
   },
-  outlineButton: {
-    minHeight: 52,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: 18,
+  actionGroup: { borderRadius: radius.md, overflow: 'hidden' },
+  actionRow: {
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
-  outlineText: typography.label,
+  actionLabel: { ...typography.label, flex: 1 },
   logoutButton: {
     minHeight: 52,
-    borderRadius: radius.pill,
-    borderWidth: 1,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

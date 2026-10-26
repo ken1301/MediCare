@@ -1,14 +1,265 @@
 # MediCare Handoff
 
-## Current scope priority — local-first đồ án (operator decision 2026-09-18)
+## Current handoff checkpoint — 2026-10-26
 
-Đồ án hiện được ưu tiên hoàn thiện và nghiệm thu ở local bằng Docker Desktop.
+The RN/backend source closeout and review fixes are on [PR #3](https://github.com/ken1301/MediCare/pull/3),
+head `e39590cc1de093800ad446cfcf80ac4e69f1baa7`. Backend full Maven suite
+passed **1,033 tests (0 failures/errors, 3 skipped)**; focused new-risk
+regression passed **51/51**. The RN full-source gate passed: 35 suites / 146
+tests, TypeScript, ESLint, formatting, accessibility, Metro, lint, and debug APK
+build. Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
+passed all eight jobs, including Android lint/debug build. PR #2 (OCR closeout)
+is already merged, and this branch is based on the latest `origin/main`.
+Current V42–V44 migrations have not been replayed against PostgreSQL; Docker is
+stopped. Production remains **NO-GO**; no cloud or shared database was touched.
+
+### Closeout evidence and remaining gates
+
+- Backend targeted regressions: **51/51 passed**, including real
+  `SimpleBrokerMessageHandler` topic fan-out with recipient resolution by
+  session ID and null-profile denial.
+- Full backend suite: **1,033 tests, 0 failures, 0 errors, 3 skipped**.
+- RN source gate: **PASS**, 35 Jest suites / 146 tests plus Metro and Android
+  `lintDebug`/`assembleDebug`.
+- AI service and release-contract tests: **55/55** and **16/16** passed via
+  Python `unittest`.
+- Hosted CI is green for the PR head above. Do not mark production deployment
+  ready from source tests: the current disposable V42–V44 PostgreSQL rehearsal,
+  device UAT, signed release key/artifact, and legal/clinical/operations
+  approvals remain separate gates.
+
+## Current objective — production readiness for real-user health data (owner decision 2026-10-16)
+
+The target is now real users and real health data: user-entered health profiles,
+doctor booking, and clinical chat where clinicians may advise, diagnose, or
+treat. The selected V1 model is MediCare connecting **independent partner doctors
+only**; facility partners, facility tenants and facility-staff accounts are
+out of product scope for V1. **React Native is the only supported V1 client**;
+the legacy Android app is reference-only and is not a compatible rollback client
+for the new doctor-review API. AI/OCR remain disabled/deferred.
+This changes the release target, but does **not** authorize cloud provisioning,
+production-data migration, or public launch. Current status is NO-GO; see
+`PRODUCTION_READINESS_STATUS.md` for evidence and blockers and
+`PRODUCTION_DECISION_REGISTER.md` for proposals awaiting owner/legal/clinical
+approval. Repository review
+found doctor onboarding agreements and credential-validity enforcement were
+not represented; current doctor eKYC and free-text hospital name are not proof
+of a valid independent-provider status. The RN form now requires a concrete
+expiry date or explicit no-expiry attestation/reason. Backend source includes
+expiry enforcement, audit, access rechecks and operational handling; focused
+and full local suites have passed, but this is not cloud/runtime or clinical
+release evidence.
+Counsel must still determine whether the real service requires a registered
+practice location or other facility arrangement. The owner chose doctor
+self-submission followed by MediCare ADMIN review of **uploaded documents only**
+(no external registry lookup) before booking/chat is enabled. This records the
+selected internal review method; it does not independently prove authenticity
+or establish legal/clinical sufficiency. Local source records reviewer,
+server decision time, uploaded-evidence snapshot, decision, free-text scope,
+notes, and explicit credential validity; self-submission after a recorded
+revocation is blocked until a reinstatement process is defined. The V43
+migration source is designed to move legacy pre-V43 approvals without a
+matching audit to locked PENDING/USER state without fabricated evidence; an
+application missing or losing its old document may upload replacement
+  evidence. A disposable PostgreSQL 16 rehearsal completed on 2026-10-23 with
+  synthetic rows and a distinct migration identity, but it exercised the then-
+  current V42/V43 migration contents only: V42 backfilled the single
+  unambiguous consultation profile; an ambiguous two-profile case failed and
+  rolled back to V41; V43 moved a legacy APPROVED doctor to PENDING/USER without
+  fabricating audit records. That run does not verify the current V42/V43
+  hardening or V44. The current V42–V44 set has not been replayed. This does not
+  reconcile or validate any actual shared, staging, or production database. RN
+  and backend local gates pass. Qualified
+legal and clinical owners must still
+approve the evidence set, criteria, validity/recheck policy, reinstatement, and
+doctor-platform terms; every doctor must fail closed until review is complete
+and external release gates are satisfied. Detailed audit metadata (reviewer,
+evidence snapshot, internal notes, and verified scope) is ADMIN-only; the
+applicant-facing request response retains status and any rejection reason but
+does not expose that audit record.
+
+Production app replicas hard-force Flyway and baseline-on-migrate off and
+Hibernate schema validation, even if environment properties attempt to change
+them. A migration-only entrypoint is
+now implemented in the backend artifact; it requires an explicit confirmation
+flag, separate PostgreSQL migration credentials, and an explicit runtime
+`SPRING_DATASOURCE_USERNAME` so it can fail closed unless identities differ.
+It disables baseline/clean,
+and starts without the API, JPA, or Redis. The first prod-profile rehearsal
+found that API readiness configuration expected Redis even though the migration
+context excludes it; a migration-only override now suppresses that irrelevant
+  health-group membership check. Focused runner tests passed 4/4. The earlier
+  disposable PostgreSQL run does not cover current V42–V44 files. No hosting job
+  is wired.
+
+Current source also gates doctor-authored public articles and article-media
+uploads on current credential eligibility, keeps patient access to historical
+consultation inbox items after doctor expiry, and permits replacement evidence
+for pending legacy applications with missing documents. RN/Admin copy describes
+the result as an internal document review, not independent credential
+authentication. Local regression suites cover these paths with synthetic data;
+they do not replace staging or production acceptance.
+
+Current owner decisions for credential validity (2026-10-16): an entered expiry
+date is valid through that calendar day in `Asia/Ho_Chi_Minh`; a past date may
+not be approved. If the uploaded credential has no printed expiry, ADMIN must
+explicitly attest “no expiry” and record a reason; a blank date alone never
+means indefinite validity. When a credential expires, provider booking/chat
+must be locked, future open bookings/appointments cancelled with patient
+notification, and history retained. Source implementation is now present, but
+it is not yet runtime or release evidence. The owner also selected the rollout policy:
+pre-V43 approved doctors without an audit remain locked until ADMIN reviews the
+documents again and records a new validity decision. Do not backfill invented
+reviewer identity or evidence. The current V42–V44 migration rehearsal is NOT
+RUN because Docker is stopped. No shared/staging/production migration or
+deployment was performed.
+
+## Historical scope priority — local-first đồ án (operator decision 2026-09-18; superseded for release target on 2026-10-16)
+
+The following records the earlier local-first scope; its synthetic/local test
+constraints remain applicable, but it no longer defines the final release
+target.
+
+Đồ án previously prioritized completion and acceptance locally with Docker Desktop.
 Azure VM + Neon + Upstash + Azure Blob là kiến trúc mục tiêu cho production
 sau báo cáo, chưa phải yêu cầu deploy ngay. Vì vậy các gate cloud, domain,
 managed identity, secret manager, signed artifact, backup off-host và UAT
 thiết bị thật được giữ ở trạng thái pending; chỉ chuẩn bị contract/preflight
 offline và không dùng chúng để claim production evidence. Không cần gửi secret
 cloud; local test chỉ dùng synthetic fixtures.
+
+Current RN redesign checkpoint (2026-10-05; supersedes the older parity-only
+visual wording below): retain MediCare blue `#00629D`, redesign typography,
+layout and semantic care-domain accents while preserving routes, backend
+contracts and permissions. `RN_UI_REDESIGN_MASTER_PLAN.md` is the active
+screen-by-screen checklist. Appointment now accepts local Vietnamese date/time
+and sends a validated backend `Instant`; Vaccination's create date also uses
+local `DD/MM/YYYY`, and marking a dose complete requires review of the actual
+date. Numeric keyboards auto-format date/time separators. The full RN source gate passed Prettier, TypeScript,
+ESLint, 128-button/25-input accessibility audit, 23-screen route inventory,
+111/111 Jest and Android Metro bundle. The QA Docker backend was restarted
+without deleting volumes and health is `UP`; Metro and USB reverse 8080/8081
+were restored. A synthetic PATIENT session survived RN force-stop/relaunch.
+The new Appointment form/numeric keyboard and Vaccination create form were
+inspected on Android in ignored `RN_RUNTIME_EVIDENCE`; no health record was
+saved. The app was left on clean Home after final Metro reconnect
+(`20261005-041557-home-after-vaccination-source-gate.png`).
+Remaining: true authorized health-profile switching, other screen migrations,
+large-font/width/role/device UAT, Vaccination confirmation visual check, and
+performance/quality gates. AI/OCR stays disabled/deferred. No commit, push,
+deployment or native rebuild was performed in this checkpoint.
+
+Current RN checkpoint (2026-09-27): RN-1 and RN-4 are closed locally. The
+physical APK reaches the Docker-local backend through ADB reverse, synthetic
+login/session restore and session-expiry recovery pass, and the corrected P0
+Home, Family, Profile, Notifications, Medicine and four-tab Medical Profile
+surfaces have local runtime captures. Google Sign-In is registered for the RN
+package/debug SHA-1 and both provider cancel and online success were verified
+on the device. The backend now supports passwordless Google users through
+Flyway V41 while preserving a database constraint that LOCAL users require a
+password. Google first-login profile setup updates the backend-created profile
+stub instead of attempting a duplicate insert. The repeatable RN source gate
+passes Prettier, TypeScript, ESLint, accessibility (122 Pressable/23 TextInput),
+all 23 routed screens, Jest 84/84 across 22 suites, Metro bundling, Android
+`lintDebug` and `assembleDebug`. Full backend regression passes 979 tests with
+0 failures/errors and 3 skips. Camera permission denial/retry, camera cancel,
+gallery cancel and consultation hardware-Back origin behavior also pass on the
+device. Runtime evidence stays in ignored `RN_RUNTIME_EVIDENCE/`; it includes
+a real Google test identity and must not be committed. Remaining acceptance is
+limited to Google offline handling, full DOCTOR/ADMIN role isolation, realtime
+reconnect/chat, eKYC picker/upload/approval and cold-start/list performance.
+AI/OCR runtime is intentionally deferred and disabled while that subsystem is
+developed separately. Production/cloud remains deferred.
+
+Current RN checkpoint (2026-09-23): the local synthetic fixture is now
+reproducible without a volume reset. When explicitly enabled, the backend only
+resynchronizes passwords for `@rn-local.example.test` personas; real domains
+and primary volumes are not targeted. Backend regression passed 977 tests with
+0 failures/errors and 3 existing skips. RN TypeScript, ESLint, Jest (63/63)
+across 19 suites, Metro, Android lint and debug build are green. The new
+session-restore Splash screen is source-tested. Remaining acceptance is
+device-backed runtime/visual evidence and Google console/device smoke. RN eKYC
+source is now implemented, but physical picker/upload and admin approval UAT
+remain open. The RN session manager now notifies the root
+when an active or restored refresh session is revoked, and Login renders an
+accessible Vietnamese expiry notice; this behavior is covered by the RN tests.
+The latest P0 component regression batch covers Home loading, Family empty,
+Notifications empty, Medication profile guard and Profile doctor-role
+visibility; the RN suite is now 63/63 across 19 Jest suites.
+The shared structural icon layer now renders semantic icons through the pinned
+`react-native-svg` dependency instead of Unicode/platform glyphs; RN
+`lintDebug`, `assembleDebug` and the Metro release bundle passed after the
+change. Login and onboarding symbols were migrated to the same vector boundary
+as part of the batch. Inter/Manrope assets are now bundled and referenced by
+the shared typography tokens; APK inspection confirmed both font files. Runtime
+font rendering remains part of the pending device screenshot gate.
+The screen-style token audit also removed remaining raw color literals from RN
+screens; Jest 63/63, TypeScript, ESLint and a fresh Metro bundle passed after
+that cleanup.
+The follow-up P0 accessibility pass added explicit labels to Home retry,
+Family actions, Medication frequency radios and medication save/cancel
+controls without changing interaction flow or visual hierarchy. The P0
+component batch remains 8/8 and the full RN suite remains 63/63. A source
+Splash screen renders during session restore and is covered by
+`SplashScreen.test.tsx`.
+The subsequent P1/P2 interaction pass labeled appointment and booking actions,
+community tabs/group/post actions, group chat selection, growth and vaccination
+forms, medical-profile gender controls, OCR consent, registration consent and
+password-recovery actions. The full RN suite remains 63/63; Prettier,
+TypeScript, ESLint and Metro pass.
+The follow-up P1 screen regression batch now covers vaccination profile guards,
+pending-dose actions, growth profile guards/trend rendering and appointment
+ownership filtering. The accessibility audit also labeled the family selector
+and community comment submit control; `scripts/Test-RnSource.ps1` now enforces
+the static contract for all 110 Pressable and 23 TextInput controls across
+screens/components/ui. The full
+source gate remains 63/63 across 19 suites. Onboarding now swallows a secure
+marker persistence failure after notifying the parent, avoiding an unhandled
+rejection while allowing the current session to continue.
+The session loader also fails closed when Keystore reads fail, and onboarding
+storage failures are treated as incomplete rather than crashing the root.
+The App root regression batch now source-tests onboarding, login, profile setup,
+admin isolation and the authenticated main shell without claiming device UAT.
+`scripts/Test-RnSource.ps1` is now the repeatable local source gate; both
+`-SkipAndroid` and the full host run passed Prettier, TypeScript, ESLint, Jest
+63/63, Metro, `lintDebug` and `assembleDebug`. It does not claim device or
+provider-backed evidence.
+The gate now also checks the 23-screen App route inventory and rejects any
+reintroduced placeholder screen.
+Nested RN caches and the local debug keystore are ignored from the commit
+surface; the runbook now documents per-machine SHA-1 derivation instead of
+sharing the private keystore.
+The repeatable `scripts/Test-RnDevice.ps1` entrypoint is ready to install the
+debug APK, configure reverse ports 8080/8081 and launch the RN package once an
+authorized ADB target is connected.
+Android back navigation is now centralized in
+`apps/mobile-rn/src/navigation/backNavigation.ts` and wired to the hardware
+back handler. Four pure regression cases pass for consultation-to-booking,
+OCR-to-medication, overlay closing before tab changes, and non-main-root OS
+handling; physical back-button evidence remains pending until a device is
+connected.
+The latest source-only continuation also replaced the remaining decorative
+Unicode symbols in screen content (heart, check, arrow, chevron and chart
+markers) with semantic vector glyphs. The follow-up Jest run passed 63/63,
+TypeScript and ESLint passed, Metro produced the Android bundle, and the
+host-authorized `assembleDebug` rerun completed successfully. No device was
+connected during this batch, so runtime visual, Google, camera and picker
+evidence remain open.
+Notification/deep-link routing now enforces the main-shell role boundary:
+ADMIN and unknown roles cannot open family, medication, group or medical
+profile destinations, while admin notifications are consumed only by ADMIN.
+Three focused regression cases cover these denials; the full RN suite is now
+63/63.
+The OCR native boundary was then hardened to delete temporary camera files on
+completion, cancellation, launch failure and bridge invalidation, close the ML
+Kit recognizer on every terminal path, and avoid reusing a stale camera URI
+for gallery/document results. Android `lintDebug` and `assembleDebug`, Jest
+63/63, TypeScript, ESLint and Metro all pass after the change; physical
+camera/picker lifecycle evidence remains pending.
+The legacy Android regression was rerun on the same date: `testDebugUnitTest`
+passed 358/358 with zero failures/errors/skips and `assembleDebug` passed via
+an isolated generated build directory. No legacy source or Docker volume was
+reset.
 
 ## Purpose
 
@@ -210,6 +461,373 @@ also excluded locally. Before any push, inspect `git status`, `git diff
 
 ## Current Next Action
 
+### Local source checkpoint — 2026-10-23
+
+The last complete backend Maven regression on 2026-10-23 passed **1,027 tests,
+0 failures, 0 errors, 3 skipped**, before the final migration-only readiness
+override. The updated focused runner suite passed **4/4**. A clean-container
+whole-suite replay stalled while Maven read remote dependency metadata and
+produced no test result; its exact container/image were removed. The RN
+source/build gate passed Prettier, TypeScript, ESLint, accessibility audit
+(134 Pressable / 28 TextInput), 23-route inventory, Jest **35 suites / 146
+tests**, Metro Android bundle, Android `lintDebug`, and `assembleDebug`. AI
+service tests passed **55/55** and release-contract Python tests **16/16**;
+`git diff --check` was clean at the previous checkpoint; rerun after this doc
+update.
+
+The backend Docker image also built successfully as a local validation image.
+`apps/backend/.dockerignore` now explicitly excludes `pgdata/`; the build
+context fell to 90.22 KB. The image ran as UID/GID 65532 when inspected, then
+the exact temporary image was removed. Existing PostgreSQL files and Docker
+volumes were left untouched. No Compose stack was started.
+
+At this 2026-10-23 checkpoint, no device was attached during the ADB check.
+Device UAT, large-text/TalkBack, and visual acceptance remained open then. The
+local Bicep CLI,
+Gitleaks, and Actionlint were unavailable; Bicep compile evidence remains the
+historical 2026-10-16 run, and no hosted green run was available yet.
+V42/V43 were rehearsed only against the isolated synthetic PostgreSQL 16
+databases described above; no shared/staging/production schema was inspected or
+changed. No current production/RN source changes were committed or pushed, and
+no deployment or `what-if` was run.
+
+Implemented in this source phase: independent-doctor approval validity/audit
+rules, expiry/suspension handling, consultation/profile access rechecks, stale
+socket/outbound-delivery filtering, patient read-only history after provider
+ineligibility, newest-first history pagination, and a migration-only entrypoint
+requiring separate PostgreSQL credentials and an operator confirmation flag.
+Production API startup also hard-forces Flyway, AI chat, and OCR off regardless
+of environment overrides; AI/OCR default-off behavior is tested in the Python
+service too. Active CI includes backend, AI, Bicep, RN, Android, and secret-scan
+jobs, but had not run on GitHub for this worktree at this checkpoint.
+
+The separate OCR-doc push is on remote `main` at commit
+`85ce22cdbfd9550a1be128289cf02b1cfc0fbb1d`. This local `main` remains at
+`37cc620c5f6058ca213fafbd8b27f9981bc440f7`; it is 3 commits ahead and 8
+behind `origin/main` after the fetch. Do not merge, reset, or rebase until the
+dirty source changes have been reviewed and the owner chooses how to reconcile
+branches.
+
+At this checkpoint, remaining blockers were migration-history reconciliation
+and backup/recovery rehearsal; RN device UAT; hosted CI and independent
+security/release review; approved operator, legal and clinical controls;
+hosting region/topology and recurring budget; and named human release
+GO/NO-GO. The current checkpoint above records which repository gates have since
+changed. Real data, public launch, cloud provisioning, and production migration
+remain NO-GO.
+
+### Authoritative continuation checkpoint — 2026-10-02
+
+Continue device-free source/test/documentation work without repeating the
+already accepted Google online/cancel, session-expiry, P0 screenshot, camera
+cancel or hardware-Back cases. The RN source/build gate is green at 84/84 tests
+across 22 suites plus Metro, Android lint and debug build; full backend
+regression is green at 979 tests with 3 skips. Do not redesign the UI: Android
+legacy and `RN_V2_BASELINE/` remain authoritative.
+
+The 2026-10-02 device session installed/launched the current APK and recorded
+three cold-start runs: 411 ms minimum, 424 ms median and 507 ms maximum. Docker
+Engine was recovered for the session and the local backend was healthy. Synthetic
+DOCTOR and ADMIN role isolation plus logout passed. Google offline reached the
+native Google account chooser rather than returning an app-level offline error;
+the chooser was canceled without selecting a real account. Chat open/back/reopen
+cleanup passed, but realtime reconnect was not reachable because the seeded room
+was not an online consultation. The approved DOCTOR fixture could not reach
+pending eKYC picker/upload/admin approval, and no large synthetic page existed
+for device performance. Keep the Google-offline, realtime reconnect, pending
+eKYC and large-list evidence gates open. Production/cloud deployment remains
+deferred.
+
+During the same connected-device session, the capture helper stored the
+phase-closure manifest in ignored `RN_RUNTIME_EVIDENCE/`: Login/provider states,
+USER Home/notifications/messages/chat cleanup, DOCTOR root/profile/approved
+verification and ADMIN root/logout. The phone was left logged out with network
+restored. Do not repeat this role/provider/navigation matrix on the next cable
+connection. First finish the bounded local follow-up—duplicate-key fix plus
+deterministic pending-eKYC, online-consultation and large-page fixtures—then use
+one final device session only for those remaining closure checks.
+
+Local follow-up completed after capture: Home member chips now use unique
+instance keys even when two fixture members share a name; Messages no longer
+opens consultation for `OFFLINE_CLINIC` or `PENDING` bookings; and the eKYC
+entrypoint/routing now matches legacy by exposing the applicant flow to USER,
+not DOCTOR. Google Sign-In now performs a short backend and Google connectivity
+preflight before opening the native provider, so offline handling is app-level
+and testable even with ADB reverse active. The full RN source gate is green at
+84/84 tests across 22 suites, Metro, lint, Android lint and debug assemble. The
+RN-local compose override now
+prepares a newest online consultation and 120 synthetic notifications for the
+single final device session.
+
+### Authoritative checkpoint — 2026-09-23
+
+The active source HEAD is `37dcd4f9`; the working tree is not clean. Preserve
+the pre-existing Google OAuth changes in `GoogleAuthClient.kt` and
+`application.yml`. This turn changed local recovery tooling, isolated QA
+configuration, RN planning documents, RN-1 foundation and the first Login
+vertical slice. No legacy
+Android/backend source was changed by the RN batch.
+
+Docker Desktop 4.90.0 repeatedly fails with error 1920 while renaming its
+AF_UNIX `.sock` entries. A normal Desktop stop/start reproduced the fault;
+opening successfully once was not sufficient evidence of a permanent fix.
+Two defects in the existing logon repair were confirmed: PowerShell 5 treated
+the failed native `docker info` stderr as terminating, and the old repair only
+looked for `.sock.stale` even though the failed rename left `.sock` unchanged.
+
+`scripts/Start-MediCareDocker.ps1` now performs a bounded health probe, verifies
+Docker process paths and known IPC entries, serializes recovery attempts and
+quarantines the two IPC parent directories before restarting Desktop. It never
+deletes VHDX, volumes or settings. The existing external logon wrapper at
+`D:\DoAn1\medicare-docker-startup-repair.ps1` delegates to it. The task
+`MediCare Docker Runtime Repair` now returns 0 on manual invocation; its
+previous 2026-09-21 logon result was 1. This is local self-recovery, not an
+upstream Docker fix. A real Windows reboot/logon acceptance remains pending.
+During the 2026-09-22 retry, Docker recreated an allowlisted IPC parent during
+the rename/check race; the recovery script initially aborted safely. The script
+was then hardened to validate and preserve a recreated empty/allowlisted parent
+without deleting or overwriting it. Direct cold recovery was then rerun and
+returned `Docker Engine ready`; the local stack was started from the rebuilt
+images and all four services became healthy. Auth smoke passed again and the
+six synthetic accounts remained in the RN-local PostgreSQL volume. The
+interrupted build session had already completed image export before it was
+stopped; no source build artifact was added to Git.
+
+RN-1 host preflight found PATH Java `1.8.0_401`; the installed JBR `17.0.14`
+at `C:\Users\Hi\.jdks\jbr-17.0.14` is selected explicitly for Android/RN
+builds. A portable Node `22.22.1` LTS was added under `D:\DoAn1\tooling` so
+the system Node `25.6.1` is not used. RN `0.87.1` and CLI `20.2.0` were pinned;
+the scaffold install, lint, Jest 1/1 and Android `assembleDebug` all passed.
+After reconnect, the RN APK installed successfully, Metro reverse `8081`
+worked and the Hermes/Fabric scaffold rendered without fatal/bundle-load
+errors. RN-1 scaffold/build is underway. The token layer and typed local
+health/auth API client are implemented; TypeScript, lint, Jest 3/3 and debug
+build pass, and the physical-device Metro smoke remains valid. The Login
+slice now persists sessions through Android Keystore (`react-native-keychain`)
+and the API endpoint is build-time configurable without secrets. A host health
+probe returns UP. The latest redacted auth smoke stopped at HTTP 401 because
+the persistent synthetic PostgreSQL volume contains users seeded with an
+earlier generated password; the current seeder does not replace passwords for
+existing users. No volume reset was performed. At this historical checkpoint,
+RN-1 still needed environment/device backend wiring and a clean synthetic auth
+smoke; both were completed later and RN-1 closed on 2026-09-26.
+
+In parallel, source-only RN-2 work has started: onboarding, Login, Register,
+two-step Forgot Password, Keystore session persistence, patient profile setup
+and single-flight refresh coordination are implemented and unit-tested. The
+RN route now separates ADMIN from the patient/doctor shell, and the Profile
+tab has a real profile summary plus backend/local logout path; this is a
+partial role-routing implementation, not a completed permission guard. Google
+flow, complete role guards, expiry UI and device evidence remain open. Metro
+production bundling also passes after the latest role/profile batch.
+
+The active Docker data root is now under `%LOCALAPPDATA%\Docker\wsl`, not the
+old `D:\DockerData\DockerDesktopWSL` tree. The old approximately 29.5 GB D:
+data disk remains untouched; do not assume current Engine can see its volumes.
+No factory reset, uninstall, volume deletion or VHDX deletion was performed in
+this turn. IPC quarantine directories remain recoverable on disk.
+
+The RN fixture is isolated using ignored `.env.rn-local`, ignored
+`.secrets/rn-local-metrics`, `scripts/Initialize-RnLocal.ps1` and the
+`infra/compose/docker-compose.rn-local.yml` override. It uses `qa,prod`,
+synthetic `@rn-local.example.test` accounts, separate `medicare_rn_local_*`
+volumes, loopback-only host ports and disabled AI/OCR provider calls. Backend
+and AI images built successfully. All four services became healthy and
+`scripts/Test-RnLocal.ps1` passed health, anonymous denial and USER/DOCTOR/ADMIN
+login/me/rotation/replay-wide revocation/fresh login/logout revocation. Six
+synthetic accounts persisted through the first cold Desktop recovery. Image
+build skipped tests; the separate release contract suite passed 15/15.
+The new `scripts/Test-RnLocalFeatures.ps1` read-only smoke also passes patient
+dashboard/family/notifications/profile-owned health paths/community/patient
+booking, doctor booking and admin moderation list access without creating or
+mutating records.
+
+Read `RN_LOCAL_RUNBOOK.md` for commands. Direct cold recovery and post-recovery
+stack/auth checks now pass. On 2026-09-23 the connected Xiaomi device
+`ed2066d9` (`23013PC75G`, Android 13/API 33) was authorized, the APK launched
+after a safe device reboot recovered the Keystore allocation issue, and
+`adb reverse tcp:8080 tcp:8080` reached the healthy synthetic backend.
+`RN_V2_BASELINE/` now contains the complete P0 patient capture set plus the
+reachable community/messaging/form archive; `RN_V2_PARITY_BASELINE.md` records
+the dimensions and gate result. RN-0 is closed. RN-1 foundation and the Login
+vertical slice are implemented and build/test clean. Reconnect the device only
+for the next visual/backend smoke: install the new APK, reverse ports 8080 and
+8081, verify the login error/success states after the disposable fixture is
+clean, then continue profile setup/session-expiry and Google auth. Do not
+deploy cloud while the local-first RN goal is in progress.
+
+Latest RN continuation on 2026-09-23: source-only role/profile work added
+`AdminLandingScreen`, `ProfileScreen` and role-aware routing in `App.tsx`.
+ADMIN no longer renders the patient five-tab shell; USER/DOCTOR retain it.
+Profile logout calls the backend revoke endpoint when reachable and always
+clears local Keystore credentials before returning to Login. Patient profile
+setup now calls `/health-profiles` and updates the secure session state after
+success. Prettier, ESLint, TypeScript, Jest 8/8, Metro production bundle and
+`assembleDebug` pass. The native build requires protected Android SDK/NDK read
+access on this host; a sandbox-only Gradle attempt fails inside
+`NdkLocator`, while the approved host build succeeds. Session restore now
+validates `/auth/me`, refreshes on 401 using the single-flight coordinator and
+preserves the local session on temporary backend outage. The next source batch
+is full role guards and P0 vertical slices. Google Sign-In source integration
+also passes build/unit gates, but the RN package is `com.example.medicare.rn`
+and needs its own Android OAuth client/SHA-1 registration before a real device
+smoke; see `RN_LOCAL_RUNBOOK.md`. Physical device verification remains
+deferred until the user reconnects the device.
+
+The next RN-3 source batch added P0 API/screen slices for Family,
+Notifications, Medication and Medical Profile. The Home notification bell opens
+the notification center; the Family tab loads the current user's families and
+selected members; the Home medication card opens today's medication logs and
+supports check-in; Profile opens the current medical profile for read/edit/save;
+Medication supports a bounded add/edit form wired to the backend frequency,
+date and time-slot contract. Family supports create, join-by-code and received
+invitation accept/reject actions. Notification taps route to Family, Medication
+or Medical Profile. Authenticated 401 responses now invoke the single-flight
+refresh coordinator, retry once with the new access token, and clear the local
+session when refresh is rejected. Home now consumes `/dashboard/today` and
+family detail data instead of hardcoded demo greeting, member list, metrics or
+tasks. RN-4 source work has now started with the vaccination history/create/
+administer slice; the Home vaccination card opens the new screen and its API
+paths are covered by the RN client suite.
+The API suite covers the new authenticated paths; the latest RN suite is 13/13
+with lint, TypeScript and formatting clean, Metro release bundling and the
+debug APK build passing. These are source/build gates only; Google console
+registration, visual parity, fixture-backed data and device interaction are
+still pending.
+
+Latest RN-4 bounded source batch on 2026-09-23: `GrowthScreen` now loads typed
+paginated growth records, exposes a bounded add-record form, and preserves
+loading/error/empty states. The growth records/chart API contracts are typed;
+Medical Profile opens Growth and notification references can route to it. The
+existing vaccination slice remains wired from Home. The appointment slice now
+wires Home's appointment card to a paginated appointment list, create form,
+cancel/complete actions and notification routing. Prettier, ESLint,
+TypeScript, Jest 13/13, Metro release bundling and Android `assembleDebug`
+passed after this batch. This does not close RN-4: synthetic ownership/pagination
+acceptance, consultation/realtime, Google/device smoke and
+P0 visual parity remain open. No Docker volume reset or cloud deployment was
+performed.
+
+Continuation batch on 2026-09-23 added the bounded growth trend renderer and a
+Doctor/Booking source slice. Profile opens role-aware booking: USER can load
+doctors and patient requests, create or cancel a request; DOCTOR can load the
+doctor queue and approve/reject requests. API paths use the existing paged v2
+contracts and the source suite remains 13/13 with lint, TypeScript, Metro and
+`assembleDebug` passing. The same batch adds HTTP consultation history/thread
+provisioning and a native STOMP/WebSocket room with bounded reconnect and
+unmount cleanup. Device runtime and ownership fixture evidence remain open.
+
+The continuation also replaced the RN Community placeholder with a bounded
+community slice: joined/discover group lists use `/communities/v2`, joining a
+group uses the scoped join route, and joined groups support paginated posts,
+create-post, like and paged post-comment actions with loading/error/empty
+handling. Jest remains 13/13, lint and TypeScript pass, Metro bundling passes,
+and `assembleDebug` passes. Group chat, moderation, OCR/native permissions and
+device runtime evidence remain open.
+
+The next RN-5 continuation replaced the Messages placeholder with a joined-group
+chat slice. It loads paged history from `/communities/{groupId}/messages`, uses
+the native STOMP topic `/topic/group/{groupId}` with bounded reconnect and
+cleanup, and falls back to the REST send route when the socket is unavailable.
+The GroupChatSocket contract test and API tests pass; the RN suite is now
+14/14, lint and TypeScript pass, Metro bundling passes, and `assembleDebug`
+passes. Device runtime, group-chat fixture/UAT, moderation, OCR and native
+permission evidence remain open.
+
+The following RN-5 continuation added Family Chat from the selected family
+detail card. It loads `/families/{familyId}/messages`, subscribes to
+`/topic/family/{familyId}`, sends to `/app/chat.sendMessage`, and cleans up with
+bounded reconnect. FamilyChatSocket contract/API tests pass; the RN suite is
+now 15/15, lint and TypeScript pass, Metro bundling passes, and `assembleDebug`
+passes. Device runtime, fixture/UAT, moderation, OCR and native permission
+evidence remain open.
+
+The latest RN-5 moderation slice adds report actions for community posts,
+post-comments and group-chat messages. Each action uses the existing backend
+report contract and native reason selection; API coverage, lint and TypeScript
+remain clean, the RN suite remains 15/15, Metro bundling passes, and
+`assembleDebug` passes. Admin moderation UI, fixture/UAT, OCR, native
+permissions and device runtime evidence remain open.
+
+The latest bounded RN-5 continuation adds the OCR camera/gallery-to-review flow.
+`OcrScreen` is reachable from the Medication screen, requests camera permission
+only for the camera path, uses an Android-native FileProvider bridge plus Google
+ML Kit to produce on-device raw text, then enforces the backend consent and
+10,000-character limits before calling `/ocr/parse` with `X-Idempotency-Key`.
+Parsed medication rows remain editable with frequency-review warnings and
+item-level save retry state. The typed OCR client, API header support, native
+package/manifest and contract test are included. Prettier, ESLint, TypeScript,
+Jest 18/18 (including camera permission and gallery native-boundary tests),
+Metro production bundle and `assembleDebug` pass. Physical-device
+camera/gallery, permission-denied, lifecycle, fixture/UAT and end-to-end OCR
+evidence remain open.
+
+The same continuation adds the first RN Admin moderation vertical slice. The
+ADMIN landing screen now opens a pending-report list from `/admin/reports/v2`;
+each report can be dismissed or can delete the reported post, group comment or
+group message through the existing role-protected routes. API contracts and
+synthetic route coverage are included, and the source/build gates remain clean:
+Prettier, ESLint, TypeScript, Jest 18/18, Metro production bundling, `lintDebug`
+with 0 errors, and `assembleDebug` all pass. The lint warnings are limited to
+existing AGP/RN/dependency deprecations. Admin fixture/UAT and device runtime
+evidence remain open.
+
+The notification parity batch now uses a typed, role-aware resolver for booking,
+consultation, family, medication, group-chat and group-post references. Group
+targets are passed into the corresponding RN tab so a notification opens the
+same scoped group context as legacy; invalid scoped IDs are consumed without
+opening an unrelated resource. Notification routing tests are included and the
+RN suite was 21/21 before the guard batch; it is now 24/24. Device/UAT evidence
+and the unimplemented RN eKYC upload
+surface remain open.
+
+Navigation root decisions are now centralized in a pure guard for onboarding,
+login, profile setup, admin and authenticated roots. Role denial cases are
+covered by the RN test suite; the latest suite is 24/24 after the guard and
+notification-routing additions.
+
+The RN-local auth fixture was repaired without resetting volumes. The QA seeder
+now has an opt-in synthetic-password synchronization restricted to
+`@rn-local.example.test`; the RN compose override enables it, the backend image
+was rebuilt, and `scripts/Test-RnLocal.ps1` passed health, anonymous denial and
+USER/DOCTOR/ADMIN login, identity, refresh rotation, replay-wide revocation,
+fresh login and logout revocation. Real-domain accounts and primary volumes
+are not targeted.
+
+Antigravity 3.7 Flash medium supplied a bounded read-only CP0/CP1 checklist
+audit. Accepted findings: P0 gate ordering and native toolchain compatibility.
+Its suggestion about Google offline was qualified: Google login requires
+provider connectivity; offline testing must verify a safe error, not a fake
+success. The backend's existing refresh replay contract is HTTP 400 plus
+revocation of all refresh sessions, so RN must implement single-flight refresh.
+
+Latest continuation on 2026-09-23 completed the local source gate after adding
+the RN Splash screen shown during session restoration. The full RN suite is
+63/63 across 19 Jest suites; the static accessibility audit passed 110
+Pressable and 23 TextInput controls; Prettier, TypeScript, ESLint, Metro, Android
+`lintDebug` and `assembleDebug` all pass. `scripts/Test-RnLocal.ps1` also passed
+backend health, anonymous denial and synthetic USER/DOCTOR/ADMIN login,
+identity, refresh rotation, replay-wide revocation, fresh login and logout
+revocation. The read-only `scripts/Test-RnLocalFeatures.ps1` smoke also passed
+patient, doctor and admin feature-list access. The scoped secret scan and
+`git diff --check` passed. No commit,
+push, cloud deployment or Docker volume reset was performed.
+
+The remaining next action is device-backed RN acceptance, not more source
+scaffolding:
+connect an authorized Android target, install the debug APK, reverse ports 8080
+and 8081, then record auth/profile/session-expiry, role-routing, P0 visual and
+native camera/picker evidence. `scripts/Capture-RnDeviceEvidence.ps1` is ready
+to save one screenshot plus non-sensitive metadata for each manually prepared
+state during that single connection. RN-1 is now closed; until a device is
+connected, RN-2/RN-3/RN-5/RN-6 acceptance gates must remain open.
+The ordered runtime matrix is recorded in `RN_DEVICE_UAT_CHECKLIST.md`.
+The latest elevated ADB preflight still reports no devices attached, so no
+device runtime or visual evidence is claimed.
+Production deployment to Render/Neon/Upstash/Azure remains deferred.
+
+### Historical verification below — not current runtime status
+
 The current source HEAD is `f1ef67b1`. The distributed dependency verifier now
 fails closed when Redis authentication returns an error containing `PONG`; its
 positive/negative disposable smoke, Compose security contract, and 9 shell
@@ -271,11 +889,22 @@ resolved to a broken WSL shim; no source defect was involved.
 
 The next planned phase is `Goal RN-V2`: a local-first React Native CLI +
 TypeScript migration that preserves the current Android UI and behavior. The
-RN checklist is recorded in `PROJECT_EXECUTION_CHECKLIST.md`. RN-0 is the
-current next action: freeze the screen/route/design baseline and parity matrix
-without changing source code. Only after RN-0 passes may `apps/mobile-rn/` be
-created. `apps/android-legacy` remains the reference and rollback client;
-cloud deployment is explicitly deferred.
+RN checklist is recorded in `PROJECT_EXECUTION_CHECKLIST.md`, with the source
+inspection evidence in `RN_V2_PARITY_BASELINE.md`. RN-0 has completed its
+route, role, five-tab shell, API-family and design-token inventory; its gate
+remains open only for P0 screenshots and final visual measurements on an
+emulator or physical device. On 2026-09-20 no `adb`, emulator binary or
+repository screenshot artifact was available, so this is an environment gate,
+not a source failure. A follow-up after the operator connected a device still
+found no `adb.exe` in the host tooling roots; do not infer that the device
+itself is disconnected. No `apps/mobile-rn/` source has been created. Only
+after RN-0 passes may that directory be created. At that historical checkpoint,
+`apps/android-legacy` was considered the reference and rollback client; the
+2026-10-16 owner decision supersedes that rollout assumption: RN-only V1, with
+legacy Android reference-only. Cloud deployment was explicitly deferred.
+ADB now recognizes device `ed2066d9` (`23013PC75G`), but Android rejected the
+debug APK with `INSTALL_FAILED_USER_RESTRICTED`; the device owner must approve
+USB installation before P0 screenshot capture can proceed.
 
 The monitoring-secret validator also passed with three synthetic files and a
 loopback HTTPS webhook URL; the temporary fixture directory was removed and no
@@ -1146,3 +1775,17 @@ matrices and cross-entity correctness.
 Use Antigravity only for small bounded work, then verify patches locally. Do
 not start React Native migration or broad feature expansion until the
 stabilization checklist and release gates are complete.
+Historical note: the immediate RN-0 action was device-backed capture of the
+P0 baseline. That gate was completed on 2026-09-23; see the authoritative
+checkpoint above and `RN_V2_PARITY_BASELINE.md` for the current RN-1 next step.
+
+RN-0 device update on 2026-09-20: ADB is available from the protected Android
+SDK and recognizes the connected Xiaomi device as `ed2066d9`. The existing
+debug APK installed after device-side approval. Its first launch hit an
+Android Keystore allocation failure during secure session initialization; a
+device reboot restored startup without changing session-storage code. Valid
+local captures now exist for Onboarding and Login in `RN_V2_BASELINE/`.
+The remaining authenticated captures require a synthetic local backend reachable
+from the phone. Docker is currently unavailable (`docker_engine` pipe missing),
+and the physical-device config still has `HOST_IP=127.0.0.1`. Do not create
+`apps/mobile-rn/` until that capture set and visual review are complete.

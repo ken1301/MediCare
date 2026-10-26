@@ -11,6 +11,7 @@ type GlyphName =
   | 'sun'
   | 'medicine'
   | 'calendar'
+  | 'clock'
   | 'vaccine'
   | 'growth'
   | 'logout'
@@ -20,6 +21,7 @@ type GlyphName =
   | 'arrowRight'
   | 'chevronDown'
   | 'check'
+  | 'plus'
   | 'heart'
   | 'heartOutline'
   | 'dot';
@@ -296,6 +298,27 @@ function renderGlyph(name: GlyphName, props: IconProps) {
           />
         </>
       );
+    case 'clock':
+      return (
+        <>
+          <Circle
+            cx="12"
+            cy="12"
+            fill="none"
+            r="8.5"
+            stroke={props.color}
+            strokeWidth={props.strokeWidth}
+          />
+          <Path
+            d="M12 7v5l3.5 2"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={props.strokeWidth}
+          />
+        </>
+      );
     case 'vaccine':
       return (
         <>
@@ -443,6 +466,29 @@ function renderGlyph(name: GlyphName, props: IconProps) {
           strokeLinejoin="round"
           strokeWidth={props.strokeWidth}
         />
+      );
+    case 'plus':
+      return (
+        <>
+          <Line
+            x1="12"
+            x2="12"
+            y1="5"
+            y2="19"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeWidth={props.strokeWidth}
+          />
+          <Line
+            x1="5"
+            x2="19"
+            y1="12"
+            y2="12"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeWidth={props.strokeWidth}
+          />
+        </>
       );
     case 'heart':
       return (

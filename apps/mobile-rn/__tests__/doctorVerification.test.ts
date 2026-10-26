@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 import {
+  approveDoctorVerification,
   getMyDoctorVerification,
   submitDoctorVerification,
   uploadDoctorVerificationDocument,
@@ -57,6 +58,57 @@ describe('doctor verification RN boundary', () => {
           Authorization: 'Bearer access-token-test',
           'Content-Type': 'application/json',
         }),
+      }),
+    );
+  });
+
+  it.each([
+    [
+      'with explicit no-expiry confirmation and reason',
+      {
+        verifiedScope: 'Nội khoa',
+        reviewNotes: 'Đã rà soát tài liệu',
+        credentialValidUntil: null,
+        credentialNoExpiryConfirmed: true,
+        credentialNoExpiryReason: 'Tài liệu ghi vô thời hạn',
+      },
+      '{"verifiedScope":"Nội khoa","reviewNotes":"Đã rà soát tài liệu","credentialValidUntil":null,"credentialNoExpiryConfirmed":true,"credentialNoExpiryReason":"Tài liệu ghi vô thời hạn"}',
+    ],
+    [
+      'with an optional credential date',
+      {
+        verifiedScope: 'Nội khoa',
+        reviewNotes: 'Đã rà soát tài liệu',
+        credentialValidUntil: '2030-06-15',
+        credentialNoExpiryConfirmed: false,
+        credentialNoExpiryReason: null,
+      },
+      '{"verifiedScope":"Nội khoa","reviewNotes":"Đã rà soát tài liệu","credentialValidUntil":"2030-06-15","credentialNoExpiryConfirmed":false,"credentialNoExpiryReason":null}',
+    ],
+  ])('patches the admin review contract %s', async (_label, payload, body) => {
+    const response = {
+      id: 42,
+      status: 'APPROVED',
+      auditMetadata: { reviewedBy: 'admin-1' },
+    };
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, data: response }),
+    } as Response);
+
+    await expect(
+      approveDoctorVerification('access-token-test', 42, payload),
+    ).resolves.toEqual(response);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      expect.stringContaining('/admin/doctor-verifications/42/approve'),
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer access-token-test',
+          'Content-Type': 'application/json',
+        }),
+        body,
       }),
     );
   });

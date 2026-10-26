@@ -7,10 +7,14 @@
 
 import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import { configureAuthRecovery } from './src/api/http';
-import { hasCompletedOnboarding } from './src/auth/session';
+import {
+  hasCompletedOnboarding,
+  loadCareContext,
+  saveCareContext,
+} from './src/auth/session';
 import {
   refreshStoredSession,
   restoreStoredSession,
@@ -48,6 +52,11 @@ import { resolveNotificationRouting } from './src/navigation/notificationRouting
 import { OCR_FEATURE_ENABLED } from './src/config/runtime';
 import { resolveRootRoute } from './src/navigation/guards';
 import {
+  resolveCareProfile,
+  type SelectedCareProfile,
+} from './src/navigation/careProfile';
+import { restoreCareContext } from './src/navigation/restoreCareContext';
+import {
   resolveBackAction,
   type ConsultationReturnOverlay,
   type OverlayRoute,
@@ -68,6 +77,12 @@ function App() {
   >(null);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [activeFamilyId, setActiveFamilyId] = useState<number | null>(null);
+  const [selectedCareProfile, setSelectedCareProfile] =
+    useState<SelectedCareProfile | null>(null);
+  const careContextGeneration = useRef(0);
+  const careContextWrite = useRef<Promise<void>>(Promise.resolve());
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const [selectedBookingId, setSelectedBookingId] = useState<number | null>(
     null,
   );
@@ -80,6 +95,21 @@ function App() {
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
   const rootRoute = resolveRootRoute(session, hasOnboarded);
+  const careProfile = session
+    ? resolveCareProfile(session, activeFamilyId, selectedCareProfile)
+    : { profileId: null, fullName: '', canEdit: false };
+
+  function persistCareContext(
+    familyId: number | null,
+    profileId: number | null,
+  ) {
+    const sessionUserId = session?.user.id;
+    if (!sessionUserId) return;
+    careContextWrite.current = careContextWrite.current
+      .catch(() => {})
+      .then(() => saveCareContext(sessionUserId, { familyId, profileId }))
+      .catch(() => {});
+  }
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -131,6 +161,7 @@ function App() {
       } else {
         setSession(null);
         setActiveFamilyId(null);
+        setSelectedCareProfile(null);
         setActiveOverlay(null);
         setAuthRoute('login');
         setSessionNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -164,6 +195,35 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const sessionUserId = session?.user.id;
+    if (!sessionUserId) return;
+
+    let active = true;
+    const generation = ++careContextGeneration.current;
+    loadCareContext(sessionUserId)
+      .then(async stored => {
+        if (!stored || !active || generation !== careContextGeneration.current)
+          return;
+        const currentSession = sessionRef.current;
+        if (!currentSession || currentSession.user.id !== sessionUserId) {
+          return;
+        }
+        const restored = await restoreCareContext(currentSession, stored);
+        if (!active || generation !== careContextGeneration.current) return;
+        setActiveFamilyId(restored.familyId);
+        setSelectedCareProfile(restored.selectedCareProfile);
+      })
+      .catch(() => {
+        // A backend outage must not block sign-in; keep the safe self profile.
+      });
+
+    return () => {
+      active = false;
+      careContextGeneration.current += 1;
+    };
+  }, [session?.user.id]);
+
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
@@ -193,6 +253,7 @@ function App() {
               onLoggedOut={() => {
                 setSession(null);
                 setActiveFamilyId(null);
+                setSelectedCareProfile(null);
                 setAdminOverlay(null);
                 setAuthRoute('login');
               }}
@@ -237,6 +298,7 @@ function App() {
               />
             ) : activeOverlay === 'medications' ? (
               <MedicationScreen
+                key={`medications-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
@@ -245,42 +307,61 @@ function App() {
                     ? () => setActiveOverlay('ocr')
                     : undefined
                 }
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay('medications')}
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
               />
             ) : activeOverlay === 'vaccinations' ? (
               <VaccinationScreen
+                key={`vaccinations-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
               />
             ) : activeOverlay === 'growth' ? (
               <GrowthScreen
+                key={`growth-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
               />
             ) : activeOverlay === 'appointments' ? (
               <AppointmentScreen
+                key={`appointments-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
               />
             ) : activeOverlay === 'booking' ? (
               <BookingScreen
+                key={`booking-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
-                profileId={session.profileId}
+                profileId={careProfile.profileId}
+                profileName={careProfile.fullName}
+                familyName={careProfile.familyName}
+                canEdit={careProfile.canEdit}
                 role={session.user.role}
                 onOpenConsultation={bookingId => {
                   setSelectedBookingId(bookingId);
@@ -298,8 +379,13 @@ function App() {
               />
             ) : activeOverlay === 'medical-profile' ? (
               <MedicalProfileScreen
+                key={`medical-profile-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
+                profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
                 onBack={() => setActiveOverlay(null)}
                 onOpenGrowth={() => setActiveOverlay('growth')}
                 onOpenMedication={() => setActiveOverlay('medications')}
@@ -325,12 +411,14 @@ function App() {
               <View style={styles.content}>
                 {activeTab === 'home' ? (
                   <HomeScreen
+                    key={`home-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                     accessToken={session.accessToken}
                     colors={colors}
                     displayName={
                       session.user.fullName?.trim() || session.user.email
                     }
-                    profileId={session.profileId}
+                    profileName={careProfile.fullName}
+                    profileId={careProfile.profileId}
                     activeFamilyId={activeFamilyId}
                     onOpenFamily={() => setActiveTab('family')}
                     onOpenNotifications={() =>
@@ -344,8 +432,24 @@ function App() {
                   <FamilyScreen
                     accessToken={session.accessToken}
                     activeFamilyId={activeFamilyId}
+                    selectedCareProfileId={careProfile.profileId}
+                    sessionUserId={session.user.id}
                     colors={colors}
-                    onSelectFamilyId={setActiveFamilyId}
+                    onSelectFamilyId={familyId => {
+                      careContextGeneration.current += 1;
+                      setActiveFamilyId(familyId);
+                      setSelectedCareProfile(null);
+                      persistCareContext(familyId, null);
+                    }}
+                    onSelectCareProfile={selection => {
+                      careContextGeneration.current += 1;
+                      setActiveFamilyId(selection.familyId);
+                      setSelectedCareProfile(selection);
+                      persistCareContext(
+                        selection.familyId,
+                        selection.profileId,
+                      );
+                    }}
                     onOpenMedicine={() => setActiveOverlay('medications')}
                     onOpenChat={family => {
                       setSelectedFamilyChat(family);
@@ -366,6 +470,7 @@ function App() {
                     onLoggedOut={() => {
                       setSession(null);
                       setActiveFamilyId(null);
+                      setSelectedCareProfile(null);
                       setActiveTab('home');
                       setAuthRoute('login');
                     }}
@@ -418,6 +523,7 @@ function App() {
               onAuthenticated={authenticatedSession => {
                 setSessionNotice(null);
                 setActiveFamilyId(null);
+                setSelectedCareProfile(null);
                 setSession(authenticatedSession);
               }}
             />
@@ -433,6 +539,7 @@ function App() {
               onAuthenticated={authenticatedSession => {
                 setSessionNotice(null);
                 setActiveFamilyId(null);
+                setSelectedCareProfile(null);
                 setSession(authenticatedSession);
               }}
               onOpenForgotPassword={() => setAuthRoute('forgot')}

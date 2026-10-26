@@ -14,6 +14,8 @@ DISTRIBUTED_RELEASE_PREFLIGHT = ROOT / "scripts" / "verify-distributed-release.s
 ENV_EXAMPLE = ROOT / ".env.example"
 DEV_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-dev.yml"
 PROD_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application-prod.yml"
+BASE_APPLICATION = ROOT / "apps" / "backend" / "src" / "main" / "resources" / "application.yml"
+AI_CONFIG = ROOT / "apps" / "ai" / "config.py"
 BACKEND_DOCKERFILE = ROOT / "apps" / "backend" / "Dockerfile"
 BACKEND_DOCKERIGNORE = ROOT / "apps" / "backend" / ".dockerignore"
 
@@ -38,10 +40,25 @@ class ComposeSecurityContractTest(unittest.TestCase):
         config = PROD_APPLICATION.read_text(encoding="utf-8")
 
         self.assertIn("secret: ${JWT_SECRET}", config)
+        self.assertIn("enabled: false", config)
+        self.assertIn("baseline-on-migrate: false", config)
+        self.assertIn("ai-chat-enabled: false", config)
+        self.assertIn("ocr-enabled: false", config)
+        self.assertIn("ocr:\n    enabled: false", config)
         self.assertIn("ddl-auto: validate", config)
         self.assertIn("allowed-origins: ${CORS_ALLOWED_ORIGINS:}", config)
         self.assertIn("enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}", config)
         self.assertIn("enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}", config)
+
+    def test_ai_and_ocr_default_to_disabled_across_backend_and_ai_service(self):
+        config = BASE_APPLICATION.read_text(encoding="utf-8")
+        ai_config = AI_CONFIG.read_text(encoding="utf-8")
+
+        self.assertIn("ai-chat-enabled: ${APP_FEATURE_AI_CHAT_ENABLED:false}", config)
+        self.assertIn("ocr-enabled: ${APP_FEATURE_OCR_ENABLED:false}", config)
+        self.assertIn("enabled: ${OCR_ENABLED:false}", config)
+        self.assertIn('ai_enabled=_as_bool(os.getenv("AI_ENABLED"), False)', ai_config)
+        self.assertIn('ocr_enabled=_as_bool(os.getenv("OCR_ENABLED"), False)', ai_config)
 
     def test_medicare_compose_uses_new_volume_defaults_with_explicit_legacy_opt_in(self):
         compose = MEDICARE_COMPOSE.read_text(encoding="utf-8")

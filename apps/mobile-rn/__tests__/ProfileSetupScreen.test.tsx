@@ -47,7 +47,7 @@ describe('ProfileSetupScreen', () => {
     await ReactTestRenderer.act(async () => {
       renderer!.root
         .findByProps({ accessibilityLabel: 'Ngày sinh' })
-        .props.onChangeText('2000-01-02');
+        .props.onChangeText('02/01/2000');
       renderer!.root.findByProps({ accessibilityLabel: 'Nam' }).props.onPress();
     });
     await ReactTestRenderer.act(async () => {
@@ -63,5 +63,37 @@ describe('ProfileSetupScreen', () => {
     });
     expect(createMyHealthProfile).not.toHaveBeenCalled();
     expect(onCompleted).toHaveBeenCalledWith(7);
+  });
+
+  it('rejects an impossible or future manually entered birthday before API mutation', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ProfileSetupScreen
+          colors={getColors('light')}
+          session={session}
+          onCompleted={jest.fn()}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày sinh' })
+        .props.onChangeText('31/02/2020');
+      renderer!.root.findByProps({ accessibilityLabel: 'Nam' }).props.onPress();
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu hồ sơ sức khỏe' })
+        .props.onPress();
+    });
+    expect(updateHealthProfile).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Ngày sinh' })
+        .props.onChangeText('31/12/2099');
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Lưu hồ sơ sức khỏe' })
+        .props.onPress();
+    });
+    expect(updateHealthProfile).not.toHaveBeenCalled();
   });
 });

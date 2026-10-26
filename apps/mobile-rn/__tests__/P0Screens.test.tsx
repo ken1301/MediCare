@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { ActivityIndicator, TextInput } from 'react-native';
+import { ActivityIndicator, Text, TextInput } from 'react-native';
 import { getDashboardOverview } from '../src/api/dashboard';
 import {
   getFamilyDetail,
@@ -14,6 +14,7 @@ import { FamilyScreen } from '../src/screens/FamilyScreen';
 import { MedicationScreen } from '../src/screens/MedicationScreen';
 import { NotificationScreen } from '../src/screens/NotificationScreen';
 import { ProfileScreen } from '../src/screens/ProfileScreen';
+import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 import type { AuthSession } from '../src/api/auth';
 
@@ -104,6 +105,7 @@ describe('P0 screen component states', () => {
           displayName="Người dùng local"
           activeFamilyId={3}
           profileId={12}
+          profileName="Bé Na"
           onOpenFamily={onOpenFamily}
           onOpenNotifications={jest.fn()}
           onOpenMedicine={jest.fn()}
@@ -114,10 +116,28 @@ describe('P0 screen component states', () => {
     });
 
     expect(getDashboardOverview).toHaveBeenCalledWith('access-token', 12, 3);
+    expect(
+      renderer!.root
+        .findAllByType(Text)
+        .some(
+          node =>
+            Array.isArray(node.props.children) &&
+            node.props.children.join('') === 'Xin chào, Người dùng local!',
+        ),
+    ).toBe(true);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Bé Na' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'MediCare' }),
+    ).not.toHaveLength(0);
+    expect(renderer!.root.findAllByProps({ children: 'BN' })).not.toHaveLength(
+      0,
+    );
     expect(getFamilyDetail).not.toHaveBeenCalled();
     expect(
       renderer!.root.findAllByProps({
-        children: 'Chưa có việc cần làm',
+        children: 'Chưa có lịch chăm sóc hôm nay',
       }),
     ).not.toHaveLength(0);
     expect(
@@ -128,6 +148,73 @@ describe('P0 screen component states', () => {
     });
     await ReactTestRenderer.act(() => familyLink.props.onPress());
     expect(onOpenFamily).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only real next-day tasks and summarizes today by care domain', async () => {
+    (getDashboardOverview as jest.Mock).mockResolvedValue({
+      todayTasks: [
+        {
+          type: 'MEDICATION',
+          title: 'Vitamin D',
+          time: '2026-10-07T09:00:00+07:00',
+          memberName: 'Bé Na',
+          referenceId: 1,
+        },
+        {
+          type: 'APPOINTMENT',
+          title: 'Khám nhi',
+          time: '2026-10-07T14:00:00+07:00',
+          memberName: 'Bé Na',
+          referenceId: 2,
+        },
+        {
+          type: 'VACCINATION',
+          title: 'Cúm mùa (Mũi 1)',
+          time: '2026-10-07T00:00:00+07:00',
+          memberName: 'Bé Na',
+          referenceId: 3,
+        },
+      ],
+      tomorrowTasks: [
+        {
+          type: 'MEDICATION',
+          title: 'Canxi',
+          time: '2026-10-08T09:00:00+07:00',
+          memberName: 'Bé Na',
+          referenceId: 4,
+        },
+      ],
+      unreadNotifications: 0,
+    });
+    (getMyFamilies as jest.Mock).mockResolvedValue([]);
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          colors={colors}
+          accessToken="access-token"
+          displayName="Người dùng local"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={jest.fn()}
+          onOpenAppointment={jest.fn()}
+          onOpenVaccination={jest.fn()}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        children: '1 lịch thuốc · 1 lịch hẹn · 1 mũi tiêm',
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Ngày mai' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Canxi' }),
+    ).not.toHaveLength(0);
   });
 
   it('renders the Family empty state after an empty synthetic fixture response', async () => {
@@ -158,10 +245,9 @@ describe('P0 screen component states', () => {
       );
     });
 
-    const createLabel = renderer!.root.findAllByProps({
-      children: 'Tạo gia đình',
-    })[0];
-    const createButton = createLabel?.parent?.parent?.parent;
+    const createButton = renderer!.root.findByProps({
+      accessibilityLabel: 'Tạo gia đình',
+    });
     expect(createButton).toBeDefined();
 
     await ReactTestRenderer.act(() => {
@@ -209,6 +295,45 @@ describe('P0 screen component states', () => {
         accessibilityLabel: 'Chọn gia đình Gia đình RN',
       }),
     ).not.toHaveLength(0);
+  });
+
+  it('selects the first family in shared context when no family is active', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([
+      { id: 3, name: 'Gia đình A', memberCount: 2, myRole: 'OWNER' },
+      { id: 4, name: 'Gia đình B', memberCount: 1, myRole: 'MEMBER' },
+    ]);
+    (getReceivedInvitations as jest.Mock).mockResolvedValue([]);
+    (getFamilyDetail as jest.Mock).mockImplementation(async (_token, id) => ({
+      id,
+      name: id === 3 ? 'Gia đình A' : 'Gia đình B',
+      members: [],
+    }));
+    const onSelectFamilyId = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <FamilyScreen
+          accessToken="access-token"
+          activeFamilyId={null}
+          colors={colors}
+          onSelectFamilyId={onSelectFamilyId}
+        />,
+      );
+    });
+
+    expect(onSelectFamilyId).toHaveBeenCalledTimes(1);
+    expect(onSelectFamilyId).toHaveBeenCalledWith(3);
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Chọn gia đình Gia đình A',
+      }).props.accessibilityState,
+    ).toEqual({ selected: true });
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Chọn gia đình Gia đình B',
+      }).props.accessibilityState,
+    ).toEqual({ selected: false });
   });
 
   it('shows only members of the selected family and their permitted profile state', async () => {
@@ -323,7 +448,7 @@ describe('P0 screen component states', () => {
           Array.isArray(node.props.children)
             ? node.props.children.join('')
             : node.props.children ?? '',
-        ).includes('2 tài khoản'),
+        ).includes('2 thành viên'),
       ),
     ).not.toHaveLength(0);
     expect(
@@ -402,6 +527,11 @@ describe('P0 screen component states', () => {
     expect(
       renderer!.root.findAllByProps({
         children: 'Không thể tải tổng quan sức khỏe.',
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Thử tải lại lịch hôm nay',
       }),
     ).not.toHaveLength(0);
   });
@@ -483,6 +613,32 @@ describe('P0 screen component states', () => {
     ).not.toHaveLength(0);
     expect(getMedications).not.toHaveBeenCalled();
     expect(getTodayMedicationLogs).not.toHaveBeenCalled();
+  });
+
+  it('defaults a new medication schedule to the local calendar day', async () => {
+    (getMedications as jest.Mock).mockResolvedValue({ content: [] });
+    (getTodayMedicationLogs as jest.Mock).mockResolvedValue([]);
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MedicationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })
+        .props.onPress();
+    });
+
+    expect(
+      renderer!.root.findByProps({ accessibilityLabel: 'Ngày bắt đầu *' }).props
+        .value,
+    ).toBe(todayLocalIsoDate());
   });
 
   it('only exposes doctor verification action to the USER role', async () => {

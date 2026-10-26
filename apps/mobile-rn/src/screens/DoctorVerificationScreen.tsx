@@ -17,6 +17,7 @@ import {
 } from '../api/doctorVerification';
 import { ApiError } from '../api/http';
 import { pickDoctorVerificationDocument } from '../native/documentPicker';
+import { displayIsoDate } from './localCalendarDate';
 import {
   radius,
   spacing,
@@ -70,8 +71,12 @@ export function DoctorVerificationScreen({
   }, [loadStatus]);
 
   const status = verification?.status?.toUpperCase();
+  const canReplaceMissingPendingEvidence =
+    status === 'PENDING' && !verification?.documentUrl;
   const isLocked =
-    isSubmitting || status === 'PENDING' || status === 'APPROVED';
+    isSubmitting ||
+    status === 'APPROVED' ||
+    (status === 'PENDING' && !canReplaceMissingPendingEvidence);
   const hasDocument = Boolean(document || verification?.documentUrl);
 
   async function chooseDocument() {
@@ -254,7 +259,9 @@ export function DoctorVerificationScreen({
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                  {status === 'REJECTED'
+                  {canReplaceMissingPendingEvidence
+                    ? 'Tải lại tài liệu'
+                    : status === 'REJECTED'
                     ? 'Gửi lại hồ sơ'
                     : 'Gửi hồ sơ xác thực'}
                 </Text>
@@ -282,15 +289,29 @@ function StatusCard({
       ? 'Hồ sơ đang chờ duyệt'
       : status === 'REJECTED'
       ? 'Hồ sơ cần gửi lại'
+      : status === 'EXPIRED'
+      ? 'Chứng chỉ đã hết hạn'
       : 'Chưa có hồ sơ xác thực';
   const body =
     status === 'REJECTED'
       ? verification?.rejectionReason ||
         'Vui lòng kiểm tra và cập nhật lại thông tin.'
       : status === 'APPROVED'
-      ? 'Bạn có thể sử dụng các tính năng dành cho bác sĩ đã xác thực.'
+      ? `MediCare đã duyệt hồ sơ nội bộ dựa trên tài liệu bạn tải lên. ${
+          verification?.credentialNoExpiryConfirmed
+            ? 'Chứng chỉ được admin xác nhận không thời hạn.'
+            : verification?.credentialValidUntil
+            ? `Chứng chỉ có hiệu lực đến hết ngày ${displayIsoDate(
+                verification.credentialValidUntil,
+              )}.`
+            : 'Chưa ghi nhận thời hạn chứng chỉ.'
+        } Bạn có thể dùng các tính năng bác sĩ đang được mở.`
       : status === 'PENDING'
-      ? 'Thông tin đang được admin kiểm tra.'
+      ? verification?.documentUrl
+        ? 'Thông tin đang được admin kiểm tra.'
+        : 'Hồ sơ cũ chưa có tài liệu để kiểm tra. Hãy tải lại chứng chỉ để admin tiếp tục rà soát.'
+      : status === 'EXPIRED'
+      ? 'Chứng chỉ đã hết hạn; quyền bác sĩ đã tạm khóa. Cập nhật tài liệu còn hiệu lực và gửi ADMIN rà soát.'
       : 'Hoàn thiện thông tin để gửi hồ sơ cho admin.';
 
   return (

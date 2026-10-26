@@ -14,8 +14,8 @@ import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.booking.service.BookingService;
-import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
-import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.doctorverification.DoctorCredentialTestFixtures;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationAuditRepository;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
@@ -65,6 +65,9 @@ class BookingScheduleConcurrencyIntegrationTest {
     private DoctorVerificationRepository doctorVerificationRepository;
 
     @Autowired
+    private DoctorVerificationAuditRepository doctorVerificationAuditRepository;
+
+    @Autowired
     private BookingRequestRepository bookingRequestRepository;
 
     @Autowired
@@ -86,13 +89,9 @@ class BookingScheduleConcurrencyIntegrationTest {
         User doctor = user("booking-race-doctor@example.com", "Booking race doctor", Role.DOCTOR);
         User patient = user("booking-race-patient@example.com", "Booking race patient", Role.USER);
         userRepository.saveAllAndFlush(List.of(doctor, patient));
-        doctorVerificationRepository.saveAndFlush(DoctorVerification.builder()
-                .user(doctor)
-                .certificationNumber("RACE-CERT-001")
-                .specialty("Family medicine")
-                .hospitalName("Race clinic")
-                .status(VerificationStatus.APPROVED)
-                .build());
+        DoctorCredentialTestFixtures.persistEligibleDoctor(
+                doctorVerificationRepository, doctorVerificationAuditRepository,
+                doctor, "RACE-CERT-001", "Family medicine", "Race clinic");
         HealthProfile profile = healthProfileRepository.saveAndFlush(HealthProfile.builder()
                 .user(patient)
                 .fullName("Booking race profile")

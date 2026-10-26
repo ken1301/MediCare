@@ -158,7 +158,7 @@ an inaccessible default home:
 ```powershell
 $env:JAVA_HOME='C:\Users\Hi\.jdks\jbr-17.0.14'
 $env:Path="$env:JAVA_HOME\bin;D:\DoAn1\tooling\node-v22.22.1-win-x64;$env:Path"
-$env:GRADLE_USER_HOME='D:\DoAn1\MediCare\.gradle-rn-user'
+$env:GRADLE_USER_HOME='D:\DoAn1\tooling\medicare-gradle-home'
 $env:JAVA_TOOL_OPTIONS='-Duser.home=D:\DoAn1\MediCare'
 .\gradlew.bat assembleDebug
 ```
@@ -225,6 +225,17 @@ Register the resulting SHA-1 for that machine's debug OAuth client.
 Google provider connectivity and Google Play Services are required for the
 real sign-in smoke. The local backend remains reachable through the same
 reverse tunnel after Google returns the ID token.
+
+GitHub Actions creates a new, disposable debug keystore for its Android debug
+build; that key is only for CI and is never committed or used for OAuth or
+release signing. Release variants use a project-owned keystore only when all of
+these environment variables are set: `MEDICARE_ANDROID_RELEASE_STORE_FILE`,
+`MEDICARE_ANDROID_RELEASE_STORE_PASSWORD`, `MEDICARE_ANDROID_RELEASE_KEY_ALIAS`,
+and `MEDICARE_ANDROID_RELEASE_KEY_PASSWORD`. The file variable must point to an
+existing keystore file. With no release signing values, Gradle leaves release
+variants unsigned; partial configuration or a missing file fails the build.
+Never use the public Android debug key for a user release. Secure custody and
+rotation of the actual release key remain release-owner responsibilities.
 
 The Google success capture contains a real test identity and remains under the
 ignored `RN_RUNTIME_EVIDENCE/` directory. Do not commit or publish that evidence.

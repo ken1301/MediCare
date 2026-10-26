@@ -12,6 +12,7 @@ import com.medicare.backend.features.booking.entity.ConsultationThread;
 import com.medicare.backend.features.booking.repository.ConsultationMessageRepository;
 import com.medicare.backend.features.booking.repository.ConsultationThreadRepository;
 import com.medicare.backend.features.booking.service.ConsultationMessageService;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -74,9 +75,15 @@ class ConsultationMessagePagePerformanceIntegrationTest {
         User doctor = userRepository.save(user(
                 "consultation-message-performance-doctor@example.com",
                 "Consultation message performance doctor"));
+        HealthProfile profile = HealthProfile.builder()
+                .user(patient)
+                .fullName(patient.getFullName())
+                .build();
+        entityManager.persist(profile);
         ConsultationThread thread = consultationThreadRepository.save(ConsultationThread.builder()
                 .patient(patient)
                 .doctor(doctor)
+                .healthProfile(profile)
                 .build());
 
         for (int index = 0; index < 205; index++) {
@@ -100,6 +107,7 @@ class ConsultationMessagePagePerformanceIntegrationTest {
         assertThat(page.getContent()).hasSize(200);
         assertThat(page.getTotalElements()).isEqualTo(205);
         assertThat(page.getTotalPages()).isEqualTo(2);
+        assertThat(page.getContent().get(0).getContent()).isEqualTo("Synthetic consultation message 204");
         assertThat(statistics.getQueryExecutionCount())
                 .as("user/thread authorization plus message content/count with sender fetch")
                 .isLessThanOrEqualTo(4);

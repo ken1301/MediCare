@@ -1,21 +1,33 @@
 jest.mock('../src/api/auth', () => ({
   getCurrentUser: jest.fn(),
+  logout: jest.fn(),
   refreshSession: jest.fn(),
 }));
 
-import { getCurrentUser, refreshSession } from '../src/api/auth';
+jest.mock('../src/auth/google', () => ({ signOutGoogle: jest.fn() }));
+
+import { getCurrentUser, logout, refreshSession } from '../src/api/auth';
 import type { AuthSession } from '../src/api/auth';
 import {
+  logoutStoredSession,
   refreshStoredSession,
   restoreStoredSession,
 } from '../src/auth/sessionManager';
-import { clearSession, saveSession } from '../src/auth/session';
+import {
+  clearCareContext,
+  clearSession,
+  loadCareContext,
+  loadSession,
+  saveCareContext,
+  saveSession,
+} from '../src/auth/session';
 import { ApiError } from '../src/api/http';
+import { signOutGoogle } from '../src/auth/google';
 
 const currentSession: AuthSession = {
   accessToken: 'access-token-test',
   refreshToken: 'refresh-token-test',
-  user: { email: 'patient@test.local', role: 'USER' },
+  user: { id: 42, email: 'patient@test.local', role: 'USER' },
 };
 
 const nextSession: AuthSession = {
@@ -26,6 +38,7 @@ const nextSession: AuthSession = {
 
 describe('session refresh coordinator', () => {
   afterEach(async () => {
+    await clearCareContext();
     await clearSession();
     jest.clearAllMocks();
   });
@@ -68,5 +81,18 @@ describe('session refresh coordinator', () => {
 
     await expect(restoreStoredSession(onSessionExpired)).resolves.toBeNull();
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the session and saved care context if remote logout fails', async () => {
+    await saveSession(currentSession);
+    await saveCareContext(42, { familyId: 7, profileId: 99 });
+    (logout as jest.Mock).mockRejectedValue(new Error('network unavailable'));
+    (signOutGoogle as jest.Mock).mockResolvedValue(undefined);
+
+    await expect(logoutStoredSession()).rejects.toThrow('network unavailable');
+
+    await expect(loadSession()).resolves.toBeNull();
+    await expect(loadCareContext(42)).resolves.toBeNull();
+    expect(signOutGoogle).toHaveBeenCalledTimes(1);
   });
 });
