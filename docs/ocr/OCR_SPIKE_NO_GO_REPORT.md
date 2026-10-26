@@ -1,5 +1,7 @@
 # OCR Spike — NO-GO Report
 
+> **Lưu ý cập nhật 2026-10-26:** Các số liệu dưới đây là kết quả lịch sử được ghi nhận từ môi trường spike; chúng chưa được tái lập đầy đủ trong lượt closeout hiện tại vì thiếu crop/detector images, wide-source patch và thiết bị Android. Repo hiện có hai artifact ONNX và smoke CPU đã qua, nhưng điều đó chưa đạt điều kiện tích hợp. App hiện dùng ML Kit làm engine OCR duy nhất; chưa có nhánh fallback ONNX→ML Kit. Xem [báo cáo đóng phase bằng tiếng Việt](OCR_PHASE_CLOSEOUT.md) để biết bằng chứng, trạng thái gate và điều kiện mở lại.
+
 Date: 2026-10-24  
 Scope: isolated on-device OCR conversion and recognizer retraining spike  
 Research source: `ken1301/NCKH_Mediacare-`, commit `9564318a33dc9cff825c192a9696f3b719926c1d`
