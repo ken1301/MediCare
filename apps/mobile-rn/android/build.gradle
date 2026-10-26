@@ -24,9 +24,7 @@ apply plugin: "com.facebook.react.rootproject"
 subprojects { subproject ->
     ["com.android.application", "com.android.library"].each { pluginId ->
         subproject.plugins.withId(pluginId) {
-            subproject.extensions.configure("android") {
-                compileSdkMinor = rootProject.ext.compileSdkMinorVersion
-            }
+            subproject.extensions.getByName("android").compileSdkMinor = rootProject.ext.compileSdkMinorVersion
         }
     }
 }
