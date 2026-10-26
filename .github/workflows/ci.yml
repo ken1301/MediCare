@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Scan repository history for secrets
-        uses: gitleaks/gitleaks-action@cc4f6536e38d1126c5e3b0683d469a14f23bfea4 # v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
@@ -76,20 +76,14 @@ jobs:
 
   dependency-review:
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
-      pull-requests: read
-    steps:
-      - name: Review introduced runtime dependencies
-        uses: actions/dependency-review-action@e58c696e52cac8e62d61cc21fda89565d71505d7 # v4.3.0
-        with:
-          base-ref: ${{ github.event.pull_request.base.sha }}
-          head-ref: ${{ github.event.pull_request.head.sha }}
-          fail-on-severity: high
-          fail-on-scopes: runtime
-          comment-summary-in-pr: never
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@9a96bc4d2b09685b6142bcfe25a3dc17cb2d7347 # pinned OSV-Scanner PR workflow
+    with:
+      upload-sarif: false
+      fail-on-vuln: true
 
   backend-test:
     runs-on: ubuntu-latest
@@ -237,10 +231,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          packages: |
-            platforms;android-37
-            build-tools;37.0.0
-            ndk;27.1.12297006
+          packages: 'platforms;android-37 build-tools;37.0.0 ndk;27.1.12297006'
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
