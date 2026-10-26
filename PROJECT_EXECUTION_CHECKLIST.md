@@ -2,10 +2,11 @@
 
 ## Current phase checkpoint — 2026-10-26
 
-- RN-only V1 and the production target remain as recorded below. The source
-  hardening/closeout work is local; production remains **NO-GO** pending the
-  legal, clinical, hosting, hosted-CI, migration-rehearsal, and device-UAT gates
-  in `PRODUCTION_READINESS_STATUS.md`.
+- RN-only V1 and the production target remain as recorded below. Source
+  hardening/closeout is on [PR #3](https://github.com/ken1301/MediCare/pull/3),
+  head `e39590cc1de093800ad446cfcf80ac4e69f1baa7`. Production remains **NO-GO**
+  pending the legal, clinical, hosting, migration-rehearsal, and device-UAT
+  gates in `PRODUCTION_READINESS_STATUS.md`.
 - PR #2 (OCR phase closeout) is already merged to `origin/main`; the current
   closeout branch now contains the latest `origin/main` history.
 - Backend focused regression on this checkout: **51 tests passed, 0 failed**
@@ -24,6 +25,9 @@
   This is source/build evidence, not device UAT.
 - AI service tests passed **55/55** and release-contract Python tests passed
   **16/16** with Python's built-in `unittest` runner.
+- Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
+  passed all eight jobs on the current source commit, including Android
+  `lintDebug` and `assembleDebug`.
 
 ## Current release-readiness objective — real-user production (owner decision 2026-10-16)
 
@@ -49,7 +53,7 @@
 - AI/OCR default-off behavior is covered in the backend and Python AI service;
   AI tests passed 55/55, and active CI now runs that suite with pinned GitHub
   Actions dependencies. Active CI also compiles both Azure templates with a
-  checksum-verified Bicep CLI. Hosted CI has not yet produced a green run.
+  checksum-verified Bicep CLI. Hosted CI run 40321590561 passed all eight jobs.
 - Unresolved architecture, recurring budget, clinical operations, legal/data
   governance, and reliability choices have a proposed default in
   `PRODUCTION_DECISION_REGISTER.md`; none is approved merely by being written.
@@ -83,8 +87,9 @@
   now excludes local `pgdata/`. The 2026-10-23 isolated PostgreSQL 16.15
   rehearsal used the then-current V42/V43 migration contents and a separate
   migration identity; it does not verify the current V42/V43 hardening or V44.
-  Current V42–V44 rehearsal, device UAT, hosted CI, production-like target
-  reconciliation and recovery rehearsal, and production approval remain open.
+   Current V42–V44 rehearsal, device UAT, signed Android release key/artifact,
+   production-like target reconciliation and recovery rehearsal, and production
+   approval remain open. Hosted CI is green for the source head above.
 
 ### Independent-doctor onboarding — V1 release gate
 

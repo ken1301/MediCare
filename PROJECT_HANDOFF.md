@@ -2,14 +2,15 @@
 
 ## Current handoff checkpoint — 2026-10-26
 
-The local closeout is addressing review findings in the RN and backend source.
-Backend full Maven suite passed **1,033 tests (0 failures/errors, 3 skipped)**;
-the focused new-risk regression passed **51/51**. The RN full-source gate also
-passed: 35 suites / 146 tests, TypeScript, ESLint, formatting, accessibility,
-Metro, lint, and debug APK build. PR #2 (OCR closeout) is already merged; the
-remaining closeout source is tracked in this handoff.
-The closeout branch is reconciled with `origin/main`. Current V42, V43, and
-V44 migrations have not been replayed against PostgreSQL; Docker is currently
+The RN/backend source closeout and review fixes are on [PR #3](https://github.com/ken1301/MediCare/pull/3),
+head `e39590cc1de093800ad446cfcf80ac4e69f1baa7`. Backend full Maven suite
+passed **1,033 tests (0 failures/errors, 3 skipped)**; focused new-risk
+regression passed **51/51**. The RN full-source gate passed: 35 suites / 146
+tests, TypeScript, ESLint, formatting, accessibility, Metro, lint, and debug APK
+build. Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
+passed all eight jobs, including Android lint/debug build. PR #2 (OCR closeout)
+is already merged, and this branch is based on the latest `origin/main`.
+Current V42–V44 migrations have not been replayed against PostgreSQL; Docker is
 stopped. Production remains **NO-GO**; no cloud or shared database was touched.
 
 ### Closeout evidence and remaining gates
@@ -22,8 +23,9 @@ stopped. Production remains **NO-GO**; no cloud or shared database was touched.
   `lintDebug`/`assembleDebug`.
 - AI service and release-contract tests: **55/55** and **16/16** passed via
   Python `unittest`.
-- Do not mark production deployment ready from source tests. Hosted CI, current
-  disposable V42–V44 rehearsal, device UAT, and legal/clinical/operations
+- Hosted CI is green for the PR head above. Do not mark production deployment
+  ready from source tests: the current disposable V42–V44 PostgreSQL rehearsal,
+  device UAT, signed release key/artifact, and legal/clinical/operations
   approvals remain separate gates.
 
 ## Current objective — production readiness for real-user health data (owner decision 2026-10-16)
@@ -479,10 +481,11 @@ context fell to 90.22 KB. The image ran as UID/GID 65532 when inspected, then
 the exact temporary image was removed. Existing PostgreSQL files and Docker
 volumes were left untouched. No Compose stack was started.
 
-No Android device was attached in the 2026-10-23 ADB check, so device UAT,
-large-text/TalkBack, and visual acceptance remain open. The local Bicep CLI,
+At this 2026-10-23 checkpoint, no device was attached during the ADB check.
+Device UAT, large-text/TalkBack, and visual acceptance remained open then. The
+local Bicep CLI,
 Gitleaks, and Actionlint were unavailable; Bicep compile evidence remains the
-historical 2026-10-16 run, and the current CI workflow has no hosted green run.
+historical 2026-10-16 run, and no hosted green run was available yet.
 V42/V43 were rehearsed only against the isolated synthetic PostgreSQL 16
 databases described above; no shared/staging/production schema was inspected or
 changed. No current production/RN source changes were committed or pushed, and
@@ -496,7 +499,7 @@ requiring separate PostgreSQL credentials and an operator confirmation flag.
 Production API startup also hard-forces Flyway, AI chat, and OCR off regardless
 of environment overrides; AI/OCR default-off behavior is tested in the Python
 service too. Active CI includes backend, AI, Bicep, RN, Android, and secret-scan
-jobs, but has not run on GitHub for this worktree.
+jobs, but had not run on GitHub for this worktree at this checkpoint.
 
 The separate OCR-doc push is on remote `main` at commit
 `85ce22cdbfd9550a1be128289cf02b1cfc0fbb1d`. This local `main` remains at
@@ -505,13 +508,13 @@ behind `origin/main` after the fetch. Do not merge, reset, or rebase until the
 dirty source changes have been reviewed and the owner chooses how to reconcile
 branches.
 
-Remaining blockers: reconcile migration history against the eventual
-production-like target and rehearse its backup/recovery/forward-fix path; a
-device for RN accessibility/role/reconnect/performance UAT; hosted CI and
-independent security/release review; approved operator, legal and clinical
-controls; approved hosting region/topology and recurring budget; and named
-human release GO/NO-GO. Real data, public launch, cloud provisioning, and
-production migration remain NO-GO.
+At this checkpoint, remaining blockers were migration-history reconciliation
+and backup/recovery rehearsal; RN device UAT; hosted CI and independent
+security/release review; approved operator, legal and clinical controls;
+hosting region/topology and recurring budget; and named human release
+GO/NO-GO. The current checkpoint above records which repository gates have since
+changed. Real data, public launch, cloud provisioning, and production migration
+remain NO-GO.
 
 ### Authoritative continuation checkpoint — 2026-10-02
 

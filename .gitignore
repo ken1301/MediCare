@@ -52,6 +52,8 @@ apps/backend/pgdata/
 local.properties
 /apps/mobile-rn/android/app/*.keystore
 /apps/mobile-rn/android/app/*.jks
+/apps/mobile-rn/android/app/*.p12
+/apps/mobile-rn/android/app/*.pfx
 
 # Git patch leftovers
 *.rej
