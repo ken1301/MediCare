@@ -1,15 +1,15 @@
 # MediCare Project Execution Checklist
 
-## Current phase checkpoint — 2026-10-26
+## Current phase checkpoint — 2026-10-28
 
 - RN-only V1 and the production target remain as recorded below. PR #3 and
-  documentation PR #4 are merged to `main` at
-  `b2dd60e466f46061251bedb5f6a43d15a492fa33`; local `main` is synchronized.
+  documentation PRs #4 and #5 are merged to `main` at
+  `e0ee9509828a66c2fad433ceb330525d870c9c8a`; local `main` is synchronized.
   Post-merge evidence is recorded below and in `PRODUCTION_READINESS_STATUS.md`.
   Production remains **NO-GO** pending the gates in
   `PRODUCTION_READINESS_STATUS.md`.
-- PR #2 (OCR phase closeout), PR #3, and documentation PR #4 are merged to
-  `main`.
+- PR #2 (OCR phase closeout), PR #3, and documentation PRs #4 and #5 are
+  merged to `main`.
 - Backend focused regression on this checkout: **51 tests passed, 0 failed**
   across WebSocket delivery, consultation authorization, doctor verification,
   expiry policy, and migration contract tests.
@@ -38,6 +38,8 @@
   `lintDebug` and `assembleDebug`.
 - Documentation PR #4 CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
   passed all eight jobs.
+- Documentation PR #5 CI [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
+  passed all eight jobs; PR #5 merged on 2026-10-27.
 - The post-merge disposable migration rehearsal used tmpfs and no volume.
   Temporary test resources were removed; the 50-volume and four-container
   inventories match their pre-test baseline. No shared/staging/production DB
@@ -80,8 +82,9 @@
   append-only audit, with detailed audit metadata ADMIN-only. This internal
   document review is not independent proof of authenticity or legal/clinical
   sufficiency. A disposable PostgreSQL rehearsal on 2026-10-23 covered earlier
-  V42/V43 migration contents only; it does not verify the current V42/V43
-  hardening or V44. The current V42–V44 set remains unrehearsed. Reconciliation
+  V42/V43 migration contents only; at that time it did not cover the later
+  V42/V43 hardening or V44. A separate 2026-10-26 replay covers current
+  V42–V44. Reconciliation
   against the eventual production-like schema and qualified Vietnamese
   legal/clinical review remain open. Qualified owners must
   approve the evidence set and review criteria, and define expiry/recheck,
@@ -194,9 +197,9 @@
       Both `main.bicep` and `backend.bicep` compiled successfully. No `what-if`
       or resource-group creation was performed because topology and deployment
       approval remain pending.
-- [ ] Obtain a green hosted run of the active CI workflow, including backend,
+- [x] Obtain a green hosted run of the active CI workflow, including backend,
       AI service, Bicep compilation, RN source, Android debug, migration-history,
-      and secret-scan jobs.
+      and secret-scan jobs. PR #5 CI run 40364302638 passed all eight jobs.
 - [x] Rehearse the guarded migration-only entrypoint against disposable
       PostgreSQL 16.15 with synthetic data and a distinct migration identity.
       V42 backfill passed; ambiguous ownership failed and rolled back without
@@ -214,9 +217,12 @@
       deployment authorization. Keep the current Azure/Neon/Upstash templates
       synthetic-only until data location, recurring budget, clinical/legal
       controls, and recovery targets are approved.
-- [ ] Current Azure MCP quota/pricing evidence and limitations are recorded in
-      `PRODUCTION_DECISION_REGISTER.md` and `infra/azure/README.md`; re-check
-      immediately before any separately approved provisioning.
+- [x] Refresh Azure MCP quota/pricing evidence and limitations in
+      `PRODUCTION_DECISION_REGISTER.md` and `infra/azure/README.md` (read-only,
+      2026-10-28). Student credit and current project resource-group state were
+      unavailable/not rechecked.
+- [ ] Recheck quota, current project resource groups, costs and Azure for
+      Students balance immediately before any separately approved provisioning.
 
 ## Historical scope — local-first đồ án (operator decision 2026-09-18; superseded for release target on 2026-10-16)
 

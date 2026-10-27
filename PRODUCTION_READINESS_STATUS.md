@@ -1,6 +1,6 @@
 # MediCare production-readiness status
 
-**Assessment date:** 2026-10-26
+**Assessment date:** 2026-10-28
 **Target confirmed by product owner:** real users and real health data
 **Decision:** **NO-GO for production data or public release.** This work prepares the repository and release process; it does not deploy resources or authorize collecting real health data.
 
@@ -37,8 +37,10 @@
   accessed. Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
   passed all eight jobs at code commit `e39590cc1de093800ad446cfcf80ac4e69f1baa7`.
   PR #4 CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
-  also passed all eight jobs. PR #2 and PR #4 are merged; no deployment or
-  public release was performed.
+  and PR #5 CI
+  [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
+  also passed all eight jobs. PR #2, PR #4, and PR #5 are merged; no deployment
+  or public release was performed.
 
 The historical checkpoints below describe their dated revisions. Where they
 conflict with this section, this current verification block is authoritative.
@@ -70,11 +72,13 @@ conflict with this section, this current verification block is authoritative.
   network, and both uniquely tagged temporary build images were removed.
   Existing project PostgreSQL files and Docker volumes were not altered. The
   broader shared Docker BuildKit cache was left intact.
-- No Compose startup, cloud deployment, deployment `what-if`, commit, or push
-  of the current worktree was performed. The only current remote write is the
-  separate OCR-doc commit recorded in `PROJECT_HANDOFF.md`.
+- At the 2026-10-23 checkpoint, no Compose startup, cloud deployment,
+  deployment `what-if`, or push of that worktree had been performed; the OCR
+  documentation commit was the only remote write recorded at that time.
 - Local Bicep CLI, Gitleaks, and Actionlint were unavailable. Bicep compilation
-  last passed on 2026-10-16; the current CI workflow has not had a hosted run.
+  last passed locally on 2026-10-16; the current workflow had no hosted run as
+  of that 2026-10-23 checkpoint. Hosted CI has since passed in runs listed in
+  the current verification block above.
 
 These are local source/build checks, not staging acceptance, clinical safety
 approval, legal compliance, or production-readiness evidence.
@@ -87,8 +91,8 @@ approval, legal compliance, or production-readiness evidence.
 - Product-owner clarification (2026-10-16): health-profile records are entered by users; doctor booking and clinical consultation over chat are included in the first real-user release, and clinicians may provide medical advice/diagnosis/treatment through that chat. This is a product-scope statement, not confirmation that the operator, workflow, or clinicians meet applicable requirements; qualified Vietnamese counsel and clinical owners must approve the actual service model before release.
 - Product-owner clarification (2026-10-16): V1 provider type is **independent partner doctors only**; partner facilities, facility tenants, and facility-staff accounts are out of the product scope for V1. The doctor directly provides clinical consultation through MediCare. This product choice does not establish whether any physical/registered facility or other practice arrangement is legally required; qualified Vietnamese counsel and clinical owners must confirm that against the actual service design.
 - Product-owner decision (2026-10-16): doctors self-submit eKYC; a MediCare ADMIN reviews **only the documents uploaded in the app**, without external registry lookup, before booking or clinical chat is enabled. Local source records reviewer, server decision time, uploaded-evidence snapshot, decision, free-text scope/notes, and assessed credential validity; submission after a recorded revocation is blocked pending a defined reinstatement process. The owner selected inclusive expiry dates (valid through the printed day in `Asia/Ho_Chi_Minh`, reject approval if already past), and requires ADMIN to explicitly attest “no expiry” with a recorded reason when the document has no date. A blank field is not indefinite approval. At expiry, provider booking/chat must be disabled, future open bookings/appointments cancelled, affected patients notified, and history retained. The owner also selected that pre-V43 approved doctors without a decision audit remain locked until ADMIN performs a new document review and records validity; never fabricate historical audit evidence. These are product decisions, not evidence that implementation or production operations are complete. Document-only review is not independent proof of authenticity or legal/clinical sufficiency; qualified Vietnamese legal and clinical owners must still approve the evidence standard, document set/criteria, partner terms, and appeal/recheck process. Until then the release remains NO-GO.
-- The existing Azure templates are a synthetic-demo path, not an approved production topology. No provider resources were provisioned during this local verification. The last read-only Azure resource-group/quota check was 2026-10-16; current cloud resource state was not rechecked.
-- Azure MCP read-only check on 2026-10-16: the subscription region list includes Southeast Asia and Malaysia West, but Container Apps `ManagedEnvironmentCount` quota is 0 in both. VM quota is available (`Standard_B1s` 4 and `Standard_B2s_v2` 10, both unused in both regions); quota does not prove runtime capacity or production suitability. No MediCare resource group exists; unrelated groups were not inspected or changed. Retail Linux compute estimates at 730 hours are about USD 9.64/month for B1s and USD 77.38/month for B2s_v2, excluding every other resource and charge. Current credit balance was not returned by MCP. See `PRODUCTION_DECISION_REGISTER.md`; proposals remain pending approval and the current split-region templates must not receive real health data.
+- The existing Azure templates are a synthetic-demo path, not an approved production topology. Quota and retail pricing were rechecked read-only on 2026-10-28; no provider resources were provisioned. Project resource-group state was last checked on 2026-10-16 and was not re-queried; unrelated groups were not inspected or changed.
+- Azure MCP on 2026-10-28 again reported Container Apps `ManagedEnvironmentCount` quota 0 in Southeast Asia and Malaysia West. VM quota remains available (`Standard_B1s` 4 and `Standard_B2s_v2` 10, both unused in both regions); quota does not prove SKU capacity or production suitability. Current Linux compute prices at 730 hours are about USD 9.64/month for B1s in Southeast Asia, USD 8.69/month for B1s in Malaysia West, and USD 77.38/month for B2s_v2 in Southeast Asia. No B2s_v2 Malaysia West price row was returned. These exclude disks, networking, database, Redis, Blob, backup, observability, taxes, and other charges. Azure credit balance and expiry remain unavailable through the connected MCP. See `PRODUCTION_DECISION_REGISTER.md`; proposals remain pending approval and the split-region templates must not receive real health data.
 
 ## Department checkpoint
 
@@ -111,6 +115,8 @@ approval, legal compliance, or production-readiness evidence.
 - Consultation authorization now re-checks current family-profile access on REST reads/sends and WebSocket SUBSCRIBE, re-reads persisted account state for SUBSCRIBE/SEND/outbound delivery, drops stale deliveries to disabled accounts, blocks a former family member, and preserves patient read-only history after provider expiry/cancellation. Focused regression and the last complete full backend suite passed locally; the migration-only readiness adjustment added afterward passed its focused 4/4 runner suite. These synthetic tests are not a substitute for staged multi-account abuse testing. Evidence: `apps/backend/src/main/java/com/medicare/backend/config/websocket/JwtChannelInterceptor.java`, `apps/backend/src/main/java/com/medicare/backend/config/websocket/DoctorCredentialOutboundInterceptor.java`, and consultation service/repository tests.
 - The backend Azure template has Startup and Readiness probes but no recurring Liveness probe. Central retained logs are intentionally absent in the demo template.
 - Doctor credential expiry access checks fail closed by date, but cancellation and patient-notification work runs in a daily in-process scheduled job. The Azure demo template permits zero replicas/scale-to-zero, so that work can be delayed while no instance runs. Before real users, use an always-on worker/platform-scheduled job or an approved minimum replica, with monitoring and idempotency evidence; the demo template is not sufficient operational proof.
+- The expiry job loads all expired credential IDs and wraps the entire run in one transaction. A failure while processing one doctor can roll back earlier doctors' audit/cancellation/notification work for that run; add bounded processing with explicit partial-failure and retry semantics before real users.
+- Backup freshness policy is inconsistent: `infra/backup/restore.sh` defaults to rejecting backups older than 900 seconds (15 minutes), while `MediCareBackupStale` and the required-secondary alert use a 93,600-second (26-hour) threshold plus a 15-minute hold. The owner/operator's RPO is still pending under P-07; align the restore guard, schedule, and alert thresholds after approving the target RPO.
 - The current local backend regression passed **1,033 tests, 0 failures, 0 errors, 3 skipped**; the focused new-risk regression passed **51/51**. AI service tests passed **55/55**, release-contract Python tests **16/16**, and the RN gate passed **35 suites / 146 tests** with TypeScript, ESLint, formatting, accessibility, Metro, Android lint, and debug build. Hosted CI run 40321590561 passed all eight jobs, including backend, AI, Bicep, RN source, Android debug, secret scan, dependency scan, and migration immutability. Current V42–V44 migration and synthetic restore replays passed on isolated PostgreSQL 16.15 on 2026-10-26. No shared/staging/production migration was executed.
 - The backend Docker image built successfully on 2026-10-23. `apps/backend/.dockerignore` now excludes the local PostgreSQL `pgdata/` directory; the build context was 90.22 KB. A temporary validation image was removed afterward; the existing `pgdata/` files and Docker volumes were preserved.
 
@@ -118,7 +124,7 @@ approval, legal compliance, or production-readiness evidence.
 
 - Independent read-only review concluded NO-GO. Hosted CI is now green for the current source closeout, but historical device/UAT records do not establish a current immutable release candidate or cloud-backed deployment.
 - The active `.github/workflows/ci.yml` defines Gitleaks history scanning, fail-closed Flyway migration immutability checks, PR-only OSV dependency scanning, backend and AI tests, checksum-verified Bicep compilation, RN source checks, and Android lint/debug build. Hosted CI run 40321590561 passed all eight jobs. The workflow pins third-party actions by full commit SHA and Linux jobs to Ubuntu 24.04. Scheduled dependency monitoring, SBOM, provenance, and signed-release controls remain open; CI is a first release control, not the complete release process.
-- Azure `main.bicep` and `backend.bicep` compiled in hosted CI run 40321590561 with checksum-verified Bicep CLI 0.48.1; prior Azure MCP schema checks matched the declared resource API versions. No deployment `what-if` has been run because hosting topology remains pending and no project resource group exists.
+- Azure `main.bicep` and `backend.bicep` compiled in hosted CI run 40321590561 with checksum-verified Bicep CLI 0.48.1; prior Azure MCP schema checks matched the declared resource API versions. No deployment `what-if` has been run because hosting topology remains pending. Project resource-group state was last checked on 2026-10-16 and was not rechecked on 2026-10-28.
 - RN Android debug builds now receive an ephemeral CI-only debug keystore. Release variants no longer reuse the public debug key; they are unsigned unless all four project-owned `MEDICARE_ANDROID_RELEASE_*` variables are configured with an existing keystore file. A project-owned release key and its custody/rotation have not been verified, and this workflow does not build or validate a signed release artifact.
 - The existing execution checklist still has privacy, data governance, authorization, staging/recovery, and release gates open. The current client decision is RN-only for V1; historical Android instructions are reference material, not a supported rollback path.
 

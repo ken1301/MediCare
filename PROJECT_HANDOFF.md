@@ -1,19 +1,21 @@
 # MediCare Handoff
 
-## Current handoff checkpoint — 2026-10-26
+## Current handoff checkpoint — 2026-10-28
 
 [PR #3](https://github.com/ken1301/MediCare/pull/3) and its documentation
-follow-up [PR #4](https://github.com/ken1301/MediCare/pull/4) are merged to
-`main`; local `main` is synchronized to
-`b2dd60e466f46061251bedb5f6a43d15a492fa33`. This checkpoint records post-merge
-migration and restore evidence plus the remaining gates.
+follow-ups [PR #4](https://github.com/ken1301/MediCare/pull/4) and
+[PR #5](https://github.com/ken1301/MediCare/pull/5) are merged to `main`; local
+`main` is synchronized to `e0ee9509828a66c2fad433ceb330525d870c9c8a`. This
+checkpoint records post-merge migration and restore evidence plus the remaining
+gates.
 The PR recorded the full backend suite (**1,033 tests,
 0 failures/errors, 3 skipped**), focused regression (**51/51**), RN source/build
 gate (**35 suites / 146 tests** plus TypeScript, ESLint, accessibility, Metro,
 Android lint/debug build), AI service (**55/55**), release-contract (**16/16**),
 and hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
 passing all eight jobs. PR #4's hosted CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
-also passed all eight jobs.
+and PR #5's hosted CI [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
+also passed all eight jobs. PR #5 merged on 2026-10-27.
 
 The current V42–V44 migrations have now been rehearsed from a clean V41 schema
 on disposable PostgreSQL 16.15 with synthetic records. V42 rejected a legacy
@@ -115,8 +117,9 @@ and starts without the API, JPA, or Redis. The first prod-profile rehearsal
 found that API readiness configuration expected Redis even though the migration
 context excludes it; a migration-only override now suppresses that irrelevant
   health-group membership check. Focused runner tests passed 4/4. The earlier
-  disposable PostgreSQL run does not cover current V42–V44 files. No hosting job
-  is wired.
+  disposable PostgreSQL replay did not cover revisions added after its
+  2026-10-23 run; the separate 2026-10-26 replay below covers current V42–V44
+  on disposable PostgreSQL. No hosting migration job is wired.
 
 Current source also gates doctor-authored public articles and article-media
 uploads on current credential eligibility, keeps patient access to historical
