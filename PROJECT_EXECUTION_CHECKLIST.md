@@ -3,8 +3,9 @@
 ## Current phase checkpoint — 2026-10-28
 
 - RN-only V1 and the production target remain as recorded below. PR #3 and
-  documentation PRs #4 and #5 are merged to `main` at
-  `e0ee9509828a66c2fad433ceb330525d870c9c8a`; local `main` is synchronized.
+  documentation PRs #4 and #5 are merged; documentation PR #6's content was
+  fast-forwarded to `main` at `778a395958f8446c3a6f2f77228ee48536fcd611`
+  by owner direction.
   Post-merge evidence is recorded below and in `PRODUCTION_READINESS_STATUS.md`.
   Production remains **NO-GO** pending the gates in
   `PRODUCTION_READINESS_STATUS.md`.
@@ -40,6 +41,10 @@
   passed all eight jobs.
 - Documentation PR #5 CI [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
   passed all eight jobs; PR #5 merged on 2026-10-27.
+- GitHub Actions was paused by owner direction on 2026-10-28 for the local
+  demo phase; the current workflow is preserved as
+  `.github/workflows/ci.yml.disabled`. Historical green runs above do not
+  represent a CI run for later commits.
 - The post-merge disposable migration rehearsal used tmpfs and no volume.
   Temporary test resources were removed; the 50-volume and four-container
   inventories match their pre-test baseline. No shared/staging/production DB
@@ -70,12 +75,13 @@
   to change them; the one-shot migration mode is separate and requires its own
   explicit confirmation and distinct migration identity.
 - AI/OCR default-off behavior is covered in the backend and Python AI service;
-  AI tests passed 55/55, and active CI now runs that suite with pinned GitHub
-  Actions dependencies. Active CI also compiles both Azure templates with a
+  AI tests passed 55/55, and the then-active workflow ran that suite with
+  pinned GitHub Actions dependencies. That workflow also compiled both Azure templates with a
   checksum-verified Bicep CLI. Hosted CI run 40321590561 passed all eight jobs.
-- Unresolved architecture, recurring budget, clinical operations, legal/data
-  governance, and reliability choices have a proposed default in
-  `PRODUCTION_DECISION_REGISTER.md`; none is approved merely by being written.
+- Owner decisions P-01–P-08 and deferred production items are recorded in
+  `PRODUCTION_DECISION_REGISTER.md`. Production runtime, recurring budget,
+  reliability targets, legal/data governance, and clinical operations must be
+  revisited before staging or production; no legal/clinical sign-off is implied.
 - The owner selected ADMIN review of **uploaded documents only**, with no
   external registry lookup. Source now records the reviewer, decision time,
   evidence reviewed, credential/scope assessment, notes, and validity in an
@@ -109,7 +115,8 @@
   migration identity. Current V42–V44 rehearsal passed on 2026-10-26; device
   UAT, signed Android release key/artifact, production-like target
   reconciliation and recovery rehearsal, and production approval remain open.
-  Hosted CI is green for the source head above.
+  Hosted CI was green for the source head at that checkpoint. GitHub Actions
+  has since been paused for the local-demo phase by owner direction.
 
 ### Independent-doctor onboarding — V1 release gate
 
@@ -200,6 +207,9 @@
 - [x] Obtain a green hosted run of the active CI workflow, including backend,
       AI service, Bicep compilation, RN source, Android debug, migration-history,
       and secret-scan jobs. PR #5 CI run 40364302638 passed all eight jobs.
+- [ ] Re-enable hosted CI or record an approved equivalent release gate before
+      any staging/production release. Automatic GitHub Actions runs are paused
+      for the current local-demo phase.
 - [x] Rehearse the guarded migration-only entrypoint against disposable
       PostgreSQL 16.15 with synthetic data and a distinct migration identity.
       V42 backfill passed; ambiguous ownership failed and rolled back without

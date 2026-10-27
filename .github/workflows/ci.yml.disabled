@@ -1,29 +1,36 @@
-name: MediCare CI
+name: CI
 
 on:
+  pull_request:
   push:
     branches:
-      - develop
       - main
-  pull_request:
+      - develop
+  workflow_dispatch:
+
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   secret-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v3
+      - name: Scan repository history for secrets
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
@@ -31,12 +38,17 @@ jobs:
           GITLEAKS_ENABLE_SUMMARY: true
 
   migration-history:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      MIGRATION_HEAD: ${{ github.sha }}
+      MIGRATION_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
-      - name: Checkout full history
-        uses: actions/checkout@v4
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -45,331 +57,204 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
+          base_sha="$MIGRATION_BASE"
+          head_sha="$MIGRATION_HEAD"
           if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
-              base_sha="$(git rev-parse HEAD^)"
-            else
-              base_sha=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+            if [[ -z "$MIGRATION_DEFAULT_BRANCH" ]]; then
+              echo "Cannot determine the repository default branch for the migration-history comparison." >&2
+              exit 1
             fi
+            base_sha="$(git rev-parse "origin/${MIGRATION_DEFAULT_BRANCH}^{tree}")"
           fi
-
-          changed="$(git diff --name-status "$base_sha" HEAD -- apps/backend/src/main/resources/db/migration || true)"
-          if printf '%s\n' "$changed" | grep -Eq '^(M|D|R)[[:space:]]'; then
-            echo "Existing Flyway migrations were modified, deleted, or renamed:" >&2
-            printf '%s\n' "$changed" | grep -E '^(M|D|R)[[:space:]]' >&2
+          git cat-file -e "${base_sha}^{tree}"
+          git cat-file -e "${head_sha}^{commit}"
+          changed="$(git diff --name-status "$base_sha" "$head_sha" -- apps/backend/src/main/resources/db/migration)"
+          if printf '%s\n' "$changed" | grep -Eq '^(M|D|T|R[0-9]*|C[0-9]*)[[:space:]]'; then
+            echo "Existing Flyway migrations were modified, deleted, type-changed, or renamed:" >&2
+            printf '%s\n' "$changed" | grep -E '^(M|D|T|R[0-9]*|C[0-9]*)[[:space:]]' >&2
             exit 1
           fi
 
   dependency-review:
-    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
     permissions:
+      actions: read
       contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Resolve dependency review range
-        id: dependency-range
-        shell: bash
-        env:
-          DEPENDENCY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          DEPENDENCY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          base="$DEPENDENCY_BASE"
-          head="$DEPENDENCY_HEAD"
-          if [[ -z "$head" || "$head" =~ ^0+$ ]]; then
-            echo "Unable to resolve dependency review head" >&2
-            exit 1
-          fi
-          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
-            base="$(git rev-parse "$head^" 2>/dev/null || git hash-object -t tree /dev/null)"
-          fi
-          git cat-file -e "$base^{commit}" 2>/dev/null || { echo "Invalid dependency review base" >&2; exit 1; }
-          git cat-file -e "$head^{commit}" 2>/dev/null || { echo "Invalid dependency review head" >&2; exit 1; }
-          echo "base_ref=$base" >> "$GITHUB_OUTPUT"
-          echo "head_ref=$head" >> "$GITHUB_OUTPUT"
-
-      - name: Dependency Review
-        uses: actions/dependency-review-action@v4
-        with:
-          base-ref: ${{ steps.dependency-range.outputs.base_ref }}
-          head-ref: ${{ steps.dependency-range.outputs.head_ref }}
-          fail-on-severity: high
-          fail-on-scopes: runtime
-          comment-summary-in-pr: never
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@9a96bc4d2b09685b6142bcfe25a3dc17cb2d7347 # pinned OSV-Scanner PR workflow
+    with:
+      upload-sarif: false
+      fail-on-vuln: true
 
   backend-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
         working-directory: apps/backend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
 
-      - name: Make Maven wrapper executable
-        run: chmod +x mvnw
+      - name: Run Maven tests
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode --no-transfer-progress test
 
-      - name: Run backend tests
-        run: ./mvnw test
-
-  android-build:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
-        working-directory: apps/android-legacy
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
-
-      - name: Assemble Android debug build
-        run: ./gradlew app:assembleDebug
-
-  ai-test:
-    runs-on: ubuntu-latest
+  ai-service-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
         working-directory: apps/ai
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.11'
           cache: pip
+          cache-dependency-path: apps/ai/requirements.txt
 
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+      - name: Install pinned dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Run AI tests
-        run: python -m unittest discover -s tests
+      - name: Run AI service tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
 
-  monitoring-config:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+  azure-bicep-validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate monitoring compose configuration
+      - name: Compile Azure templates with checksum-verified Bicep CLI
         shell: bash
         run: |
           set -euo pipefail
-          secret_dir="$(mktemp -d)"
-          restore_test_dir="$(mktemp -d)"
-          trap 'rm -rf "$secret_dir" "$restore_test_dir"' EXIT
+          package_path="$RUNNER_TEMP/bicep-linux-x64.nupkg"
+          package_url="https://github.com/Azure/bicep/releases/download/v0.48.1/Azure.Bicep.CommandLine.linux-x64.0.48.1.nupkg"
+          expected_sha256="f33848816dcaefa4a5e6cfc1453d8a4d759ce3988ebdf2a10e06dd834c219f31"
+          curl --fail --location --silent --show-error --retry 3 "$package_url" --output "$package_path"
+          echo "$expected_sha256  $package_path" | sha256sum --check --status
+          unzip -p "$package_path" tools/bicep > "$RUNNER_TEMP/bicep"
+          chmod +x "$RUNNER_TEMP/bicep"
+          "$RUNNER_TEMP/bicep" --version
+          "$RUNNER_TEMP/bicep" build infra/azure/main.bicep --stdout > /dev/null
+          "$RUNNER_TEMP/bicep" build infra/azure/backend.bicep --stdout > /dev/null
 
-          printf 'ci-metrics-token\n' > "$secret_dir/metrics_scrape_token"
-          printf 'ci-grafana-password\n' > "$secret_dir/grafana_admin_password"
-          printf 'https://example.invalid/medicare-alerts\n' > "$secret_dir/alertmanager_webhook_url"
-
-          export POSTGRES_PASSWORD=ci-postgres-password
-          export REDIS_PASSWORD=ci-redis-password
-          export JWT_SECRET=ci-jwt-secret-with-sufficient-length-1234567890
-          export METRICS_SCRAPE_TOKEN_FILE="$secret_dir/metrics_scrape_token"
-          export METRICS_SCRAPE_TOKEN=ci-metrics-token
-          export GRAFANA_ADMIN_PASSWORD_FILE="$secret_dir/grafana_admin_password"
-          export ALERTMANAGER_WEBHOOK_URL_FILE="$secret_dir/alertmanager_webhook_url"
-          export AI_SERVICE_TOKEN=ci-ai-service-token
-
-          bash scripts/validate-monitoring-secrets.sh --structural-only
-          if bash scripts/validate-monitoring-secrets.sh; then
-            echo "Expected placeholder monitoring webhook to fail preflight" >&2
-            exit 1
-          fi
-          printf 'https://ci-alerts.medicare.local/webhook\n' > "$secret_dir/alertmanager_webhook_url"
-          bash scripts/validate-monitoring-secrets.sh
-
-          test "$(grep -c '^ALERTMANAGER_WEBHOOK_URL_FILE=' .env.example)" -eq 1
-          docker compose \
-            -f infra/compose/docker-compose.yml \
-            -f infra/compose/docker-compose.monitoring.yml \
-            --profile monitoring config --quiet
-          docker run --rm \
-            --entrypoint promtool \
-            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
-            -v "$secret_dir/metrics_scrape_token:/run/secrets/metrics_scrape_token:ro" \
-            prom/prometheus:v2.55.1 \
-            check config /etc/prometheus/prometheus.yml
-
-          docker run --rm \
-            --entrypoint promtool \
-            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
-            prom/prometheus:v2.55.1 \
-            check rules /etc/prometheus/alerts.yml
-
-          docker run --rm \
-            --entrypoint promtool \
-            -v "$GITHUB_WORKSPACE/infra/monitoring/prometheus:/etc/prometheus:ro" \
-            prom/prometheus:v2.55.1 \
-            test rules /etc/prometheus/alerts_test.yml
-
-          docker run --rm \
-            --entrypoint amtool \
-            -v "$GITHUB_WORKSPACE/infra/monitoring/alertmanager:/etc/alertmanager:ro" \
-            prom/alertmanager:v0.27.0 \
-            check-config /etc/alertmanager/alertmanager.yml
-
-          bash scripts/verify-alertmanager-delivery.sh
-
-          python -m json.tool \
-            infra/monitoring/grafana/dashboards/medicare-overview.json \
-            >/dev/null
-
-          bash -n infra/backup/backup.sh infra/backup/restore.sh
-
-          test_env="$restore_test_dir/env"
-          test_identity="$restore_test_dir/identity"
-          touch "$test_env"
-          printf 'dummy-identity\n' > "$test_identity"
-
-          if out_invalid_retention="$(BACKUP_RETENTION_DAYS=invalid AGE_RECIPIENT_FILE="$test_identity" bash infra/backup/backup.sh 2>&1)"; then
-            echo "Expected backup.sh to fail for invalid BACKUP_RETENTION_DAYS" >&2
-            exit 1
-          fi
-          echo "$out_invalid_retention" | grep -q "BACKUP_RETENTION_DAYS must be a positive decimal integer"
-
-          invalid_ts_dir="$restore_test_dir/invalid-timestamp"
-          mkdir -p "$invalid_ts_dir"
-          touch "$invalid_ts_dir/postgres.dump.age" "$invalid_ts_dir/media.tar.age" "$invalid_ts_dir/SHA256SUMS"
-          if out_invalid_ts="$(CONFIRM_RESTORE=YES BACKUP_DIR="$invalid_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
-            echo "Expected restore.sh to fail for invalid timestamp format" >&2
-            exit 1
-          fi
-          echo "$out_invalid_ts" | grep -q "Invalid backup directory timestamp format"
-
-          old_ts_dir="$restore_test_dir/20000101T000000Z"
-          mkdir -p "$old_ts_dir"
-          touch "$old_ts_dir/postgres.dump.age" "$old_ts_dir/media.tar.age" "$old_ts_dir/SHA256SUMS"
-          if out_old_ts="$(CONFIRM_RESTORE=YES BACKUP_DIR="$old_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
-            echo "Expected restore.sh to fail for RPO_EXCEEDED" >&2
-            exit 1
-          fi
-          echo "$out_old_ts" | grep -q "RPO_EXCEEDED"
-
-          valid_ts_dir="$restore_test_dir/$(date -u +%Y%m%dT%H%M%SZ)"
-          mkdir -p "$valid_ts_dir"
-          touch "$valid_ts_dir/postgres.dump.age" "$valid_ts_dir/media.tar.age" "$valid_ts_dir/SHA256SUMS"
-          if out_invalid_uid="$(CONFIRM_RESTORE=YES BACKUP_DIR="$valid_ts_dir" ENV_FILE="$test_env" AGE_IDENTITY_FILE="$test_identity" MEDIA_OWNER_UID=invalid bash infra/backup/restore.sh 2>&1)"; then
-            echo "Expected restore.sh to fail for invalid MEDIA_OWNER_UID" >&2
-            exit 1
-          fi
-          echo "$out_invalid_uid" | grep -q "MEDIA_OWNER_UID must be a positive decimal integer"
-
-          if out_missing_restore_secret="$(CONFIRM_RESTORE=YES \
-            BACKUP_DATABASE_URL=postgresql://db.example.invalid/medicare \
-            BACKUP_DATABASE_USERNAME=backup-user \
-            BACKUP_DATABASE_PASSWORD_FILE="$restore_test_dir/missing-restore-password" \
-            BACKUP_DIR="$valid_ts_dir" ENV_FILE="$test_env" \
-            AGE_IDENTITY_FILE="$test_identity" bash infra/backup/restore.sh 2>&1)"; then
-            echo "Expected restore.sh to fail when external database password file is missing" >&2
-            exit 1
-          fi
-          echo "$out_missing_restore_secret" | grep -q "Missing external database password file"
-
-          if out_missing_backup_secret="$(BACKUP_DATABASE_URL=postgresql://db.example.invalid/medicare \
-            BACKUP_DATABASE_USERNAME=backup-user \
-            BACKUP_DATABASE_PASSWORD_FILE="$restore_test_dir/missing-password" \
-            BACKUP_DIR="$restore_test_dir/backups" ENV_FILE="$test_env" \
-            AGE_RECIPIENT_FILE="$test_identity" bash infra/backup/backup.sh 2>&1)"; then
-            echo "Expected backup.sh to fail when external database password file is missing" >&2
-            exit 1
-          fi
-          echo "$out_missing_backup_secret" | grep -q "Missing external database password file"
-
-  docker-scout:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - context: apps/backend
-            file: apps/backend/Dockerfile
-            image: medicare-backend:local
-          - context: apps/ai
-            file: apps/ai/Dockerfile
-            image: medicare-ai:local
+  mobile-rn-source:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: apps/mobile-rn
+    env:
+      CI: true
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.1
+          cache: npm
+          cache-dependency-path: apps/mobile-rn/package-lock.json
 
-      - name: Require Docker Scout credentials
-        shell: bash
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check formatting
+        run: npm exec -- prettier --check src __tests__ App.tsx
+
+      - name: TypeScript check
+        run: npm exec -- tsc --noEmit
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Accessibility audit
+        run: pwsh -NoProfile -File ..\..\scripts\Test-RnAccessibility.ps1
+
+      - name: Route inventory
+        run: pwsh -NoProfile -File ..\..\scripts\Test-RnRouteInventory.ps1
+
+      - name: Jest
+        run: npm test -- --runInBand --cacheDirectory build/rn-source-gate/jest-cache
+
+      - name: Build Metro Android bundle
         run: |
-          set -euo pipefail
-          if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
-            echo "Docker Scout gate requires DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets." >&2
-            exit 1
-          fi
+          New-Item -ItemType Directory -Force -Path build\rn-source-gate | Out-Null
+          npm exec -- react-native bundle --platform android --dev false --entry-file index.js --bundle-output build\rn-source-gate\index.android.bundle --assets-dest build\rn-source-gate
 
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
+  mobile-rn-android-debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          persist-credentials: false
 
-      - name: Build local image
-        uses: docker/build-push-action@v6
+      - name: Set up Java 17
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file }}
-          load: true
-          push: false
-          tags: ${{ matrix.image }}
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: apps/mobile-rn/android/**/*.gradle*
 
-      - name: Docker Scout CVE scan
-        uses: docker/scout-action@v1
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          command: cves
-          image: ${{ matrix.image }}
-          only-severities: critical,high
-          exit-code: true
-          write-comment: false
-          summary: true
+          packages: 'platforms;android-37.0 build-tools;37.0.0 ndk;27.1.12297006'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.22.1
+          cache: npm
+          cache-dependency-path: apps/mobile-rn/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: apps/mobile-rn
+
+      - name: Generate ephemeral Android debug keystore
+        run: >-
+          keytool -genkeypair -v -storetype JKS
+          -keystore app/debug.keystore -storepass android
+          -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048
+          -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+        working-directory: apps/mobile-rn/android
+
+      - name: Run Android lint and debug build
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon lintDebug assembleDebug
+        working-directory: apps/mobile-rn/android

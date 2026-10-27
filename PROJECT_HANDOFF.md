@@ -16,6 +16,11 @@ and hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs
 passing all eight jobs. PR #4's hosted CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
 and PR #5's hosted CI [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
 also passed all eight jobs. PR #5 merged on 2026-10-27.
+The content of documentation PR #6 was fast-forwarded directly to `main` at
+`778a395958f8446c3a6f2f77228ee48536fcd611` by owner direction. GitHub Actions
+is temporarily paused for the local-demo phase; the current workflow is
+preserved as `.github/workflows/ci.yml.disabled`. Prior green CI runs remain
+historical evidence only.
 
 The current V42–V44 migrations have now been rehearsed from a clean V41 schema
 on disposable PostgreSQL 16.15 with synthetic records. V42 rejected a legacy

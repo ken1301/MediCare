@@ -41,6 +41,11 @@
   [run 40364302638](https://github.com/ken1301/MediCare/actions/runs/40364302638)
   also passed all eight jobs. PR #2, PR #4, and PR #5 are merged; no deployment
   or public release was performed.
+- On 2026-10-28, the owner temporarily paused GitHub Actions for the local-demo
+  phase. The current workflow is preserved as
+  `.github/workflows/ci.yml.disabled`; historical successful runs do not
+  validate later commits. Re-enable CI or approve an equivalent release gate
+  before staging or production.
 
 The historical checkpoints below describe their dated revisions. Where they
 conflict with this section, this current verification block is authoritative.
@@ -117,13 +122,16 @@ approval, legal compliance, or production-readiness evidence.
 - Doctor credential expiry access checks fail closed by date, but cancellation and patient-notification work runs in a daily in-process scheduled job. The Azure demo template permits zero replicas/scale-to-zero, so that work can be delayed while no instance runs. Before real users, use an always-on worker/platform-scheduled job or an approved minimum replica, with monitoring and idempotency evidence; the demo template is not sufficient operational proof.
 - The expiry job loads all expired credential IDs and wraps the entire run in one transaction. A failure while processing one doctor can roll back earlier doctors' audit/cancellation/notification work for that run; add bounded processing with explicit partial-failure and retry semantics before real users.
 - Backup freshness policy is inconsistent: `infra/backup/restore.sh` defaults to rejecting backups older than 900 seconds (15 minutes), while `MediCareBackupStale` and the required-secondary alert use a 93,600-second (26-hour) threshold plus a 15-minute hold. The owner/operator's RPO is still pending under P-07; align the restore guard, schedule, and alert thresholds after approving the target RPO.
-- The current local backend regression passed **1,033 tests, 0 failures, 0 errors, 3 skipped**; the focused new-risk regression passed **51/51**. AI service tests passed **55/55**, release-contract Python tests **16/16**, and the RN gate passed **35 suites / 146 tests** with TypeScript, ESLint, formatting, accessibility, Metro, Android lint, and debug build. Hosted CI run 40321590561 passed all eight jobs, including backend, AI, Bicep, RN source, Android debug, secret scan, dependency scan, and migration immutability. Current V42–V44 migration and synthetic restore replays passed on isolated PostgreSQL 16.15 on 2026-10-26. No shared/staging/production migration was executed.
+- The current local backend regression passed **1,033 tests, 0 failures, 0 errors, 3 skipped**; the focused new-risk regression passed **51/51**. AI service tests passed **55/55**, release-contract Python tests **16/16**, and the RN gate passed **35 suites / 146 tests** with TypeScript, ESLint, formatting, accessibility, Metro, Android lint, and debug build. Hosted CI run 40321590561 passed all eight jobs before GitHub Actions was paused by owner direction on 2026-10-28. Current V42–V44 migration and synthetic restore replays passed on isolated PostgreSQL 16.15 on 2026-10-26. No shared/staging/production migration was executed.
 - The backend Docker image built successfully on 2026-10-23. `apps/backend/.dockerignore` now excludes the local PostgreSQL `pgdata/` directory; the build context was 90.22 KB. A temporary validation image was removed afterward; the existing `pgdata/` files and Docker volumes were preserved.
 
 ### QA / release assurance
 
-- Independent read-only review concluded NO-GO. Hosted CI is now green for the current source closeout, but historical device/UAT records do not establish a current immutable release candidate or cloud-backed deployment.
-- The active `.github/workflows/ci.yml` defines Gitleaks history scanning, fail-closed Flyway migration immutability checks, PR-only OSV dependency scanning, backend and AI tests, checksum-verified Bicep compilation, RN source checks, and Android lint/debug build. Hosted CI run 40321590561 passed all eight jobs. The workflow pins third-party actions by full commit SHA and Linux jobs to Ubuntu 24.04. Scheduled dependency monitoring, SBOM, provenance, and signed-release controls remain open; CI is a first release control, not the complete release process.
+- Independent read-only review concluded NO-GO. The latest recorded hosted CI
+  runs were green before GitHub Actions was paused; historical device/UAT
+  records do not establish a current immutable release candidate or
+  cloud-backed deployment.
+- The paused `.github/workflows/ci.yml.disabled` defines Gitleaks history scanning, fail-closed Flyway migration immutability checks, PR-only OSV dependency scanning, backend and AI tests, checksum-verified Bicep compilation, RN source checks, and Android lint/debug build. Hosted CI run 40321590561 passed all eight jobs before the pause. The workflow pins third-party actions by full commit SHA and Linux jobs to Ubuntu 24.04. Scheduled dependency monitoring, SBOM, provenance, and signed-release controls remain open; CI is a first release control, not the complete release process.
 - Azure `main.bicep` and `backend.bicep` compiled in hosted CI run 40321590561 with checksum-verified Bicep CLI 0.48.1; prior Azure MCP schema checks matched the declared resource API versions. No deployment `what-if` has been run because hosting topology remains pending. Project resource-group state was last checked on 2026-10-16 and was not rechecked on 2026-10-28.
 - RN Android debug builds now receive an ephemeral CI-only debug keystore. Release variants no longer reuse the public debug key; they are unsigned unless all four project-owned `MEDICARE_ANDROID_RELEASE_*` variables are configured with an existing keystore file. A project-owned release key and its custody/rotation have not been verified, and this workflow does not build or validate a signed release artifact.
 - The existing execution checklist still has privacy, data governance, authorization, staging/recovery, and release gates open. The current client decision is RN-only for V1; historical Android instructions are reference material, not a supported rollback path.

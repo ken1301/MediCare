@@ -90,7 +90,7 @@ MediCare/
 |       |-- docker-compose.yml        Base stack
 |       `-- docker-compose.local.yml  Local host-port overrides
 |-- .env.example              Mẫu biến môi trường không chứa secret thật
-`-- .github/workflows/ci.yml.disabled  Workflow CI/CD được giữ lại nhưng đang tạm vô hiệu hóa
+`-- .github/workflows/ci.yml.disabled  Workflow GitHub Actions đang tạm dừng
 ```
 
 ## Công nghệ đã xác minh
@@ -238,7 +238,7 @@ cd ../android-legacy
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-Workflow CI/CD hiện được giữ lại dưới dạng `.github/workflows/ci.yml.disabled` và đang tạm vô hiệu hóa trong giai đoạn phát triển nội bộ. Trước khi mở lại, cần kiểm tra lại secret repository, dependency review và Docker Scout; các lệnh kiểm thử local bên trên vẫn là nguồn xác minh hiện tại.
+Theo quyết định của chủ dự án ngày 2026-10-28, GitHub Actions đang tạm dừng cho giai đoạn demo nội bộ. Workflow hiện tại được giữ tại `.github/workflows/ci.yml.disabled`; bản workflow cũ được lưu riêng tại `.github/workflows/ci-legacy.yml.disabled`. Muốn bật lại, đổi tên `ci.yml.disabled` thành `ci.yml`, rồi kiểm tra lại secret repository, dependency review và Docker Scout. Trong thời gian tạm dừng, các lệnh kiểm thử local vẫn cần chạy trước khi phát hành bản demo.
 
 ## Dừng stack
 
