@@ -28,7 +28,10 @@ import com.medicare.backend.features.community.repository.GroupPostLikeRepositor
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerificationAudit;
+import com.medicare.backend.features.doctorverification.enums.DoctorVerificationDecision;
 import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
+import com.medicare.backend.features.doctorverification.repository.DoctorVerificationAuditRepository;
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.entity.FamilyMember;
@@ -84,6 +87,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final PasswordEncoder passwordEncoder;
     private final QaDemoSeedProperties seedProperties;
     private final DoctorVerificationRepository verificationRepository;
+    private final DoctorVerificationAuditRepository verificationAuditRepository;
     private final ChatGroupRepository chatGroupRepository;
     private final UserGroupMembershipRepository membershipRepository;
     private final GroupPostRepository groupPostRepository;
@@ -120,8 +124,8 @@ public class DatabaseSeeder implements CommandLineRunner {
         User doctor2 = seedUser(seedProperties.getDoctorGeneralEmail(), defaultPassword, seedProperties.getDoctorGeneralFullName(), Role.DOCTOR);
         User qaModerator = seedUser(seedProperties.getModeratorEmail(), defaultPassword, seedProperties.getModeratorFullName(), Role.USER);
 
-        ensureDoctorVerification(doctor1, "Nhi khoa", "VNC-123456");
-        ensureDoctorVerification(doctor2, "Da khoa", "VNC-789012");
+        ensureDoctorVerification(admin, doctor1, "Nhi khoa", "VNC-123456");
+        ensureDoctorVerification(admin, doctor2, "Da khoa", "VNC-789012");
 
         seedGroupsAndMemberships(patient1, patient2, doctor1, qaModerator);
         seedFamiliesAndProfiles(patient1, patient2);
@@ -162,20 +166,75 @@ public class DatabaseSeeder implements CommandLineRunner {
         });
     }
 
-    private void ensureDoctorVerification(User doctor, String specialty, String certificationNumber) {
-        if (verificationRepository.findByUserId(doctor.getId()).isPresent()) {
+    private void ensureDoctorVerification(
+            User reviewer, User doctor, String specialty, String certificationNumber) {
+        DoctorVerification verification = verificationRepository.findByUserId(doctor.getId()).orElse(null);
+        if (verification == null) {
+            verification = new DoctorVerification();
+            verification.setUser(doctor);
+            verification.setSpecialty(specialty);
+            verification.setHospitalName("Benh vien MediCare");
+            verification.setCertificationNumber(certificationNumber);
+            verification.setDocumentUrl("https://example.com/document.jpg");
+            verification.setStatus(VerificationStatus.APPROVED);
+            verification.setCredentialValidUntil(LocalDate.now(BUSINESS_ZONE).plusYears(1));
+            verification = verificationRepository.save(verification);
+        }
+
+        // Demo identities are synthetic. Backfill only the seed accounts' missing
+        // post-V43 decision so local doctor booking remains usable after migration.
+        if (verification.getStatus() != VerificationStatus.APPROVED) {
+            return;
+        }
+        if (verification.getCredentialValidUntil() == null
+                || verification.getCredentialValidUntil().isBefore(LocalDate.now(BUSINESS_ZONE))
+                || verification.isCredentialNoExpiryConfirmed()
+                || verification.getCredentialNoExpiryReason() != null) {
+            verification.setCredentialValidUntil(LocalDate.now(BUSINESS_ZONE).plusYears(1));
+            verification.setCredentialNoExpiryConfirmed(false);
+            verification.setCredentialNoExpiryReason(null);
+            verification = verificationRepository.save(verification);
+        }
+
+        DoctorVerificationAudit latest = verificationAuditRepository
+                .findFirstByDoctorVerificationIdOrderByDecidedAtDescIdDesc(verification.getId())
+                .orElse(null);
+        if (isCurrentSyntheticApproval(latest, verification)) {
             return;
         }
 
-        DoctorVerification verification = new DoctorVerification();
-        verification.setUser(doctor);
-        verification.setSpecialty(specialty);
-        verification.setHospitalName("Benh vien MediCare");
-        verification.setCertificationNumber(certificationNumber);
-        verification.setDocumentUrl("https://example.com/document.jpg");
-        verification.setStatus(VerificationStatus.APPROVED);
-        verificationRepository.save(verification);
-        log.info("Seeded verification for doctor account.");
+        verificationAuditRepository.save(DoctorVerificationAudit.builder()
+                .doctorVerificationId(verification.getId())
+                .decision(DoctorVerificationDecision.APPROVED)
+                .reviewerUserId(reviewer.getId())
+                .decidedAt(Instant.now())
+                .reviewMethod("UPLOADED_DOCUMENTS")
+                .evidenceDocumentUrl(verification.getDocumentUrl())
+                .evidenceCertificationNumber(verification.getCertificationNumber())
+                .evidenceSpecialty(verification.getSpecialty())
+                .evidenceHospitalName(verification.getHospitalName())
+                .verifiedScope("Synthetic QA demo only; not a real credential review.")
+                .reviewNotes("Synthetic local demo seed; no real credential was reviewed.")
+                .credentialValidUntil(verification.getCredentialValidUntil())
+                .credentialNoExpiryConfirmed(false)
+                .credentialNoExpiryReason(null)
+                .build());
+        log.info("Seeded synthetic approval audit for local QA doctor account.");
+    }
+
+    private boolean isCurrentSyntheticApproval(
+            DoctorVerificationAudit audit, DoctorVerification verification) {
+        return audit != null
+                && audit.getDecision() == DoctorVerificationDecision.APPROVED
+                && audit.getReviewerUserId() != null
+                && "UPLOADED_DOCUMENTS".equals(audit.getReviewMethod())
+                && Objects.equals(audit.getCredentialValidUntil(), verification.getCredentialValidUntil())
+                && !audit.isCredentialNoExpiryConfirmed()
+                && audit.getCredentialNoExpiryReason() == null
+                && Objects.equals(audit.getEvidenceDocumentUrl(), verification.getDocumentUrl())
+                && Objects.equals(audit.getEvidenceCertificationNumber(), verification.getCertificationNumber())
+                && Objects.equals(audit.getEvidenceSpecialty(), verification.getSpecialty())
+                && Objects.equals(audit.getEvidenceHospitalName(), verification.getHospitalName());
     }
 
     private void seedGroupsAndMemberships(User patient1, User patient2, User doctor1, User qaModerator) {

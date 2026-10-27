@@ -17,7 +17,7 @@ $values = @{
     SPRING_PROFILES_ACTIVE='qa,prod'; BACKEND_PORT='127.0.0.1:8080'
     POSTGRES_PASSWORD=(New-LocalSecret); REDIS_PASSWORD=(New-LocalSecret)
     JWT_SECRET=(New-LocalSecret); AI_SERVICE_TOKEN=(New-LocalSecret)
-    POSTGRES_VOLUME_NAME='medicare_rn_local_postgres'; REDIS_VOLUME_NAME='medicare_rn_local_redis'
+    POSTGRES_VOLUME_NAME='medicare_rn_local_postgres_demo'; REDIS_VOLUME_NAME='medicare_rn_local_redis'
     MEDIA_VOLUME_NAME='medicare_rn_local_media'
     SPRING_DATASOURCE_URL=''; SPRING_DATASOURCE_USERNAME=''; SPRING_DATASOURCE_PASSWORD=''
     AI_ENABLED='false'; OCR_ENABLED='false'; AI_API_KEY=''

@@ -7,8 +7,10 @@ rollback comparisons.
 
 ## Start or recover Docker
 
+Run the repository command from the project root:
+
 ```powershell
-powershell.exe -NoProfile -File D:\DoAn1\MediCare\scripts\Start-MediCareDocker.ps1 -Recover
+.\scripts\Start-MediCareDocker.ps1 -Recover
 ```
 
 The script probes Engine first, serializes concurrent recovery attempts, and
@@ -39,7 +41,9 @@ accounts or the primary MediCare volumes:
 
 ```powershell
 .\scripts\Initialize-RnLocal.ps1
-docker compose --env-file .env.rn-local -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml -f infra/compose/docker-compose.rn-local.yml up -d --build
+docker compose --env-file .env.rn-local -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml -f infra/compose/docker-compose.rn-local.yml build medicare-backend
+docker compose --env-file .env.rn-local -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml -f infra/compose/docker-compose.rn-local.yml up -d medicare-db medicare-redis
+.\scripts\Run-RnLocalMigrations.ps1
 .\scripts\Test-RnLocal.ps1
 .\scripts\Test-RnLocalFeatures.ps1
 ```
@@ -51,9 +55,32 @@ handoff, prompts or commits. The synthetic seed users have addresses under
 runtime), AI/OCR provider calls are disabled, and SMTP credentials are blank.
 
 Backend binds to `127.0.0.1:8080`, PostgreSQL to `127.0.0.1:5434`, Redis to
-`127.0.0.1:6380`. Volumes use the `medicare_rn_local_*` prefix. Compose container
-names still match MediCare's standard stack: do not run this concurrently with
-another MediCare Compose environment. Existing non-RN data volumes are not used.
+`127.0.0.1:6380`. The demo PostgreSQL volume is
+`medicare_rn_local_postgres_demo`; Redis/media use the `medicare_rn_local_*`
+prefix. Compose container names still match MediCare's standard stack: do not
+run this concurrently with another MediCare Compose environment. Existing
+non-demo volumes are not used. The earlier canonical RN-local PostgreSQL volume
+is retained but excluded from this demo; initialize and migrate only the
+dedicated demo volume. The local AI container is not required and stays stopped
+for this flow; AI/OCR provider features remain disabled.
+
+The seed accounts are synthetic demo personas: `patient@rn-local.example.test`
+and `family@rn-local.example.test` (USER), `doctor@rn-local.example.test` and
+`pediatric@rn-local.example.test` (DOCTOR), plus
+`admin@rn-local.example.test` (ADMIN). They share the generated password stored
+in the ignored `.env.rn-local` as `APP_SEED_QA_DEMO_DEFAULT_PASSWORD`. Synthetic
+doctor approval audit records are explicitly labeled as demo-only and do not
+represent a real credential review.
+
+Build the backend image and start only PostgreSQL/Redis, then run
+`Run-RnLocalMigrations.ps1`; it applies Flyway before starting the backend. The
+guarded runner accepts only the dedicated
+`medicare_rn_local_postgres_demo` volume with QA seed enabled and AI/OCR disabled.
+It takes a temporary dump, applies pending Flyway migrations using a throwaway
+local migration identity, removes that identity, and waits for backend health.
+The dump is deleted after successful health; if recovery fails it is preserved
+in the Windows temporary directory and its path is printed. The runner never
+targets the primary MediCare PostgreSQL volume or a cloud database.
 
 The auth smoke tests health, anonymous denial, USER/DOCTOR/ADMIN login/identity,
 refresh rotation, replay rejection and logout refresh revocation. It prints
@@ -86,11 +113,10 @@ For the one final closure session, start Metro in a separate terminal and run
 the preparation helper after the device is authorized:
 
 ```powershell
-Set-Location D:\DoAn1\MediCare\apps\mobile-rn
+Set-Location .\apps\mobile-rn
 & 'D:\DoAn1\tooling\node-v22.22.1-win-x64\npm.cmd' start
 
-# In another terminal:
-Set-Location D:\DoAn1\MediCare
+# In another terminal, from the project root:
 .\scripts\Prepare-RnFinalDevice.ps1 -Serial <adb-serial> -WaitSeconds 60
 ```
 
@@ -159,7 +185,9 @@ an inaccessible default home:
 $env:JAVA_HOME='C:\Users\Hi\.jdks\jbr-17.0.14'
 $env:Path="$env:JAVA_HOME\bin;D:\DoAn1\tooling\node-v22.22.1-win-x64;$env:Path"
 $env:GRADLE_USER_HOME='D:\DoAn1\tooling\medicare-gradle-home'
-$env:JAVA_TOOL_OPTIONS='-Duser.home=D:\DoAn1\MediCare'
+$repoRoot=(git rev-parse --show-toplevel).Trim()
+$env:JAVA_TOOL_OPTIONS="-Duser.home=$repoRoot"
+Set-Location .\apps\mobile-rn\android
 .\gradlew.bat assembleDebug
 ```
 
@@ -174,7 +202,7 @@ domains or the primary MediCare volumes.
 Run this gate after a source batch while the phone is unavailable:
 
 ```powershell
-Set-Location D:\DoAn1\MediCare
+# Run from the project root.
 .\scripts\Test-RnSource.ps1
 ```
 
