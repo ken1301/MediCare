@@ -2,15 +2,18 @@
 
 ## Current handoff checkpoint — 2026-10-26
 
-[PR #3](https://github.com/ken1301/MediCare/pull/3) is merged to `main` at
-`908cbffeff05f39cbc8eae9662668391a0ded492`; local `main` is synchronized and
-this follow-up records the post-merge migration evidence and remaining gates.
+[PR #3](https://github.com/ken1301/MediCare/pull/3) and its documentation
+follow-up [PR #4](https://github.com/ken1301/MediCare/pull/4) are merged to
+`main`; local `main` is synchronized to
+`b2dd60e466f46061251bedb5f6a43d15a492fa33`. This checkpoint records post-merge
+migration and restore evidence plus the remaining gates.
 The PR recorded the full backend suite (**1,033 tests,
 0 failures/errors, 3 skipped**), focused regression (**51/51**), RN source/build
 gate (**35 suites / 146 tests** plus TypeScript, ESLint, accessibility, Metro,
 Android lint/debug build), AI service (**55/55**), release-contract (**16/16**),
 and hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
-passing all eight jobs.
+passing all eight jobs. PR #4's hosted CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
+also passed all eight jobs.
 
 The current V42–V44 migrations have now been rehearsed from a clean V41 schema
 on disposable PostgreSQL 16.15 with synthetic records. V42 rejected a legacy
@@ -25,9 +28,15 @@ The PostgreSQL container used tmpfs and no Docker volume. The temporary
 container, builder, network, and downloaded PostgreSQL image were removed;
 volume and container inventories match the recorded pre-test baseline. No
 cloud, shared/staging/production database, or live data was accessed.
-Production remains **NO-GO**; device UAT, production-like schema/history
-reconciliation, backup/recovery rehearsal, signed release artifact, and
-legal/clinical/operations approvals remain separate gates.
+
+An additional dump/restore rehearsal on 2026-10-26 restored a synthetic V44
+database to a second DB. All fixture counts and all 42 Flyway history/checksum
+rows matched; migration validation passed with no pending migrations. Its
+baseline had 51 volumes, including the pre-existing `codex-agent-ci-20261026`
+volume, which was left untouched; volume, container, and network inventories
+were unchanged after cleanup. Production remains **NO-GO**; actual target
+schema/history, off-host backup/recovery and forward-fix, device UAT, signed
+release artifact, and legal/clinical/operations approvals remain separate gates.
 
 ### Closeout evidence and remaining gates
 
@@ -481,9 +490,9 @@ also excluded locally. Before any push, inspect `git status`, `git diff
 
 ### Post-merge database migration rehearsal — 2026-10-26
 
-- PR #3 is merged; local `main` is at merge commit
-  `908cbffeff05f39cbc8eae9662668391a0ded492`; this follow-up records the
-  post-merge migration evidence.
+- PR #3 is merged at `908cbffeff05f39cbc8eae9662668391a0ded492`; documentation
+  PR #4 is also merged, and local `main` is at
+  `b2dd60e466f46061251bedb5f6a43d15a492fa33`.
 - A fresh Maven/JDK 17 build from the merged backend source succeeded with
   tests skipped. The migration-only runner applied the current V42–V44 set
   from a clean V41 schema on PostgreSQL 16.15 and validated the final V44
@@ -500,9 +509,31 @@ also excluded locally. Before any push, inspect `git status`, `git diff
   volume added or missing; all four pre-existing containers remained present
   and exited. The temporary builder, DB container, network, and newly pulled
   `postgres:16.15` image were removed. No cloud or shared database was touched.
-- Next: close production-like schema/history reconciliation and backup/recovery
-  using synthetic data, current device UAT, signed release artifact, and legal,
-  clinical, hosting, and operations approvals. Production remains **NO-GO**.
+- Next: resolve actual target schema/history and off-host backup/forward-fix
+  ownership after the hosting target is approved; finish device UAT, signed
+  release artifact, and legal, clinical, hosting, and operations approvals.
+  Production remains **NO-GO**.
+
+### Synthetic backup/restore and migration-history replay — 2026-10-26
+
+- Built the backend artifact from current source with Maven/JDK 17; package
+  succeeded with tests skipped. Applied the current migration set to a fresh
+  PostgreSQL 16.15 database and seeded only synthetic user/profile/thread/
+  booking rows.
+- Created a custom-format `pg_dump` archive in container tmpfs, restored it to a
+  second empty database, and verified matching counts: 2 users, 1 profile,
+  1 consultation thread, and 1 booking. The archive was about 175 KB.
+- Compared source and restored Flyway history: all **42 applied entries** and
+  checksums matched. The migration-only runner validated all 44 migration files
+  and reported the restored schema up to date.
+- This run used no Docker volumes. Its baseline was 51 volumes, four
+  pre-existing exited containers, and four networks. The
+  `codex-agent-ci-20261026` volume already existed and was left untouched. All
+  baseline inventories matched after cleanup; temporary containers, network,
+  and `postgres:16.15` image were removed.
+- This confirms local synthetic archive/restore and Flyway-history integrity
+  only. Actual target schema/history, off-host backup, scheduled retention,
+  measured service RPO/RTO, and forward-fix/production recovery remain open.
 
 ### Local source checkpoint — 2026-10-23
 

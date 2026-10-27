@@ -2,12 +2,14 @@
 
 ## Current phase checkpoint — 2026-10-26
 
-- RN-only V1 and the production target remain as recorded below. PR #3 is
-  merged to `main` at `908cbffeff05f39cbc8eae9662668391a0ded492`; local `main`
-  is synchronized. Post-merge migration evidence is recorded below and in
-  `PRODUCTION_READINESS_STATUS.md`. Production remains **NO-GO** pending the gates in
+- RN-only V1 and the production target remain as recorded below. PR #3 and
+  documentation PR #4 are merged to `main` at
+  `b2dd60e466f46061251bedb5f6a43d15a492fa33`; local `main` is synchronized.
+  Post-merge evidence is recorded below and in `PRODUCTION_READINESS_STATUS.md`.
+  Production remains **NO-GO** pending the gates in
   `PRODUCTION_READINESS_STATUS.md`.
-- PR #2 (OCR phase closeout) and PR #3 are merged to `main`.
+- PR #2 (OCR phase closeout), PR #3, and documentation PR #4 are merged to
+  `main`.
 - Backend focused regression on this checkout: **51 tests passed, 0 failed**
   across WebSocket delivery, consultation authorization, doctor verification,
   expiry policy, and migration contract tests.
@@ -20,6 +22,11 @@
   indexes and append-only audit behavior passed synthetic SQL checks. See
   `PRODUCTION_READINESS_STATUS.md` for the remaining production-like
   reconciliation and recovery gate.
+- A separate synthetic V44 backup/restore replay passed on PostgreSQL 16.15:
+  2 users, 1 profile, 1 thread, and 1 booking restored with matching counts;
+  all 42 Flyway history/checksum entries matched, and the migration runner
+  validated 44 files with no migration pending. This is local archive/restore
+  evidence; actual target history, off-host backup and forward-fix remain open.
 - Latest RN gate passed: Prettier, TypeScript, ESLint, accessibility audit
   (134 Pressable / 28 TextInput), 23-route inventory, Jest **35 suites / 146
   tests**, Metro Android bundle, Android `lintDebug`, and `assembleDebug`.
@@ -29,10 +36,15 @@
 - Hosted CI [run 40321590561](https://github.com/ken1301/MediCare/actions/runs/40321590561)
   passed all eight jobs on the current source commit, including Android
   `lintDebug` and `assembleDebug`.
+- Documentation PR #4 CI [run 40331402961](https://github.com/ken1301/MediCare/actions/runs/40331402961)
+  passed all eight jobs.
 - The post-merge disposable migration rehearsal used tmpfs and no volume.
   Temporary test resources were removed; the 50-volume and four-container
   inventories match their pre-test baseline. No shared/staging/production DB
   or live data was accessed.
+- The later restore rehearsal used a fresh 51-volume baseline; the existing
+  `codex-agent-ci-20261026` volume was already present and left untouched. All
+  51 volume names, four containers, and networks matched after cleanup.
 
 ## Current release-readiness objective — real-user production (owner decision 2026-10-16)
 
