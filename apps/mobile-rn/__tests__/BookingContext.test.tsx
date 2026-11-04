@@ -363,13 +363,25 @@ describe('booking care-profile context', () => {
           patientId: 1,
           patientFullName: 'Bệnh nhân thử',
           doctorId: 8,
+          doctorSpecialty: 'Nội khoa',
+          healthProfileName: 'Bé Na',
+          familyName: 'Gia đình A',
           requestType: 'ONLINE_CHAT',
           status: 'PENDING',
           note: 'Cần tư vấn',
+          preferredTimeNote: 'Chiều thứ sáu',
         },
       ],
     });
     const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+
+    const visibleCard = JSON.stringify(renderer.toJSON());
+    expect(visibleCard).toContain('Hồ sơ · ');
+    expect(visibleCard).toContain('Bé Na');
+    expect(visibleCard).toContain('Gia đình · ');
+    expect(visibleCard).toContain('Gia đình A');
+    expect(visibleCard).toContain('Giờ mong muốn · Chiều thứ sáu');
+    expect(visibleCard).not.toContain('Nội khoa');
 
     expect(
       renderer.root.findAll(
@@ -395,6 +407,29 @@ describe('booking care-profile context', () => {
       await flush();
     });
     expect(approveBooking).toHaveBeenCalledWith('access-token', 202);
+  });
+
+  it('shows an active doctor consultation in Vietnamese', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 204,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'ACTIVE',
+          note: 'Tư vấn tiếp',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+    expect(
+      renderer.root.findAllByProps({ children: 'Đang tư vấn' }),
+    ).not.toHaveLength(0);
+    expect(renderer.root.findAllByProps({ children: 'ACTIVE' })).toHaveLength(
+      0,
+    );
   });
 
   it('keeps cancelled online consultation history reachable for patients', async () => {

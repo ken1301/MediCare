@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -55,6 +56,8 @@ export function BookingScreen({
   onBack: () => void;
   onOpenConsultation: (booking: Booking) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 390 || fontScale >= 1.3;
   const isDoctor = role === 'DOCTOR';
   const canCreatePatientBooking =
     !isDoctor && canEdit && typeof profileId === 'number' && profileId > 0;
@@ -185,11 +188,13 @@ export function BookingScreen({
         </Pressable>
         <View style={styles.headerBody}>
           <Text style={[styles.title, { color: colors.text }]}>
-            Tư vấn bác sĩ
+            {isDoctor ? 'Yêu cầu tư vấn' : 'Tư vấn bác sĩ'}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {isDoctor ? 'Quản lý yêu cầu khám' : 'Kết nối với bác sĩ'}
-          </Text>
+          {!compact ? (
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              {isDoctor ? 'Quản lý yêu cầu khám' : 'Kết nối với bác sĩ'}
+            </Text>
+          ) : null}
         </View>
         {canCreatePatientBooking ? (
           <Pressable
@@ -423,6 +428,7 @@ function BookingCard({
     !isDoctor &&
     booking.requestType === 'ONLINE_CHAT' &&
     ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
+  const timeLabel = bookingTimeLabel(booking);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
@@ -431,15 +437,29 @@ function BookingCard({
           : booking.doctorFullName || 'Bác sĩ MediCare'}
       </Text>
       <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-        {booking.doctorSpecialty ||
-          booking.doctorHospitalName ||
-          (booking.requestType === 'ONLINE_CHAT'
+        {isDoctor
+          ? booking.requestType === 'ONLINE_CHAT'
             ? 'Tư vấn trực tuyến'
-            : 'Khám tại cơ sở')}
+            : 'Khám tại cơ sở'
+          : booking.doctorSpecialty ||
+            booking.doctorHospitalName ||
+            (booking.requestType === 'ONLINE_CHAT'
+              ? 'Tư vấn trực tuyến'
+              : 'Khám tại cơ sở')}
       </Text>
-      {!isDoctor && booking.healthProfileName ? (
+      {booking.healthProfileName ? (
         <Text style={[styles.profileContext, { color: colors.primaryStrong }]}>
           Hồ sơ · {booking.healthProfileName}
+        </Text>
+      ) : null}
+      {booking.familyName ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Gia đình · {booking.familyName}
+        </Text>
+      ) : null}
+      {timeLabel ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          {timeLabel}
         </Text>
       ) : null}
       <Text style={[styles.cardNote, { color: colors.text }]}>
@@ -459,6 +479,7 @@ function BookingCard({
                 accessibilityRole="button"
                 disabled={actionId !== null}
                 onPress={() => onAction(booking, 'reject')}
+                style={styles.actionButton}
               >
                 <Text style={[styles.link, { color: colors.error }]}>
                   Từ chối
@@ -469,6 +490,7 @@ function BookingCard({
                 accessibilityRole="button"
                 disabled={actionId !== null}
                 onPress={() => onAction(booking, 'approve')}
+                style={styles.actionButton}
               >
                 <Text style={[styles.link, { color: colors.primary }]}>
                   Chấp nhận
@@ -481,6 +503,7 @@ function BookingCard({
               accessibilityRole="button"
               disabled={actionId !== null}
               onPress={() => onAction(booking, 'cancel')}
+              style={styles.actionButton}
             >
               <Text style={[styles.link, { color: colors.error }]}>
                 Hủy yêu cầu
@@ -493,6 +516,7 @@ function BookingCard({
               }
               accessibilityRole="button"
               onPress={() => onOpenConsultation(booking)}
+              style={styles.actionButton}
             >
               <Text style={[styles.link, { color: colors.primary }]}>
                 {canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'}
@@ -573,7 +597,28 @@ function statusLabel(status: string) {
     ? 'Đã hủy'
     : status === 'COMPLETED'
     ? 'Đã hoàn tất'
-    : status;
+    : status === 'ACTIVE'
+    ? 'Đang tư vấn'
+    : status === 'RESTRICTED'
+    ? 'Đã hạn chế'
+    : 'Trạng thái chưa xác định';
+}
+function bookingTimeLabel(booking: Booking) {
+  if (booking.preferredTimeNote?.trim() && !booking.scheduledAt) {
+    return `Giờ mong muốn · ${booking.preferredTimeNote.trim()}`;
+  }
+  const value = booking.scheduledAt || booking.createdAt;
+  if (value) {
+    const parsed = new Date(value);
+    const display = Number.isNaN(parsed.getTime())
+      ? value
+      : `${parsed.toLocaleDateString('vi-VN')} · ${parsed.toLocaleTimeString(
+          'vi-VN',
+          { hour: '2-digit', minute: '2-digit' },
+        )}`;
+    return `${booking.scheduledAt ? 'Hẹn' : 'Gửi lúc'} · ${display}`;
+  }
+  return null;
 }
 function statusColor(colors: MediCareColors, status: string) {
   return status === 'REJECTED' || status === 'CANCELLED'
@@ -659,9 +704,15 @@ const styles = StyleSheet.create({
   status: { ...typography.bodySmall, marginTop: spacing.xs },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
-    gap: spacing.lg,
+    gap: spacing.xs,
     marginTop: spacing.sm,
+  },
+  actionButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
   },
   link: typography.label,
   empty: { borderRadius: radius.md, padding: spacing.lg },

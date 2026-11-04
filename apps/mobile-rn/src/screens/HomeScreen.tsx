@@ -79,15 +79,19 @@ function PatientHomeScreen({
     setLoading(true);
     setError(null);
     setDashboard(null);
-    setFamilyName('Đang tải gia đình');
+    setFamilyName('Đang tải phạm vi');
     setFamilyMemberCount(null);
     let familyResolved = false;
     try {
       const families = await getMyFamilies(accessToken);
-      const currentFamily =
-        families.find(family => family.id === activeFamilyId) ?? families[0];
+      const currentFamily = activeFamilyId
+        ? families.find(family => family.id === activeFamilyId)
+        : undefined;
       if (generation !== requestGeneration.current) return;
-      setFamilyName(currentFamily?.name ?? 'Chưa có gia đình');
+      setFamilyName(
+        currentFamily?.name ??
+          (families.length ? 'Hồ sơ cá nhân' : 'Chưa có gia đình'),
+      );
       setFamilyMemberCount(currentFamily?.memberCount ?? null);
       familyResolved = true;
       const overview = await getDashboardOverview(
@@ -100,7 +104,7 @@ function PatientHomeScreen({
     } catch (requestError) {
       if (generation !== requestGeneration.current) return;
       if (!familyResolved) {
-        setFamilyName('Chưa xác định gia đình');
+        setFamilyName('Chưa xác định phạm vi');
       }
       setError(
         requestError instanceof ApiError
@@ -210,7 +214,9 @@ function PatientHomeScreen({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Xem gia đình ${familyName}`}
+        accessibilityLabel={
+          activeFamilyId ? `Xem gia đình ${familyName}` : 'Chọn gia đình'
+        }
         accessibilityHint={`Đang chăm sóc ${activeProfileName}`}
         onPress={onOpenFamily}
         style={({ pressed }) => [
@@ -226,7 +232,11 @@ function PatientHomeScreen({
           <IconTile domain="brand" icon="family" size="sm" />
           <View style={styles.familyText}>
             <Text style={[styles.contextEyebrow, { color: colors.textMuted }]}>
-              {compactLayout ? 'GIA ĐÌNH' : 'GIA ĐÌNH ĐANG XEM'}
+              {activeFamilyId
+                ? compactLayout
+                  ? 'GIA ĐÌNH'
+                  : 'GIA ĐÌNH ĐANG XEM'
+                : 'PHẠM VI ĐANG XEM'}
             </Text>
             <Text
               numberOfLines={compactLayout ? undefined : 1}
@@ -237,6 +247,11 @@ function PatientHomeScreen({
             {compactLayout && familyMemberCount !== null ? (
               <Text style={[styles.memberCountText, { color: colors.primary }]}>
                 {familyMemberCount} thành viên
+              </Text>
+            ) : null}
+            {!activeFamilyId && familyName === 'Hồ sơ cá nhân' ? (
+              <Text style={[styles.memberCountText, { color: colors.primary }]}>
+                Chọn gia đình
               </Text>
             ) : null}
           </View>
@@ -484,6 +499,9 @@ function DoctorHomeScreen({
   const activeCount = bookings.filter(booking =>
     ['APPROVED', 'ACTIVE'].includes(booking.status.toUpperCase()),
   ).length;
+  const needsAction = !isLoading && !error && pendingCount > 0;
+  const statusBackground = needsAction ? colors.primary : colors.surface;
+  const statusForeground = needsAction ? colors.onPrimary : colors.text;
 
   return (
     <ScrollView
@@ -527,13 +545,14 @@ function DoctorHomeScreen({
         style={[
           styles.statusCard,
           styles.doctorStatusCard,
-          { backgroundColor: colors.primary },
+          !needsAction && [
+            styles.doctorStatusIdle,
+            { borderColor: colors.outline },
+          ],
+          { backgroundColor: statusBackground },
         ]}
       >
-        <Text style={[styles.statusEyebrow, { color: colors.onPrimary }]}>
-          TỔNG QUAN TƯ VẤN
-        </Text>
-        <Text style={[styles.statusTitle, { color: colors.onPrimary }]}>
+        <Text style={[styles.statusTitle, { color: statusForeground }]}>
           {isLoading
             ? 'Đang tải lịch tư vấn'
             : error
@@ -542,15 +561,22 @@ function DoctorHomeScreen({
             ? `${pendingCount} yêu cầu đang chờ`
             : 'Không có yêu cầu đang chờ'}
         </Text>
-        <Text style={[styles.statusDetail, { color: colors.onPrimary }]}>
+        <Text
+          style={[
+            styles.statusDetail,
+            { color: needsAction ? colors.onPrimary : colors.textSecondary },
+          ]}
+        >
           {error ||
-            (pendingCount > 0
-              ? 'Mở hàng đợi để xem hồ sơ và phản hồi.'
-              : 'Các phiên đã xác nhận vẫn có thể mở từ hàng đợi.')}
+            (isLoading
+              ? 'Đang cập nhật hàng đợi.'
+              : activeCount > 0
+              ? `${activeCount} phiên đang tư vấn`
+              : 'Xem lịch tư vấn trong hàng đợi.')}
         </Text>
         {isLoading ? (
           <ActivityIndicator
-            color={colors.onPrimary}
+            color={statusForeground}
             style={styles.heroLoader}
           />
         ) : error ? (
@@ -560,19 +586,15 @@ function DoctorHomeScreen({
             onPress={load}
             style={({ pressed }) => [
               styles.heroRetry,
-              { borderColor: colors.onPrimary },
+              { borderColor: statusForeground },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.retryText, { color: colors.onPrimary }]}>
+            <Text style={[styles.retryText, { color: statusForeground }]}>
               Thử lại
             </Text>
           </Pressable>
-        ) : (
-          <Text style={[styles.statusDetail, { color: colors.onPrimary }]}>
-            {pendingCount} chờ phản hồi · {activeCount} đang tư vấn
-          </Text>
-        )}
+        ) : null}
       </View>
 
       <Pressable
@@ -884,6 +906,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   doctorStatusCard: { paddingVertical: spacing.sm },
+  doctorStatusIdle: {
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   emptySchedule: {
     minHeight: 72,
     borderRadius: radius.md,

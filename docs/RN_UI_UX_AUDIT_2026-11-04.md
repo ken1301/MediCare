@@ -89,22 +89,22 @@ Lượt audit này không đo frame rate, contrast số học, mọi tap target,
 
 ## Lượt sửa theo audit — 04/11/2026
 
-**Trạng thái:** 15/15 finding có sửa source. Đây là trạng thái triển khai, **chưa phải** 15/15 nghiệm thu UI trên thiết bị. Đã kiểm tra Android emulator ở 350dp/150% và một số đường đi ở 320dp/200%; iOS, TalkBack, landscape và toàn bộ ma trận role vẫn cần kiểm tra riêng. AI/OCR tiếp tục tắt theo phạm vi demo.
+**Trạng thái:** 15/15 finding gốc và 3 lỗi phát hiện thêm khi kiểm tra live đã có sửa source. Đây là trạng thái triển khai, **chưa phải** nghiệm thu UI đầy đủ trên thiết bị. Đã kiểm tra Android emulator ở 350dp/150% và một số đường đi ở 320dp/200%; iOS, TalkBack, landscape và toàn bộ ma trận role vẫn cần kiểm tra riêng. AI/OCR tiếp tục tắt theo phạm vi demo.
 
 | ID | Sửa đã triển khai | Bằng chứng sau sửa | Trạng thái nghiệm thu |
 |---|---|---|---|
 | UX-01 | Tách tên gia đình và số thành viên thành các dòng rõ, giữ đủ tên. | `20261104-audit-fix-home-v2.png`, `...audit-fix-home-320-200-v2.png` | Android live 350/150, 320/200 |
 | UX-02 | Nhãn tab ngắn khi font lớn, một dòng, tên đầy đủ qua accessibility label. | Hai ảnh Home trên và ảnh Family 320/200 | Android live; TalkBack chưa đo |
 | UX-03 | Dialog duyệt có vùng nội dung cuộn, footer cố định, focus trường lỗi; hàng nút card tự xuống dòng. | `...audit-admin-ekyc-bottom-320-200-v4.png`, `...audit-admin-ekyc-invalid-320-200.png`; test `AdminEkycScreen` | Android live 320/200 với bàn phím; chưa kiểm toàn bộ tổ hợp trường |
-| UX-04 | Lấy tên family hiện hành trong `App.tsx`, truyền cho các màn sức khỏe; phạm vi cá nhân có nhãn riêng. | `...audit-fix-medication-context-320-200.png`; test `BookingContext` | Medication live, các màn khác source/test |
-| UX-05 | Home giảm khối lịch trống và đưa hành động tiếp theo lên trước; nhánh DOCTOR gọn hơn. | Hai ảnh Home sau sửa | PATIENT live; DOCTOR cần chụp lại |
+| UX-04 | Lấy tên family hiện hành trong `App.tsx`, truyền cho các màn sức khỏe; phạm vi cá nhân có nhãn riêng. | `...audit-fix-medication-context-320-200.png`, `...audit-vaccination-family-context.png`; test `BookingContext` | Medication và Vaccination live; các màn khác source/test |
+| UX-05 | Home giảm khối lịch trống và đưa hành động tiếp theo lên trước; nhánh DOCTOR gọn hơn, không lặp số yêu cầu. | Hai ảnh Home sau sửa, `...audit-doctor-home-350-150.png` | PATIENT và DOCTOR Android live |
 | UX-06 | Item tư vấn hiển thị bác sĩ, hồ sơ, family, thời điểm và chủ đề khi có dữ liệu; status không bị ép vào cột hẹp; font lớn bỏ avatar trang trí và dùng ngày/giờ ngắn. | `...audit-patient-postfix-messages-v2.png`, `...audit-patient-messages-350-150-v3.png`, `ParityScreens.test.tsx` | Android live 350/150 với nhiều phiên; cần kiểm tên/chủ đề dài hơn |
-| UX-07 | Trường ngày/giờ gộp giá trị nhập và nút mở picker; không còn hai field cạnh tranh. | `...audit-appointment-form-350-150.png`, `PickerShortcut.test.tsx` | Appointment Android live; Vaccination source/test |
+| UX-07 | Trường ngày/giờ gộp giá trị nhập và nút mở picker; không còn hai field cạnh tranh. | `...audit-appointment-form-350-150.png`, `...audit-vaccination-form-bottom-320-200.png`, `PickerShortcut.test.tsx` | Appointment và Vaccination Android live |
 | UX-08 | Thu card gia đình, ghi rõ tài khoản và người được chăm sóc; tab phụ ngắn. | `...audit-fix-family-320-200-v2.png` | Android live 320/200 |
 | UX-09 | Thu empty state Medication/Community, thêm CTA theo quyền. | Ảnh Medication sau sửa, `...audit-patient-community-350-150.png`, `ParityScreens.test.tsx` | Medication và Community Android live |
 | UX-10 | Chốt light-only: Android theme/status/navigation bar và iOS interface style theo light. | `...audit-light-only-system-dark-home.png` | Android live với system dark; iOS chưa chạy |
 | UX-11 | ADMIN lên đầu màn, có số việc chờ, thời điểm cập nhật và nút làm mới. | `...audit-admin-final-320-200.png` | Android live 320/200 |
-| UX-12 | Rút chiều cao tiêu đề, nhãn và trường form ở Appointment/Vaccination. | Ảnh Appointment 350/150, test `P1Screens` | Appointment live; Vaccination source/test |
+| UX-12 | Rút chiều cao tiêu đề, nhãn và trường form ở Appointment/Vaccination. | Ảnh Appointment 350/150, `...audit-vaccination-form-350-150.png`, `...audit-vaccination-form-bottom-320-200.png`, test `P1Screens` | Appointment và Vaccination Android live; CTA form truy cập được khi cuộn |
 | UX-13 | Ẩn tab AI Care khi tính năng tắt. | `...audit-patient-postfix-messages-v2.png`, `ParityScreens.test.tsx` | Android live |
 | UX-14 | Android native picker nhận locale `vi-VN`; iOS picker có locale `vi-VN`. | `...audit-date-picker-vi-v2.png` | Android live; iOS chưa chạy |
 | UX-15 | Quick actions Home chuyển thành hàng dọc khi màn hẹp/font lớn. | Hai ảnh Home sau sửa | Android live 350/150, 320/200 |
@@ -113,12 +113,22 @@ Các tên ảnh ở bảng nằm trong `RN_RUNTIME_EVIDENCE/` (thư mục ảnh 
 
 ### Kết quả kiểm tra kỹ thuật
 
-- RN: **37/37 Jest suites, 153/153 tests**; `tsc --noEmit` và ESLint đạt; Android `installDebug` đạt sau sửa locale native. `git diff --check` không phát hiện lỗi whitespace.
-- Kiểm tra thực tế: Home, Family, Medication context, Appointment picker, light-only trên Android dark, ADMIN landing, danh sách eKYC, dialog với bàn phím, Community và Messages ở các cỡ nêu trên. Lượt PATIENT sau commit đầu phát hiện status ở Messages bị ép cột; đã sửa và chụp lại 350dp/150%.
-- Chưa kết luận nghiệm thu toàn app: còn iOS, TalkBack, landscape, role DOCTOR, Vaccination và từng màn ở đủ 320/350/375dp × 100/150/200%. Không suy từ test source sang chất lượng hình ảnh trên những màn chưa chụp.
+- RN: **37/37 Jest suites, 155/155 tests**; `tsc --noEmit` và ESLint đạt; Android `installDebug` đạt sau sửa locale native. `git diff --check` không phát hiện lỗi whitespace.
+- Kiểm tra thực tế: Home, Family, Medication context, Appointment picker, light-only trên Android dark, ADMIN landing, danh sách eKYC, dialog với bàn phím, Community, Messages, Vaccination và Home DOCTOR ở các cỡ nêu trên. Lượt PATIENT sau commit đầu phát hiện status ở Messages bị ép cột; đã sửa và chụp lại 350dp/150%.
+- Chưa kết luận nghiệm thu toàn app: còn iOS, TalkBack, landscape và từng màn ở đủ 320/350/375dp × 100/150/200%. Không suy từ test source sang chất lượng hình ảnh trên những màn chưa chụp.
 
 ### Điều chỉnh kết luận audit gốc
 
 - UX-02: `minHeight` của nhãn tab là kích thước tối thiểu, không phải chiều cao cố định; lỗi thực tế là nhãn và vùng tab bị ép khi font lớn.
 - UX-08: “2 thành viên” và “4 người” trong ảnh cũ có thể là hai phạm vi khác nhau; chưa chứng minh có lỗi đếm. Sửa nhãn phạm vi để tránh hiểu nhầm.
 - UX-14: ảnh trước sửa chứng minh picker hiện tiếng Anh, nhưng không đủ căn cứ khẳng định locale chính xác là `en_US`.
+
+### Phát hiện thêm khi nghiệm thu live
+
+| ID | Phát hiện | Sửa và bằng chứng |
+|---|---|---|
+| UX-16 | Nút Đăng xuất ở Profile có accessibility text đầy đủ nhưng hình ảnh chỉ vẽ “Đăng” vì chữ bị co. | Tăng cỡ chữ/dòng và giữ một dòng; `...audit-profile-bottom-v2.png` trước sửa, `...audit-profile-logout-v3.png` sau sửa. Android live. |
+| UX-17 | Khi chưa chọn family, Home tự hiển thị family đầu tiên như “đang xem”, còn màn Tiêm chủng ghi “Hồ sơ cá nhân”. Điều này khiến người dùng hiểu sai phạm vi dữ liệu. | Home hiển thị “Hồ sơ cá nhân · Chọn gia đình” cho tới khi có lựa chọn thật, và dashboard không tự lọc theo family đầu tiên. Sau khi mở Family, lựa chọn được lưu và Home/Vaccination cùng hiện “Gia đình A”. Ảnh `...audit-home-personal-context.png`, `...audit-home-family-context-v2.png`, `...audit-vaccination-family-context.png`; test `P0Screens`. |
+| UX-18 | Hàng đợi DOCTOR hiển thị mã `ACTIVE` bằng tiếng Anh, lặp specialty của bác sĩ dưới tên bệnh nhân và thiếu thời điểm để phân biệt yêu cầu. | Dịch trạng thái, hiển thị hồ sơ/family/giờ mong muốn hoặc ngày gửi, bỏ specialty của chính bác sĩ; nút hành động có vùng chạm tối thiểu 48dp và tự xuống dòng khi thiếu chỗ. Ảnh `...audit-doctor-booking-350-150.png` trước sửa, `...audit-doctor-booking-350-150-v2.png` và `...audit-doctor-booking-actions-350-150-v2.png` sau sửa; test `BookingContext`. |
+
+Ở 320dp/200%, màn Tiêm chủng đã rút mô tả đầu trang và bỏ icon trang trí trong banner; tên family/profile vẫn hiện đủ, nút thêm lịch và footer form đều truy cập được sau cuộn. Bằng chứng: `...audit-vaccination-320-200-v2.png` và `...audit-vaccination-form-bottom-320-200.png`. Backend/API parity với Android cũ là task riêng, không nằm trong audit hình ảnh này.

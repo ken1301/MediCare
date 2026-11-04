@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -56,6 +57,8 @@ export function VaccinationScreen({
   canEdit?: boolean;
   onBack?: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 350 || fontScale >= 1.8;
   const [records, setRecords] = useState<VaccinationRecord[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
@@ -213,9 +216,11 @@ export function VaccinationScreen({
             <Text style={[styles.title, { color: colors.text }]}>
               Tiêm chủng
             </Text>
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              Các mũi tiêm theo hồ sơ đang xem
-            </Text>
+            {!compact ? (
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                Các mũi tiêm theo hồ sơ đang xem
+              </Text>
+            ) : null}
           </View>
           {profileId && canEdit ? (
             <Pressable
@@ -256,6 +261,7 @@ export function VaccinationScreen({
         {!profileId ? (
           <Empty
             colors={colors}
+            title="Chưa có hồ sơ"
             text="Hoàn tất hồ sơ sức khỏe để theo dõi tiêm chủng."
           />
         ) : isLoading ? (
@@ -281,7 +287,8 @@ export function VaccinationScreen({
             {records.length === 0 ? (
               <Empty
                 colors={colors}
-                text="Chưa có lịch tiêm chủng. Hãy thêm mũi tiêm đầu tiên."
+                title="Chưa có lịch tiêm"
+                text="Thêm mũi tiêm đầu tiên."
               />
             ) : (
               records.map(record => (
@@ -660,12 +667,18 @@ function Field({
   );
 }
 
-function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
+function Empty({
+  colors,
+  title,
+  text,
+}: {
+  colors: MediCareColors;
+  title: string;
+  text: string;
+}) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        Chưa có dữ liệu
-      </Text>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {text}
       </Text>

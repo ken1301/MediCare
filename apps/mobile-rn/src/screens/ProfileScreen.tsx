@@ -177,7 +177,10 @@ export function ProfileScreen({
         ) : (
           <Glyph name="logout" color={colors.error} size={22} />
         )}
-        <Text style={[styles.logoutText, { color: colors.error }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.logoutText, { color: colors.error }]}
+        >
           {isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
         </Text>
       </Pressable>
@@ -360,6 +363,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  logoutText: typography.label,
+  logoutText: { ...typography.label, fontSize: 16, lineHeight: 24 },
   pressed: { opacity: 0.78 },
 });

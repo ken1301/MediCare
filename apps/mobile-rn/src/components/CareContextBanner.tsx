@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   radius,
   spacing,
@@ -19,6 +19,8 @@ export function CareContextBanner({
   familyName?: string;
   canEdit?: boolean;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 350 || fontScale >= 1.8;
   if (!profileName) return null;
   return (
     <View
@@ -34,9 +36,11 @@ export function CareContextBanner({
         },
       ]}
     >
-      <View style={[styles.mark, { backgroundColor: colors.surface }]}>
-        <Glyph name="family" color={colors.primary} size={22} />
-      </View>
+      {!compact ? (
+        <View style={[styles.mark, { backgroundColor: colors.surface }]}>
+          <Glyph name="family" color={colors.primary} size={22} />
+        </View>
+      ) : null}
       <View style={styles.content}>
         <Text style={[styles.label, { color: colors.primaryStrong }]}>
           {familyName ? `GIA ĐÌNH · ${familyName}` : 'HỒ SƠ CÁ NHÂN'}

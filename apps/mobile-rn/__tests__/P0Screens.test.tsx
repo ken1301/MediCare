@@ -154,6 +154,46 @@ describe('P0 screen component states', () => {
     expect(onOpenFamily).toHaveBeenCalledTimes(1);
   });
 
+  it('does not claim a family is active before the user selects one', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([
+      { id: 3, name: 'Gia đình RN', memberCount: 2, myRole: 'OWNER' },
+    ]);
+    (getDashboardOverview as jest.Mock).mockResolvedValue({
+      todayTasks: [],
+      tomorrowTasks: [],
+      unreadNotifications: 0,
+    });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          accessToken="access-token"
+          colors={colors}
+          displayName="Người dùng local"
+          profileId={12}
+          role="USER"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={jest.fn()}
+          onOpenAppointment={jest.fn()}
+          onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
+        />,
+      );
+    });
+    expect(getDashboardOverview).toHaveBeenCalledWith(
+      'access-token',
+      12,
+      undefined,
+    );
+    expect(
+      renderer!.root.findAllByProps({ children: 'Hồ sơ cá nhân' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Gia đình RN' }),
+    ).toHaveLength(0);
+  });
+
   it('gives DOCTOR a booking overview and a direct queue action', async () => {
     (getDoctorBookings as jest.Mock).mockResolvedValue({
       content: [
