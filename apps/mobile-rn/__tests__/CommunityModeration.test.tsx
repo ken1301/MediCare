@@ -28,6 +28,17 @@ jest.mock('../src/api/community', () => ({
   toggleCommunityPostLike: jest.fn(),
 }));
 
+jest.mock('../src/api/articles', () => ({
+  getArticles: jest.fn().mockResolvedValue({
+    content: [],
+    page: 0,
+    size: 20,
+    totalElements: 0,
+    totalPages: 0,
+    last: true,
+  }),
+}));
+
 const colors = getColors('light');
 const emptyPage = {
   content: [],

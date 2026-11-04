@@ -39,6 +39,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { CommunityArticlesScreen } from './CommunityArticlesScreen';
 
 export function CommunityScreen({
   colors,
@@ -448,18 +449,15 @@ export function CommunityScreen({
           section={section}
           onChange={setSection}
         />
-        <View style={styles.wikiBody}>
-          <Empty
-            colors={colors}
-            title="Chưa có bài viết"
-            text="Nội dung cẩm nang sẽ xuất hiện khi có bài viết mới."
-            actionLabel="Khám phá hội nhóm"
-            onAction={() => {
-              setSection('groups');
-              setMode('discover');
-            }}
-          />
-        </View>
+        <CommunityArticlesScreen
+          accessToken={accessToken}
+          colors={colors}
+          role={role}
+          onExploreGroups={() => {
+            setSection('groups');
+            setMode('discover');
+          }}
+        />
       </View>
     );
   }
@@ -1314,7 +1312,6 @@ const styles = StyleSheet.create({
   primaryTabText: { ...typography.label, paddingBottom: 10 },
   primaryIndicator: { height: 3, alignSelf: 'stretch' },
   transparentIndicator: { backgroundColor: 'transparent' },
-  wikiBody: { flex: 1 },
   header: {
     minHeight: 58,
     flexDirection: 'row',

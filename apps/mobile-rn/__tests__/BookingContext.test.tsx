@@ -6,6 +6,7 @@ import {
   approveBooking,
   createBooking,
   getDoctorBookings,
+  getDoctorPublicProfile,
   getDoctors,
   getPatientBookings,
   rejectBooking,
@@ -20,6 +21,7 @@ jest.mock('../src/api/booking', () => ({
   cancelBooking: jest.fn(),
   createBooking: jest.fn(),
   getDoctorBookings: jest.fn(),
+  getDoctorPublicProfile: jest.fn(),
   getDoctors: jest.fn(),
   getPatientBookings: jest.fn(),
   rejectBooking: jest.fn(),
@@ -233,6 +235,12 @@ describe('booking care-profile context', () => {
     });
     (getPatientBookings as jest.Mock).mockResolvedValue({ content: [] });
     (getDoctorBookings as jest.Mock).mockResolvedValue({ content: [] });
+    (getDoctorPublicProfile as jest.Mock).mockResolvedValue({
+      id: 8,
+      fullName: 'Bác sĩ thử',
+      specialty: 'Nội khoa',
+      isVerified: true,
+    });
     (createBooking as jest.Mock).mockResolvedValue({ id: 101 });
     (approveBooking as jest.Mock).mockResolvedValue({});
     (rejectBooking as jest.Mock).mockResolvedValue({});
@@ -269,6 +277,22 @@ describe('booking care-profile context', () => {
       'access-token',
       expect.objectContaining({ healthProfileId: userSession.profileId }),
     );
+  });
+
+  it('opens the verified doctor profile and returns with that doctor selected', async () => {
+    const renderer = await renderBookingScreen(77, true);
+    await press(renderer, 'Tạo yêu cầu tư vấn');
+    await press(renderer, 'Xem hồ sơ bác sĩ Bác sĩ thử');
+    expect(getDoctorPublicProfile).toHaveBeenCalledWith('access-token', 8);
+    expect(
+      renderer.root.findByProps({ children: 'Đã được MediCare duyệt hồ sơ' }),
+    ).toBeTruthy();
+    await press(renderer, 'Chọn bác sĩ Bác sĩ thử để tư vấn');
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử',
+      }).props.accessibilityState.selected,
+    ).toBe(true);
   });
 
   it('does not open the patient booking form for a read-only selected profile', async () => {

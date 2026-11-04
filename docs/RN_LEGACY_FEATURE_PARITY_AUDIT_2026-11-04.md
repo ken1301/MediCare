@@ -2,7 +2,7 @@
 
 Ngày kiểm tra: 2026-11-04. Nguồn tham chiếu: `apps/android-legacy/app/src/main/java/com/example/medicare/core/presentation/navigation/Navigation.kt`, các Compose screen và REST controller trong `apps/backend`. Client phát hành V1 là `apps/mobile-rn`; Android Kotlin chỉ là tài liệu tham chiếu. AI/OCR đang được tắt và giao cho phase riêng.
 
-Inventory source hiện có 46 file Compose `*Screen.kt` và 29 file RN `*Screen.tsx` (sau đợt khôi phục này). Hai con số không phải tỷ lệ parity: RN gộp một số màn tạo/sửa/chi tiết vào cùng component. Audit dựa trên khả năng truy cập và thao tác, không dựa riêng vào tên file.
+Inventory source hiện có 46 file Compose `*Screen.kt` và 32 file RN `*Screen.tsx` (sau đợt khôi phục này). Hai con số không phải tỷ lệ parity: RN gộp một số màn tạo/sửa/chi tiết vào cùng component. Audit dựa trên khả năng truy cập và thao tác, không dựa riêng vào tên file.
 
 ## Cách đọc kết quả
 
@@ -22,12 +22,12 @@ Inventory source hiện có 46 file Compose `*Screen.kt` và 29 file RN `*Screen
 | USER | Gia đình: chọn, tạo, vào mã, nhận lời mời | `FamilyScreen.tsx` | Có | Giữ context gia đình/người được chăm sóc. |
 | USER | Gia đình: mời thành viên, lời mời đã gửi, thu hồi, đổi vai trò, chuyển chủ, rời/xóa thành viên, đổi mã và QR | `FamilyManagementScreen` thêm các thao tác quản trị, mã tham gia và phân trang lời mời trong đợt này | Một phần | QR chưa có; cần xác nhận E2E và rà soát chính sách quyền cho nhiều gia đình. |
 | USER | Hồ sơ người phụ thuộc `POST /profiles/dependents` và danh sách theo gia đình | `FamilyManagementScreen` thêm form tạo, danh sách hiện qua `FamilyScreen` | Một phần | Cần kiểm tra tạo/chọn/xem hồ sơ sau refresh trên emulator. |
-| USER | Tủ thuốc `MedicineScreen` / `/cabinets` | `MedicationScreen` chỉ lịch uống/logs | Thiếu | Tách rõ tủ thuốc tồn kho với lịch uống; CRUD theo gia đình. |
+| USER | Tủ thuốc `MedicineScreen` / `/cabinets` | `MedicineCabinetScreen` riêng từ tab Gia đình, xem/tạo tủ, thêm/sửa/xóa thuốc tồn kho, phân trang; link sang lịch uống | Đã khôi phục source | Cần smoke trên emulator; ngày hết hạn được chọn bằng picker hoặc nhập. |
 | USER | Lịch uống / thêm thuốc / điểm danh | `MedicationScreen` gộp nhiều màn | Một phần | Bổ sung hoàn tất/xóa thuốc và xác nhận luồng lịch. |
 | USER | Lịch hẹn: sửa, ghi chú, gán thành viên | BE `AppointmentController`; RN mới tạo/hủy/hoàn tất | Một phần | Khôi phục chi tiết và các thao tác được phân quyền. |
-| USER | Doctor profile công khai | BE `/doctors/{id}/profile`; RN booking chỉ danh sách bác sĩ | Thiếu | Màn chi tiết bác sĩ trước đặt lịch. |
+| USER | Doctor profile công khai | RN booking mở hồ sơ từ danh sách bác sĩ, hiển thị chuyên khoa/cơ sở/trạng thái duyệt và chọn lại vào form | Đã khôi phục source | Cần smoke trên emulator với dữ liệu synthetic; trạng thái duyệt chỉ là duyệt hồ sơ nội bộ. |
 | USER/DOCTOR | Booking, consultation, chat | `BookingScreen`, `ConsultationScreen` | Một phần | Bổ sung inbox, xác nhận giờ, hoàn tất, restrict/unrestrict theo role. |
-| USER | Cẩm nang bài viết `ArticleController` | Tab `wiki` ở `CommunityScreen` đang là nội dung placeholder | Thiếu | Feed, chi tiết, like/bình luận, phân quyền tạo bài. |
+| USER | Cẩm nang bài viết `ArticleController` | Tab `wiki` trước đây là placeholder; `CommunityArticlesScreen` nay có feed, chi tiết, like, bình luận và đăng bài cho DOCTOR/ADMIN | Đã khôi phục source | Cần xác nhận E2E trên backend synthetic và đánh giá nội dung thực tế. |
 | DOCTOR | Xin tạo nhóm, xem yêu cầu của mình | BE `/group-requests`; RN không có đường vào | Thiếu | Form yêu cầu và trạng thái duyệt. |
 | HOST/MODERATOR | Quản trị nhóm: thành viên, role, xóa, audit, leave | `CommunityScreen` có duyệt bài nhưng không có governance | Một phần | Khôi phục màn quản trị theo `GroupGovernanceScreen.kt`. |
 | ADMIN | Dashboard thống kê | `AdminLandingScreen` trước đợt này chỉ hai số hàng chờ | Đã khôi phục số liệu chính trong đợt này | Dùng `/admin/dashboard-stats` cho người dùng, bác sĩ, xu hướng; giữ hàng chờ thao tác. |

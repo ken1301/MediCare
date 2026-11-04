@@ -4,6 +4,7 @@ import type { RootRoute } from './guards';
 export type OverlayRoute =
   | 'notifications'
   | 'medications'
+  | 'medicine-cabinet'
   | 'ocr'
   | 'vaccinations'
   | 'appointments'

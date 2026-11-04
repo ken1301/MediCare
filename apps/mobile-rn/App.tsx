@@ -32,6 +32,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
 import { FamilyScreen } from './src/screens/FamilyScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
+import { MedicineCabinetScreen } from './src/screens/MedicineCabinetScreen';
 import { OcrScreen } from './src/screens/OcrScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
@@ -352,6 +353,15 @@ function App() {
                   })
                 }
               />
+            ) : activeOverlay === 'medicine-cabinet' ? (
+              <MedicineCabinetScreen
+                key={`cabinet-${session.user.id}-${activeFamilyId}`}
+                accessToken={session.accessToken}
+                colors={colors}
+                familyId={activeFamilyId}
+                onBack={() => setActiveOverlay(null)}
+                onOpenSchedule={() => setActiveOverlay('medications')}
+              />
             ) : activeOverlay === 'medications' ? (
               <MedicationScreen
                 key={`medications-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
@@ -521,7 +531,7 @@ function App() {
                         selection.profileId,
                       );
                     }}
-                    onOpenMedicine={() => setActiveOverlay('medications')}
+                    onOpenMedicine={() => setActiveOverlay('medicine-cabinet')}
                     onOpenChat={family => {
                       setSelectedFamilyChat(family);
                       setActiveOverlay('family-chat');

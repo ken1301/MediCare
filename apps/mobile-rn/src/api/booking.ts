@@ -13,6 +13,23 @@ export type DoctorSummary = {
   approvedAt?: string;
 };
 
+export type DoctorPublicProfile = {
+  id: number;
+  fullName: string;
+  avatarUrl?: string;
+  specialty?: string;
+  hospitalName?: string;
+  certificationNumber?: string;
+  isVerified: boolean;
+  verifiedAt?: string;
+};
+
+export function getDoctorPublicProfile(accessToken: string, doctorId: number) {
+  return requestJson<DoctorPublicProfile>(`/doctors/${doctorId}/profile`, {
+    accessToken,
+  });
+}
+
 export type BookingStatus =
   | 'PENDING'
   | 'APPROVED'

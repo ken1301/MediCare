@@ -25,6 +25,7 @@ import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import { CareContextBanner } from '../components/CareContextBanner';
 import { RetryBanner } from '../components/RetryBanner';
+import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
   radius,
   spacing,
@@ -66,6 +67,9 @@ export function BookingScreen({
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
   const [isFormOpen, setFormOpen] = useState(false);
+  const [selectedDoctorProfileId, setSelectedDoctorProfileId] = useState<
+    number | null
+  >(null);
   const [actionId, setActionId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
@@ -74,6 +78,7 @@ export function BookingScreen({
 
   useEffect(() => {
     setFormOpen(false);
+    setSelectedDoctorProfileId(null);
     setDraft(emptyDraft(profileId));
     setError(null);
   }, [canEdit, profileId]);
@@ -172,6 +177,24 @@ export function BookingScreen({
     }
   }
 
+  if (selectedDoctorProfileId !== null && canCreatePatientBooking) {
+    return (
+      <DoctorProfileScreen
+        accessToken={accessToken}
+        doctorId={selectedDoctorProfileId}
+        colors={colors}
+        onBack={() => setSelectedDoctorProfileId(null)}
+        onSelect={() => {
+          setDraft(current => ({
+            ...current,
+            doctorId: selectedDoctorProfileId,
+          }));
+          setSelectedDoctorProfileId(null);
+        }}
+      />
+    );
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.content}
@@ -248,6 +271,7 @@ export function BookingScreen({
               isSaving={isSaving}
               onCancel={() => setFormOpen(false)}
               onChange={setDraft}
+              onOpenDoctorProfile={setSelectedDoctorProfileId}
               onSave={save}
             />
           ) : null}
@@ -285,6 +309,7 @@ function BookingForm({
   isSaving,
   onCancel,
   onChange,
+  onOpenDoctorProfile,
   onSave,
 }: {
   colors: MediCareColors;
@@ -293,6 +318,7 @@ function BookingForm({
   isSaving: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<CreateBookingRequest>>;
+  onOpenDoctorProfile: (id: number) => void;
   onSave: () => void;
 }) {
   return (
@@ -309,51 +335,62 @@ function BookingForm({
         contentContainerStyle={styles.doctorRow}
       >
         {doctors.map(doctor => (
-          <Pressable
-            key={doctor.id}
-            accessibilityLabel={`Chọn bác sĩ ${doctor.fullName}`}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: draft.doctorId === doctor.id }}
-            onPress={() =>
-              onChange(current => ({ ...current, doctorId: doctor.id }))
-            }
-            style={[
-              styles.doctorChip,
-              {
-                backgroundColor:
-                  draft.doctorId === doctor.id
-                    ? colors.primary
-                    : colors.surfaceLow,
-              },
-            ]}
-          >
-            <Text
+          <View key={doctor.id} style={styles.doctorOption}>
+            <Pressable
+              accessibilityLabel={`Chọn bác sĩ ${doctor.fullName}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: draft.doctorId === doctor.id }}
+              onPress={() =>
+                onChange(current => ({ ...current, doctorId: doctor.id }))
+              }
               style={[
-                styles.doctorName,
+                styles.doctorChip,
                 {
-                  color:
+                  backgroundColor:
                     draft.doctorId === doctor.id
-                      ? colors.onPrimary
-                      : colors.text,
+                      ? colors.primary
+                      : colors.surfaceLow,
                 },
               ]}
             >
-              {doctor.fullName}
-            </Text>
-            <Text
-              style={[
-                styles.doctorMeta,
-                {
-                  color:
-                    draft.doctorId === doctor.id
-                      ? colors.primarySoft
-                      : colors.textSecondary,
-                },
-              ]}
+              <Text
+                style={[
+                  styles.doctorName,
+                  {
+                    color:
+                      draft.doctorId === doctor.id
+                        ? colors.onPrimary
+                        : colors.text,
+                  },
+                ]}
+              >
+                {doctor.fullName}
+              </Text>
+              <Text
+                style={[
+                  styles.doctorMeta,
+                  {
+                    color:
+                      draft.doctorId === doctor.id
+                        ? colors.primarySoft
+                        : colors.textSecondary,
+                  },
+                ]}
+              >
+                {doctor.specialty || doctor.hospitalName || 'Bác sĩ'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Xem hồ sơ bác sĩ ${doctor.fullName}`}
+              onPress={() => onOpenDoctorProfile(doctor.id)}
+              style={styles.profileLink}
             >
-              {doctor.specialty || doctor.hospitalName || 'Bác sĩ'}
-            </Text>
-          </Pressable>
+              <Text style={[styles.doctorMeta, { color: colors.primary }]}>
+                Xem hồ sơ
+              </Text>
+            </Pressable>
+          </View>
         ))}
       </ScrollView>
       <Field
@@ -653,7 +690,13 @@ const styles = StyleSheet.create({
   form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   formTitle: typography.title,
   doctorRow: { gap: spacing.sm },
+  doctorOption: { gap: spacing.xs },
   doctorChip: { borderRadius: radius.md, padding: spacing.sm, minWidth: 150 },
+  profileLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   doctorName: typography.label,
   doctorMeta: { ...typography.bodySmall, marginTop: 2 },
   field: { gap: spacing.xs },
