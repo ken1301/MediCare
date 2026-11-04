@@ -76,7 +76,7 @@ describe('ADMIN eKYC screen', () => {
         renderer.unmount();
       }
     });
-    jest.clearAllMocks();
+    jest.resetAllMocks();
   });
 
   it('shows pending data and loads private media through the device backend with ADMIN auth', async () => {
@@ -112,12 +112,12 @@ describe('ADMIN eKYC screen', () => {
     expect(approveDoctorVerification).not.toHaveBeenCalled();
     expect(
       renderer.root.findAllByProps({
-        children: 'Vui lòng nhập phạm vi đã xác minh.',
+        children: 'Thiếu phạm vi.',
       }),
     ).not.toHaveLength(0);
     expect(
       renderer.root.findAllByProps({
-        children: 'Vui lòng nhập ghi chú rà soát.',
+        children: 'Thiếu ghi chú.',
       }),
     ).not.toHaveLength(0);
 
@@ -131,7 +131,7 @@ describe('ADMIN eKYC screen', () => {
     expect(approveDoctorVerification).not.toHaveBeenCalled();
     expect(
       renderer.root.findAllByProps({
-        children: 'Vui lòng nhập ghi chú rà soát.',
+        children: 'Thiếu ghi chú.',
       }),
     ).not.toHaveLength(0);
 

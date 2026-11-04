@@ -449,17 +449,16 @@ export function CommunityScreen({
           onChange={setSection}
         />
         <View style={styles.wikiBody}>
-          <View style={[styles.wikiEmpty, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.wikiIcon, { color: colors.textMuted }]}>
-              ▤
-            </Text>
-            <Text style={[styles.wikiTitle, { color: colors.text }]}>
-              Chưa có bài viết
-            </Text>
-            <Text style={[styles.wikiText, { color: colors.textMuted }]}>
-              Nội dung wiki sẽ hiển thị tại đây khi bác sĩ đăng bài.
-            </Text>
-          </View>
+          <Empty
+            colors={colors}
+            title="Chưa có bài viết"
+            text="Nội dung cẩm nang sẽ xuất hiện khi có bài viết mới."
+            actionLabel="Khám phá hội nhóm"
+            onAction={() => {
+              setSection('groups');
+              setMode('discover');
+            }}
+          />
         </View>
       </View>
     );
@@ -564,7 +563,31 @@ export function CommunityScreen({
             ))}
           </ScrollView>
           {!selectedGroup ? (
-            <Empty colors={colors} text="Chưa có nhóm phù hợp." />
+            <Empty
+              colors={colors}
+              title={groups.length ? 'Chọn một nhóm' : 'Chưa có nhóm nào'}
+              text={
+                groups.length
+                  ? 'Chọn nhóm phía trên để xem bảng tin.'
+                  : mode === 'mine'
+                  ? 'Bạn chưa tham gia nhóm nào. Hãy khám phá nhóm để bắt đầu.'
+                  : 'Chưa tìm thấy nhóm phù hợp lúc này.'
+              }
+              actionLabel={
+                groups.length
+                  ? undefined
+                  : mode === 'mine'
+                  ? 'Khám phá nhóm'
+                  : 'Tải lại danh sách'
+              }
+              onAction={
+                groups.length
+                  ? undefined
+                  : mode === 'mine'
+                  ? () => setMode('discover')
+                  : loadGroups
+              }
+            />
           ) : (
             <>
               <View style={styles.sectionHeader}>
@@ -863,10 +886,27 @@ export function CommunityScreen({
                     </React.Fragment>
                   ))}
                 </ScrollView>
-              ) : !isModerationOpen ? (
+              ) : !isModerationOpen && !isFormOpen ? (
                 <Empty
                   colors={colors}
-                  text="Chưa có bài viết trong nhóm này."
+                  title={
+                    selectedGroup.joined
+                      ? 'Chưa có bài viết'
+                      : 'Tham gia nhóm để xem bài viết'
+                  }
+                  text={
+                    selectedGroup.joined
+                      ? 'Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.'
+                      : 'Bài viết sẽ hiển thị sau khi bạn tham gia nhóm.'
+                  }
+                  actionLabel={
+                    selectedGroup.joined ? 'Tạo bài viết' : 'Tham gia nhóm'
+                  }
+                  onAction={() =>
+                    selectedGroup.joined
+                      ? setFormOpen(true)
+                      : join(selectedGroup)
+                  }
                 />
               ) : null}
             </>
@@ -1216,15 +1256,40 @@ function Field({
     </View>
   );
 }
-function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
+function Empty({
+  colors,
+  text,
+  title = 'Chưa có dữ liệu',
+  actionLabel,
+  onAction,
+}: {
+  colors: MediCareColors;
+  text: string;
+  title?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        Chưa có dữ liệu
-      </Text>
+      <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {text}
       </Text>
+      {actionLabel && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onAction}
+          style={({ pressed }) => [
+            styles.emptyAction,
+            { backgroundColor: colors.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.emptyActionText, { color: colors.onPrimary }]}>
+            {actionLabel}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1249,16 +1314,7 @@ const styles = StyleSheet.create({
   primaryTabText: { ...typography.label, paddingBottom: 10 },
   primaryIndicator: { height: 3, alignSelf: 'stretch' },
   transparentIndicator: { backgroundColor: 'transparent' },
-  wikiBody: { flex: 1, justifyContent: 'center' },
-  wikiEmpty: {
-    borderRadius: radius.md,
-    padding: 30,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  wikiIcon: { fontSize: 44, lineHeight: 50 },
-  wikiTitle: typography.title,
-  wikiText: { ...typography.body, textAlign: 'center' },
+  wikiBody: { flex: 1 },
   header: {
     minHeight: 58,
     flexDirection: 'row',
@@ -1275,7 +1331,7 @@ const styles = StyleSheet.create({
   },
   modeButton: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1302,8 +1358,8 @@ const styles = StyleSheet.create({
   sectionTitle: typography.title,
   sectionMeta: typography.bodySmall,
   addButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1385,7 +1441,7 @@ const styles = StyleSheet.create({
   },
   cancelText: typography.label,
   saveButton: {
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: radius.pill,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
@@ -1397,7 +1453,7 @@ const styles = StyleSheet.create({
   postMeta: typography.bodySmall,
   postContent: { ...typography.body, marginTop: spacing.xs },
   postActions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm },
-  actionButton: { minHeight: 44, justifyContent: 'center' },
+  actionButton: { minHeight: 48, justifyContent: 'center' },
   actionContent: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   actionText: typography.label,
   commentsPanel: {
@@ -1422,13 +1478,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   commentReportButton: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
   commentReportText: typography.bodySmall,
   commentSaveButton: {
-    minHeight: 44,
+    minHeight: 48,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1436,9 +1492,20 @@ const styles = StyleSheet.create({
   },
   empty: {
     borderRadius: radius.md,
-    padding: spacing.lg,
-    marginTop: spacing.md,
+    padding: spacing.md,
+    marginTop: spacing.sm,
+    gap: spacing.xs,
   },
   emptyTitle: typography.title,
-  emptyText: { ...typography.body, marginTop: spacing.xs },
+  emptyText: typography.bodySmall,
+  emptyAction: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
+  },
+  emptyActionText: typography.label,
 });

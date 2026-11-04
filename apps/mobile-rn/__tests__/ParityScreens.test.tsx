@@ -123,9 +123,6 @@ describe('legacy visual hierarchy contracts', () => {
         renderer!.root.findByProps({ accessibilityLabel: label }).props
           .accessibilityRole,
       ).toBe('tab');
-      expect(
-        renderer!.root.findByProps({ children: label }).props.numberOfLines,
-      ).toBe(2);
     }
   });
 
@@ -244,17 +241,19 @@ describe('legacy visual hierarchy contracts', () => {
       );
     });
 
-    expect(
-      renderer!.root.findAllByProps({ children: 'AI Care' }),
-    ).not.toHaveLength(0);
+    expect(renderer!.root.findAllByProps({ children: 'AI Care' })).toHaveLength(
+      0,
+    );
     expect(
       renderer!.root.findAllByProps({ children: 'BS. RN Demo Doctor' }),
     ).not.toHaveLength(0);
     await ReactTestRenderer.act(() => {
       renderer!.root
-        .findByProps({
-          accessibilityLabel: 'Mở tư vấn với RN Demo Doctor',
-        })
+        .find(node =>
+          String(node.props.accessibilityLabel ?? '').startsWith(
+            'Mở tư vấn với RN Demo Doctor.',
+          ),
+        )
         .props.onPress();
     });
     expect(openConsultation).toHaveBeenCalledWith(
@@ -318,15 +317,13 @@ describe('legacy visual hierarchy contracts', () => {
       renderer!.root.findAllByProps({ children: 'Chờ xác nhận' }),
     ).not.toHaveLength(0);
     expect(
-      renderer!.root.findAllByProps({
-        children: 'Đang chờ bác sĩ xác nhận yêu cầu',
-      }),
-    ).not.toHaveLength(0);
-    expect(
-      renderer!.root.findByProps({
-        accessibilityLabel: 'RN Pending Doctor, Chờ xác nhận',
-      }).props.disabled,
-    ).toBe(true);
+      renderer!.root.find(
+        node =>
+          String(node.props.accessibilityLabel ?? '').startsWith(
+            'RN Pending Doctor.',
+          ) && node.props.disabled === true,
+      ).props.accessibilityLabel,
+    ).toContain('Chờ xác nhận');
     expect(openConsultation).not.toHaveBeenCalled();
   });
 
@@ -363,10 +360,16 @@ describe('legacy visual hierarchy contracts', () => {
     });
 
     expect(
-      renderer!.root.findAllByProps({
-        children: 'Đang chờ bạn xác nhận yêu cầu',
-      }),
+      renderer!.root.findAllByProps({ children: 'Chờ xác nhận' }),
     ).not.toHaveLength(0);
+    expect(
+      renderer!.root.find(
+        node =>
+          String(node.props.accessibilityLabel ?? '').startsWith(
+            'RN Demo Patient.',
+          ) && node.props.disabled === true,
+      ).props.accessibilityLabel,
+    ).toContain('Chờ xác nhận');
     expect(openConsultation).not.toHaveBeenCalled();
   });
 
@@ -442,7 +445,9 @@ describe('legacy visual hierarchy contracts', () => {
     });
 
     expect(
-      renderer!.root.findAllByProps({ children: 'Lịch uống thuốc' }),
+      renderer!.root.findAll(node =>
+        ['Lịch uống thuốc', 'Lịch thuốc'].includes(node.props.children),
+      ),
     ).not.toHaveLength(0);
     expect(
       renderer!.root.findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })

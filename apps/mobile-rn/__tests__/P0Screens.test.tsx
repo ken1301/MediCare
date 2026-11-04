@@ -140,7 +140,7 @@ describe('P0 screen component states', () => {
     expect(getFamilyDetail).not.toHaveBeenCalled();
     expect(
       renderer!.root.findAllByProps({
-        children: 'Chưa có lịch chăm sóc hôm nay',
+        children: 'Hôm nay chưa có lịch',
       }),
     ).not.toHaveLength(0);
     expect(
@@ -493,7 +493,7 @@ describe('P0 screen component states', () => {
           Array.isArray(node.props.children)
             ? node.props.children.join('')
             : node.props.children ?? '',
-        ).includes('2 thành viên'),
+        ).includes('2 tài khoản'),
       ),
     ).not.toHaveLength(0);
     expect(

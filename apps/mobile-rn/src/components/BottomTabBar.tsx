@@ -1,5 +1,11 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { Glyph } from '../ui/Glyph';
 import { MediCareColors, radius } from '../theme/tokens';
 
@@ -8,13 +14,45 @@ export type MainTab = 'home' | 'family' | 'community' | 'messages' | 'profile';
 const tabs: Array<{
   key: MainTab;
   label: string;
+  shortLabel: string;
+  smallestLabel: string;
   glyph: Parameters<typeof Glyph>[0]['name'];
 }> = [
-  { key: 'home', label: 'Trang chủ', glyph: 'home' },
-  { key: 'family', label: 'Gia đình', glyph: 'family' },
-  { key: 'community', label: 'Cộng đồng', glyph: 'community' },
-  { key: 'messages', label: 'Tin nhắn', glyph: 'messages' },
-  { key: 'profile', label: 'Tôi', glyph: 'profile' },
+  {
+    key: 'home',
+    label: 'Trang chủ',
+    shortLabel: 'Nhà',
+    smallestLabel: 'Nhà',
+    glyph: 'home',
+  },
+  {
+    key: 'family',
+    label: 'Gia đình',
+    shortLabel: 'Gia',
+    smallestLabel: 'Gia',
+    glyph: 'family',
+  },
+  {
+    key: 'community',
+    label: 'Cộng đồng',
+    shortLabel: 'Nhóm',
+    smallestLabel: 'Hội',
+    glyph: 'community',
+  },
+  {
+    key: 'messages',
+    label: 'Tin nhắn',
+    shortLabel: 'Tin',
+    smallestLabel: 'Tin',
+    glyph: 'messages',
+  },
+  {
+    key: 'profile',
+    label: 'Tôi',
+    shortLabel: 'Tôi',
+    smallestLabel: 'Tôi',
+    glyph: 'profile',
+  },
 ];
 
 export function BottomTabBar({
@@ -26,6 +64,8 @@ export function BottomTabBar({
   colors: MediCareColors;
   onSelect: (tab: MainTab) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactLabels = width < 390 || fontScale >= 1.3;
   return (
     <View
       style={[
@@ -57,13 +97,17 @@ export function BottomTabBar({
               />
             </View>
             <Text
-              numberOfLines={2}
+              numberOfLines={1}
               style={[
                 styles.label,
                 { color: selected ? colors.primary : colors.textMuted },
               ]}
             >
-              {tab.label}
+              {fontScale >= 1.8
+                ? tab.smallestLabel
+                : compactLabels
+                ? tab.shortLabel
+                : tab.label}
             </Text>
           </Pressable>
         );
@@ -100,9 +144,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
-    minHeight: 48,
+    marginTop: 4,
     textAlign: 'center',
-    textAlignVertical: 'top',
     width: '100%',
   },
   pressed: {

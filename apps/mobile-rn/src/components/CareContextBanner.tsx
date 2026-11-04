@@ -24,7 +24,7 @@ export function CareContextBanner({
     <View
       accessible
       accessibilityLabel={`Đang chăm sóc ${profileName}${
-        familyName ? `, trong gia đình ${familyName}` : ''
+        familyName ? `, trong gia đình ${familyName}` : ', trong hồ sơ cá nhân'
       }${canEdit ? '' : ', chỉ xem'}`}
       style={[
         styles.banner,
@@ -39,11 +39,9 @@ export function CareContextBanner({
       </View>
       <View style={styles.content}>
         <Text style={[styles.label, { color: colors.primaryStrong }]}>
-          {familyName ? `GIA ĐÌNH · ${familyName}` : 'ĐANG CHĂM SÓC'}
+          {familyName ? `GIA ĐÌNH · ${familyName}` : 'HỒ SƠ CÁ NHÂN'}
         </Text>
-        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
-          {profileName}
-        </Text>
+        <Text style={[styles.name, { color: colors.text }]}>{profileName}</Text>
         {!canEdit ? (
           <Text style={[styles.readOnly, { color: colors.textSecondary }]}>
             Chỉ xem

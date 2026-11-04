@@ -10,6 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import type { Booking } from './src/api/booking';
+import { getMyFamilies } from './src/api/family';
 import { configureAuthRecovery } from './src/api/http';
 import {
   hasCompletedOnboarding,
@@ -78,6 +79,10 @@ function App() {
   >(null);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [activeFamilyId, setActiveFamilyId] = useState<number | null>(null);
+  const [activeFamilyLabel, setActiveFamilyLabel] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   const [selectedCareProfile, setSelectedCareProfile] =
     useState<SelectedCareProfile | null>(null);
   const careContextGeneration = useRef(0);
@@ -101,6 +106,13 @@ function App() {
   const careProfile = session
     ? resolveCareProfile(session, activeFamilyId, selectedCareProfile)
     : { profileId: null, fullName: '', canEdit: false };
+  const activeCareFamilyName =
+    careProfile.familyName ??
+    (activeFamilyId
+      ? activeFamilyLabel?.id === activeFamilyId
+        ? activeFamilyLabel.name
+        : 'Đang tải gia đình'
+      : undefined);
 
   function persistCareContext(
     familyId: number | null,
@@ -227,6 +239,29 @@ function App() {
     };
   }, [session?.user.id]);
 
+  useEffect(() => {
+    const accessToken = session?.accessToken;
+    if (!accessToken || !activeFamilyId) {
+      setActiveFamilyLabel(null);
+      return;
+    }
+    let active = true;
+    getMyFamilies(accessToken)
+      .then(families => {
+        if (!active) return;
+        const family = families.find(item => item.id === activeFamilyId);
+        setActiveFamilyLabel(
+          family ? { id: family.id, name: family.name } : null,
+        );
+      })
+      .catch(() => {
+        if (active) setActiveFamilyLabel(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.accessToken, activeFamilyId]);
+
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
@@ -313,6 +348,7 @@ function App() {
                 }
                 profileId={careProfile.profileId}
                 familyId={activeFamilyId}
+                familyName={activeCareFamilyName}
                 profileName={careProfile.fullName}
                 canEdit={careProfile.canEdit}
               />
@@ -331,6 +367,7 @@ function App() {
                 onBack={() => setActiveOverlay(null)}
                 profileId={careProfile.profileId}
                 familyId={activeFamilyId}
+                familyName={activeCareFamilyName}
                 profileName={careProfile.fullName}
                 canEdit={careProfile.canEdit}
               />
@@ -342,6 +379,7 @@ function App() {
                 onBack={() => setActiveOverlay(null)}
                 profileId={careProfile.profileId}
                 familyId={activeFamilyId}
+                familyName={activeCareFamilyName}
                 profileName={careProfile.fullName}
                 canEdit={careProfile.canEdit}
               />
@@ -353,6 +391,7 @@ function App() {
                 onBack={() => setActiveOverlay(null)}
                 profileId={careProfile.profileId}
                 familyId={activeFamilyId}
+                familyName={activeCareFamilyName}
                 profileName={careProfile.fullName}
                 canEdit={careProfile.canEdit}
               />
@@ -364,7 +403,7 @@ function App() {
                 onBack={() => setActiveOverlay(null)}
                 profileId={careProfile.profileId}
                 profileName={careProfile.fullName}
-                familyName={careProfile.familyName}
+                familyName={activeCareFamilyName}
                 familyId={activeFamilyId}
                 canEdit={careProfile.canEdit}
                 role={session.user.role}
@@ -396,6 +435,7 @@ function App() {
                 colors={colors}
                 profileId={careProfile.profileId}
                 familyId={activeFamilyId}
+                familyName={activeCareFamilyName}
                 profileName={careProfile.fullName}
                 canEdit={careProfile.canEdit}
                 onBack={() => setActiveOverlay(null)}

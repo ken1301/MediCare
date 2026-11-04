@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -43,6 +44,7 @@ export function MedicationScreen({
   profileId,
   familyId,
   profileName,
+  familyName,
   canEdit = true,
   onBack,
   onOpenOcr,
@@ -52,6 +54,7 @@ export function MedicationScreen({
   profileId?: number | null;
   familyId?: number | null;
   profileName?: string;
+  familyName?: string;
   canEdit?: boolean;
   onBack?: () => void;
   onOpenOcr?: () => void;
@@ -69,6 +72,8 @@ export function MedicationScreen({
   );
   const [isSaving, setSaving] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width <= 380 || fontScale >= 1.5;
 
   const load = useCallback(async () => {
     if (!profileId) {
@@ -200,26 +205,34 @@ export function MedicationScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        {onBack ? (
-          <Pressable
-            accessibilityLabel="Quay lại"
-            accessibilityRole="button"
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <Text style={[styles.backText, { color: colors.primary }]}>←</Text>
-          </Pressable>
-        ) : null}
-        <IconTile domain="medication" icon="medicine" size="sm" />
-        <View style={styles.headerBody}>
+      <View style={[styles.header, compactHeader && styles.headerCompact]}>
+        <View style={styles.headerControls}>
+          {onBack ? (
+            <Pressable
+              accessibilityLabel="Quay lại"
+              accessibilityRole="button"
+              onPress={onBack}
+              style={styles.backButton}
+            >
+              <Text style={[styles.backText, { color: colors.primary }]}>
+                ←
+              </Text>
+            </Pressable>
+          ) : null}
+          <IconTile domain="medication" icon="medicine" size="sm" />
+        </View>
+        <View
+          style={[styles.headerBody, compactHeader && styles.headerBodyCompact]}
+        >
           <Text style={[styles.title, { color: colors.text }]}>
-            Lịch uống thuốc
+            {compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
           </Text>
           <Text
             style={[styles.headerSubtitle, { color: colors.textSecondary }]}
           >
-            Liều dùng và giờ uống theo hồ sơ đang xem
+            {compactHeader
+              ? 'Theo hồ sơ đang xem'
+              : 'Liều dùng và giờ uống theo hồ sơ đang xem'}
           </Text>
         </View>
       </View>
@@ -233,6 +246,7 @@ export function MedicationScreen({
         <CareContextBanner
           colors={colors}
           profileName={profileName}
+          familyName={familyName}
           canEdit={canEdit}
         />
         {error ? (
@@ -292,11 +306,14 @@ export function MedicationScreen({
           <View
             style={[styles.emptySchedule, { backgroundColor: colors.surface }]}
           >
+            <Text style={[styles.emptyScheduleTitle, { color: colors.text }]}>
+              Chưa có lịch thuốc
+            </Text>
             <Text
               style={[styles.emptyScheduleText, { color: colors.textMuted }]}
             >
               {canEdit
-                ? 'Chưa có lịch thuốc. Tạo lịch để theo dõi giờ uống.'
+                ? 'Tạo lịch để theo dõi giờ uống.'
                 : 'Chưa có lịch thuốc cho hồ sơ này.'}
             </Text>
             {canEdit ? (
@@ -968,7 +985,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
   },
+  headerCompact: {
+    minHeight: 0,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  headerControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   headerBody: { flex: 1 },
+  headerBodyCompact: { flex: 0 },
   headerSubtitle: typography.bodySmall,
   content: {
     paddingHorizontal: spacing.md,
@@ -1000,15 +1030,15 @@ const styles = StyleSheet.create({
   sectionTitle: { ...typography.section, marginTop: spacing.sm },
   emptySchedule: {
     borderRadius: radius.card,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
-    alignItems: 'center',
-    gap: spacing.md,
+    padding: spacing.md,
+    alignItems: 'flex-start',
+    gap: spacing.xs,
   },
-  emptyScheduleText: { ...typography.body, textAlign: 'center' },
+  emptyScheduleTitle: typography.title,
+  emptyScheduleText: { ...typography.bodySmall },
   createFirstButton: {
-    minHeight: 52,
-    minWidth: 218,
+    minHeight: 48,
+    alignSelf: 'flex-start',
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

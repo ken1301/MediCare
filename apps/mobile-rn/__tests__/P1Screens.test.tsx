@@ -121,7 +121,7 @@ describe('P1 screen source states', () => {
     expect(administerDose).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1' })
+        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1 *' })
         .props.onChangeText('31/02/2026');
     });
     await ReactTestRenderer.act(async () => {
@@ -132,7 +132,7 @@ describe('P1 screen source states', () => {
     expect(administerDose).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1' })
+        .findByProps({ accessibilityLabel: 'Ngày đã tiêm mũi 1 *' })
         .props.onChangeText('01/01/2026');
     });
     await ReactTestRenderer.act(async () => {

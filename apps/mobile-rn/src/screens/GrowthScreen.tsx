@@ -35,6 +35,7 @@ export function GrowthScreen({
   accessToken,
   profileId,
   familyId,
+  familyName,
   profileName,
   canEdit = true,
   onBack,
@@ -43,6 +44,7 @@ export function GrowthScreen({
   accessToken: string;
   profileId?: number | null;
   familyId?: number | null;
+  familyName?: string;
   profileName?: string;
   canEdit?: boolean;
   onBack: () => void;
@@ -172,6 +174,7 @@ export function GrowthScreen({
       </View>
       <CareContextBanner
         colors={colors}
+        familyName={familyName}
         profileName={profileName}
         canEdit={canEdit}
       />

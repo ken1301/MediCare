@@ -34,7 +34,6 @@ export function MessagesScreen({
   role: AuthSession['user']['role'];
   onOpenConsultation: (booking: Booking) => void;
 }) {
-  const [tab, setTab] = useState<'ai' | 'doctor'>('doctor');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,111 +76,66 @@ export function MessagesScreen({
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
-        {(
-          [
-            ['ai', 'AI Care'],
-            ['doctor', 'Bác sĩ'],
-          ] as const
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            accessibilityLabel={label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === key }}
-            onPress={() => setTab(key)}
-            style={styles.tab}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                { color: tab === key ? colors.primary : colors.textMuted },
-              ]}
-            >
-              {label}
-            </Text>
-            <View
-              style={[
-                styles.indicator,
-                { backgroundColor: colors.primary },
-                tab !== key && styles.transparentIndicator,
-              ]}
-            />
-          </Pressable>
-        ))}
+      <View style={styles.heading}>
+        <Text style={[styles.headingText, { color: colors.text }]}>
+          Tư vấn bác sĩ
+        </Text>
       </View>
-
-      {tab === 'ai' ? (
-        <View style={styles.aiBody}>
-          <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              AI Care đang tạm tắt
+      <ScrollView contentContainerStyle={styles.content}>
+        {error ? (
+          <Pressable
+            accessibilityLabel="Thử tải lại danh sách tư vấn"
+            accessibilityRole="button"
+            onPress={load}
+            style={[styles.emptyCard, { backgroundColor: colors.surface }]}
+          >
+            <Text style={[styles.emptyTitle, { color: colors.error }]}>
+              {error}
             </Text>
-            <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-              Tính năng sẽ được mở lại khi hoàn tất kiểm thử an toàn.
+            <Text style={[styles.retry, { color: colors.primary }]}>
+              Thử lại
             </Text>
-          </View>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {error ? (
-            <Pressable
-              accessibilityLabel="Thử tải lại danh sách tư vấn"
-              accessibilityRole="button"
-              onPress={load}
-              style={[styles.emptyCard, { backgroundColor: colors.surface }]}
-            >
-              <Text style={[styles.emptyTitle, { color: colors.error }]}>
-                {error}
-              </Text>
-              <Text style={[styles.retry, { color: colors.primary }]}>
-                Thử lại
-              </Text>
-            </Pressable>
-          ) : isLoading ? (
-            <ActivityIndicator color={colors.primary} style={styles.loader} />
-          ) : (
-            <>
-              <BookingSection
-                bookings={pending}
-                colors={colors}
-                heading="Chờ xác nhận"
-                role={role}
-                onOpen={onOpenConsultation}
-              />
-              <BookingSection
-                bookings={active}
-                colors={colors}
-                heading="Đang tư vấn"
-                role={role}
-                onOpen={onOpenConsultation}
-              />
-              <BookingSection
-                bookings={ended}
-                colors={colors}
-                heading="Đã kết thúc"
-                role={role}
-                onOpen={onOpenConsultation}
-              />
-              {bookings.length === 0 ? (
-                <View
-                  style={[
-                    styles.emptyCard,
-                    { backgroundColor: colors.surface },
-                  ]}
-                >
-                  <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                    Chưa có cuộc tư vấn
-                  </Text>
-                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                    Các cuộc tư vấn với bác sĩ sẽ hiển thị tại đây.
-                  </Text>
-                </View>
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-      )}
+          </Pressable>
+        ) : isLoading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : (
+          <>
+            <BookingSection
+              bookings={pending}
+              colors={colors}
+              heading="Chờ xác nhận"
+              role={role}
+              onOpen={onOpenConsultation}
+            />
+            <BookingSection
+              bookings={active}
+              colors={colors}
+              heading="Đang tư vấn"
+              role={role}
+              onOpen={onOpenConsultation}
+            />
+            <BookingSection
+              bookings={ended}
+              colors={colors}
+              heading="Đã kết thúc"
+              role={role}
+              onOpen={onOpenConsultation}
+            />
+            {bookings.length === 0 ? (
+              <View
+                style={[styles.emptyCard, { backgroundColor: colors.surface }]}
+              >
+                <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                  Chưa có cuộc tư vấn
+                </Text>
+                <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                  Các cuộc tư vấn với bác sĩ sẽ hiển thị tại đây.
+                </Text>
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -221,15 +175,35 @@ function BookingSection({
             : booking.doctorFullName || 'Bác sĩ MediCare';
         const status = statusLabel(booking.status);
         const canOpen = canOpenConsultation(booking);
-        const isPending = booking.status.toUpperCase() === 'PENDING';
+        const context = [
+          booking.healthProfileName
+            ? `Hồ sơ · ${booking.healthProfileName}`
+            : null,
+          booking.familyName ? `Gia đình · ${booking.familyName}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const time = bookingTimeLabel(booking);
+        const topic = booking.note?.trim();
+        const spokenDetails = [
+          context,
+          time,
+          topic ? `Chủ đề · ${topic}` : null,
+          status,
+        ]
+          .filter(Boolean)
+          .join('. ');
         return (
           <Pressable
             key={booking.id}
             accessibilityLabel={
-              canOpen ? `Mở tư vấn với ${name}` : `${name}, ${status}`
+              canOpen
+                ? `Mở tư vấn với ${name}. ${spokenDetails}`
+                : `${name}. ${spokenDetails}`
             }
             accessibilityRole={canOpen ? 'button' : undefined}
             accessibilityState={{ disabled: !canOpen }}
+            accessibilityHint={canOpen ? 'Mở chi tiết cuộc tư vấn' : undefined}
             disabled={!canOpen}
             onPress={canOpen ? () => onOpen(booking) : undefined}
             style={({ pressed }) => [
@@ -252,27 +226,30 @@ function BookingSection({
               >
                 {role === 'DOCTOR' ? name : `BS. ${name}`}
               </Text>
-              <Text style={[styles.bookingHint, { color: colors.textMuted }]}>
-                {isPending
-                  ? role === 'DOCTOR'
-                    ? 'Đang chờ bạn xác nhận yêu cầu'
-                    : 'Đang chờ bác sĩ xác nhận yêu cầu'
-                  : heading === 'Đang tư vấn'
-                  ? 'Chạm để tiếp tục cuộc tư vấn'
-                  : 'Phiên tư vấn đã lưu trữ'}
-              </Text>
-              {booking.healthProfileName ? (
+              {context ? (
                 <Text
-                  style={[styles.bookingHint, { color: colors.textSecondary }]}
+                  style={[
+                    styles.bookingDetail,
+                    { color: colors.textSecondary },
+                  ]}
                 >
-                  Hồ sơ · {booking.healthProfileName}
+                  {context}
                 </Text>
               ) : null}
-              {booking.familyName ? (
+              <Text
+                style={[styles.bookingDetail, { color: colors.textSecondary }]}
+              >
+                {time}
+              </Text>
+              {topic ? (
                 <Text
-                  style={[styles.bookingHint, { color: colors.textSecondary }]}
+                  numberOfLines={2}
+                  style={[
+                    styles.bookingDetail,
+                    { color: colors.textSecondary },
+                  ]}
                 >
-                  Gia đình · {booking.familyName}
+                  Chủ đề · {topic}
                 </Text>
               ) : null}
               {compactBookingCard ? (
@@ -306,6 +283,32 @@ function BookingSection({
       })}
     </View>
   );
+}
+
+function bookingTimeLabel(booking: Booking) {
+  if (booking.scheduledAt) {
+    return `Lịch hẹn · ${formatBookingDate(booking.scheduledAt)}`;
+  }
+  if (booking.preferredTimeNote?.trim()) {
+    return `Giờ mong muốn · ${booking.preferredTimeNote.trim()}`;
+  }
+  if (booking.createdAt) {
+    return `Gửi lúc · ${formatBookingDate(booking.createdAt)}`;
+  }
+  return 'Chưa có thời gian';
+}
+
+function formatBookingDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
 }
 
 function sectionColor(heading: string, colors: MediCareColors) {
@@ -356,11 +359,8 @@ function statusLabel(status: string) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  tabs: { minHeight: 50, flexDirection: 'row' },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  tabText: { ...typography.label, paddingBottom: 10 },
-  indicator: { height: 3, alignSelf: 'stretch' },
-  transparentIndicator: { backgroundColor: 'transparent' },
+  heading: { paddingHorizontal: 16, paddingVertical: spacing.sm },
+  headingText: { ...typography.section },
   content: { padding: 16, paddingBottom: spacing.xxl, gap: 24 },
   section: { gap: 12 },
   sectionTitle: { ...typography.title, fontSize: 17, lineHeight: 22 },
@@ -383,13 +383,12 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 22, lineHeight: 26, fontWeight: '800' },
   bookingBody: { flex: 1, gap: 4 },
   bookingName: { ...typography.title, fontSize: 17, lineHeight: 22 },
-  bookingHint: typography.bodySmall,
+  bookingDetail: typography.bodySmall,
   bookingStatus: { ...typography.label, maxWidth: 92, textAlign: 'right' },
   bookingStatusCompact: { maxWidth: '100%', textAlign: 'left' },
-  aiBody: { flex: 1, justifyContent: 'center', padding: 20 },
   emptyCard: {
     borderRadius: radius.md,
-    padding: 26,
+    padding: spacing.md,
     alignItems: 'center',
     gap: 8,
   },

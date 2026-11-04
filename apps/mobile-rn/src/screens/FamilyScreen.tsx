@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -58,6 +59,8 @@ export function FamilyScreen({
   onOpenChat?: (family: { id: number; name: string }) => void;
   onOpenMedicine?: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactLayout = width < 390 || fontScale >= 1.3;
   const [section, setSection] = useState<FamilySection>('members');
   const [families, setFamilies] = useState<FamilySummary[]>([]);
   const [invitations, setInvitations] = useState<FamilyInvitation[]>([]);
@@ -247,7 +250,13 @@ export function FamilyScreen({
                 { color: section === key ? colors.primary : colors.textMuted },
               ]}
             >
-              {label}
+              {compactLayout
+                ? key === 'members'
+                  ? 'Người'
+                  : key === 'medicine'
+                  ? 'Thuốc'
+                  : 'Chat'
+                : label}
             </Text>
             <View
               style={[
@@ -263,6 +272,7 @@ export function FamilyScreen({
       <ScrollView contentContainerStyle={styles.content}>
         {section === 'members' ? (
           <MembersSection
+            compactLayout={compactLayout}
             action={action}
             actionValue={actionValue}
             colors={colors}
@@ -285,14 +295,36 @@ export function FamilyScreen({
           />
         ) : section === 'medicine' ? (
           <View
-            style={[styles.featureCard, { backgroundColor: colors.surface }]}
+            style={[
+              styles.featureCard,
+              compactLayout && styles.featureCardCompact,
+              { backgroundColor: colors.surface },
+            ]}
           >
-            <IconTile domain="medication" icon="medicine" size="lg" />
-            <Text style={[styles.featureTitle, { color: colors.text }]}>
+            <IconTile
+              domain="medication"
+              icon="medicine"
+              size={compactLayout ? 'sm' : 'lg'}
+            />
+            <Text
+              style={[
+                styles.featureTitle,
+                compactLayout && styles.featureTitleCompact,
+                { color: colors.text },
+              ]}
+            >
               Tủ thuốc gia đình
             </Text>
-            <Text style={[styles.featureText, { color: colors.textSecondary }]}>
-              Quản lý thuốc và lịch uống của các thành viên.
+            <Text
+              style={[
+                styles.featureText,
+                compactLayout && styles.featureTextCompact,
+                { color: colors.textSecondary },
+              ]}
+            >
+              {compactLayout
+                ? 'Thuốc và lịch uống của gia đình.'
+                : 'Quản lý thuốc và lịch uống của các thành viên.'}
             </Text>
             <Pressable
               accessibilityLabel="Mở tủ thuốc"
@@ -306,7 +338,7 @@ export function FamilyScreen({
               <Text
                 style={[styles.featureButtonText, { color: colors.onPrimary }]}
               >
-                Mở tủ thuốc
+                {compactLayout ? 'Xem tủ thuốc' : 'Mở tủ thuốc'}
               </Text>
             </Pressable>
           </View>
@@ -356,6 +388,7 @@ export function FamilyScreen({
 }
 
 function MembersSection({
+  compactLayout,
   action,
   actionValue,
   colors,
@@ -376,6 +409,7 @@ function MembersSection({
   onSelectCareProfile,
   onSubmitAction,
 }: {
+  compactLayout: boolean;
   action: 'create' | 'join' | null;
   actionValue: string;
   colors: MediCareColors;
@@ -548,24 +582,29 @@ function MembersSection({
               pressed && styles.pressed,
             ]}
           >
-            <View
-              style={[
-                styles.familyIcon,
-                isSelected && { backgroundColor: colors.surface },
-              ]}
-            >
-              <Glyph
-                name="home"
-                color={colors.primary}
-                size={isSelected ? 26 : 22}
-              />
-            </View>
+            {!compactLayout ? (
+              <View
+                style={[
+                  styles.familyIcon,
+                  isSelected && { backgroundColor: colors.surface },
+                ]}
+              >
+                <Glyph
+                  name="home"
+                  color={colors.primary}
+                  size={isSelected ? 26 : 22}
+                />
+              </View>
+            ) : null}
             <View style={styles.flex}>
               <Text
                 style={[
                   styles.familyName,
                   isSelected
-                    ? styles.familyNameSelected
+                    ? [
+                        styles.familyNameSelected,
+                        compactLayout && styles.familyNameSelectedCompact,
+                      ]
                     : styles.familyNameCompact,
                   { color: isSelected ? colors.primary : colors.text },
                 ]}
@@ -593,7 +632,7 @@ function MembersSection({
                       },
                     ]}
                   >
-                    {family.memberCount} thành viên
+                    {family.memberCount} tài khoản
                   </Text>
                 </View>
                 <Text
@@ -607,16 +646,6 @@ function MembersSection({
                   {family.myRole === 'OWNER' ? 'Chủ hộ' : 'Thành viên'}
                 </Text>
               </View>
-              {isSelected ? (
-                <Text
-                  style={[
-                    styles.familySubtitle,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  Thành viên và hồ sơ sức khỏe
-                </Text>
-              ) : null}
             </View>
             <Glyph
               name={isSelected ? 'check' : 'arrowRight'}
@@ -951,6 +980,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   familyName: { ...typography.section, fontSize: 16, lineHeight: 22 },
   familyNameSelected: { ...typography.title, fontSize: 22, lineHeight: 29 },
+  familyNameSelectedCompact: { fontSize: 18, lineHeight: 25 },
   familyNameCompact: { ...typography.label, fontSize: 16, lineHeight: 22 },
   familyDetails: {
     flexDirection: 'row',
@@ -1032,8 +1062,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  featureCardCompact: {
+    padding: spacing.md,
+    alignItems: 'flex-start',
+  },
   featureTitle: typography.title,
+  featureTitleCompact: typography.section,
   featureText: { ...typography.bodySmall, textAlign: 'center' },
+  featureTextCompact: { textAlign: 'left' },
   featureButton: {
     minHeight: 48,
     borderRadius: radius.pill,

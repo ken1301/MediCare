@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
+import React, {
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import {
+  AccessibilityInfo,
+  findNodeHandle,
   Keyboard,
   Modal,
   Platform,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import DateTimePicker, {
@@ -36,51 +44,85 @@ type Props = {
   maximumDate?: Date;
   fallbackDate?: Date;
   disabled?: boolean;
+  onChangeText?: (value: string) => void;
+  placeholder?: string;
+  keyboardType?: 'numeric';
+  maxLength?: number;
+};
+
+export type PickerShortcutHandle = {
+  focusForAccessibility: () => void;
 };
 
 /** Keeps typed input available while making the platform picker the primary path. */
-export function PickerShortcut({
-  colors,
-  label,
-  mode,
-  format,
-  value,
-  onChange,
-  minimumDate,
-  maximumDate,
-  fallbackDate,
-  disabled = false,
-}: Props) {
-  const [isOpen, setOpen] = useState(false);
-  const [selection, setSelection] = useState(() => fallbackDate || new Date());
-
-  function open() {
-    Keyboard.dismiss();
-    const selected = clampPickerDate(
-      parsePickerValue(value, format, fallbackDate || new Date()),
-      mode === 'date' ? minimumDate : undefined,
-      mode === 'date' ? maximumDate : undefined,
+export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
+  function PickerShortcutComponent(
+    {
+      colors,
+      label,
+      mode,
+      format,
+      value,
+      onChange,
+      minimumDate,
+      maximumDate,
+      fallbackDate,
+      disabled = false,
+      onChangeText,
+      placeholder,
+      keyboardType,
+      maxLength,
+    },
+    ref,
+  ) {
+    const [isOpen, setOpen] = useState(false);
+    const [selection, setSelection] = useState(
+      () => fallbackDate || new Date(),
     );
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: selected,
-        mode,
-        is24Hour: true,
-        minimumDate,
-        maximumDate,
-        onValueChange: (_event, date) =>
-          onChange(formatPickerValue(date, format)),
-      });
-      return;
-    }
-    setSelection(selected);
-    setOpen(true);
-  }
+    const pickerButtonRef = useRef<React.ElementRef<typeof Pressable> | null>(
+      null,
+    );
 
-  return (
-    <>
+    useImperativeHandle(
+      ref,
+      () => ({
+        focusForAccessibility: () => {
+          const node = findNodeHandle(pickerButtonRef.current);
+          if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+        },
+      }),
+      [],
+    );
+
+    function open() {
+      Keyboard.dismiss();
+      const selected = clampPickerDate(
+        parsePickerValue(value, format, fallbackDate || new Date()),
+        mode === 'date' ? minimumDate : undefined,
+        mode === 'date' ? maximumDate : undefined,
+      );
+      if (Platform.OS === 'android') {
+        DateTimePickerAndroid.open({
+          value: selected,
+          mode,
+          is24Hour: true,
+          minimumDate,
+          maximumDate,
+          onValueChange: (_event, date) =>
+            onChange(formatPickerValue(date, format)),
+        });
+        return;
+      }
+      setSelection(selected);
+      setOpen(true);
+    }
+
+    const pickerButton = (
       <Pressable
-        accessibilityLabel={label}
+        ref={pickerButtonRef}
+        accessibilityLabel={
+          onChangeText ? `Chọn ${label.replace(/\s*\*$/, '')}` : label
+        }
         accessibilityHint={
           value
             ? `Đã chọn ${value}. Nhấn để thay đổi.`
@@ -94,86 +136,142 @@ export function PickerShortcut({
         disabled={disabled}
         onPress={open}
         style={({ pressed }) => [
-          styles.trigger,
-          { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+          onChangeText ? styles.pickerIconButton : styles.trigger,
+          onChangeText
+            ? { backgroundColor: colors.primarySoft }
+            : {
+                borderColor: colors.primary,
+                backgroundColor: colors.primarySoft,
+              },
           pressed && styles.pressed,
           disabled && styles.disabled,
         ]}
       >
-        <View style={styles.triggerContent}>
+        {onChangeText ? (
           <Glyph
             name={mode === 'date' ? 'calendar' : 'clock'}
             color={colors.primary}
             size={20}
           />
-          <Text style={[styles.triggerText, { color: colors.primary }]}>
-            {label}
-            {value ? ` · ${value}` : ''}
-          </Text>
-        </View>
-      </Pressable>
-      {Platform.OS === 'ios' ? (
-        <Modal
-          animationType="slide"
-          transparent
-          visible={isOpen}
-          onRequestClose={() => setOpen(false)}
-        >
-          <View style={styles.modalRoot}>
-            <Pressable
-              accessibilityLabel="Đóng bộ chọn"
-              accessibilityRole="button"
-              onPress={() => setOpen(false)}
-              style={styles.backdrop}
+        ) : (
+          <View style={styles.triggerContent}>
+            <Glyph
+              name={mode === 'date' ? 'calendar' : 'clock'}
+              color={colors.primary}
+              size={20}
             />
-            <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.sheetTitle, { color: colors.text }]}>
-                {label}
-              </Text>
-              <DateTimePicker
-                value={selection}
-                mode={mode}
-                display="spinner"
-                minimumDate={minimumDate}
-                maximumDate={maximumDate}
-                onValueChange={(_event, date) => setSelection(date)}
+            <Text style={[styles.triggerText, { color: colors.primary }]}>
+              {label}
+              {value ? ` · ${value}` : ''}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+    );
+
+    return (
+      <>
+        {onChangeText ? (
+          <View style={styles.field}>
+            <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+              {label}
+            </Text>
+            <View
+              style={[
+                styles.inputRow,
+                {
+                  borderColor: colors.outline,
+                  backgroundColor: colors.background,
+                },
+                disabled && styles.disabled,
+              ]}
+            >
+              <TextInput
+                accessibilityLabel={label}
+                accessibilityState={{ disabled }}
+                editable={!disabled}
+                keyboardType={keyboardType}
+                maxLength={maxLength}
+                onChangeText={onChangeText}
+                placeholder={placeholder}
+                placeholderTextColor={colors.textMuted}
+                style={[styles.manualInput, { color: colors.text }]}
+                value={value}
               />
-              <View style={styles.actions}>
-                <Pressable
-                  accessibilityLabel="Hủy chọn"
-                  accessibilityRole="button"
-                  onPress={() => setOpen(false)}
-                  style={styles.action}
-                >
-                  <Text
-                    style={[styles.actionText, { color: colors.textSecondary }]}
-                  >
-                    Hủy
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityLabel="Áp dụng lựa chọn"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    onChange(formatPickerValue(selection, format));
-                    setOpen(false);
-                  }}
-                  style={[styles.action, { backgroundColor: colors.primary }]}
-                >
-                  <Text
-                    style={[styles.actionText, { color: colors.onPrimary }]}
-                  >
-                    Xong
-                  </Text>
-                </Pressable>
-              </View>
+              {pickerButton}
             </View>
           </View>
-        </Modal>
-      ) : null}
-    </>
-  );
-}
+        ) : (
+          pickerButton
+        )}
+        {Platform.OS === 'ios' ? (
+          <Modal
+            animationType="slide"
+            transparent
+            visible={isOpen}
+            onRequestClose={() => setOpen(false)}
+          >
+            <View style={styles.modalRoot}>
+              <Pressable
+                accessibilityLabel="Đóng bộ chọn"
+                accessibilityRole="button"
+                onPress={() => setOpen(false)}
+                style={styles.backdrop}
+              />
+              <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.sheetTitle, { color: colors.text }]}>
+                  {label}
+                </Text>
+                <DateTimePicker
+                  value={selection}
+                  mode={mode}
+                  display="spinner"
+                  locale="vi-VN"
+                  minimumDate={minimumDate}
+                  maximumDate={maximumDate}
+                  onValueChange={(_event, date) => setSelection(date)}
+                />
+                <View style={styles.actions}>
+                  <Pressable
+                    accessibilityLabel="Hủy chọn"
+                    accessibilityRole="button"
+                    onPress={() => setOpen(false)}
+                    style={styles.action}
+                  >
+                    <Text
+                      style={[
+                        styles.actionText,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Hủy
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel="Áp dụng lựa chọn"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      onChange(formatPickerValue(selection, format));
+                      setOpen(false);
+                    }}
+                    style={[styles.action, { backgroundColor: colors.primary }]}
+                  >
+                    <Text
+                      style={[styles.actionText, { color: colors.onPrimary }]}
+                    >
+                      Xong
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </Modal>
+        ) : null}
+      </>
+    );
+  },
+);
+PickerShortcut.displayName = 'PickerShortcut';
 
 const styles = StyleSheet.create({
   trigger: {
@@ -192,6 +290,30 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   triggerText: { ...typography.label, flexShrink: 1 },
+  field: { gap: spacing.xs },
+  fieldLabel: typography.label,
+  inputRow: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  manualInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: 16,
+  },
+  pickerIconButton: {
+    width: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.5 },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },

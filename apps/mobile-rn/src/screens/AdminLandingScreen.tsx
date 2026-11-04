@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import type { AuthSession } from '../api/auth';
+import { getAdminReports } from '../api/adminModeration';
+import { getPendingDoctorVerifications } from '../api/doctorVerification';
 import { logoutStoredSession } from '../auth/sessionManager';
 import { Glyph } from '../ui/Glyph';
 import {
@@ -30,7 +33,46 @@ export function AdminLandingScreen({
   onOpenModeration: () => void;
   onOpenEkyc: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 350 || fontScale >= 1.8;
   const [isLoggingOut, setLoggingOut] = useState(false);
+  const [pendingVerifications, setPendingVerifications] = useState<
+    number | null
+  >(null);
+  const [pendingReports, setPendingReports] = useState<number | null>(null);
+  const [isLoadingQueues, setLoadingQueues] = useState(true);
+  const [queueError, setQueueError] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+
+  const loadQueues = useCallback(async () => {
+    setLoadingQueues(true);
+    const [verificationResult, reportsResult] = await Promise.allSettled([
+      getPendingDoctorVerifications(session.accessToken, 0, 1),
+      getAdminReports(session.accessToken, 'PENDING', 0, 1),
+    ]);
+
+    setPendingVerifications(
+      verificationResult.status === 'fulfilled'
+        ? verificationResult.value.totalElements
+        : null,
+    );
+    setPendingReports(
+      reportsResult.status === 'fulfilled'
+        ? reportsResult.value.totalElements
+        : null,
+    );
+
+    const hasError =
+      verificationResult.status === 'rejected' ||
+      reportsResult.status === 'rejected';
+    setQueueError(hasError);
+    if (!hasError) setLastUpdatedAt(new Date());
+    setLoadingQueues(false);
+  }, [session.accessToken]);
+
+  useEffect(() => {
+    loadQueues();
+  }, [loadQueues]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -50,57 +92,83 @@ export function AdminLandingScreen({
       style={{ backgroundColor: colors.background }}
     >
       <View style={styles.content}>
-        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-          <Glyph name="profile" color={colors.primary} size={28} />
-        </View>
         <Text style={[styles.title, { color: colors.text }]}>
-          Khu vực quản trị
+          {compact ? 'Quản trị' : 'Khu vực quản trị'}
         </Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>
-          Xin chào {session.user.fullName || session.user.email}.
-        </Text>
+        {!compact ? (
+          <Text style={[styles.description, { color: colors.textSecondary }]}>
+            Xin chào {session.user.fullName || session.user.email}.
+          </Text>
+        ) : null}
 
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Chọn một mục để tiếp tục
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở xác thực bác sĩ"
-          onPress={onOpenEkyc}
-          style={({ pressed }) => [
-            styles.actionButton,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph name="profile" color={colors.primary} size={24} />
-          <Text style={[styles.actionText, { color: colors.text }]}>
-            Xác thực bác sĩ
+        <View style={styles.queueSection}>
+          <View style={styles.queueHeading}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {compact ? 'Cần xử lý' : 'Hàng chờ cần xử lý'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Làm mới hàng chờ"
+              accessibilityState={{ disabled: isLoadingQueues }}
+              disabled={isLoadingQueues}
+              onPress={loadQueues}
+              style={({ pressed }) => [
+                styles.refreshButton,
+                compact && styles.refreshButtonCompact,
+                pressed && styles.pressed,
+                isLoadingQueues && styles.disabled,
+              ]}
+            >
+              {isLoadingQueues ? (
+                <ActivityIndicator color={colors.primary} size="small" />
+              ) : (
+                <Text style={[styles.refreshText, { color: colors.primary }]}>
+                  {compact ? '↻' : 'Làm mới'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+          <Text style={[styles.updatedAt, { color: colors.textSecondary }]}>
+            {lastUpdatedAt
+              ? `${
+                  compact ? 'Cập nhật' : 'Cập nhật gần nhất'
+                } · ${lastUpdatedAt.toLocaleTimeString('vi-VN', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}`
+              : isLoadingQueues
+              ? 'Đang tải hàng chờ…'
+              : 'Chưa có lần cập nhật thành công'}
           </Text>
-          <Glyph name="arrowRight" color={colors.primary} size={20} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Mở kiểm duyệt báo cáo"
-          onPress={onOpenModeration}
-          style={({ pressed }) => [
-            styles.actionButton,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph name="community" color={colors.primary} size={24} />
-          <Text style={[styles.actionText, { color: colors.text }]}>
-            Kiểm duyệt báo cáo
-          </Text>
-          <Glyph name="arrowRight" color={colors.primary} size={20} />
-        </Pressable>
+          {queueError ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.queueError, { color: colors.error }]}
+            >
+              Không thể tải đầy đủ hàng chờ. Hãy thử làm mới.
+            </Text>
+          ) : null}
+          <QueueAction
+            colors={colors}
+            title={compact ? 'Hồ sơ bác sĩ' : 'Duyệt hồ sơ bác sĩ'}
+            description="Hồ sơ đang chờ duyệt"
+            compact={compact}
+            count={pendingVerifications}
+            unitLabel="hồ sơ"
+            isLoading={isLoadingQueues}
+            onPress={onOpenEkyc}
+          />
+          <QueueAction
+            colors={colors}
+            title={compact ? 'Báo cáo' : 'Kiểm duyệt báo cáo'}
+            description="Báo cáo đang chờ xem xét"
+            compact={compact}
+            count={pendingReports}
+            unitLabel="báo cáo"
+            isLoading={isLoadingQueues}
+            onPress={onOpenModeration}
+          />
+        </View>
 
         <Pressable
           accessibilityRole="button"
@@ -128,48 +196,127 @@ export function AdminLandingScreen({
   );
 }
 
+function QueueAction({
+  colors,
+  title,
+  description,
+  compact,
+  count,
+  unitLabel,
+  isLoading,
+  onPress,
+}: {
+  colors: MediCareColors;
+  title: string;
+  description: string;
+  compact: boolean;
+  count: number | null;
+  unitLabel: string;
+  isLoading: boolean;
+  onPress: () => void;
+}) {
+  const countText =
+    count === null
+      ? isLoading
+        ? 'Đang tải số lượng'
+        : 'Không tải được số lượng'
+      : `${count} ${unitLabel} đang chờ`;
+  const displayedCount =
+    count === null ? (isLoading ? '…' : '—') : count.toLocaleString('vi-VN');
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${countText}. Mở hàng chờ.`}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.queueCard,
+        compact && styles.queueCardCompact,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.surfaceMuted,
+        },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.queueTitle, { color: colors.text }]}>{title}</Text>
+      {!compact ? (
+        <Text
+          style={[styles.queueDescription, { color: colors.textSecondary }]}
+        >
+          {description}
+        </Text>
+      ) : null}
+      <View style={styles.queueCountRow}>
+        <Text style={[styles.queueCount, { color: colors.primary }]}>
+          {displayedCount}
+        </Text>
+        <Text style={[styles.queueCountLabel, { color: colors.textSecondary }]}>
+          {unitLabel} đang chờ
+        </Text>
+        <Glyph name="arrowRight" color={colors.primary} size={20} />
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: spacing.xl,
+    paddingTop: spacing.lg,
   },
-  content: { maxWidth: 480, width: '100%' },
-  icon: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  content: { maxWidth: 480, width: '100%', alignSelf: 'center' },
   title: {
     ...typography.title,
     fontSize: 22,
     lineHeight: 30,
-    marginTop: spacing.md,
   },
   description: {
     ...typography.body,
-    marginTop: spacing.xs,
+    marginTop: spacing.xxs,
   },
   sectionTitle: {
     ...typography.section,
-    marginTop: spacing.xxl,
-    marginBottom: spacing.sm,
+    flex: 1,
   },
-  actionButton: {
-    minHeight: 64,
-    borderRadius: radius.md,
-    borderWidth: 1,
+  queueSection: { marginTop: spacing.xl },
+  queueHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  refreshButton: {
+    minHeight: 48,
+    minWidth: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  refreshButtonCompact: { minWidth: 48, paddingHorizontal: 0 },
+  refreshText: typography.label,
+  updatedAt: { ...typography.bodySmall, marginBottom: spacing.sm },
+  queueError: { ...typography.bodySmall, marginBottom: spacing.sm },
+  queueCard: {
+    minHeight: 104,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
     marginBottom: spacing.sm,
   },
-  actionText: { ...typography.body, flex: 1 },
+  queueCardCompact: { minHeight: 88, padding: spacing.sm },
+  queueTitle: typography.title,
+  queueDescription: { ...typography.bodySmall, marginTop: spacing.xxs },
+  queueCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  queueCount: { ...typography.title, fontSize: 20, lineHeight: 26 },
+  queueCountLabel: { ...typography.bodySmall, flex: 1 },
+  disabled: { opacity: 0.6 },
   logoutButton: {
     minHeight: 52,
     borderRadius: radius.pill,
@@ -178,11 +325,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    marginTop: spacing.xxl,
+    marginTop: spacing.lg,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xs,
   },
   logoutText: { ...typography.label, fontSize: 16, lineHeight: 23 },
   pressed: { opacity: 0.78 },
-  disabled: { opacity: 0.6 },
 });

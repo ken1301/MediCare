@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -41,6 +43,7 @@ export function VaccinationScreen({
   profileId,
   familyId,
   profileName,
+  familyName,
   canEdit = true,
   onBack,
 }: {
@@ -49,6 +52,7 @@ export function VaccinationScreen({
   profileId?: number | null;
   familyId?: number | null;
   profileName?: string;
+  familyName?: string;
   canEdit?: boolean;
   onBack?: () => void;
 }) {
@@ -177,109 +181,135 @@ export function VaccinationScreen({
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      style={{ backgroundColor: colors.background }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.screen, { backgroundColor: colors.background }]}
     >
-      {onBack ? (
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={styles.backButton}
-        >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-        </Pressable>
-      ) : null}
-      <View style={styles.titleRow}>
-        <View style={styles.titleBody}>
-          <Text style={[styles.title, { color: colors.text }]}>Tiêm chủng</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Các mũi tiêm theo hồ sơ đang xem
-          </Text>
-        </View>
-        {profileId && canEdit ? (
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
+        {onBack ? (
           <Pressable
+            accessibilityLabel="Quay lại"
             accessibilityRole="button"
-            accessibilityLabel="Thêm lịch tiêm chủng"
-            onPress={() => {
-              setDraft(emptyDraft());
-              setFormOpen(true);
-              setError(null);
-              setDateError(null);
-            }}
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: colors.primary },
-              pressed && styles.pressed,
-            ]}
+            onPress={onBack}
+            style={styles.backButton}
           >
-            <Text style={[styles.addText, { color: colors.onPrimary }]}>+</Text>
+            <Text
+              accessibilityElementsHidden
+              allowFontScaling={false}
+              importantForAccessibility="no"
+              style={[styles.backText, { color: colors.text }]}
+            >
+              ‹
+            </Text>
           </Pressable>
         ) : null}
-      </View>
-      <CareContextBanner
-        colors={colors}
-        profileName={profileName}
-        canEdit={canEdit}
-      />
-      {error ? (
-        <RetryBanner colors={colors} message={error} onRetry={load} />
-      ) : null}
-      {!profileId ? (
-        <Empty
-          colors={colors}
-          text="Hoàn tất hồ sơ sức khỏe để theo dõi tiêm chủng."
-        />
-      ) : isLoading ? (
-        <ActivityIndicator
-          accessibilityLabel="Đang tải lịch tiêm chủng"
-          color={colors.primary}
-          style={styles.loader}
-        />
-      ) : (
-        <>
-          {isFormOpen && canEdit ? (
-            <CreateForm
-              colors={colors}
-              draft={draft}
-              dateError={dateError}
-              isSaving={isSaving}
-              onCancel={() => setFormOpen(false)}
-              onChange={setDraft}
-              onDateErrorClear={() => setDateError(null)}
-              onSave={save}
-            />
+        <View style={styles.titleRow}>
+          <View style={styles.titleBody}>
+            <Text style={[styles.title, { color: colors.text }]}>
+              Tiêm chủng
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              Các mũi tiêm theo hồ sơ đang xem
+            </Text>
+          </View>
+          {profileId && canEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thêm lịch tiêm chủng"
+              onPress={() => {
+                setDraft(emptyDraft());
+                setFormOpen(true);
+                setError(null);
+                setDateError(null);
+              }}
+              style={({ pressed }) => [
+                styles.addButton,
+                { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                accessibilityElementsHidden
+                allowFontScaling={false}
+                importantForAccessibility="no"
+                style={[styles.addText, { color: colors.onPrimary }]}
+              >
+                +
+              </Text>
+            </Pressable>
           ) : null}
-          {records.length === 0 ? (
-            <Empty
-              colors={colors}
-              text="Chưa có lịch tiêm chủng. Hãy thêm mũi tiêm đầu tiên."
-            />
-          ) : (
-            records.map(record => (
-              <RecordCard
-                key={record.id}
+        </View>
+        <CareContextBanner
+          colors={colors}
+          profileName={profileName}
+          familyName={familyName}
+          canEdit={canEdit}
+        />
+        {error ? (
+          <RetryBanner colors={colors} message={error} onRetry={load} />
+        ) : null}
+        {!profileId ? (
+          <Empty
+            colors={colors}
+            text="Hoàn tất hồ sơ sức khỏe để theo dõi tiêm chủng."
+          />
+        ) : isLoading ? (
+          <ActivityIndicator
+            accessibilityLabel="Đang tải lịch tiêm chủng"
+            color={colors.primary}
+            style={styles.loader}
+          />
+        ) : (
+          <>
+            {isFormOpen && canEdit ? (
+              <CreateForm
                 colors={colors}
-                record={record}
-                canEdit={canEdit}
-                pendingDoseId={pendingDose?.id ?? null}
-                administerDate={administerDate}
-                administerError={administerError}
-                isAdministering={isAdministering}
-                onReview={reviewDose}
-                onAdministerDateChange={value => {
-                  setAdministerDate(current => maskDisplayDate(value, current));
-                  setAdministerError(null);
-                }}
-                onCancelReview={() => setPendingDose(null)}
-                onConfirmAdminister={markAdministered}
+                draft={draft}
+                dateError={dateError}
+                isSaving={isSaving}
+                onCancel={() => setFormOpen(false)}
+                onChange={setDraft}
+                onDateErrorClear={() => setDateError(null)}
+                onSave={save}
               />
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
+            ) : null}
+            {records.length === 0 ? (
+              <Empty
+                colors={colors}
+                text="Chưa có lịch tiêm chủng. Hãy thêm mũi tiêm đầu tiên."
+              />
+            ) : (
+              records.map(record => (
+                <RecordCard
+                  key={record.id}
+                  colors={colors}
+                  record={record}
+                  canEdit={canEdit}
+                  pendingDoseId={pendingDose?.id ?? null}
+                  administerDate={administerDate}
+                  administerError={administerError}
+                  isAdministering={isAdministering}
+                  onReview={reviewDose}
+                  onAdministerDateChange={value => {
+                    setAdministerDate(current =>
+                      maskDisplayDate(value, current),
+                    );
+                    setAdministerError(null);
+                  }}
+                  onCancelReview={() => setPendingDose(null)}
+                  onConfirmAdminister={markAdministered}
+                />
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -361,30 +391,17 @@ function RecordCard({
                 </Text>
                 <PickerShortcut
                   colors={colors}
-                  label={`Chọn ngày đã tiêm mũi ${dose.doseNumber}`}
+                  label={`Ngày đã tiêm mũi ${dose.doseNumber} *`}
                   mode="date"
                   format="display-date"
                   value={administerDate}
                   maximumDate={new Date()}
                   onChange={onAdministerDateChange}
-                  disabled={isAdministering}
-                />
-                <TextInput
-                  accessibilityLabel={`Ngày đã tiêm mũi ${dose.doseNumber}`}
-                  keyboardType="numeric"
-                  maxLength={10}
                   onChangeText={onAdministerDateChange}
                   placeholder="DD/MM/YYYY"
-                  placeholderTextColor={colors.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.outline,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={administerDate}
+                  keyboardType="numeric"
+                  maxLength={10}
+                  disabled={isAdministering}
                 />
                 {administerError ? (
                   <Text
@@ -513,7 +530,7 @@ function CreateForm({
         <View style={styles.formHalf}>
           <PickerShortcut
             colors={colors}
-            label="Chọn ngày dự kiến tiêm"
+            label="Ngày dự kiến *"
             mode="date"
             format="display-date"
             value={draft.date}
@@ -522,14 +539,6 @@ function CreateForm({
               onChange(current => ({ ...current, date }));
               onDateErrorClear();
             }}
-          />
-          <Field
-            colors={colors}
-            label="Ngày dự kiến *"
-            placeholder="DD/MM/YYYY"
-            keyboardType="numeric"
-            maxLength={10}
-            value={draft.date}
             onChangeText={value => {
               onChange(current => ({
                 ...current,
@@ -537,6 +546,9 @@ function CreateForm({
               }));
               onDateErrorClear();
             }}
+            placeholder="DD/MM/YYYY"
+            keyboardType="numeric"
+            maxLength={10}
           />
           {dateError ? (
             <Text
@@ -679,12 +691,18 @@ function statusLabel(status: VaccinationDoseStatus) {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scroll: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  titleBody: { flex: 1 },
-  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  titleBody: { flex: 1, minWidth: 0, paddingTop: spacing.xs },
+  title: { ...typography.title, fontSize: 20, lineHeight: 27 },
   subtitle: typography.bodySmall,
   addButton: {
     width: 48,
@@ -721,8 +739,8 @@ const styles = StyleSheet.create({
   administerText: typography.label,
   confirmPanel: {
     borderRadius: radius.sm,
-    padding: spacing.md,
-    gap: spacing.sm,
+    padding: spacing.sm,
+    gap: spacing.xs,
   },
   confirmTitle: typography.section,
   confirmHint: typography.bodySmall,
@@ -732,8 +750,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  formTitle: typography.section,
+  form: { borderRadius: radius.lg, padding: spacing.sm, gap: spacing.xs },
+  formTitle: { ...typography.section, fontSize: 18, lineHeight: 24 },
   formError: typography.bodySmall,
   formRow: { gap: spacing.sm },
   formHalf: { width: '100%' },

@@ -62,6 +62,7 @@ export function MedicalProfileScreen({
   accessToken,
   profileId,
   familyId,
+  familyName,
   profileName,
   canEdit = true,
   onBack,
@@ -74,6 +75,7 @@ export function MedicalProfileScreen({
   accessToken: string;
   profileId?: number | null;
   familyId?: number | null;
+  familyName?: string;
   profileName?: string;
   canEdit?: boolean;
   onBack: () => void;
@@ -210,6 +212,7 @@ export function MedicalProfileScreen({
 
       <CareContextBanner
         colors={colors}
+        familyName={familyName}
         profileName={profileName}
         canEdit={canEdit}
       />

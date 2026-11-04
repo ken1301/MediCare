@@ -1,18 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { PickerShortcut } from '../components/PickerShortcut';
+import {
+  PickerShortcut,
+  type PickerShortcutHandle,
+} from '../components/PickerShortcut';
 import {
   approveDoctorVerification,
   getPendingDoctorVerifications,
@@ -60,6 +66,8 @@ export function AdminEkycScreen({
   accessToken: string;
   onBack: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width < 390 || fontScale >= 1.3;
   const [tab, setTab] = useState<Tab>('pending');
   const [pending, setPending] = useState<DoctorVerification[]>([]);
   const [verified, setVerified] = useState<VerifiedDoctor[]>([]);
@@ -94,6 +102,19 @@ export function AdminEkycScreen({
   const [rejectionReason, setRejectionReason] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewError, setPreviewError] = useState(false);
+  const reviewScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(
+    null,
+  );
+  const verifiedScopeRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
+  const reviewNotesRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
+  const credentialDatePickerRef = useRef<PickerShortcutHandle | null>(null);
+  const noExpiryReasonRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
 
   const load = useCallback(
     async (selectedTab: Tab, nextPage = 0) => {
@@ -147,8 +168,16 @@ export function AdminEkycScreen({
       validUntil && validUntil < todayLocalIsoDate(),
     );
     const noExpiryReason = credentialNoExpiryReason.trim();
-    const nextScopeError = scope ? null : 'Vui lòng nhập phạm vi đã xác minh.';
-    const nextNotesError = notes ? null : 'Vui lòng nhập ghi chú rà soát.';
+    const nextScopeError = scope
+      ? null
+      : compactHeader
+      ? 'Thiếu phạm vi.'
+      : 'Vui lòng nhập phạm vi đã xác minh.';
+    const nextNotesError = notes
+      ? null
+      : compactHeader
+      ? 'Thiếu ghi chú.'
+      : 'Vui lòng nhập ghi chú rà soát.';
     const nextCredentialDateError =
       !credentialNoExpiryConfirmed && !validUntil
         ? 'Chọn ngày hết hạn trên chứng chỉ hoặc xác nhận rõ chứng chỉ không có thời hạn.'
@@ -168,8 +197,15 @@ export function AdminEkycScreen({
       nextNotesError ||
       nextCredentialDateError ||
       nextNoExpiryReasonError
-    )
+    ) {
+      if (nextScopeError) verifiedScopeRef.current?.focus();
+      else if (nextNotesError) reviewNotesRef.current?.focus();
+      else if (nextCredentialDateError) {
+        reviewScrollRef.current?.scrollToEnd({ animated: true });
+        credentialDatePickerRef.current?.focusForAccessibility();
+      } else if (nextNoExpiryReasonError) noExpiryReasonRef.current?.focus();
       return;
+    }
 
     setBusyId(target.id);
     setError(null);
@@ -268,12 +304,14 @@ export function AdminEkycScreen({
           <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>
-          Xác thực bác sĩ
+          {compactHeader ? 'Bác sĩ' : 'Rà soát hồ sơ bác sĩ'}
         </Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Rà soát nội bộ tài liệu đã tải lên; không tra cứu hoặc xác thực với cơ
-          quan đăng ký bên ngoài.
-        </Text>
+        {!compactHeader ? (
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Rà soát nội bộ tài liệu đã tải lên; không tra cứu hoặc xác thực với
+            cơ quan đăng ký bên ngoài.
+          </Text>
+        ) : null}
       </View>
 
       <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
@@ -285,7 +323,8 @@ export function AdminEkycScreen({
         />
         <TabButton
           colors={colors}
-          label="Hồ sơ bác sĩ đã duyệt"
+          label={compactHeader ? 'Đã duyệt' : 'Hồ sơ bác sĩ đã duyệt'}
+          accessibilityLabel="Hồ sơ bác sĩ đã duyệt"
           selected={tab === 'verified'}
           onPress={() => selectTab('verified')}
         />
@@ -416,235 +455,267 @@ export function AdminEkycScreen({
         transparent
         visible={approveTarget !== null}
       >
-        <View style={styles.scrim}>
-          <View
-            style={[styles.reviewDialog, { backgroundColor: colors.surface }]}
-          >
-            <ScrollView
-              contentContainerStyle={styles.reviewContent}
-              keyboardShouldPersistTaps="handled"
-              style={styles.reviewScroll}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.reviewKeyboardAvoid}
+        >
+          <View style={styles.scrim}>
+            <View
+              style={[styles.reviewDialog, { backgroundColor: colors.surface }]}
             >
-              <Text style={[styles.dialogTitle, { color: colors.text }]}>
-                Rà soát và phê duyệt
-              </Text>
-              {approveTarget ? (
-                <Text style={[styles.body, { color: colors.textSecondary }]}>
-                  Hồ sơ của{' '}
-                  {approveTarget.userFullName || approveTarget.userEmail}.
-                </Text>
-              ) : null}
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                Quyết định này dựa trên tài liệu đã tải lên. Đây là bước rà soát
-                nội bộ; ứng dụng không tra cứu hoặc xác thực với cơ quan đăng ký
-                bên ngoài.
-              </Text>
-
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                Phạm vi đã xác minh (bắt buộc)
-              </Text>
-              <TextInput
-                accessibilityHint={
-                  verifiedScopeError || 'Nhập nội dung phạm vi đã rà soát.'
-                }
-                accessibilityLabel="Phạm vi đã xác minh (bắt buộc)"
-                multiline
-                onChangeText={value => {
-                  setVerifiedScope(value);
-                  if (value.trim()) setVerifiedScopeError(null);
-                }}
-                placeholder="Nhập phạm vi đã xác minh từ tài liệu"
-                placeholderTextColor={colors.textMuted}
-                style={[
-                  styles.reviewInput,
-                  { borderColor: colors.outline, color: colors.text },
-                ]}
-                value={verifiedScope}
-              />
-              {verifiedScopeError ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.fieldError, { color: colors.error }]}
-                >
-                  {verifiedScopeError}
-                </Text>
-              ) : null}
-
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                Ghi chú rà soát (bắt buộc)
-              </Text>
-              <TextInput
-                accessibilityHint={
-                  reviewNotesError || 'Nhập ghi chú cho lần rà soát này.'
-                }
-                accessibilityLabel="Ghi chú rà soát (bắt buộc)"
-                multiline
-                onChangeText={value => {
-                  setReviewNotes(value);
-                  if (value.trim()) setReviewNotesError(null);
-                }}
-                placeholder="Nhập ghi chú rà soát tài liệu"
-                placeholderTextColor={colors.textMuted}
-                style={[
-                  styles.reviewInput,
-                  { borderColor: colors.outline, color: colors.text },
-                ]}
-                value={reviewNotes}
-              />
-              {reviewNotesError ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.fieldError, { color: colors.error }]}
-                >
-                  {reviewNotesError}
-                </Text>
-              ) : null}
-
-              <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                Thời hạn chứng chỉ (bắt buộc chọn một phương án)
-              </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                Ngày hết hạn có hiệu lực đến hết ngày được ghi trên chứng chỉ.
-              </Text>
-              {!credentialNoExpiryConfirmed ? (
-                <>
-                  <PickerShortcut
-                    colors={colors}
-                    label="Chọn ngày hết hạn trên chứng chỉ"
-                    mode="date"
-                    format="display-date"
-                    value={credentialValidUntil}
-                    minimumDate={localStartOfToday()}
-                    onChange={value => {
-                      setCredentialValidUntil(value);
-                      if (value) setCredentialDateError(null);
-                    }}
-                  />
-                  {credentialValidUntil ? (
-                    <ActionButton
-                      colors={colors}
-                      label="Xóa ngày"
-                      variant="outline"
-                      onPress={() => setCredentialValidUntil('')}
-                    />
-                  ) : null}
-                </>
-              ) : null}
-              {credentialDateError ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.fieldError, { color: colors.error }]}
-                >
-                  {credentialDateError}
-                </Text>
-              ) : null}
-              <Pressable
-                accessibilityHint="Chỉ chọn nếu tài liệu chứng chỉ không ghi ngày hết hạn. Khi chọn, phải ghi căn cứ bên dưới."
-                accessibilityLabel="Xác nhận chứng chỉ không có thời hạn"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: credentialNoExpiryConfirmed }}
-                onPress={() => {
-                  const nextValue = !credentialNoExpiryConfirmed;
-                  setCredentialNoExpiryConfirmed(nextValue);
-                  setCredentialDateError(null);
-                  if (nextValue) {
-                    setCredentialValidUntil('');
-                  } else {
-                    setCredentialNoExpiryReason('');
-                    setNoExpiryReasonError(null);
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.noExpiryToggle,
-                  { borderColor: colors.outline },
-                  pressed && styles.pressed,
-                ]}
+              <ScrollView
+                ref={reviewScrollRef}
+                contentContainerStyle={styles.reviewContent}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                style={styles.reviewScroll}
               >
-                <View
+                <Text style={[styles.dialogTitle, { color: colors.text }]}>
+                  {compactHeader ? 'Phê duyệt bác sĩ' : 'Rà soát và phê duyệt'}
+                </Text>
+                {approveTarget ? (
+                  <Text style={[styles.body, { color: colors.textSecondary }]}>
+                    Hồ sơ của{' '}
+                    {approveTarget.userFullName || approveTarget.userEmail}.
+                  </Text>
+                ) : null}
+                <Text style={[styles.body, { color: colors.textSecondary }]}>
+                  {compactHeader
+                    ? 'Chỉ rà soát tài liệu tải lên; chưa tra cứu nguồn ngoài.'
+                    : 'Rà soát nội bộ dựa trên tài liệu đã tải lên; chưa tra cứu với cơ quan đăng ký bên ngoài.'}
+                </Text>
+
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  {compactHeader
+                    ? 'Phạm vi đã xác minh *'
+                    : 'Phạm vi đã xác minh (bắt buộc)'}
+                </Text>
+                <TextInput
+                  ref={verifiedScopeRef}
+                  accessibilityHint={
+                    verifiedScopeError || 'Nhập nội dung phạm vi đã rà soát.'
+                  }
+                  accessibilityLabel="Phạm vi đã xác minh (bắt buộc)"
+                  multiline
+                  onChangeText={value => {
+                    setVerifiedScope(value);
+                    if (value.trim()) setVerifiedScopeError(null);
+                  }}
+                  placeholder={
+                    compactHeader
+                      ? 'Phạm vi từ tài liệu'
+                      : 'Nhập phạm vi đã xác minh từ tài liệu'
+                  }
+                  placeholderTextColor={colors.textMuted}
                   style={[
-                    styles.checkbox,
-                    {
-                      borderColor: credentialNoExpiryConfirmed
-                        ? colors.primary
-                        : colors.outline,
-                      backgroundColor: credentialNoExpiryConfirmed
-                        ? colors.primary
-                        : colors.surface,
-                    },
+                    styles.reviewInput,
+                    { borderColor: colors.outline, color: colors.text },
+                  ]}
+                  value={verifiedScope}
+                />
+                {verifiedScopeError ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.fieldError, { color: colors.error }]}
+                  >
+                    {verifiedScopeError}
+                  </Text>
+                ) : null}
+
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  {compactHeader
+                    ? 'Ghi chú rà soát *'
+                    : 'Ghi chú rà soát (bắt buộc)'}
+                </Text>
+                <TextInput
+                  ref={reviewNotesRef}
+                  accessibilityHint={
+                    reviewNotesError || 'Nhập ghi chú cho lần rà soát này.'
+                  }
+                  accessibilityLabel="Ghi chú rà soát (bắt buộc)"
+                  multiline
+                  onChangeText={value => {
+                    setReviewNotes(value);
+                    if (value.trim()) setReviewNotesError(null);
+                  }}
+                  placeholder="Nhập ghi chú rà soát tài liệu"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.reviewInput,
+                    { borderColor: colors.outline, color: colors.text },
+                  ]}
+                  value={reviewNotes}
+                />
+                {reviewNotesError ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.fieldError, { color: colors.error }]}
+                  >
+                    {reviewNotesError}
+                  </Text>
+                ) : null}
+
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  Thời hạn chứng chỉ (bắt buộc chọn một phương án)
+                </Text>
+                <Text style={[styles.body, { color: colors.textSecondary }]}>
+                  Ngày hết hạn có hiệu lực đến hết ngày được ghi trên chứng chỉ.
+                </Text>
+                {!credentialNoExpiryConfirmed ? (
+                  <>
+                    <PickerShortcut
+                      ref={credentialDatePickerRef}
+                      colors={colors}
+                      label="Chọn ngày hết hạn trên chứng chỉ"
+                      mode="date"
+                      format="display-date"
+                      value={credentialValidUntil}
+                      minimumDate={localStartOfToday()}
+                      onChange={value => {
+                        setCredentialValidUntil(value);
+                        if (value) setCredentialDateError(null);
+                      }}
+                    />
+                    {credentialValidUntil ? (
+                      <ActionButton
+                        colors={colors}
+                        label="Xóa ngày"
+                        variant="outline"
+                        onPress={() => setCredentialValidUntil('')}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+                {credentialDateError ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.fieldError, { color: colors.error }]}
+                  >
+                    {credentialDateError}
+                  </Text>
+                ) : null}
+                <Pressable
+                  accessibilityHint="Chỉ chọn nếu tài liệu chứng chỉ không ghi ngày hết hạn. Khi chọn, phải ghi căn cứ bên dưới."
+                  accessibilityLabel="Xác nhận chứng chỉ không có thời hạn"
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: credentialNoExpiryConfirmed }}
+                  onPress={() => {
+                    const nextValue = !credentialNoExpiryConfirmed;
+                    setCredentialNoExpiryConfirmed(nextValue);
+                    setCredentialDateError(null);
+                    if (nextValue) {
+                      setCredentialValidUntil('');
+                    } else {
+                      setCredentialNoExpiryReason('');
+                      setNoExpiryReasonError(null);
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.noExpiryToggle,
+                    { borderColor: colors.outline },
+                    pressed && styles.pressed,
                   ]}
                 >
-                  {credentialNoExpiryConfirmed ? (
-                    <Text
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                      style={[styles.checkboxMark, { color: colors.onPrimary }]}
-                    >
-                      ✓
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={[styles.noExpiryText, { color: colors.text }]}>
-                  ADMIN xác nhận rõ: chứng chỉ không ghi ngày hết hạn
-                </Text>
-              </Pressable>
-              {credentialNoExpiryConfirmed ? (
-                <>
-                  <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                    Căn cứ xác nhận không thời hạn (bắt buộc)
-                  </Text>
-                  <TextInput
-                    accessibilityHint={
-                      noExpiryReasonError ||
-                      'Ghi căn cứ cụ thể dựa trên tài liệu đã tải lên.'
-                    }
-                    accessibilityLabel="Căn cứ xác nhận chứng chỉ không thời hạn (bắt buộc)"
-                    maxLength={1000}
-                    multiline
-                    onChangeText={value => {
-                      setCredentialNoExpiryReason(value);
-                      if (value.trim()) setNoExpiryReasonError(null);
-                    }}
-                    placeholder="Nêu phần tài liệu thể hiện chứng chỉ không có thời hạn"
-                    placeholderTextColor={colors.textMuted}
+                  <View
                     style={[
-                      styles.reviewInput,
-                      { borderColor: colors.outline, color: colors.text },
+                      styles.checkbox,
+                      {
+                        borderColor: credentialNoExpiryConfirmed
+                          ? colors.primary
+                          : colors.outline,
+                        backgroundColor: credentialNoExpiryConfirmed
+                          ? colors.primary
+                          : colors.surface,
+                      },
                     ]}
-                    value={credentialNoExpiryReason}
-                  />
-                  {noExpiryReasonError ? (
-                    <Text
-                      accessibilityRole="alert"
-                      style={[styles.fieldError, { color: colors.error }]}
-                    >
-                      {noExpiryReasonError}
+                  >
+                    {credentialNoExpiryConfirmed ? (
+                      <Text
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                        style={[
+                          styles.checkboxMark,
+                          { color: colors.onPrimary },
+                        ]}
+                      >
+                        ✓
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={[styles.noExpiryText, { color: colors.text }]}>
+                    ADMIN xác nhận rõ: chứng chỉ không ghi ngày hết hạn
+                  </Text>
+                </Pressable>
+                {credentialNoExpiryConfirmed ? (
+                  <>
+                    <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                      Căn cứ xác nhận không thời hạn (bắt buộc)
                     </Text>
-                  ) : null}
-                </>
-              ) : null}
-              <View style={styles.actions}>
-                <ActionButton
-                  colors={colors}
-                  label="Hủy"
-                  variant="outline"
-                  disabled={busyId !== null}
-                  onPress={() => setApproveTarget(null)}
-                />
-                <ActionButton
-                  colors={colors}
-                  label={
-                    busyId === approveTarget?.id
-                      ? 'Đang xử lý...'
-                      : 'Xác nhận phê duyệt'
-                  }
-                  variant="primary"
-                  disabled={busyId !== null}
-                  onPress={approve}
-                />
+                    <TextInput
+                      ref={noExpiryReasonRef}
+                      accessibilityHint={
+                        noExpiryReasonError ||
+                        'Ghi căn cứ cụ thể dựa trên tài liệu đã tải lên.'
+                      }
+                      accessibilityLabel="Căn cứ xác nhận chứng chỉ không thời hạn (bắt buộc)"
+                      maxLength={1000}
+                      multiline
+                      onChangeText={value => {
+                        setCredentialNoExpiryReason(value);
+                        if (value.trim()) setNoExpiryReasonError(null);
+                      }}
+                      placeholder="Nêu phần tài liệu thể hiện chứng chỉ không có thời hạn"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.reviewInput,
+                        { borderColor: colors.outline, color: colors.text },
+                      ]}
+                      value={credentialNoExpiryReason}
+                    />
+                    {noExpiryReasonError ? (
+                      <Text
+                        accessibilityRole="alert"
+                        style={[styles.fieldError, { color: colors.error }]}
+                      >
+                        {noExpiryReasonError}
+                      </Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </ScrollView>
+              <View
+                style={[
+                  styles.reviewFooter,
+                  { borderTopColor: colors.outline },
+                ]}
+              >
+                <View style={styles.reviewActions}>
+                  <ActionButton
+                    colors={colors}
+                    label="Hủy"
+                    variant="outline"
+                    disabled={busyId !== null}
+                    onPress={() => setApproveTarget(null)}
+                  />
+                  <ActionButton
+                    colors={colors}
+                    accessibilityLabel="Xác nhận phê duyệt"
+                    label={
+                      busyId === approveTarget?.id
+                        ? 'Đang xử lý...'
+                        : compactHeader
+                        ? 'Duyệt hồ sơ'
+                        : 'Xác nhận phê duyệt'
+                    }
+                    variant="primary"
+                    disabled={busyId !== null}
+                    onPress={approve}
+                  />
+                </View>
               </View>
-            </ScrollView>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
@@ -739,17 +810,19 @@ export function AdminEkycScreen({
 function TabButton({
   colors,
   label,
+  accessibilityLabel,
   selected,
   onPress,
 }: {
   colors: MediCareColors;
   label: string;
+  accessibilityLabel?: string;
   selected: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="tab"
       accessibilityState={{ selected }}
       onPress={onPress}
@@ -773,12 +846,14 @@ function TabButton({
 
 function ActionButton({
   colors,
+  accessibilityLabel,
   label,
   variant,
   disabled,
   onPress,
 }: {
   colors: MediCareColors;
+  accessibilityLabel?: string;
   label: string;
   variant: 'primary' | 'outline' | 'danger';
   disabled?: boolean;
@@ -787,7 +862,7 @@ function ActionButton({
   const textColor = variant === 'outline' ? colors.primary : colors.onPrimary;
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
@@ -820,12 +895,20 @@ function Detail({
   label: string;
   value?: string | null;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 350 || fontScale >= 1.8;
   return (
-    <View style={styles.detail}>
+    <View style={[styles.detail, compact && styles.detailCompact]}>
       <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
         {label}
       </Text>
-      <Text style={[styles.detailValue, { color: colors.text }]}>
+      <Text
+        style={[
+          styles.detailValue,
+          compact && styles.detailValueCompact,
+          { color: colors.text },
+        ]}
+      >
         {value || 'Chưa cập nhật'}
       </Text>
     </View>
@@ -1047,8 +1130,10 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: 4,
   },
+  detailCompact: { flexDirection: 'column', gap: spacing.xxs },
   detailLabel: { ...typography.bodySmall, flexShrink: 0 },
   detailValue: { ...typography.label, flex: 1, textAlign: 'right' },
+  detailValueCompact: { textAlign: 'left' },
   document: { marginTop: spacing.sm, minHeight: 176 },
   documentImage: { width: '100%', height: 144, borderRadius: radius.sm },
   documentHint: {
@@ -1058,6 +1143,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
     justifyContent: 'flex-end',
     marginTop: spacing.sm,
@@ -1080,6 +1166,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.lg,
   },
+  reviewKeyboardAvoid: { flex: 1 },
   dialog: { borderRadius: radius.md, padding: spacing.lg, gap: spacing.md },
   reviewDialog: {
     width: '100%',
@@ -1089,6 +1176,17 @@ const styles = StyleSheet.create({
   },
   reviewScroll: { flexShrink: 1 },
   reviewContent: { gap: spacing.md, paddingBottom: spacing.xs },
+  reviewFooter: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  reviewActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'flex-end',
+  },
   dialogTitle: typography.title,
   fieldLabel: { ...typography.label, marginTop: spacing.xs },
   fieldError: typography.bodySmall,

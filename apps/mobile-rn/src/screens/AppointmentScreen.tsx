@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -41,6 +43,7 @@ export function AppointmentScreen({
   profileId,
   familyId,
   profileName,
+  familyName,
   canEdit = true,
   onBack,
 }: {
@@ -49,6 +52,7 @@ export function AppointmentScreen({
   profileId?: number | null;
   familyId?: number | null;
   profileName?: string;
+  familyName?: string;
   canEdit?: boolean;
   onBack: () => void;
 }) {
@@ -166,112 +170,138 @@ export function AppointmentScreen({
     .sort((a, b) => b.appointmentDate.localeCompare(a.appointmentDate));
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      style={{ backgroundColor: colors.background }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.screen, { backgroundColor: colors.background }]}
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={styles.backButton}
-        >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-        </Pressable>
-        <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>Lịch hẹn</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerMain}>
+            <Pressable
+              accessibilityLabel="Quay lại"
+              accessibilityRole="button"
+              onPress={onBack}
+              style={styles.backButton}
+            >
+              <Text
+                accessibilityElementsHidden
+                allowFontScaling={false}
+                importantForAccessibility="no"
+                style={[styles.backText, { color: colors.text }]}
+              >
+                ‹
+              </Text>
+            </Pressable>
+            <View style={styles.headerBody}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                Lịch hẹn
+              </Text>
+            </View>
+            {profileId && canEdit ? (
+              <Pressable
+                accessibilityLabel="Thêm lịch hẹn"
+                accessibilityRole="button"
+                onPress={() => {
+                  setDraft(emptyDraft(profileId));
+                  setDateTime(defaultAppointmentDateTime());
+                  setDateTimeError(null);
+                  setFormOpen(true);
+                  setError(null);
+                }}
+                style={({ pressed }) => [
+                  styles.addButton,
+                  { backgroundColor: colors.primary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  accessibilityElementsHidden
+                  allowFontScaling={false}
+                  importantForAccessibility="no"
+                  style={[styles.addText, { color: colors.onPrimary }]}
+                >
+                  +
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Thời gian và địa điểm khám theo hồ sơ đang xem
           </Text>
         </View>
-        {profileId && canEdit ? (
-          <Pressable
-            accessibilityLabel="Thêm lịch hẹn"
-            accessibilityRole="button"
-            onPress={() => {
-              setDraft(emptyDraft(profileId));
-              setDateTime(defaultAppointmentDateTime());
-              setDateTimeError(null);
-              setFormOpen(true);
-              setError(null);
-            }}
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: colors.primary },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.addText, { color: colors.onPrimary }]}>+</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <CareContextBanner
-        colors={colors}
-        profileName={profileName}
-        canEdit={canEdit}
-      />
-      {error ? (
-        <RetryBanner colors={colors} message={error} onRetry={load} />
-      ) : null}
-      {!profileId ? (
-        <Empty colors={colors} />
-      ) : isLoading ? (
-        <ActivityIndicator
-          accessibilityLabel="Đang tải lịch hẹn"
-          color={colors.primary}
-          style={styles.loader}
+        <CareContextBanner
+          colors={colors}
+          profileName={profileName}
+          familyName={familyName}
+          canEdit={canEdit}
         />
-      ) : (
-        <>
-          {isFormOpen && canEdit ? (
-            <AppointmentForm
-              colors={colors}
-              draft={draft}
-              dateTime={dateTime}
-              dateTimeError={dateTimeError}
-              isSaving={isSaving}
-              onCancel={() => setFormOpen(false)}
-              onChange={setDraft}
-              onDateTimeChange={value => {
-                setDateTime(value);
-                setDateTimeError(null);
-              }}
-              onSave={save}
-            />
-          ) : null}
-          {upcoming.length ? (
-            <SectionTitle colors={colors} title="Sắp tới" />
-          ) : null}
-          {upcoming.map(item => (
-            <AppointmentCard
-              key={item.id}
-              appointment={item}
-              colors={colors}
-              actionId={actionId}
-              canEdit={canEdit}
-              onAction={runAction}
-            />
-          ))}
-          {history.length ? (
-            <SectionTitle colors={colors} title="Lịch sử" />
-          ) : null}
-          {history.map(item => (
-            <AppointmentCard
-              key={item.id}
-              appointment={item}
-              colors={colors}
-              actionId={actionId}
-              canEdit={canEdit}
-              onAction={runAction}
-            />
-          ))}
-          {!upcoming.length && !history.length ? (
-            <Empty colors={colors} />
-          ) : null}
-        </>
-      )}
-    </ScrollView>
+        {error ? (
+          <RetryBanner colors={colors} message={error} onRetry={load} />
+        ) : null}
+        {!profileId ? (
+          <Empty colors={colors} />
+        ) : isLoading ? (
+          <ActivityIndicator
+            accessibilityLabel="Đang tải lịch hẹn"
+            color={colors.primary}
+            style={styles.loader}
+          />
+        ) : (
+          <>
+            {isFormOpen && canEdit ? (
+              <AppointmentForm
+                colors={colors}
+                draft={draft}
+                dateTime={dateTime}
+                dateTimeError={dateTimeError}
+                isSaving={isSaving}
+                onCancel={() => setFormOpen(false)}
+                onChange={setDraft}
+                onDateTimeChange={value => {
+                  setDateTime(value);
+                  setDateTimeError(null);
+                }}
+                onSave={save}
+              />
+            ) : null}
+            {upcoming.length ? (
+              <SectionTitle colors={colors} title="Sắp tới" />
+            ) : null}
+            {upcoming.map(item => (
+              <AppointmentCard
+                key={item.id}
+                appointment={item}
+                colors={colors}
+                actionId={actionId}
+                canEdit={canEdit}
+                onAction={runAction}
+              />
+            ))}
+            {history.length ? (
+              <SectionTitle colors={colors} title="Lịch sử" />
+            ) : null}
+            {history.map(item => (
+              <AppointmentCard
+                key={item.id}
+                appointment={item}
+                colors={colors}
+                actionId={actionId}
+                canEdit={canEdit}
+                onAction={runAction}
+              />
+            ))}
+            {!upcoming.length && !history.length ? (
+              <Empty colors={colors} />
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -305,48 +335,38 @@ function AppointmentForm({
       </Text>
       <PickerShortcut
         colors={colors}
-        label="Chọn ngày hẹn"
+        label="Ngày hẹn *"
         mode="date"
         format="display-date"
         value={dateTime.date}
         minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
         onChange={date => onDateTimeChange(current => ({ ...current, date }))}
-      />
-      <Field
-        colors={colors}
-        label="Ngày hẹn *"
-        placeholder="DD/MM/YYYY"
-        keyboardType="numeric"
-        maxLength={10}
-        value={dateTime.date}
         onChangeText={value =>
           onDateTimeChange(current => ({
             ...current,
             date: maskDisplayDate(value, current.date),
           }))
         }
+        placeholder="DD/MM/YYYY"
+        keyboardType="numeric"
+        maxLength={10}
       />
       <PickerShortcut
         colors={colors}
-        label="Chọn giờ hẹn"
+        label="Giờ hẹn *"
         mode="time"
         format="time"
         value={dateTime.time}
         onChange={time => onDateTimeChange(current => ({ ...current, time }))}
-      />
-      <Field
-        colors={colors}
-        label="Giờ hẹn *"
-        placeholder="HH:mm (24 giờ)"
-        keyboardType="numeric"
-        maxLength={5}
-        value={dateTime.time}
         onChangeText={value =>
           onDateTimeChange(current => ({
             ...current,
             time: maskAppointmentTime(value, current.time),
           }))
         }
+        placeholder="HH:mm (24 giờ)"
+        keyboardType="numeric"
+        maxLength={5}
       />
       {dateTimeError ? (
         <Text
@@ -594,18 +614,21 @@ function statusLabel(status: string) {
     : status;
 }
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  scroll: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  header: {
-    minHeight: 56,
+  header: { gap: spacing.xs },
+  headerMain: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
   backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },
-  headerBody: { flex: 1 },
-  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
-  subtitle: typography.bodySmall,
+  headerBody: { flex: 1, minWidth: 0 },
+  title: { ...typography.title, fontSize: 20, lineHeight: 27 },
+  subtitle: { ...typography.bodySmall, marginLeft: 56 },
   addButton: {
     width: 48,
     height: 48,
@@ -616,8 +639,8 @@ const styles = StyleSheet.create({
   addText: { fontSize: 28, lineHeight: 30 },
   loader: { marginVertical: spacing.xl },
   sectionTitle: typography.section,
-  form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  formTitle: typography.section,
+  form: { borderRadius: radius.lg, padding: spacing.sm, gap: spacing.xs },
+  formTitle: { ...typography.section, fontSize: 18, lineHeight: 24 },
   field: { gap: spacing.xs },
   fieldLabel: typography.label,
   fieldError: typography.bodySmall,

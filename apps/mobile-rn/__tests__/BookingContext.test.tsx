@@ -25,6 +25,10 @@ jest.mock('../src/api/booking', () => ({
   rejectBooking: jest.fn(),
 }));
 
+jest.mock('../src/api/family', () => ({
+  getMyFamilies: jest.fn(async () => [{ id: 4, name: 'Gia đình test' }]),
+}));
+
 jest.mock('../src/auth/session', () => ({
   hasCompletedOnboarding: jest.fn(async () => true),
   loadCareContext: jest.fn(async () => null),
