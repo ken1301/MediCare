@@ -7,6 +7,14 @@ $root = Split-Path $PSScriptRoot -Parent
 $envPath = Join-Path $root '.env.rn-local'
 if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) { throw 'Initialize RN-local first.' }
 $docker = (Get-Command docker.exe -ErrorAction Stop).Source
+$migrationDirectory = Join-Path $root 'apps\backend\src\main\resources\db\migration'
+$latestMigrationVersion = Get-ChildItem -LiteralPath $migrationDirectory -Filter 'V*__*.sql' -File |
+    ForEach-Object {
+        if ($_.Name -match '^V([0-9]+)__') { [int]$Matches[1] }
+    } |
+    Measure-Object -Maximum |
+    Select-Object -ExpandProperty Maximum
+if (-not $latestMigrationVersion) { throw 'No versioned database migrations were found.' }
 
 function Get-EnvValues {
     param([string]$Path)
@@ -140,7 +148,10 @@ try {
         throw 'Migration-only run failed; the synthetic pre-migration dump will be preserved.'
     }
     $latest = (& $docker exec medicare-db psql -U medicare_user -d medicare_db -Atc "SELECT version || ':' || success FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1" 2>$null).Trim()
-    if ($LASTEXITCODE -ne 0 -or $latest -ne '44:true') { throw 'The isolated database did not validate at the expected V44 migration.' }
+    $expectedLatest = '{0}:true' -f $latestMigrationVersion
+    if ($LASTEXITCODE -ne 0 -or $latest -ne $expectedLatest) {
+        throw "The isolated database did not validate at the expected V$latestMigrationVersion migration."
+    }
 
     Invoke-LocalSql 'REASSIGN OWNED BY medicare_migration TO medicare_user; DROP OWNED BY medicare_migration; DROP ROLE medicare_migration;'
     $roleCreated = $false
@@ -158,7 +169,7 @@ try {
     }
     if (-not $healthy) { throw 'Migrations passed, but backend health did not recover; the dump is preserved.' }
     Remove-Item -LiteralPath $backup -Force
-    Write-Output 'PASS RN-local synthetic database is at V44; backend is healthy.'
+    Write-Output "PASS RN-local synthetic database is at V$latestMigrationVersion; backend is healthy."
 } finally {
     if ($containerDump) { & $docker exec medicare-db rm -f $containerDump *> $null }
     if ($roleCreated) {

@@ -105,10 +105,11 @@ contains a real test identity and is not release material.
 | `18-ocr-cancel` | PASS | Camera and gallery cancellation cleared pending state without stale URI/false error. |
 | `21-back` | PASS (consultation) | Consultation opened from Messages returned to Messages; broader overlay/root cases remain source-tested. |
 
-Rows `11`, `12`, Google provider-offline handling, `16`, `20` and device
-performance measurements remain pending. Row `19` is owner-deferred with AI/OCR
-runtime disabled; do not treat it as a failed test. Do not repeat completed rows
-unless a relevant source change invalidates their evidence.
+This table is the state recorded at the end of the 2026-10-02 session. Its
+pending items were superseded by the final device run recorded below on
+2026-10-04. Row `19` remains owner-deferred with AI/OCR runtime disabled; do not
+treat it as a failed test. Do not repeat completed rows unless a relevant
+source change invalidates their evidence.
 
 ## Recorded device session — 2026-10-02
 
@@ -254,7 +255,146 @@ checks.
 - The full RN gate passed at 89/89 tests across 25 suites, plus Prettier,
   TypeScript, ESLint, accessibility, route inventory, Metro, Android lint and
   debug assemble. Patient/doctor/admin local feature smoke passed.
-- Remaining: device execution of the GroupChat notification route lacks a
-  seeded `GROUP_CHAT` notification; small/landscape and large-text visual
-  review still needs recording. The phone is at Login after cold-start
-  measurement. No password was entered by Codex.
+- [x] Closed the earlier pending local device items: DOCTOR/ADMIN role
+  isolation and logout, Google provider-offline handling, consultation and
+  Family Chat reconnect/cleanup, USER eKYC submission plus ADMIN approve/revoke,
+  120-item notification pagination, and three-run cold start. Their individual
+  captures and outcomes are recorded in the 2026-10-04 section above.
+- `21-back` passed on the consultation flow; broader overlay/tab/root cases
+  remain source-tested. OCR-success (`19`) is owner-deferred and disabled.
+
+## Latest local closure — 2026-11-04
+
+- [x] Fixed Login layout for compact viewports: responsive logo/spacing at
+  320dp and 150% system text, retained scrolling, and capped wide-screen
+  content at 600dp. The normal phone composition and MediCare blue brand remain
+  intact.
+- [x] Device visual review passed on emulator `emulator-5554` (Android SDK 36,
+  density 420): 320dp portrait and landscape at 150% font scale; scrolled to
+  confirm Google and Register remain reachable. Tablet-sized 800dp portrait
+  and 1120dp landscape layouts are centered and capped; the standard 1080x2400
+  phone view remains unchanged. The emulator was restored to font scale 1.0,
+  physical 1080x2400, auto-rotation on, rotation 0.
+  Captures: `20261104-014330-login-portrait320-font150-top.png`,
+  `20261104-014330-login-portrait320-font150-bottom.png`,
+  `20261104-014354-login-landscape320-font150-top.png`,
+  `20261104-014416-login-landscape320-font150-bottom-final.png`,
+  `20261104-014630-login-tablet800dp-portrait-maxwidth.png`,
+  `20261104-014656-login-tablet1120dp-landscape-afterwait.png`,
+  `20261104-015033-login-ready-after-metro.png`; viewport/device metadata is
+  in `20261104-login-responsive-matrix.json`.
+- [x] `07-notifications` → `GROUP_CHAT` route passed with a synthetic
+  notification for `Me va Be MediCare`. Tapping it opened that selected group;
+  the chat screen showed `Đã kết nối`. The empty conversation now correctly
+  says `Chưa có tin nhắn`. Captures:
+  `20261104-015138-patient-notifications-fixture.png`,
+  `20261104-015151-patient-group-chat-from-notification.png`,
+  `20261104-015303-patient-group-chat-empty-state.png`.
+- Both one-off synthetic notification rows (IDs 122 and 123) were removed by
+  exact synthetic identity/title/type/group predicates; follow-up queries
+  returned zero matching rows. No chat message or other account was changed.
+  The owner explicitly
+  authorized sign-in to the synthetic PATIENT account; its password was not
+  printed or recorded.
+- Docker backend/PostgreSQL/Redis remained local and healthy; ADB reverse ports
+  8080/8081 remained configured. No volume reset, cloud call, commit or push.
+- [x] Full `scripts/Test-RnSource.ps1` passed, including Android lint and
+  `assembleDebug`; `scripts/Test-RnDevice.ps1 -Serial emulator-5554 -Launch`
+  reinstalled the APK. The synthetic PATIENT session restored, then the
+  notification route reopened the connected group and showed the corrected
+  empty state. Capture: `20261104-015924-post-install-current.png`.
+- The remaining `19-ocr-success` row is owner-deferred because AI/OCR is being
+  developed separately and remains disabled. Production/release readiness is
+  outside this local-demo result. No local-demo device gate remains open.
+
+## E2E UI/UX regression — 2026-11-04
+
+- [x] Re-ran the PATIENT app flow on `emulator-5554` against the local Docker
+  backend using synthetic accounts/data. Inspected Home, Messages, Family,
+  Community, Profile, Medical Profile, Growth, Medication, Notifications,
+  Appointments, Vaccinations, and Family Chat. AI Care remains visibly
+  unavailable as intended. Family context was switched from A to B and back;
+  the selected recipient returned to `RN Demo Patient` in `Gia dinh A`.
+- [x] Checked compact portrait at 375dp with Android font scale 150%, standard
+  1080x2400 phone layout, and 914x375dp landscape at font scale 150%. The
+  inspected cards, tabs, labels, and bottom navigation remained usable without
+  visible horizontal clipping; long content remained vertically scrollable.
+  The emulator was restored to physical 1080x2400, font scale 1.0, automatic
+  rotation on, rotation 0, and light appearance.
+- [x] Opened and cancelled the native date/time pickers for profile birthday,
+  appointments, and vaccination; inspected date entry for Growth and
+  Medication. Date fields retain a picker and editable entry where supported.
+  No appointment, vaccination, growth measurement, or medication record was
+  saved. Native picker month labels followed the emulator's `en_US` locale.
+- [x] Inspected the 120 synthetic notification list from its first page through
+  item 1. Family Chat reached `Đã kết nối` and displayed the empty-conversation
+  state; no message was sent. These checks did not modify the synthetic health
+  records.
+- [x] Fixed three UI defects found during the pass: doctor names/statuses
+  squeezed or truncated in narrow large-text Messages; Medical Profile tabs
+  crowding at narrow widths; and Growth/Medication validation errors staying
+  off-screen after a submit from a scrolled form. The two form errors now
+  scroll into view and expose alert semantics. Captures:
+  `20261104-022321-e2e-11-messages-fixed-large.png`,
+  `20261104-022412-e2e-12-medical-profile-fixed-large.png`,
+  `20261104-023554-e2e-23-growth-validation-scrolltop-large.png`, and
+  `20261104-024033-e2e-31-medication-validation-scrolltop-large.png`.
+- [x] The final `scripts/Test-RnSource.ps1` gate passed: Prettier, TypeScript,
+  ESLint, accessibility static audit (134 Pressable and 28 TextInput),
+  23-screen route inventory, Metro bundle, 35 Jest suites / 146 tests, Android
+  lint, and debug APK assembly. `scripts/Test-RnLocal.ps1` and
+  `scripts/Test-RnLocalFeatures.ps1` passed for synthetic USER/DOCTOR/ADMIN
+  smoke flows; backend, PostgreSQL, and Redis containers were healthy.
+- Device evidence for this pass is under ignored `RN_RUNTIME_EVIDENCE/`:
+  `20261104-021511` through `20261104-024643` (`e2e-01` to `e2e-56`), with
+  paired JSON viewport metadata and selected UI hierarchy XML files. The
+  corrected landscape Home capture is
+  `20261104-024528-e2e-53-home-landscape-font150-corrected.png`.
+- Scope limits: this is a local synthetic-data UI/UX regression, not production
+  sign-off. The app currently keeps its light palette when Android dark mode is
+  forced; dark-theme support was not introduced. OCR/AI remains deferred and
+  disabled. Valid form saves and sending chat messages were not exercised in
+  this pass; validation states and empty chat were checked without persisting
+  new records. No cloud resources, commit, or push were performed; Docker
+  volumes were preserved.
+
+## Full role E2E — 2026-11-04
+
+- [x] Ran `scripts/Invoke-RnFullE2E.ps1` against a disposable tmpfs-backed local
+  PostgreSQL/Redis stack: **84/84 API assertions passed** across synthetic
+  PATIENT/USER, DOCTOR, ADMIN, and USER group-host roles. Coverage includes
+  authentication and role boundaries, family invitation/profile, medication
+  and check-in, growth, vaccination, appointments, notification pagination,
+  community moderation/reporting, doctor booking, and consultation privacy.
+- [x] Exercised Android UI on `emulator-5554`: PATIENT login/family and
+  consultation readback; DOCTOR booking acceptance and consultation send;
+  ADMIN doctor-verification approval with date picker and report moderation;
+  group host community navigation.
+- [x] Implement the four findings from the first role E2E pass: medication
+  quantity/unit pairing, consultation profile/family context, host/moderator
+  pending-post moderation, and role-specific DOCTOR Home. The follow-up passed
+  37 Jest suites / 152 tests, Android lint/debug build, and the backend booking
+  service test (41/41). Details and evidence are in
+  [RN_FULL_E2E_REPORT_2026-11-04.md](RN_FULL_E2E_REPORT_2026-11-04.md).
+- [x] Replayed the post-login UI regression on the emulator after V45: the
+  family-specific Messages and archived consultation show `RN Demo Family` /
+  `Gia dinh B`; DOCTOR Home shows its booking queue without family dashboard;
+  host moderation displayed and approved the pending synthetic post; the
+  PENDING card now appears under “Chờ xác nhận” with role-specific guidance and
+  remains closed to chat until approval. The medication quantity/unit save had
+  already been verified live as `1 Viên` before this final Messages-only fix.
+- [x] Applied V45 with the local migration-only runner and confirmed backend,
+  PostgreSQL, Redis, PATIENT/DOCTOR/ADMIN auth smoke, and role feature smoke.
+  The RN gate passes 37 suites / 153 tests, Android lint, and debug APK build.
+- Evidence is in ignored `RN_RUNTIME_EVIDENCE/`:
+  `20261104-post-v45-family-messages-fixed.png`,
+  `20261104-post-v45-family-consultation-final.png`,
+  `20261104-post-v45-doctor-home.png`,
+  `20261104-post-v45-moderator-pending-queue.png`, and
+  `20261104-post-v45-moderator-approved.png`.
+- Older bookings of an account in two families intentionally retain unknown
+  family context; the migration does not guess which family was selected.
+  The 84/84 API assertions remain baseline results from before the fixes.
+- OCR/AI, Google OAuth, production deployment, and physical-device acceptance
+  were outside this local synthetic E2E run. No credentials are recorded in
+  the report. Demo Docker volumes were preserved; no commit or push was made.

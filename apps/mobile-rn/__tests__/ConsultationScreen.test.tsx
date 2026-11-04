@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
+import { Text } from 'react-native';
 import {
   getConsultationMessages,
   provisionConsultationThread,
@@ -17,6 +18,11 @@ jest.mock('../src/api/consultation', () => ({
     disconnect: jest.fn(),
     send: jest.fn(() => true),
   })),
+}));
+
+jest.mock('../src/api/booking', () => ({
+  getDoctorBookings: jest.fn().mockResolvedValue({ content: [] }),
+  getPatientBookings: jest.fn().mockResolvedValue({ content: [] }),
 }));
 
 const colors = getColors('light');
@@ -57,6 +63,7 @@ async function renderScreen() {
         bookingId={203}
         colors={colors}
         currentUserId={1}
+        role="USER"
         onBack={jest.fn()}
       />,
     );
@@ -97,6 +104,49 @@ describe('consultation history', () => {
         node => node.props.children === 'Lịch sử tư vấn ở chế độ chỉ xem.',
       ),
     ).not.toHaveLength(0);
+  });
+
+  it('shows the selected care profile and family in the consultation context', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ConsultationScreen
+          accessToken="access-token"
+          booking={{
+            id: 203,
+            patientId: 1,
+            patientFullName: 'Người chăm sóc',
+            doctorId: 2,
+            doctorFullName: 'Bác sĩ thử',
+            healthProfileId: 22,
+            healthProfileName: 'Bé Na',
+            familyName: 'Gia đình An',
+            requestType: 'ONLINE_CHAT',
+            status: 'ACTIVE',
+            note: 'Đặt tư vấn',
+          }}
+          bookingId={203}
+          colors={colors}
+          role="USER"
+          onBack={jest.fn()}
+        />,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'Ngữ cảnh cuộc tư vấn',
+      }),
+    ).toBeTruthy();
+    const visibleText = renderer!.root
+      .findAllByType(Text)
+      .map(node => JSON.stringify(node.props.children))
+      .join(' ');
+    expect(visibleText).toContain('Bé Na');
+    expect(visibleText).toContain('Gia đình An');
   });
 
   it('loads older message pages while keeping chronological display order', async () => {

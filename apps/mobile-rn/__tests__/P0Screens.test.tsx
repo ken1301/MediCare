@@ -1,7 +1,8 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { ActivityIndicator, Text, TextInput } from 'react-native';
+import { ActivityIndicator, TextInput } from 'react-native';
 import { getDashboardOverview } from '../src/api/dashboard';
+import { getDoctorBookings } from '../src/api/booking';
 import {
   getFamilyDetail,
   getMyFamilies,
@@ -20,6 +21,10 @@ import type { AuthSession } from '../src/api/auth';
 
 jest.mock('../src/api/dashboard', () => ({
   getDashboardOverview: jest.fn(),
+}));
+
+jest.mock('../src/api/booking', () => ({
+  getDoctorBookings: jest.fn(),
 }));
 
 jest.mock('../src/api/family', () => ({
@@ -68,11 +73,13 @@ describe('P0 screen component states', () => {
           colors={colors}
           accessToken="access-token"
           displayName="Người dùng local"
+          role="USER"
           onOpenFamily={jest.fn()}
           onOpenNotifications={jest.fn()}
           onOpenMedicine={jest.fn()}
           onOpenAppointment={jest.fn()}
           onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
         />,
       );
     });
@@ -106,25 +113,21 @@ describe('P0 screen component states', () => {
           activeFamilyId={3}
           profileId={12}
           profileName="Bé Na"
+          role="USER"
           onOpenFamily={onOpenFamily}
           onOpenNotifications={jest.fn()}
           onOpenMedicine={jest.fn()}
           onOpenAppointment={jest.fn()}
           onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
         />,
       );
     });
 
     expect(getDashboardOverview).toHaveBeenCalledWith('access-token', 12, 3);
     expect(
-      renderer!.root
-        .findAllByType(Text)
-        .some(
-          node =>
-            Array.isArray(node.props.children) &&
-            node.props.children.join('') === 'Xin chào, Người dùng local!',
-        ),
-    ).toBe(true);
+      renderer!.root.findAllByProps({ children: 'Hôm nay' }),
+    ).not.toHaveLength(0);
     expect(
       renderer!.root.findAllByProps({ children: 'Bé Na' }),
     ).not.toHaveLength(0);
@@ -146,8 +149,48 @@ describe('P0 screen component states', () => {
     const familyLink = renderer!.root.findByProps({
       accessibilityLabel: 'Xem gia đình Gia đình RN',
     });
+    expect(familyLink.props.accessibilityHint).toBe('Đang chăm sóc Bé Na');
     await ReactTestRenderer.act(() => familyLink.props.onPress());
     expect(onOpenFamily).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives DOCTOR a booking overview and a direct queue action', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        { id: 1, status: 'PENDING' },
+        { id: 2, status: 'ACTIVE' },
+      ],
+    });
+    const onOpenBooking = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          accessToken="access-token"
+          colors={colors}
+          displayName="Bác sĩ thử nghiệm"
+          role="DOCTOR"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={jest.fn()}
+          onOpenAppointment={jest.fn()}
+          onOpenVaccination={jest.fn()}
+          onOpenBooking={onOpenBooking}
+        />,
+      );
+    });
+
+    expect(getDoctorBookings).toHaveBeenCalledWith('access-token');
+    expect(getMyFamilies).not.toHaveBeenCalled();
+    expect(
+      renderer!.root.findAllByProps({ children: '1 yêu cầu đang chờ' }),
+    ).not.toHaveLength(0);
+    const queueButton = renderer!.root.findByProps({
+      accessibilityLabel: 'Mở hàng đợi booking',
+    });
+    await ReactTestRenderer.act(() => queueButton.props.onPress());
+    expect(onOpenBooking).toHaveBeenCalledTimes(1);
   });
 
   it('shows only real next-day tasks and summarizes today by care domain', async () => {
@@ -195,11 +238,13 @@ describe('P0 screen component states', () => {
           colors={colors}
           accessToken="access-token"
           displayName="Người dùng local"
+          role="USER"
           onOpenFamily={jest.fn()}
           onOpenNotifications={jest.fn()}
           onOpenMedicine={jest.fn()}
           onOpenAppointment={jest.fn()}
           onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
         />,
       );
     });
@@ -515,11 +560,13 @@ describe('P0 screen component states', () => {
           colors={colors}
           accessToken="access-token"
           displayName="Người dùng local"
+          role="USER"
           onOpenFamily={jest.fn()}
           onOpenNotifications={jest.fn()}
           onOpenMedicine={jest.fn()}
           onOpenAppointment={jest.fn()}
           onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
         />,
       );
     });

@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import {
   checkInMedication,
@@ -18,6 +20,7 @@ import {
   type MedicationFrequency,
   type Medication,
   type MedicationLog,
+  type MedicineUnit,
 } from '../api/medication';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
@@ -65,6 +68,7 @@ export function MedicationScreen({
     emptyDraft(),
   );
   const [isSaving, setSaving] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(async () => {
     if (!profileId) {
@@ -112,6 +116,7 @@ export function MedicationScreen({
           ? requestError.message
           : 'Không thể cập nhật lịch thuốc.',
       );
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
     }
   }
 
@@ -146,6 +151,12 @@ export function MedicationScreen({
     if (!canEdit) return;
     if (!profileId || !draft.medicineName.trim() || !draft.startDate) {
       setError('Vui lòng nhập tên thuốc và ngày bắt đầu.');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    if (draft.doseQuantity != null && draft.doseQuantity <= 0) {
+      setError('Số lượng liều phải lớn hơn 0.');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
     setSaving(true);
@@ -153,6 +164,9 @@ export function MedicationScreen({
     try {
       const payload = {
         ...draft,
+        doseQuantity: draft.doseQuantity ?? undefined,
+        doseUnit:
+          draft.doseQuantity != null ? draft.doseUnit || 'TABLET' : undefined,
         medicineName: draft.medicineName.trim(),
         dosage: draft.dosage?.trim() || undefined,
         notes: draft.notes?.trim() || undefined,
@@ -176,6 +190,7 @@ export function MedicationScreen({
           ? requestError.message
           : 'Không thể lưu đơn thuốc.',
       );
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
       setSaving(false);
     }
@@ -210,6 +225,7 @@ export function MedicationScreen({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -220,7 +236,12 @@ export function MedicationScreen({
           canEdit={canEdit}
         />
         {error ? (
-          <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+          <Text
+            accessibilityRole="alert"
+            style={[styles.error, { color: colors.error }]}
+          >
+            {error}
+          </Text>
         ) : null}
         {!profileId ? (
           <Empty
@@ -443,6 +464,12 @@ function MedicationCard({
       <Text style={[styles.cardText, { color: colors.textSecondary }]}>
         {medication.dosage || 'Chưa có liều dùng'}
       </Text>
+      {medication.doseQuantity != null && medication.doseUnit ? (
+        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+          Mỗi lần: {medication.doseQuantity}{' '}
+          {medicineUnitLabel(medication.doseUnit)}
+        </Text>
+      ) : null}
       <Text style={[styles.cardText, { color: colors.textSecondary }]}>
         {medicationFrequencyLabel(medication.frequency)} ·{' '}
         {(medication.timeSlots || []).join(', ') || 'Chưa đặt giờ'}
@@ -481,6 +508,7 @@ function MedicationEditor({
   onChange: React.Dispatch<React.SetStateAction<MedicationCreateRequest>>;
   onSave: () => void;
 }) {
+  const [isUnitPickerOpen, setUnitPickerOpen] = useState(false);
   const frequencies: MedicationFrequency[] = [
     'ONCE_DAILY',
     'TWICE_DAILY',
@@ -536,26 +564,50 @@ function MedicationEditor({
           />
         </View>
         <View style={styles.editorHalf}>
-          <PickerShortcut
-            colors={colors}
-            label="Chọn ngày bắt đầu uống thuốc"
-            mode="date"
-            format="iso-date"
-            value={draft.startDate}
-            onChange={startDate =>
-              onChange(current => ({ ...current, startDate }))
-            }
-          />
-          <EditorField
-            colors={colors}
-            label="Ngày bắt đầu *"
-            value={draft.startDate}
-            onChangeText={value =>
-              onChange(current => ({ ...current, startDate: value }))
-            }
-          />
+          <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
+            Đơn vị liều
+          </Text>
+          <Pressable
+            accessibilityLabel={`Chọn đơn vị liều, hiện tại ${medicineUnitLabel(
+              draft.doseUnit || 'TABLET',
+            )}`}
+            accessibilityRole="button"
+            onPress={() => setUnitPickerOpen(true)}
+            style={({ pressed }) => [
+              styles.unitButton,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.outline,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.unitButtonText, { color: colors.text }]}>
+              {medicineUnitLabel(draft.doseUnit || 'TABLET')}
+            </Text>
+            <Glyph name="chevronDown" color={colors.textSecondary} size={18} />
+          </Pressable>
         </View>
       </View>
+      <PickerShortcut
+        colors={colors}
+        label="Chọn ngày bắt đầu uống thuốc"
+        mode="date"
+        format="iso-date"
+        value={draft.startDate}
+        onChange={startDate => onChange(current => ({ ...current, startDate }))}
+      />
+      <EditorField
+        colors={colors}
+        label="Ngày bắt đầu *"
+        value={draft.startDate}
+        onChangeText={value =>
+          onChange(current => ({ ...current, startDate: value }))
+        }
+      />
+      <Text style={[styles.unitHint, { color: colors.textMuted }]}>
+        Có thể để trống số lượng nếu chỉ muốn ghi chú liều bằng chữ.
+      </Text>
       <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
         Tần suất
       </Text>
@@ -651,7 +703,111 @@ function MedicationEditor({
           )}
         </Pressable>
       </View>
+      <MedicineUnitPicker
+        colors={colors}
+        selectedUnit={draft.doseUnit || 'TABLET'}
+        visible={isUnitPickerOpen}
+        onClose={() => setUnitPickerOpen(false)}
+        onSelect={doseUnit => {
+          onChange(current => ({ ...current, doseUnit }));
+          setUnitPickerOpen(false);
+        }}
+      />
     </View>
+  );
+}
+
+function MedicineUnitPicker({
+  colors,
+  selectedUnit,
+  visible,
+  onClose,
+  onSelect,
+}: {
+  colors: MediCareColors;
+  selectedUnit: MedicineUnit;
+  visible: boolean;
+  onClose: () => void;
+  onSelect: (unit: MedicineUnit) => void;
+}) {
+  const units: MedicineUnit[] = [
+    'TABLET',
+    'CAPSULE',
+    'ML',
+    'MG',
+    'G',
+    'DROP',
+    'PUFF',
+    'SACHET',
+    'PIECE',
+    'VIAL',
+    'AMPOULE',
+    'TUBE',
+    'SPRAY',
+    'PATCH',
+    'BOTTLE',
+    'DOSE',
+    'OTHER',
+  ];
+
+  return (
+    <Modal
+      animationType="slide"
+      onRequestClose={onClose}
+      transparent
+      visible={visible}
+    >
+      <View style={styles.unitModalBackdrop}>
+        <View
+          accessibilityViewIsModal
+          style={[styles.unitModal, { backgroundColor: colors.surface }]}
+        >
+          <View style={styles.unitModalHeader}>
+            <Text style={[styles.editorTitle, { color: colors.text }]}>
+              Chọn đơn vị liều
+            </Text>
+            <Pressable
+              accessibilityLabel="Đóng danh sách đơn vị liều"
+              accessibilityRole="button"
+              onPress={onClose}
+              style={styles.closeButton}
+            >
+              <Text style={[styles.closeText, { color: colors.textSecondary }]}>
+                ×
+              </Text>
+            </Pressable>
+          </View>
+          <ScrollView>
+            {units.map(unit => (
+              <Pressable
+                accessibilityLabel={medicineUnitLabel(unit)}
+                key={unit}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: selectedUnit === unit }}
+                onPress={() => onSelect(unit)}
+                style={[
+                  styles.unitOption,
+                  {
+                    backgroundColor:
+                      selectedUnit === unit
+                        ? colors.primarySoft
+                        : colors.surface,
+                    borderColor: colors.outline,
+                  },
+                ]}
+              >
+                <Text style={[styles.unitOptionText, { color: colors.text }]}>
+                  {medicineUnitLabel(unit)}
+                </Text>
+                {selectedUnit === unit ? (
+                  <Glyph name="check" color={colors.primary} size={20} />
+                ) : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -699,11 +855,51 @@ function EditorField({
 function emptyDraft(): MedicationCreateRequest {
   return {
     medicineName: '',
+    doseUnit: 'TABLET',
     frequency: 'ONCE_DAILY',
     timesPerDay: 1,
     timeSlots: ['08:00'],
     startDate: todayLocalIsoDate(),
   };
+}
+
+function medicineUnitLabel(unit: MedicineUnit) {
+  switch (unit) {
+    case 'TABLET':
+      return 'Viên';
+    case 'CAPSULE':
+      return 'Viên nang';
+    case 'ML':
+      return 'ml';
+    case 'MG':
+      return 'mg';
+    case 'G':
+      return 'g';
+    case 'DROP':
+      return 'Giọt';
+    case 'PUFF':
+      return 'Nhát xịt';
+    case 'SACHET':
+      return 'Gói';
+    case 'PIECE':
+      return 'Miếng';
+    case 'VIAL':
+      return 'Lọ';
+    case 'AMPOULE':
+      return 'Ống thuốc';
+    case 'TUBE':
+      return 'Tuýp';
+    case 'SPRAY':
+      return 'Lần xịt';
+    case 'PATCH':
+      return 'Miếng dán';
+    case 'BOTTLE':
+      return 'Chai';
+    case 'DOSE':
+      return 'Liều';
+    case 'OTHER':
+      return 'Khác';
+  }
 }
 
 function parseNumber(value: string) {
@@ -880,6 +1076,45 @@ const styles = StyleSheet.create({
   },
   closeText: { fontSize: 28, lineHeight: 32 },
   editorField: { gap: spacing.xs },
+  unitButton: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  unitButtonText: typography.label,
+  unitHint: typography.bodySmall,
+  unitModalBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(12, 25, 38, 0.42)',
+  },
+  unitModal: {
+    maxHeight: '78%',
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  unitModalHeader: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  unitOption: {
+    minHeight: 52,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
+  },
+  unitOptionText: typography.body,
   editorLabel: typography.label,
   editorInput: {
     minHeight: 48,

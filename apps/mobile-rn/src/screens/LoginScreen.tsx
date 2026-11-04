@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { AuthSession, login } from '../api/auth';
 import { saveSession, SecureStorageError } from '../auth/session';
@@ -40,6 +41,9 @@ export function LoginScreen({
   onOpenRegister,
   onOpenForgotPassword,
 }: LoginScreenProps) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const isNarrow = width > 0 && width <= 360;
+  const isCompact = height < 480 || fontScale >= 1.3;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setPasswordVisible] = useState(false);
@@ -114,10 +118,16 @@ export function LoginScreen({
       <View pointerEvents="none" style={styles.decorativeCircleBottom} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isNarrow && styles.narrowContent,
+          isCompact && styles.compactContent,
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.brandBlock}>
+        <View
+          style={[styles.brandBlock, isCompact && styles.compactBrandBlock]}
+        >
           <View
             accessible
             accessibilityLabel="MediCare"
@@ -127,7 +137,7 @@ export function LoginScreen({
               accessible={false}
               source={logo}
               resizeMode="contain"
-              style={styles.logo}
+              style={[styles.logo, isCompact && styles.compactLogo]}
             />
             <Text style={[styles.wordmark, { color: colors.primary }]}>
               MediCare
@@ -144,6 +154,7 @@ export function LoginScreen({
         <View
           style={[
             styles.card,
+            isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
               borderColor: colors.surfaceMuted,
@@ -154,10 +165,13 @@ export function LoginScreen({
           <View
             style={[
               styles.inputShell,
+              isNarrow && styles.narrowInputShell,
               { backgroundColor: colors.surfaceMuted },
             ]}
           >
-            <View style={styles.inputIcon}>
+            <View
+              style={[styles.inputIcon, isNarrow && styles.narrowInputIcon]}
+            >
               <Glyph color={colors.textMuted} name="mail" size={22} />
             </View>
             <TextInput
@@ -179,10 +193,13 @@ export function LoginScreen({
           <View
             style={[
               styles.inputShell,
+              isNarrow && styles.narrowInputShell,
               { backgroundColor: colors.surfaceMuted },
             ]}
           >
-            <View style={styles.inputIcon}>
+            <View
+              style={[styles.inputIcon, isNarrow && styles.narrowInputIcon]}
+            >
               <Glyph color={colors.textMuted} name="lock" size={22} />
             </View>
             <TextInput
@@ -270,7 +287,9 @@ export function LoginScreen({
             </View>
           </Pressable>
 
-          <View style={styles.dividerRow}>
+          <View
+            style={[styles.dividerRow, isCompact && styles.compactDividerRow]}
+          >
             <View
               style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
             />
@@ -303,7 +322,9 @@ export function LoginScreen({
           </Pressable>
         </View>
 
-        <View style={styles.registerRow}>
+        <View
+          style={[styles.registerRow, isCompact && styles.compactRegisterRow]}
+        >
           <Text
             style={[styles.registerPrompt, { color: colors.textSecondary }]}
           >
@@ -342,11 +363,16 @@ function FieldLabel({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: {
+    alignSelf: 'center',
     flexGrow: 1,
+    maxWidth: 600,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
+    width: '100%',
   },
+  narrowContent: { paddingHorizontal: spacing.md },
+  compactContent: { paddingTop: spacing.md },
   decorativeCircleTop: {
     backgroundColor: uiColors.inputBackground,
     borderRadius: 220,
@@ -366,8 +392,10 @@ const styles = StyleSheet.create({
     width: 360,
   },
   brandBlock: { alignItems: 'center', marginBottom: spacing.xl },
+  compactBrandBlock: { marginBottom: spacing.md },
   brandLogo: { alignItems: 'center' },
   logo: { height: 100, width: 104 },
+  compactLogo: { height: 72, width: 76 },
   wordmark: {
     ...typography.title,
     fontSize: 24,
@@ -385,6 +413,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: spacing.lg,
   },
+  compactCard: { padding: spacing.md },
   fieldLabel: { ...typography.label, marginBottom: spacing.xs },
   inputShell: {
     alignItems: 'center',
@@ -394,12 +423,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     paddingHorizontal: spacing.md,
   },
+  narrowInputShell: { paddingHorizontal: spacing.sm },
   inputIcon: {
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
     width: 28,
   },
+  narrowInputIcon: { marginRight: spacing.sm, width: 24 },
   input: { flex: 1, fontSize: 16, minHeight: 52, paddingVertical: 0 },
   passwordInput: { paddingRight: 4 },
   eyeButton: {
@@ -442,6 +473,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginVertical: spacing.lg,
   },
+  compactDividerRow: { marginVertical: spacing.md },
   divider: { flex: 1, height: 2 },
   dividerText: typography.bodySmall,
   googleButton: {
@@ -474,6 +506,7 @@ const styles = StyleSheet.create({
     columnGap: spacing.xxs,
     marginTop: spacing.xl,
   },
+  compactRegisterRow: { marginTop: spacing.md },
   registerPrompt: typography.bodySmall,
   registerAction: typography.label,
   pressed: { opacity: 0.72 },

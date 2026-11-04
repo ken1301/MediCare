@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { getPatientBookings } from '../src/api/booking';
+import { getDoctorBookings, getPatientBookings } from '../src/api/booking';
 import { getCommunityPosts, getMyCommunityGroups } from '../src/api/community';
 import {
   getFamilyDetail,
@@ -191,7 +191,11 @@ describe('legacy visual hierarchy contracts', () => {
 
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
-        <CommunityScreen accessToken="access-token" colors={colors} />,
+        <CommunityScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+        />,
       );
     });
 
@@ -253,7 +257,9 @@ describe('legacy visual hierarchy contracts', () => {
         })
         .props.onPress();
     });
-    expect(openConsultation).toHaveBeenCalledWith(11);
+    expect(openConsultation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 11 }),
+    );
   });
 
   it('does not open consultation for offline or pending bookings', async () => {
@@ -308,6 +314,59 @@ describe('legacy visual hierarchy contracts', () => {
         accessibilityLabel: 'Mở tư vấn với RN Pending Doctor',
       }),
     ).toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Chờ xác nhận' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({
+        children: 'Đang chờ bác sĩ xác nhận yêu cầu',
+      }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findByProps({
+        accessibilityLabel: 'RN Pending Doctor, Chờ xác nhận',
+      }).props.disabled,
+    ).toBe(true);
+    expect(openConsultation).not.toHaveBeenCalled();
+  });
+
+  it('tells doctors when a booking is waiting for their confirmation', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 14,
+          patientId: 2,
+          patientFullName: 'RN Demo Patient',
+          doctorId: 3,
+          doctorFullName: 'RN Demo Doctor',
+          requestType: 'ONLINE_CHAT',
+          status: 'PENDING',
+          note: 'Synthetic pending consultation',
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    const openConsultation = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="DOCTOR"
+          onOpenConsultation={openConsultation}
+        />,
+      );
+    });
+
+    expect(
+      renderer!.root.findAllByProps({
+        children: 'Đang chờ bạn xác nhận yêu cầu',
+      }),
+    ).not.toHaveLength(0);
     expect(openConsultation).not.toHaveBeenCalled();
   });
 

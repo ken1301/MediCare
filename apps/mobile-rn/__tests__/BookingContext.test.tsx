@@ -257,6 +257,7 @@ describe('booking care-profile context', () => {
       expect.objectContaining({
         doctorId: 8,
         healthProfileId: 77,
+        familyId: 4,
         note: 'Tôi cần được tư vấn.',
       }),
     );

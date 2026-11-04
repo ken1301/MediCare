@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -81,6 +82,8 @@ export function MedicalProfileScreen({
   onOpenAppointments?: () => void;
   onOpenVaccinations?: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactTabs = width <= 380 || (fontScale >= 1.3 && width <= 480);
   const [profile, setProfile] = useState<HealthProfile | null>(null);
   const [selectedTab, setSelectedTab] = useState<MedicalTab>('info');
   const [isLoading, setLoading] = useState(true);
@@ -213,7 +216,11 @@ export function MedicalProfileScreen({
 
       <View
         accessibilityRole="tablist"
-        style={[styles.tabBar, { borderBottomColor: colors.surfaceMuted }]}
+        style={[
+          styles.tabBar,
+          compactTabs && styles.compactTabBar,
+          { borderBottomColor: colors.surfaceMuted },
+        ]}
       >
         {tabs.map(tab => {
           const selected = tab.id === selectedTab;
@@ -224,7 +231,7 @@ export function MedicalProfileScreen({
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => setSelectedTab(tab.id)}
-              style={styles.tab}
+              style={[styles.tab, compactTabs && styles.compactTab]}
             >
               <Text
                 style={[
@@ -816,7 +823,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  compactTabBar: { flexWrap: 'wrap' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  compactTab: {
+    flex: undefined,
+    width: '50%',
+    minHeight: 56,
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   tabText: {
     ...typography.label,
     textAlign: 'center',

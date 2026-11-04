@@ -7,7 +7,7 @@ export type Medication = {
   medicineName: string;
   dosage?: string;
   doseQuantity?: number;
-  doseUnit?: string;
+  doseUnit?: MedicineUnit;
   frequency?: string;
   timesPerDay?: number;
   timeSlots?: string[];

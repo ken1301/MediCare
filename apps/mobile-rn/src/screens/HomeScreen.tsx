@@ -13,17 +13,43 @@ import {
   type DashboardOverview,
   type DashboardTask,
 } from '../api/dashboard';
+import { getDoctorBookings, type Booking } from '../api/booking';
 import { getMyFamilies } from '../api/family';
 import { ApiError } from '../api/http';
+import type { AuthSession } from '../api/auth';
 import {
   domainColors,
   type CareDomain,
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { IconTile } from '../ui/IconTile';
 import { radius, spacing, typography, uiColors } from '../theme/tokens';
 
-export function HomeScreen({
+type HomeScreenProps = {
+  colors: MediCareColors;
+  accessToken: string;
+  profileId?: number | null;
+  activeFamilyId?: number | null;
+  displayName: string;
+  profileName?: string;
+  role: AuthSession['user']['role'];
+  onOpenFamily: () => void;
+  onOpenNotifications: () => void;
+  onOpenMedicine: () => void;
+  onOpenAppointment: () => void;
+  onOpenVaccination: () => void;
+  onOpenBooking: () => void;
+};
+
+export function HomeScreen(props: HomeScreenProps) {
+  if (props.role === 'DOCTOR') {
+    return <DoctorHomeScreen {...props} />;
+  }
+  return <PatientHomeScreen {...props} />;
+}
+
+function PatientHomeScreen({
   colors,
   accessToken,
   profileId,
@@ -35,19 +61,7 @@ export function HomeScreen({
   onOpenMedicine,
   onOpenAppointment,
   onOpenVaccination,
-}: {
-  colors: MediCareColors;
-  accessToken: string;
-  profileId?: number | null;
-  activeFamilyId?: number | null;
-  displayName: string;
-  profileName?: string;
-  onOpenFamily: () => void;
-  onOpenNotifications: () => void;
-  onOpenMedicine: () => void;
-  onOpenAppointment: () => void;
-  onOpenVaccination: () => void;
-}) {
+}: HomeScreenProps) {
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
   const [familyName, setFamilyName] = useState('Gia đình');
   const [familyMemberCount, setFamilyMemberCount] = useState<number | null>(
@@ -182,59 +196,89 @@ export function HomeScreen({
         </Pressable>
       </View>
 
+      <View style={styles.intro}>
+        <Text style={[styles.greeting, { color: colors.text }]}>Hôm nay</Text>
+        <Text
+          style={[styles.greetingSubtitle, { color: colors.textSecondary }]}
+        >
+          Lịch và hồ sơ sức khỏe của cả nhà.
+        </Text>
+      </View>
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Xem gia đình ${familyName}`}
+        accessibilityHint={`Đang chăm sóc ${activeProfileName}`}
         onPress={onOpenFamily}
         style={({ pressed }) => [
-          styles.familyButton,
+          styles.familyContext,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.surfaceMuted,
+          },
           pressed && styles.pressed,
         ]}
       >
-        <Glyph name="family" color={colors.primary} size={24} />
-        <View style={styles.familyText}>
-          <Text style={[styles.contextEyebrow, { color: colors.textMuted }]}>
-            Gia đình đang xem
-          </Text>
-          <Text style={[styles.familyName, { color: colors.primary }]}>
-            {familyName}
-          </Text>
+        <View style={styles.familyHeader}>
+          <IconTile domain="brand" icon="family" size="sm" />
+          <View style={styles.familyText}>
+            <Text style={[styles.contextEyebrow, { color: colors.textMuted }]}>
+              GIA ĐÌNH ĐANG XEM
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.familyName, { color: colors.text }]}
+            >
+              {familyName}
+            </Text>
+          </View>
+          {familyMemberCount !== null ? (
+            <View
+              style={[
+                styles.memberCount,
+                { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <Text style={[styles.memberCountText, { color: colors.primary }]}>
+                {familyMemberCount} thành viên
+              </Text>
+            </View>
+          ) : null}
+          <Glyph name="arrowRight" color={colors.primary} size={18} />
         </View>
-        <Glyph name="arrowRight" color={colors.primary} size={18} />
-      </Pressable>
-
-      <Text style={[styles.greeting, { color: colors.text }]}>
-        Xin chào, {displayName}!
-      </Text>
-      <Text style={[styles.greetingSubtitle, { color: colors.textSecondary }]}>
-        Hy vọng gia đình mình có một ngày khỏe mạnh.
-      </Text>
-      <View
-        accessibilityLabel={`Đang chăm sóc: ${activeProfileName}`}
-        style={[styles.profileContext, { backgroundColor: colors.surface }]}
-      >
         <View
           style={[
-            styles.profileAvatar,
-            { backgroundColor: colors.primarySoft },
+            styles.contextDivider,
+            { backgroundColor: colors.surfaceMuted },
           ]}
-        >
-          <Text style={[styles.profileInitials, { color: colors.primary }]}>
-            {profileId ? initialsOf(activeProfileName) : '?'}
-          </Text>
+        />
+        <View style={styles.careRecipient}>
+          <View
+            style={[
+              styles.profileAvatar,
+              { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <Text style={[styles.profileInitials, { color: colors.primary }]}>
+              {profileId ? initialsOf(activeProfileName) : '?'}
+            </Text>
+          </View>
+          <View style={styles.profileText}>
+            <Text style={[styles.profileLabel, { color: colors.textMuted }]}>
+              ĐANG CHĂM SÓC
+            </Text>
+            <Text
+              numberOfLines={2}
+              style={[styles.profileName, { color: colors.text }]}
+            >
+              {activeProfileName}
+            </Text>
+          </View>
         </View>
-        <View style={styles.profileText}>
-          <Text style={[styles.profileLabel, { color: colors.textMuted }]}>
-            Đang chăm sóc
-          </Text>
-          <Text style={[styles.profileName, { color: colors.text }]}>
-            {activeProfileName}
-          </Text>
-        </View>
-      </View>
+      </Pressable>
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>
-        Theo dõi sức khỏe
+        Lối tắt sức khỏe
       </Text>
       <View style={styles.cardRow}>
         <QuickCard
@@ -365,6 +409,175 @@ export function HomeScreen({
   );
 }
 
+function DoctorHomeScreen({
+  colors,
+  accessToken,
+  displayName,
+  onOpenNotifications,
+  onOpenBooking,
+}: HomeScreenProps) {
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [isLoading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await getDoctorBookings(accessToken);
+      setBookings(page.content);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải hàng đợi tư vấn.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const pendingCount = bookings.filter(
+    booking => booking.status.toUpperCase() === 'PENDING',
+  ).length;
+  const activeCount = bookings.filter(booking =>
+    ['APPROVED', 'ACTIVE'].includes(booking.status.toUpperCase()),
+  ).length;
+
+  return (
+    <ScrollView
+      accessibilityLabel="Trang chủ bác sĩ"
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      style={{ backgroundColor: colors.background }}
+    >
+      <View style={styles.header}>
+        <View style={styles.brandLockup}>
+          <Image
+            accessible={false}
+            source={require('../assets/medicare_logo_house.png')}
+            style={styles.brandMark}
+          />
+          <Text style={[styles.brandName, { color: colors.primary }]}>
+            MediCare
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Thông báo"
+          onPress={onOpenNotifications}
+          style={({ pressed }) => [
+            styles.iconButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Glyph name="bell" color={colors.textSecondary} size={26} />
+        </Pressable>
+      </View>
+
+      <Text style={[styles.greeting, { color: colors.text }]}>
+        Xin chào, {displayName}!
+      </Text>
+      <Text style={[styles.greetingSubtitle, { color: colors.textSecondary }]}>
+        Theo dõi yêu cầu khám và phiên tư vấn của bạn.
+      </Text>
+
+      <View style={[styles.statusCard, { backgroundColor: colors.primary }]}>
+        <Text style={[styles.statusEyebrow, { color: colors.onPrimary }]}>
+          TỔNG QUAN TƯ VẤN
+        </Text>
+        <Text style={[styles.statusTitle, { color: colors.onPrimary }]}>
+          {isLoading
+            ? 'Đang tải lịch tư vấn'
+            : error
+            ? 'Chưa tải được hàng đợi'
+            : pendingCount > 0
+            ? `${pendingCount} yêu cầu đang chờ`
+            : 'Không có yêu cầu đang chờ'}
+        </Text>
+        <Text style={[styles.statusDetail, { color: colors.onPrimary }]}>
+          {error ||
+            (pendingCount > 0
+              ? 'Mở hàng đợi để xem hồ sơ và phản hồi.'
+              : 'Các phiên đã xác nhận vẫn có thể mở từ hàng đợi.')}
+        </Text>
+        {isLoading ? (
+          <ActivityIndicator
+            color={colors.onPrimary}
+            style={styles.heroLoader}
+          />
+        ) : error ? (
+          <Pressable
+            accessibilityLabel="Thử tải lại hàng đợi tư vấn"
+            accessibilityRole="button"
+            onPress={load}
+            style={({ pressed }) => [
+              styles.heroRetry,
+              { borderColor: colors.onPrimary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.retryText, { color: colors.onPrimary }]}>
+              Thử lại
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.heroMetrics}>
+            <HeroMetric
+              colors={colors}
+              label="Chờ phản hồi"
+              value={String(pendingCount)}
+            />
+            <HeroMetric
+              colors={colors}
+              label="Đang tư vấn"
+              value={String(activeCount)}
+            />
+          </View>
+        )}
+      </View>
+
+      <Pressable
+        accessibilityLabel="Mở hàng đợi booking"
+        accessibilityRole="button"
+        onPress={onOpenBooking}
+        style={({ pressed }) => [
+          styles.doctorBookingButton,
+          { backgroundColor: colors.surface, borderColor: colors.outline },
+          pressed && styles.pressed,
+        ]}
+      >
+        <View
+          style={[
+            styles.doctorBookingIcon,
+            { backgroundColor: colors.primarySoft },
+          ]}
+        >
+          <Glyph name="calendar" color={colors.primary} size={24} />
+        </View>
+        <View style={styles.doctorBookingText}>
+          <Text style={[styles.doctorBookingTitle, { color: colors.text }]}>
+            Hàng đợi đặt lịch
+          </Text>
+          <Text
+            style={[
+              styles.doctorBookingDetail,
+              { color: colors.textSecondary },
+            ]}
+          >
+            Xem yêu cầu mới và lịch tư vấn
+          </Text>
+        </View>
+        <Glyph name="arrowRight" color={colors.primary} size={20} />
+      </Pressable>
+    </ScrollView>
+  );
+}
+
 function HeroMetric({
   colors,
   label,
@@ -420,7 +633,11 @@ function QuickCard({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.quickCard,
+        { backgroundColor: domainColors[domain].surface },
+        pressed && styles.pressed,
+      ]}
     >
       <Glyph name={icon} color={domainColors[domain].primary} size={22} />
       <Text style={[styles.quickLabel, { color: colors.text }]}>{label}</Text>
@@ -505,16 +722,38 @@ const styles = StyleSheet.create({
   brandLockup: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
   brandMark: { width: 30, height: 30, marginRight: spacing.xs },
   brandName: { ...typography.title, fontSize: 20, lineHeight: 27 },
-  familyButton: {
-    minHeight: 64,
+  intro: { gap: spacing.xxs },
+  familyContext: {
+    borderRadius: radius.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  familyHeader: {
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    flexShrink: 1,
   },
   familyText: { flexShrink: 1 },
-  familyName: { ...typography.title, fontSize: 22, lineHeight: 29 },
-  contextEyebrow: { ...typography.overline, letterSpacing: 0 },
+  familyName: { ...typography.title, fontSize: 18, lineHeight: 25 },
+  contextEyebrow: { ...typography.overline, letterSpacing: 0.35 },
+  memberCount: {
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+  },
+  memberCountText: { ...typography.overline, letterSpacing: 0 },
+  contextDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: spacing.xxs,
+  },
+  careRecipient: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   iconButton: {
     width: 48,
     height: 48,
@@ -539,15 +778,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 34,
   },
-  greetingSubtitle: { ...typography.bodySmall, marginTop: -spacing.xs },
-  profileContext: {
-    minHeight: 72,
-    borderRadius: radius.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.sm,
-  },
+  greetingSubtitle: typography.bodySmall,
   profileAvatar: {
     width: 48,
     height: 48,
@@ -557,40 +788,45 @@ const styles = StyleSheet.create({
   },
   profileInitials: { ...typography.label, fontSize: 16, lineHeight: 22 },
   profileText: { flex: 1 },
-  profileLabel: { ...typography.bodySmall, lineHeight: 19 },
-  profileName: { ...typography.title, fontSize: 18, lineHeight: 25 },
+  profileLabel: { ...typography.overline, letterSpacing: 0.25 },
+  profileName: { ...typography.label, fontSize: 16, lineHeight: 23 },
   sectionTitle: { ...typography.section, marginTop: spacing.xs },
   todaySection: { gap: spacing.xs },
   upcomingSection: { gap: spacing.xs },
   cardRow: {
     flexDirection: 'row',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   quickCard: {
     flex: 1,
-    minHeight: 56,
-    paddingVertical: spacing.xs,
+    minHeight: 88,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xxs,
-    flexDirection: 'row',
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xxs,
+    gap: spacing.xs,
   },
   quickLabel: {
-    ...typography.label,
+    ...typography.bodySmall,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
     flexShrink: 1,
+    textAlign: 'center',
   },
   statusCard: {
     borderRadius: radius.card,
-    padding: spacing.lg,
+    padding: spacing.md,
     justifyContent: 'center',
     gap: spacing.xs,
   },
   statusEyebrow: { ...typography.label, letterSpacing: 0.5 },
   heroMuted: { opacity: 0.82 },
   statusTitle: {
-    fontSize: 22,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 28,
     fontWeight: '700',
   },
   statusDetail: typography.bodySmall,
@@ -608,6 +844,26 @@ const styles = StyleSheet.create({
   heroMetricValue: { ...typography.title, fontSize: 20, lineHeight: 27 },
   heroMetricLabel: { ...typography.overline, letterSpacing: 0 },
   heroLoader: { marginTop: spacing.xs, alignSelf: 'flex-start' },
+  doctorBookingButton: {
+    minHeight: 76,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  doctorBookingIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doctorBookingText: { flex: 1, gap: spacing.xxs },
+  doctorBookingTitle: typography.label,
+  doctorBookingDetail: typography.bodySmall,
   heroRetry: {
     minHeight: 48,
     borderRadius: radius.pill,

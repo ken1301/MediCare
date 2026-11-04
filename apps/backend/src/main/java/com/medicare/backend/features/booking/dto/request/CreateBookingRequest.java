@@ -18,6 +18,9 @@ public class CreateBookingRequest {
     @Positive(message = "healthProfileId must be positive")
     private Long healthProfileId;
 
+    @Positive(message = "Family ID must be positive")
+    private Long familyId;
+
     @NotNull(message = "Request type is required")
     private BookingRequestType requestType;
 

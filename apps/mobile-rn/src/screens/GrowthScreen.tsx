@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import {
   addGrowthRecord,
@@ -52,6 +53,8 @@ export function GrowthScreen({
   const [isSaving, setSaving] = useState(false);
   const [isFormOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [draft, setDraft] = useState<GrowthRecordCreateRequest>(() =>
     emptyDraft(),
   );
@@ -93,11 +96,12 @@ export function GrowthScreen({
       draft.weightKg <= 0 ||
       draft.heightCm <= 0
     ) {
-      setError('Vui lòng nhập ngày, cân nặng và chiều cao hợp lệ.');
+      setFormError('Vui lòng nhập ngày, cân nặng và chiều cao hợp lệ.');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
     setSaving(true);
-    setError(null);
+    setFormError(null);
     try {
       await addGrowthRecord(
         accessToken,
@@ -110,9 +114,10 @@ export function GrowthScreen({
       );
       setFormOpen(false);
       setDraft(emptyDraft());
+      setFormError(null);
       await load();
     } catch (requestError) {
-      setError(
+      setFormError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể lưu chỉ số tăng trưởng.',
@@ -124,6 +129,7 @@ export function GrowthScreen({
 
   return (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={styles.content}
       style={{ backgroundColor: colors.background }}
     >
@@ -151,6 +157,7 @@ export function GrowthScreen({
             onPress={() => {
               setDraft(emptyDraft());
               setFormOpen(true);
+              setFormError(null);
               setError(null);
             }}
             style={({ pressed }) => [
@@ -185,8 +192,12 @@ export function GrowthScreen({
             <GrowthForm
               colors={colors}
               draft={draft}
+              error={formError}
               isSaving={isSaving}
-              onCancel={() => setFormOpen(false)}
+              onCancel={() => {
+                setFormOpen(false);
+                setFormError(null);
+              }}
               onChange={setDraft}
               onSave={save}
             />
@@ -287,6 +298,7 @@ function GrowthChart({
 function GrowthForm({
   colors,
   draft,
+  error,
   isSaving,
   onCancel,
   onChange,
@@ -294,6 +306,7 @@ function GrowthForm({
 }: {
   colors: MediCareColors;
   draft: GrowthRecordCreateRequest;
+  error: string | null;
   isSaving: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<GrowthRecordCreateRequest>>;
@@ -304,6 +317,16 @@ function GrowthForm({
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm chỉ số
       </Text>
+      {error ? (
+        <View
+          accessibilityRole="alert"
+          style={[styles.formError, { borderColor: colors.error }]}
+        >
+          <Text style={[styles.formErrorText, { color: colors.error }]}>
+            {error}
+          </Text>
+        </View>
+      ) : null}
       <PickerShortcut
         colors={colors}
         label="Chọn ngày ghi nhận"
@@ -548,6 +571,13 @@ const styles = StyleSheet.create({
   loader: { marginVertical: spacing.xl },
   form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   formTitle: typography.section,
+  formError: {
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  formErrorText: typography.bodySmall,
   formRow: { gap: spacing.sm },
   formHalf: { width: '100%' },
   field: { gap: spacing.xs },

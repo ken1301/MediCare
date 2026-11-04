@@ -12,19 +12,25 @@ import {
 import {
   createCommunityPostComment,
   createCommunityPost,
+  approveCommunityPost,
+  getCommunityGroupPreview,
   getCommunityPostComments,
   getCommunityPosts,
   getDiscoverCommunityGroups,
   getMyCommunityGroups,
+  getPendingCommunityPosts,
   joinCommunityGroup,
+  rejectCommunityPost,
   reportCommunityComment,
   reportCommunityPost,
   toggleCommunityPostLike,
   type CommunityComment,
   type CommunityGroup,
+  type CommunityGroupRole,
   type CommunityPost,
   type CreateCommunityPostRequest,
 } from '../api/community';
+import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import {
   radius,
@@ -38,14 +44,26 @@ export function CommunityScreen({
   colors,
   accessToken,
   initialGroupId,
+  role,
 }: {
   colors: MediCareColors;
   accessToken: string;
   initialGroupId?: number;
+  role: AuthSession['user']['role'];
 }) {
   const [section, setSection] = useState<'wiki' | 'groups'>('wiki');
   const [mode, setMode] = useState<'mine' | 'discover'>('mine');
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [groupRole, setGroupRole] = useState<CommunityGroupRole | null>(null);
+  const [isModerationOpen, setModerationOpen] = useState(false);
+  const [pendingPosts, setPendingPosts] = useState<CommunityPost[]>([]);
+  const [isPendingLoading, setPendingLoading] = useState(false);
+  const [moderationError, setModerationError] = useState<string | null>(null);
+  const [moderationActionId, setModerationActionId] = useState<number | null>(
+    null,
+  );
+  const [rejectingPostId, setRejectingPostId] = useState<number | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<CommunityGroup | null>(
     null,
   );
@@ -116,6 +134,27 @@ export function CommunityScreen({
     }
   }, [accessToken, selectedGroup]);
 
+  const loadPendingPosts = useCallback(async () => {
+    if (!selectedGroup) return;
+    setPendingLoading(true);
+    setModerationError(null);
+    try {
+      const page = await getPendingCommunityPosts(
+        accessToken,
+        selectedGroup.id,
+      );
+      setPendingPosts(page.content);
+    } catch (requestError) {
+      setModerationError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải bài viết chờ duyệt.',
+      );
+    } finally {
+      setPendingLoading(false);
+    }
+  }, [accessToken, selectedGroup]);
+
   useEffect(() => {
     loadGroups();
   }, [loadGroups]);
@@ -128,7 +167,78 @@ export function CommunityScreen({
     setComments([]);
     setCommentError(null);
     setCommentsLoading(false);
+    setModerationOpen(false);
+    setPendingPosts([]);
+    setModerationError(null);
+    setRejectingPostId(null);
+    setRejectReason('');
   }, [selectedGroup?.id]);
+
+  useEffect(() => {
+    let active = true;
+    setGroupRole(null);
+    if (role === 'ADMIN' || !selectedGroup?.joined) {
+      return () => {
+        active = false;
+      };
+    }
+    getCommunityGroupPreview(accessToken, selectedGroup.id)
+      .then(preview => {
+        if (active) setGroupRole(preview.myRole || null);
+      })
+      .catch(() => {
+        if (active) setGroupRole(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, role, selectedGroup?.id, selectedGroup?.joined]);
+
+  const canModerate =
+    role === 'ADMIN' || groupRole === 'HOST' || groupRole === 'MODERATOR';
+
+  async function approvePost(post: CommunityPost) {
+    setModerationActionId(post.id);
+    setModerationError(null);
+    try {
+      await approveCommunityPost(accessToken, post.id);
+      await loadPendingPosts();
+      await loadPosts();
+    } catch (requestError) {
+      setModerationError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể duyệt bài viết.',
+      );
+    } finally {
+      setModerationActionId(null);
+    }
+  }
+
+  async function rejectPost(post: CommunityPost) {
+    const reason = rejectReason.trim();
+    if (!reason) {
+      setModerationError('Nhập lý do trước khi từ chối bài viết.');
+      return;
+    }
+    setModerationActionId(post.id);
+    setModerationError(null);
+    try {
+      await rejectCommunityPost(accessToken, post.id, reason);
+      setRejectingPostId(null);
+      setRejectReason('');
+      await loadPendingPosts();
+      await loadPosts();
+    } catch (requestError) {
+      setModerationError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể từ chối bài viết.',
+      );
+    } finally {
+      setModerationActionId(null);
+    }
+  }
 
   async function join(group: CommunityGroup) {
     if (actionId !== null) return;
@@ -487,7 +597,230 @@ export function CommunityScreen({
                   </Pressable>
                 ) : null}
               </View>
-              {isFormOpen ? (
+              {canModerate ? (
+                <Pressable
+                  accessibilityLabel={
+                    isModerationOpen
+                      ? 'Ẩn hàng chờ duyệt bài viết'
+                      : 'Mở hàng chờ duyệt bài viết'
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isModerationOpen }}
+                  onPress={() => {
+                    const nextOpen = !isModerationOpen;
+                    setModerationOpen(nextOpen);
+                    if (nextOpen) loadPendingPosts();
+                  }}
+                  style={({ pressed }) => [
+                    styles.moderationAccess,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.outline,
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.moderationAccessText}>
+                    <Text
+                      style={[styles.moderationTitle, { color: colors.text }]}
+                    >
+                      Bài viết chờ duyệt
+                    </Text>
+                    <Text
+                      style={[
+                        styles.moderationHint,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {groupRole === 'HOST'
+                        ? 'Quyền Host'
+                        : groupRole === 'MODERATOR'
+                        ? 'Quyền Moderator'
+                        : 'Quản trị viên'}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.moderationToggle, { color: colors.primary }]}
+                  >
+                    {isModerationOpen ? 'Ẩn' : 'Mở'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {isModerationOpen ? (
+                <ScrollView contentContainerStyle={styles.pendingList}>
+                  {moderationError ? (
+                    <Text
+                      accessibilityRole="alert"
+                      style={[styles.error, { color: colors.error }]}
+                    >
+                      {moderationError}
+                    </Text>
+                  ) : null}
+                  {isPendingLoading ? (
+                    <ActivityIndicator
+                      color={colors.primary}
+                      style={styles.loader}
+                    />
+                  ) : pendingPosts.length ? (
+                    pendingPosts.map(post => (
+                      <View
+                        key={post.id}
+                        style={[
+                          styles.pendingCard,
+                          { backgroundColor: colors.surface },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.postTitle, { color: colors.text }]}
+                        >
+                          {post.title || 'Bài viết chưa có tiêu đề'}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.moderationHint,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {post.authorName || 'Thành viên'} · Chờ duyệt
+                        </Text>
+                        <Text
+                          style={[styles.postContent, { color: colors.text }]}
+                        >
+                          {post.content}
+                        </Text>
+                        {rejectingPostId === post.id ? (
+                          <View style={styles.rejectForm}>
+                            <TextInput
+                              accessibilityLabel="Lý do từ chối bài viết"
+                              onChangeText={setRejectReason}
+                              placeholder="Nêu ngắn gọn lý do từ chối"
+                              placeholderTextColor={colors.textMuted}
+                              style={[
+                                styles.rejectInput,
+                                {
+                                  backgroundColor: colors.background,
+                                  borderColor: colors.outline,
+                                  color: colors.text,
+                                },
+                              ]}
+                              value={rejectReason}
+                            />
+                            <View style={styles.pendingActions}>
+                              <Pressable
+                                accessibilityLabel="Hủy từ chối bài viết"
+                                accessibilityRole="button"
+                                disabled={moderationActionId !== null}
+                                onPress={() => {
+                                  setRejectingPostId(null);
+                                  setRejectReason('');
+                                  setModerationError(null);
+                                }}
+                                style={[
+                                  styles.pendingAction,
+                                  { borderColor: colors.outline },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.pendingActionText,
+                                    { color: colors.textSecondary },
+                                  ]}
+                                >
+                                  Hủy
+                                </Text>
+                              </Pressable>
+                              <Pressable
+                                accessibilityLabel="Xác nhận từ chối bài viết"
+                                accessibilityRole="button"
+                                disabled={
+                                  !rejectReason.trim() ||
+                                  moderationActionId !== null
+                                }
+                                onPress={() => rejectPost(post)}
+                                style={[
+                                  styles.pendingAction,
+                                  { backgroundColor: colors.error },
+                                  (!rejectReason.trim() ||
+                                    moderationActionId !== null) &&
+                                    styles.disabled,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.pendingActionText,
+                                    { color: colors.onPrimary },
+                                  ]}
+                                >
+                                  Từ chối
+                                </Text>
+                              </Pressable>
+                            </View>
+                          </View>
+                        ) : (
+                          <View style={styles.pendingActions}>
+                            <Pressable
+                              accessibilityLabel={`Duyệt bài ${
+                                post.title || post.id
+                              }`}
+                              accessibilityRole="button"
+                              disabled={moderationActionId !== null}
+                              onPress={() => approvePost(post)}
+                              style={[
+                                styles.pendingAction,
+                                { backgroundColor: colors.success },
+                                moderationActionId !== null && styles.disabled,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.pendingActionText,
+                                  { color: colors.onPrimary },
+                                ]}
+                              >
+                                {moderationActionId === post.id
+                                  ? 'Đang xử lý…'
+                                  : 'Duyệt bài'}
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityLabel={`Từ chối bài ${
+                                post.title || post.id
+                              }`}
+                              accessibilityRole="button"
+                              disabled={moderationActionId !== null}
+                              onPress={() => {
+                                setRejectingPostId(post.id);
+                                setRejectReason('');
+                                setModerationError(null);
+                              }}
+                              style={[
+                                styles.pendingAction,
+                                { borderColor: colors.error },
+                                moderationActionId !== null && styles.disabled,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.pendingActionText,
+                                  { color: colors.error },
+                                ]}
+                              >
+                                Từ chối
+                              </Text>
+                            </Pressable>
+                          </View>
+                        )}
+                      </View>
+                    ))
+                  ) : (
+                    <Empty
+                      colors={colors}
+                      text="Không có bài viết đang chờ duyệt."
+                    />
+                  )}
+                </ScrollView>
+              ) : null}
+              {!isModerationOpen && isFormOpen ? (
                 <PostForm
                   colors={colors}
                   draft={draft}
@@ -497,12 +830,12 @@ export function CommunityScreen({
                   onSave={savePost}
                 />
               ) : null}
-              {isPostsLoading ? (
+              {!isModerationOpen && isPostsLoading ? (
                 <ActivityIndicator
                   color={colors.primary}
                   style={styles.loader}
                 />
-              ) : posts.length ? (
+              ) : !isModerationOpen && posts.length ? (
                 <ScrollView contentContainerStyle={styles.postList}>
                   {posts.map(post => (
                     <React.Fragment key={post.id}>
@@ -530,12 +863,12 @@ export function CommunityScreen({
                     </React.Fragment>
                   ))}
                 </ScrollView>
-              ) : (
+              ) : !isModerationOpen ? (
                 <Empty
                   colors={colors}
                   text="Chưa có bài viết trong nhóm này."
                 />
-              )}
+              ) : null}
             </>
           )}
         </>
@@ -976,6 +1309,52 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addText: { fontSize: 28, lineHeight: 30 },
+  moderationAccess: {
+    minHeight: 64,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  moderationAccessText: { flex: 1, gap: spacing.xxs },
+  moderationTitle: typography.label,
+  moderationHint: typography.bodySmall,
+  moderationToggle: typography.label,
+  pendingList: { gap: spacing.md, paddingBottom: spacing.xxl },
+  pendingCard: {
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  pendingActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  pendingAction: {
+    minHeight: 48,
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  pendingActionText: typography.label,
+  rejectForm: { gap: spacing.sm, marginTop: spacing.xs },
+  rejectInput: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    fontSize: 16,
+  },
+  pressed: { opacity: 0.78 },
+  disabled: { opacity: 0.5 },
   form: {
     borderRadius: radius.lg,
     padding: spacing.md,

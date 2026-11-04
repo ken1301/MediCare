@@ -17,6 +17,16 @@ export type CommunityGroup = {
   latestActivityAt?: string;
 };
 
+export type CommunityGroupRole = 'HOST' | 'MODERATOR' | 'MEMBER';
+
+export type CommunityGroupPreview = {
+  id: number;
+  name: string;
+  joined: boolean;
+  myRole?: CommunityGroupRole;
+  isFrozen?: boolean;
+};
+
 export type CommunityPost = {
   id: number;
   chatGroupId: number;
@@ -67,6 +77,12 @@ export function getMyCommunityGroups(accessToken: string) {
   );
 }
 
+export function getCommunityGroupPreview(accessToken: string, groupId: number) {
+  return requestJson<CommunityGroupPreview>(`/communities/${groupId}/preview`, {
+    accessToken,
+  });
+}
+
 export function getDiscoverCommunityGroups(accessToken: string) {
   return requestJson<PageResponse<CommunityGroup>>(
     '/communities/v2/discover?page=0&size=30',
@@ -85,6 +101,31 @@ export function getCommunityPosts(accessToken: string, groupId: number) {
   return requestJson<PageResponse<CommunityPost>>(
     `/communities/${groupId}/posts?page=0&size=30`,
     { accessToken },
+  );
+}
+
+export function getPendingCommunityPosts(accessToken: string, groupId: number) {
+  return requestJson<PageResponse<CommunityPost>>(
+    `/communities/${groupId}/posts/pending?page=0&size=30`,
+    { accessToken },
+  );
+}
+
+export function approveCommunityPost(accessToken: string, postId: number) {
+  return requestJson<void>(`/communities/posts/${postId}/approve`, {
+    method: 'POST',
+    accessToken,
+  });
+}
+
+export function rejectCommunityPost(
+  accessToken: string,
+  postId: number,
+  reason: string,
+) {
+  return requestJson<void>(
+    `/communities/posts/${postId}/reject?reason=${encodeURIComponent(reason)}`,
+    { method: 'POST', accessToken },
   );
 }
 

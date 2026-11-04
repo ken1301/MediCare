@@ -313,14 +313,16 @@ not as an instruction to revert the approved visual redesign.
       4,200 ms (range 4,147–5,426 ms); metadata is
       `20261004-113340-cold-start.json`. The earlier `20261004-051606` result
       is invalid because Metro had stopped and is not acceptance evidence.
-- [ ] Finish remaining RN-6 sign-off: review all P0 captures against the
-      baseline at small/landscape or large-text settings; device-test the
-      GroupChat notification route when a synthetic GROUP_CHAT notification
-      fixture is available. AI/OCR remain explicitly owner-deferred.
+- [x] RN-6 local-demo device gates closed on 2026-11-04: Login reviewed at
+      320dp/150% font in portrait and landscape, plus tablet portrait/landscape;
+      synthetic `GROUP_CHAT` notification opened the selected group and reached
+      `Đã kết nối`. Details and evidence are in `RN_DEVICE_UAT_CHECKLIST.md`.
+      AI/OCR remain explicitly owner-deferred; production remains separate.
 
-The phone is currently at Login after the three cold-launch runs; Docker,
-Metro and ADB reverse 8080/8081 are available. No credential was entered by
-Codex, and no commit/push was made.
+At the 2026-10-04 cold-launch checkpoint, the phone was left at Login. In the
+latest 2026-11-04 session it is left in MediCare RN Group Chat; Docker, Metro
+and ADB reverse 8080/8081 are available. Synthetic-only access was authorized
+by the owner; no password is recorded. No commit/push was made.
 
 ### Phase RN-0 — Freeze baseline; no source-code changes
 
@@ -676,36 +678,37 @@ printed. This closes the local synthetic gate, not device performance/UAT.
       the separate AI/OCR subsystem is developed.
 - [x] Doctor eKYC/verification source flow.
 - [x] Admin dashboard/moderation source flow.
-- [ ] Gate RN-5: reconnect, permission denied, camera lifecycle và deep link
-      được kiểm thử local; không để native resource leak.
+- [x] Gate RN-5 cho local demo: realtime reconnect/cleanup, permission denied,
+      picker cancellation và eKYC upload/admin approval có evidence trong
+      `RN_DEVICE_UAT_CHECKLIST.md`. OCR-success vẫn owner-deferred.
 
-RN-5 device checkpoint (2026-09-27): camera permission denial/retry, camera
-cancel, gallery cancel and consultation hardware-Back origin behavior pass
-without a stale URI or false OCR error. AI/OCR runtime is explicitly
-owner-deferred for the current phase: backend flags and the RN entrypoint are
-disabled while the subsystem is developed separately. The gate stays open for
-realtime reconnect/chat cleanup and eKYC picker/upload/admin-approval evidence.
+Historical RN-5 device checkpoint (2026-09-27): camera permission denial/retry,
+camera cancel, gallery cancel and consultation hardware-Back origin behavior
+passed without a stale URI or false OCR error. AI/OCR runtime remains explicitly
+owner-deferred and disabled while the subsystem is developed separately.
+Realtime reconnect/cleanup and eKYC picker/upload/admin-approval were later
+closed in the final local device run on 2026-10-04.
 
 ### Phase RN-6 — Quality and cutover readiness
 
 - [x] Unit test cho token parser, auth/session, navigation guards và API hooks.
 - [x] Component test cho form, list, error/empty/loading states ở representative
       P0 surfaces (Home, Family, Notifications, Medication và Profile).
-- [ ] E2E cho P0 bằng emulator hoặc máy thật khi môi trường sẵn sàng.
-- [ ] Visual review theo baseline; mọi khác biệt phải có lý do được ghi nhận.
-- [ ] Performance review: FlashList/virtualized list, image cache, pagination,
-      WebSocket cleanup và cold start.
-- [x] Source-level performance review được ghi trong
-      `RN_PERFORMANCE_REVIEW.md`; large-list, bounded pagination, socket
-      cleanup và cold-start contracts đã được rà soát. Device benchmark vẫn
-      là evidence bắt buộc còn thiếu; helper `scripts/Measure-RnDeviceColdStart.ps1`
-      đã sẵn sàng cho lần kết nối kế tiếp.
+- [x] E2E cho các luồng P0/local demo bằng emulator; kết quả ở
+      `RN_DEVICE_UAT_CHECKLIST.md`.
+- [x] Visual review theo baseline; kiểm tra bổ sung viewport hẹp, font lớn,
+      tablet và landscape ngày 2026-11-04; thay đổi responsive được ghi nhận.
+- [x] Performance review được ghi trong `RN_PERFORMANCE_REVIEW.md`; large-list,
+      bounded pagination, socket cleanup và cold-start contracts đã được rà
+      soát trên source và local device. Có ba lượt cold-start local hợp lệ,
+      không đại diện production SLO.
 - [x] Build APK debug reproducible từ local; RN `assembleDebug` đã pass với
       Node portable `22.22.1`, JDK `17.0.14` và Android SDK/NDK đã pin.
+      Lượt chốt 2026-11-04 cũng pass Android lint + assembleDebug; APK đã được
+      cài lại và mở trên emulator.
 - [x] Re-run Android legacy tests/build để xác nhận không hồi quy.
-- [ ] Gate RN-6: P0 và các slice P1/P2 đã triển khai đạt parity/quality;
-      ghi rõ mọi slice được chủ đồ án hoãn, không gọi toàn bộ RN hoàn tất
-      nếu còn phần checklist bắt buộc chưa nghiệm thu. Production vẫn hoãn.
+- [x] Gate RN-6 cho local demo: các luồng trong scope đã có source/device
+      evidence; AI/OCR được chủ đồ án hoãn và tắt. Production/release vẫn hoãn.
 
 ### Priority and batch policy
 
@@ -730,13 +733,12 @@ realtime reconnect/chat cleanup and eKYC picker/upload/admin-approval evidence.
       restoration qua Android Keystore.
 - [x] Hoàn tất batch source-only P0 parity ngày 2026-09-26: main tabs,
       Notifications, Medicine và Medical Profile; source gate đạt.
-- [ ] Đóng gate RN-2 bằng device/backend smoke: profile setup, session expiry,
-      Google online/cancel và package/SHA đã pass; còn Google offline và đầy đủ
-      DOCTOR/ADMIN role guards.
-- [ ] Đóng gate RN-3 end-to-end; visual/behavior evidence cho Profile/medical
-      profile, Home/dashboard, Family, Notifications và Medicine đã pass, còn
-      role/logout acceptance path.
-- [ ] Chưa deploy Render/Neon/Upstash/Azure trong goal này.
+- [x] Đóng gate RN-2 local demo: profile setup, session expiry, Google
+      online/cancel/offline, package/SHA, DOCTOR/ADMIN role isolation và logout
+      có source/device evidence trong `RN_DEVICE_UAT_CHECKLIST.md`.
+- [x] Đóng gate RN-3 local demo: Profile/medical profile, Home/dashboard,
+      Family, Notifications, Medicine và role/logout có device evidence.
+- [x] Không deploy Render/Neon/Upstash/Azure trong goal local demo này.
 
 Latest local regression checkpoint (2026-09-27): RN Prettier, TypeScript,
 ESLint, static accessibility audit (122 Pressable/23 TextInput), 23-screen

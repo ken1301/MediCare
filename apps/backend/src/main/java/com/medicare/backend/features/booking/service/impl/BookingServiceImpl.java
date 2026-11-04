@@ -30,6 +30,7 @@ import com.medicare.backend.features.doctorverification.enums.VerificationStatus
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.notification.enums.NotificationType;
@@ -65,6 +66,7 @@ public class BookingServiceImpl implements BookingService {
     private final HealthProfileRepository healthProfileRepository;
     private final AppointmentRepository appointmentRepository;
     private final FamilySecurityUtil familySecurityUtil;
+    private final FamilyRepository familyRepository;
     private final NotificationService notificationService;
 
     @Override
@@ -100,6 +102,9 @@ public class BookingServiceImpl implements BookingService {
         if (request.getHealthProfileId() == null || request.getHealthProfileId() <= 0) {
             throw new BadRequestException("healthProfileId must be positive");
         }
+        if (request.getFamilyId() != null && request.getFamilyId() <= 0) {
+            throw new BadRequestException("familyId must be positive");
+        }
         if (request.getRequestType() == null) {
             throw new BadRequestException("Request type is required");
         }
@@ -128,6 +133,19 @@ public class BookingServiceImpl implements BookingService {
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())
                 .orElseThrow(() -> new ResourceNotFoundException("HealthProfile", "id", request.getHealthProfileId().toString()));
+
+        String familyName = healthProfile.getFamily() != null ? healthProfile.getFamily().getName() : null;
+        if (request.getFamilyId() != null) {
+            familySecurityUtil.checkUserBelongsToFamily(request.getFamilyId());
+            if (healthProfile.getFamily() != null
+                    && !request.getFamilyId().equals(healthProfile.getFamily().getId())) {
+                throw new AccessDeniedException("Hồ sơ sức khỏe không thuộc gia đình đang chọn.");
+            }
+            familyName = familyRepository.findById(request.getFamilyId())
+                    .map(com.medicare.backend.features.family.entity.Family::getName)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Family", "id", request.getFamilyId().toString()));
+        }
 
         // Deterministic ordered lock for patient + doctor
         List<Long> orderedUserIds = java.util.stream.Stream.of(patientLookup.getId(), request.getDoctorId())
@@ -196,6 +214,7 @@ public class BookingServiceImpl implements BookingService {
                 .patient(patient)
                 .doctor(doctor)
                 .healthProfile(healthProfile)
+                .familyName(familyName)
                 .requestType(request.getRequestType())
                 .status(BookingStatus.PENDING)
                 .note(patientNote)
@@ -909,6 +928,11 @@ public class BookingServiceImpl implements BookingService {
                 .doctorHospitalName(verification != null ? verification.getHospitalName() : null)
                 .healthProfileId(request.getHealthProfile() != null ? request.getHealthProfile().getId() : null)
                 .healthProfileName(request.getHealthProfile() != null ? request.getHealthProfile().getFullName() : null)
+                .familyName(request.getFamilyName() != null
+                        ? request.getFamilyName()
+                        : request.getHealthProfile() != null && request.getHealthProfile().getFamily() != null
+                                ? request.getHealthProfile().getFamily().getName()
+                                : null)
                 .requestType(request.getRequestType())
                 .status(request.getStatus())
                 .note(request.getNote())

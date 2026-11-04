@@ -9,6 +9,7 @@ import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
+import type { Booking } from './src/api/booking';
 import { configureAuthRecovery } from './src/api/http';
 import {
   hasCompletedOnboarding,
@@ -86,6 +87,8 @@ function App() {
   const [selectedBookingId, setSelectedBookingId] = useState<number | null>(
     null,
   );
+  const [selectedBookingContext, setSelectedBookingContext] =
+    useState<Booking | null>(null);
   const [consultationReturnOverlay, setConsultationReturnOverlay] =
     useState<ConsultationReturnOverlay>(null);
   const [selectedFamilyChat, setSelectedFamilyChat] = useState<{
@@ -290,6 +293,7 @@ function App() {
                     onSetGroupId: groupId => setNotificationGroupId(groupId),
                     onSetConsultationBookingId: bookingId => {
                       setSelectedBookingId(bookingId);
+                      setSelectedBookingContext(null);
                       setConsultationReturnOverlay('notifications');
                       setActiveOverlay('consultation');
                     },
@@ -361,10 +365,12 @@ function App() {
                 profileId={careProfile.profileId}
                 profileName={careProfile.fullName}
                 familyName={careProfile.familyName}
+                familyId={activeFamilyId}
                 canEdit={careProfile.canEdit}
                 role={session.user.role}
-                onOpenConsultation={bookingId => {
-                  setSelectedBookingId(bookingId);
+                onOpenConsultation={booking => {
+                  setSelectedBookingId(booking.id);
+                  setSelectedBookingContext(booking);
                   setConsultationReturnOverlay('booking');
                   setActiveOverlay('consultation');
                 }}
@@ -372,9 +378,15 @@ function App() {
             ) : activeOverlay === 'consultation' && selectedBookingId ? (
               <ConsultationScreen
                 accessToken={session.accessToken}
+                booking={
+                  selectedBookingContext?.id === selectedBookingId
+                    ? selectedBookingContext
+                    : undefined
+                }
                 bookingId={selectedBookingId}
                 colors={colors}
                 currentUserId={session.user.id}
+                role={session.user.role}
                 onBack={() => setActiveOverlay(consultationReturnOverlay)}
               />
             ) : activeOverlay === 'medical-profile' ? (
@@ -420,6 +432,8 @@ function App() {
                     profileName={careProfile.fullName}
                     profileId={careProfile.profileId}
                     activeFamilyId={activeFamilyId}
+                    role={session.user.role}
+                    onOpenBooking={() => setActiveOverlay('booking')}
                     onOpenFamily={() => setActiveTab('family')}
                     onOpenNotifications={() =>
                       setActiveOverlay('notifications')
@@ -488,8 +502,9 @@ function App() {
                       accessToken={session.accessToken}
                       colors={colors}
                       role={session.user.role}
-                      onOpenConsultation={bookingId => {
-                        setSelectedBookingId(bookingId);
+                      onOpenConsultation={booking => {
+                        setSelectedBookingId(booking.id);
+                        setSelectedBookingContext(booking);
                         setConsultationReturnOverlay(null);
                         setActiveOverlay('consultation');
                       }}
@@ -500,6 +515,7 @@ function App() {
                     accessToken={session.accessToken}
                     colors={colors}
                     initialGroupId={notificationGroupId}
+                    role={session.user.role}
                   />
                 )}
               </View>

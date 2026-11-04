@@ -21,6 +21,7 @@ public class BookingResponse {
     private String doctorHospitalName;
     private Long healthProfileId;
     private String healthProfileName;
+    private String familyName;
     private BookingRequestType requestType;
     private BookingStatus status;
     private String note;

@@ -38,6 +38,7 @@ export function BookingScreen({
   profileId,
   profileName,
   familyName,
+  familyId,
   canEdit,
   role,
   onBack,
@@ -48,10 +49,11 @@ export function BookingScreen({
   profileId?: number | null;
   profileName?: string;
   familyName?: string;
+  familyId?: number | null;
   canEdit: boolean;
   role: AuthSession['user']['role'];
   onBack: () => void;
-  onOpenConsultation: (bookingId: number) => void;
+  onOpenConsultation: (booking: Booking) => void;
 }) {
   const isDoctor = role === 'DOCTOR';
   const canCreatePatientBooking =
@@ -123,6 +125,7 @@ export function BookingScreen({
       await createBooking(accessToken, {
         ...draft,
         healthProfileId: profileId,
+        familyId: familyId ?? undefined,
         note: draft.note.trim(),
         preferredTimeNote: draft.preferredTimeNote?.trim() || undefined,
       });
@@ -412,7 +415,7 @@ function BookingCard({
   isDoctor: boolean;
   actionId: number | null;
   onAction: (booking: Booking, action: 'approve' | 'reject' | 'cancel') => void;
-  onOpenConsultation: (bookingId: number) => void;
+  onOpenConsultation: (booking: Booking) => void;
 }) {
   const pending = booking.status === 'PENDING';
   const canOpen = booking.status === 'APPROVED' || booking.status === 'ACTIVE';
@@ -489,7 +492,7 @@ function BookingCard({
                 canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'
               }
               accessibilityRole="button"
-              onPress={() => onOpenConsultation(booking.id)}
+              onPress={() => onOpenConsultation(booking)}
             >
               <Text style={[styles.link, { color: colors.primary }]}>
                 {canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'}

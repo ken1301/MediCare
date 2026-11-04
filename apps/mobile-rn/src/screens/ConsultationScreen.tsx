@@ -15,7 +15,13 @@ import {
   type ConsultationMessage,
   type ConsultationThread,
 } from '../api/consultation';
+import {
+  getDoctorBookings,
+  getPatientBookings,
+  type Booking,
+} from '../api/booking';
 import { ApiError } from '../api/http';
+import type { AuthSession } from '../api/auth';
 import {
   radius,
   spacing,
@@ -27,15 +33,26 @@ export function ConsultationScreen({
   colors,
   accessToken,
   bookingId,
+  booking,
   currentUserId,
+  role,
   onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   bookingId: number;
+  booking?: Booking;
   currentUserId?: number;
+  role: AuthSession['user']['role'];
   onBack: () => void;
 }) {
+  const [fallbackBooking, setFallbackBooking] = useState<Booking | null>(null);
+  const bookingContext =
+    booking?.id === bookingId
+      ? booking
+      : fallbackBooking?.id === bookingId
+      ? fallbackBooking
+      : null;
   const [thread, setThread] = useState<ConsultationThread | null>(null);
   const [messages, setMessages] = useState<ConsultationMessage[]>([]);
   const [isReadOnly, setReadOnly] = useState(false);
@@ -51,6 +68,36 @@ export function ConsultationScreen({
   const reconnectAttempt = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionGeneration = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    if (booking?.id === bookingId) {
+      setFallbackBooking(null);
+      return () => {
+        active = false;
+      };
+    }
+    setFallbackBooking(null);
+    const loadBookingContext = async () => {
+      try {
+        const page =
+          role === 'DOCTOR'
+            ? await getDoctorBookings(accessToken)
+            : await getPatientBookings(accessToken);
+        if (active) {
+          setFallbackBooking(
+            page.content.find(item => item.id === bookingId) || null,
+          );
+        }
+      } catch {
+        if (active) setFallbackBooking(null);
+      }
+    };
+    loadBookingContext();
+    return () => {
+      active = false;
+    };
+  }, [accessToken, booking, bookingId, role]);
 
   const connect = useCallback(
     (nextThread: ConsultationThread, generation: number) => {
@@ -222,6 +269,32 @@ export function ConsultationScreen({
       {error ? (
         <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
       ) : null}
+      {bookingContext ? (
+        <View
+          accessibilityLabel="Ngữ cảnh cuộc tư vấn"
+          style={[styles.contextCard, { backgroundColor: colors.surface }]}
+        >
+          <Text style={[styles.contextLabel, { color: colors.textMuted }]}>
+            HỒ SƠ ĐƯỢC TƯ VẤN
+          </Text>
+          <Text style={[styles.contextName, { color: colors.text }]}>
+            {bookingContext.healthProfileName || 'Chưa ghi nhận hồ sơ sức khỏe'}
+          </Text>
+          {bookingContext.familyName ? (
+            <Text
+              style={[styles.contextDetail, { color: colors.textSecondary }]}
+            >
+              Gia đình · {bookingContext.familyName}
+            </Text>
+          ) : null}
+          <Text style={[styles.contextDetail, { color: colors.textSecondary }]}>
+            {role === 'DOCTOR' ? 'Người liên hệ' : 'Bác sĩ'} ·{' '}
+            {role === 'DOCTOR'
+              ? bookingContext.patientFullName
+              : bookingContext.doctorFullName || 'Bác sĩ MediCare'}
+          </Text>
+        </View>
+      ) : null}
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : !thread ? (
@@ -371,6 +444,17 @@ const styles = StyleSheet.create({
   headerBody: { flex: 1 },
   title: typography.headline,
   subtitle: typography.bodySmall,
+  contextCard: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.xxs,
+  },
+  contextLabel: typography.overline,
+  contextName: typography.label,
+  contextDetail: typography.bodySmall,
   error: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,

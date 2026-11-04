@@ -25,6 +25,8 @@ import com.medicare.backend.features.doctorverification.enums.VerificationStatus
 import com.medicare.backend.features.doctorverification.repository.DoctorVerificationRepository;
 import com.medicare.backend.features.doctorverification.service.DoctorCredentialPolicy;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
+import com.medicare.backend.features.family.entity.Family;
+import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.notification.enums.NotificationType;
@@ -83,6 +85,8 @@ class BookingServiceImplTest {
     private AppointmentRepository appointmentRepository;
     @Mock
     private FamilySecurityUtil familySecurityUtil;
+    @Mock
+    private FamilyRepository familyRepository;
     @Mock
     private NotificationService notificationService;
     @Mock
@@ -584,6 +588,12 @@ class BookingServiceImplTest {
         patient.setId(20L);
         BookingRequest booking = pendingBooking(doctor(), BookingRequestType.ONLINE_CHAT);
         booking.setId(7L);
+        HealthProfile caredForProfile = HealthProfile.builder()
+                .fullName("Bé Na")
+                .family(Family.builder().name("Gia đình An").build())
+                .build();
+        caredForProfile.setId(22L);
+        booking.setHealthProfile(caredForProfile);
 
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of())
@@ -603,6 +613,8 @@ class BookingServiceImplTest {
         assertEquals(3, response.getTotalElements());
         assertEquals(3, response.getTotalPages());
         assertEquals(7L, response.getContent().get(0).getId());
+        assertEquals("Bé Na", response.getContent().get(0).getHealthProfileName());
+        assertEquals("Gia đình An", response.getContent().get(0).getFamilyName());
         verify(doctorVerificationRepository).findAllByUserIdIn(List.of(10L));
     }
 
@@ -836,6 +848,8 @@ class BookingServiceImplTest {
         invalidDoctor.setDoctorId(0L);
         CreateBookingRequest invalidProfile = validCreateRequest();
         invalidProfile.setHealthProfileId(0L);
+        CreateBookingRequest invalidFamily = validCreateRequest();
+        invalidFamily.setFamilyId(0L);
         CreateBookingRequest missingType = validCreateRequest();
         missingType.setRequestType(null);
         CreateBookingRequest blankNote = validCreateRequest();
@@ -848,6 +862,7 @@ class BookingServiceImplTest {
         assertAll(
                 () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(invalidDoctor)),
                 () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(invalidProfile)),
+                () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(invalidFamily)),
                 () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(missingType)),
                 () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(blankNote)),
                 () -> assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(oversizedNote)),
@@ -861,6 +876,7 @@ class BookingServiceImplTest {
                 doctorVerificationRepository,
                 consultationThreadRepository,
                 familySecurityUtil,
+                familyRepository,
                 notificationService
         );
     }
@@ -892,11 +908,14 @@ class BookingServiceImplTest {
         CreateBookingRequest request = new CreateBookingRequest();
         request.setDoctorId(10L);
         request.setHealthProfileId(50L);
+        request.setFamilyId(55L);
         request.setRequestType(BookingRequestType.ONLINE_CHAT);
         request.setNote("Need online consultation");
 
-        HealthProfile profile = HealthProfile.builder().fullName("Child Profile").build();
+        HealthProfile profile = HealthProfile.builder().fullName("Child Profile").user(patient).build();
         profile.setId(50L);
+        Family selectedFamily = Family.builder().name("Gia đình A").build();
+        selectedFamily.setId(55L);
         HealthProfile siblingProfile = HealthProfile.builder().fullName("Sibling Profile").build();
         siblingProfile.setId(49L);
         ConsultationThread siblingThread = ConsultationThread.builder()
@@ -908,6 +927,7 @@ class BookingServiceImplTest {
 
         when(userRepository.findByEmail("patient@example.com")).thenReturn(Optional.of(patient));
         when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
+        when(familyRepository.findById(55L)).thenReturn(Optional.of(selectedFamily));
         when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
         when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
         when(bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
@@ -931,9 +951,12 @@ class BookingServiceImplTest {
 
         assertNotNull(response);
         assertEquals(100L, response.getId());
+        assertEquals("Gia đình A", response.getFamilyName());
+        verify(familySecurityUtil).checkUserBelongsToFamily(55L);
 
         ArgumentCaptor<BookingRequest> savedBookingCaptor = ArgumentCaptor.forClass(BookingRequest.class);
         verify(bookingRequestRepository).saveAndFlush(savedBookingCaptor.capture());
+        assertEquals("Gia đình A", savedBookingCaptor.getValue().getFamilyName());
         assertNotNull(savedBookingCaptor.getValue().getThread());
         assertEquals(50L, savedBookingCaptor.getValue().getThread().getHealthProfile().getId());
         assertNotSame(siblingThread, savedBookingCaptor.getValue().getThread());

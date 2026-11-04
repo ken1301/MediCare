@@ -1,4 +1,4 @@
-import type { ColorSchemeName } from 'react-native';
+import { Platform, type ColorSchemeName } from 'react-native';
 
 export const spacing = {
   xxs: 4,
@@ -29,6 +29,20 @@ export const controlSize = {
   button: 52,
 } as const;
 export const motion = { fast: 140, normal: 200, slow: 280 } as const;
+const fontFamilies = {
+  heading:
+    Platform.select({
+      android: 'manrope_regular',
+      ios: 'Manrope',
+      default: 'manrope_regular',
+    }) ?? 'sans-serif',
+  body:
+    Platform.select({
+      android: 'inter_regular',
+      ios: 'Inter',
+      default: 'inter_regular',
+    }) ?? 'sans-serif',
+} as const;
 
 /** A domain keeps the same visual identity across dashboard, detail and status UI. */
 export const domainColors = {
@@ -105,45 +119,51 @@ export function getColors(scheme: ColorSchemeName): MediCareColors {
 
 export const typography = {
   display: {
+    fontFamily: fontFamilies.heading,
     fontSize: 30,
     lineHeight: 38,
     fontWeight: '700' as const,
     letterSpacing: -0.4,
   },
   headline: {
+    fontFamily: fontFamilies.heading,
     fontSize: 26,
     lineHeight: 34,
     fontWeight: '700' as const,
     letterSpacing: -0.2,
   },
   title: {
+    fontFamily: fontFamilies.heading,
     fontSize: 20,
     lineHeight: 27,
     fontWeight: '700' as const,
   },
   section: {
+    fontFamily: fontFamilies.heading,
     fontSize: 18,
     lineHeight: 25,
     fontWeight: '700' as const,
   },
   body: {
-    fontFamily: 'inter_regular',
+    fontFamily: fontFamilies.body,
     fontSize: 16,
     lineHeight: 25,
     fontWeight: '400' as const,
   },
   bodySmall: {
-    fontFamily: 'inter_regular',
+    fontFamily: fontFamilies.body,
     fontSize: 14,
     lineHeight: 21,
     fontWeight: '400' as const,
   },
   label: {
+    fontFamily: fontFamilies.body,
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '600' as const,
   },
   overline: {
+    fontFamily: fontFamilies.body,
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600' as const,

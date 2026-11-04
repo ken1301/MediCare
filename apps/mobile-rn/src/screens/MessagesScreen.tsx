@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -15,6 +16,7 @@ import {
 import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -30,7 +32,7 @@ export function MessagesScreen({
   accessToken: string;
   colors: MediCareColors;
   role: AuthSession['user']['role'];
-  onOpenConsultation: (bookingId: number) => void;
+  onOpenConsultation: (booking: Booking) => void;
 }) {
   const [tab, setTab] = useState<'ai' | 'doctor'>('doctor');
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -61,8 +63,11 @@ export function MessagesScreen({
     load();
   }, [load]);
 
+  const pending = bookings.filter(
+    item => item.status.toUpperCase() === 'PENDING',
+  );
   const active = bookings.filter(item =>
-    ['ACTIVE', 'APPROVED', 'PENDING'].includes(item.status.toUpperCase()),
+    ['ACTIVE', 'APPROVED'].includes(item.status.toUpperCase()),
   );
   const ended = bookings.filter(item =>
     ['COMPLETED', 'CANCELLED', 'REJECTED', 'RESTRICTED'].includes(
@@ -138,6 +143,13 @@ export function MessagesScreen({
           ) : (
             <>
               <BookingSection
+                bookings={pending}
+                colors={colors}
+                heading="Chờ xác nhận"
+                role={role}
+                onOpen={onOpenConsultation}
+              />
+              <BookingSection
                 bookings={active}
                 colors={colors}
                 heading="Đang tư vấn"
@@ -185,8 +197,10 @@ function BookingSection({
   colors: MediCareColors;
   heading: string;
   role: AuthSession['user']['role'];
-  onOpen: (bookingId: number) => void;
+  onOpen: (booking: Booking) => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactBookingCard = width <= 380 || (fontScale >= 1.3 && width <= 480);
   if (!bookings.length) return null;
   return (
     <View style={styles.section}>
@@ -194,8 +208,7 @@ function BookingSection({
         style={[
           styles.sectionTitle,
           {
-            color:
-              heading === 'Đang tư vấn' ? colors.success : colors.textMuted,
+            color: sectionColor(heading, colors),
           },
         ]}
       >
@@ -208,6 +221,7 @@ function BookingSection({
             : booking.doctorFullName || 'Bác sĩ MediCare';
         const status = statusLabel(booking.status);
         const canOpen = canOpenConsultation(booking);
+        const isPending = booking.status.toUpperCase() === 'PENDING';
         return (
           <Pressable
             key={booking.id}
@@ -217,7 +231,7 @@ function BookingSection({
             accessibilityRole={canOpen ? 'button' : undefined}
             accessibilityState={{ disabled: !canOpen }}
             disabled={!canOpen}
-            onPress={canOpen ? () => onOpen(booking.id) : undefined}
+            onPress={canOpen ? () => onOpen(booking) : undefined}
             style={({ pressed }) => [
               styles.bookingCard,
               { backgroundColor: colors.surface },
@@ -233,35 +247,84 @@ function BookingSection({
             </View>
             <View style={styles.bookingBody}>
               <Text
-                numberOfLines={1}
+                numberOfLines={compactBookingCard ? undefined : 1}
                 style={[styles.bookingName, { color: colors.text }]}
               >
                 {role === 'DOCTOR' ? name : `BS. ${name}`}
               </Text>
               <Text style={[styles.bookingHint, { color: colors.textMuted }]}>
-                {heading === 'Đang tư vấn'
+                {isPending
+                  ? role === 'DOCTOR'
+                    ? 'Đang chờ bạn xác nhận yêu cầu'
+                    : 'Đang chờ bác sĩ xác nhận yêu cầu'
+                  : heading === 'Đang tư vấn'
                   ? 'Chạm để tiếp tục cuộc tư vấn'
                   : 'Phiên tư vấn đã lưu trữ'}
               </Text>
+              {booking.healthProfileName ? (
+                <Text
+                  style={[styles.bookingHint, { color: colors.textSecondary }]}
+                >
+                  Hồ sơ · {booking.healthProfileName}
+                </Text>
+              ) : null}
+              {booking.familyName ? (
+                <Text
+                  style={[styles.bookingHint, { color: colors.textSecondary }]}
+                >
+                  Gia đình · {booking.familyName}
+                </Text>
+              ) : null}
+              {compactBookingCard ? (
+                <Text
+                  style={[
+                    styles.bookingStatus,
+                    styles.bookingStatusCompact,
+                    {
+                      color: bookingStatusColor(booking, colors),
+                    },
+                  ]}
+                >
+                  {status}
+                </Text>
+              ) : null}
             </View>
-            <Text
-              style={[
-                styles.bookingStatus,
-                {
-                  color:
-                    heading === 'Đang tư vấn'
-                      ? colors.primary
-                      : colors.textMuted,
-                },
-              ]}
-            >
-              {status}
-            </Text>
+            {!compactBookingCard ? (
+              <Text
+                style={[
+                  styles.bookingStatus,
+                  {
+                    color: bookingStatusColor(booking, colors),
+                  },
+                ]}
+              >
+                {status}
+              </Text>
+            ) : null}
           </Pressable>
         );
       })}
     </View>
   );
+}
+
+function sectionColor(heading: string, colors: MediCareColors) {
+  if (heading === 'Đang tư vấn') return colors.success;
+  if (heading === 'Chờ xác nhận') return domainColors.appointment.primary;
+  return colors.textMuted;
+}
+
+function bookingStatusColor(booking: Booking, colors: MediCareColors) {
+  if (booking.status.toUpperCase() === 'PENDING') {
+    return domainColors.appointment.primary;
+  }
+  if (
+    canOpenConsultation(booking) &&
+    booking.status.toUpperCase() !== 'COMPLETED'
+  ) {
+    return colors.primary;
+  }
+  return colors.textMuted;
 }
 
 function canOpenConsultation(booking: Booking) {
@@ -322,6 +385,7 @@ const styles = StyleSheet.create({
   bookingName: { ...typography.title, fontSize: 17, lineHeight: 22 },
   bookingHint: typography.bodySmall,
   bookingStatus: { ...typography.label, maxWidth: 92, textAlign: 'right' },
+  bookingStatusCompact: { maxWidth: '100%', textAlign: 'left' },
   aiBody: { flex: 1, justifyContent: 'center', padding: 20 },
   emptyCard: {
     borderRadius: radius.md,

@@ -457,10 +457,10 @@ function Empty({ colors }: { colors: MediCareColors }) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        Chưa có nhóm chat
+        Chưa có tin nhắn
       </Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-        Hãy tham gia một cộng đồng để bắt đầu trò chuyện.
+        Gửi tin nhắn đầu tiên cho cộng đồng này.
       </Text>
     </View>
   );

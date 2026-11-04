@@ -1,13 +1,13 @@
 # MediCare Handoff
 
-## Current handoff checkpoint — 2026-10-28
+## Current handoff checkpoint — 2026-11-04
 
 [PR #3](https://github.com/ken1301/MediCare/pull/3) and its documentation
 follow-ups [PR #4](https://github.com/ken1301/MediCare/pull/4) and
-[PR #5](https://github.com/ken1301/MediCare/pull/5) are merged to `main`; local
-`main` is synchronized to `e0ee9509828a66c2fad433ceb330525d870c9c8a`. This
-checkpoint records post-merge migration and restore evidence plus the remaining
-gates.
+[PR #5](https://github.com/ken1301/MediCare/pull/5) are merged to `main`. The
+historical post-merge migration checkpoint below was recorded at
+`e0ee9509828a66c2fad433ceb330525d870c9c8a`; the active local checkout and RN
+closure state are recorded under “Current Next Action”.
 The PR recorded the full backend suite (**1,033 tests,
 0 failures/errors, 3 skipped**), focused regression (**51/51**), RN source/build
 gate (**35 suites / 146 tests** plus TypeScript, ESLint, accessibility, Metro,
@@ -306,13 +306,17 @@ committed or pushed to GitHub.
 ## Current Project Identity
 
 - Product name: MediCare
-- Local project path: `D:\DoAn1\MediCare`
+- Active checkout for this session: `E:\Projects\DoAn1\MediCare`.
+- `D:\DoAn1\MediCare` is a prior local path; use the checkout open in the
+  current Codex workspace unless the owner explicitly switches it.
 - Old path `D:\DoAn_MB1` is no longer the active project path.
 - GitHub repository: `https://github.com/ken1301/MediCare.git`
 - Default branch: `main`
-- Current HEAD at handoff: `f1ef67b1` (`chore(android): suppress legacy social deprecation warnings`)
-- Git status at handoff: clean; local `main` is synchronized with the pushed
-  `origin/main` at the verified HEAD.
+- Current HEAD at handoff: `e3b2ffde` (`fix: prepare RN local demo environment`)
+  on `main`.
+- Git status at handoff: local, uncommitted RN responsive Login/empty-chat copy
+  changes and updated local checklists. `PROJECT_HANDOFF.md` is internal and
+  must not be committed or pushed.
 - There is no separate AI-service repository for this project. Do not search
   for or use an unrelated `ai-service` repository.
 
@@ -496,7 +500,59 @@ also excluded locally. Before any push, inspect `git status`, `git diff
 
 ## Current Next Action
 
-### Post-merge database migration rehearsal — 2026-10-26
+### RN local demo closure — 2026-11-04
+
+- The owner resumed the RN completion goal and approved local ADB/Docker work.
+  Do not deploy to cloud; the active scope is local demo. AI/OCR remain
+  disabled and owner-deferred.
+- Docker Compose project `medicare` is running the backend, PostgreSQL and
+  Redis; final health check returned `UP` and all three containers are healthy.
+  Inspect it with
+  `docker compose --env-file .env.rn-local -f infra/compose/docker-compose.yml -f infra/compose/docker-compose.local.yml -f infra/compose/docker-compose.rn-local.yml ps`;
+  never reset existing volumes. The current RN Metro process for checkout D
+  listens on port `8082`; the emulator debug host is `127.0.0.1:8081`, with ADB
+  reverse mapping `8081 -> 8082` and backend port `8080 -> 8080`. This avoids
+  disturbing the Metro process of checkout E.
+- ADB target: `emulator-5554`, Android SDK 36. SDK/AVD live under `D:\Android`.
+  Display overrides were restored: physical 1080x2400, font scale 1.0,
+  auto-rotation enabled and user rotation 0.
+- `LoginScreen.tsx` now reduces logo/spacing on compact or large-font layouts,
+  keeps Google/Register scroll reachable, and caps centered wide-screen
+  content at 600dp. The 320dp/150%-font portrait and landscape cases and
+  tablet-sized portrait/landscape cases were visually checked. Evidence is in
+  ignored `RN_RUNTIME_EVIDENCE/` and summarized in
+  `RN_DEVICE_UAT_CHECKLIST.md`.
+- One-off synthetic `GROUP_CHAT` notifications (IDs 122 and 123) were used for
+  the initial and post-install route smoke. Both opened `Me va Be MediCare` and
+  showed `Đã kết nối`; each row was deleted with exact guarded predicates and
+  follow-up queries returned zero matches. No synthetic chat message was
+  sent. The user explicitly authorized sign-in to the synthetic PATIENT
+  account; its password was not written to output or documentation.
+- The empty conversation copy was corrected from “Chưa có nhóm chat” to
+  “Chưa có tin nhắn” and a relevant prompt; Metro Fast Refresh showed the new
+  copy on the connected screen.
+- The final local E2E follow-up closed the four RN findings: medication dose
+  quantity/unit, consultation family/profile context, host moderation UI and
+  DOCTOR Home. Pending bookings now have their own “Chờ xác nhận” section and
+  role-specific guidance. V45 is applied to the RN-local synthetic DB; old
+  bookings with ambiguous multi-family context remain unknown instead of being
+  assigned to a guessed family. The migration-only runner uses the latest
+  migration version from source and removes its temporary migration role and
+  credentials after success.
+- `scripts/Test-RnSource.ps1` passed: 37 suites / 153 tests, Prettier,
+  TypeScript, ESLint, accessibility audit (145 Pressable / 29 TextInput), route
+  inventory (23 screens), Metro bundle, Android lint and `assembleDebug`.
+  `BookingServiceImplTest` passed 41/41; `Test-RnLocal.ps1` and
+  `Test-RnLocalFeatures.ps1` passed synthetic auth and role smoke after V45.
+- The final APK was installed on `emulator-5554`. Live checks confirmed family
+  context in Messages and an archived consultation, the PENDING guidance,
+  DOCTOR Home/booking CTA, and host moderation (one existing synthetic post
+  approved; queue then empty). The earlier live medication save showed `1
+  Viên`. Captures and scope notes are in `RN_FULL_E2E_REPORT_2026-11-04.md`
+  and `RN_DEVICE_UAT_CHECKLIST.md`. `git diff --check` passed. No commit/push;
+  production remains a separate NO-GO gate.
+
+### Historical: Post-merge database migration rehearsal — 2026-10-26
 
 - PR #3 is merged at `908cbffeff05f39cbc8eae9662668391a0ded492`; documentation
   PR #4 is also merged, and local `main` is at

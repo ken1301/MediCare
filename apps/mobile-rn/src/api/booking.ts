@@ -36,6 +36,7 @@ export type Booking = {
   doctorHospitalName?: string;
   healthProfileId?: number;
   healthProfileName?: string;
+  familyName?: string;
   requestType: BookingRequestType;
   status: BookingStatus;
   note: string;
@@ -54,6 +55,7 @@ export type Booking = {
 export type CreateBookingRequest = {
   doctorId: number;
   healthProfileId: number;
+  familyId?: number;
   requestType: BookingRequestType;
   note: string;
   preferredTimeNote?: string;
@@ -85,6 +87,7 @@ export function createBooking(accessToken: string, body: CreateBookingRequest) {
     method: 'POST',
     accessToken,
     body,
+    familyId: body.familyId,
   });
 }
 

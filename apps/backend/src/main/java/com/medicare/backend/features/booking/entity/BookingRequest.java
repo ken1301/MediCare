@@ -39,6 +39,9 @@ public class BookingRequest extends BaseEntity {
     @JoinColumn(name = "health_profile_id")
     private HealthProfile healthProfile;
 
+    @Column(name = "family_name", length = 100)
+    private String familyName;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "request_type", nullable = false, length = 30)
     private BookingRequestType requestType;
