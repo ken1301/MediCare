@@ -98,14 +98,14 @@ Lượt audit này không đo frame rate, contrast số học, mọi tap target,
 | UX-03 | Dialog duyệt có vùng nội dung cuộn, footer cố định, focus trường lỗi; hàng nút card tự xuống dòng. | `...audit-admin-ekyc-bottom-320-200-v4.png`, `...audit-admin-ekyc-invalid-320-200.png`; test `AdminEkycScreen` | Android live 320/200 với bàn phím; chưa kiểm toàn bộ tổ hợp trường |
 | UX-04 | Lấy tên family hiện hành trong `App.tsx`, truyền cho các màn sức khỏe; phạm vi cá nhân có nhãn riêng. | `...audit-fix-medication-context-320-200.png`; test `BookingContext` | Medication live, các màn khác source/test |
 | UX-05 | Home giảm khối lịch trống và đưa hành động tiếp theo lên trước; nhánh DOCTOR gọn hơn. | Hai ảnh Home sau sửa | PATIENT live; DOCTOR cần chụp lại |
-| UX-06 | Item tư vấn hiển thị bác sĩ, hồ sơ, family, thời điểm và chủ đề khi có dữ liệu. | `ParityScreens.test.tsx` | Source/test; danh sách nhiều phiên cần live |
+| UX-06 | Item tư vấn hiển thị bác sĩ, hồ sơ, family, thời điểm và chủ đề khi có dữ liệu; status không bị ép vào cột hẹp; font lớn bỏ avatar trang trí và dùng ngày/giờ ngắn. | `...audit-patient-postfix-messages-v2.png`, `...audit-patient-messages-350-150-v3.png`, `ParityScreens.test.tsx` | Android live 350/150 với nhiều phiên; cần kiểm tên/chủ đề dài hơn |
 | UX-07 | Trường ngày/giờ gộp giá trị nhập và nút mở picker; không còn hai field cạnh tranh. | `...audit-appointment-form-350-150.png`, `PickerShortcut.test.tsx` | Appointment Android live; Vaccination source/test |
 | UX-08 | Thu card gia đình, ghi rõ tài khoản và người được chăm sóc; tab phụ ngắn. | `...audit-fix-family-320-200-v2.png` | Android live 320/200 |
-| UX-09 | Thu empty state Medication/Community, thêm CTA theo quyền. | Ảnh Medication sau sửa, `ParityScreens.test.tsx` | Medication live; Community source/test |
+| UX-09 | Thu empty state Medication/Community, thêm CTA theo quyền. | Ảnh Medication sau sửa, `...audit-patient-community-350-150.png`, `ParityScreens.test.tsx` | Medication và Community Android live |
 | UX-10 | Chốt light-only: Android theme/status/navigation bar và iOS interface style theo light. | `...audit-light-only-system-dark-home.png` | Android live với system dark; iOS chưa chạy |
 | UX-11 | ADMIN lên đầu màn, có số việc chờ, thời điểm cập nhật và nút làm mới. | `...audit-admin-final-320-200.png` | Android live 320/200 |
 | UX-12 | Rút chiều cao tiêu đề, nhãn và trường form ở Appointment/Vaccination. | Ảnh Appointment 350/150, test `P1Screens` | Appointment live; Vaccination source/test |
-| UX-13 | Ẩn tab AI Care khi tính năng tắt. | `ParityScreens.test.tsx` | Source/test; cần ảnh PATIENT sau sửa |
+| UX-13 | Ẩn tab AI Care khi tính năng tắt. | `...audit-patient-postfix-messages-v2.png`, `ParityScreens.test.tsx` | Android live |
 | UX-14 | Android native picker nhận locale `vi-VN`; iOS picker có locale `vi-VN`. | `...audit-date-picker-vi-v2.png` | Android live; iOS chưa chạy |
 | UX-15 | Quick actions Home chuyển thành hàng dọc khi màn hẹp/font lớn. | Hai ảnh Home sau sửa | Android live 350/150, 320/200 |
 
@@ -114,8 +114,8 @@ Các tên ảnh ở bảng nằm trong `RN_RUNTIME_EVIDENCE/` (thư mục ảnh 
 ### Kết quả kiểm tra kỹ thuật
 
 - RN: **37/37 Jest suites, 153/153 tests**; `tsc --noEmit` và ESLint đạt; Android `installDebug` đạt sau sửa locale native. `git diff --check` không phát hiện lỗi whitespace.
-- Kiểm tra thực tế: Home, Family, Medication context, Appointment picker, light-only trên Android dark, ADMIN landing, danh sách eKYC và dialog với bàn phím ở các cỡ nêu trên.
-- Chưa kết luận nghiệm thu toàn app: còn iOS, TalkBack, landscape, role DOCTOR, Community/Messages/Vaccination và từng màn ở đủ 320/350/375dp × 100/150/200%. Không suy từ test source sang chất lượng hình ảnh trên những màn chưa chụp.
+- Kiểm tra thực tế: Home, Family, Medication context, Appointment picker, light-only trên Android dark, ADMIN landing, danh sách eKYC, dialog với bàn phím, Community và Messages ở các cỡ nêu trên. Lượt PATIENT sau commit đầu phát hiện status ở Messages bị ép cột; đã sửa và chụp lại 350dp/150%.
+- Chưa kết luận nghiệm thu toàn app: còn iOS, TalkBack, landscape, role DOCTOR, Vaccination và từng màn ở đủ 320/350/375dp × 100/150/200%. Không suy từ test source sang chất lượng hình ảnh trên những màn chưa chụp.
 
 ### Điều chỉnh kết luận audit gốc
 

@@ -209,7 +209,7 @@ describe('legacy visual hierarchy contracts', () => {
     ).not.toHaveLength(0);
   });
 
-  it('keeps Messages as the AI Care/doctor consultation hub', async () => {
+  it('keeps Messages as the doctor consultation hub while AI Care is off', async () => {
     (getPatientBookings as jest.Mock).mockResolvedValue({
       ...emptyPage,
       content: [

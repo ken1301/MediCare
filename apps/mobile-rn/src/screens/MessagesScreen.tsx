@@ -183,7 +183,7 @@ function BookingSection({
         ]
           .filter(Boolean)
           .join(' · ');
-        const time = bookingTimeLabel(booking);
+        const time = bookingTimeLabel(booking, compactBookingCard);
         const topic = booking.note?.trim();
         const spokenDetails = [
           context,
@@ -212,13 +212,18 @@ function BookingSection({
               pressed && styles.pressed,
             ]}
           >
-            <View
-              style={[styles.avatar, { backgroundColor: colors.surfaceMuted }]}
-            >
-              <Text style={[styles.avatarText, { color: colors.primary }]}>
-                B
-              </Text>
-            </View>
+            {!compactBookingCard ? (
+              <View
+                style={[
+                  styles.avatar,
+                  { backgroundColor: colors.surfaceMuted },
+                ]}
+              >
+                <Text style={[styles.avatarText, { color: colors.primary }]}>
+                  B
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.bookingBody}>
               <Text
                 numberOfLines={compactBookingCard ? undefined : 1}
@@ -226,6 +231,16 @@ function BookingSection({
               >
                 {role === 'DOCTOR' ? name : `BS. ${name}`}
               </Text>
+              {heading === 'Đã kết thúc' ? (
+                <Text
+                  style={[
+                    styles.bookingStatus,
+                    { color: bookingStatusColor(booking, colors) },
+                  ]}
+                >
+                  {status}
+                </Text>
+              ) : null}
               {context ? (
                 <Text
                   style={[
@@ -243,7 +258,7 @@ function BookingSection({
               </Text>
               {topic ? (
                 <Text
-                  numberOfLines={2}
+                  numberOfLines={compactBookingCard ? undefined : 2}
                   style={[
                     styles.bookingDetail,
                     { color: colors.textSecondary },
@@ -252,32 +267,7 @@ function BookingSection({
                   Chủ đề · {topic}
                 </Text>
               ) : null}
-              {compactBookingCard ? (
-                <Text
-                  style={[
-                    styles.bookingStatus,
-                    styles.bookingStatusCompact,
-                    {
-                      color: bookingStatusColor(booking, colors),
-                    },
-                  ]}
-                >
-                  {status}
-                </Text>
-              ) : null}
             </View>
-            {!compactBookingCard ? (
-              <Text
-                style={[
-                  styles.bookingStatus,
-                  {
-                    color: bookingStatusColor(booking, colors),
-                  },
-                ]}
-              >
-                {status}
-              </Text>
-            ) : null}
           </Pressable>
         );
       })}
@@ -285,15 +275,21 @@ function BookingSection({
   );
 }
 
-function bookingTimeLabel(booking: Booking) {
+function bookingTimeLabel(booking: Booking, compact: boolean) {
   if (booking.scheduledAt) {
-    return `Lịch hẹn · ${formatBookingDate(booking.scheduledAt)}`;
+    return `${compact ? 'Hẹn' : 'Lịch hẹn'} · ${formatBookingDate(
+      booking.scheduledAt,
+    )}`;
   }
   if (booking.preferredTimeNote?.trim()) {
-    return `Giờ mong muốn · ${booking.preferredTimeNote.trim()}`;
+    return `${
+      compact ? 'Giờ' : 'Giờ mong muốn'
+    } · ${booking.preferredTimeNote.trim()}`;
   }
   if (booking.createdAt) {
-    return `Gửi lúc · ${formatBookingDate(booking.createdAt)}`;
+    return `${compact ? 'Gửi' : 'Gửi lúc'} · ${formatBookingDate(
+      booking.createdAt,
+    )}`;
   }
   return 'Chưa có thời gian';
 }
@@ -302,13 +298,10 @@ function formatBookingDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleString('vi-VN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+    : `${date.toLocaleDateString('vi-VN')} · ${date.toLocaleTimeString(
+        'vi-VN',
+        { hour: '2-digit', minute: '2-digit' },
+      )}`;
 }
 
 function sectionColor(heading: string, colors: MediCareColors) {
@@ -384,8 +377,7 @@ const styles = StyleSheet.create({
   bookingBody: { flex: 1, gap: 4 },
   bookingName: { ...typography.title, fontSize: 17, lineHeight: 22 },
   bookingDetail: typography.bodySmall,
-  bookingStatus: { ...typography.label, maxWidth: 92, textAlign: 'right' },
-  bookingStatusCompact: { maxWidth: '100%', textAlign: 'left' },
+  bookingStatus: typography.label,
   emptyCard: {
     borderRadius: radius.md,
     padding: spacing.md,
