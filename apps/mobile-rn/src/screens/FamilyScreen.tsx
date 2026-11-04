@@ -35,6 +35,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
+import { FamilyManagementScreen } from './FamilyManagementScreen';
 
 type FamilySection = 'members' | 'medicine' | 'chat';
 
@@ -54,7 +55,7 @@ export function FamilyScreen({
   activeFamilyId?: number | null;
   selectedCareProfileId?: number | null;
   sessionUserId?: number;
-  onSelectFamilyId?: (familyId: number) => void;
+  onSelectFamilyId?: (familyId: number | null) => void;
   onSelectCareProfile?: (selection: SelectedCareProfile) => void;
   onOpenChat?: (family: { id: number; name: string }) => void;
   onOpenMedicine?: () => void;
@@ -62,6 +63,7 @@ export function FamilyScreen({
   const { width, fontScale } = useWindowDimensions();
   const compactLayout = width < 390 || fontScale >= 1.3;
   const [section, setSection] = useState<FamilySection>('members');
+  const [showManagement, setShowManagement] = useState(false);
   const [families, setFamilies] = useState<FamilySummary[]>([]);
   const [invitations, setInvitations] = useState<FamilyInvitation[]>([]);
   const [selected, setSelected] = useState<FamilyDetail | null>(null);
@@ -226,6 +228,29 @@ export function FamilyScreen({
     }
   }
 
+  if (showManagement && selected) {
+    return (
+      <FamilyManagementScreen
+        accessToken={accessToken}
+        colors={colors}
+        familyId={selected.id}
+        currentUserId={sessionUserId}
+        onBack={() => {
+          setShowManagement(false);
+          load();
+        }}
+        onLeft={() => {
+          setShowManagement(false);
+          setSelected(null);
+          setFamilies(current =>
+            current.filter(item => item.id !== selected.id),
+          );
+          onSelectFamilyId?.(null);
+        }}
+      />
+    );
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
@@ -292,6 +317,7 @@ export function FamilyScreen({
             onSelectFamily={selectFamily}
             onSelectCareProfile={selectCareProfile}
             onSubmitAction={submitAction}
+            onOpenManagement={() => setShowManagement(true)}
           />
         ) : section === 'medicine' ? (
           <View
@@ -408,6 +434,7 @@ function MembersSection({
   onSelectFamily,
   onSelectCareProfile,
   onSubmitAction,
+  onOpenManagement,
 }: {
   compactLayout: boolean;
   action: 'create' | 'join' | null;
@@ -432,6 +459,7 @@ function MembersSection({
   onSelectFamily: (family: FamilySummary) => void;
   onSelectCareProfile: (member: FamilyMember) => void;
   onSubmitAction: () => void;
+  onOpenManagement: () => void;
 }) {
   return (
     <>
@@ -643,7 +671,7 @@ function MembersSection({
                     },
                   ]}
                 >
-                  {family.myRole === 'OWNER' ? 'Chủ hộ' : 'Thành viên'}
+                  {familyRoleLabel(family.myRole)}
                 </Text>
               </View>
             </View>
@@ -672,6 +700,16 @@ function MembersSection({
               {selected.members.length} người
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Quản lý ${selected.name}`}
+            onPress={onOpenManagement}
+            style={[styles.joinButton, { borderColor: colors.primary }]}
+          >
+            <Text style={[styles.joinButtonText, { color: colors.primary }]}>
+              Quản lý gia đình và người phụ thuộc
+            </Text>
+          </Pressable>
           {selected.members.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>

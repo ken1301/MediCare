@@ -9,6 +9,10 @@ import {
   View,
 } from 'react-native';
 import type { AuthSession } from '../api/auth';
+import {
+  getAdminDashboardStats,
+  type AdminDashboardStats,
+} from '../api/adminDashboard';
 import { getAdminReports } from '../api/adminModeration';
 import { getPendingDoctorVerifications } from '../api/doctorVerification';
 import { logoutStoredSession } from '../auth/sessionManager';
@@ -26,12 +30,16 @@ export function AdminLandingScreen({
   onLoggedOut,
   onOpenModeration,
   onOpenEkyc,
+  onOpenGroups,
+  onOpenUsers,
 }: {
   colors: MediCareColors;
   session: AuthSession;
   onLoggedOut: () => void;
   onOpenModeration: () => void;
   onOpenEkyc: () => void;
+  onOpenGroups: () => void;
+  onOpenUsers: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 350 || fontScale >= 1.8;
@@ -40,16 +48,21 @@ export function AdminLandingScreen({
     number | null
   >(null);
   const [pendingReports, setPendingReports] = useState<number | null>(null);
+  const [dashboardStats, setDashboardStats] =
+    useState<AdminDashboardStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
   const [isLoadingQueues, setLoadingQueues] = useState(true);
   const [queueError, setQueueError] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const loadQueues = useCallback(async () => {
     setLoadingQueues(true);
-    const [verificationResult, reportsResult] = await Promise.allSettled([
-      getPendingDoctorVerifications(session.accessToken, 0, 1),
-      getAdminReports(session.accessToken, 'PENDING', 0, 1),
-    ]);
+    const [verificationResult, reportsResult, statsResult] =
+      await Promise.allSettled([
+        getPendingDoctorVerifications(session.accessToken, 0, 1),
+        getAdminReports(session.accessToken, 'PENDING', 0, 1),
+        getAdminDashboardStats(session.accessToken),
+      ]);
 
     setPendingVerifications(
       verificationResult.status === 'fulfilled'
@@ -61,6 +74,10 @@ export function AdminLandingScreen({
         ? reportsResult.value.totalElements
         : null,
     );
+    setDashboardStats(
+      statsResult.status === 'fulfilled' ? statsResult.value : null,
+    );
+    setStatsError(statsResult.status === 'rejected');
 
     const hasError =
       verificationResult.status === 'rejected' ||
@@ -98,6 +115,99 @@ export function AdminLandingScreen({
         {!compact ? (
           <Text style={[styles.description, { color: colors.textSecondary }]}>
             Xin chào {session.user.fullName || session.user.email}.
+          </Text>
+        ) : null}
+
+        {dashboardStats ? (
+          <View style={styles.statsSection}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              Tổng quan
+            </Text>
+            <View style={styles.statsRow}>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.surfaceMuted,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.statValue, { color: colors.primaryStrong }]}
+                >
+                  {dashboardStats.totalUsers.toLocaleString('vi-VN')}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: colors.textSecondary }]}
+                >
+                  Người dùng
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.surfaceMuted,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.statValue, { color: colors.primaryStrong }]}
+                >
+                  {dashboardStats.totalDoctors.toLocaleString('vi-VN')}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: colors.textSecondary }]}
+                >
+                  Bác sĩ
+                </Text>
+              </View>
+            </View>
+            {dashboardStats.trend?.length ? (
+              <View
+                style={[
+                  styles.trendCard,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.surfaceMuted,
+                  },
+                ]}
+              >
+                <Text style={[styles.trendTitle, { color: colors.text }]}>
+                  Người dùng mới gần đây
+                </Text>
+                <View style={styles.trendRow}>
+                  {dashboardStats.trend.map((value, index) => {
+                    const maximum = Math.max(1, ...dashboardStats.trend);
+                    return (
+                      <View
+                        key={index}
+                        accessibilityLabel={`Ngày ${
+                          index + 1
+                        }: ${value} người dùng mới`}
+                        style={[
+                          styles.trendBar,
+                          {
+                            height: 12 + Math.round((value / maximum) * 68),
+                            backgroundColor: colors.primary,
+                          },
+                        ]}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {statsError ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.queueError, { color: colors.error }]}
+          >
+            Không thể tải tổng quan. Hãy thử làm mới.
           </Text>
         ) : null}
 
@@ -168,6 +278,52 @@ export function AdminLandingScreen({
             isLoading={isLoadingQueues}
             onPress={onOpenModeration}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở quản lý hội nhóm"
+            onPress={onOpenGroups}
+            style={({ pressed }) => [
+              styles.queueCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.surfaceMuted,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.queueTitle, { color: colors.text }]}>
+              Quản lý hội nhóm
+            </Text>
+            <Text
+              style={[styles.queueDescription, { color: colors.textSecondary }]}
+            >
+              Duyệt yêu cầu và điều hành nhóm
+            </Text>
+            <Glyph name="arrowRight" color={colors.primary} size={20} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở quản lý người dùng"
+            onPress={onOpenUsers}
+            style={({ pressed }) => [
+              styles.queueCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.surfaceMuted,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.queueTitle, { color: colors.text }]}>
+              Quản lý người dùng
+            </Text>
+            <Text
+              style={[styles.queueDescription, { color: colors.textSecondary }]}
+            >
+              Tìm kiếm, phân quyền và xem lịch sử thay đổi
+            </Text>
+            <Glyph name="arrowRight" color={colors.primary} size={20} />
+          </Pressable>
         </View>
 
         <Pressable
@@ -275,6 +431,36 @@ const styles = StyleSheet.create({
   description: {
     ...typography.body,
     marginTop: spacing.xxs,
+  },
+  statsSection: { gap: spacing.sm, marginTop: spacing.lg },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  statCard: {
+    flexGrow: 1,
+    minWidth: 120,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  statValue: { ...typography.title, fontSize: 26, lineHeight: 34 },
+  statLabel: typography.bodySmall,
+  trendCard: {
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  trendTitle: typography.label,
+  trendRow: {
+    height: 80,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
+  trendBar: {
+    flex: 1,
+    minWidth: 8,
+    borderTopLeftRadius: radius.sm,
+    borderTopRightRadius: radius.sm,
   },
   sectionTitle: {
     ...typography.section,

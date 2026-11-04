@@ -56,6 +56,24 @@ export function createMyHealthProfile(
   });
 }
 
+export function createDependentHealthProfile(
+  accessToken: string,
+  familyId: number,
+  payload: {
+    fullName: string;
+    dateOfBirth: string;
+    gender: HealthProfileGender;
+    relationship: string;
+  },
+) {
+  return requestJson<HealthProfile>('/profiles/dependents', {
+    method: 'POST',
+    accessToken,
+    familyId,
+    body: { familyId, ...payload },
+  });
+}
+
 export function getMyHealthProfile(accessToken: string) {
   return requestJson<HealthProfile>('/health-profiles/me', { accessToken });
 }

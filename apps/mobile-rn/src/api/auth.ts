@@ -75,6 +75,25 @@ export function getCurrentUser(accessToken: string) {
   });
 }
 
+export type UpdateCurrentUserRequest = {
+  fullName: string;
+  phone?: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  avatarUrl?: string | null;
+};
+
+export function updateCurrentUser(
+  accessToken: string,
+  body: UpdateCurrentUserRequest,
+) {
+  return requestJson<UserInfo>('/auth/me', {
+    method: 'PUT',
+    accessToken,
+    body,
+  });
+}
+
 export function refreshSession(refreshToken: string) {
   return requestJson<AuthSession>('/auth/refresh', {
     method: 'POST',

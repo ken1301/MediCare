@@ -35,6 +35,8 @@ import { MedicationScreen } from './src/screens/MedicationScreen';
 import { OcrScreen } from './src/screens/OcrScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
+import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
+import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
 import { NotificationScreen } from './src/screens/NotificationScreen';
 import { MedicalProfileScreen } from './src/screens/MedicalProfileScreen';
 import { VaccinationScreen } from './src/screens/VaccinationScreen';
@@ -75,7 +77,7 @@ function App() {
     'login',
   );
   const [adminOverlay, setAdminOverlay] = useState<
-    'moderation' | 'ekyc' | null
+    'moderation' | 'ekyc' | 'groups' | 'users' | null
   >(null);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [activeFamilyId, setActiveFamilyId] = useState<number | null>(null);
@@ -284,6 +286,19 @@ function App() {
               colors={colors}
               onBack={() => setAdminOverlay(null)}
             />
+          ) : adminOverlay === 'groups' ? (
+            <AdminGroupsScreen
+              accessToken={session.accessToken}
+              colors={colors}
+              onBack={() => setAdminOverlay(null)}
+            />
+          ) : adminOverlay === 'users' ? (
+            <AdminUsersScreen
+              accessToken={session.accessToken}
+              colors={colors}
+              currentAdminId={session.user.id ?? null}
+              onBack={() => setAdminOverlay(null)}
+            />
           ) : (
             <AdminLandingScreen
               colors={colors}
@@ -297,6 +312,8 @@ function App() {
               }}
               onOpenModeration={() => setAdminOverlay('moderation')}
               onOpenEkyc={() => setAdminOverlay('ekyc')}
+              onOpenGroups={() => setAdminOverlay('groups')}
+              onOpenUsers={() => setAdminOverlay('users')}
             />
           )
         ) : rootRoute === 'profile-setup' && session ? (
@@ -514,6 +531,11 @@ function App() {
                   <ProfileScreen
                     colors={colors}
                     session={session}
+                    onUserUpdated={user =>
+                      setSession(current =>
+                        current ? { ...current, user } : current,
+                      )
+                    }
                     onOpenMedicalProfile={() =>
                       setActiveOverlay('medical-profile')
                     }

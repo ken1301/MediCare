@@ -1,14 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import type { AuthSession } from '../api/auth';
+import {
+  updateCurrentUser,
+  type AuthSession,
+  type UserInfo,
+} from '../api/auth';
+import { ApiError } from '../api/http';
+import { loadSession, saveSession } from '../auth/session';
 import { logoutStoredSession } from '../auth/sessionManager';
+import { PickerShortcut } from '../components/PickerShortcut';
+import {
+  displayIsoDate,
+  maskDisplayDate,
+  parseDisplayDate,
+  todayLocalIsoDate,
+} from './localCalendarDate';
 import {
   radius,
   spacing,
@@ -25,6 +39,7 @@ export function ProfileScreen({
   onOpenMedicalProfile,
   onOpenBooking,
   onOpenDoctorVerification,
+  onUserUpdated,
 }: {
   colors: MediCareColors;
   session: AuthSession;
@@ -32,9 +47,79 @@ export function ProfileScreen({
   onOpenMedicalProfile: () => void;
   onOpenBooking: () => void;
   onOpenDoctorVerification: () => void;
+  onUserUpdated?: (user: UserInfo) => void;
 }) {
   const [isLoggingOut, setLoggingOut] = useState(false);
-  const fullName = session.user.fullName?.trim() || 'Người dùng MediCare';
+  const [isEditing, setEditing] = useState(false);
+  const [isSaving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [currentUser, setCurrentUser] = useState(session.user);
+  const [draftName, setDraftName] = useState(session.user.fullName || '');
+  const [draftPhone, setDraftPhone] = useState(session.user.phone || '');
+  const [draftBirthday, setDraftBirthday] = useState(
+    displayIsoDate(session.user.dateOfBirth || ''),
+  );
+  const [draftGender, setDraftGender] = useState(session.user.gender || '');
+  const fullName = currentUser.fullName?.trim() || 'Người dùng MediCare';
+
+  useEffect(() => {
+    setCurrentUser(session.user);
+  }, [session.user]);
+
+  function beginEdit() {
+    setDraftName(currentUser.fullName || '');
+    setDraftPhone(currentUser.phone || '');
+    setDraftBirthday(displayIsoDate(currentUser.dateOfBirth || ''));
+    setDraftGender(currentUser.gender || '');
+    setSaveError(null);
+    setEditing(true);
+  }
+
+  async function saveProfile() {
+    const fullNameValue = draftName.trim();
+    const birthday = draftBirthday.trim()
+      ? parseDisplayDate(draftBirthday)
+      : null;
+    if (!fullNameValue || fullNameValue.length > 100) {
+      setSaveError('Họ tên phải có từ 1 đến 100 ký tự.');
+      return;
+    }
+    if (draftBirthday.trim() && (!birthday || birthday > todayLocalIsoDate())) {
+      setSaveError('Ngày sinh không hợp lệ hoặc nằm trong tương lai.');
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await updateCurrentUser(session.accessToken, {
+        fullName: fullNameValue,
+        phone: draftPhone.trim(),
+        dateOfBirth: birthday,
+        gender: draftGender || null,
+        avatarUrl: currentUser.avatarUrl,
+      });
+      const latestSession = await loadSession();
+      if (
+        !latestSession ||
+        latestSession.user.id !== session.user.id ||
+        latestSession.user.email !== session.user.email
+      ) {
+        throw new Error('Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.');
+      }
+      await saveSession({ ...latestSession, user: updated });
+      setCurrentUser(updated);
+      onUserUpdated?.(updated);
+      setEditing(false);
+    } catch (error) {
+      setSaveError(
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể lưu tài khoản. Hãy thử lại.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -58,7 +143,29 @@ export function ProfileScreen({
         <Text style={[styles.headerTitle, { color: colors.primaryStrong }]}>
           Thông tin tài khoản
         </Text>
+        <Pressable
+          accessibilityLabel={
+            isEditing ? 'Lưu thông tin tài khoản' : 'Sửa thông tin tài khoản'
+          }
+          accessibilityRole="button"
+          disabled={isSaving}
+          onPress={isEditing ? saveProfile : beginEdit}
+          style={styles.editButton}
+        >
+          <Text style={[styles.editLabel, { color: colors.primary }]}>
+            {isSaving ? 'Đang lưu' : isEditing ? 'Lưu' : 'Sửa'}
+          </Text>
+        </Pressable>
       </View>
+
+      {saveError ? (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.feedback, { color: colors.error }]}
+        >
+          {saveError}
+        </Text>
+      ) : null}
 
       <View style={styles.identity}>
         <View
@@ -117,31 +224,132 @@ export function ProfileScreen({
           },
         ]}
       >
-        <InfoRow
-          colors={colors}
-          icon="profile"
-          label="Họ và tên"
-          value={fullName}
-        />
+        {isEditing ? (
+          <>
+            <EditField
+              colors={colors}
+              label="Họ và tên"
+              value={draftName}
+              onChangeText={setDraftName}
+              maxLength={100}
+            />
+            <EditField
+              colors={colors}
+              label="Số điện thoại"
+              value={draftPhone}
+              onChangeText={setDraftPhone}
+              keyboardType="phone-pad"
+              maxLength={20}
+            />
+            <View style={styles.pickerRow}>
+              <PickerShortcut
+                colors={colors}
+                label="Chọn ngày sinh"
+                mode="date"
+                format="display-date"
+                value={draftBirthday}
+                minimumDate={new Date(1900, 0, 1)}
+                maximumDate={new Date()}
+                fallbackDate={new Date(2000, 0, 1)}
+                onChange={setDraftBirthday}
+              />
+            </View>
+            <EditField
+              colors={colors}
+              label="Ngày sinh (DD/MM/YYYY)"
+              value={draftBirthday}
+              onChangeText={value =>
+                setDraftBirthday(maskDisplayDate(value, draftBirthday))
+              }
+              keyboardType="numeric"
+              maxLength={10}
+            />
+            <Text style={[styles.editFieldLabel, { color: colors.textMuted }]}>
+              Giới tính
+            </Text>
+            <View style={styles.genderRow}>
+              {(
+                [
+                  ['MALE', 'Nam'],
+                  ['FEMALE', 'Nữ'],
+                  ['OTHER', 'Khác'],
+                ] as const
+              ).map(([value, label]) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: draftGender === value }}
+                  accessibilityLabel={label}
+                  onPress={() => setDraftGender(value)}
+                  style={[
+                    styles.genderChoice,
+                    {
+                      borderColor:
+                        draftGender === value
+                          ? colors.primary
+                          : colors.surfaceMuted,
+                      backgroundColor:
+                        draftGender === value
+                          ? colors.primarySoft
+                          : colors.surface,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.genderLabel, { color: colors.text }]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hủy chỉnh sửa tài khoản"
+              onPress={() => {
+                setEditing(false);
+                setSaveError(null);
+              }}
+              style={styles.cancelButton}
+            >
+              <Text style={[styles.editLabel, { color: colors.textSecondary }]}>
+                Hủy
+              </Text>
+            </Pressable>
+          </>
+        ) : (
+          <InfoRow
+            colors={colors}
+            icon="profile"
+            label="Họ và tên"
+            value={fullName}
+          />
+        )}
         <InfoRow
           colors={colors}
           icon="mail"
           label="Email"
-          value={session.user.email}
+          value={currentUser.email}
         />
-        <InfoRow
-          colors={colors}
-          icon="messages"
-          label="Số điện thoại"
-          value={session.user.phone || 'Chưa cập nhật'}
-        />
-        <InfoRow
-          colors={colors}
-          icon="calendar"
-          label="Ngày sinh"
-          value={session.user.dateOfBirth || 'Chưa cập nhật'}
-          last
-        />
+        {!isEditing ? (
+          <InfoRow
+            colors={colors}
+            icon="messages"
+            label="Số điện thoại"
+            value={currentUser.phone || 'Chưa cập nhật'}
+          />
+        ) : null}
+        {!isEditing ? (
+          <InfoRow
+            colors={colors}
+            icon="calendar"
+            label="Ngày sinh"
+            value={
+              currentUser.dateOfBirth
+                ? displayIsoDate(currentUser.dateOfBirth)
+                : 'Chưa cập nhật'
+            }
+            last
+          />
+        ) : null}
       </View>
 
       <Text style={[styles.sectionLabel, { color: colors.text }]}>Dịch vụ</Text>
@@ -258,6 +466,41 @@ function InfoRow({
   );
 }
 
+function EditField({
+  colors,
+  label,
+  value,
+  onChangeText,
+  keyboardType,
+  maxLength,
+}: {
+  colors: MediCareColors;
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  keyboardType?: 'phone-pad' | 'numeric';
+  maxLength?: number;
+}) {
+  return (
+    <View style={styles.editField}>
+      <Text style={[styles.editFieldLabel, { color: colors.textMuted }]}>
+        {label}
+      </Text>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        maxLength={maxLength}
+        style={[
+          styles.editInput,
+          { color: colors.text, borderColor: colors.surfaceMuted },
+        ]}
+      />
+    </View>
+  );
+}
+
 function roleLabel(role: string) {
   switch (role) {
     case 'DOCTOR':
@@ -282,9 +525,56 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   headerTitle: {
     ...typography.title,
+    flexShrink: 1,
+  },
+  editButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editLabel: typography.label,
+  feedback: { ...typography.bodySmall, paddingHorizontal: spacing.sm },
+  editField: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  editFieldLabel: {
+    ...typography.bodySmall,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
+  },
+  editInput: {
+    ...typography.body,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  pickerRow: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
+  genderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  genderChoice: {
+    minWidth: 72,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genderLabel: typography.label,
+  cancelButton: {
+    minHeight: 48,
+    alignSelf: 'flex-end',
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
   },
   identity: {
     minHeight: 160,

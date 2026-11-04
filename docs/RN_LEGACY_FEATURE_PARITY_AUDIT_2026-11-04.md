@@ -1,0 +1,48 @@
+# Đối chiếu chức năng Android Kotlin → React Native
+
+Ngày kiểm tra: 2026-11-04. Nguồn tham chiếu: `apps/android-legacy/app/src/main/java/com/example/medicare/core/presentation/navigation/Navigation.kt`, các Compose screen và REST controller trong `apps/backend`. Client phát hành V1 là `apps/mobile-rn`; Android Kotlin chỉ là tài liệu tham chiếu. AI/OCR đang được tắt và giao cho phase riêng.
+
+Inventory source hiện có 46 file Compose `*Screen.kt` và 29 file RN `*Screen.tsx` (sau đợt khôi phục này). Hai con số không phải tỷ lệ parity: RN gộp một số màn tạo/sửa/chi tiết vào cùng component. Audit dựa trên khả năng truy cập và thao tác, không dựa riêng vào tên file.
+
+## Cách đọc kết quả
+
+- **Có**: RN có đường điều hướng và thao tác tương ứng; màn Compose có thể đã gộp vào màn RN.
+- **Một phần**: RN chỉ làm được một số thao tác; không coi là đạt parity.
+- **Thiếu**: chưa có màn/luồng RN có thể sử dụng, dù BE đã có endpoint.
+- Kết quả dưới đây dựa trên source. Chưa phải xác nhận E2E trên máy thật cho từng luồng.
+
+| Vai trò | Luồng Kotlin / BE | RN hiện tại | Trạng thái | Hướng xử lý |
+| --- | --- | --- | --- | --- |
+| Public | Onboarding, login, register, forgot password, Google login | `App.tsx`, các auth screen | Có | Giữ regression. |
+| USER | Hồ sơ cá nhân `PUT /auth/me` | `ProfileScreen.tsx` trước đợt này chỉ đọc | Đã khôi phục trong đợt này | Sửa tên, điện thoại, ngày sinh bằng picker hoặc nhập, giới tính; đồng bộ session. Ảnh đại diện còn thiếu. |
+| USER | Xóa tài khoản `DELETE /auth/me` | Không có UI/API | Thiếu | Thêm luồng xác nhận và xử lý phiên sau xóa. |
+| USER | Điều chỉnh nhắc thuốc/nhắc lịch trong Profile Compose | Không có UI RN | Thiếu/contract chưa rõ | Xác định nơi lưu cài đặt; không thêm công tắc giả khi BE chưa có contract. |
+| USER | Chính sách/quyền riêng tư `PolicyScreen` | Không có màn RN | Thiếu | Khôi phục nội dung và đường vào từ đăng ký/Profile. |
+| USER | Hồ sơ y tế, tăng trưởng, vaccine, lịch hẹn | `MedicalProfileScreen`, `GrowthScreen`, `VaccinationScreen`, `AppointmentScreen` | Một phần | Màn cơ bản đã có; bổ sung lịch hẹn sửa/ghi chú/thành viên. |
+| USER | Gia đình: chọn, tạo, vào mã, nhận lời mời | `FamilyScreen.tsx` | Có | Giữ context gia đình/người được chăm sóc. |
+| USER | Gia đình: mời thành viên, lời mời đã gửi, thu hồi, đổi vai trò, chuyển chủ, rời/xóa thành viên, đổi mã và QR | `FamilyManagementScreen` thêm các thao tác quản trị, mã tham gia và phân trang lời mời trong đợt này | Một phần | QR chưa có; cần xác nhận E2E và rà soát chính sách quyền cho nhiều gia đình. |
+| USER | Hồ sơ người phụ thuộc `POST /profiles/dependents` và danh sách theo gia đình | `FamilyManagementScreen` thêm form tạo, danh sách hiện qua `FamilyScreen` | Một phần | Cần kiểm tra tạo/chọn/xem hồ sơ sau refresh trên emulator. |
+| USER | Tủ thuốc `MedicineScreen` / `/cabinets` | `MedicationScreen` chỉ lịch uống/logs | Thiếu | Tách rõ tủ thuốc tồn kho với lịch uống; CRUD theo gia đình. |
+| USER | Lịch uống / thêm thuốc / điểm danh | `MedicationScreen` gộp nhiều màn | Một phần | Bổ sung hoàn tất/xóa thuốc và xác nhận luồng lịch. |
+| USER | Lịch hẹn: sửa, ghi chú, gán thành viên | BE `AppointmentController`; RN mới tạo/hủy/hoàn tất | Một phần | Khôi phục chi tiết và các thao tác được phân quyền. |
+| USER | Doctor profile công khai | BE `/doctors/{id}/profile`; RN booking chỉ danh sách bác sĩ | Thiếu | Màn chi tiết bác sĩ trước đặt lịch. |
+| USER/DOCTOR | Booking, consultation, chat | `BookingScreen`, `ConsultationScreen` | Một phần | Bổ sung inbox, xác nhận giờ, hoàn tất, restrict/unrestrict theo role. |
+| USER | Cẩm nang bài viết `ArticleController` | Tab `wiki` ở `CommunityScreen` đang là nội dung placeholder | Thiếu | Feed, chi tiết, like/bình luận, phân quyền tạo bài. |
+| DOCTOR | Xin tạo nhóm, xem yêu cầu của mình | BE `/group-requests`; RN không có đường vào | Thiếu | Form yêu cầu và trạng thái duyệt. |
+| HOST/MODERATOR | Quản trị nhóm: thành viên, role, xóa, audit, leave | `CommunityScreen` có duyệt bài nhưng không có governance | Một phần | Khôi phục màn quản trị theo `GroupGovernanceScreen.kt`. |
+| ADMIN | Dashboard thống kê | `AdminLandingScreen` trước đợt này chỉ hai số hàng chờ | Đã khôi phục số liệu chính trong đợt này | Dùng `/admin/dashboard-stats` cho người dùng, bác sĩ, xu hướng; giữ hàng chờ thao tác. |
+| ADMIN | Quản lý người dùng và audit | `AdminUsersScreen` thêm tìm kiếm, phân trang, đổi trạng thái/role có lý do và lịch sử trong đợt này | Đã khôi phục source | Cần xác nhận E2E với ADMIN synthetic. |
+| ADMIN | Duyệt hồ sơ bác sĩ | `AdminEkycScreen` | Có | Giữ regression role/expiry. |
+| ADMIN | Kiểm duyệt báo cáo | `AdminModerationScreen` | Có | Giữ regression. |
+| ADMIN | Yêu cầu tạo nhóm; khóa/mở nhóm | BE `/admin/group-requests/v2`, `/admin/groups/{id}/freeze` | Đã khôi phục trong đợt này | `AdminGroupsScreen` có duyệt/từ chối, khóa/mở với lý do; danh sách nhóm dùng `/communities/v2`, chỉ phản ánh nhóm mà endpoint cho phép ADMIN nhìn thấy. |
+| All | AI/OCR | Cố ý tắt | Deferred | Không tính vào parity đợt này. |
+
+## Thứ tự triển khai tiếp
+
+1. **P0 Gia đình và quyền truy cập:** mời/quản lý thành viên, người phụ thuộc, transfer/leave, mã tham gia. Mỗi thao tác phải phản ánh quyền BE và giữ đúng context chăm sóc.
+2. **P0 ADMIN:** người dùng, audit và dashboard thống kê; xác nhận màn hội nhóm bằng data synthetic.
+3. **P1 Thuốc, lịch hẹn, bác sĩ:** tủ thuốc, thao tác lịch, doctor detail và booking lifecycle.
+4. **P1 Cộng đồng:** articles, tạo nhóm của DOCTOR, governance và phân trang thực.
+5. **P1 Tài khoản/pháp lý:** ảnh đại diện, xóa tài khoản, Policy; xác định contract trước khi bật các reminder switch.
+
+Mỗi luồng chỉ được đánh dấu hoàn tất khi có: route RN dễ tìm, API đúng phiên bản và quyền, trạng thái loading/empty/error, test thao tác và smoke trên emulator với dữ liệu tổng hợp. Chưa dùng dữ liệu sức khỏe thật để kiểm thử.
