@@ -73,8 +73,19 @@ $capture = Start-Process `
     -NoNewWindow `
     -Wait `
     -PassThru
-if ($capture.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $pngPath)) {
+if ($capture.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $pngPath) -or
+    (Get-Item -LiteralPath $pngPath).Length -lt 8) {
     throw 'Could not capture the current device screen.'
+}
+$signature = [byte[]]::new(8)
+$stream = [System.IO.File]::OpenRead($pngPath)
+try {
+    [void]$stream.Read($signature, 0, 8)
+} finally {
+    $stream.Dispose()
+}
+if ([System.BitConverter]::ToString($signature).Replace('-', '') -ne '89504E470D0A1A0A') {
+    throw 'Device capture is not a valid PNG.'
 }
 
 $sdk = (& $adb -s $selected.Serial shell getprop ro.build.version.sdk).Trim()

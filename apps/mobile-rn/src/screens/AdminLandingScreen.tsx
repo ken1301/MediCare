@@ -284,6 +284,7 @@ export function AdminLandingScreen({
             onPress={onOpenGroups}
             style={({ pressed }) => [
               styles.queueCard,
+              styles.queueLinkCard,
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.surfaceMuted,
@@ -291,14 +292,19 @@ export function AdminLandingScreen({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.queueTitle, { color: colors.text }]}>
-              Quản lý hội nhóm
-            </Text>
-            <Text
-              style={[styles.queueDescription, { color: colors.textSecondary }]}
-            >
-              Duyệt yêu cầu và điều hành nhóm
-            </Text>
+            <View style={styles.queueLinkCopy}>
+              <Text style={[styles.queueTitle, { color: colors.text }]}>
+                Quản lý hội nhóm
+              </Text>
+              <Text
+                style={[
+                  styles.queueDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Duyệt yêu cầu và điều hành nhóm
+              </Text>
+            </View>
             <Glyph name="arrowRight" color={colors.primary} size={20} />
           </Pressable>
           <Pressable
@@ -307,6 +313,7 @@ export function AdminLandingScreen({
             onPress={onOpenUsers}
             style={({ pressed }) => [
               styles.queueCard,
+              styles.queueLinkCard,
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.surfaceMuted,
@@ -314,14 +321,19 @@ export function AdminLandingScreen({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.queueTitle, { color: colors.text }]}>
-              Quản lý người dùng
-            </Text>
-            <Text
-              style={[styles.queueDescription, { color: colors.textSecondary }]}
-            >
-              Tìm kiếm, phân quyền và xem lịch sử thay đổi
-            </Text>
+            <View style={styles.queueLinkCopy}>
+              <Text style={[styles.queueTitle, { color: colors.text }]}>
+                Quản lý người dùng
+              </Text>
+              <Text
+                style={[
+                  styles.queueDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Tìm kiếm, phân quyền và xem lịch sử thay đổi
+              </Text>
+            </View>
             <Glyph name="arrowRight" color={colors.primary} size={20} />
           </Pressable>
         </View>
@@ -492,6 +504,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   queueCardCompact: { minHeight: 88, padding: spacing.sm },
+  queueLinkCard: {
+    minHeight: 92,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  queueLinkCopy: { flex: 1 },
   queueTitle: typography.title,
   queueDescription: { ...typography.bodySmall, marginTop: spacing.xxs },
   queueCountRow: {

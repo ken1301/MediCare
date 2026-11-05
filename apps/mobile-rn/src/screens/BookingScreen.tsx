@@ -429,7 +429,7 @@ export function BookingScreen({
               ) : null}
             </React.Fragment>
           ))}
-          {bookings.length === 0 ? (
+          {bookings.length === 0 && !error ? (
             <Empty
               colors={colors}
               text={
@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
   doctorOption: { gap: spacing.xs },
   doctorChip: { borderRadius: radius.md, padding: spacing.sm, minWidth: 150 },
   profileLink: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
@@ -1165,12 +1165,12 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
     gap: spacing.xs,
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   actionButton: {
-    minHeight: 48,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },

@@ -425,7 +425,7 @@ export function AdminUsersScreen({
           {message}
         </Text>
       ) : null}
-      {error ? (
+      {error && (tab === 'users' ? users.length > 0 : auditLogs.length > 0) ? (
         <Text
           accessibilityRole="alert"
           style={[styles.feedback, { color: colors.error }]}
@@ -453,7 +453,7 @@ export function AdminUsersScreen({
             setSearchInput(value);
           }}
           onSubmitEditing={() => setSearch(searchInputRef.current.trim())}
-          placeholder="Tìm theo tên hoặc email"
+          placeholder="Tên hoặc email"
           placeholderTextColor={colors.textMuted}
           returnKeyType="search"
           style={[
@@ -516,6 +516,18 @@ export function AdminUsersScreen({
               ? 'Thử tìm bằng tên hoặc email khác.'
               : 'Các thao tác khóa tài khoản và đổi quyền sẽ được ghi tại đây.'}
           </Text>
+          {error ? (
+            <Pressable
+              accessibilityLabel="Tải lại danh sách quản trị"
+              accessibilityRole="button"
+              onPress={() => setReloadVersion(value => value + 1)}
+              style={[styles.retryButton, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.retryText, { color: colors.onPrimary }]}>
+                Tải lại
+              </Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </View>
@@ -1032,6 +1044,15 @@ const styles = StyleSheet.create({
   empty: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   emptyTitle: typography.title,
   emptyText: typography.bodySmall,
+  retryButton: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryText: typography.label,
   footer: {
     alignItems: 'center',
     paddingVertical: spacing.md,

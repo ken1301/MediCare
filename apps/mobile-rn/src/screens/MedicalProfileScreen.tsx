@@ -484,22 +484,26 @@ function GrowthTab({
   onOpenGrowth?: () => void;
 }) {
   return (
-    <View style={[styles.featureCard, { backgroundColor: colors.surface }]}>
-      <IconTile domain="growth" icon="growth" size="lg" />
-      <Text style={[styles.featureTitle, { color: colors.text }]}>
-        Theo dõi tăng trưởng
-      </Text>
-      <Text style={[styles.featureText, { color: colors.textSecondary }]}>
-        Xem biểu đồ chiều cao, cân nặng và thêm lần đo mới.
-      </Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Mở theo dõi tăng trưởng"
+      disabled={!onOpenGrowth}
+      onPress={onOpenGrowth}
+      style={[styles.featureCard, { backgroundColor: colors.surface }]}
+    >
+      <IconTile domain="growth" icon="growth" size="sm" />
+      <View style={styles.featureCopy}>
+        <Text style={[styles.featureTitle, { color: colors.text }]}>
+          Theo dõi tăng trưởng
+        </Text>
+        <Text style={[styles.featureText, { color: colors.textSecondary }]}>
+          Biểu đồ chiều cao, cân nặng và lần đo mới
+        </Text>
+      </View>
       {onOpenGrowth ? (
-        <PrimaryButton
-          colors={colors}
-          label="Mở theo dõi tăng trưởng"
-          onPress={onOpenGrowth}
-        />
+        <Glyph name="arrowRight" color={colors.primary} size={20} />
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -729,29 +733,6 @@ function InfoValue({
   );
 }
 
-function PrimaryButton({
-  colors,
-  label,
-  onPress,
-}: {
-  colors: MediCareColors;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[styles.primaryButton, { backgroundColor: colors.primary }]}
-    >
-      <Text style={[styles.primaryButtonText, { color: colors.onPrimary }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function Shortcut({
   colors,
   domain,
@@ -892,21 +873,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   featureCard: {
     borderRadius: 24,
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.xl,
-    gap: spacing.sm,
+    padding: spacing.md,
+    gap: spacing.md,
   },
+  featureCopy: { flex: 1, gap: spacing.xxs },
   featureTitle: typography.title,
-  featureText: { ...typography.body, textAlign: 'center' },
-  primaryButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-  },
-  primaryButtonText: typography.label,
+  featureText: typography.bodySmall,
   sosLabel: { ...typography.overline, textAlign: 'center' },
   sosButton: {
     width: 132,

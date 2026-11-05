@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -59,6 +60,7 @@ export function CommunityScreen({
   currentUserId?: number;
   role: AuthSession['user']['role'];
 }) {
+  const { fontScale } = useWindowDimensions();
   const [section, setSection] = useState<'wiki' | 'groups'>('wiki');
   const [showGroupRequest, setShowGroupRequest] = useState(false);
   const [showGovernance, setShowGovernance] = useState(false);
@@ -703,6 +705,10 @@ export function CommunityScreen({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={[
+              styles.groupScroller,
+              { height: 48 + (mode === 'discover' ? 84 : 64) * fontScale },
+            ]}
             contentContainerStyle={styles.groupRow}
           >
             {groups.map(group => (
@@ -722,8 +728,12 @@ export function CommunityScreen({
                   accessibilityLabel={`Chọn nhóm ${group.name}`}
                   accessibilityRole="button"
                   onPress={() => setSelectedGroup(group)}
+                  style={styles.groupSelection}
                 >
-                  <Text style={[styles.groupName, { color: colors.text }]}>
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.groupName, { color: colors.text }]}
+                  >
                     {group.name}
                   </Text>
                   <Text
@@ -1672,13 +1682,19 @@ const styles = StyleSheet.create({
   modeText: typography.label,
   error: typography.bodySmall,
   loader: { marginVertical: spacing.xl },
-  groupRow: { gap: spacing.sm, paddingBottom: spacing.md },
+  groupScroller: { flexGrow: 0, flexShrink: 0 },
+  groupRow: {
+    gap: spacing.sm,
+    alignItems: 'flex-start',
+    paddingBottom: spacing.md,
+  },
   groupChip: {
     width: 190,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.xs,
   },
+  groupSelection: { gap: spacing.xxs },
   groupName: typography.label,
   groupMeta: typography.bodySmall,
   joinText: typography.label,

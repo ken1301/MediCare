@@ -402,7 +402,8 @@ export function AdminGroupsScreen({
               </Text>
               <View style={styles.actions}>
                 <Action
-                  label={`Thành viên ${item.name}`}
+                  label="Thành viên"
+                  accessibilityLabel={`Thành viên ${item.name}`}
                   colors={colors}
                   disabled={actingId !== null}
                   onPress={() => setGovernanceGroup(item)}
@@ -444,11 +445,13 @@ export function AdminGroupsScreen({
 
 function Action({
   label,
+  accessibilityLabel,
   colors,
   disabled,
   onPress,
 }: {
   label: string;
+  accessibilityLabel?: string;
   colors: MediCareColors;
   disabled: boolean;
   onPress: () => void;
@@ -456,7 +459,7 @@ function Action({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel || label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

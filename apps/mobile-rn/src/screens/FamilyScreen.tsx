@@ -341,54 +341,25 @@ export function FamilyScreen({
             onOpenManagement={() => setShowManagement(true)}
           />
         ) : section === 'medicine' ? (
-          <View
-            style={[
-              styles.featureCard,
-              compactLayout && styles.featureCardCompact,
-              { backgroundColor: colors.surface },
-            ]}
+          <Pressable
+            accessibilityLabel="Mở tủ thuốc"
+            accessibilityRole="button"
+            onPress={onOpenMedicine}
+            style={[styles.featureCard, { backgroundColor: colors.surface }]}
           >
-            <IconTile
-              domain="medication"
-              icon="medicine"
-              size={compactLayout ? 'sm' : 'lg'}
-            />
-            <Text
-              style={[
-                styles.featureTitle,
-                compactLayout && styles.featureTitleCompact,
-                { color: colors.text },
-              ]}
-            >
-              Tủ thuốc gia đình
-            </Text>
-            <Text
-              style={[
-                styles.featureText,
-                compactLayout && styles.featureTextCompact,
-                { color: colors.textSecondary },
-              ]}
-            >
-              {compactLayout
-                ? 'Thuốc và lịch uống của gia đình.'
-                : 'Quản lý thuốc và lịch uống của các thành viên.'}
-            </Text>
-            <Pressable
-              accessibilityLabel="Mở tủ thuốc"
-              accessibilityRole="button"
-              onPress={onOpenMedicine}
-              style={[
-                styles.featureButton,
-                { backgroundColor: colors.primary },
-              ]}
-            >
-              <Text
-                style={[styles.featureButtonText, { color: colors.onPrimary }]}
-              >
-                {compactLayout ? 'Xem tủ thuốc' : 'Mở tủ thuốc'}
+            <IconTile domain="medication" icon="medicine" size="sm" />
+            <View style={styles.featureCopy}>
+              <Text style={[styles.featureTitle, { color: colors.text }]}>
+                Tủ thuốc gia đình
               </Text>
-            </Pressable>
-          </View>
+              <Text
+                style={[styles.featureText, { color: colors.textSecondary }]}
+              >
+                Thuốc và lịch uống của các thành viên
+              </Text>
+            </View>
+            <Glyph name="arrowRight" color={colors.primary} size={20} />
+          </Pressable>
         ) : (
           <>
             <Text style={[styles.title, { color: colors.text }]}>
@@ -1128,29 +1099,16 @@ const styles = StyleSheet.create({
   },
   joinButtonText: typography.label,
   featureCard: {
-    marginTop: spacing.lg,
+    marginTop: spacing.md,
     borderRadius: radius.md,
-    padding: spacing.xl,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  featureCardCompact: {
     padding: spacing.md,
-    alignItems: 'flex-start',
-  },
-  featureTitle: typography.title,
-  featureTitleCompact: typography.section,
-  featureText: { ...typography.bodySmall, textAlign: 'center' },
-  featureTextCompact: { textAlign: 'left' },
-  featureButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    paddingHorizontal: 28,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
+    gap: spacing.md,
   },
-  featureButtonText: typography.label,
+  featureCopy: { flex: 1, gap: spacing.xxs },
+  featureTitle: typography.title,
+  featureText: typography.bodySmall,
   chatCard: {
     minHeight: 72,
     paddingHorizontal: spacing.xs,
