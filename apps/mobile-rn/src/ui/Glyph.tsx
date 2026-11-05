@@ -19,11 +19,16 @@ type GlyphName =
   | 'eye'
   | 'mail'
   | 'arrowRight'
+  | 'arrowLeft'
   | 'chevronDown'
   | 'check'
   | 'plus'
   | 'heart'
   | 'heartOutline'
+  | 'chart'
+  | 'shield'
+  | 'flag'
+  | 'search'
   | 'dot';
 
 type IconProps = {
@@ -59,6 +64,83 @@ export function Glyph({
 
 function renderGlyph(name: GlyphName, props: IconProps) {
   switch (name) {
+    case 'chart':
+      return (
+        <>
+          <Path
+            d="M4 19.5h16"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeWidth={props.strokeWidth}
+          />
+          <Path
+            d="m5 15 4-4 3 2 6-7"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={props.strokeWidth}
+          />
+          <Circle cx="5" cy="15" fill={props.color} r="1.3" />
+          <Circle cx="9" cy="11" fill={props.color} r="1.3" />
+          <Circle cx="12" cy="13" fill={props.color} r="1.3" />
+          <Circle cx="18" cy="6" fill={props.color} r="1.3" />
+        </>
+      );
+    case 'shield':
+      return (
+        <>
+          <Path
+            d="M12 2.7 19 5v6c0 4.6-2.7 7.6-7 10.3C7.7 18.6 5 15.6 5 11V5l7-2.3Z"
+            fill="none"
+            stroke={props.color}
+            strokeLinejoin="round"
+            strokeWidth={props.strokeWidth}
+          />
+          <Path
+            d="m9 11.8 2 2 4-4"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={props.strokeWidth}
+          />
+        </>
+      );
+    case 'flag':
+      return (
+        <>
+          <Path
+            d="M5 21V4m0 1c3-2 5 2 8 0s5-1 6 0v11c-3-1-4-2-7 0s-5-2-7 0"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={props.strokeWidth}
+          />
+        </>
+      );
+    case 'search':
+      return (
+        <>
+          <Circle
+            cx="10.5"
+            cy="10.5"
+            r="6.5"
+            fill="none"
+            stroke={props.color}
+            strokeWidth={props.strokeWidth}
+          />
+          <Path
+            d="m15.5 15.5 5 5"
+            fill="none"
+            stroke={props.color}
+            strokeLinecap="round"
+            strokeWidth={props.strokeWidth}
+          />
+        </>
+      );
     case 'home':
       return (
         <Path
@@ -427,6 +509,17 @@ function renderGlyph(name: GlyphName, props: IconProps) {
       return (
         <Path
           d="M4 5.5h16v13H4v-13Zm.5 1 7.5 5.5 7.5-5.5"
+          fill="none"
+          stroke={props.color}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={props.strokeWidth}
+        />
+      );
+    case 'arrowLeft':
+      return (
+        <Path
+          d="M20 12H5m5-5-5 5 5 5"
           fill="none"
           stroke={props.color}
           strokeLinecap="round"

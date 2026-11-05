@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,8 @@ import {
   type AdminReport,
 } from '../api/adminModeration';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
+import { domainColors } from '../theme/tokens';
 import {
   radius,
   spacing,
@@ -95,32 +98,53 @@ export function AdminModerationScreen({
       contentContainerStyle={styles.content}
       style={{ backgroundColor: colors.background }}
     >
-      <Pressable
-        accessibilityLabel="Quay lại khu vực quản trị"
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-      >
-        <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-      </Pressable>
-      <Text style={[styles.title, { color: colors.text }]}>
-        Kiểm duyệt báo cáo
-      </Text>
+      <View style={styles.headerRow}>
+        <Pressable
+          accessibilityLabel="Quay lại khu vực quản trị"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+        </Pressable>
+        <Text style={[styles.title, { color: colors.text }]}>Báo cáo</Text>
+      </View>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Báo cáo đang chờ xử lý từ cộng đồng
+        Kiểm duyệt nội dung được cộng đồng báo cáo.
       </Text>
-      {error ? (
+      {error && reports.length > 0 ? (
         <Text style={[styles.feedback, { color: colors.error }]}>{error}</Text>
       ) : null}
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : reports.length === 0 ? (
         <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.emptyIcon,
+              {
+                backgroundColor: error
+                  ? domainColors.danger.surface
+                  : colors.primarySoft,
+              },
+            ]}
+          >
+            <Glyph
+              name={error ? 'flag' : 'check'}
+              color={error ? colors.error : colors.primary}
+              size={24}
+            />
+          </View>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
-            Không có báo cáo chờ xử lý
+            {error ? 'Chưa tải được báo cáo' : 'Không có báo cáo chờ xử lý'}
           </Text>
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            Danh sách sẽ cập nhật khi có báo cáo mới.
+            {error
+              ? 'Kiểm tra kết nối rồi thử lại.'
+              : 'Danh sách sẽ cập nhật khi có báo cáo mới.'}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -168,28 +192,71 @@ function ReportCard({
   onDismiss: () => void;
   onDelete: () => void;
 }) {
+  const kind = report.contentType.toUpperCase();
+  const kindLabel =
+    kind === 'POST'
+      ? 'Bài viết'
+      : kind === 'COMMENT'
+      ? 'Bình luận'
+      : kind === 'MESSAGE'
+      ? 'Tin nhắn'
+      : 'Nội dung';
+  const badge =
+    kind === 'COMMENT'
+      ? domainColors.community
+      : kind === 'MESSAGE'
+      ? domainColors.warning
+      : domainColors.brand;
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.cardHeader}>
-        <Text style={[styles.type, { color: colors.primary }]}>
-          {report.contentType}
+        <View
+          style={[
+            styles.reportIcon,
+            { backgroundColor: domainColors.danger.surface },
+          ]}
+        >
+          <Glyph name="flag" color={colors.error} size={22} />
+        </View>
+        <View style={styles.reporterCopy}>
+          <Text
+            numberOfLines={1}
+            style={[styles.reporterName, { color: colors.text }]}
+          >
+            {report.reporterName || 'Người dùng MediCare'}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.reportId, { color: colors.textMuted }]}
+          >
+            Báo cáo #{report.id}
+          </Text>
+        </View>
+        <View style={[styles.typeBadge, { backgroundColor: badge.surface }]}>
+          <Text style={[styles.type, { color: badge.primary }]}>
+            {kindLabel}
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
+        LÝ DO BÁO CÁO
+      </Text>
+      <Text style={[styles.reason, { color: colors.error }]}>
+        {report.reason || 'Không có lý do'}
+      </Text>
+      <View style={[styles.previewBox, { backgroundColor: colors.surfaceLow }]}>
+        <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
+          NỘI DUNG {kindLabel.toLocaleUpperCase('vi-VN')}
         </Text>
-        <Text style={[styles.reportId, { color: colors.textMuted }]}>
-          #{report.id}
+        <Text
+          numberOfLines={4}
+          style={[styles.preview, { color: colors.text }]}
+        >
+          {report.previewText || 'Không có nội dung xem trước.'}
         </Text>
       </View>
-      <Text style={[styles.preview, { color: colors.text }]}>
-        {report.previewText || 'Không có nội dung xem trước.'}
-      </Text>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        Người đăng: {report.contentAuthorName || 'Không rõ'}
-      </Text>
-      <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        Người báo cáo:{' '}
-        {report.reporterName || report.reporterEmail || 'Không rõ'}
-      </Text>
-      <Text style={[styles.reason, { color: colors.textSecondary }]}>
-        Lý do: {report.reason || 'Không có lý do'}
+        Tác giả: {report.contentAuthorName || 'Không rõ'}
       </Text>
       <View style={styles.actions}>
         <Pressable
@@ -217,7 +284,22 @@ function ReportCard({
           accessibilityRole="button"
           accessibilityLabel={`Gỡ nội dung bị báo cáo ${report.id}`}
           disabled={isBusy}
-          onPress={onDelete}
+          onPress={() =>
+            Alert.alert(
+              `Gỡ ${kindLabel.toLocaleLowerCase('vi-VN')}`,
+              `Nội dung của ${
+                report.contentAuthorName || 'người dùng'
+              } sẽ bị gỡ. Bạn muốn tiếp tục?`,
+              [
+                { text: 'Hủy', style: 'cancel' },
+                {
+                  text: 'Gỡ nội dung',
+                  style: 'destructive',
+                  onPress: onDelete,
+                },
+              ],
+            )
+          }
           style={({ pressed }) => [
             styles.dangerButton,
             { backgroundColor: colors.error },
@@ -241,43 +323,73 @@ function ReportCard({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },
-  title: typography.headline,
-  subtitle: typography.body,
+  title: typography.title,
+  subtitle: typography.bodySmall,
   feedback: typography.bodySmall,
   loader: { marginVertical: spacing.xl },
-  empty: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
+  empty: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.xs },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyTitle: typography.title,
   emptyText: typography.body,
   card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
+  },
+  reportIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reporterCopy: { flex: 1 },
+  reporterName: typography.label,
+  typeBadge: {
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
   },
   type: typography.label,
   reportId: typography.bodySmall,
+  eyebrow: typography.overline,
+  previewBox: {
+    borderRadius: radius.sm,
+    padding: spacing.sm,
+    gap: spacing.xxs,
+  },
   preview: typography.body,
   meta: typography.bodySmall,
-  reason: { ...typography.bodySmall, marginTop: spacing.xs },
+  reason: typography.label,
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
   secondaryButton: {
-    minHeight: 46,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.pill,
     justifyContent: 'center',
+    alignSelf: 'flex-start',
     paddingHorizontal: spacing.lg,
   },
   secondaryButtonText: typography.label,
   dangerButton: {
-    minHeight: 46,
+    minHeight: 48,
     minWidth: 110,
     borderRadius: radius.pill,
     justifyContent: 'center',

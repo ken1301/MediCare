@@ -18,6 +18,7 @@ import {
   saveCareContext,
 } from './src/auth/session';
 import {
+  logoutStoredSession,
   refreshStoredSession,
   restoreStoredSession,
 } from './src/auth/sessionManager';
@@ -38,6 +39,8 @@ import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
 import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
 import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
+import { AdminTabBar } from './src/ui/AdminTabBar';
+import { AdminHeader } from './src/ui/AdminHeader';
 import { NotificationScreen } from './src/screens/NotificationScreen';
 import { MedicalProfileScreen } from './src/screens/MedicalProfileScreen';
 import { VaccinationScreen } from './src/screens/VaccinationScreen';
@@ -80,6 +83,7 @@ function App() {
   const [adminOverlay, setAdminOverlay] = useState<
     'moderation' | 'ekyc' | 'groups' | 'users' | null
   >(null);
+  const [isAdminLoggingOut, setAdminLoggingOut] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [activeFamilyId, setActiveFamilyId] = useState<number | null>(null);
   const [activeFamilyLabel, setActiveFamilyLabel] = useState<{
@@ -116,6 +120,26 @@ function App() {
         ? activeFamilyLabel.name
         : 'Đang tải gia đình'
       : undefined);
+
+  function finishAdminLogout() {
+    setSession(null);
+    setActiveFamilyId(null);
+    setSelectedCareProfile(null);
+    setAdminOverlay(null);
+    setAuthRoute('login');
+  }
+
+  async function handleAdminLogout() {
+    setAdminLoggingOut(true);
+    try {
+      await logoutStoredSession();
+    } catch {
+      // Local credentials are cleared even if the remote logout fails.
+    } finally {
+      setAdminLoggingOut(false);
+      finishAdminLogout();
+    }
+  }
 
   function persistCareContext(
     familyId: number | null,
@@ -275,49 +299,64 @@ function App() {
         {isSessionLoading ? (
           <SplashScreen colors={colors} />
         ) : rootRoute === 'admin' && session ? (
-          adminOverlay === 'moderation' ? (
-            <AdminModerationScreen
-              accessToken={session.accessToken}
+          <View style={styles.content}>
+            {adminOverlay ? (
+              <AdminHeader
+                colors={colors}
+                onOpenGroups={() => setAdminOverlay('groups')}
+                onLogout={handleAdminLogout}
+                isLoggingOut={isAdminLoggingOut}
+              />
+            ) : null}
+            <View style={styles.content}>
+              {adminOverlay === 'moderation' ? (
+                <AdminModerationScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  onBack={() => setAdminOverlay(null)}
+                />
+              ) : adminOverlay === 'ekyc' ? (
+                <AdminEkycScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  onBack={() => setAdminOverlay(null)}
+                />
+              ) : adminOverlay === 'groups' ? (
+                <AdminGroupsScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  currentUserId={session.user.id}
+                  onBack={() => setAdminOverlay(null)}
+                />
+              ) : adminOverlay === 'users' ? (
+                <AdminUsersScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  currentAdminId={session.user.id ?? null}
+                  onBack={() => setAdminOverlay(null)}
+                />
+              ) : (
+                <AdminLandingScreen
+                  colors={colors}
+                  session={session}
+                  onLoggedOut={finishAdminLogout}
+                  onOpenModeration={() => setAdminOverlay('moderation')}
+                  onOpenEkyc={() => setAdminOverlay('ekyc')}
+                  onOpenGroups={() => setAdminOverlay('groups')}
+                  onOpenUsers={() => setAdminOverlay('users')}
+                />
+              )}
+            </View>
+            <AdminTabBar
               colors={colors}
-              onBack={() => setAdminOverlay(null)}
+              selected={
+                adminOverlay === 'groups' ? null : adminOverlay ?? 'dashboard'
+              }
+              onSelect={tab =>
+                setAdminOverlay(tab === 'dashboard' ? null : tab)
+              }
             />
-          ) : adminOverlay === 'ekyc' ? (
-            <AdminEkycScreen
-              accessToken={session.accessToken}
-              colors={colors}
-              onBack={() => setAdminOverlay(null)}
-            />
-          ) : adminOverlay === 'groups' ? (
-            <AdminGroupsScreen
-              accessToken={session.accessToken}
-              colors={colors}
-              currentUserId={session.user.id}
-              onBack={() => setAdminOverlay(null)}
-            />
-          ) : adminOverlay === 'users' ? (
-            <AdminUsersScreen
-              accessToken={session.accessToken}
-              colors={colors}
-              currentAdminId={session.user.id ?? null}
-              onBack={() => setAdminOverlay(null)}
-            />
-          ) : (
-            <AdminLandingScreen
-              colors={colors}
-              session={session}
-              onLoggedOut={() => {
-                setSession(null);
-                setActiveFamilyId(null);
-                setSelectedCareProfile(null);
-                setAdminOverlay(null);
-                setAuthRoute('login');
-              }}
-              onOpenModeration={() => setAdminOverlay('moderation')}
-              onOpenEkyc={() => setAdminOverlay('ekyc')}
-              onOpenGroups={() => setAdminOverlay('groups')}
-              onOpenUsers={() => setAdminOverlay('users')}
-            />
-          )
+          </View>
         ) : rootRoute === 'profile-setup' && session ? (
           <ProfileSetupScreen
             colors={colors}

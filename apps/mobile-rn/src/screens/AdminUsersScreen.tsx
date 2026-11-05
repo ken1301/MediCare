@@ -22,7 +22,9 @@ import {
   type AdminUserSummary,
 } from '../api/adminUsers';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -444,28 +446,29 @@ export function AdminUsersScreen({
       ) : null}
 
       {tab === 'users' ? (
-        <TextInput
-          accessibilityLabel="Tìm theo tên hoặc email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          onChangeText={value => {
-            searchInputRef.current = value;
-            setSearchInput(value);
-          }}
-          onSubmitEditing={() => setSearch(searchInputRef.current.trim())}
-          placeholder="Tên hoặc email"
-          placeholderTextColor={colors.textMuted}
-          returnKeyType="search"
+        <View
           style={[
-            styles.searchInput,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.outline,
-              color: colors.text,
-            },
+            styles.searchField,
+            { backgroundColor: colors.surface, borderColor: colors.outline },
           ]}
-          value={searchInput}
-        />
+        >
+          <Glyph name="search" color={colors.textMuted} size={20} />
+          <TextInput
+            accessibilityLabel="Tìm theo tên hoặc email"
+            autoCapitalize="none"
+            autoCorrect={false}
+            onChangeText={value => {
+              searchInputRef.current = value;
+              setSearchInput(value);
+            }}
+            onSubmitEditing={() => setSearch(searchInputRef.current.trim())}
+            placeholder="Tên hoặc email"
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="search"
+            style={[styles.searchInput, { color: colors.text }]}
+            value={searchInput}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -752,6 +755,19 @@ function UserCard({
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <View style={styles.userHeader}>
+        <View
+          style={[
+            styles.userAvatar,
+            user.role.toUpperCase() === 'DOCTOR'
+              ? styles.doctorAvatar
+              : { backgroundColor: colors.primarySoft },
+          ]}
+        >
+          <Text style={[styles.userAvatarText, { color: colors.primary }]}>
+            {displayName(user).trim().charAt(0).toLocaleUpperCase('vi-VN') ||
+              '?'}
+          </Text>
+        </View>
         <View style={styles.userIdentity}>
           <Text
             numberOfLines={2}
@@ -987,11 +1003,18 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.pill,
   },
   feedback: typography.bodySmall,
-  searchInput: {
+  searchField: {
     minHeight: 52,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 52,
     ...typography.body,
   },
   card: {
@@ -1000,6 +1023,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   userHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  userAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doctorAvatar: { backgroundColor: domainColors.communication.surface },
+  userAvatarText: typography.title,
   userIdentity: { flex: 1, gap: 2 },
   userName: typography.section,
   userEmail: typography.bodySmall,

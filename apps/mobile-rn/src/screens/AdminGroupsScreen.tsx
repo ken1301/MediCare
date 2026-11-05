@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -20,7 +21,9 @@ import {
 import type { CommunityGroup } from '../api/community';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -45,6 +48,8 @@ export function AdminGroupsScreen({
   currentUserId?: number;
   onBack: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 380 || fontScale >= 1.3;
   const [mode, setMode] = useState<Mode>('requests');
   const [requests, setRequests] = useState<GroupCreationRequest[]>([]);
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
@@ -209,13 +214,9 @@ export function AdminGroupsScreen({
           onPress={onBack}
           style={styles.back}
         >
-          <Text style={[styles.link, { color: colors.primary }]}>
-            ← Quay lại
-          </Text>
+          <Glyph name="arrowLeft" color={colors.primary} size={22} />
         </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Quản lý hội nhóm
-        </Text>
+        <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
       </View>
       <View style={styles.tabs}>
         {(
@@ -246,7 +247,7 @@ export function AdminGroupsScreen({
                 { color: mode === key ? colors.primaryStrong : colors.text },
               ]}
             >
-              {label}
+              {compact ? (key === 'requests' ? 'Yêu cầu' : 'Nhóm') : label}
             </Text>
           </Pressable>
         ))}
@@ -336,9 +337,23 @@ export function AdminGroupsScreen({
                 },
               ]}
             >
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
-                {item.name}
-              </Text>
+              <View style={styles.cardHeading}>
+                <View
+                  style={[
+                    styles.cardIcon,
+                    { backgroundColor: domainColors.community.surface },
+                  ]}
+                >
+                  <Glyph
+                    name="community"
+                    color={domainColors.community.primary}
+                    size={22}
+                  />
+                </View>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                  {item.name}
+                </Text>
+              </View>
               <Text style={[styles.body, { color: colors.textSecondary }]}>
                 {item.shortDescription ||
                   item.detailedPurpose ||
@@ -390,9 +405,23 @@ export function AdminGroupsScreen({
                 },
               ]}
             >
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
-                {item.name}
-              </Text>
+              <View style={styles.cardHeading}>
+                <View
+                  style={[
+                    styles.cardIcon,
+                    { backgroundColor: domainColors.community.surface },
+                  ]}
+                >
+                  <Glyph
+                    name="community"
+                    color={domainColors.community.primary}
+                    size={22}
+                  />
+                </View>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                  {item.name}
+                </Text>
+              </View>
               <Text style={[styles.body, { color: colors.textSecondary }]}>
                 {item.description || 'Chưa có mô tả'}
               </Text>
@@ -425,11 +454,36 @@ export function AdminGroupsScreen({
           ))}
       {!loading &&
       (mode === 'requests' ? requests.length === 0 : groups.length === 0) ? (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>
-          {mode === 'requests'
-            ? 'Chưa có yêu cầu tạo nhóm.'
-            : 'Chưa có nhóm trong danh sách.'}
-        </Text>
+        <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.emptyIcon,
+              {
+                backgroundColor: error
+                  ? domainColors.danger.surface
+                  : domainColors.community.surface,
+              },
+            ]}
+          >
+            <Glyph
+              name={error ? 'flag' : 'community'}
+              color={error ? colors.error : domainColors.community.primary}
+              size={25}
+            />
+          </View>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {error
+              ? 'Chưa tải được hội nhóm'
+              : mode === 'requests'
+              ? 'Không có yêu cầu chờ duyệt'
+              : 'Chưa có nhóm hoạt động'}
+          </Text>
+          <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+            {error
+              ? 'Kiểm tra kết nối rồi thử làm mới.'
+              : 'Danh sách sẽ cập nhật khi có thay đổi.'}
+          </Text>
+        </View>
       ) : null}
       {hasMore ? (
         <Action
@@ -481,19 +535,21 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
-  header: { gap: spacing.xs },
-  back: { minHeight: 48, alignSelf: 'flex-start', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  back: { minWidth: 48, minHeight: 48, justifyContent: 'center' },
   title: typography.title,
   link: typography.label,
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tabs: { flexDirection: 'row', gap: spacing.xs },
   tab: {
+    flex: 1,
     minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  tabText: typography.label,
+  tabText: { ...typography.label, textAlign: 'center' },
   refresh: { minHeight: 48, alignSelf: 'flex-end', justifyContent: 'center' },
   feedback: typography.bodySmall,
   card: {
@@ -503,6 +559,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   cardTitle: typography.section,
+  cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  cardIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   body: typography.body,
   meta: typography.bodySmall,
   actions: {
@@ -522,10 +586,19 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   empty: {
-    ...typography.body,
-    textAlign: 'center',
-    paddingVertical: spacing.xl,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    gap: spacing.xs,
   },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: typography.title,
+  emptyCopy: typography.bodySmall,
   reasonCard: {
     borderWidth: 1,
     borderRadius: radius.md,

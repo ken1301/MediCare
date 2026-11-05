@@ -29,8 +29,10 @@ import {
   type VerifiedDoctor,
 } from '../api/doctorVerification';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import { API_BASE_URL } from '../config/runtime';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -292,26 +294,25 @@ export function AdminEkycScreen({
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Quay lại khu vực quản trị"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>
-          {compactHeader ? 'Bác sĩ' : 'Rà soát hồ sơ bác sĩ'}
-        </Text>
-        {!compactHeader ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Rà soát nội bộ tài liệu đã tải lên; không tra cứu hoặc xác thực với
-            cơ quan đăng ký bên ngoài.
+        <View style={styles.headerRow}>
+          <Pressable
+            accessibilityLabel="Quay lại khu vực quản trị"
+            accessibilityRole="button"
+            onPress={onBack}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          </Pressable>
+          <Text style={[styles.title, { color: colors.text }]}>
+            {compactHeader ? 'Bác sĩ' : 'Hồ sơ bác sĩ'}
           </Text>
-        ) : null}
+        </View>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Duyệt nội bộ hồ sơ bác sĩ tải lên.
+        </Text>
       </View>
 
       <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
@@ -338,7 +339,7 @@ export function AdminEkycScreen({
           {message}
         </Text>
       ) : null}
-      {error ? (
+      {error && items.length > 0 ? (
         <Text
           accessibilityRole="alert"
           style={[styles.feedback, { color: colors.error }]}
@@ -410,6 +411,22 @@ export function AdminEkycScreen({
             <ActivityIndicator color={colors.primary} style={styles.loader} />
           ) : (
             <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+              <View
+                style={[
+                  styles.emptyIcon,
+                  {
+                    backgroundColor: error
+                      ? domainColors.danger.surface
+                      : colors.primarySoft,
+                  },
+                ]}
+              >
+                <Glyph
+                  name={error ? 'flag' : 'shield'}
+                  color={error ? colors.error : colors.primary}
+                  size={24}
+                />
+              </View>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>
                 {error
                   ? 'Chưa tải được danh sách'
@@ -1077,18 +1094,18 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
   },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   backButton: {
     minWidth: 48,
     minHeight: 48,
-    alignSelf: 'flex-start',
     justifyContent: 'center',
   },
   backText: { fontSize: 36, lineHeight: 40 },
-  title: typography.headline,
-  subtitle: { ...typography.body, marginTop: spacing.xs },
+  title: { ...typography.title, flexShrink: 1 },
+  subtitle: { ...typography.bodySmall, marginTop: spacing.xxs },
   tabs: { flexDirection: 'row' },
   tab: {
     flex: 1,
@@ -1112,10 +1129,17 @@ const styles = StyleSheet.create({
   },
   loader: { marginTop: spacing.xxl },
   empty: {
-    padding: spacing.xl,
+    padding: spacing.lg,
     borderRadius: radius.lg,
     gap: spacing.xs,
-    marginTop: spacing.lg,
+    marginTop: spacing.xs,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: typography.title,
   body: typography.bodySmall,
