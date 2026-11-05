@@ -109,6 +109,7 @@ export function CommunityScreen({
   const loadGroups = useCallback(async () => {
     const requestId = ++groupRequestId.current;
     setLoading(true);
+    setLoadingMoreGroups(false);
     setError(null);
     try {
       const page =
@@ -171,6 +172,7 @@ export function CommunityScreen({
 
   const loadPosts = useCallback(async () => {
     const requestId = ++postRequestId.current;
+    setLoadingMorePosts(false);
     if (!selectedGroup || !selectedGroup.joined) {
       setPosts([]);
       setHasMorePosts(false);
