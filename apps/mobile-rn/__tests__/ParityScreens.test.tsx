@@ -1,11 +1,16 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { getDoctorBookings, getPatientBookings } from '../src/api/booking';
+import {
+  getDoctorBookings,
+  getPatientBookings,
+  getConsultationInbox,
+} from '../src/api/booking';
 import { getCommunityPosts, getMyCommunityGroups } from '../src/api/community';
 import {
   getFamilyDetail,
   getMyFamilies,
   getReceivedInvitations,
+  joinFamilyByQr,
 } from '../src/api/family';
 import { getMyHealthProfile } from '../src/api/healthProfile';
 import { getMedications, getTodayMedicationLogs } from '../src/api/medication';
@@ -20,6 +25,7 @@ import { MedicationScreen } from '../src/screens/MedicationScreen';
 import { NotificationScreen } from '../src/screens/NotificationScreen';
 import { ProfileScreen } from '../src/screens/ProfileScreen';
 import { getColors } from '../src/theme/tokens';
+import { pickImageDocument } from '../src/native/documentPicker';
 
 jest.mock('../src/api/family', () => ({
   createFamily: jest.fn(),
@@ -28,6 +34,11 @@ jest.mock('../src/api/family', () => ({
   getReceivedInvitations: jest.fn(),
   handleFamilyInvitation: jest.fn(),
   joinFamilyByCode: jest.fn(),
+  joinFamilyByQr: jest.fn(),
+}));
+
+jest.mock('../src/native/documentPicker', () => ({
+  pickImageDocument: jest.fn(),
 }));
 
 jest.mock('../src/api/community', () => ({
@@ -57,6 +68,9 @@ jest.mock('../src/api/articles', () => ({
 jest.mock('../src/api/booking', () => ({
   getDoctorBookings: jest.fn(),
   getPatientBookings: jest.fn(),
+  getConsultationInbox: jest
+    .fn()
+    .mockResolvedValue({ content: [], last: true }),
 }));
 
 jest.mock('../src/api/healthProfile', () => ({
@@ -190,6 +204,36 @@ describe('legacy visual hierarchy contracts', () => {
         .props.onPress();
     });
     expect(openMedicine).toHaveBeenCalledTimes(1);
+  });
+
+  it('joins a family using a selected QR image', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([]);
+    (getReceivedInvitations as jest.Mock).mockResolvedValue([]);
+    (pickImageDocument as jest.Mock).mockResolvedValue({
+      uri: 'content://demo/qr',
+      name: 'qr.png',
+      type: 'image/png',
+    });
+    (joinFamilyByQr as jest.Mock).mockResolvedValue({
+      id: 3,
+      name: 'Gia đình QR',
+      members: [],
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <FamilyScreen accessToken="access-token" colors={colors} />,
+      );
+    });
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tham gia gia đình bằng ảnh QR' })
+        .props.onPress(),
+    );
+    expect(joinFamilyByQr).toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({ uri: 'content://demo/qr' }),
+    );
   });
 
   it('keeps Community on Cẩm nang by default and preserves Hội nhóm', async () => {
@@ -336,6 +380,42 @@ describe('legacy visual hierarchy contracts', () => {
       ).props.accessibilityLabel,
     ).toContain('Chờ xác nhận');
     expect(openConsultation).not.toHaveBeenCalled();
+  });
+
+  it('opens a conversation from the real consultation inbox even beyond the first booking page', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValue({ ...emptyPage });
+    (getConsultationInbox as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 91,
+          latestBookingId: 301,
+          patientId: 2,
+          patientFullName: 'Bệnh nhân',
+          doctorId: 3,
+          doctorFullName: 'Bác sĩ A',
+          status: 'ACTIVE',
+        },
+      ],
+    });
+    const openConsultation = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          onOpenConsultation={openConsultation}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Mở hội thoại Bác sĩ A' })
+        .props.onPress(),
+    );
+    expect(openConsultation).toHaveBeenCalledWith({ id: 301 });
   });
 
   it('tells doctors when a booking is waiting for their confirmation', async () => {

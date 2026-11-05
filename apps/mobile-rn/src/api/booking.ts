@@ -69,6 +69,23 @@ export type Booking = {
   updatedAt?: string;
 };
 
+export type ConsultationInboxItem = {
+  id: number;
+  latestBookingId: number;
+  patientId: number;
+  patientFullName: string;
+  doctorId: number;
+  doctorFullName: string;
+  status: BookingStatus;
+};
+
+export function getConsultationInbox(accessToken: string, page = 0) {
+  return requestJson<PageResponse<ConsultationInboxItem>>(
+    `/bookings/consultation-inbox/v2?page=${page}&size=30`,
+    { accessToken },
+  );
+}
+
 export type CreateBookingRequest = {
   doctorId: number;
   healthProfileId: number;
@@ -78,23 +95,23 @@ export type CreateBookingRequest = {
   preferredTimeNote?: string;
 };
 
-export function getDoctors(accessToken: string) {
+export function getDoctors(accessToken: string, page = 0) {
   return requestJson<PageResponse<DoctorSummary>>(
-    '/bookings/doctors/v2?page=0&size=30',
+    `/bookings/doctors/v2?page=${page}&size=30`,
     { accessToken },
   );
 }
 
-export function getPatientBookings(accessToken: string) {
+export function getPatientBookings(accessToken: string, page = 0) {
   return requestJson<PageResponse<Booking>>(
-    '/bookings/patient/v2?page=0&size=30',
+    `/bookings/patient/v2?page=${page}&size=30`,
     { accessToken },
   );
 }
 
-export function getDoctorBookings(accessToken: string) {
+export function getDoctorBookings(accessToken: string, page = 0) {
   return requestJson<PageResponse<Booking>>(
-    '/bookings/doctor/v2?page=0&size=30',
+    `/bookings/doctor/v2?page=${page}&size=30`,
     { accessToken },
   );
 }
@@ -108,11 +125,15 @@ export function createBooking(accessToken: string, body: CreateBookingRequest) {
   });
 }
 
-export function cancelBooking(accessToken: string, bookingId: number) {
+export function cancelBooking(
+  accessToken: string,
+  bookingId: number,
+  cancellationReason?: string,
+) {
   return requestJson<Booking>(`/bookings/${bookingId}/cancel`, {
     method: 'POST',
     accessToken,
-    body: {},
+    body: cancellationReason ? { cancellationReason } : {},
   });
 }
 
@@ -132,5 +153,42 @@ export function rejectBooking(
     method: 'POST',
     accessToken,
     body: { rejectionReason },
+  });
+}
+
+export function confirmBookingSchedule(
+  accessToken: string,
+  bookingId: number,
+  body: {
+    scheduledAt: string;
+    confirmedLocation?: string;
+    confirmedNote?: string;
+  },
+) {
+  return requestJson<Booking>(`/bookings/${bookingId}/confirm-schedule`, {
+    method: 'POST',
+    accessToken,
+    body,
+  });
+}
+
+export function completeBooking(accessToken: string, bookingId: number) {
+  return requestJson<Booking>(`/bookings/${bookingId}/complete`, {
+    method: 'POST',
+    accessToken,
+  });
+}
+
+export function restrictBooking(accessToken: string, bookingId: number) {
+  return requestJson<Booking>(`/bookings/${bookingId}/restrict`, {
+    method: 'POST',
+    accessToken,
+  });
+}
+
+export function unrestrictBooking(accessToken: string, bookingId: number) {
+  return requestJson<Booking>(`/bookings/${bookingId}/unrestrict`, {
+    method: 'POST',
+    accessToken,
   });
 }

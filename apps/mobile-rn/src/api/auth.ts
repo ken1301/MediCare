@@ -94,6 +94,14 @@ export function updateCurrentUser(
   });
 }
 
+export function deleteCurrentUser(accessToken: string, password?: string) {
+  return requestJson<void>('/auth/me', {
+    method: 'DELETE',
+    accessToken,
+    body: { confirmation: 'DELETE', password: password || undefined },
+  });
+}
+
 export function refreshSession(refreshToken: string) {
   return requestJson<AuthSession>('/auth/refresh', {
     method: 'POST',

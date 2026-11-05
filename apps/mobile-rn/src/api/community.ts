@@ -70,9 +70,9 @@ export type CommunityReportRequest = {
   reason: string;
 };
 
-export function getMyCommunityGroups(accessToken: string) {
+export function getMyCommunityGroups(accessToken: string, page = 0) {
   return requestJson<PageResponse<CommunityGroup>>(
-    '/communities/v2/my?page=0&size=30',
+    `/communities/v2/my?page=${page}&size=30`,
     { accessToken },
   );
 }
@@ -83,9 +83,9 @@ export function getCommunityGroupPreview(accessToken: string, groupId: number) {
   });
 }
 
-export function getDiscoverCommunityGroups(accessToken: string) {
+export function getDiscoverCommunityGroups(accessToken: string, page = 0) {
   return requestJson<PageResponse<CommunityGroup>>(
-    '/communities/v2/discover?page=0&size=30',
+    `/communities/v2/discover?page=${page}&size=30`,
     { accessToken },
   );
 }
@@ -97,11 +97,45 @@ export function joinCommunityGroup(accessToken: string, groupId: number) {
   });
 }
 
-export function getCommunityPosts(accessToken: string, groupId: number) {
+export function getCommunityPosts(
+  accessToken: string,
+  groupId: number,
+  page = 0,
+) {
   return requestJson<PageResponse<CommunityPost>>(
-    `/communities/${groupId}/posts?page=0&size=30`,
+    `/communities/${groupId}/posts?page=${page}&size=30`,
     { accessToken },
   );
+}
+
+export function getMyCommunityPosts(
+  accessToken: string,
+  groupId: number,
+  page = 0,
+) {
+  return requestJson<PageResponse<CommunityPost>>(
+    `/communities/${groupId}/posts/my?page=${page}&size=30`,
+    { accessToken },
+  );
+}
+
+export function updateCommunityPost(
+  accessToken: string,
+  postId: number,
+  body: CreateCommunityPostRequest,
+) {
+  return requestJson<CommunityPost>(`/communities/posts/${postId}`, {
+    method: 'PATCH',
+    accessToken,
+    body,
+  });
+}
+
+export function deleteCommunityPost(accessToken: string, postId: number) {
+  return requestJson<void>(`/communities/posts/${postId}`, {
+    method: 'DELETE',
+    accessToken,
+  });
 }
 
 export function getPendingCommunityPosts(accessToken: string, groupId: number) {

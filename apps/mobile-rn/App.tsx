@@ -291,6 +291,7 @@ function App() {
             <AdminGroupsScreen
               accessToken={session.accessToken}
               colors={colors}
+              currentUserId={session.user.id}
               onBack={() => setAdminOverlay(null)}
             />
           ) : adminOverlay === 'users' ? (
@@ -576,7 +577,9 @@ function App() {
                       role={session.user.role}
                       onOpenConsultation={booking => {
                         setSelectedBookingId(booking.id);
-                        setSelectedBookingContext(booking);
+                        setSelectedBookingContext(
+                          'patientId' in booking ? booking : null,
+                        );
                         setConsultationReturnOverlay(null);
                         setActiveOverlay('consultation');
                       }}
@@ -587,6 +590,7 @@ function App() {
                     accessToken={session.accessToken}
                     colors={colors}
                     initialGroupId={notificationGroupId}
+                    currentUserId={session.user.id}
                     role={session.user.role}
                   />
                 )}

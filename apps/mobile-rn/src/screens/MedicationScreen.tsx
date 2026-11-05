@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   Modal,
   Pressable,
@@ -13,7 +14,9 @@ import {
 } from 'react-native';
 import {
   checkInMedication,
+  completeMedication,
   createMedication,
+  deleteMedication,
   getMedications,
   getTodayMedicationLogs,
   updateMedication,
@@ -71,12 +74,24 @@ export function MedicationScreen({
     emptyDraft(),
   );
   const [isSaving, setSaving] = useState(false);
+  const [actionKey, setActionKey] = useState<string | null>(null);
+  const [hasMoreMedications, setHasMoreMedications] = useState(false);
+  const [loadingMoreMedications, setLoadingMoreMedications] = useState(false);
+  const medicationPageRef = useRef(0);
+  const loadGeneration = useRef(0);
+  const context = useRef({ accessToken, profileId, familyId, canEdit });
+  context.current = { accessToken, profileId, familyId, canEdit };
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { width, fontScale } = useWindowDimensions();
   const compactHeader = width <= 380 || fontScale >= 1.5;
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     if (!profileId) {
+      setMedications([]);
+      setHasMoreMedications(false);
+      setLogs([]);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -87,27 +102,96 @@ export function MedicationScreen({
         getMedications(accessToken, profileId, familyId),
         getTodayMedicationLogs(accessToken, profileId, familyId),
       ]);
-      setMedications(medicationPage.content);
+      if (loadGeneration.current !== generation) return;
+      medicationPageRef.current = 0;
+      setHasMoreMedications(medicationPage.last === false);
+      setMedications(
+        medicationPage.content.filter(
+          medication => medication.healthProfileId === profileId,
+        ),
+      );
       setLogs(today);
     } catch (requestError) {
+      if (loadGeneration.current !== generation) return;
+      setHasMoreMedications(false);
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tải lịch thuốc.',
       );
     } finally {
-      setLoading(false);
+      if (loadGeneration.current === generation) setLoading(false);
     }
   }, [accessToken, profileId, familyId]);
+
+  async function loadMoreMedications() {
+    if (!profileId || !hasMoreMedications || loadingMoreMedications) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    const generation = loadGeneration.current;
+    const nextPage = medicationPageRef.current + 1;
+    setLoadingMoreMedications(true);
+    try {
+      const page = await getMedications(
+        accessToken,
+        profileId,
+        familyId,
+        nextPage,
+      );
+      if (
+        generation !== loadGeneration.current ||
+        !isCurrentContext(requestContext)
+      )
+        return;
+      medicationPageRef.current = nextPage;
+      setHasMoreMedications(page.last === false);
+      setMedications(current => [
+        ...current,
+        ...page.content.filter(
+          item =>
+            item.healthProfileId === profileId &&
+            !current.some(existing => existing.id === item.id),
+        ),
+      ]);
+    } catch (requestError) {
+      if (isCurrentContext(requestContext))
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm đơn thuốc.',
+        );
+    } finally {
+      if (isCurrentContext(requestContext)) setLoadingMoreMedications(false);
+    }
+  }
 
   useEffect(() => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    setActionKey(null);
+    setSaving(false);
+    setEditorOpen(false);
+    setEditingMedication(null);
+  }, [accessToken, profileId, familyId, canEdit]);
+
+  function isCurrentContext(requestContext: typeof context.current) {
+    return (
+      context.current.accessToken === requestContext.accessToken &&
+      context.current.profileId === requestContext.profileId &&
+      context.current.familyId === requestContext.familyId &&
+      context.current.canEdit === requestContext.canEdit
+    );
+  }
+
   async function checkIn(log: MedicationLog) {
-    if (!canEdit) return;
+    if (!canEdit || actionKey !== null) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
+    setActionKey(`log:${log.id}`);
     try {
       await checkInMedication(accessToken, log.id, 'TAKEN', familyId);
+      if (!isCurrentContext(requestContext)) return;
       setLogs(current =>
         current.map(item =>
           item.id === log.id
@@ -116,13 +200,60 @@ export function MedicationScreen({
         ),
       );
     } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể cập nhật lịch thuốc.',
       );
       scrollRef.current?.scrollTo({ y: 0, animated: true });
+    } finally {
+      if (isCurrentContext(requestContext)) setActionKey(null);
     }
+  }
+
+  async function runMedicationAction(
+    medication: Medication,
+    action: 'complete' | 'delete',
+  ) {
+    if (!canEdit || actionKey !== null) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
+    setActionKey(`medication:${medication.id}`);
+    setError(null);
+    try {
+      if (action === 'complete') {
+        await completeMedication(accessToken, medication.id, familyId);
+      } else {
+        await deleteMedication(accessToken, medication.id, familyId);
+      }
+      if (!isCurrentContext(requestContext)) return;
+      await load();
+    } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : action === 'complete'
+          ? 'Không thể hoàn tất đơn thuốc.'
+          : 'Không thể xóa đơn thuốc.',
+      );
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    } finally {
+      if (isCurrentContext(requestContext)) setActionKey(null);
+    }
+  }
+
+  function confirmDelete(medication: Medication) {
+    if (!canEdit || actionKey !== null) return;
+    Alert.alert('Xóa đơn thuốc?', `Xóa lịch dùng ${medication.medicineName}?`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: () => runMedicationAction(medication, 'delete'),
+      },
+    ]);
   }
 
   function openCreate() {
@@ -154,6 +285,8 @@ export function MedicationScreen({
 
   async function saveMedication() {
     if (!canEdit) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
     if (!profileId || !draft.medicineName.trim() || !draft.startDate) {
       setError('Vui lòng nhập tên thuốc và ngày bắt đầu.');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -187,9 +320,11 @@ export function MedicationScreen({
       } else {
         await createMedication(accessToken, profileId, payload, familyId);
       }
+      if (!isCurrentContext(requestContext)) return;
       setEditorOpen(false);
       await load();
     } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
@@ -197,7 +332,7 @@ export function MedicationScreen({
       );
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
-      setSaving(false);
+      if (isCurrentContext(requestContext)) setSaving(false);
     }
   }
 
@@ -347,6 +482,8 @@ export function MedicationScreen({
                     colors={colors}
                     log={log}
                     canEdit={canEdit}
+                    isBusy={actionKey === `log:${log.id}`}
+                    isActionPending={actionKey !== null}
                     onCheckIn={() => checkIn(log)}
                   />
                 ))}
@@ -364,8 +501,28 @@ export function MedicationScreen({
                     medication={medication}
                     canEdit={canEdit}
                     onEdit={() => openEdit(medication)}
+                    actionKey={actionKey}
+                    onComplete={() =>
+                      runMedicationAction(medication, 'complete')
+                    }
+                    onDelete={() => confirmDelete(medication)}
                   />
                 ))}
+                {hasMoreMedications ? (
+                  <Pressable
+                    accessibilityLabel="Tải thêm đơn thuốc"
+                    accessibilityRole="button"
+                    disabled={loadingMoreMedications}
+                    onPress={loadMoreMedications}
+                    style={styles.loadMoreButton}
+                  >
+                    <Text style={[styles.editText, { color: colors.primary }]}>
+                      {loadingMoreMedications
+                        ? 'Đang tải…'
+                        : 'Tải thêm đơn thuốc'}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
           </>
@@ -398,11 +555,15 @@ function LogCard({
   colors,
   log,
   canEdit,
+  isBusy,
+  isActionPending,
   onCheckIn,
 }: {
   colors: MediCareColors;
   log: MedicationLog;
   canEdit: boolean;
+  isBusy: boolean;
+  isActionPending: boolean;
   onCheckIn: () => void;
 }) {
   const completed = log.status === 'TAKEN' || log.status === 'SKIPPED';
@@ -438,6 +599,7 @@ function LogCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Đánh dấu đã uống ${log.medicineName}`}
+          disabled={isActionPending}
           onPress={onCheckIn}
           style={({ pressed }) => [
             styles.checkButton,
@@ -445,9 +607,13 @@ function LogCard({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.checkText, { color: colors.onPrimary }]}>
-            Đã uống
-          </Text>
+          {isBusy ? (
+            <ActivityIndicator color={colors.onPrimary} />
+          ) : (
+            <Text style={[styles.checkText, { color: colors.onPrimary }]}>
+              Đã uống
+            </Text>
+          )}
         </Pressable>
       ) : null}
     </View>
@@ -459,12 +625,21 @@ function MedicationCard({
   medication,
   canEdit,
   onEdit,
+  actionKey,
+  onComplete,
+  onDelete,
 }: {
   colors: MediCareColors;
   medication: Medication;
   canEdit: boolean;
   onEdit: () => void;
+  actionKey: string | null;
+  onComplete: () => void;
+  onDelete: () => void;
 }) {
+  const active =
+    medication.status !== 'COMPLETED' && medication.status !== 'CANCELLED';
+  const isBusy = actionKey === `medication:${medication.id}`;
   return (
     <View
       style={[
@@ -492,17 +667,59 @@ function MedicationCard({
         {(medication.timeSlots || []).join(', ') || 'Chưa đặt giờ'}
       </Text>
       {canEdit ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
-          onPress={onEdit}
-          style={({ pressed }) => [
-            styles.editButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.editText, { color: colors.primary }]}>Sửa</Text>
-        </Pressable>
+        <View style={styles.medicationActions}>
+          {active ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
+              disabled={actionKey !== null}
+              onPress={onEdit}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.pressed,
+                actionKey !== null && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.editText, { color: colors.primary }]}>
+                Sửa
+              </Text>
+            </Pressable>
+          ) : null}
+          {active ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Hoàn tất ${medication.medicineName}`}
+              disabled={actionKey !== null}
+              onPress={onComplete}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.pressed,
+                actionKey !== null && styles.disabled,
+              ]}
+            >
+              {isBusy ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <Text style={[styles.editText, { color: colors.primary }]}>
+                  Hoàn tất
+                </Text>
+              )}
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Xóa ${medication.medicineName}`}
+            disabled={actionKey !== null}
+            onPress={onDelete}
+            style={({ pressed }) => [
+              styles.editButton,
+              pressed && styles.pressed,
+              actionKey !== null && styles.disabled,
+            ]}
+          >
+            <Text style={[styles.editText, { color: colors.error }]}>Xóa</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );
@@ -1089,6 +1306,17 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
+  },
+  medicationActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  loadMoreButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   editText: typography.label,
   editor: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },

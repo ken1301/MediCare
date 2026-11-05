@@ -63,6 +63,32 @@ beforeEach(() => {
 });
 afterEach(() => jest.clearAllMocks());
 
+it('shows the backend QR image alongside the join code', async () => {
+  jest.mocked(getFamilyJoinCode).mockResolvedValue({
+    id: 4,
+    name: 'Gia đình Test',
+    joinCode: 'TEST123',
+    qrCodeBase64: 'aGVsbG8=',
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <FamilyManagementScreen
+        accessToken="token"
+        colors={getColors('light')}
+        familyId={4}
+        currentUserId={7}
+        onBack={jest.fn()}
+        onLeft={jest.fn()}
+      />,
+    );
+  });
+  const qr = renderer.root.findByProps({
+    accessibilityLabel: 'Mã QR tham gia gia đình',
+  });
+  expect(qr.props.source.uri).toBe('data:image/png;base64,aGVsbG8=');
+});
+
 it('lets the owner invite a member without offering the silently downgraded ADMIN invite role', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {

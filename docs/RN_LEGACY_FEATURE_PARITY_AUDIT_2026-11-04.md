@@ -1,5 +1,24 @@
 # Đối chiếu chức năng Android Kotlin → React Native
 
+## Cập nhật source ngày 2026-11-05
+
+**Phạm vi:** ứng dụng RN phục vụ demo local với dữ liệu tổng hợp. Bảng ngày 2026-11-04 phía dưới là snapshot lịch sử; trạng thái hiện hành ở đây có ưu tiên. Chưa xác nhận tương tác và hình ảnh trên emulator vì ADB không có thiết bị và Docker daemon không chạy trong lượt kiểm tra này.
+
+| Mảng | Đã nối lại trong RN | Gate còn lại |
+| --- | --- | --- |
+| Tài khoản | Sửa hồ sơ, xóa tài khoản qua `DELETE /auth/me` với xác nhận, trang thông tin dữ liệu demo từ Register/Profile. | Upload avatar chưa có loại media `avatars` ở BE; chính sách pháp lý cho dữ liệu sức khỏe thật phải được phê duyệt riêng. |
+| Gia đình | Quản lý thành viên/lời mời/người phụ thuộc; hiển thị QR của mã tham gia và chọn ảnh QR để vào gia đình. | Smoke picker/QR trên emulator và quyền nhiều gia đình. |
+| Thuốc | Tủ thuốc, lịch uống, điểm danh, sửa, hoàn tất, xóa có xác nhận; phân trang đơn thuốc. | Smoke lịch nhắc thật, xóa và trạng thái sau refresh. |
+| Lịch hẹn | Tạo/sửa/hủy/hoàn tất, gán hồ sơ gia đình được phép sửa, ghi kết quả khám qua endpoint riêng, phân trang. Ghi kết quả cho lịch `SCHEDULED` sẽ tự hoàn tất theo BE và UI đã nêu rõ. | Smoke picker, timezone, role và notes cho booking liên kết; BE có thể từ chối notes của USER khi booking đã gán bác sĩ. |
+| Bác sĩ và tư vấn | Hồ sơ công khai, booking lifecycle xác nhận giờ/từ chối/hủy/hoàn tất, restrict/unrestrict; inbox tư vấn theo BE có phân trang. | Smoke role trên backend synthetic; inbox ở trang sau có thể thiếu thẻ thông tin booking trong chat. |
+| Cộng đồng | Cẩm nang, xin tạo nhóm của DOCTOR, governance thành viên/audit, quản lý nhóm của ADMIN; bảng tin và “Bài của tôi” có sửa/xóa, phân trang nhóm/bài. | Smoke quyền HOST/MODERATOR/ADMIN, kiểm duyệt và bài bị từ chối; comment và hàng chờ hiện vẫn giới hạn trang đầu. |
+| ADMIN | Dashboard, người dùng/audit, eKYC, báo cáo, nhóm/yêu cầu tạo nhóm. | E2E trên emulator; endpoint danh sách nhóm của ADMIN dùng quyền hệ thống, không bị lọc như USER. |
+| AI/OCR | Cố ý tắt, phase riêng. | Không tính là lỗi parity trong phase này. |
+
+**Gate kỹ thuật đã chạy:** `tsc --noEmit`, ESLint, 48 Jest suites / 192 tests đều pass. Đây là kiểm tra source, chưa thay thế E2E bằng thao tác thật. Các khoảng trống còn lại nêu ở cột cuối không được đánh dấu hoàn tất.
+
+## Snapshot lịch sử ngày 2026-11-04
+
 Ngày kiểm tra: 2026-11-04. Nguồn tham chiếu: `apps/android-legacy/app/src/main/java/com/example/medicare/core/presentation/navigation/Navigation.kt`, các Compose screen và REST controller trong `apps/backend`. Client phát hành V1 là `apps/mobile-rn`; Android Kotlin chỉ là tài liệu tham chiếu. AI/OCR đang được tắt và giao cho phase riêng.
 
 Inventory source hiện có 46 file Compose `*Screen.kt` và 32 file RN `*Screen.tsx` (sau đợt khôi phục này). Hai con số không phải tỷ lệ parity: RN gộp một số màn tạo/sửa/chi tiết vào cùng component. Audit dựa trên khả năng truy cập và thao tác, không dựa riêng vào tên file.

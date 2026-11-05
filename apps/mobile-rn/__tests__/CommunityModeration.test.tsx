@@ -1,10 +1,14 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
+import { Alert } from 'react-native';
 import {
   approveCommunityPost,
   getCommunityGroupPreview,
   getCommunityPosts,
   getMyCommunityGroups,
+  getMyCommunityPosts,
+  updateCommunityPost,
+  deleteCommunityPost,
   getPendingCommunityPosts,
   rejectCommunityPost,
 } from '../src/api/community';
@@ -20,6 +24,9 @@ jest.mock('../src/api/community', () => ({
   getCommunityPosts: jest.fn(),
   getDiscoverCommunityGroups: jest.fn(),
   getMyCommunityGroups: jest.fn(),
+  getMyCommunityPosts: jest.fn(),
+  updateCommunityPost: jest.fn(),
+  deleteCommunityPost: jest.fn(),
   getPendingCommunityPosts: jest.fn(),
   joinCommunityGroup: jest.fn(),
   rejectCommunityPost: jest.fn(),
@@ -74,6 +81,7 @@ async function openGroupCommunity() {
         accessToken="access-token"
         colors={colors}
         role="USER"
+        currentUserId={7}
       />,
     );
     await Promise.resolve();
@@ -110,6 +118,9 @@ describe('community host moderation', () => {
     });
     (approveCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (rejectCommunityPost as jest.Mock).mockResolvedValue(undefined);
+    (getMyCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
+    (updateCommunityPost as jest.Mock).mockResolvedValue(undefined);
+    (deleteCommunityPost as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('lets a group host review and approve a pending post', async () => {
@@ -175,5 +186,81 @@ describe('community host moderation', () => {
       41,
       'Thiếu nguồn tham khảo',
     );
+  });
+
+  it('loads own posts, edits one, and sends it back for moderation', async () => {
+    (getMyCommunityPosts as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          ...pendingPost,
+          id: 52,
+          authorId: 7,
+          title: 'Bài của tôi',
+          status: 'REJECTED',
+        },
+      ],
+    });
+    const renderer = await openGroupCommunity();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Bài của tôi' })
+        .props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(getMyCommunityPosts).toHaveBeenCalledWith('access-token', 9);
+    await ReactTestRenderer.act(() =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Sửa bài Bài của tôi' })
+        .props.onPress(),
+    );
+    await ReactTestRenderer.act(() =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Nội dung' })
+        .props.onChangeText('Đã bổ sung nguồn'),
+    );
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Lưu bài viết' })
+        .props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(updateCommunityPost).toHaveBeenCalledWith(
+      'access-token',
+      52,
+      expect.objectContaining({ content: 'Đã bổ sung nguồn' }),
+    );
+  });
+
+  it('confirms before deleting an own post', async () => {
+    (getMyCommunityPosts as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [{ ...pendingPost, id: 52, authorId: 7, title: 'Bài của tôi' }],
+    });
+    const alertSpy = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) =>
+        buttons?.find(button => button.text === 'Xóa')?.onPress?.(),
+      );
+    try {
+      const renderer = await openGroupCommunity();
+      await ReactTestRenderer.act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: 'Bài của tôi' })
+          .props.onPress();
+        await Promise.resolve();
+      });
+      await ReactTestRenderer.act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: 'Xóa bài Bài của tôi' })
+          .props.onPress();
+        await Promise.resolve();
+      });
+      expect(deleteCommunityPost).toHaveBeenCalledWith('access-token', 52);
+    } finally {
+      alertSpy.mockRestore();
+    }
   });
 });

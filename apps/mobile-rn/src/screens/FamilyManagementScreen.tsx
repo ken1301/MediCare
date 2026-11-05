@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -569,6 +570,16 @@ export function FamilyManagementScreen({
                 >
                   {joinCode?.joinCode || 'Chưa tải được mã'}
                 </Text>
+                {joinCode?.qrCodeBase64 ? (
+                  <Image
+                    accessibilityLabel="Mã QR tham gia gia đình"
+                    source={{
+                      uri: `data:image/png;base64,${joinCode.qrCodeBase64}`,
+                    }}
+                    style={styles.qrCode}
+                    resizeMode="contain"
+                  />
+                ) : null}
                 <Text style={[styles.meta, { color: colors.textSecondary }]}>
                   Chỉ chia sẻ với người bạn muốn mời vào gia đình. Mã hết hạn:{' '}
                   {joinCode?.expiresAt
@@ -766,6 +777,7 @@ function messageOf(cause: unknown, fallback: string) {
 }
 
 const styles = StyleSheet.create({
+  qrCode: { width: 176, height: 176, alignSelf: 'center' },
   content: {
     flexGrow: 1,
     padding: spacing.lg,

@@ -77,9 +77,10 @@ export function getMedications(
   accessToken: string,
   profileId: number,
   familyId?: number | null,
+  page = 0,
 ) {
   return requestJson<PageResponse<Medication>>(
-    `/health-profiles/${profileId}/medications?page=0&size=30`,
+    `/health-profiles/${profileId}/medications?page=${page}&size=30`,
     { accessToken, familyId },
   );
 }
@@ -133,6 +134,30 @@ export function checkInMedication(
     method: 'POST',
     accessToken,
     body: { status },
+    familyId,
+  });
+}
+
+export function completeMedication(
+  accessToken: string,
+  medicationId: number,
+  familyId?: number | null,
+) {
+  return requestJson<void>(`/medications/${medicationId}/complete`, {
+    method: 'PUT',
+    accessToken,
+    familyId,
+  });
+}
+
+export function deleteMedication(
+  accessToken: string,
+  medicationId: number,
+  familyId?: number | null,
+) {
+  return requestJson<void>(`/medications/${medicationId}`, {
+    method: 'DELETE',
+    accessToken,
     familyId,
   });
 }

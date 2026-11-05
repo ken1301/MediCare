@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,11 +13,15 @@ import {
 import {
   approveBooking,
   cancelBooking,
+  completeBooking,
+  confirmBookingSchedule,
   createBooking,
   getDoctorBookings,
   getDoctors,
   getPatientBookings,
   rejectBooking,
+  restrictBooking,
+  unrestrictBooking,
   type Booking,
   type CreateBookingRequest,
   type DoctorSummary,
@@ -25,6 +30,14 @@ import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import { CareContextBanner } from '../components/CareContextBanner';
 import { RetryBanner } from '../components/RetryBanner';
+import { PickerShortcut } from '../components/PickerShortcut';
+import {
+  defaultAppointmentDateTime,
+  maskAppointmentTime,
+  parseAppointmentDateTime,
+  type AppointmentDateTimeInput,
+} from './appointmentDateTime';
+import { maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
   radius,
@@ -33,6 +46,23 @@ import {
   uiColors,
   type MediCareColors,
 } from '../theme/tokens';
+
+type BookingAction =
+  | 'approve'
+  | 'reject'
+  | 'cancel'
+  | 'confirm'
+  | 'complete'
+  | 'restrict'
+  | 'unrestrict';
+type BookingActionDraft = {
+  bookingId: number;
+  type: 'reject' | 'cancel' | 'confirm';
+  reason: string;
+  dateTime: AppointmentDateTimeInput;
+  location: string;
+  note: string;
+};
 
 export function BookingScreen({
   colors,
@@ -64,6 +94,11 @@ export function BookingScreen({
     !isDoctor && canEdit && typeof profileId === 'number' && profileId > 0;
   const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingsPage, setBookingsPage] = useState(0);
+  const [moreBookings, setMoreBookings] = useState(false);
+  const [doctorsPage, setDoctorsPage] = useState(0);
+  const [moreDoctors, setMoreDoctors] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
   const [isFormOpen, setFormOpen] = useState(false);
@@ -71,6 +106,9 @@ export function BookingScreen({
     number | null
   >(null);
   const [actionId, setActionId] = useState<number | null>(null);
+  const [actionDraft, setActionDraft] = useState<BookingActionDraft | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
     emptyDraft(profileId),
@@ -88,14 +126,21 @@ export function BookingScreen({
     setError(null);
     try {
       if (isDoctor) {
-        setBookings((await getDoctorBookings(accessToken)).content);
+        const result = await getDoctorBookings(accessToken);
+        setBookings(result.content);
+        setBookingsPage(0);
+        setMoreBookings(result.last === false);
       } else {
         const [doctorPage, bookingPage] = await Promise.all([
           getDoctors(accessToken),
           getPatientBookings(accessToken),
         ]);
         setDoctors(doctorPage.content);
+        setDoctorsPage(0);
+        setMoreDoctors(doctorPage.last === false);
         setBookings(bookingPage.content);
+        setBookingsPage(0);
+        setMoreBookings(bookingPage.last === false);
       }
     } catch (requestError) {
       setError(
@@ -107,6 +152,48 @@ export function BookingScreen({
       setLoading(false);
     }
   }, [accessToken, isDoctor]);
+
+  async function loadMoreBookings() {
+    if (!moreBookings || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = bookingsPage + 1;
+      const result = isDoctor
+        ? await getDoctorBookings(accessToken, next)
+        : await getPatientBookings(accessToken, next);
+      setBookings(current => [...current, ...result.content]);
+      setBookingsPage(next);
+      setMoreBookings(result.last === false);
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Không thể tải thêm yêu cầu tư vấn.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function loadMoreDoctors() {
+    if (!moreDoctors || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const next = doctorsPage + 1;
+      const result = await getDoctors(accessToken, next);
+      setDoctors(current => [...current, ...result.content]);
+      setDoctorsPage(next);
+      setMoreDoctors(result.last === false);
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Không thể tải thêm bác sĩ.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     load();
@@ -153,18 +240,49 @@ export function BookingScreen({
     }
   }
 
-  async function runAction(
-    item: Booking,
-    action: 'approve' | 'reject' | 'cancel',
-  ) {
+  async function runAction(item: Booking, action: BookingAction) {
     if (actionId !== null) return;
+    const input = actionDraft?.bookingId === item.id ? actionDraft : null;
+    if (
+      action === 'reject' &&
+      (!input?.reason.trim() || input.reason.trim().length > 2000)
+    ) {
+      setError('Nhập lý do từ chối (tối đa 2000 ký tự).');
+      return;
+    }
+    if (action === 'confirm' && !input) return;
+    const scheduledAt =
+      action === 'confirm' && input
+        ? parseAppointmentDateTime(input.dateTime)
+        : null;
+    if (
+      action === 'confirm' &&
+      (!scheduledAt ||
+        (item.requestType === 'OFFLINE_CLINIC' && !input?.location.trim()))
+    ) {
+      setError('Chọn ngày giờ tương lai và nhập địa điểm nếu khám trực tiếp.');
+      return;
+    }
     setActionId(item.id);
     setError(null);
     try {
       if (action === 'approve') await approveBooking(accessToken, item.id);
       else if (action === 'reject')
-        await rejectBooking(accessToken, item.id, 'Từ chối từ ứng dụng');
-      else await cancelBooking(accessToken, item.id);
+        await rejectBooking(accessToken, item.id, input!.reason.trim());
+      else if (action === 'cancel')
+        await cancelBooking(accessToken, item.id, input?.reason.trim());
+      else if (action === 'confirm')
+        await confirmBookingSchedule(accessToken, item.id, {
+          scheduledAt: scheduledAt!,
+          confirmedLocation: input?.location.trim() || undefined,
+          confirmedNote: input?.note.trim() || undefined,
+        });
+      else if (action === 'complete')
+        await completeBooking(accessToken, item.id);
+      else if (action === 'restrict')
+        await restrictBooking(accessToken, item.id);
+      else await unrestrictBooking(accessToken, item.id);
+      setActionDraft(null);
       await load();
     } catch (requestError) {
       setError(
@@ -267,24 +385,49 @@ export function BookingScreen({
             <BookingForm
               colors={colors}
               doctors={doctors}
+              hasMoreDoctors={moreDoctors}
+              loadingMore={loadingMore}
               draft={draft}
               isSaving={isSaving}
               onCancel={() => setFormOpen(false)}
               onChange={setDraft}
               onOpenDoctorProfile={setSelectedDoctorProfileId}
+              onLoadMoreDoctors={loadMoreDoctors}
               onSave={save}
             />
           ) : null}
           {bookings.map(item => (
-            <BookingCard
-              key={item.id}
-              booking={item}
-              colors={colors}
-              isDoctor={isDoctor}
-              actionId={actionId}
-              onAction={runAction}
-              onOpenConsultation={onOpenConsultation}
-            />
+            <React.Fragment key={item.id}>
+              <BookingCard
+                booking={item}
+                colors={colors}
+                isDoctor={isDoctor}
+                actionId={actionId}
+                onAction={runAction}
+                onOpenAction={type =>
+                  setActionDraft({
+                    bookingId: item.id,
+                    type,
+                    reason: '',
+                    dateTime: defaultAppointmentDateTime(),
+                    location: '',
+                    note: '',
+                  })
+                }
+                onOpenConsultation={onOpenConsultation}
+              />
+              {actionDraft?.bookingId === item.id ? (
+                <BookingActionForm
+                  colors={colors}
+                  booking={item}
+                  draft={actionDraft}
+                  busy={actionId !== null}
+                  onChange={setActionDraft}
+                  onCancel={() => setActionDraft(null)}
+                  onSubmit={() => runAction(item, actionDraft.type)}
+                />
+              ) : null}
+            </React.Fragment>
           ))}
           {bookings.length === 0 ? (
             <Empty
@@ -296,6 +439,19 @@ export function BookingScreen({
               }
             />
           ) : null}
+          {moreBookings ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tải thêm yêu cầu tư vấn"
+              disabled={loadingMore}
+              onPress={loadMoreBookings}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                {loadingMore ? 'Đang tải...' : 'Tải thêm yêu cầu'}
+              </Text>
+            </Pressable>
+          ) : null}
         </>
       )}
     </ScrollView>
@@ -305,20 +461,26 @@ export function BookingScreen({
 function BookingForm({
   colors,
   doctors,
+  hasMoreDoctors,
+  loadingMore,
   draft,
   isSaving,
   onCancel,
   onChange,
   onOpenDoctorProfile,
+  onLoadMoreDoctors,
   onSave,
 }: {
   colors: MediCareColors;
   doctors: DoctorSummary[];
+  hasMoreDoctors: boolean;
+  loadingMore: boolean;
   draft: CreateBookingRequest;
   isSaving: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<CreateBookingRequest>>;
   onOpenDoctorProfile: (id: number) => void;
+  onLoadMoreDoctors: () => void;
   onSave: () => void;
 }) {
   return (
@@ -393,6 +555,19 @@ function BookingForm({
           </View>
         ))}
       </ScrollView>
+      {hasMoreDoctors ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tải thêm bác sĩ"
+          disabled={loadingMore}
+          onPress={onLoadMoreDoctors}
+          style={styles.actionButton}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>
+            {loadingMore ? 'Đang tải...' : 'Xem thêm bác sĩ'}
+          </Text>
+        </Pressable>
+      ) : null}
       <Field
         colors={colors}
         label="Nội dung cần tư vấn *"
@@ -450,22 +625,26 @@ function BookingCard({
   isDoctor,
   actionId,
   onAction,
+  onOpenAction,
   onOpenConsultation,
 }: {
   booking: Booking;
   colors: MediCareColors;
   isDoctor: boolean;
   actionId: number | null;
-  onAction: (booking: Booking, action: 'approve' | 'reject' | 'cancel') => void;
+  onAction: (booking: Booking, action: BookingAction) => void;
+  onOpenAction: (type: BookingActionDraft['type']) => void;
   onOpenConsultation: (booking: Booking) => void;
 }) {
   const pending = booking.status === 'PENDING';
   const canOpen = booking.status === 'APPROVED' || booking.status === 'ACTIVE';
   const canViewHistory =
-    !isDoctor &&
     booking.requestType === 'ONLINE_CHAT' &&
     ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
   const timeLabel = bookingTimeLabel(booking);
+  const canCancel =
+    !isDoctor &&
+    ['PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
@@ -499,6 +678,26 @@ function BookingCard({
           {timeLabel}
         </Text>
       ) : null}
+      {booking.confirmedLocation ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Địa điểm · {booking.confirmedLocation}
+        </Text>
+      ) : null}
+      {booking.confirmedNote ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Ghi chú xác nhận · {booking.confirmedNote}
+        </Text>
+      ) : null}
+      {booking.rejectReason ? (
+        <Text style={[styles.cardMeta, { color: colors.error }]}>
+          Lý do từ chối · {booking.rejectReason}
+        </Text>
+      ) : null}
+      {booking.cancellationReason ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Lý do hủy · {booking.cancellationReason}
+        </Text>
+      ) : null}
       <Text style={[styles.cardNote, { color: colors.text }]}>
         {booking.note}
       </Text>
@@ -507,7 +706,10 @@ function BookingCard({
       >
         {statusLabel(booking.status)}
       </Text>
-      {pending || canOpen || canViewHistory ? (
+      {pending ||
+      canOpen ||
+      canViewHistory ||
+      (isDoctor && booking.status === 'RESTRICTED') ? (
         <View style={styles.actions}>
           {pending && isDoctor ? (
             <>
@@ -515,11 +717,22 @@ function BookingCard({
                 accessibilityLabel="Từ chối yêu cầu tư vấn"
                 accessibilityRole="button"
                 disabled={actionId !== null}
-                onPress={() => onAction(booking, 'reject')}
+                onPress={() => onOpenAction('reject')}
                 style={styles.actionButton}
               >
                 <Text style={[styles.link, { color: colors.error }]}>
                   Từ chối
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="Xác nhận lịch tư vấn"
+                accessibilityRole="button"
+                disabled={actionId !== null}
+                onPress={() => onOpenAction('confirm')}
+                style={styles.actionButton}
+              >
+                <Text style={[styles.link, { color: colors.primary }]}>
+                  Hẹn giờ
                 </Text>
               </Pressable>
               <Pressable
@@ -534,19 +747,8 @@ function BookingCard({
                 </Text>
               </Pressable>
             </>
-          ) : pending ? (
-            <Pressable
-              accessibilityLabel="Hủy yêu cầu tư vấn"
-              accessibilityRole="button"
-              disabled={actionId !== null}
-              onPress={() => onAction(booking, 'cancel')}
-              style={styles.actionButton}
-            >
-              <Text style={[styles.link, { color: colors.error }]}>
-                Hủy yêu cầu
-              </Text>
-            </Pressable>
-          ) : (
+          ) : null}
+          {canOpen || canViewHistory ? (
             <Pressable
               accessibilityLabel={
                 canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'
@@ -559,9 +761,221 @@ function BookingCard({
                 {canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'}
               </Text>
             </Pressable>
-          )}
+          ) : null}
+          {isDoctor && booking.status === 'APPROVED' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Xác nhận giờ tư vấn"
+              onPress={() => onOpenAction('confirm')}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Đổi giờ hẹn
+              </Text>
+            </Pressable>
+          ) : null}
+          {isDoctor && ['APPROVED', 'ACTIVE'].includes(booking.status) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hạn chế nhắn tin tư vấn"
+              onPress={() => onAction(booking, 'restrict')}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Hạn chế chat
+              </Text>
+            </Pressable>
+          ) : null}
+          {isDoctor && booking.status === 'RESTRICTED' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở lại nhắn tin tư vấn"
+              onPress={() => onAction(booking, 'unrestrict')}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Mở lại chat
+              </Text>
+            </Pressable>
+          ) : null}
+          {isDoctor &&
+          ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hoàn tất tư vấn"
+              onPress={() =>
+                Alert.alert(
+                  'Hoàn tất tư vấn?',
+                  'Phiên tư vấn sẽ chuyển sang lịch sử.',
+                  [
+                    { text: 'Quay lại', style: 'cancel' },
+                    {
+                      text: 'Hoàn tất',
+                      onPress: () => onAction(booking, 'complete'),
+                    },
+                  ],
+                )
+              }
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Hoàn tất
+              </Text>
+            </Pressable>
+          ) : null}
+          {canCancel ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hủy yêu cầu tư vấn"
+              onPress={() => onOpenAction('cancel')}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.error }]}>
+                Hủy yêu cầu
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+function BookingActionForm({
+  colors,
+  booking,
+  draft,
+  busy,
+  onChange,
+  onCancel,
+  onSubmit,
+}: {
+  colors: MediCareColors;
+  booking: Booking;
+  draft: BookingActionDraft;
+  busy: boolean;
+  onChange: React.Dispatch<React.SetStateAction<BookingActionDraft | null>>;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  const update = (patch: Partial<BookingActionDraft>) =>
+    onChange(current => (current ? { ...current, ...patch } : current));
+  return (
+    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.formTitle, { color: colors.text }]}>
+        {draft.type === 'confirm'
+          ? 'Xác nhận lịch tư vấn'
+          : draft.type === 'reject'
+          ? 'Từ chối yêu cầu'
+          : 'Hủy yêu cầu'}
+      </Text>
+      {draft.type === 'confirm' ? (
+        <>
+          <PickerShortcut
+            colors={colors}
+            label="Ngày xác nhận *"
+            mode="date"
+            format="display-date"
+            value={draft.dateTime.date}
+            minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
+            onChange={date => update({ dateTime: { ...draft.dateTime, date } })}
+            onChangeText={value =>
+              update({
+                dateTime: {
+                  ...draft.dateTime,
+                  date: maskDisplayDate(value, draft.dateTime.date),
+                },
+              })
+            }
+            placeholder="DD/MM/YYYY"
+            keyboardType="numeric"
+            maxLength={10}
+          />
+          <PickerShortcut
+            colors={colors}
+            label="Giờ xác nhận *"
+            mode="time"
+            format="time"
+            value={draft.dateTime.time}
+            onChange={time => update({ dateTime: { ...draft.dateTime, time } })}
+            onChangeText={value =>
+              update({
+                dateTime: {
+                  ...draft.dateTime,
+                  time: maskAppointmentTime(value, draft.dateTime.time),
+                },
+              })
+            }
+            placeholder="HH:mm"
+            keyboardType="numeric"
+            maxLength={5}
+          />
+          {booking.requestType === 'OFFLINE_CLINIC' ? (
+            <Field
+              colors={colors}
+              label="Địa điểm khám *"
+              value={draft.location}
+              onChangeText={location => update({ location })}
+              maxLength={300}
+            />
+          ) : null}
+          <Field
+            colors={colors}
+            label="Ghi chú xác nhận"
+            value={draft.note}
+            onChangeText={note => update({ note })}
+            multiline
+            maxLength={2000}
+          />
+        </>
+      ) : (
+        <Field
+          colors={colors}
+          label={
+            draft.type === 'reject'
+              ? 'Lý do từ chối *'
+              : 'Lý do hủy (không bắt buộc)'
+          }
+          value={draft.reason}
+          onChangeText={reason => update({ reason })}
+          multiline
+          maxLength={2000}
+        />
+      )}
+      <View style={styles.formActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đóng thao tác tư vấn"
+          onPress={onCancel}
+          disabled={busy}
+          style={styles.actionButton}
+        >
+          <Text style={[styles.link, { color: colors.textSecondary }]}>
+            Quay lại
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Lưu thao tác tư vấn"
+          onPress={onSubmit}
+          disabled={busy}
+          style={[
+            styles.saveButton,
+            { backgroundColor: colors.primary },
+            busy && styles.disabled,
+          ]}
+        >
+          <Text style={[styles.saveText, { color: colors.onPrimary }]}>
+            {busy
+              ? 'Đang lưu...'
+              : draft.type === 'confirm'
+              ? 'Xác nhận'
+              : draft.type === 'reject'
+              ? 'Từ chối'
+              : 'Hủy yêu cầu'}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -572,12 +986,14 @@ function Field({
   value,
   onChangeText,
   multiline,
+  maxLength,
 }: {
   colors: MediCareColors;
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
+  maxLength?: number;
 }) {
   return (
     <View style={styles.field}>
@@ -587,6 +1003,7 @@ function Field({
       <TextInput
         accessibilityLabel={label}
         multiline={multiline}
+        maxLength={maxLength}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
         style={[

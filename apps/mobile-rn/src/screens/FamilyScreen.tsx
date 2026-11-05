@@ -16,6 +16,7 @@ import {
   getReceivedInvitations,
   handleFamilyInvitation,
   joinFamilyByCode,
+  joinFamilyByQr,
   type FamilyDetail,
   type FamilyInvitation,
   type FamilyMember,
@@ -35,6 +36,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
+import { pickImageDocument } from '../native/documentPicker';
 import { FamilyManagementScreen } from './FamilyManagementScreen';
 
 type FamilySection = 'members' | 'medicine' | 'chat';
@@ -212,6 +214,24 @@ export function FamilyScreen({
     }
   }
 
+  async function submitQr() {
+    if (isSubmitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const image = await pickImageDocument();
+      if (!image) return;
+      if (!image.type.startsWith('image/'))
+        throw new Error('Vui lòng chọn ảnh QR.');
+      await joinFamilyByQr(accessToken, image);
+      await load();
+    } catch (cause) {
+      setError(messageOf(cause, 'Không thể tham gia bằng ảnh QR.'));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function respondToInvitation(
     invitation: FamilyInvitation,
     status: 'ACCEPTED' | 'REJECTED',
@@ -317,6 +337,7 @@ export function FamilyScreen({
             onSelectFamily={selectFamily}
             onSelectCareProfile={selectCareProfile}
             onSubmitAction={submitAction}
+            onJoinByQr={submitQr}
             onOpenManagement={() => setShowManagement(true)}
           />
         ) : section === 'medicine' ? (
@@ -434,6 +455,7 @@ function MembersSection({
   onSelectFamily,
   onSelectCareProfile,
   onSubmitAction,
+  onJoinByQr,
   onOpenManagement,
 }: {
   compactLayout: boolean;
@@ -459,6 +481,7 @@ function MembersSection({
   onSelectFamily: (family: FamilySummary) => void;
   onSelectCareProfile: (member: FamilyMember) => void;
   onSubmitAction: () => void;
+  onJoinByQr: () => void;
   onOpenManagement: () => void;
 }) {
   return (
@@ -772,6 +795,17 @@ function MembersSection({
       >
         <Text style={[styles.joinButtonText, { color: colors.primary }]}>
           Thêm gia đình
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Tham gia gia đình bằng ảnh QR"
+        disabled={isSubmitting}
+        onPress={onJoinByQr}
+        style={[styles.joinButton, { borderColor: colors.surfaceMuted }]}
+      >
+        <Text style={[styles.joinButtonText, { color: colors.primary }]}>
+          Chọn ảnh QR để tham gia
         </Text>
       </Pressable>
     </>

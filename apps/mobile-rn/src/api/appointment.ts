@@ -31,13 +31,18 @@ export type AppointmentCreateRequest = {
   notes?: string;
 };
 
+export type AppointmentUpdateRequest = Partial<
+  Omit<AppointmentCreateRequest, 'healthProfileId'>
+>;
+
 export function getAppointments(
   accessToken: string,
   profileId: number,
   familyId?: number | null,
+  page = 0,
 ) {
   return requestJson<PageResponse<Appointment>>(
-    `/health-profiles/${profileId}/appointments/v2?page=0&size=50`,
+    `/health-profiles/${profileId}/appointments/v2?page=${page}&size=50`,
     { accessToken, familyId },
   );
 }
@@ -51,6 +56,48 @@ export function createAppointment(
     method: 'POST',
     accessToken,
     body,
+    familyId,
+  });
+}
+
+export function updateAppointment(
+  accessToken: string,
+  appointmentId: number,
+  body: AppointmentUpdateRequest,
+  familyId?: number | null,
+) {
+  return requestJson<Appointment>(`/appointments/${appointmentId}`, {
+    method: 'PUT',
+    accessToken,
+    body,
+    familyId,
+  });
+}
+
+export function assignAppointmentMember(
+  accessToken: string,
+  appointmentId: number,
+  healthProfileId: number,
+  familyId?: number | null,
+) {
+  return requestJson<Appointment>(`/appointments/${appointmentId}/members`, {
+    method: 'POST',
+    accessToken,
+    body: { healthProfileId },
+    familyId,
+  });
+}
+
+export function updateAppointmentResultNotes(
+  accessToken: string,
+  appointmentId: number,
+  resultNotes: string,
+  familyId?: number | null,
+) {
+  return requestJson<Appointment>(`/appointments/${appointmentId}/notes`, {
+    method: 'PUT',
+    accessToken,
+    body: { resultNotes },
     familyId,
   });
 }

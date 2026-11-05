@@ -15,6 +15,7 @@ import { ApiError } from '../api/http';
 import { GoogleSignInError, signInWithGoogle } from '../auth/google';
 import { saveSession, SecureStorageError } from '../auth/session';
 import { Glyph } from '../ui/Glyph';
+import { PolicyScreen } from './PolicyScreen';
 import {
   MediCareColors,
   radius,
@@ -41,6 +42,7 @@ export function RegisterScreen({
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [showPolicy, setShowPolicy] = useState(false);
   const [isLoading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -52,9 +54,7 @@ export function RegisterScreen({
       return;
     }
     if (!agreed) {
-      setErrorMessage(
-        'Vui lòng đồng ý với điều khoản dịch vụ và chính sách bảo mật.',
-      );
+      setErrorMessage('Vui lòng đọc thông tin sử dụng dữ liệu bản demo.');
       return;
     }
 
@@ -113,6 +113,9 @@ export function RegisterScreen({
       setLoading(false);
     }
   }
+
+  if (showPolicy)
+    return <PolicyScreen colors={colors} onBack={() => setShowPolicy(false)} />;
 
   return (
     <KeyboardAvoidingView
@@ -184,7 +187,7 @@ export function RegisterScreen({
           />
 
           <Pressable
-            accessibilityLabel="Đồng ý điều khoản dịch vụ và chính sách bảo mật"
+            accessibilityLabel="Đã đọc thông tin sử dụng dữ liệu bản demo"
             accessibilityRole="checkbox"
             accessibilityState={{ checked: agreed }}
             onPress={() => setAgreed(value => !value)}
@@ -207,15 +210,16 @@ export function RegisterScreen({
               ) : null}
             </View>
             <Text style={[styles.terms, { color: colors.textSecondary }]}>
-              Tôi đồng ý với{' '}
-              <Text style={[styles.termsLink, { color: colors.primary }]}>
-                Điều khoản dịch vụ
-              </Text>{' '}
-              và{' '}
-              <Text style={[styles.termsLink, { color: colors.primary }]}>
-                Chính sách bảo mật
-              </Text>
-              .
+              Tôi đã đọc thông tin sử dụng dữ liệu bản demo.
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xem thông tin sử dụng dữ liệu"
+            onPress={() => setShowPolicy(true)}
+          >
+            <Text style={[styles.termsLink, { color: colors.primary }]}>
+              Xem thông tin sử dụng dữ liệu
             </Text>
           </Pressable>
 

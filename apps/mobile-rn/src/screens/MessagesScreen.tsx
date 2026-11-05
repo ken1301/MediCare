@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 import {
   getDoctorBookings,
+  getConsultationInbox,
   getPatientBookings,
   type Booking,
+  type ConsultationInboxItem,
 } from '../api/booking';
 import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
@@ -32,9 +34,15 @@ export function MessagesScreen({
   accessToken: string;
   colors: MediCareColors;
   role: AuthSession['user']['role'];
-  onOpenConsultation: (booking: Booking) => void;
+  onOpenConsultation: (booking: Booking | { id: number }) => void;
 }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [inbox, setInbox] = useState<ConsultationInboxItem[]>([]);
+  const [bookingPage, setBookingPage] = useState(0);
+  const [inboxPage, setInboxPage] = useState(0);
+  const [moreBookings, setMoreBookings] = useState(false);
+  const [moreInbox, setMoreInbox] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,11 +50,18 @@ export function MessagesScreen({
     setLoading(true);
     setError(null);
     try {
-      const page =
+      const [page, threads] = await Promise.all([
         role === 'DOCTOR'
-          ? await getDoctorBookings(accessToken)
-          : await getPatientBookings(accessToken);
+          ? getDoctorBookings(accessToken)
+          : getPatientBookings(accessToken),
+        getConsultationInbox(accessToken),
+      ]);
       setBookings(page.content);
+      setBookingPage(0);
+      setMoreBookings(page.last === false);
+      setInbox(threads.content);
+      setInboxPage(0);
+      setMoreInbox(threads.last === false);
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -57,6 +72,37 @@ export function MessagesScreen({
       setLoading(false);
     }
   }, [accessToken, role]);
+
+  async function loadMore(kind: 'booking' | 'inbox') {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    try {
+      if (kind === 'booking') {
+        const next = bookingPage + 1;
+        const result =
+          role === 'DOCTOR'
+            ? await getDoctorBookings(accessToken, next)
+            : await getPatientBookings(accessToken, next);
+        setBookings(current => [...current, ...result.content]);
+        setBookingPage(next);
+        setMoreBookings(result.last === false);
+      } else {
+        const next = inboxPage + 1;
+        const result = await getConsultationInbox(accessToken, next);
+        setInbox(current => [...current, ...result.content]);
+        setInboxPage(next);
+        setMoreInbox(result.last === false);
+      }
+    } catch (cause) {
+      setError(
+        cause instanceof ApiError
+          ? cause.message
+          : 'Không thể tải thêm cuộc tư vấn.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     load();
@@ -100,6 +146,61 @@ export function MessagesScreen({
           <ActivityIndicator color={colors.primary} style={styles.loader} />
         ) : (
           <>
+            {inbox.length ? (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.primary }]}>
+                  Tin nhắn gần đây
+                </Text>
+                {inbox.map(item => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mở hội thoại ${
+                      role === 'DOCTOR'
+                        ? item.patientFullName
+                        : item.doctorFullName
+                    }`}
+                    onPress={() =>
+                      onOpenConsultation({ id: item.latestBookingId })
+                    }
+                    style={[
+                      styles.bookingCard,
+                      { backgroundColor: colors.surface },
+                    ]}
+                  >
+                    <View style={styles.bookingBody}>
+                      <Text
+                        style={[styles.bookingName, { color: colors.text }]}
+                      >
+                        {role === 'DOCTOR'
+                          ? item.patientFullName
+                          : item.doctorFullName}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.bookingDetail,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {statusLabel(item.status)}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+                {moreInbox ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Tải thêm hội thoại"
+                    disabled={loadingMore}
+                    onPress={() => loadMore('inbox')}
+                  >
+                    <Text style={[styles.retry, { color: colors.primary }]}>
+                      Tải thêm hội thoại
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
             <BookingSection
               bookings={pending}
               colors={colors}
@@ -107,6 +208,18 @@ export function MessagesScreen({
               role={role}
               onOpen={onOpenConsultation}
             />
+            {moreBookings ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tải thêm lịch sử tư vấn"
+                disabled={loadingMore}
+                onPress={() => loadMore('booking')}
+              >
+                <Text style={[styles.retry, { color: colors.primary }]}>
+                  Tải thêm lịch sử
+                </Text>
+              </Pressable>
+            ) : null}
             <BookingSection
               bookings={active}
               colors={colors}

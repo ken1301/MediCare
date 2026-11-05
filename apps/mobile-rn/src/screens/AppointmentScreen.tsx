@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -14,10 +14,15 @@ import {
   cancelAppointment,
   completeAppointment,
   createAppointment,
+  assignAppointmentMember,
   getAppointments,
+  updateAppointment,
+  updateAppointmentResultNotes,
   type Appointment,
   type AppointmentCreateRequest,
+  type AppointmentUpdateRequest,
 } from '../api/appointment';
+import { getFamilyDetail, type FamilyMember } from '../api/family';
 import { ApiError } from '../api/http';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
@@ -62,6 +67,15 @@ export function AppointmentScreen({
   const [isFormOpen, setFormOpen] = useState(false);
   const [actionId, setActionId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editingAppointment, setEditingAppointment] =
+    useState<Appointment | null>(null);
+  const [familyProfiles, setFamilyProfiles] = useState<FamilyMember[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoadingMore, setLoadingMore] = useState(false);
+  const pageRef = useRef(0);
+  const loadGeneration = useRef(0);
+  const context = useRef({ accessToken, profileId, familyId, canEdit });
+  context.current = { accessToken, profileId, familyId, canEdit };
   const [draft, setDraft] = useState<AppointmentCreateRequest>(() =>
     emptyDraft(profileId),
   );
@@ -71,36 +85,137 @@ export function AppointmentScreen({
   const [dateTimeError, setDateTimeError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     if (!profileId) {
       setAppointments([]);
+      setFamilyProfiles([]);
+      setError(null);
       setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
-    try {
-      const page = await getAppointments(accessToken, profileId, familyId);
+    const familyRequest =
+      familyId && canEdit
+        ? getFamilyDetail(accessToken, familyId)
+        : Promise.resolve(null);
+    const [appointmentsResult, familyResult] = await Promise.allSettled([
+      getAppointments(accessToken, profileId, familyId),
+      familyRequest,
+    ]);
+    if (loadGeneration.current !== generation) return;
+
+    const errors: string[] = [];
+    if (appointmentsResult.status === 'fulfilled') {
+      pageRef.current = 0;
+      setHasMore(appointmentsResult.value.last === false);
       setAppointments(
-        page.content.filter(item => item.healthProfileId === profileId),
+        appointmentsResult.value.content.filter(
+          item => item.healthProfileId === profileId,
+        ),
       );
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
+    } else {
+      setHasMore(false);
+      setAppointments([]);
+      errors.push(
+        appointmentsResult.reason instanceof ApiError
+          ? appointmentsResult.reason.message
           : 'Không thể tải lịch hẹn.',
       );
-    } finally {
-      setLoading(false);
     }
-  }, [accessToken, profileId, familyId]);
+    if (familyResult.status === 'fulfilled') {
+      setFamilyProfiles(
+        (familyResult.value?.members || []).filter(
+          member => member.profileId != null && member.isEditable === true,
+        ),
+      );
+    } else {
+      setFamilyProfiles([]);
+      errors.push(
+        familyResult.reason instanceof ApiError
+          ? familyResult.reason.message
+          : 'Không thể tải hồ sơ thành viên gia đình.',
+      );
+    }
+    setError(errors.length ? errors.join(' ') : null);
+    setLoading(false);
+  }, [accessToken, profileId, familyId, canEdit]);
+
+  async function loadMore() {
+    if (!profileId || !hasMore || isLoadingMore) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    const generation = loadGeneration.current;
+    const nextPage = pageRef.current + 1;
+    setLoadingMore(true);
+    try {
+      const result = await getAppointments(
+        accessToken,
+        profileId,
+        familyId,
+        nextPage,
+      );
+      if (
+        generation !== loadGeneration.current ||
+        !isCurrentContext(requestContext)
+      )
+        return;
+      pageRef.current = nextPage;
+      setHasMore(result.last === false);
+      setAppointments(current => [
+        ...current,
+        ...result.content.filter(
+          item =>
+            item.healthProfileId === profileId &&
+            !current.some(existing => existing.id === item.id),
+        ),
+      ]);
+    } catch (requestError) {
+      if (isCurrentContext(requestContext))
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm lịch hẹn.',
+        );
+    } finally {
+      if (isCurrentContext(requestContext)) setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    setActionId(null);
+    setSaving(false);
+    setFormOpen(false);
+    setEditingAppointment(null);
+  }, [accessToken, profileId, familyId, canEdit]);
+
+  function isCurrentContext(requestContext: typeof context.current) {
+    return (
+      context.current.accessToken === requestContext.accessToken &&
+      context.current.profileId === requestContext.profileId &&
+      context.current.familyId === requestContext.familyId &&
+      context.current.canEdit === requestContext.canEdit
+    );
+  }
+
   async function save() {
-    if (!canEdit) return;
-    const appointmentDate = parseAppointmentDateTime(dateTime);
+    if (!canEdit || isSaving) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
+    const previousDateTime = editingAppointment
+      ? toAppointmentDateTime(editingAppointment.appointmentDate)
+      : null;
+    const isDateChanged =
+      !previousDateTime ||
+      previousDateTime.date !== dateTime.date ||
+      previousDateTime.time !== dateTime.time;
+    const appointmentDate =
+      editingAppointment && !isDateChanged
+        ? editingAppointment.appointmentDate
+        : parseAppointmentDateTime(dateTime);
     if (!profileId || !appointmentDate) {
       setDateTimeError('Nhập ngày DD/MM/YYYY và giờ HH:mm trong tương lai.');
       return;
@@ -109,31 +224,47 @@ export function AppointmentScreen({
     setError(null);
     setDateTimeError(null);
     try {
-      await createAppointment(
-        accessToken,
-        {
-          ...draft,
-          healthProfileId: profileId,
-          appointmentDate,
-          hospitalName: draft.hospitalName?.trim() || undefined,
-          doctorName: draft.doctorName?.trim() || undefined,
-          address: draft.address?.trim() || undefined,
-          notes: draft.notes?.trim() || undefined,
-        },
-        familyId,
-      );
+      const values = {
+        hospitalName: draft.hospitalName?.trim() || '',
+        doctorName: draft.doctorName?.trim() || '',
+        address: draft.address?.trim() || '',
+        notes: draft.notes?.trim() || '',
+      };
+      if (editingAppointment) {
+        const update: AppointmentUpdateRequest = {
+          ...values,
+          ...(isDateChanged ? { appointmentDate } : {}),
+        };
+        await updateAppointment(
+          accessToken,
+          editingAppointment.id,
+          update,
+          familyId,
+        );
+      } else {
+        await createAppointment(
+          accessToken,
+          { ...values, appointmentDate, healthProfileId: profileId },
+          familyId,
+        );
+      }
+      if (!isCurrentContext(requestContext)) return;
       setFormOpen(false);
+      setEditingAppointment(null);
       setDraft(emptyDraft(profileId));
       setDateTime(defaultAppointmentDateTime());
       await load();
     } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
+          : editingAppointment
+          ? 'Không thể cập nhật lịch hẹn.'
           : 'Không thể tạo lịch hẹn.',
       );
     } finally {
-      setSaving(false);
+      if (isCurrentContext(requestContext)) setSaving(false);
     }
   }
 
@@ -141,22 +272,121 @@ export function AppointmentScreen({
     appointment: Appointment,
     action: 'cancel' | 'complete',
   ) {
-    if (!canEdit || actionId !== null) return;
+    if (!canEdit || isSaving || actionId !== null) return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
     setActionId(appointment.id);
     setError(null);
     try {
       if (action === 'cancel')
         await cancelAppointment(accessToken, appointment.id, familyId);
       else await completeAppointment(accessToken, appointment.id, familyId);
+      if (!isCurrentContext(requestContext)) return;
       await load();
     } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể cập nhật lịch hẹn.',
       );
     } finally {
-      setActionId(null);
+      if (isCurrentContext(requestContext)) setActionId(null);
+    }
+  }
+
+  function openEdit(appointment: Appointment) {
+    if (
+      !canEdit ||
+      isSaving ||
+      actionId !== null ||
+      appointment.status !== 'SCHEDULED'
+    ) {
+      return;
+    }
+    setEditingAppointment(appointment);
+    setDraft({
+      healthProfileId: appointment.healthProfileId,
+      appointmentDate: appointment.appointmentDate,
+      hospitalName: appointment.hospitalName || '',
+      doctorName: appointment.doctorName || '',
+      address: appointment.address || '',
+      notes: appointment.notes || '',
+    });
+    setDateTime(toAppointmentDateTime(appointment.appointmentDate));
+    setDateTimeError(null);
+    setFormOpen(true);
+    setError(null);
+  }
+
+  async function assignProfile(
+    appointment: Appointment,
+    healthProfileId: number,
+  ) {
+    if (
+      !canEdit ||
+      isSaving ||
+      !familyId ||
+      appointment.status !== 'SCHEDULED' ||
+      actionId !== null ||
+      !familyProfiles.some(
+        member =>
+          member.profileId === healthProfileId && member.isEditable === true,
+      )
+    ) {
+      return;
+    }
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    if (!isCurrentContext(requestContext)) return;
+    setActionId(appointment.id);
+    setError(null);
+    try {
+      await assignAppointmentMember(
+        accessToken,
+        appointment.id,
+        healthProfileId,
+        familyId,
+      );
+      if (!isCurrentContext(requestContext)) return;
+      await load();
+    } catch (requestError) {
+      if (!isCurrentContext(requestContext)) return;
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể chuyển lịch hẹn sang hồ sơ đã chọn.',
+      );
+    } finally {
+      if (isCurrentContext(requestContext)) setActionId(null);
+    }
+  }
+
+  async function saveResultNotes(
+    appointment: Appointment,
+    resultNotes: string,
+  ) {
+    if (!canEdit || isSaving || actionId !== null || !resultNotes.trim())
+      return;
+    const requestContext = { accessToken, profileId, familyId, canEdit };
+    setActionId(appointment.id);
+    setError(null);
+    try {
+      await updateAppointmentResultNotes(
+        accessToken,
+        appointment.id,
+        resultNotes.trim(),
+        familyId,
+      );
+      if (isCurrentContext(requestContext)) await load();
+    } catch (requestError) {
+      if (isCurrentContext(requestContext))
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể lưu kết quả khám.',
+        );
+    } finally {
+      if (isCurrentContext(requestContext)) setActionId(null);
     }
   }
 
@@ -208,6 +438,7 @@ export function AppointmentScreen({
                 accessibilityRole="button"
                 onPress={() => {
                   setDraft(emptyDraft(profileId));
+                  setEditingAppointment(null);
                   setDateTime(defaultAppointmentDateTime());
                   setDateTimeError(null);
                   setFormOpen(true);
@@ -259,8 +490,12 @@ export function AppointmentScreen({
                 draft={draft}
                 dateTime={dateTime}
                 dateTimeError={dateTimeError}
+                isEditing={Boolean(editingAppointment)}
                 isSaving={isSaving}
-                onCancel={() => setFormOpen(false)}
+                onCancel={() => {
+                  setFormOpen(false);
+                  setEditingAppointment(null);
+                }}
                 onChange={setDraft}
                 onDateTimeChange={value => {
                   setDateTime(value);
@@ -278,8 +513,13 @@ export function AppointmentScreen({
                 appointment={item}
                 colors={colors}
                 actionId={actionId}
+                isSaving={isSaving}
                 canEdit={canEdit}
                 onAction={runAction}
+                onEdit={openEdit}
+                familyProfiles={familyProfiles}
+                onAssignProfile={assignProfile}
+                onSaveResultNotes={saveResultNotes}
               />
             ))}
             {history.length ? (
@@ -291,12 +531,30 @@ export function AppointmentScreen({
                 appointment={item}
                 colors={colors}
                 actionId={actionId}
+                isSaving={isSaving}
                 canEdit={canEdit}
                 onAction={runAction}
+                onEdit={openEdit}
+                familyProfiles={familyProfiles}
+                onAssignProfile={assignProfile}
+                onSaveResultNotes={saveResultNotes}
               />
             ))}
             {!upcoming.length && !history.length ? (
               <Empty colors={colors} />
+            ) : null}
+            {hasMore ? (
+              <Pressable
+                accessibilityLabel="Tải thêm lịch hẹn"
+                accessibilityRole="button"
+                disabled={isLoadingMore}
+                onPress={loadMore}
+                style={styles.loadMoreButton}
+              >
+                <Text style={[styles.link, { color: colors.primary }]}>
+                  {isLoadingMore ? 'Đang tải…' : 'Tải thêm lịch hẹn'}
+                </Text>
+              </Pressable>
             ) : null}
           </>
         )}
@@ -310,6 +568,7 @@ function AppointmentForm({
   draft,
   dateTime,
   dateTimeError,
+  isEditing,
   isSaving,
   onCancel,
   onChange,
@@ -320,6 +579,7 @@ function AppointmentForm({
   draft: AppointmentCreateRequest;
   dateTime: AppointmentDateTimeInput;
   dateTimeError: string | null;
+  isEditing: boolean;
   isSaving: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<AppointmentCreateRequest>>;
@@ -331,7 +591,7 @@ function AppointmentForm({
   return (
     <View style={[styles.form, { backgroundColor: colors.surface }]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
-        Thêm lịch hẹn
+        {isEditing ? 'Chỉnh sửa lịch hẹn' : 'Thêm lịch hẹn'}
       </Text>
       <PickerShortcut
         colors={colors}
@@ -350,6 +610,7 @@ function AppointmentForm({
         placeholder="DD/MM/YYYY"
         keyboardType="numeric"
         maxLength={10}
+        disabled={isSaving}
       />
       <PickerShortcut
         colors={colors}
@@ -367,6 +628,7 @@ function AppointmentForm({
         placeholder="HH:mm (24 giờ)"
         keyboardType="numeric"
         maxLength={5}
+        disabled={isSaving}
       />
       {dateTimeError ? (
         <Text
@@ -380,6 +642,8 @@ function AppointmentForm({
         colors={colors}
         label="Cơ sở y tế"
         value={draft.hospitalName || ''}
+        maxLength={200}
+        disabled={isSaving}
         onChangeText={value =>
           onChange(current => ({ ...current, hospitalName: value }))
         }
@@ -388,6 +652,8 @@ function AppointmentForm({
         colors={colors}
         label="Bác sĩ"
         value={draft.doctorName || ''}
+        maxLength={200}
+        disabled={isSaving}
         onChangeText={value =>
           onChange(current => ({ ...current, doctorName: value }))
         }
@@ -396,6 +662,8 @@ function AppointmentForm({
         colors={colors}
         label="Địa chỉ"
         value={draft.address || ''}
+        maxLength={500}
+        disabled={isSaving}
         onChangeText={value =>
           onChange(current => ({ ...current, address: value }))
         }
@@ -405,23 +673,30 @@ function AppointmentForm({
         label="Ghi chú"
         multiline
         value={draft.notes || ''}
+        maxLength={2000}
+        disabled={isSaving}
         onChangeText={value =>
           onChange(current => ({ ...current, notes: value }))
         }
       />
       <View style={styles.formActions}>
         <Pressable
-          accessibilityLabel="Hủy tạo lịch hẹn"
+          accessibilityLabel={
+            isEditing ? 'Hủy chỉnh sửa lịch hẹn' : 'Hủy tạo lịch hẹn'
+          }
           accessibilityRole="button"
+          disabled={isSaving}
           onPress={onCancel}
-          style={styles.cancelButton}
+          style={[styles.cancelButton, isSaving && styles.disabled]}
         >
           <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
             Hủy
           </Text>
         </Pressable>
         <Pressable
-          accessibilityLabel="Lưu lịch hẹn"
+          accessibilityLabel={
+            isEditing ? 'Lưu thay đổi lịch hẹn' : 'Lưu lịch hẹn'
+          }
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onSave}
@@ -449,16 +724,45 @@ function AppointmentCard({
   appointment,
   colors,
   actionId,
+  isSaving,
   canEdit,
   onAction,
+  onEdit,
+  familyProfiles,
+  onAssignProfile,
+  onSaveResultNotes,
 }: {
   appointment: Appointment;
   colors: MediCareColors;
   actionId: number | null;
+  isSaving: boolean;
   canEdit: boolean;
   onAction: (appointment: Appointment, action: 'cancel' | 'complete') => void;
+  onEdit: (appointment: Appointment) => void;
+  familyProfiles: FamilyMember[];
+  onAssignProfile: (appointment: Appointment, profileId: number) => void;
+  onSaveResultNotes: (appointment: Appointment, notes: string) => void;
 }) {
   const active = appointment.status === 'SCHEDULED';
+  const isActionPending = isSaving || actionId !== null;
+  const [isProfilePickerOpen, setProfilePickerOpen] = useState(false);
+  const [isNotesOpen, setNotesOpen] = useState(false);
+  const [resultDraft, setResultDraft] = useState(appointment.resultNotes || '');
+  useEffect(
+    () => setResultDraft(appointment.resultNotes || ''),
+    [appointment.resultNotes],
+  );
+  const [selectedProfileId, setSelectedProfileId] = useState(
+    appointment.healthProfileId,
+  );
+  useEffect(() => {
+    setSelectedProfileId(appointment.healthProfileId);
+  }, [appointment.healthProfileId]);
+  const hasAssignableProfile = familyProfiles.some(
+    member =>
+      member.profileId != null &&
+      member.profileId !== appointment.healthProfileId,
+  );
   return (
     <View
       style={[
@@ -480,38 +784,217 @@ function AppointmentCard({
           BS. {appointment.doctorName}
         </Text>
       ) : null}
+      {appointment.notes ? (
+        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+          Ghi chú: {appointment.notes}
+        </Text>
+      ) : null}
+      {appointment.resultNotes ? (
+        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+          Kết quả: {appointment.resultNotes}
+        </Text>
+      ) : null}
       <Text style={[styles.status, { color: colors.textSecondary }]}>
         {statusLabel(appointment.status)}
       </Text>
+      {canEdit &&
+      (appointment.status === 'SCHEDULED' ||
+        appointment.status === 'COMPLETED') ? (
+        <View style={styles.notesSection}>
+          <Pressable
+            accessibilityLabel={`Ghi kết quả khám tại ${
+              appointment.hospitalName || 'cơ sở y tế'
+            }`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isNotesOpen }}
+            disabled={isActionPending}
+            onPress={() => setNotesOpen(open => !open)}
+            style={styles.notesToggle}
+          >
+            <Text style={[styles.link, { color: colors.primary }]}>
+              {appointment.resultNotes
+                ? 'Sửa kết quả khám'
+                : 'Ghi kết quả khám'}
+            </Text>
+          </Pressable>
+          {isNotesOpen ? (
+            <View style={styles.notesEditor}>
+              <TextInput
+                accessibilityLabel="Nội dung kết quả khám"
+                multiline
+                maxLength={4000}
+                placeholder="Nhập kết quả khám"
+                placeholderTextColor={colors.textMuted}
+                value={resultDraft}
+                onChangeText={setResultDraft}
+                style={[
+                  styles.notesInput,
+                  {
+                    borderColor: colors.outline,
+                    color: colors.text,
+                    backgroundColor: colors.background,
+                  },
+                ]}
+              />
+              {active ? (
+                <Text
+                  style={[styles.cardText, { color: colors.textSecondary }]}
+                >
+                  Lưu kết quả sẽ hoàn tất lịch hẹn này.
+                </Text>
+              ) : null}
+              <Pressable
+                accessibilityLabel="Lưu kết quả khám"
+                accessibilityRole="button"
+                disabled={isActionPending || !resultDraft.trim()}
+                onPress={() => onSaveResultNotes(appointment, resultDraft)}
+                style={[
+                  styles.notesSave,
+                  { backgroundColor: colors.primary },
+                  (isActionPending || !resultDraft.trim()) && styles.disabled,
+                ]}
+              >
+                <Text style={[styles.saveText, { color: colors.onPrimary }]}>
+                  Lưu kết quả
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       {active && canEdit ? (
         <View style={styles.actions}>
+          <Pressable
+            accessibilityLabel={`Chỉnh sửa lịch hẹn tại ${
+              appointment.hospitalName || 'cơ sở y tế'
+            }`}
+            accessibilityRole="button"
+            disabled={isActionPending}
+            onPress={() => onEdit(appointment)}
+            style={({ pressed }) => [
+              styles.actionButton,
+              isActionPending && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.link, { color: colors.primary }]}>Sửa</Text>
+          </Pressable>
           <Pressable
             accessibilityLabel={`Hủy lịch hẹn tại ${
               appointment.hospitalName || 'cơ sở y tế'
             }`}
             accessibilityRole="button"
-            disabled={actionId !== null}
+            disabled={isActionPending}
             onPress={() => onAction(appointment, 'cancel')}
             style={({ pressed }) => [
               styles.actionButton,
+              isActionPending && styles.disabled,
               pressed && styles.pressed,
             ]}
           >
             <Text style={[styles.link, { color: colors.error }]}>Hủy</Text>
           </Pressable>
+          {hasAssignableProfile ? (
+            <Pressable
+              accessibilityLabel={`Chuyển lịch hẹn ${
+                appointment.hospitalName || ''
+              } sang hồ sơ khác`}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isProfilePickerOpen }}
+              disabled={isActionPending}
+              onPress={() => setProfilePickerOpen(open => !open)}
+              style={({ pressed }) => [
+                styles.actionButton,
+                isActionPending && styles.disabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Gán hồ sơ
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityLabel="Đánh dấu lịch hẹn đã khám"
             accessibilityRole="button"
-            disabled={actionId !== null}
+            disabled={isActionPending}
             onPress={() => onAction(appointment, 'complete')}
             style={({ pressed }) => [
               styles.actionButton,
+              isActionPending && styles.disabled,
               pressed && styles.pressed,
             ]}
           >
             <Text style={[styles.link, { color: colors.primary }]}>
               Đã khám
             </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {active && canEdit && isProfilePickerOpen ? (
+        <View style={[styles.profilePicker, { borderColor: colors.outline }]}>
+          <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+            Chọn hồ sơ sức khỏe
+          </Text>
+          {familyProfiles.map(member => {
+            const memberProfileId = member.profileId;
+            if (memberProfileId == null) return null;
+            return (
+              <Pressable
+                key={memberProfileId}
+                accessibilityLabel={`Chọn hồ sơ ${member.fullName}`}
+                accessibilityRole="radio"
+                accessibilityState={{
+                  selected: selectedProfileId === memberProfileId,
+                }}
+                disabled={isActionPending}
+                onPress={() => setSelectedProfileId(memberProfileId)}
+                style={({ pressed }) => [
+                  styles.profileOption,
+                  {
+                    borderColor:
+                      selectedProfileId === memberProfileId
+                        ? colors.primary
+                        : colors.outline,
+                    backgroundColor:
+                      selectedProfileId === memberProfileId
+                        ? colors.primarySoft
+                        : colors.surface,
+                  },
+                  isActionPending && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.cardText, { color: colors.text }]}>
+                  {member.fullName}
+                </Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            accessibilityLabel="Chuyển lịch hẹn sang hồ sơ đã chọn"
+            accessibilityRole="button"
+            disabled={
+              isActionPending ||
+              selectedProfileId === appointment.healthProfileId
+            }
+            onPress={() => onAssignProfile(appointment, selectedProfileId)}
+            style={({ pressed }) => [
+              styles.assignButton,
+              { backgroundColor: colors.primary },
+              (isActionPending ||
+                selectedProfileId === appointment.healthProfileId) &&
+                styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            {actionId === appointment.id ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <Text style={[styles.saveText, { color: colors.onPrimary }]}>
+                Chuyển lịch hẹn
+              </Text>
+            )}
           </Pressable>
         </View>
       ) : null}
@@ -536,6 +1019,7 @@ function Field({
   value,
   onChangeText,
   multiline,
+  disabled,
   placeholder,
   keyboardType,
   maxLength,
@@ -545,6 +1029,7 @@ function Field({
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
+  disabled?: boolean;
   placeholder?: string;
   keyboardType?: 'numeric';
   maxLength?: number;
@@ -556,6 +1041,8 @@ function Field({
       </Text>
       <TextInput
         accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        editable={!disabled}
         keyboardType={keyboardType}
         maxLength={maxLength}
         multiline={multiline}
@@ -570,6 +1057,7 @@ function Field({
             color: colors.text,
           },
           multiline && styles.multiline,
+          disabled && styles.disabled,
         ]}
         value={value}
       />
@@ -594,6 +1082,17 @@ function emptyDraft(profileId?: number | null): AppointmentCreateRequest {
     appointmentDate: '',
     hospitalName: '',
     doctorName: '',
+  };
+}
+function toAppointmentDateTime(value: string): AppointmentDateTimeInput {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return { date: '', time: '' };
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return {
+    date: `${pad(date.getDate())}/${pad(
+      date.getMonth() + 1,
+    )}/${date.getFullYear()}`,
+    time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
   };
 }
 function isFuture(value: string) {
@@ -700,6 +1199,53 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
+  },
+  profilePicker: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.sm,
+    gap: spacing.xs,
+  },
+  profileOption: {
+    minHeight: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  assignButton: {
+    minHeight: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  loadMoreButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: spacing.sm,
+  },
+  notesSection: { gap: spacing.xs },
+  notesToggle: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  notesEditor: { gap: spacing.sm },
+  notesInput: {
+    minHeight: 96,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    textAlignVertical: 'top',
+  },
+  notesSave: {
+    minHeight: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.lg,
   },
   link: typography.label,
   empty: { borderRadius: radius.md, padding: spacing.lg },

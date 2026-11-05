@@ -4,12 +4,14 @@ import App from '../App';
 import type { AuthSession } from '../src/api/auth';
 import {
   approveBooking,
+  confirmBookingSchedule,
   createBooking,
   getDoctorBookings,
   getDoctorPublicProfile,
   getDoctors,
   getPatientBookings,
   rejectBooking,
+  restrictBooking,
 } from '../src/api/booking';
 import { BookingScreen } from '../src/screens/BookingScreen';
 import { getColors } from '../src/theme/tokens';
@@ -18,6 +20,8 @@ let mockStoredSession: AuthSession | null = null;
 
 jest.mock('../src/api/booking', () => ({
   approveBooking: jest.fn(),
+  confirmBookingSchedule: jest.fn(),
+  completeBooking: jest.fn(),
   cancelBooking: jest.fn(),
   createBooking: jest.fn(),
   getDoctorBookings: jest.fn(),
@@ -25,6 +29,8 @@ jest.mock('../src/api/booking', () => ({
   getDoctors: jest.fn(),
   getPatientBookings: jest.fn(),
   rejectBooking: jest.fn(),
+  restrictBooking: jest.fn(),
+  unrestrictBooking: jest.fn(),
 }));
 
 jest.mock('../src/api/family', () => ({
@@ -244,6 +250,8 @@ describe('booking care-profile context', () => {
     (createBooking as jest.Mock).mockResolvedValue({ id: 101 });
     (approveBooking as jest.Mock).mockResolvedValue({});
     (rejectBooking as jest.Mock).mockResolvedValue({});
+    (confirmBookingSchedule as jest.Mock).mockResolvedValue({});
+    (restrictBooking as jest.Mock).mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -454,6 +462,78 @@ describe('booking care-profile context', () => {
     expect(renderer.root.findAllByProps({ children: 'ACTIVE' })).toHaveLength(
       0,
     );
+  });
+
+  it('requires a written rejection reason before calling the doctor endpoint', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 205,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'PENDING',
+          note: 'Cần tư vấn',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+    await press(renderer, 'Từ chối yêu cầu tư vấn');
+    await press(renderer, 'Lưu thao tác tư vấn');
+    expect(rejectBooking).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Lý do từ chối *' })
+        .props.onChangeText('Không có lịch trống'),
+    );
+    await press(renderer, 'Lưu thao tác tư vấn');
+    expect(rejectBooking).toHaveBeenCalledWith(
+      'access-token',
+      205,
+      'Không có lịch trống',
+    );
+  });
+
+  it('confirms a future consultation schedule and restricts an active chat', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 206,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'PENDING',
+          note: 'Cần tư vấn',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+    await press(renderer, 'Xác nhận lịch tư vấn');
+    await press(renderer, 'Lưu thao tác tư vấn');
+    expect(confirmBookingSchedule).toHaveBeenCalledWith(
+      'access-token',
+      206,
+      expect.objectContaining({ scheduledAt: expect.any(String) }),
+    );
+
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 207,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'ACTIVE',
+          note: 'Đang tư vấn',
+        },
+      ],
+    });
+    const activeRenderer = await renderBookingScreen(null, false, 'DOCTOR');
+    await press(activeRenderer, 'Hạn chế nhắn tin tư vấn');
+    expect(restrictBooking).toHaveBeenCalledWith('access-token', 207);
   });
 
   it('keeps cancelled online consultation history reachable for patients', async () => {

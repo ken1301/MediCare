@@ -12,18 +12,21 @@ import {
 import {
   createCommunityPostComment,
   createCommunityPost,
+  deleteCommunityPost,
   approveCommunityPost,
   getCommunityGroupPreview,
   getCommunityPostComments,
   getCommunityPosts,
   getDiscoverCommunityGroups,
   getMyCommunityGroups,
+  getMyCommunityPosts,
   getPendingCommunityPosts,
   joinCommunityGroup,
   rejectCommunityPost,
   reportCommunityComment,
   reportCommunityPost,
   toggleCommunityPostLike,
+  updateCommunityPost,
   type CommunityComment,
   type CommunityGroup,
   type CommunityGroupRole,
@@ -40,21 +43,30 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { CommunityArticlesScreen } from './CommunityArticlesScreen';
+import { GroupRequestScreen } from './GroupRequestScreen';
+import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 
 export function CommunityScreen({
   colors,
   accessToken,
   initialGroupId,
+  currentUserId,
   role,
 }: {
   colors: MediCareColors;
   accessToken: string;
   initialGroupId?: number;
+  currentUserId?: number;
   role: AuthSession['user']['role'];
 }) {
   const [section, setSection] = useState<'wiki' | 'groups'>('wiki');
+  const [showGroupRequest, setShowGroupRequest] = useState(false);
+  const [showGovernance, setShowGovernance] = useState(false);
   const [mode, setMode] = useState<'mine' | 'discover'>('mine');
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [groupPage, setGroupPage] = useState(0);
+  const [hasMoreGroups, setHasMoreGroups] = useState(false);
+  const [loadingMoreGroups, setLoadingMoreGroups] = useState(false);
   const [groupRole, setGroupRole] = useState<CommunityGroupRole | null>(null);
   const [isModerationOpen, setModerationOpen] = useState(false);
   const [pendingPosts, setPendingPosts] = useState<CommunityPost[]>([]);
@@ -69,6 +81,11 @@ export function CommunityScreen({
     null,
   );
   const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [postMode, setPostMode] = useState<'feed' | 'mine'>('feed');
+  const [postPage, setPostPage] = useState(0);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [isLoading, setLoading] = useState(true);
   const [isPostsLoading, setPostsLoading] = useState(false);
   const [isFormOpen, setFormOpen] = useState(false);
@@ -81,6 +98,8 @@ export function CommunityScreen({
   const [commentError, setCommentError] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
   const commentRequestId = useRef(0);
+  const groupRequestId = useRef(0);
+  const postRequestId = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<CreateCommunityPostRequest>({
     title: '',
@@ -88,6 +107,7 @@ export function CommunityScreen({
   });
 
   const loadGroups = useCallback(async () => {
+    const requestId = ++groupRequestId.current;
     setLoading(true);
     setError(null);
     try {
@@ -95,7 +115,10 @@ export function CommunityScreen({
         mode === 'mine'
           ? await getMyCommunityGroups(accessToken)
           : await getDiscoverCommunityGroups(accessToken);
+      if (requestId !== groupRequestId.current) return;
       setGroups(page.content);
+      setGroupPage(0);
+      setHasMoreGroups(page.last === false);
       setSelectedGroup(current =>
         initialGroupId && page.content.some(item => item.id === initialGroupId)
           ? page.content.find(item => item.id === initialGroupId) || null
@@ -104,36 +127,107 @@ export function CommunityScreen({
           : page.content[0] || null,
       );
     } catch (requestError) {
+      if (requestId !== groupRequestId.current) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tải cộng đồng.',
       );
     } finally {
-      setLoading(false);
+      if (requestId === groupRequestId.current) setLoading(false);
     }
   }, [accessToken, initialGroupId, mode]);
 
+  async function loadMoreGroups() {
+    if (loadingMoreGroups || !hasMoreGroups) return;
+    const nextPage = groupPage + 1;
+    const requestId = groupRequestId.current;
+    setLoadingMoreGroups(true);
+    try {
+      const page =
+        mode === 'mine'
+          ? await getMyCommunityGroups(accessToken, nextPage)
+          : await getDiscoverCommunityGroups(accessToken, nextPage);
+      if (requestId !== groupRequestId.current) return;
+      setGroups(current => [
+        ...current,
+        ...page.content.filter(
+          item => !current.some(existing => existing.id === item.id),
+        ),
+      ]);
+      setGroupPage(nextPage);
+      setHasMoreGroups(page.last === false);
+    } catch (requestError) {
+      if (requestId === groupRequestId.current)
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm nhóm.',
+        );
+    } finally {
+      if (requestId === groupRequestId.current) setLoadingMoreGroups(false);
+    }
+  }
+
   const loadPosts = useCallback(async () => {
+    const requestId = ++postRequestId.current;
     if (!selectedGroup || !selectedGroup.joined) {
       setPosts([]);
+      setHasMorePosts(false);
       return;
     }
     setPostsLoading(true);
     try {
-      setPosts(
-        (await getCommunityPosts(accessToken, selectedGroup.id)).content,
-      );
+      const page =
+        postMode === 'mine'
+          ? await getMyCommunityPosts(accessToken, selectedGroup.id)
+          : await getCommunityPosts(accessToken, selectedGroup.id);
+      if (requestId !== postRequestId.current) return;
+      setPosts(page.content);
+      setPostPage(0);
+      setHasMorePosts(page.last === false);
     } catch (requestError) {
+      if (requestId !== postRequestId.current) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tải bài viết.',
       );
     } finally {
-      setPostsLoading(false);
+      if (requestId === postRequestId.current) setPostsLoading(false);
     }
-  }, [accessToken, selectedGroup]);
+  }, [accessToken, selectedGroup, postMode]);
+
+  async function loadMorePosts() {
+    if (!selectedGroup || loadingMorePosts || !hasMorePosts) return;
+    const nextPage = postPage + 1;
+    const requestId = postRequestId.current;
+    setLoadingMorePosts(true);
+    try {
+      const page =
+        postMode === 'mine'
+          ? await getMyCommunityPosts(accessToken, selectedGroup.id, nextPage)
+          : await getCommunityPosts(accessToken, selectedGroup.id, nextPage);
+      if (requestId !== postRequestId.current) return;
+      setPosts(current => [
+        ...current,
+        ...page.content.filter(
+          item => !current.some(existing => existing.id === item.id),
+        ),
+      ]);
+      setPostPage(nextPage);
+      setHasMorePosts(page.last === false);
+    } catch (requestError) {
+      if (requestId === postRequestId.current)
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm bài viết.',
+        );
+    } finally {
+      if (requestId === postRequestId.current) setLoadingMorePosts(false);
+    }
+  }
 
   const loadPendingPosts = useCallback(async () => {
     if (!selectedGroup) return;
@@ -268,23 +362,66 @@ export function CommunityScreen({
     setSaving(true);
     setError(null);
     try {
-      await createCommunityPost(accessToken, selectedGroup.id, {
+      const payload = {
         ...draft,
         title: draft.title.trim(),
         content: draft.content.trim(),
         tags: draft.tags?.trim() || undefined,
-      });
+      };
+      if (editingPostId !== null)
+        await updateCommunityPost(accessToken, editingPostId, payload);
+      else await createCommunityPost(accessToken, selectedGroup.id, payload);
       setDraft({ title: '', content: '' });
+      setEditingPostId(null);
       setFormOpen(false);
       await loadPosts();
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
           ? requestError.message
+          : editingPostId !== null
+          ? 'Không thể sửa bài viết.'
           : 'Không thể tạo bài viết.',
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  function editPost(post: CommunityPost) {
+    setEditingPostId(post.id);
+    setDraft({
+      title: post.title || '',
+      content: post.content,
+      tags: post.tags || '',
+      imageUrl: post.imageUrl,
+    });
+    setFormOpen(true);
+    setError(null);
+  }
+
+  function confirmDeletePost(post: CommunityPost) {
+    Alert.alert('Xóa bài viết?', `Xóa “${post.title || 'Bài viết'}”?`, [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => removePost(post) },
+    ]);
+  }
+
+  async function removePost(post: CommunityPost) {
+    if (actionId !== null) return;
+    setActionId(post.id);
+    try {
+      await deleteCommunityPost(accessToken, post.id);
+      if (selectedPostId === post.id) setSelectedPostId(null);
+      await loadPosts();
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể xóa bài viết.',
+      );
+    } finally {
+      setActionId(null);
     }
   }
 
@@ -441,6 +578,39 @@ export function CommunityScreen({
     }
   }
 
+  if (showGroupRequest && role === 'DOCTOR') {
+    return (
+      <GroupRequestScreen
+        accessToken={accessToken}
+        colors={colors}
+        onBack={() => {
+          setShowGroupRequest(false);
+          loadGroups();
+        }}
+      />
+    );
+  }
+
+  if (showGovernance && selectedGroup?.joined) {
+    return (
+      <GroupGovernanceScreen
+        accessToken={accessToken}
+        colors={colors}
+        groupId={selectedGroup.id}
+        groupName={selectedGroup.name}
+        currentUserId={currentUserId}
+        groupRole={groupRole}
+        systemRole={role}
+        onBack={() => setShowGovernance(false)}
+        onLeft={() => {
+          setShowGovernance(false);
+          setSelectedGroup(null);
+          loadGroups();
+        }}
+      />
+    );
+  }
+
   if (section === 'wiki') {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -474,6 +644,21 @@ export function CommunityScreen({
         </View>
         <Glyph name="community" color={colors.primary} size={30} />
       </View>
+      {role === 'DOCTOR' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Xin tạo nhóm cộng đồng"
+          onPress={() => setShowGroupRequest(true)}
+          style={[
+            styles.moderationAccess,
+            { backgroundColor: colors.surface, borderColor: colors.outline },
+          ]}
+        >
+          <Text style={[styles.moderationTitle, { color: colors.primary }]}>
+            Xin tạo nhóm
+          </Text>
+        </Pressable>
+      ) : null}
       <View style={styles.modeRow}>
         {(['mine', 'discover'] as const).map(item => (
           <Pressable
@@ -559,6 +744,19 @@ export function CommunityScreen({
                 ) : null}
               </View>
             ))}
+            {hasMoreGroups ? (
+              <Pressable
+                accessibilityLabel="Tải thêm nhóm"
+                accessibilityRole="button"
+                disabled={loadingMoreGroups}
+                onPress={loadMoreGroups}
+                style={styles.groupMore}
+              >
+                <Text style={[styles.joinText, { color: colors.primary }]}>
+                  {loadingMoreGroups ? 'Đang tải…' : 'Tải thêm nhóm'}
+                </Text>
+              </Pressable>
+            ) : null}
           </ScrollView>
           {!selectedGroup ? (
             <Empty
@@ -606,7 +804,11 @@ export function CommunityScreen({
                   <Pressable
                     accessibilityLabel="Tạo bài viết"
                     accessibilityRole="button"
-                    onPress={() => setFormOpen(true)}
+                    onPress={() => {
+                      setEditingPostId(null);
+                      setDraft({ title: '', content: '' });
+                      setFormOpen(true);
+                    }}
                     style={[
                       styles.addButton,
                       { backgroundColor: colors.primary },
@@ -618,6 +820,64 @@ export function CommunityScreen({
                   </Pressable>
                 ) : null}
               </View>
+              {selectedGroup.joined ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mở quản trị thành viên nhóm"
+                  onPress={() => setShowGovernance(true)}
+                  style={[
+                    styles.moderationAccess,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.outline,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.moderationTitle, { color: colors.primary }]}
+                  >
+                    Thành viên nhóm
+                  </Text>
+                </Pressable>
+              ) : null}
+              {selectedGroup.joined ? (
+                <View style={styles.modeRow}>
+                  {(['feed', 'mine'] as const).map(item => (
+                    <Pressable
+                      key={item}
+                      accessibilityRole="tab"
+                      accessibilityLabel={
+                        item === 'feed' ? 'Bảng tin nhóm' : 'Bài của tôi'
+                      }
+                      accessibilityState={{ selected: postMode === item }}
+                      onPress={() => setPostMode(item)}
+                      style={[
+                        styles.modeButton,
+                        {
+                          backgroundColor:
+                            postMode === item
+                              ? colors.primary
+                              : colors.surfaceLow,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modeText,
+                          {
+                            color:
+                              postMode === item
+                                ? colors.onPrimary
+                                : colors.textSecondary,
+                          },
+                        ]}
+                      >
+                        {item === 'feed' ? 'Bảng tin' : 'Bài của tôi'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               {canModerate ? (
                 <Pressable
                   accessibilityLabel={
@@ -846,7 +1106,11 @@ export function CommunityScreen({
                   colors={colors}
                   draft={draft}
                   isSaving={isSaving}
-                  onCancel={() => setFormOpen(false)}
+                  onCancel={() => {
+                    setFormOpen(false);
+                    setEditingPostId(null);
+                  }}
+                  isEditing={editingPostId !== null}
                   onChange={setDraft}
                   onSave={savePost}
                 />
@@ -867,6 +1131,12 @@ export function CommunityScreen({
                         onLike={like}
                         onOpenComments={openComments}
                         onReport={reportPost}
+                        canManage={
+                          currentUserId != null &&
+                          post.authorId === currentUserId
+                        }
+                        onEdit={editPost}
+                        onDelete={confirmDeletePost}
                       />
                       {selectedPostId === post.id ? (
                         <CommentsPanel
@@ -883,6 +1153,21 @@ export function CommunityScreen({
                       ) : null}
                     </React.Fragment>
                   ))}
+                  {hasMorePosts ? (
+                    <Pressable
+                      accessibilityLabel="Tải thêm bài viết"
+                      accessibilityRole="button"
+                      disabled={loadingMorePosts}
+                      onPress={loadMorePosts}
+                      style={styles.morePosts}
+                    >
+                      <Text
+                        style={[styles.joinText, { color: colors.primary }]}
+                      >
+                        {loadingMorePosts ? 'Đang tải…' : 'Tải thêm bài viết'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </ScrollView>
               ) : !isModerationOpen && !isFormOpen ? (
                 <Empty
@@ -900,11 +1185,15 @@ export function CommunityScreen({
                   actionLabel={
                     selectedGroup.joined ? 'Tạo bài viết' : 'Tham gia nhóm'
                   }
-                  onAction={() =>
-                    selectedGroup.joined
-                      ? setFormOpen(true)
-                      : join(selectedGroup)
-                  }
+                  onAction={() => {
+                    if (selectedGroup.joined) {
+                      setEditingPostId(null);
+                      setDraft({ title: '', content: '' });
+                      setFormOpen(true);
+                    } else {
+                      join(selectedGroup);
+                    }
+                  }}
                 />
               ) : null}
             </>
@@ -965,6 +1254,7 @@ function PostForm({
   colors,
   draft,
   isSaving,
+  isEditing,
   onCancel,
   onChange,
   onSave,
@@ -972,6 +1262,7 @@ function PostForm({
   colors: MediCareColors;
   draft: CreateCommunityPostRequest;
   isSaving: boolean;
+  isEditing: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<CreateCommunityPostRequest>>;
   onSave: () => void;
@@ -979,7 +1270,7 @@ function PostForm({
   return (
     <View style={[styles.form, { backgroundColor: colors.surface }]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
-        Tạo bài viết
+        {isEditing ? 'Sửa bài viết' : 'Tạo bài viết'}
       </Text>
       <Field
         colors={colors}
@@ -1008,7 +1299,7 @@ function PostForm({
       />
       <View style={styles.formActions}>
         <Pressable
-          accessibilityLabel="Hủy tạo bài viết"
+          accessibilityLabel="Hủy soạn bài viết"
           accessibilityRole="button"
           onPress={onCancel}
         >
@@ -1017,14 +1308,14 @@ function PostForm({
           </Text>
         </Pressable>
         <Pressable
-          accessibilityLabel="Gửi bài viết"
+          accessibilityLabel={isEditing ? 'Lưu bài viết' : 'Gửi bài viết'}
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onSave}
           style={[styles.saveButton, { backgroundColor: colors.primary }]}
         >
           <Text style={[styles.saveText, { color: colors.onPrimary }]}>
-            {isSaving ? 'Đang gửi...' : 'Gửi'}
+            {isSaving ? 'Đang gửi...' : isEditing ? 'Lưu sửa đổi' : 'Gửi'}
           </Text>
         </Pressable>
       </View>
@@ -1038,6 +1329,9 @@ function PostCard({
   onLike,
   onOpenComments,
   onReport,
+  canManage,
+  onEdit,
+  onDelete,
 }: {
   colors: MediCareColors;
   post: CommunityPost;
@@ -1045,6 +1339,9 @@ function PostCard({
   onLike: (post: CommunityPost) => void;
   onOpenComments: (post: CommunityPost) => void;
   onReport: (post: CommunityPost) => void;
+  canManage: boolean;
+  onEdit: (post: CommunityPost) => void;
+  onDelete: (post: CommunityPost) => void;
 }) {
   return (
     <View style={[styles.postCard, { backgroundColor: colors.surface }]}>
@@ -1054,10 +1351,47 @@ function PostCard({
       <Text style={[styles.postMeta, { color: colors.textSecondary }]}>
         {post.authorName || 'Thành viên'} · {formatDate(post.createdAt)}
       </Text>
+      {post.status && post.status !== 'APPROVED' ? (
+        <Text style={[styles.postMeta, { color: colors.textSecondary }]}>
+          {post.status === 'PENDING_APPROVAL'
+            ? 'Chờ duyệt'
+            : post.status === 'REJECTED'
+            ? `Đã từ chối${
+                post.rejectionReason ? `: ${post.rejectionReason}` : ''
+              }`
+            : post.status}
+        </Text>
+      ) : null}
       <Text style={[styles.postContent, { color: colors.text }]}>
         {post.content}
       </Text>
       <View style={styles.postActions}>
+        {canManage ? (
+          <>
+            <Pressable
+              accessibilityLabel={`Sửa bài ${post.title || post.id}`}
+              accessibilityRole="button"
+              disabled={actionId !== null}
+              onPress={() => onEdit(post)}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.actionText, { color: colors.primary }]}>
+                Sửa
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel={`Xóa bài ${post.title || post.id}`}
+              accessibilityRole="button"
+              disabled={actionId !== null}
+              onPress={() => onDelete(post)}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.actionText, { color: colors.error }]}>
+                Xóa
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
         <Pressable
           accessibilityLabel={
             post.likedByMe ? 'Bỏ thích bài viết' : 'Thích bài viết'
@@ -1449,7 +1783,19 @@ const styles = StyleSheet.create({
   postTitle: typography.title,
   postMeta: typography.bodySmall,
   postContent: { ...typography.body, marginTop: spacing.xs },
-  postActions: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm },
+  postActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.lg,
+    marginTop: spacing.sm,
+  },
+  groupMore: {
+    minHeight: 48,
+    minWidth: 130,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  morePosts: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   actionButton: { minHeight: 48, justifyContent: 'center' },
   actionContent: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   actionText: typography.label,

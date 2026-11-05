@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,6 +11,7 @@ import {
 } from 'react-native';
 import {
   updateCurrentUser,
+  deleteCurrentUser,
   type AuthSession,
   type UserInfo,
 } from '../api/auth';
@@ -31,6 +33,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
+import { PolicyScreen } from './PolicyScreen';
 
 export function ProfileScreen({
   colors,
@@ -52,6 +55,11 @@ export function ProfileScreen({
   const [isLoggingOut, setLoggingOut] = useState(false);
   const [isEditing, setEditing] = useState(false);
   const [isSaving, setSaving] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [showPolicy, setShowPolicy] = useState(false);
+  const [deleteWord, setDeleteWord] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [isDeleting, setDeleting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState(session.user);
   const [draftName, setDraftName] = useState(session.user.fullName || '');
@@ -132,6 +140,28 @@ export function ProfileScreen({
       onLoggedOut();
     }
   }
+
+  async function handleDelete() {
+    if (deleteWord !== 'DELETE' || isDeleting) return;
+    setDeleting(true);
+    setSaveError(null);
+    try {
+      await deleteCurrentUser(session.accessToken, deletePassword);
+      await logoutStoredSession().catch(() => undefined);
+      onLoggedOut();
+    } catch (error) {
+      setSaveError(
+        error instanceof ApiError
+          ? error.message
+          : 'Không thể xóa tài khoản. Hãy thử lại.',
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  if (showPolicy)
+    return <PolicyScreen colors={colors} onBack={() => setShowPolicy(false)} />;
 
   return (
     <ScrollView
@@ -374,6 +404,16 @@ export function ProfileScreen({
         ) : null}
       </View>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Xem thông tin sử dụng dữ liệu"
+        onPress={() => setShowPolicy(true)}
+        style={[styles.logoutButton, { backgroundColor: colors.surface }]}
+      >
+        <Text style={[styles.logoutText, { color: colors.primary }]}>
+          Thông tin sử dụng dữ liệu
+        </Text>
+      </Pressable>
+      <Pressable
         accessibilityLabel="Đăng xuất"
         accessibilityRole="button"
         disabled={isLoggingOut}
@@ -392,6 +432,92 @@ export function ProfileScreen({
           {isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
         </Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Yêu cầu xóa tài khoản"
+        onPress={() => setShowDelete(true)}
+        style={styles.logoutButton}
+      >
+        <Text style={[styles.logoutText, { color: colors.error }]}>
+          Xóa tài khoản
+        </Text>
+      </Pressable>
+      {showDelete ? (
+        <View
+          style={[
+            styles.infoCard,
+            { backgroundColor: colors.surface, borderColor: colors.error },
+          ]}
+        >
+          <Text style={[styles.sectionLabel, { color: colors.text }]}>
+            Xác nhận xóa tài khoản
+          </Text>
+          <Text
+            style={[styles.editFieldLabel, { color: colors.textSecondary }]}
+          >
+            Thao tác này vô hiệu hóa tài khoản. Nếu bạn là chủ gia đình, hãy
+            chuyển quyền chủ trước. Dữ liệu dùng chung trong gia đình có thể
+            được giữ lại theo quyền của các thành viên khác.
+          </Text>
+          <EditField
+            colors={colors}
+            label="Nhập DELETE để xác nhận"
+            value={deleteWord}
+            onChangeText={setDeleteWord}
+            maxLength={6}
+          />
+          <TextInput
+            accessibilityLabel="Mật khẩu hiện tại để xóa tài khoản"
+            value={deletePassword}
+            onChangeText={setDeletePassword}
+            secureTextEntry
+            placeholder="Mật khẩu (tài khoản Google có thể bỏ trống)"
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.deleteInput,
+              { color: colors.text, borderColor: colors.outline },
+            ]}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hủy xóa tài khoản"
+            onPress={() => {
+              setShowDelete(false);
+              setDeleteWord('');
+              setDeletePassword('');
+            }}
+            style={styles.cancelButton}
+          >
+            <Text style={[styles.editLabel, { color: colors.textSecondary }]}>
+              Quay lại
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xác nhận xóa tài khoản"
+            disabled={isDeleting || deleteWord !== 'DELETE'}
+            onPress={() =>
+              Alert.alert(
+                'Xóa tài khoản?',
+                'Bạn sẽ bị đăng xuất và không thể đăng nhập lại tài khoản này.',
+                [
+                  { text: 'Quay lại', style: 'cancel' },
+                  {
+                    text: 'Xóa tài khoản',
+                    style: 'destructive',
+                    onPress: handleDelete,
+                  },
+                ],
+              )
+            }
+            style={styles.cancelButton}
+          >
+            <Text style={[styles.editLabel, { color: colors.error }]}>
+              {isDeleting ? 'Đang xóa...' : 'Xóa tài khoản'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -551,6 +677,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
+  },
+  deleteInput: {
+    ...typography.body,
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    marginHorizontal: spacing.md,
   },
   pickerRow: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
   genderRow: {

@@ -199,3 +199,20 @@ export function rotateFamilyJoinCode(accessToken: string, familyId: number) {
     familyId,
   });
 }
+
+export function joinFamilyByQr(
+  accessToken: string,
+  image: { uri: string; name: string; type: string },
+) {
+  const form = new FormData();
+  form.append('image', {
+    uri: image.uri,
+    name: image.name,
+    type: image.type,
+  } as unknown as Blob);
+  return requestJson<FamilyDetail>('/families/join-by-qr', {
+    method: 'POST',
+    accessToken,
+    body: form,
+  });
+}

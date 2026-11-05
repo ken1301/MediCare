@@ -18,6 +18,7 @@ import {
   type GroupCreationRequest,
 } from '../api/adminGroups';
 import type { CommunityGroup } from '../api/community';
+import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { ApiError } from '../api/http';
 import {
   radius,
@@ -36,15 +37,20 @@ type PendingAction = {
 export function AdminGroupsScreen({
   accessToken,
   colors,
+  currentUserId,
   onBack,
 }: {
   accessToken: string;
   colors: MediCareColors;
+  currentUserId?: number;
   onBack: () => void;
 }) {
   const [mode, setMode] = useState<Mode>('requests');
   const [requests, setRequests] = useState<GroupCreationRequest[]>([]);
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
+  const [governanceGroup, setGovernanceGroup] = useState<CommunityGroup | null>(
+    null,
+  );
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -173,6 +179,21 @@ export function AdminGroupsScreen({
     } finally {
       setActingId(null);
     }
+  }
+
+  if (governanceGroup) {
+    return (
+      <GroupGovernanceScreen
+        accessToken={accessToken}
+        colors={colors}
+        groupId={governanceGroup.id}
+        groupName={governanceGroup.name}
+        currentUserId={currentUserId}
+        systemRole="ADMIN"
+        onBack={() => setGovernanceGroup(null)}
+        onLeft={() => setGovernanceGroup(null)}
+      />
+    );
   }
 
   return (
@@ -380,6 +401,12 @@ export function AdminGroupsScreen({
                 {item.isFrozen ? 'Đang khóa' : 'Đang hoạt động'}
               </Text>
               <View style={styles.actions}>
+                <Action
+                  label={`Thành viên ${item.name}`}
+                  colors={colors}
+                  disabled={actingId !== null}
+                  onPress={() => setGovernanceGroup(item)}
+                />
                 <Action
                   label={item.isFrozen ? 'Mở khóa' : 'Tạm khóa'}
                   colors={colors}
