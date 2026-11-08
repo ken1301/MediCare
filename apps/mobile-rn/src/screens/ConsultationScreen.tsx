@@ -80,14 +80,17 @@ export function ConsultationScreen({
     setFallbackBooking(null);
     const loadBookingContext = async () => {
       try {
-        const page =
-          role === 'DOCTOR'
-            ? await getDoctorBookings(accessToken)
-            : await getPatientBookings(accessToken);
-        if (active) {
-          setFallbackBooking(
-            page.content.find(item => item.id === bookingId) || null,
-          );
+        const getBookings =
+          role === 'DOCTOR' ? getDoctorBookings : getPatientBookings;
+        for (let pageNumber = 0; active; pageNumber += 1) {
+          const page = await getBookings(accessToken, pageNumber);
+          if (!active) return;
+          const match = page.content.find(item => item.id === bookingId);
+          if (match) {
+            setFallbackBooking(match);
+            return;
+          }
+          if (page.last !== false || pageNumber + 1 >= page.totalPages) break;
         }
       } catch {
         if (active) setFallbackBooking(null);

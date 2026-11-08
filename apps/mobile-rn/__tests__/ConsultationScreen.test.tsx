@@ -8,6 +8,7 @@ import {
   type ConsultationMessage,
 } from '../src/api/consultation';
 import { ConsultationScreen } from '../src/screens/ConsultationScreen';
+import { getPatientBookings } from '../src/api/booking';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/consultation', () => ({
@@ -142,6 +143,33 @@ describe('consultation history', () => {
       }),
     ).toBeTruthy();
     const visibleText = renderer!.root
+      .findAllByType(Text)
+      .map(node => JSON.stringify(node.props.children))
+      .join(' ');
+    expect(visibleText).toContain('Bé Na');
+    expect(visibleText).toContain('Gia đình An');
+  });
+
+  it('finds the booking context when the inbox item is on a later booking page', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
+    (getPatientBookings as jest.Mock)
+      .mockResolvedValueOnce({
+        content: [{ id: 202 }],
+        page: 0,
+        totalPages: 2,
+        last: false,
+      })
+      .mockResolvedValueOnce({
+        content: [
+          { id: 203, healthProfileName: 'Bé Na', familyName: 'Gia đình An' },
+        ],
+        page: 1,
+        totalPages: 2,
+        last: true,
+      });
+    const renderer = await renderScreen();
+    expect(getPatientBookings).toHaveBeenCalledWith('access-token', 1);
+    const visibleText = renderer.root
       .findAllByType(Text)
       .map(node => JSON.stringify(node.props.children))
       .join(' ');
