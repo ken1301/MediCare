@@ -138,9 +138,13 @@ export function deleteCommunityPost(accessToken: string, postId: number) {
   });
 }
 
-export function getPendingCommunityPosts(accessToken: string, groupId: number) {
+export function getPendingCommunityPosts(
+  accessToken: string,
+  groupId: number,
+  page = 0,
+) {
   return requestJson<PageResponse<CommunityPost>>(
-    `/communities/${groupId}/posts/pending?page=0&size=30`,
+    `/communities/${groupId}/posts/pending?page=${page}&size=30`,
     { accessToken },
   );
 }
@@ -182,9 +186,13 @@ export function toggleCommunityPostLike(accessToken: string, postId: number) {
   );
 }
 
-export function getCommunityPostComments(accessToken: string, postId: number) {
+export function getCommunityPostComments(
+  accessToken: string,
+  postId: number,
+  page = 0,
+) {
   return requestJson<PageResponse<CommunityComment>>(
-    `/communities/posts/${postId}/comments?page=0&size=30`,
+    `/communities/posts/${postId}/comments?page=${page}&size=30`,
     { accessToken },
   );
 }

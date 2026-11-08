@@ -385,10 +385,18 @@ export function ProfileScreen({
       <Text style={[styles.sectionLabel, { color: colors.text }]}>Dịch vụ</Text>
       <View style={[styles.actionGroup, { backgroundColor: colors.surface }]}>
         <ActionRow
-          accessibilityLabel="Mở tư vấn bác sĩ"
+          accessibilityLabel={
+            session.user.role === 'DOCTOR'
+              ? 'Mở phòng khám của tôi'
+              : 'Mở tư vấn bác sĩ'
+          }
           colors={colors}
           icon="calendar"
-          label="Tư vấn bác sĩ"
+          label={
+            session.user.role === 'DOCTOR'
+              ? 'Phòng khám của tôi'
+              : 'Tư vấn bác sĩ'
+          }
           onPress={onOpenBooking}
           last={session.user.role !== 'USER'}
         />

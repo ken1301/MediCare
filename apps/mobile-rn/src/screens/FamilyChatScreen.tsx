@@ -40,6 +40,9 @@ export function FamilyChatScreen({
   const [isLoading, setLoading] = useState(true);
   const [isConnected, setConnected] = useState(false);
   const [isSending, setSending] = useState(false);
+  const [nextHistoryPage, setNextHistoryPage] = useState<number | null>(null);
+  const [isLoadingHistory, setLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<FamilyChatSocket | null>(null);
@@ -91,12 +94,16 @@ export function FamilyChatScreen({
     setLoading(true);
     setConnected(false);
     setError(null);
+    setMessages([]);
+    setNextHistoryPage(null);
+    setHistoryError(null);
 
     async function loadRoom() {
       try {
         const page = await getFamilyChatMessages(accessToken, familyId);
         if (!active || generation !== connectionGeneration.current) return;
         setMessages(page.content.slice().reverse());
+        setNextHistoryPage(page.last === false ? 1 : null);
         connect(generation);
       } catch (requestError) {
         if (!active || generation !== connectionGeneration.current) return;
@@ -131,6 +138,40 @@ export function FamilyChatScreen({
     },
     [],
   );
+
+  async function loadOlderMessages() {
+    if (nextHistoryPage === null || isLoadingHistory) return;
+    const pageNumber = nextHistoryPage;
+    const generation = connectionGeneration.current;
+    setLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const page = await getFamilyChatMessages(
+        accessToken,
+        familyId,
+        pageNumber,
+      );
+      if (generation !== connectionGeneration.current) return;
+      setMessages(current => {
+        const known = new Set(current.map(message => message.id));
+        const older = page.content
+          .slice()
+          .reverse()
+          .filter(message => !known.has(message.id));
+        return [...older, ...current];
+      });
+      setNextHistoryPage(page.last === false ? pageNumber + 1 : null);
+    } catch (requestError) {
+      if (generation !== connectionGeneration.current) return;
+      setHistoryError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải tin nhắn cũ.',
+      );
+    } finally {
+      if (generation === connectionGeneration.current) setLoadingHistory(false);
+    }
+  }
 
   function send() {
     const content = draft.trim();
@@ -188,7 +229,33 @@ export function FamilyChatScreen({
           <ScrollView
             contentContainerStyle={styles.messageList}
             keyboardShouldPersistTaps="handled"
+            maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
           >
+            {nextHistoryPage !== null ? (
+              <Pressable
+                accessibilityLabel="Tải thêm tin nhắn cũ"
+                accessibilityRole="button"
+                disabled={isLoadingHistory}
+                onPress={loadOlderMessages}
+                style={styles.historyButton}
+              >
+                {isLoadingHistory ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <Text style={[styles.historyText, { color: colors.primary }]}>
+                    Tải tin nhắn cũ
+                  </Text>
+                )}
+              </Pressable>
+            ) : null}
+            {historyError ? (
+              <Text
+                accessibilityRole="alert"
+                style={[styles.error, { color: colors.error }]}
+              >
+                {historyError}
+              </Text>
+            ) : null}
             {messages.length === 0 ? (
               <Empty colors={colors} />
             ) : (
@@ -335,6 +402,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
+  historyButton: {
+    minHeight: 48,
+    alignSelf: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  historyText: typography.label,
   message: {
     maxWidth: '84%',
     borderRadius: radius.md,

@@ -47,6 +47,14 @@ import { CommunityArticlesScreen } from './CommunityArticlesScreen';
 import { GroupRequestScreen } from './GroupRequestScreen';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 
+function appendUniqueById<T extends { id: number }>(
+  current: T[],
+  incoming: T[],
+) {
+  const ids = new Set(current.map(item => item.id));
+  return [...current, ...incoming.filter(item => !ids.has(item.id))];
+}
+
 export function CommunityScreen({
   colors,
   accessToken,
@@ -72,6 +80,13 @@ export function CommunityScreen({
   const [groupRole, setGroupRole] = useState<CommunityGroupRole | null>(null);
   const [isModerationOpen, setModerationOpen] = useState(false);
   const [pendingPosts, setPendingPosts] = useState<CommunityPost[]>([]);
+  const [pendingPage, setPendingPage] = useState(0);
+  const [hasMorePendingPosts, setHasMorePendingPosts] = useState(false);
+  const [isLoadingMorePendingPosts, setLoadingMorePendingPosts] =
+    useState(false);
+  const [pendingLoadMoreError, setPendingLoadMoreError] = useState<
+    string | null
+  >(null);
   const [isPendingLoading, setPendingLoading] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
   const [moderationActionId, setModerationActionId] = useState<number | null>(
@@ -95,11 +110,18 @@ export function CommunityScreen({
   const [actionId, setActionId] = useState<number | null>(null);
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
   const [comments, setComments] = useState<CommunityComment[]>([]);
+  const [commentsPage, setCommentsPage] = useState(0);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [isLoadingMoreComments, setLoadingMoreComments] = useState(false);
+  const [commentsLoadMoreError, setCommentsLoadMoreError] = useState<
+    string | null
+  >(null);
   const [isCommentsLoading, setCommentsLoading] = useState(false);
   const [isCommentSaving, setCommentSaving] = useState(false);
   const [commentError, setCommentError] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
   const commentRequestId = useRef(0);
+  const pendingRequestId = useRef(0);
   const groupRequestId = useRef(0);
   const postRequestId = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -235,24 +257,66 @@ export function CommunityScreen({
 
   const loadPendingPosts = useCallback(async () => {
     if (!selectedGroup) return;
+    const requestId = ++pendingRequestId.current;
     setPendingLoading(true);
+    setLoadingMorePendingPosts(false);
+    setPendingLoadMoreError(null);
     setModerationError(null);
     try {
       const page = await getPendingCommunityPosts(
         accessToken,
         selectedGroup.id,
       );
+      if (requestId !== pendingRequestId.current) return;
       setPendingPosts(page.content);
+      setPendingPage(0);
+      setHasMorePendingPosts(page.last === false);
     } catch (requestError) {
+      if (requestId !== pendingRequestId.current) return;
       setModerationError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tải bài viết chờ duyệt.',
       );
     } finally {
-      setPendingLoading(false);
+      if (requestId === pendingRequestId.current) setPendingLoading(false);
     }
   }, [accessToken, selectedGroup]);
+
+  async function loadMorePendingPosts() {
+    if (
+      !selectedGroup ||
+      isPendingLoading ||
+      isLoadingMorePendingPosts ||
+      !hasMorePendingPosts
+    )
+      return;
+    const requestId = pendingRequestId.current;
+    const nextPage = pendingPage + 1;
+    setLoadingMorePendingPosts(true);
+    setPendingLoadMoreError(null);
+    try {
+      const page = await getPendingCommunityPosts(
+        accessToken,
+        selectedGroup.id,
+        nextPage,
+      );
+      if (requestId !== pendingRequestId.current) return;
+      setPendingPosts(current => appendUniqueById(current, page.content));
+      setPendingPage(nextPage);
+      setHasMorePendingPosts(page.last === false);
+    } catch (requestError) {
+      if (requestId === pendingRequestId.current)
+        setPendingLoadMoreError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm bài chờ duyệt.',
+        );
+    } finally {
+      if (requestId === pendingRequestId.current)
+        setLoadingMorePendingPosts(false);
+    }
+  }
 
   useEffect(() => {
     loadGroups();
@@ -262,12 +326,21 @@ export function CommunityScreen({
   }, [loadPosts]);
   useEffect(() => {
     commentRequestId.current += 1;
+    pendingRequestId.current += 1;
     setSelectedPostId(null);
     setComments([]);
+    setCommentsPage(0);
+    setHasMoreComments(false);
+    setLoadingMoreComments(false);
+    setCommentsLoadMoreError(null);
     setCommentError(null);
     setCommentsLoading(false);
     setModerationOpen(false);
     setPendingPosts([]);
+    setPendingPage(0);
+    setHasMorePendingPosts(false);
+    setLoadingMorePendingPosts(false);
+    setPendingLoadMoreError(null);
     setModerationError(null);
     setRejectingPostId(null);
     setRejectReason('');
@@ -458,6 +531,10 @@ export function CommunityScreen({
 
   async function openComments(post: CommunityPost) {
     const requestId = ++commentRequestId.current;
+    setCommentsPage(0);
+    setHasMoreComments(false);
+    setLoadingMoreComments(false);
+    setCommentsLoadMoreError(null);
     if (selectedPostId === post.id) {
       setSelectedPostId(null);
       setComments([]);
@@ -472,6 +549,7 @@ export function CommunityScreen({
       const page = await getCommunityPostComments(accessToken, post.id);
       if (requestId === commentRequestId.current) {
         setComments(page.content);
+        setHasMoreComments(page.last === false);
       }
     } catch (requestError) {
       if (requestId === commentRequestId.current) {
@@ -485,6 +563,41 @@ export function CommunityScreen({
       if (requestId === commentRequestId.current) {
         setCommentsLoading(false);
       }
+    }
+  }
+
+  async function loadMoreComments() {
+    if (
+      selectedPostId === null ||
+      isCommentsLoading ||
+      isLoadingMoreComments ||
+      !hasMoreComments
+    )
+      return;
+    const requestId = commentRequestId.current;
+    const postId = selectedPostId;
+    const nextPage = commentsPage + 1;
+    setLoadingMoreComments(true);
+    setCommentsLoadMoreError(null);
+    try {
+      const page = await getCommunityPostComments(
+        accessToken,
+        postId,
+        nextPage,
+      );
+      if (requestId !== commentRequestId.current) return;
+      setComments(current => appendUniqueById(current, page.content));
+      setCommentsPage(nextPage);
+      setHasMoreComments(page.last === false);
+    } catch (requestError) {
+      if (requestId === commentRequestId.current)
+        setCommentsLoadMoreError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Không thể tải thêm bình luận.',
+        );
+    } finally {
+      if (requestId === commentRequestId.current) setLoadingMoreComments(false);
     }
   }
 
@@ -1105,12 +1218,37 @@ export function CommunityScreen({
                         )}
                       </View>
                     ))
-                  ) : (
+                  ) : !moderationError ? (
                     <Empty
                       colors={colors}
                       text="Không có bài viết đang chờ duyệt."
                     />
-                  )}
+                  ) : null}
+                  {pendingLoadMoreError ? (
+                    <Text
+                      accessibilityRole="alert"
+                      style={[styles.error, { color: colors.error }]}
+                    >
+                      {pendingLoadMoreError}
+                    </Text>
+                  ) : null}
+                  {hasMorePendingPosts ? (
+                    <Pressable
+                      accessibilityLabel="Tải thêm bài chờ duyệt"
+                      accessibilityRole="button"
+                      disabled={isLoadingMorePendingPosts}
+                      onPress={loadMorePendingPosts}
+                      style={styles.morePosts}
+                    >
+                      <Text
+                        style={[styles.joinText, { color: colors.primary }]}
+                      >
+                        {isLoadingMorePendingPosts
+                          ? 'Đang tải…'
+                          : 'Tải thêm bài chờ duyệt'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </ScrollView>
               ) : null}
               {!isModerationOpen && isFormOpen ? (
@@ -1157,9 +1295,13 @@ export function CommunityScreen({
                           draft={commentDraft}
                           error={commentError}
                           isLoading={isCommentsLoading}
+                          hasMore={hasMoreComments}
+                          isLoadingMore={isLoadingMoreComments}
+                          loadMoreError={commentsLoadMoreError}
                           isSaving={isCommentSaving}
                           onChangeDraft={setCommentDraft}
                           onSave={saveComment}
+                          onLoadMore={loadMoreComments}
                           onReport={reportComment}
                         />
                       ) : null}
@@ -1462,9 +1604,13 @@ function CommentsPanel({
   draft,
   error,
   isLoading,
+  hasMore,
+  isLoadingMore,
+  loadMoreError,
   isSaving,
   onChangeDraft,
   onSave,
+  onLoadMore,
   onReport,
 }: {
   colors: MediCareColors;
@@ -1472,9 +1618,13 @@ function CommentsPanel({
   draft: string;
   error: string | null;
   isLoading: boolean;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMoreError: string | null;
   isSaving: boolean;
   onChangeDraft: (value: string) => void;
   onSave: () => void;
+  onLoadMore: () => void;
   onReport: (comment: CommunityComment) => void;
 }) {
   return (
@@ -1523,13 +1673,34 @@ function CommentsPanel({
             </View>
           ))}
         </View>
-      ) : (
+      ) : !error ? (
         <Text
           style={[styles.emptyCommentText, { color: colors.textSecondary }]}
         >
           Chưa có bình luận. Hãy là người đầu tiên chia sẻ.
         </Text>
-      )}
+      ) : null}
+      {loadMoreError ? (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, { color: colors.error }]}
+        >
+          {loadMoreError}
+        </Text>
+      ) : null}
+      {hasMore ? (
+        <Pressable
+          accessibilityLabel="Tải thêm bình luận"
+          accessibilityRole="button"
+          disabled={isLoadingMore}
+          onPress={onLoadMore}
+          style={styles.morePosts}
+        >
+          <Text style={[styles.joinText, { color: colors.primary }]}>
+            {isLoadingMore ? 'Đang tải…' : 'Tải thêm bình luận'}
+          </Text>
+        </Pressable>
+      ) : null}
       {error ? (
         <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
       ) : null}
@@ -1621,6 +1792,7 @@ function Empty({
       </Text>
       {actionLabel && onAction ? (
         <Pressable
+          accessibilityLabel={actionLabel}
           accessibilityRole="button"
           onPress={onAction}
           style={({ pressed }) => [

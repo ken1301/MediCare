@@ -233,6 +233,42 @@ describe('P0 screen component states', () => {
     expect(onOpenBooking).toHaveBeenCalledTimes(1);
   });
 
+  it('counts pending DOCTOR bookings beyond the first page', async () => {
+    (getDoctorBookings as jest.Mock)
+      .mockResolvedValueOnce({
+        content: [{ id: 1, status: 'ACTIVE' }],
+        totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        content: [{ id: 31, status: 'PENDING' }],
+        totalPages: 2,
+      });
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          accessToken="access-token"
+          colors={colors}
+          displayName="Bác sĩ thử nghiệm"
+          role="DOCTOR"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={jest.fn()}
+          onOpenAppointment={jest.fn()}
+          onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
+        />,
+      );
+    });
+
+    expect(getDoctorBookings).toHaveBeenNthCalledWith(1, 'access-token');
+    expect(getDoctorBookings).toHaveBeenNthCalledWith(2, 'access-token', 1);
+    expect(
+      renderer!.root.findAllByProps({ children: '1 yêu cầu đang chờ' }),
+    ).not.toHaveLength(0);
+  });
+
   it('shows only real next-day tasks and summarizes today by care domain', async () => {
     (getDashboardOverview as jest.Mock).mockResolvedValue({
       todayTasks: [

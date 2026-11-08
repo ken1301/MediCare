@@ -513,6 +513,7 @@ function App() {
               />
             ) : activeOverlay === 'family-chat' && selectedFamilyChat ? (
               <FamilyChatScreen
+                key={selectedFamilyChat.id}
                 accessToken={session.accessToken}
                 colors={colors}
                 currentUserId={session.user.id}

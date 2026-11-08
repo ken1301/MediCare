@@ -1,7 +1,9 @@
 import {
   FamilyChatSocket,
+  getFamilyChatMessages,
   type FamilyChatMessage,
 } from '../src/api/familyChat';
+import * as http from '../src/api/http';
 import { sentStompFrames } from '../test-utils/stompTestUtils';
 
 class MockWebSocket {
@@ -54,9 +56,12 @@ describe('FamilyChatSocket', () => {
       user: { id: 7, name: 'Thành viên RN' },
     };
     webSocket.onmessage?.({
-      data: `MESSAGE\ndestination:/topic/family/12\n\n${JSON.stringify(
-        message,
-      )}\0`,
+      data: `MESSAGE\ndestination:/topic/family/12\n\n${JSON.stringify({
+        ...message,
+        id: undefined,
+        _id: 21,
+        user: { ...message.user, id: undefined, _id: 7 },
+      })}\0`,
     });
     expect(received).toEqual([message]);
     expect(socket.send(12, 'Con khỏe')).toBe(true);
@@ -69,5 +74,24 @@ describe('FamilyChatSocket', () => {
     expect(sentStompFrames(webSocket.send).at(-1)).toContain('DISCONNECT\n');
     expect(webSocket.close).toHaveBeenCalledTimes(1);
     expect(disconnected).not.toHaveBeenCalled();
+  });
+
+  it('normalizes backend _id fields in REST history', async () => {
+    jest.spyOn(http, 'requestJson').mockResolvedValueOnce({
+      content: [
+        {
+          _id: 21,
+          text: 'Tin thử',
+          createdAt: '2026-09-23T09:00:00Z',
+          user: { _id: 7, name: 'Thành viên RN' },
+        },
+      ],
+      number: 0,
+      totalPages: 1,
+      totalElements: 1,
+      last: true,
+    });
+    const page = await getFamilyChatMessages('test-token', 12);
+    expect(page.content[0]).toMatchObject({ id: 21, user: { id: 7 } });
   });
 });

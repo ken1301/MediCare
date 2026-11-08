@@ -476,8 +476,13 @@ function DoctorHomeScreen({
     setLoading(true);
     setError(null);
     try {
-      const page = await getDoctorBookings(accessToken);
-      setBookings(page.content);
+      const firstPage = await getDoctorBookings(accessToken);
+      const allBookings = [...firstPage.content];
+      for (let page = 1; page < (firstPage.totalPages ?? 1); page += 1) {
+        const nextPage = await getDoctorBookings(accessToken, page);
+        allBookings.push(...nextPage.content);
+      }
+      setBookings(allBookings);
     } catch (requestError) {
       setError(
         requestError instanceof ApiError

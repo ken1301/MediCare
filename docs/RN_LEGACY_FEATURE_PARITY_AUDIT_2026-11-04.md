@@ -1,5 +1,24 @@
 # Đối chiếu chức năng Android Kotlin → React Native
 
+## Cập nhật 2026-11-09 — kiểm tra parity và ổn định
+
+**Mục tiêu hiện hành:** client RN phục vụ demo local với dữ liệu tổng hợp; Kotlin legacy là nguồn tham chiếu chức năng, không phải client phát hành. Các snapshot ngày 04–05/11 bên dưới giữ làm lịch sử; nhận định “comment và hàng chờ chỉ có trang đầu” đã được xử lý trong source.
+
+| Luồng | Kết quả source hiện tại | Kiểm chứng |
+| --- | --- | --- |
+| DOCTOR Home | Đếm booking từ toàn bộ các trang `/doctor/bookings`, thay vì chỉ 30 booking đầu. | Jest có booking chờ ở trang 2. |
+| Cộng đồng HOST/MODERATOR | Hàng chờ duyệt và bình luận có nút tải trang sau, giữ mục cũ, tránh trùng ID và cho thử lại nếu trang sau lỗi. | Jest cho bài/bình luận trang 2. |
+| Chat gia đình | REST lịch sử theo đúng Spring `Page`, tải tin cũ, giữ room theo family, khử trùng lặp. Chuẩn hóa `_id` của backend thành `id` ở cả REST và WebSocket. | Đối chiếu `ChatController`/`ChatMessageResponse`; Jest cho REST và WebSocket. |
+| DOCTOR Profile | Nhãn dịch vụ “Phòng khám của tôi” khớp nghiệp vụ Kotlin. | Kiểm tra source và Jest. |
+
+**Gate kỹ thuật:** `Test-RnSource.ps1` pass đầy đủ: Prettier, TypeScript, ESLint, accessibility audit 221 nút/46 ô nhập, 49 Jest suites/198 tests, Metro bundle, Android `lintDebug` và `assembleDebug`. APK đã cài và mở trên `emulator-5554`; DOCTOR Home hiển thị trạng thái lỗi backend có nút thử lại, không có crash trong logcat sau khởi chạy. Đây chưa phải E2E của các nghiệp vụ sau đăng nhập.
+
+**Sửa build:** theme `windowLightNavigationBar` được chuyển sang resource API 27; SDK/NDK trong source gate dùng `D:\Android\Sdk`. File `android/local.properties` trên máy demo (ignored) được escape dấu `:` của Windows để lint đọc đúng, không chứa secret.
+
+**Gate runtime đang chặn:** emulator `emulator-5554` đã online và MediCare RN ở foreground, nhưng Docker Desktop không gắn được `D:\DockerData\DockerDesktopWSL\main\ext4.vhdx` vào WSL (`E_ACCESSDENIED`), nên backend local chưa lên. Đã thử dừng Docker, `wsl --shutdown`, khởi động lại; lỗi vẫn lặp. Không sửa ACL, không reset Docker/volume/dữ liệu. Sau khi Docker khôi phục, cần chạy lại role E2E trên emulator cho Family, thuốc, booking, tư vấn/chat, cộng đồng và ADMIN, gồm loading/empty/error, phân trang và refresh. Chưa được đánh dấu hoàn tất parity runtime. Ảnh khởi chạy tại `RN_RUNTIME_EVIDENCE/parity-20261109/launch.png` (ignored, local).
+
+**Khoảng trống đã biết:** upload avatar chưa có media contract `avatars` ở BE; công tắc nhắc lịch từ Kotlin chưa có contract lưu cấu hình; chat tư vấn ở trang inbox sau có thể thiếu thẻ booking; AI/OCR cố ý tắt và thuộc phase riêng. Chưa nghiệm thu cho dữ liệu sức khỏe thật hoặc phát hành production.
+
 ## Cập nhật source ngày 2026-11-05
 
 **Phạm vi:** ứng dụng RN phục vụ demo local với dữ liệu tổng hợp. Bảng ngày 2026-11-04 phía dưới là snapshot lịch sử; trạng thái hiện hành ở đây có ưu tiên. Chưa xác nhận tương tác và hình ảnh trên emulator vì ADB không có thiết bị và Docker daemon không chạy trong lượt kiểm tra này.

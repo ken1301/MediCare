@@ -1,7 +1,6 @@
 import { WS_URL } from '../config/runtime';
 import { encodeStompFrame as frame } from './stompFrame';
 import { requestJson } from './http';
-import type { PageResponse } from './notifications';
 
 export type FamilyChatUser = {
   id: number;
@@ -17,11 +16,48 @@ export type FamilyChatMessage = {
   user: FamilyChatUser;
 };
 
-export function getFamilyChatMessages(accessToken: string, familyId: number) {
-  return requestJson<PageResponse<FamilyChatMessage>>(
-    `/families/${familyId}/messages?page=0&size=50`,
-    { accessToken },
-  );
+export type FamilyChatPage = {
+  content: FamilyChatMessage[];
+  number: number;
+  totalPages: number;
+  totalElements: number;
+  last: boolean;
+};
+
+type WireFamilyChatMessage = Omit<FamilyChatMessage, 'id' | 'user'> & {
+  id?: number;
+  _id?: number;
+  user: Omit<FamilyChatUser, 'id'> & { id?: number; _id?: number };
+};
+
+function normalizeMessage(message: WireFamilyChatMessage): FamilyChatMessage {
+  const id = message.id ?? message._id;
+  const userId = message.user?.id ?? message.user?._id;
+  if (typeof id !== 'number' || typeof userId !== 'number') {
+    throw new Error('Dữ liệu tin nhắn gia đình không hợp lệ.');
+  }
+  return {
+    id,
+    text: message.text,
+    createdAt: message.createdAt,
+    user: {
+      id: userId,
+      name: message.user.name,
+      avatar: message.user.avatar,
+      role: message.user.role,
+    },
+  };
+}
+
+export async function getFamilyChatMessages(
+  accessToken: string,
+  familyId: number,
+  page = 0,
+): Promise<FamilyChatPage> {
+  const response = await requestJson<
+    Omit<FamilyChatPage, 'content'> & { content: WireFamilyChatMessage[] }
+  >(`/families/${familyId}/messages?page=${page}&size=50`, { accessToken });
+  return { ...response, content: response.content.map(normalizeMessage) };
 }
 
 export type FamilyChatSocketHandlers = {
@@ -65,7 +101,9 @@ export class FamilyChatSocket {
         handlers.onConnected();
       } else if (parsed.command === 'MESSAGE' && parsed.body) {
         try {
-          handlers.onMessage(JSON.parse(parsed.body) as FamilyChatMessage);
+          handlers.onMessage(
+            normalizeMessage(JSON.parse(parsed.body) as WireFamilyChatMessage),
+          );
         } catch {
           handlers.onError('Dữ liệu tin nhắn gia đình không hợp lệ.');
         }

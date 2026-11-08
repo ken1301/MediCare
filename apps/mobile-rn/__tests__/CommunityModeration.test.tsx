@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import {
   approveCommunityPost,
   getCommunityGroupPreview,
+  getCommunityPostComments,
   getCommunityPosts,
   getMyCommunityGroups,
   getMyCommunityPosts,
@@ -116,6 +117,7 @@ describe('community host moderation', () => {
       content: [pendingPost],
       totalElements: 1,
     });
+    (getCommunityPostComments as jest.Mock).mockResolvedValue(emptyPage);
     (approveCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (rejectCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (getMyCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
@@ -152,6 +154,127 @@ describe('community host moderation', () => {
 
     expect(approveCommunityPost).toHaveBeenCalledWith('access-token', 41);
     expect(getPendingCommunityPosts).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the next moderation page without losing the first page', async () => {
+    (getPendingCommunityPosts as jest.Mock)
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [pendingPost],
+        last: false,
+      })
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [{ ...pendingPost, id: 42, title: 'Bài trang hai' }],
+        last: true,
+      });
+    const renderer = await openGroupCommunity();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Mở hàng chờ duyệt bài viết' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tải thêm bài chờ duyệt' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(getPendingCommunityPosts).toHaveBeenCalledWith('access-token', 9, 1);
+    expect(
+      renderer.root.findAllByProps({ children: 'Bài cần duyệt' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'Bài trang hai' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('loads older comments and preserves existing comments', async () => {
+    (getCommunityPosts as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [{ ...pendingPost, status: 'PUBLISHED', commentCount: 2 }],
+    });
+    (getCommunityPostComments as jest.Mock)
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [{ id: 1, content: 'Bình luận đầu', authorName: 'A' }],
+        last: false,
+      })
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [{ id: 2, content: 'Bình luận tiếp', authorName: 'B' }],
+        last: true,
+      });
+    const renderer = await openGroupCommunity();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Mở bình luận cho Bài cần duyệt' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tải thêm bình luận' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(getCommunityPostComments).toHaveBeenCalledWith(
+      'access-token',
+      41,
+      1,
+    );
+    expect(
+      renderer.root.findAllByProps({ children: 'Bình luận đầu' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'Bình luận tiếp' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('keeps moderation items when loading the next page fails and can retry', async () => {
+    (getPendingCommunityPosts as jest.Mock)
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [pendingPost],
+        last: false,
+      })
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({
+        ...emptyPage,
+        content: [{ ...pendingPost, id: 42, title: 'Bài thử lại' }],
+        last: true,
+      });
+    const renderer = await openGroupCommunity();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Mở hàng chờ duyệt bài viết' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tải thêm bài chờ duyệt' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(
+      renderer.root.findAllByProps({ children: 'Bài cần duyệt' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Không thể tải thêm bài chờ duyệt.',
+      }).length,
+    ).toBeGreaterThan(0);
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tải thêm bài chờ duyệt' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(
+      renderer.root.findAllByProps({ children: 'Bài thử lại' }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('requires a reason before a host rejects a pending post', async () => {
