@@ -364,6 +364,9 @@ describe('legacy visual hierarchy contracts', () => {
       }),
     ).toHaveLength(0);
     expect(
+      renderer!.root.findAllByProps({ children: 'BS. RN Offline Doctor' }),
+    ).toHaveLength(0);
+    expect(
       renderer!.root.findAllByProps({
         accessibilityLabel: 'Mở tư vấn với RN Pending Doctor',
       }),
@@ -416,6 +419,60 @@ describe('legacy visual hierarchy contracts', () => {
         .props.onPress(),
     );
     expect(openConsultation).toHaveBeenCalledWith({ id: 301 });
+  });
+
+  it('shows a booking once when the same consultation is also in the inbox', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 301,
+          patientId: 2,
+          patientFullName: 'Bệnh nhân',
+          doctorId: 3,
+          doctorFullName: 'Bác sĩ A',
+          requestType: 'ONLINE_CHAT',
+          status: 'ACTIVE',
+          healthProfileName: 'Bé Na',
+        },
+      ],
+    });
+    (getConsultationInbox as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 91,
+          latestBookingId: 301,
+          patientId: 2,
+          patientFullName: 'Bệnh nhân',
+          doctorId: 3,
+          doctorFullName: 'Bác sĩ A',
+          status: 'ACTIVE',
+        },
+      ],
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          onOpenConsultation={jest.fn()}
+        />,
+      );
+    });
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Mở hội thoại Bác sĩ A',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'BS. Bác sĩ A' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'Hồ sơ · Bé Na' }).length,
+    ).toBeGreaterThan(0);
   });
 
   it('tells doctors when a booking is waiting for their confirmation', async () => {

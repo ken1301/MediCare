@@ -17,6 +17,7 @@ import {
 } from '../api/booking';
 import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
+import { Glyph } from '../ui/Glyph';
 import {
   domainColors,
   radius,
@@ -108,17 +109,22 @@ export function MessagesScreen({
     load();
   }, [load]);
 
-  const pending = bookings.filter(
+  const consultations = bookings.filter(
+    item => item.requestType === 'ONLINE_CHAT',
+  );
+  const pending = consultations.filter(
     item => item.status.toUpperCase() === 'PENDING',
   );
-  const active = bookings.filter(item =>
+  const active = consultations.filter(item =>
     ['ACTIVE', 'APPROVED'].includes(item.status.toUpperCase()),
   );
-  const ended = bookings.filter(item =>
+  const ended = consultations.filter(item =>
     ['COMPLETED', 'CANCELLED', 'REJECTED', 'RESTRICTED'].includes(
       item.status.toUpperCase(),
     ),
   );
+  const bookingIds = new Set(consultations.map(item => item.id));
+  const inboxOnly = inbox.filter(item => !bookingIds.has(item.latestBookingId));
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -146,12 +152,12 @@ export function MessagesScreen({
           <ActivityIndicator color={colors.primary} style={styles.loader} />
         ) : (
           <>
-            {inbox.length ? (
+            {inboxOnly.length || moreInbox ? (
               <View style={styles.section}>
                 <Text style={[styles.sectionTitle, { color: colors.primary }]}>
                   Tin nhắn gần đây
                 </Text>
-                {inbox.map(item => (
+                {inboxOnly.map(item => (
                   <Pressable
                     key={item.id}
                     accessibilityRole="button"
@@ -164,7 +170,7 @@ export function MessagesScreen({
                       onOpenConsultation({ id: item.latestBookingId })
                     }
                     style={[
-                      styles.bookingCard,
+                      styles.threadRow,
                       { backgroundColor: colors.surface },
                     ]}
                   >
@@ -185,6 +191,7 @@ export function MessagesScreen({
                         {statusLabel(item.status)}
                       </Text>
                     </View>
+                    <Glyph name="arrowRight" color={colors.primary} size={20} />
                   </Pressable>
                 ))}
                 {moreInbox ? (
@@ -208,18 +215,6 @@ export function MessagesScreen({
               role={role}
               onOpen={onOpenConsultation}
             />
-            {moreBookings ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Tải thêm lịch sử tư vấn"
-                disabled={loadingMore}
-                onPress={() => loadMore('booking')}
-              >
-                <Text style={[styles.retry, { color: colors.primary }]}>
-                  Tải thêm lịch sử
-                </Text>
-              </Pressable>
-            ) : null}
             <BookingSection
               bookings={active}
               colors={colors}
@@ -234,7 +229,19 @@ export function MessagesScreen({
               role={role}
               onOpen={onOpenConsultation}
             />
-            {bookings.length === 0 ? (
+            {moreBookings ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tải thêm lịch sử tư vấn"
+                disabled={loadingMore}
+                onPress={() => loadMore('booking')}
+              >
+                <Text style={[styles.retry, { color: colors.primary }]}>
+                  Tải thêm lịch sử
+                </Text>
+              </Pressable>
+            ) : null}
+            {consultations.length === 0 && inbox.length === 0 ? (
               <View
                 style={[styles.emptyCard, { backgroundColor: colors.surface }]}
               >
@@ -478,6 +485,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     elevation: 1,
+  },
+  threadRow: {
+    minHeight: 68,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   avatar: {
     width: 54,

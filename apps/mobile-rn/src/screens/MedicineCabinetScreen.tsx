@@ -21,6 +21,7 @@ import {
 } from '../api/cabinet';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { Glyph } from '../ui/Glyph';
 import {
   displayIsoDate,
   parseDisplayDate,
@@ -30,6 +31,7 @@ import {
   radius,
   spacing,
   typography,
+  domainColors,
   type MediCareColors,
 } from '../theme/tokens';
 
@@ -226,13 +228,32 @@ export function MedicineCabinetScreen({
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Button label="Quay lại gia đình" colors={colors} onPress={onBack} />
-      <Text style={[styles.title, { color: colors.text }]}>
-        Tủ thuốc gia đình
-      </Text>
-      <Text style={[styles.body, { color: colors.textSecondary }]}>
-        Theo dõi số lượng và hạn dùng của thuốc trong gia đình.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Quay lại gia đình"
+        onPress={onBack}
+        style={styles.backLink}
+      >
+        <Glyph name="arrowLeft" color={colors.primary} size={20} />
+        <Text style={[styles.label, { color: colors.primary }]}>Gia đình</Text>
+      </Pressable>
+      <View style={styles.heading}>
+        <View style={[styles.headingIcon, { backgroundColor: colors.surface }]}>
+          <Glyph
+            name="medicine"
+            color={domainColors.medication.primary}
+            size={28}
+          />
+        </View>
+        <View style={styles.headingText}>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Tủ thuốc gia đình
+          </Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            Theo dõi thuốc và hạn dùng của cả nhà
+          </Text>
+        </View>
+      </View>
       <Button
         label="Xem lịch uống thuốc"
         colors={colors}
@@ -258,33 +279,49 @@ export function MedicineCabinetScreen({
         <ActivityIndicator color={colors.primary} />
       ) : null}
       {missing && familyId ? (
-        <View style={styles.stack}>
+        <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.section, { color: colors.text }]}>
+            Chưa có tủ thuốc
+          </Text>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
-            Gia đình chưa có tủ thuốc.
+            Tạo tủ thuốc để lưu tên, số lượng và hạn dùng của thuốc trong gia
+            đình.
           </Text>
           <Button
             label="Tạo tủ thuốc gia đình"
             colors={colors}
             onPress={makeCabinet}
             disabled={busy}
+            primary
           />
         </View>
       ) : null}
       {cabinet ? (
         <>
-          <Text style={[styles.section, { color: colors.text }]}>
-            {cabinet.name || 'Tủ thuốc'}
-          </Text>
-          <Button
-            label="Thêm thuốc vào tủ"
-            colors={colors}
-            onPress={() => {
-              setDraft(emptyDraft());
-              setEditingId('new');
-              setError(null);
-            }}
-            disabled={busy}
-          />
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.section, { color: colors.text }]}>
+              {cabinet.name && cabinet.name !== 'Tủ thuốc gia đình'
+                ? cabinet.name
+                : 'Thuốc đang lưu'}
+            </Text>
+            <Text style={[styles.body, { color: colors.textSecondary }]}>
+              {medicines.length}
+              {hasMore ? '+' : ''} thuốc
+            </Text>
+          </View>
+          {editingId === null ? (
+            <Button
+              label="Thêm thuốc vào tủ"
+              colors={colors}
+              onPress={() => {
+                setDraft(emptyDraft());
+                setEditingId('new');
+                setError(null);
+              }}
+              disabled={busy}
+              primary
+            />
+          ) : null}
           {editingId !== null ? (
             <View
               style={[
@@ -358,14 +395,28 @@ export function MedicineCabinetScreen({
                   colors={colors}
                   onPress={save}
                   disabled={busy}
+                  primary
                 />
               </View>
             </View>
           ) : null}
-          {!medicines.length && !loading ? (
-            <Text style={[styles.body, { color: colors.textSecondary }]}>
-              Tủ thuốc đang trống. Thêm thuốc để theo dõi tồn kho.
-            </Text>
+          {!medicines.length && !loading && editingId === null ? (
+            <View
+              style={[styles.emptyCard, { backgroundColor: colors.surface }]}
+            >
+              <Glyph
+                name="medicine"
+                color={domainColors.medication.primary}
+                size={32}
+              />
+              <Text style={[styles.section, { color: colors.text }]}>
+                Chưa lưu thuốc nào
+              </Text>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>
+                Thêm thuốc để theo dõi số lượng và hạn dùng. Lịch uống thuốc
+                được quản lý riêng theo hồ sơ đang chăm sóc.
+              </Text>
+            </View>
           ) : null}
           {medicines.map(item => (
             <View
@@ -476,12 +527,15 @@ function Button({
   colors,
   onPress,
   disabled = false,
+  primary = false,
 }: {
   label: string;
   colors: MediCareColors;
   onPress: () => void;
   disabled?: boolean;
+  primary?: boolean;
 }) {
+  const background = { backgroundColor: colors.primary };
   return (
     <Pressable
       accessibilityRole="button"
@@ -492,10 +546,18 @@ function Button({
       style={[
         styles.button,
         { borderColor: colors.primary },
+        primary && background,
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.label, { color: colors.primary }]}>{label}</Text>
+      <Text
+        style={[
+          styles.label,
+          { color: primary ? colors.onPrimary : colors.primary },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -515,6 +577,34 @@ const styles = StyleSheet.create({
   label: typography.label,
   stack: { gap: spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  backLink: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headingIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headingText: { flex: 1, gap: spacing.xxs },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  emptyCard: {
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
   form: {
     borderWidth: 1,
     borderRadius: radius.md,

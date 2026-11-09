@@ -8,6 +8,8 @@ $script:Tokens = @{}
 $script:RefreshTokens = @{}
 $script:Results = [System.Collections.Generic.List[object]]::new()
 $script:State = @{}
+# This suite mutates seeded synthetic accounts. Run once against a fresh local QA database;
+# repeated runs can hit the auth rate limit and duplicate invitation/profile fixtures.
 
 function Invoke-MediCareApi {
     param([string]$Actor, [string]$Method, [string]$Path, $Body = $null)
@@ -68,6 +70,10 @@ function Login-TestActor {
 }
 
 try {
+    $suiteStartVietnam = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7))
+    if ($suiteStartVietnam.Hour -eq 23 -and $suiteStartVietnam.Minute -ge 30) {
+        throw 'Run the one-shot E2E suite before 23:30 Vietnam time so medication check-in has a future slot today.'
+    }
     $response = Invoke-MediCareApi '' 'GET' '/auth/me'
     Check-Status 'auth.anonymous-denied' $response @(401, 403) | Out-Null
 
@@ -128,11 +134,18 @@ try {
     Check-Status 'profile.family-list-readback' $response @(200) | Out-Null
     Check-Value 'profile.dependent-in-family-list' (@($response.Data.content | Where-Object id -eq $dependentId).Count -eq 1) | Out-Null
 
-    $today = (Get-Date).ToString('yyyy-MM-dd')
+    # MedicationService generates today's logs only for future slots in Asia/Ho_Chi_Minh.
+    # A fixed morning slot makes this check fail whenever the suite runs later in the day.
+    $vietnamNow = [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(7))
+    $today = $vietnamNow.ToString('yyyy-MM-dd')
+    $futureSlot = $vietnamNow.AddMinutes(10)
+    if ($futureSlot.Date -ne $vietnamNow.Date) {
+        throw 'Medication E2E needs a future slot today; run this one-shot suite before 23:50 Vietnam time.'
+    }
     $response = Invoke-MediCareApi 'patient' 'POST' "/health-profiles/$dependentId/medications" @{
         medicineName = 'E2E synthetic vitamin'; dosage = '1 vien'; doseQuantity = 1; doseUnit = 'TABLET';
-        frequency = 'ONCE_DAILY'; timesPerDay = 1; timeSlots = @('08:00'); startDate = $today;
-        endDate = (Get-Date).AddDays(7).ToString('yyyy-MM-dd'); notes = 'Synthetic E2E only'
+        frequency = 'ONCE_DAILY'; timesPerDay = 1; timeSlots = @($futureSlot.ToString('HH:mm')); startDate = $today;
+        endDate = $vietnamNow.AddDays(7).ToString('yyyy-MM-dd'); notes = 'Synthetic E2E only'
     }
     Check-Status 'medication.create' $response @(201) | Out-Null
     $medicationId = [long]$response.Data.id
