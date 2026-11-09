@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -37,6 +37,7 @@ import {
 import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -68,7 +69,6 @@ export function CommunityScreen({
   currentUserId?: number;
   role: AuthSession['user']['role'];
 }) {
-  const { fontScale } = useWindowDimensions();
   const [section, setSection] = useState<'wiki' | 'groups'>('wiki');
   const [showGroupRequest, setShowGroupRequest] = useState(false);
   const [showGovernance, setShowGovernance] = useState(false);
@@ -97,6 +97,7 @@ export function CommunityScreen({
   const [selectedGroup, setSelectedGroup] = useState<CommunityGroup | null>(
     null,
   );
+  const pendingInitialGroupId = useRef(initialGroupId);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postMode, setPostMode] = useState<'feed' | 'mine'>('feed');
   const [postPage, setPostPage] = useState(0);
@@ -144,13 +145,16 @@ export function CommunityScreen({
       setGroups(page.content);
       setGroupPage(0);
       setHasMoreGroups(page.last === false);
-      setSelectedGroup(current =>
-        initialGroupId && page.content.some(item => item.id === initialGroupId)
-          ? page.content.find(item => item.id === initialGroupId) || null
-          : current && page.content.some(item => item.id === current.id)
-          ? current
-          : page.content[0] || null,
-      );
+      setSelectedGroup(current => {
+        if (current) {
+          return page.content.find(item => item.id === current.id) || current;
+        }
+        const initial = page.content.find(
+          item => item.id === pendingInitialGroupId.current,
+        );
+        if (initial) pendingInitialGroupId.current = undefined;
+        return initial || null;
+      });
     } catch (requestError) {
       if (requestId !== groupRequestId.current) return;
       setError(
@@ -161,7 +165,7 @@ export function CommunityScreen({
     } finally {
       if (requestId === groupRequestId.current) setLoading(false);
     }
-  }, [accessToken, initialGroupId, mode]);
+  }, [accessToken, mode]);
 
   async function loadMoreGroups() {
     if (loadingMoreGroups || !hasMoreGroups) return;
@@ -325,6 +329,23 @@ export function CommunityScreen({
     loadPosts();
   }, [loadPosts]);
   useEffect(() => {
+    if (
+      section !== 'groups' ||
+      !selectedGroup ||
+      showGovernance ||
+      showGroupRequest
+    )
+      return;
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        setSelectedGroup(null);
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [section, selectedGroup, showGovernance, showGroupRequest]);
+  useEffect(() => {
     commentRequestId.current += 1;
     pendingRequestId.current += 1;
     setSelectedPostId(null);
@@ -419,7 +440,7 @@ export function CommunityScreen({
     try {
       const joined = await joinCommunityGroup(accessToken, group.id);
       setSelectedGroup({ ...group, ...joined, joined: true });
-      await loadGroups();
+      setMode('mine');
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -749,612 +770,713 @@ export function CommunityScreen({
     );
   }
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <CommunityTabs colors={colors} section={section} onChange={setSection} />
-      <View style={styles.header}>
-        <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>Cộng đồng</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Chia sẻ kiến thức sức khỏe
-          </Text>
-        </View>
-        <Glyph name="community" color={colors.primary} size={30} />
+  if (!selectedGroup) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <CommunityTabs
+          colors={colors}
+          section={section}
+          onChange={setSection}
+        />
+        <GroupLanding
+          colors={colors}
+          role={role}
+          mode={mode}
+          onModeChange={setMode}
+          groups={groups}
+          isLoading={isLoading}
+          error={error}
+          onRetry={loadGroups}
+          onSelect={group => {
+            setSelectedGroup(group);
+            setPostMode('feed');
+          }}
+          onJoin={join}
+          actionId={actionId}
+          hasMore={hasMoreGroups}
+          loadingMore={loadingMoreGroups}
+          onLoadMore={loadMoreGroups}
+          onRequestGroup={() => setShowGroupRequest(true)}
+        />
       </View>
-      {role === 'DOCTOR' ? (
+    );
+  }
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.detailContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Quay lại danh sách nhóm"
+        onPress={() => setSelectedGroup(null)}
+        style={styles.groupBack}
+      >
+        <Glyph name="arrowLeft" color={colors.primary} size={20} />
+        <Text style={[styles.joinText, { color: colors.primary }]}>
+          Hội nhóm
+        </Text>
+      </Pressable>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, { color: colors.error }]}
+        >
+          {error}
+        </Text>
+      ) : null}
+      <View style={styles.detailIntro}>
+        <Text style={[styles.detailTitle, { color: colors.text }]}>
+          {selectedGroup.name}
+        </Text>
+        {selectedGroup.description ? (
+          <Text style={[styles.sectionMeta, { color: colors.textSecondary }]}>
+            {selectedGroup.description}
+          </Text>
+        ) : null}
+        <Text style={[styles.groupMeta, { color: colors.textMuted }]}>
+          {selectedGroup.memberCount} thành viên
+          {selectedGroup.category ? ` · ${selectedGroup.category}` : ''}
+          {selectedGroup.isPrivate ? ' · Riêng tư' : ''}
+        </Text>
+      </View>
+      <View style={styles.detailActions}>
+        {selectedGroup.joined ? (
+          <>
+            <Pressable
+              accessibilityLabel="Tạo bài viết"
+              accessibilityRole="button"
+              onPress={() => {
+                setEditingPostId(null);
+                setDraft({ title: '', content: '' });
+                setFormOpen(true);
+              }}
+              style={[
+                styles.detailPrimaryAction,
+                { backgroundColor: colors.primary },
+              ]}
+            >
+              <Glyph name="plus" color={colors.onPrimary} size={20} />
+              <Text style={[styles.joinText, { color: colors.onPrimary }]}>
+                Viết bài
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở quản trị thành viên nhóm"
+              onPress={() => setShowGovernance(true)}
+              style={[
+                styles.detailSecondaryAction,
+                { borderColor: colors.outline },
+              ]}
+            >
+              <Glyph name="family" color={colors.primary} size={18} />
+              <Text style={[styles.joinText, { color: colors.primary }]}>
+                Thành viên
+              </Text>
+            </Pressable>
+          </>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Tham gia nhóm ${selectedGroup.name}`}
+            disabled={actionId !== null}
+            onPress={() => join(selectedGroup)}
+            style={[
+              styles.detailPrimaryAction,
+              { backgroundColor: colors.primary },
+            ]}
+          >
+            <Text style={[styles.joinText, { color: colors.onPrimary }]}>
+              Tham gia nhóm
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {selectedGroup.joined ? (
+        <View style={[styles.feedTabs, { borderColor: colors.surfaceMuted }]}>
+          {(['feed', 'mine'] as const).map(item => (
+            <Pressable
+              key={item}
+              accessibilityRole="tab"
+              accessibilityLabel={
+                item === 'feed' ? 'Bảng tin nhóm' : 'Bài của tôi'
+              }
+              accessibilityState={{ selected: postMode === item }}
+              onPress={() => setPostMode(item)}
+              style={styles.feedTab}
+            >
+              <Text
+                style={[
+                  styles.feedTabText,
+                  {
+                    color:
+                      postMode === item ? colors.primary : colors.textSecondary,
+                  },
+                ]}
+              >
+                {item === 'feed' ? 'Bảng tin' : 'Bài của tôi'}
+              </Text>
+              <View
+                style={[
+                  styles.groupModeIndicator,
+                  { backgroundColor: colors.primary },
+                  postMode !== item && styles.transparentIndicator,
+                ]}
+              />
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {canModerate ? (
         <Pressable
+          accessibilityLabel={
+            isModerationOpen
+              ? 'Ẩn hàng chờ duyệt bài viết'
+              : 'Mở hàng chờ duyệt bài viết'
+          }
           accessibilityRole="button"
-          accessibilityLabel="Xin tạo nhóm cộng đồng"
-          onPress={() => setShowGroupRequest(true)}
-          style={[
+          accessibilityState={{ expanded: isModerationOpen }}
+          onPress={() => {
+            const nextOpen = !isModerationOpen;
+            setModerationOpen(nextOpen);
+            if (nextOpen) loadPendingPosts();
+          }}
+          style={({ pressed }) => [
             styles.moderationAccess,
-            { backgroundColor: colors.surface, borderColor: colors.outline },
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.outline,
+            },
+            pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.moderationTitle, { color: colors.primary }]}>
-            Xin tạo nhóm
+          <View style={styles.moderationAccessText}>
+            <Text style={[styles.moderationTitle, { color: colors.text }]}>
+              Bài viết chờ duyệt
+            </Text>
+            <Text
+              style={[styles.moderationHint, { color: colors.textSecondary }]}
+            >
+              {groupRole === 'HOST'
+                ? 'Quyền Host'
+                : groupRole === 'MODERATOR'
+                ? 'Quyền Moderator'
+                : 'Quản trị viên'}
+            </Text>
+          </View>
+          <Text style={[styles.moderationToggle, { color: colors.primary }]}>
+            {isModerationOpen ? 'Ẩn' : 'Mở'}
           </Text>
         </Pressable>
       ) : null}
-      <View style={styles.modeRow}>
+      {isModerationOpen ? (
+        <View style={styles.pendingList}>
+          {moderationError ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.error, { color: colors.error }]}
+            >
+              {moderationError}
+            </Text>
+          ) : null}
+          {isPendingLoading ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : pendingPosts.length ? (
+            pendingPosts.map(post => (
+              <View
+                key={post.id}
+                style={[
+                  styles.pendingCard,
+                  { backgroundColor: colors.surface },
+                ]}
+              >
+                <Text style={[styles.postTitle, { color: colors.text }]}>
+                  {post.title || 'Bài viết chưa có tiêu đề'}
+                </Text>
+                <Text
+                  style={[
+                    styles.moderationHint,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  {post.authorName || 'Thành viên'} · Chờ duyệt
+                </Text>
+                <Text style={[styles.postContent, { color: colors.text }]}>
+                  {post.content}
+                </Text>
+                {rejectingPostId === post.id ? (
+                  <View style={styles.rejectForm}>
+                    <TextInput
+                      accessibilityLabel="Lý do từ chối bài viết"
+                      onChangeText={setRejectReason}
+                      placeholder="Nêu ngắn gọn lý do từ chối"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.rejectInput,
+                        {
+                          backgroundColor: colors.background,
+                          borderColor: colors.outline,
+                          color: colors.text,
+                        },
+                      ]}
+                      value={rejectReason}
+                    />
+                    <View style={styles.pendingActions}>
+                      <Pressable
+                        accessibilityLabel="Hủy từ chối bài viết"
+                        accessibilityRole="button"
+                        disabled={moderationActionId !== null}
+                        onPress={() => {
+                          setRejectingPostId(null);
+                          setRejectReason('');
+                          setModerationError(null);
+                        }}
+                        style={[
+                          styles.pendingAction,
+                          { borderColor: colors.outline },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pendingActionText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          Hủy
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Xác nhận từ chối bài viết"
+                        accessibilityRole="button"
+                        disabled={
+                          !rejectReason.trim() || moderationActionId !== null
+                        }
+                        onPress={() => rejectPost(post)}
+                        style={[
+                          styles.pendingAction,
+                          { backgroundColor: colors.error },
+                          (!rejectReason.trim() ||
+                            moderationActionId !== null) &&
+                            styles.disabled,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pendingActionText,
+                            { color: colors.onPrimary },
+                          ]}
+                        >
+                          Từ chối
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={styles.pendingActions}>
+                    <Pressable
+                      accessibilityLabel={`Duyệt bài ${post.title || post.id}`}
+                      accessibilityRole="button"
+                      disabled={moderationActionId !== null}
+                      onPress={() => approvePost(post)}
+                      style={[
+                        styles.pendingAction,
+                        { backgroundColor: colors.success },
+                        moderationActionId !== null && styles.disabled,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pendingActionText,
+                          { color: colors.onPrimary },
+                        ]}
+                      >
+                        {moderationActionId === post.id
+                          ? 'Đang xử lý…'
+                          : 'Duyệt bài'}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityLabel={`Từ chối bài ${
+                        post.title || post.id
+                      }`}
+                      accessibilityRole="button"
+                      disabled={moderationActionId !== null}
+                      onPress={() => {
+                        setRejectingPostId(post.id);
+                        setRejectReason('');
+                        setModerationError(null);
+                      }}
+                      style={[
+                        styles.pendingAction,
+                        { borderColor: colors.error },
+                        moderationActionId !== null && styles.disabled,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pendingActionText,
+                          { color: colors.error },
+                        ]}
+                      >
+                        Từ chối
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+            ))
+          ) : !moderationError ? (
+            <Empty colors={colors} text="Không có bài viết đang chờ duyệt." />
+          ) : null}
+          {pendingLoadMoreError ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.error, { color: colors.error }]}
+            >
+              {pendingLoadMoreError}
+            </Text>
+          ) : null}
+          {hasMorePendingPosts ? (
+            <Pressable
+              accessibilityLabel="Tải thêm bài chờ duyệt"
+              accessibilityRole="button"
+              disabled={isLoadingMorePendingPosts}
+              onPress={loadMorePendingPosts}
+              style={styles.morePosts}
+            >
+              <Text style={[styles.joinText, { color: colors.primary }]}>
+                {isLoadingMorePendingPosts
+                  ? 'Đang tải…'
+                  : 'Tải thêm bài chờ duyệt'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {!isModerationOpen && isFormOpen ? (
+        <PostForm
+          colors={colors}
+          draft={draft}
+          isSaving={isSaving}
+          onCancel={() => {
+            setFormOpen(false);
+            setEditingPostId(null);
+          }}
+          isEditing={editingPostId !== null}
+          onChange={setDraft}
+          onSave={savePost}
+        />
+      ) : null}
+      {!isModerationOpen && isPostsLoading ? (
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
+      ) : !isModerationOpen && posts.length ? (
+        <View style={styles.postList}>
+          {posts.map(post => (
+            <React.Fragment key={post.id}>
+              <PostCard
+                colors={colors}
+                post={post}
+                actionId={actionId}
+                onLike={like}
+                onOpenComments={openComments}
+                onReport={reportPost}
+                canManage={
+                  currentUserId != null && post.authorId === currentUserId
+                }
+                onEdit={editPost}
+                onDelete={confirmDeletePost}
+              />
+              {selectedPostId === post.id ? (
+                <CommentsPanel
+                  colors={colors}
+                  comments={comments}
+                  draft={commentDraft}
+                  error={commentError}
+                  isLoading={isCommentsLoading}
+                  hasMore={hasMoreComments}
+                  isLoadingMore={isLoadingMoreComments}
+                  loadMoreError={commentsLoadMoreError}
+                  isSaving={isCommentSaving}
+                  onChangeDraft={setCommentDraft}
+                  onSave={saveComment}
+                  onLoadMore={loadMoreComments}
+                  onReport={reportComment}
+                />
+              ) : null}
+            </React.Fragment>
+          ))}
+          {hasMorePosts ? (
+            <Pressable
+              accessibilityLabel="Tải thêm bài viết"
+              accessibilityRole="button"
+              disabled={loadingMorePosts}
+              onPress={loadMorePosts}
+              style={styles.morePosts}
+            >
+              <Text style={[styles.joinText, { color: colors.primary }]}>
+                {loadingMorePosts ? 'Đang tải…' : 'Tải thêm bài viết'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : !isModerationOpen && !isFormOpen ? (
+        <Empty
+          colors={colors}
+          title={
+            selectedGroup.joined
+              ? 'Chưa có bài viết'
+              : 'Tham gia nhóm để xem bài viết'
+          }
+          text={
+            selectedGroup.joined
+              ? 'Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.'
+              : 'Bài viết sẽ hiển thị sau khi bạn tham gia nhóm.'
+          }
+          actionLabel={selectedGroup.joined ? 'Tạo bài viết' : undefined}
+          onAction={
+            selectedGroup.joined
+              ? () => {
+                  setEditingPostId(null);
+                  setDraft({ title: '', content: '' });
+                  setFormOpen(true);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function GroupLanding({
+  colors,
+  role,
+  mode,
+  onModeChange,
+  groups,
+  isLoading,
+  error,
+  onRetry,
+  onSelect,
+  onJoin,
+  actionId,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+  onRequestGroup,
+}: {
+  colors: MediCareColors;
+  role: AuthSession['user']['role'];
+  mode: 'mine' | 'discover';
+  onModeChange: (mode: 'mine' | 'discover') => void;
+  groups: CommunityGroup[];
+  isLoading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onSelect: (group: CommunityGroup) => void;
+  onJoin: (group: CommunityGroup) => void;
+  actionId: number | null;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
+  onRequestGroup: () => void;
+}) {
+  return (
+    <ScrollView
+      style={styles.landingScroll}
+      contentContainerStyle={styles.landingContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.landingHeader}>
+        <View style={styles.headerBody}>
+          <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Cộng đồng sức khỏe bạn quan tâm
+          </Text>
+        </View>
+        {role === 'DOCTOR' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xin tạo nhóm cộng đồng"
+            onPress={onRequestGroup}
+            style={styles.requestGroup}
+          >
+            <Glyph name="plus" color={colors.primary} size={18} />
+            <Text style={[styles.joinText, { color: colors.primary }]}>
+              Đề xuất
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[styles.groupModeRow, { borderColor: colors.surfaceMuted }]}>
         {(['mine', 'discover'] as const).map(item => (
           <Pressable
             key={item}
+            accessibilityRole="tab"
             accessibilityLabel={
               item === 'mine' ? 'Nhóm của tôi' : 'Khám phá nhóm'
             }
-            accessibilityRole="tab"
             accessibilityState={{ selected: mode === item }}
-            onPress={() => setMode(item)}
-            style={[
-              styles.modeButton,
-              {
-                backgroundColor:
-                  mode === item ? colors.primary : colors.surfaceLow,
-              },
-            ]}
+            onPress={() => onModeChange(item)}
+            style={styles.groupModeTab}
           >
             <Text
               style={[
-                styles.modeText,
+                styles.groupModeText,
                 {
-                  color:
-                    mode === item ? colors.onPrimary : colors.textSecondary,
+                  color: mode === item ? colors.primary : colors.textSecondary,
                 },
               ]}
             >
               {item === 'mine' ? 'Nhóm của tôi' : 'Khám phá'}
             </Text>
+            <View
+              style={[
+                styles.groupModeIndicator,
+                { backgroundColor: colors.primary },
+                mode !== item && styles.transparentIndicator,
+              ]}
+            />
           </Pressable>
         ))}
       </View>
+      <View style={styles.landingSectionHeading}>
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          {mode === 'mine' ? 'Nhóm đã tham gia' : 'Nhóm để khám phá'}
+        </Text>
+        {!isLoading && groups.length ? (
+          <Text style={[styles.groupMeta, { color: colors.textSecondary }]}>
+            {groups.length}
+            {hasMore ? '+' : ''} nhóm
+          </Text>
+        ) : null}
+      </View>
       {error ? (
-        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tải lại danh sách nhóm"
+          onPress={onRetry}
+        >
+          <Text
+            accessibilityRole="alert"
+            style={[styles.error, { color: colors.error }]}
+          >
+            {error} · Thử lại
+          </Text>
+        </Pressable>
       ) : null}
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
-      ) : (
-        <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={[
-              styles.groupScroller,
-              { height: 48 + (mode === 'discover' ? 84 : 64) * fontScale },
-            ]}
-            contentContainerStyle={styles.groupRow}
-          >
-            {groups.map(group => (
-              <View
-                key={group.id}
-                style={[
-                  styles.groupChip,
-                  {
-                    backgroundColor:
-                      selectedGroup?.id === group.id
-                        ? colors.primarySoft
-                        : colors.surface,
-                  },
-                ]}
-              >
+      ) : groups.length ? (
+        <View style={[styles.groupList, { backgroundColor: colors.surface }]}>
+          {groups.map((group, index) => (
+            <React.Fragment key={group.id}>
+              {index > 0 ? (
+                <View
+                  style={[
+                    styles.groupDivider,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                />
+              ) : null}
+              <View style={styles.groupListRow}>
                 <Pressable
-                  accessibilityLabel={`Chọn nhóm ${group.name}`}
                   accessibilityRole="button"
-                  onPress={() => setSelectedGroup(group)}
-                  style={styles.groupSelection}
+                  accessibilityLabel={`Chọn nhóm ${group.name}`}
+                  onPress={() => onSelect(group)}
+                  style={styles.groupListMain}
                 >
-                  <Text
-                    numberOfLines={2}
-                    style={[styles.groupName, { color: colors.text }]}
+                  <View
+                    style={[
+                      styles.groupAvatar,
+                      { backgroundColor: colors.primarySoft },
+                    ]}
                   >
-                    {group.name}
-                  </Text>
-                  <Text
-                    style={[styles.groupMeta, { color: colors.textSecondary }]}
-                  >
-                    {group.memberCount} thành viên
-                  </Text>
+                    <Glyph name="community" color={colors.primary} size={24} />
+                  </View>
+                  <View style={styles.groupListBody}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.groupListName, { color: colors.text }]}
+                    >
+                      {group.name}
+                    </Text>
+                    {group.description ? (
+                      <Text
+                        numberOfLines={2}
+                        style={[
+                          styles.groupListDescription,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {group.description}
+                      </Text>
+                    ) : null}
+                    <Text
+                      style={[styles.groupMeta, { color: colors.textMuted }]}
+                    >
+                      {group.memberCount} thành viên
+                      {group.category ? ` · ${group.category}` : ''}
+                      {group.isPrivate ? ' · Riêng tư' : ''}
+                    </Text>
+                  </View>
                 </Pressable>
                 {!group.joined && mode === 'discover' ? (
                   <Pressable
-                    accessibilityLabel={`Tham gia nhóm ${group.name}`}
                     accessibilityRole="button"
+                    accessibilityLabel={`Tham gia nhóm ${group.name}`}
                     disabled={actionId !== null}
-                    onPress={() => join(group)}
+                    onPress={() => onJoin(group)}
+                    style={[
+                      styles.groupJoinButton,
+                      { borderColor: colors.primary },
+                    ]}
                   >
                     <Text style={[styles.joinText, { color: colors.primary }]}>
                       Tham gia
                     </Text>
                   </Pressable>
-                ) : null}
+                ) : (
+                  <Glyph name="arrowRight" color={colors.textMuted} size={20} />
+                )}
               </View>
-            ))}
-            {hasMoreGroups ? (
-              <Pressable
-                accessibilityLabel="Tải thêm nhóm"
-                accessibilityRole="button"
-                disabled={loadingMoreGroups}
-                onPress={loadMoreGroups}
-                style={styles.groupMore}
-              >
-                <Text style={[styles.joinText, { color: colors.primary }]}>
-                  {loadingMoreGroups ? 'Đang tải…' : 'Tải thêm nhóm'}
-                </Text>
-              </Pressable>
-            ) : null}
-          </ScrollView>
-          {!selectedGroup ? (
-            <Empty
-              colors={colors}
-              title={groups.length ? 'Chọn một nhóm' : 'Chưa có nhóm nào'}
-              text={
-                groups.length
-                  ? 'Chọn nhóm phía trên để xem bảng tin.'
-                  : mode === 'mine'
-                  ? 'Bạn chưa tham gia nhóm nào. Hãy khám phá nhóm để bắt đầu.'
-                  : 'Chưa tìm thấy nhóm phù hợp lúc này.'
-              }
-              actionLabel={
-                groups.length
-                  ? undefined
-                  : mode === 'mine'
-                  ? 'Khám phá nhóm'
-                  : 'Tải lại danh sách'
-              }
-              onAction={
-                groups.length
-                  ? undefined
-                  : mode === 'mine'
-                  ? () => setMode('discover')
-                  : loadGroups
-              }
-            />
-          ) : (
-            <>
-              <View style={styles.sectionHeader}>
-                <View style={styles.headerBody}>
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                    {selectedGroup.name}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.sectionMeta,
-                      { color: colors.textSecondary },
-                    ]}
-                  >
-                    {selectedGroup.description || 'Bảng tin cộng đồng'}
-                  </Text>
-                </View>
-                {selectedGroup.joined ? (
-                  <Pressable
-                    accessibilityLabel="Tạo bài viết"
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setEditingPostId(null);
-                      setDraft({ title: '', content: '' });
-                      setFormOpen(true);
-                    }}
-                    style={[
-                      styles.addButton,
-                      { backgroundColor: colors.primary },
-                    ]}
-                  >
-                    <Text style={[styles.addText, { color: colors.onPrimary }]}>
-                      +
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-              {selectedGroup.joined ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mở quản trị thành viên nhóm"
-                  onPress={() => setShowGovernance(true)}
-                  style={[
-                    styles.moderationAccess,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.outline,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[styles.moderationTitle, { color: colors.primary }]}
-                  >
-                    Thành viên nhóm
-                  </Text>
-                </Pressable>
-              ) : null}
-              {selectedGroup.joined ? (
-                <View style={styles.modeRow}>
-                  {(['feed', 'mine'] as const).map(item => (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="tab"
-                      accessibilityLabel={
-                        item === 'feed' ? 'Bảng tin nhóm' : 'Bài của tôi'
-                      }
-                      accessibilityState={{ selected: postMode === item }}
-                      onPress={() => setPostMode(item)}
-                      style={[
-                        styles.modeButton,
-                        {
-                          backgroundColor:
-                            postMode === item
-                              ? colors.primary
-                              : colors.surfaceLow,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.modeText,
-                          {
-                            color:
-                              postMode === item
-                                ? colors.onPrimary
-                                : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {item === 'feed' ? 'Bảng tin' : 'Bài của tôi'}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
-              {canModerate ? (
-                <Pressable
-                  accessibilityLabel={
-                    isModerationOpen
-                      ? 'Ẩn hàng chờ duyệt bài viết'
-                      : 'Mở hàng chờ duyệt bài viết'
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: isModerationOpen }}
-                  onPress={() => {
-                    const nextOpen = !isModerationOpen;
-                    setModerationOpen(nextOpen);
-                    if (nextOpen) loadPendingPosts();
-                  }}
-                  style={({ pressed }) => [
-                    styles.moderationAccess,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.outline,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={styles.moderationAccessText}>
-                    <Text
-                      style={[styles.moderationTitle, { color: colors.text }]}
-                    >
-                      Bài viết chờ duyệt
-                    </Text>
-                    <Text
-                      style={[
-                        styles.moderationHint,
-                        { color: colors.textSecondary },
-                      ]}
-                    >
-                      {groupRole === 'HOST'
-                        ? 'Quyền Host'
-                        : groupRole === 'MODERATOR'
-                        ? 'Quyền Moderator'
-                        : 'Quản trị viên'}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[styles.moderationToggle, { color: colors.primary }]}
-                  >
-                    {isModerationOpen ? 'Ẩn' : 'Mở'}
-                  </Text>
-                </Pressable>
-              ) : null}
-              {isModerationOpen ? (
-                <ScrollView contentContainerStyle={styles.pendingList}>
-                  {moderationError ? (
-                    <Text
-                      accessibilityRole="alert"
-                      style={[styles.error, { color: colors.error }]}
-                    >
-                      {moderationError}
-                    </Text>
-                  ) : null}
-                  {isPendingLoading ? (
-                    <ActivityIndicator
-                      color={colors.primary}
-                      style={styles.loader}
-                    />
-                  ) : pendingPosts.length ? (
-                    pendingPosts.map(post => (
-                      <View
-                        key={post.id}
-                        style={[
-                          styles.pendingCard,
-                          { backgroundColor: colors.surface },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.postTitle, { color: colors.text }]}
-                        >
-                          {post.title || 'Bài viết chưa có tiêu đề'}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.moderationHint,
-                            { color: colors.textSecondary },
-                          ]}
-                        >
-                          {post.authorName || 'Thành viên'} · Chờ duyệt
-                        </Text>
-                        <Text
-                          style={[styles.postContent, { color: colors.text }]}
-                        >
-                          {post.content}
-                        </Text>
-                        {rejectingPostId === post.id ? (
-                          <View style={styles.rejectForm}>
-                            <TextInput
-                              accessibilityLabel="Lý do từ chối bài viết"
-                              onChangeText={setRejectReason}
-                              placeholder="Nêu ngắn gọn lý do từ chối"
-                              placeholderTextColor={colors.textMuted}
-                              style={[
-                                styles.rejectInput,
-                                {
-                                  backgroundColor: colors.background,
-                                  borderColor: colors.outline,
-                                  color: colors.text,
-                                },
-                              ]}
-                              value={rejectReason}
-                            />
-                            <View style={styles.pendingActions}>
-                              <Pressable
-                                accessibilityLabel="Hủy từ chối bài viết"
-                                accessibilityRole="button"
-                                disabled={moderationActionId !== null}
-                                onPress={() => {
-                                  setRejectingPostId(null);
-                                  setRejectReason('');
-                                  setModerationError(null);
-                                }}
-                                style={[
-                                  styles.pendingAction,
-                                  { borderColor: colors.outline },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.pendingActionText,
-                                    { color: colors.textSecondary },
-                                  ]}
-                                >
-                                  Hủy
-                                </Text>
-                              </Pressable>
-                              <Pressable
-                                accessibilityLabel="Xác nhận từ chối bài viết"
-                                accessibilityRole="button"
-                                disabled={
-                                  !rejectReason.trim() ||
-                                  moderationActionId !== null
-                                }
-                                onPress={() => rejectPost(post)}
-                                style={[
-                                  styles.pendingAction,
-                                  { backgroundColor: colors.error },
-                                  (!rejectReason.trim() ||
-                                    moderationActionId !== null) &&
-                                    styles.disabled,
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.pendingActionText,
-                                    { color: colors.onPrimary },
-                                  ]}
-                                >
-                                  Từ chối
-                                </Text>
-                              </Pressable>
-                            </View>
-                          </View>
-                        ) : (
-                          <View style={styles.pendingActions}>
-                            <Pressable
-                              accessibilityLabel={`Duyệt bài ${
-                                post.title || post.id
-                              }`}
-                              accessibilityRole="button"
-                              disabled={moderationActionId !== null}
-                              onPress={() => approvePost(post)}
-                              style={[
-                                styles.pendingAction,
-                                { backgroundColor: colors.success },
-                                moderationActionId !== null && styles.disabled,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.pendingActionText,
-                                  { color: colors.onPrimary },
-                                ]}
-                              >
-                                {moderationActionId === post.id
-                                  ? 'Đang xử lý…'
-                                  : 'Duyệt bài'}
-                              </Text>
-                            </Pressable>
-                            <Pressable
-                              accessibilityLabel={`Từ chối bài ${
-                                post.title || post.id
-                              }`}
-                              accessibilityRole="button"
-                              disabled={moderationActionId !== null}
-                              onPress={() => {
-                                setRejectingPostId(post.id);
-                                setRejectReason('');
-                                setModerationError(null);
-                              }}
-                              style={[
-                                styles.pendingAction,
-                                { borderColor: colors.error },
-                                moderationActionId !== null && styles.disabled,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.pendingActionText,
-                                  { color: colors.error },
-                                ]}
-                              >
-                                Từ chối
-                              </Text>
-                            </Pressable>
-                          </View>
-                        )}
-                      </View>
-                    ))
-                  ) : !moderationError ? (
-                    <Empty
-                      colors={colors}
-                      text="Không có bài viết đang chờ duyệt."
-                    />
-                  ) : null}
-                  {pendingLoadMoreError ? (
-                    <Text
-                      accessibilityRole="alert"
-                      style={[styles.error, { color: colors.error }]}
-                    >
-                      {pendingLoadMoreError}
-                    </Text>
-                  ) : null}
-                  {hasMorePendingPosts ? (
-                    <Pressable
-                      accessibilityLabel="Tải thêm bài chờ duyệt"
-                      accessibilityRole="button"
-                      disabled={isLoadingMorePendingPosts}
-                      onPress={loadMorePendingPosts}
-                      style={styles.morePosts}
-                    >
-                      <Text
-                        style={[styles.joinText, { color: colors.primary }]}
-                      >
-                        {isLoadingMorePendingPosts
-                          ? 'Đang tải…'
-                          : 'Tải thêm bài chờ duyệt'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </ScrollView>
-              ) : null}
-              {!isModerationOpen && isFormOpen ? (
-                <PostForm
-                  colors={colors}
-                  draft={draft}
-                  isSaving={isSaving}
-                  onCancel={() => {
-                    setFormOpen(false);
-                    setEditingPostId(null);
-                  }}
-                  isEditing={editingPostId !== null}
-                  onChange={setDraft}
-                  onSave={savePost}
-                />
-              ) : null}
-              {!isModerationOpen && isPostsLoading ? (
-                <ActivityIndicator
-                  color={colors.primary}
-                  style={styles.loader}
-                />
-              ) : !isModerationOpen && posts.length ? (
-                <ScrollView contentContainerStyle={styles.postList}>
-                  {posts.map(post => (
-                    <React.Fragment key={post.id}>
-                      <PostCard
-                        colors={colors}
-                        post={post}
-                        actionId={actionId}
-                        onLike={like}
-                        onOpenComments={openComments}
-                        onReport={reportPost}
-                        canManage={
-                          currentUserId != null &&
-                          post.authorId === currentUserId
-                        }
-                        onEdit={editPost}
-                        onDelete={confirmDeletePost}
-                      />
-                      {selectedPostId === post.id ? (
-                        <CommentsPanel
-                          colors={colors}
-                          comments={comments}
-                          draft={commentDraft}
-                          error={commentError}
-                          isLoading={isCommentsLoading}
-                          hasMore={hasMoreComments}
-                          isLoadingMore={isLoadingMoreComments}
-                          loadMoreError={commentsLoadMoreError}
-                          isSaving={isCommentSaving}
-                          onChangeDraft={setCommentDraft}
-                          onSave={saveComment}
-                          onLoadMore={loadMoreComments}
-                          onReport={reportComment}
-                        />
-                      ) : null}
-                    </React.Fragment>
-                  ))}
-                  {hasMorePosts ? (
-                    <Pressable
-                      accessibilityLabel="Tải thêm bài viết"
-                      accessibilityRole="button"
-                      disabled={loadingMorePosts}
-                      onPress={loadMorePosts}
-                      style={styles.morePosts}
-                    >
-                      <Text
-                        style={[styles.joinText, { color: colors.primary }]}
-                      >
-                        {loadingMorePosts ? 'Đang tải…' : 'Tải thêm bài viết'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </ScrollView>
-              ) : !isModerationOpen && !isFormOpen ? (
-                <Empty
-                  colors={colors}
-                  title={
-                    selectedGroup.joined
-                      ? 'Chưa có bài viết'
-                      : 'Tham gia nhóm để xem bài viết'
-                  }
-                  text={
-                    selectedGroup.joined
-                      ? 'Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.'
-                      : 'Bài viết sẽ hiển thị sau khi bạn tham gia nhóm.'
-                  }
-                  actionLabel={
-                    selectedGroup.joined ? 'Tạo bài viết' : 'Tham gia nhóm'
-                  }
-                  onAction={() => {
-                    if (selectedGroup.joined) {
-                      setEditingPostId(null);
-                      setDraft({ title: '', content: '' });
-                      setFormOpen(true);
-                    } else {
-                      join(selectedGroup);
-                    }
-                  }}
-                />
-              ) : null}
-            </>
-          )}
-        </>
-      )}
-    </View>
+            </React.Fragment>
+          ))}
+        </View>
+      ) : !error ? (
+        <Empty
+          colors={colors}
+          title={
+            mode === 'mine'
+              ? 'Chưa tham gia nhóm nào'
+              : 'Chưa có nhóm để khám phá'
+          }
+          text={
+            mode === 'mine'
+              ? 'Khám phá cộng đồng phù hợp rồi tham gia để xem bài viết.'
+              : 'Nhóm mới sẽ xuất hiện tại đây khi được mở.'
+          }
+          actionLabel={mode === 'mine' ? 'Khám phá nhóm' : 'Tải lại danh sách'}
+          onAction={mode === 'mine' ? () => onModeChange('discover') : onRetry}
+        />
+      ) : null}
+      {hasMore && !isLoading ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tải thêm nhóm"
+          disabled={loadingMore}
+          onPress={onLoadMore}
+          style={styles.groupMore}
+        >
+          <Text style={[styles.joinText, { color: colors.primary }]}>
+            {loadingMore ? 'Đang tải…' : 'Xem thêm nhóm'}
+          </Text>
+        </Pressable>
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -1497,55 +1619,113 @@ function PostCard({
   onEdit: (post: CommunityPost) => void;
   onDelete: (post: CommunityPost) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const author = post.authorName?.trim() || 'Thành viên';
+  const needsExpand = post.content.length > 220;
+  const status =
+    post.status === 'PENDING_APPROVAL'
+      ? 'Chờ duyệt'
+      : post.status === 'REJECTED'
+      ? 'Đã từ chối'
+      : null;
+
+  function openOptions() {
+    Alert.alert('Tùy chọn bài viết', post.title || 'Bài viết', [
+      ...(canManage
+        ? [
+            { text: 'Sửa', onPress: () => onEdit(post) },
+            {
+              text: 'Xóa',
+              onPress: () => onDelete(post),
+              style: 'destructive' as const,
+            },
+          ]
+        : []),
+      { text: 'Báo cáo', onPress: () => onReport(post) },
+      { text: 'Hủy', style: 'cancel' as const },
+    ]);
+  }
+
   return (
     <View style={[styles.postCard, { backgroundColor: colors.surface }]}>
+      <View style={styles.postAuthorRow}>
+        <View
+          style={[styles.postAvatar, { backgroundColor: colors.primarySoft }]}
+        >
+          <Text style={[styles.postAvatarText, { color: colors.primary }]}>
+            {author.charAt(0).toLocaleUpperCase('vi-VN')}
+          </Text>
+        </View>
+        <View style={styles.postAuthorBody}>
+          <Text
+            numberOfLines={1}
+            style={[styles.postAuthorName, { color: colors.text }]}
+          >
+            {author}
+          </Text>
+          <Text style={[styles.postMeta, { color: colors.textMuted }]}>
+            {formatDate(post.createdAt)}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Tùy chọn bài ${post.title || 'viết'}`}
+          onPress={openOptions}
+          style={styles.postMenu}
+        >
+          <Glyph name="more" color={colors.textSecondary} size={24} />
+        </Pressable>
+      </View>
+      {status ? (
+        <Text
+          style={[
+            styles.postStatus,
+            {
+              color:
+                status === 'Đã từ chối'
+                  ? colors.error
+                  : domainColors.appointment.primary,
+            },
+          ]}
+        >
+          {status}
+          {post.status === 'REJECTED' && post.rejectionReason
+            ? ` · ${post.rejectionReason}`
+            : ''}
+        </Text>
+      ) : null}
       <Text style={[styles.postTitle, { color: colors.text }]}>
         {post.title || 'Bài viết'}
       </Text>
-      <Text style={[styles.postMeta, { color: colors.textSecondary }]}>
-        {post.authorName || 'Thành viên'} · {formatDate(post.createdAt)}
-      </Text>
-      {post.status && post.status !== 'APPROVED' ? (
-        <Text style={[styles.postMeta, { color: colors.textSecondary }]}>
-          {post.status === 'PENDING_APPROVAL'
-            ? 'Chờ duyệt'
-            : post.status === 'REJECTED'
-            ? `Đã từ chối${
-                post.rejectionReason ? `: ${post.rejectionReason}` : ''
-              }`
-            : post.status}
-        </Text>
-      ) : null}
-      <Text style={[styles.postContent, { color: colors.text }]}>
+      <Text
+        numberOfLines={expanded ? undefined : 5}
+        style={[styles.postContent, { color: colors.textSecondary }]}
+      >
         {post.content}
       </Text>
-      <View style={styles.postActions}>
-        {canManage ? (
-          <>
-            <Pressable
-              accessibilityLabel={`Sửa bài ${post.title || post.id}`}
-              accessibilityRole="button"
-              disabled={actionId !== null}
-              onPress={() => onEdit(post)}
-              style={styles.actionButton}
-            >
-              <Text style={[styles.actionText, { color: colors.primary }]}>
-                Sửa
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel={`Xóa bài ${post.title || post.id}`}
-              accessibilityRole="button"
-              disabled={actionId !== null}
-              onPress={() => onDelete(post)}
-              style={styles.actionButton}
-            >
-              <Text style={[styles.actionText, { color: colors.error }]}>
-                Xóa
-              </Text>
-            </Pressable>
-          </>
-        ) : null}
+      {needsExpand ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            expanded ? 'Thu gọn bài viết' : 'Xem thêm bài viết'
+          }
+          onPress={() => setExpanded(value => !value)}
+          style={styles.postExpand}
+        >
+          <Text style={[styles.actionText, { color: colors.primary }]}>
+            {expanded ? 'Thu gọn' : 'Xem thêm'}
+          </Text>
+        </Pressable>
+      ) : null}
+      {post.tags ? (
+        <Text
+          numberOfLines={2}
+          style={[styles.postTags, { color: colors.primary }]}
+        >
+          {post.tags}
+        </Text>
+      ) : null}
+      <View style={[styles.postFooter, { borderColor: colors.surfaceMuted }]}>
         <Pressable
           accessibilityLabel={
             post.likedByMe ? 'Bỏ thích bài viết' : 'Thích bài viết'
@@ -1553,44 +1733,31 @@ function PostCard({
           accessibilityRole="button"
           disabled={actionId !== null}
           onPress={() => onLike(post)}
-          style={styles.actionButton}
+          style={styles.postFooterAction}
         >
-          <View style={styles.actionContent}>
-            <Glyph
-              name={post.likedByMe ? 'heart' : 'heartOutline'}
-              color={post.likedByMe ? colors.primary : colors.textSecondary}
-              size={18}
-            />
-            <Text
-              style={[
-                styles.actionText,
-                {
-                  color: post.likedByMe ? colors.primary : colors.textSecondary,
-                },
-              ]}
-            >
-              {post.likeCount}
-            </Text>
-          </View>
+          <Glyph
+            name={post.likedByMe ? 'heart' : 'heartOutline'}
+            color={post.likedByMe ? colors.primary : colors.textSecondary}
+            size={20}
+          />
+          <Text
+            style={[
+              styles.actionText,
+              { color: post.likedByMe ? colors.primary : colors.textSecondary },
+            ]}
+          >
+            Thích {post.likeCount}
+          </Text>
         </Pressable>
         <Pressable
           accessibilityLabel={`Mở bình luận cho ${post.title || 'bài viết'}`}
           accessibilityRole="button"
           onPress={() => onOpenComments(post)}
-          style={styles.actionButton}
+          style={styles.postFooterAction}
         >
+          <Glyph name="messages" color={colors.textSecondary} size={19} />
           <Text style={[styles.actionText, { color: colors.textSecondary }]}>
             Bình luận {post.commentCount}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityLabel={`Báo cáo ${post.title || 'bài viết'}`}
-          accessibilityRole="button"
-          onPress={() => onReport(post)}
-          style={styles.actionButton}
-        >
-          <Text style={[styles.actionText, { color: colors.textSecondary }]}>
-            Báo cáo
           </Text>
         </Pressable>
       </View>
@@ -1819,6 +1986,124 @@ function formatDate(value?: string) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: spacing.lg },
+  landingScroll: { flex: 1 },
+  landingContent: { gap: spacing.md, paddingBottom: spacing.xxl },
+  landingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  requestGroup: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+  },
+  groupModeRow: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  groupModeTab: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  groupModeText: { ...typography.label, paddingBottom: spacing.sm },
+  groupModeIndicator: { height: 3, alignSelf: 'stretch' },
+  landingSectionHeading: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  groupList: { borderRadius: radius.md, overflow: 'hidden' },
+  groupDivider: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
+  groupListRow: {
+    minHeight: 88,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  groupListMain: {
+    flex: 1,
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  groupAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupListBody: { flex: 1, gap: spacing.xxs },
+  groupListName: typography.section,
+  groupListDescription: typography.bodySmall,
+  groupJoinButton: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailContent: {
+    flexGrow: 1,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.sm,
+  },
+  groupBack: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  detailIntro: { gap: spacing.xs },
+  detailTitle: typography.headline,
+  detailActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginVertical: spacing.xs,
+  },
+  detailPrimaryAction: {
+    minHeight: 48,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  detailSecondaryAction: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  feedTabs: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  feedTab: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  feedTabText: { ...typography.label, paddingBottom: spacing.sm },
   primaryTabs: {
     height: 50,
     flexDirection: 'row',
@@ -1969,15 +2254,50 @@ const styles = StyleSheet.create({
   },
   saveText: typography.label,
   postList: { gap: spacing.md, paddingBottom: spacing.xxl },
-  postCard: { borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
+  postCard: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+  postAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  postAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  postAvatarText: typography.label,
+  postAuthorBody: { flex: 1 },
+  postAuthorName: typography.label,
+  postMenu: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  postStatus: typography.label,
   postTitle: typography.title,
   postMeta: typography.bodySmall,
-  postContent: { ...typography.body, marginTop: spacing.xs },
-  postActions: {
+  postContent: typography.body,
+  postExpand: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  postTags: typography.bodySmall,
+  postFooter: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.lg,
-    marginTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.xs,
+    gap: spacing.md,
+  },
+  postFooterAction: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   groupMore: {
     minHeight: 48,
@@ -1986,8 +2306,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   morePosts: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  actionButton: { minHeight: 48, justifyContent: 'center' },
-  actionContent: { alignItems: 'center', flexDirection: 'row', gap: 4 },
   actionText: typography.label,
   commentsPanel: {
     borderRadius: radius.md,

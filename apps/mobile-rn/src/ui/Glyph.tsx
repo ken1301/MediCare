@@ -29,7 +29,8 @@ type GlyphName =
   | 'shield'
   | 'flag'
   | 'search'
-  | 'dot';
+  | 'dot'
+  | 'more';
 
 type IconProps = {
   color: string;
@@ -605,5 +606,13 @@ function renderGlyph(name: GlyphName, props: IconProps) {
       );
     case 'dot':
       return <Circle cx="12" cy="12" fill={props.color} r="3" />;
+    case 'more':
+      return (
+        <>
+          <Circle cx="5" cy="12" fill={props.color} r="1.5" />
+          <Circle cx="12" cy="12" fill={props.color} r="1.5" />
+          <Circle cx="19" cy="12" fill={props.color} r="1.5" />
+        </>
+      );
   }
 }

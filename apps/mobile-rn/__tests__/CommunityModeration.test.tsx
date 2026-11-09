@@ -6,11 +6,13 @@ import {
   getCommunityGroupPreview,
   getCommunityPostComments,
   getCommunityPosts,
+  getDiscoverCommunityGroups,
   getMyCommunityGroups,
   getMyCommunityPosts,
   updateCommunityPost,
   deleteCommunityPost,
   getPendingCommunityPosts,
+  joinCommunityGroup,
   rejectCommunityPost,
 } from '../src/api/community';
 import { CommunityScreen } from '../src/screens/CommunityScreen';
@@ -95,6 +97,13 @@ async function openGroupCommunity() {
     await Promise.resolve();
     await Promise.resolve();
   });
+  await ReactTestRenderer.act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Chọn nhóm Sức khỏe gia đình' })
+      .props.onPress();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
   return renderer;
 }
 
@@ -121,8 +130,116 @@ describe('community host moderation', () => {
     (approveCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (rejectCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (getMyCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
+    (getDiscoverCommunityGroups as jest.Mock).mockResolvedValue(emptyPage);
+    (joinCommunityGroup as jest.Mock).mockResolvedValue(undefined);
     (updateCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (deleteCommunityPost as jest.Mock).mockResolvedValue(undefined);
+  });
+
+  it('keeps group discovery separate from the feed and returns to the list', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CommunityScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          currentUserId={7}
+        />,
+      );
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Hội nhóm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Bảng tin nhóm' }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Chọn nhóm Sức khỏe gia đình',
+      }),
+    ).not.toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Chọn nhóm Sức khỏe gia đình' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Bảng tin nhóm' }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Quay lại danh sách nhóm' })
+        .props.onPress();
+    });
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Chọn nhóm Sức khỏe gia đình',
+      }),
+    ).not.toHaveLength(0);
+  });
+
+  it('opens the joined group feed after joining from discovery', async () => {
+    const discoverGroup = {
+      id: 12,
+      name: 'Dinh dưỡng gia đình',
+      joined: false,
+      memberCount: 8,
+    };
+    (getDiscoverCommunityGroups as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [discoverGroup],
+    });
+    (joinCommunityGroup as jest.Mock).mockResolvedValue({
+      ...discoverGroup,
+      joined: true,
+      memberCount: 9,
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <CommunityScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          currentUserId={7}
+        />,
+      );
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Hội nhóm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Khám phá nhóm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({
+          accessibilityLabel: 'Tham gia nhóm Dinh dưỡng gia đình',
+        })
+        .props.onPress();
+      await Promise.resolve();
+    });
+
+    expect(joinCommunityGroup).toHaveBeenCalledWith('access-token', 12);
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Bảng tin nhóm' }),
+    ).not.toHaveLength(0);
+    expect(getCommunityPosts).toHaveBeenCalledWith('access-token', 12);
   });
 
   it('lets a group host review and approve a pending post', async () => {
@@ -333,11 +450,20 @@ describe('community host moderation', () => {
       await Promise.resolve();
     });
     expect(getMyCommunityPosts).toHaveBeenCalledWith('access-token', 9);
-    await ReactTestRenderer.act(() =>
-      renderer.root
-        .findByProps({ accessibilityLabel: 'Sửa bài Bài của tôi' })
-        .props.onPress(),
-    );
+    const editAlert = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) =>
+        buttons?.find(button => button.text === 'Sửa')?.onPress?.(),
+      );
+    try {
+      await ReactTestRenderer.act(() =>
+        renderer.root
+          .findByProps({ accessibilityLabel: 'Tùy chọn bài Bài của tôi' })
+          .props.onPress(),
+      );
+    } finally {
+      editAlert.mockRestore();
+    }
     await ReactTestRenderer.act(() =>
       renderer.root
         .findByProps({ accessibilityLabel: 'Nội dung' })
@@ -377,7 +503,7 @@ describe('community host moderation', () => {
       });
       await ReactTestRenderer.act(async () => {
         renderer.root
-          .findByProps({ accessibilityLabel: 'Xóa bài Bài của tôi' })
+          .findByProps({ accessibilityLabel: 'Tùy chọn bài Bài của tôi' })
           .props.onPress();
         await Promise.resolve();
       });

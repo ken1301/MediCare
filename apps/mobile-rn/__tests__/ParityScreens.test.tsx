@@ -260,7 +260,7 @@ describe('legacy visual hierarchy contracts', () => {
         .props.onPress();
     });
     expect(
-      renderer!.root.findAllByProps({ children: 'Cộng đồng' }),
+      renderer!.root.findAllByProps({ children: 'Chưa tham gia nhóm nào' }),
     ).not.toHaveLength(0);
   });
 
