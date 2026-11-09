@@ -224,6 +224,7 @@ function PatientHomeScreen({
           {
             backgroundColor: colors.surface,
             borderColor: colors.surfaceMuted,
+            borderLeftColor: colors.primary,
           },
           pressed && styles.pressed,
         ]}
@@ -337,11 +338,15 @@ function PatientHomeScreen({
           onPress={onOpenAppointment}
           style={({ pressed }) => [
             styles.emptySchedule,
-            { backgroundColor: colors.primarySoft },
+            { backgroundColor: domainColors.appointment.surface },
             pressed && styles.pressed,
           ]}
         >
-          <Glyph name="calendar" color={colors.primary} size={24} />
+          <Glyph
+            name="calendar"
+            color={domainColors.appointment.primary}
+            size={24}
+          />
           <View style={styles.emptyScheduleText}>
             <Text style={[styles.emptyScheduleTitle, { color: colors.text }]}>
               Hôm nay chưa có lịch
@@ -352,7 +357,11 @@ function PatientHomeScreen({
               Tạo lịch hẹn để bắt đầu theo dõi.
             </Text>
           </View>
-          <Glyph name="arrowRight" color={colors.primary} size={20} />
+          <Glyph
+            name="arrowRight"
+            color={domainColors.appointment.primary}
+            size={20}
+          />
         </Pressable>
       ) : (
         <View style={[styles.statusCard, { backgroundColor: colors.primary }]}>
@@ -505,8 +514,12 @@ function DoctorHomeScreen({
     ['APPROVED', 'ACTIVE'].includes(booking.status.toUpperCase()),
   ).length;
   const needsAction = !isLoading && !error && pendingCount > 0;
-  const statusBackground = needsAction ? colors.primary : colors.surface;
-  const statusForeground = needsAction ? colors.onPrimary : colors.text;
+  const statusBackground = needsAction
+    ? domainColors.appointment.surface
+    : colors.surface;
+  const statusForeground = needsAction
+    ? domainColors.appointment.primary
+    : colors.text;
 
   return (
     <ScrollView
@@ -550,11 +563,12 @@ function DoctorHomeScreen({
         style={[
           styles.statusCard,
           styles.doctorStatusCard,
-          !needsAction && [
-            styles.doctorStatusIdle,
-            { borderColor: colors.outline },
-          ],
-          { backgroundColor: statusBackground },
+          {
+            backgroundColor: statusBackground,
+            borderColor: needsAction
+              ? domainColors.appointment.primary
+              : colors.outline,
+          },
         ]}
       >
         <Text style={[styles.statusTitle, { color: statusForeground }]}>
@@ -566,12 +580,7 @@ function DoctorHomeScreen({
             ? `${pendingCount} yêu cầu đang chờ`
             : 'Không có yêu cầu đang chờ'}
         </Text>
-        <Text
-          style={[
-            styles.statusDetail,
-            { color: needsAction ? colors.onPrimary : colors.textSecondary },
-          ]}
-        >
+        <Text style={[styles.statusDetail, { color: colors.textSecondary }]}>
           {error ||
             (isLoading
               ? 'Đang cập nhật hàng đợi.'
@@ -608,17 +617,21 @@ function DoctorHomeScreen({
         onPress={onOpenBooking}
         style={({ pressed }) => [
           styles.doctorBookingButton,
-          { backgroundColor: colors.surface, borderColor: colors.outline },
+          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
           pressed && styles.pressed,
         ]}
       >
         <View
           style={[
             styles.doctorBookingIcon,
-            { backgroundColor: colors.primarySoft },
+            { backgroundColor: domainColors.appointment.surface },
           ]}
         >
-          <Glyph name="calendar" color={colors.primary} size={24} />
+          <Glyph
+            name="calendar"
+            color={domainColors.appointment.primary}
+            size={24}
+          />
         </View>
         <View style={styles.doctorBookingText}>
           <Text style={[styles.doctorBookingTitle, { color: colors.text }]}>
@@ -633,7 +646,11 @@ function DoctorHomeScreen({
             Xem yêu cầu mới và lịch tư vấn
           </Text>
         </View>
-        <Glyph name="arrowRight" color={colors.primary} size={20} />
+        <Glyph
+          name="arrowRight"
+          color={domainColors.appointment.primary}
+          size={20}
+        />
       </Pressable>
     </ScrollView>
   );
@@ -755,23 +772,31 @@ function TaskCard({
         },
       ]}
     >
-      <Glyph name={icon} color={domainColors[domain].primary} size={20} />
+      <View
+        style={[
+          styles.taskIcon,
+          { backgroundColor: domainColors[domain].surface },
+        ]}
+      >
+        <Glyph name={icon} color={domainColors[domain].primary} size={20} />
+      </View>
       <View style={styles.taskBody}>
         <Text style={[styles.taskTitle, { color: colors.text }]}>
           {task.title}
         </Text>
-        {task.memberName || (task.time && task.type !== 'VACCINATION') ? (
+        {task.memberName ? (
           <Text style={[styles.taskText, { color: colors.textSecondary }]}>
             {task.memberName}
-            {task.memberName && task.time && task.type !== 'VACCINATION'
-              ? ' · '
-              : ''}
-            {task.time && task.type !== 'VACCINATION'
-              ? formatTime(task.time)
-              : ''}
           </Text>
         ) : null}
       </View>
+      {task.time && task.type !== 'VACCINATION' ? (
+        <Text
+          style={[styles.taskTime, { color: domainColors[domain].primary }]}
+        >
+          {formatTime(task.time)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -803,9 +828,10 @@ const styles = StyleSheet.create({
   brandName: { ...typography.title, fontSize: 20, lineHeight: 27 },
   intro: { gap: spacing.xxs },
   familyContext: {
-    borderRadius: radius.card,
+    borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
+    borderLeftWidth: 4,
+    padding: spacing.sm,
     gap: spacing.sm,
   },
   familyHeader: {
@@ -879,8 +905,8 @@ const styles = StyleSheet.create({
   cardRowCompact: { flexDirection: 'column' },
   quickCard: {
     flex: 1,
-    minHeight: 88,
-    borderRadius: radius.md,
+    minHeight: 84,
+    borderRadius: radius.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xxs,
     flexDirection: 'column',
@@ -910,14 +936,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
   },
-  doctorStatusCard: { paddingVertical: spacing.sm },
-  doctorStatusIdle: {
+  doctorStatusCard: {
+    paddingVertical: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
   },
   emptySchedule: {
-    minHeight: 72,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    minHeight: 68,
+    borderRadius: radius.sm,
+    padding: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -949,7 +976,7 @@ const styles = StyleSheet.create({
   doctorBookingButton: {
     minHeight: 76,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.card,
+    borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
@@ -983,6 +1010,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     gap: spacing.sm,
   },
+  taskIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskTime: { ...typography.label, fontVariant: ['tabular-nums'] },
   taskText: {
     ...typography.bodySmall,
     flex: 1,

@@ -31,13 +31,14 @@ export function CareContextBanner({
       style={[
         styles.banner,
         {
-          backgroundColor: colors.primarySoft,
+          backgroundColor: colors.surface,
           borderColor: colors.surfaceMuted,
+          borderLeftColor: colors.primary,
         },
       ]}
     >
       {!compact ? (
-        <View style={[styles.mark, { backgroundColor: colors.surface }]}>
+        <View style={[styles.mark, { backgroundColor: colors.primarySoft }]}>
           <Glyph name="family" color={colors.primary} size={22} />
         </View>
       ) : null}
@@ -58,13 +59,15 @@ export function CareContextBanner({
 
 const styles = StyleSheet.create({
   banner: {
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.md,
-    padding: spacing.sm,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   mark: {
     width: 40,

@@ -154,9 +154,23 @@ export function MessagesScreen({
           <>
             {inboxOnly.length || moreInbox ? (
               <View style={styles.section}>
-                <Text style={[styles.sectionTitle, { color: colors.primary }]}>
-                  Tin nhắn gần đây
-                </Text>
+                <View style={styles.sectionHeading}>
+                  <View
+                    style={[
+                      styles.sectionMarker,
+                      { backgroundColor: domainColors.communication.primary },
+                    ]}
+                  />
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                    Tin nhắn gần đây
+                  </Text>
+                  <Text
+                    style={[styles.sectionCount, { color: colors.textMuted }]}
+                  >
+                    {inboxOnly.length}
+                    {moreInbox ? '+' : ''}
+                  </Text>
+                </View>
                 {inboxOnly.map(item => (
                   <Pressable
                     key={item.id}
@@ -174,6 +188,18 @@ export function MessagesScreen({
                       { backgroundColor: colors.surface },
                     ]}
                   >
+                    <View
+                      style={[
+                        styles.threadAvatar,
+                        { backgroundColor: domainColors.communication.surface },
+                      ]}
+                    >
+                      <Glyph
+                        name="messages"
+                        color={domainColors.communication.primary}
+                        size={20}
+                      />
+                    </View>
                     <View style={styles.bookingBody}>
                       <Text
                         style={[styles.bookingName, { color: colors.text }]}
@@ -278,16 +304,20 @@ function BookingSection({
   if (!bookings.length) return null;
   return (
     <View style={styles.section}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: sectionColor(heading, colors),
-          },
-        ]}
-      >
-        {heading}
-      </Text>
+      <View style={styles.sectionHeading}>
+        <View
+          style={[
+            styles.sectionMarker,
+            { backgroundColor: sectionColor(heading, colors) },
+          ]}
+        />
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+          {heading}
+        </Text>
+        <Text style={[styles.sectionCount, { color: colors.textMuted }]}>
+          {bookings.length}
+        </Text>
+      </View>
       {bookings.map(booking => {
         const name =
           role === 'DOCTOR'
@@ -328,7 +358,11 @@ function BookingSection({
             onPress={canOpen ? () => onOpen(booking) : undefined}
             style={({ pressed }) => [
               styles.bookingCard,
-              { backgroundColor: colors.surface },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.surfaceMuted,
+                borderLeftColor: sectionColor(heading, colors),
+              },
               pressed && styles.pressed,
             ]}
           >
@@ -336,10 +370,15 @@ function BookingSection({
               <View
                 style={[
                   styles.avatar,
-                  { backgroundColor: colors.surfaceMuted },
+                  { backgroundColor: domainColors.communication.surface },
                 ]}
               >
-                <Text style={[styles.avatarText, { color: colors.primary }]}>
+                <Text
+                  style={[
+                    styles.avatarText,
+                    { color: domainColors.communication.primary },
+                  ]}
+                >
                   B
                 </Text>
               </View>
@@ -474,37 +513,53 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   heading: { paddingHorizontal: 16, paddingVertical: spacing.sm },
   headingText: { ...typography.section },
-  content: { padding: 16, paddingBottom: spacing.xxl, gap: 24 },
-  section: { gap: 12 },
-  sectionTitle: { ...typography.title, fontSize: 17, lineHeight: 22 },
-  bookingCard: {
-    minHeight: 94,
-    borderRadius: 20,
-    padding: 16,
+  content: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
+  section: { gap: spacing.xs },
+  sectionHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    elevation: 1,
+    gap: spacing.xs,
+    minHeight: 36,
   },
-  threadRow: {
-    minHeight: 68,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  sectionMarker: { width: 4, height: 20, borderRadius: radius.pill },
+  sectionCount: { ...typography.bodySmall, marginLeft: 'auto' },
+  sectionTitle: { ...typography.title, fontSize: 17, lineHeight: 22 },
+  bookingCard: {
+    minHeight: 76,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 3,
+    padding: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  threadRow: {
+    minHeight: 64,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  threadAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   avatar: {
-    width: 54,
-    height: 54,
+    width: 42,
+    height: 42,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 22, lineHeight: 26, fontWeight: '800' },
-  bookingBody: { flex: 1, gap: 4 },
-  bookingName: { ...typography.title, fontSize: 17, lineHeight: 22 },
+  avatarText: { ...typography.label, fontSize: 18, lineHeight: 24 },
+  bookingBody: { flex: 1, gap: spacing.xxs },
+  bookingName: { ...typography.section, fontSize: 16, lineHeight: 22 },
   bookingDetail: typography.bodySmall,
   bookingStatus: typography.label,
   emptyCard: {

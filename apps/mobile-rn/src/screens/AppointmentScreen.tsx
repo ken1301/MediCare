@@ -28,6 +28,7 @@ import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -767,36 +768,71 @@ function AppointmentCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
       ]}
     >
+      <View style={styles.cardTop}>
+        <Text
+          style={[styles.cardDate, { color: domainColors.appointment.primary }]}
+        >
+          {formatDate(appointment.appointmentDate)}
+        </Text>
+        <Text
+          style={[
+            styles.status,
+            {
+              color: active
+                ? domainColors.appointment.primary
+                : appointment.status === 'COMPLETED'
+                ? colors.success
+                : colors.textSecondary,
+              backgroundColor: colors.surfaceLow,
+            },
+          ]}
+        >
+          {statusLabel(appointment.status)}
+        </Text>
+      </View>
       <View style={styles.cardHeader}>
         <IconTile domain="appointment" icon="calendar" />
         <Text style={[styles.cardTitle, { color: colors.text }]}>
           {appointment.hospitalName || 'Khám bệnh'}
         </Text>
       </View>
-      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-        {formatDate(appointment.appointmentDate)}
-      </Text>
       {appointment.doctorName ? (
-        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-          BS. {appointment.doctorName}
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Bác sĩ · {appointment.doctorName}
         </Text>
       ) : null}
       {appointment.notes ? (
-        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-          Ghi chú: {appointment.notes}
-        </Text>
+        <View style={[styles.cardNote, { backgroundColor: colors.surfaceLow }]}>
+          <Text style={[styles.noteLabel, { color: colors.textMuted }]}>
+            GHI CHÚ
+          </Text>
+          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+            {appointment.notes}
+          </Text>
+        </View>
       ) : null}
       {appointment.resultNotes ? (
-        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-          Kết quả: {appointment.resultNotes}
-        </Text>
+        <View
+          style={[
+            styles.cardNote,
+            styles.resultNote,
+            {
+              backgroundColor: colors.surfaceLow,
+              borderLeftColor: colors.success,
+            },
+          ]}
+        >
+          <Text style={[styles.noteLabel, { color: colors.success }]}>
+            KẾT QUẢ KHÁM
+          </Text>
+          <Text style={[styles.cardMeta, { color: colors.text }]}>
+            {appointment.resultNotes}
+          </Text>
+        </View>
       ) : null}
-      <Text style={[styles.status, { color: colors.textSecondary }]}>
-        {statusLabel(appointment.status)}
-      </Text>
       {canEdit &&
       (appointment.status === 'SCHEDULED' ||
         appointment.status === 'COMPLETED') ? (
@@ -1101,7 +1137,12 @@ function isFuture(value: string) {
 }
 function formatDate(value: string) {
   const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toLocaleString('vi-VN') : value;
+  if (!Number.isFinite(time)) return value;
+  const date = new Date(time);
+  return `${date.toLocaleDateString('vi-VN')} · ${date.toLocaleTimeString(
+    'vi-VN',
+    { hour: '2-digit', minute: '2-digit' },
+  )}`;
 }
 function statusLabel(status: string) {
   return status === 'SCHEDULED'
@@ -1180,15 +1221,38 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.65 },
   pressed: { opacity: 0.78 },
   card: {
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.md,
-    gap: spacing.sm,
+    padding: spacing.sm,
+    gap: spacing.xs,
   },
+  cardTop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  cardDate: { ...typography.label, flexShrink: 1 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardTitle: { ...typography.section, flex: 1 },
   cardText: typography.body,
-  status: typography.label,
+  cardMeta: typography.bodySmall,
+  cardNote: {
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    gap: spacing.xxs,
+  },
+  resultNote: { borderLeftWidth: 3 },
+  noteLabel: typography.overline,
+  status: {
+    ...typography.overline,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -207,7 +207,7 @@ export function ProfileScreen({
             },
           ]}
         >
-          <Glyph name="profile" color={colors.primary} size={44} />
+          <Glyph name="profile" color={colors.primary} size={30} />
         </View>
         <View style={styles.identityText}>
           <Text style={[styles.name, { color: colors.text }]}>{fullName}</Text>
@@ -226,6 +226,7 @@ export function ProfileScreen({
           {
             backgroundColor: colors.surface,
             borderColor: colors.surfaceMuted,
+            borderLeftColor: colors.primary,
           },
           pressed && styles.pressed,
         ]}
@@ -719,32 +720,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   identity: {
-    minHeight: 160,
-    flexDirection: 'column',
+    minHeight: 88,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
   },
-  identityText: { alignItems: 'center', flexShrink: 1 },
+  identityText: { flex: 1, gap: spacing.xxs },
   avatar: {
-    width: 96,
-    height: 96,
+    width: 64,
+    height: 64,
     borderRadius: radius.pill,
-    borderWidth: 2,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   name: {
     ...typography.title,
-    fontSize: 23,
-    lineHeight: 31,
-    textAlign: 'center',
+    fontSize: 20,
+    lineHeight: 27,
   },
-  roleSubtitle: { ...typography.bodySmall, marginTop: spacing.xxs },
+  roleSubtitle: typography.bodySmall,
   medicalCard: {
-    minHeight: 76,
-    borderRadius: radius.md,
+    minHeight: 72,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     flexDirection: 'row',
@@ -761,7 +762,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   infoCard: {
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
     overflow: 'hidden',
   },
   infoRow: {
@@ -778,7 +779,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 2,
   },
-  actionGroup: { borderRadius: radius.md, overflow: 'hidden' },
+  actionGroup: { borderRadius: radius.sm, overflow: 'hidden' },
   actionRow: {
     minHeight: 56,
     paddingHorizontal: spacing.md,

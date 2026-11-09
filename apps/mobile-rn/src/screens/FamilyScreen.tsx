@@ -596,10 +596,11 @@ function MembersSection({
               styles.familyCard,
               isSelected ? styles.familyCardSelected : styles.familyCardCompact,
               {
-                backgroundColor: isSelected
-                  ? colors.primarySoft
-                  : 'transparent',
-                borderColor: isSelected ? colors.primary : colors.surfaceMuted,
+                backgroundColor: isSelected ? colors.surface : 'transparent',
+                borderColor: colors.surfaceMuted,
+                borderLeftColor: isSelected
+                  ? colors.primary
+                  : colors.surfaceMuted,
               },
               pressed && styles.pressed,
             ]}
@@ -628,7 +629,7 @@ function MembersSection({
                         compactLayout && styles.familyNameSelectedCompact,
                       ]
                     : styles.familyNameCompact,
-                  { color: isSelected ? colors.primary : colors.text },
+                  { color: colors.text },
                 ]}
               >
                 {family.name}
@@ -639,7 +640,7 @@ function MembersSection({
                     styles.memberCountBadge,
                     {
                       backgroundColor: isSelected
-                        ? colors.surface
+                        ? colors.primarySoft
                         : colors.surfaceLow,
                     },
                   ]}
@@ -690,20 +691,27 @@ function MembersSection({
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
               Thành viên
             </Text>
-            <Text style={[styles.memberCount, { color: colors.textSecondary }]}>
-              {selected.members.length} người
-            </Text>
+            <View style={styles.membersTools}>
+              <Text
+                style={[styles.memberCount, { color: colors.textSecondary }]}
+              >
+                {selected.members.length} người
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Quản lý ${selected.name}`}
+                onPress={onOpenManagement}
+                style={styles.managementLink}
+              >
+                <Text
+                  style={[styles.joinButtonText, { color: colors.primary }]}
+                >
+                  Quản lý
+                </Text>
+                <Glyph name="arrowRight" color={colors.primary} size={16} />
+              </Pressable>
+            </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Quản lý ${selected.name}`}
-            onPress={onOpenManagement}
-            style={[styles.joinButton, { borderColor: colors.primary }]}
-          >
-            <Text style={[styles.joinButtonText, { color: colors.primary }]}>
-              Quản lý gia đình và người phụ thuộc
-            </Text>
-          </Pressable>
           {selected.members.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
@@ -1002,10 +1010,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   familyCardSelected: {
-    minHeight: 112,
-    borderRadius: radius.card,
+    minHeight: 84,
+    borderRadius: radius.sm,
     borderWidth: 1,
-    padding: spacing.md,
+    borderLeftWidth: 4,
+    padding: spacing.sm,
   },
   familyCardCompact: {
     minHeight: 64,
@@ -1022,7 +1031,7 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   familyName: { ...typography.section, fontSize: 16, lineHeight: 22 },
-  familyNameSelected: { ...typography.title, fontSize: 22, lineHeight: 29 },
+  familyNameSelected: { ...typography.title, fontSize: 19, lineHeight: 26 },
   familyNameSelectedCompact: { fontSize: 18, lineHeight: 25 },
   familyNameCompact: { ...typography.label, fontSize: 16, lineHeight: 22 },
   familyDetails: {
@@ -1063,9 +1072,15 @@ const styles = StyleSheet.create({
   membersHeading: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.xs,
+  },
+  membersTools: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   memberCard: {
     minHeight: 78,
@@ -1091,9 +1106,18 @@ const styles = StyleSheet.create({
   },
   memberInitials: { ...typography.title, fontSize: 18, lineHeight: 24 },
   joinButton: {
-    minHeight: 56,
-    borderRadius: 18,
-    borderWidth: 1,
+    minHeight: 48,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  managementLink: {
+    minHeight: 48,
+    flexDirection: 'row',
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
     alignItems: 'center',
     justifyContent: 'center',
   },
