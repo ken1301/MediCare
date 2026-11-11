@@ -40,6 +40,7 @@ type HomeScreenProps = {
   onOpenMedicine: () => void;
   onOpenAppointment: () => void;
   onOpenVaccination: () => void;
+  onOpenAiChat?: () => void;
   onOpenBooking: () => void;
 };
 
@@ -62,6 +63,7 @@ function PatientHomeScreen({
   onOpenMedicine,
   onOpenAppointment,
   onOpenVaccination,
+  onOpenAiChat,
 }: HomeScreenProps) {
   const { width, fontScale } = useWindowDimensions();
   const compactLayout = width < 390 || fontScale >= 1.3;
@@ -329,6 +331,16 @@ function PatientHomeScreen({
           label="Tiêm chủng"
           onPress={onOpenVaccination}
         />
+        {onOpenAiChat ? (
+          <QuickCard
+            compact={compactLayout}
+            colors={colors}
+            domain="ai"
+            icon="messages"
+            label="Hỏi AI sức khỏe"
+            onPress={onOpenAiChat}
+          />
+        ) : null}
       </View>
 
       {!isLoading && !error && !hasTasks ? (

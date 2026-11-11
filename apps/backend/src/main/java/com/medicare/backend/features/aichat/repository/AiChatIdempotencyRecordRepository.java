@@ -14,6 +14,10 @@ import java.util.Optional;
 public interface AiChatIdempotencyRecordRepository extends JpaRepository<AiChatIdempotencyRecord, Long> {
     Optional<AiChatIdempotencyRecord> findByUserIdAndKeyHash(Long userId, String keyHash);
 
+    @Modifying
+    @Query("delete from AiChatIdempotencyRecord r where r.conversationId = :conversationId and r.user.id = :userId")
+    int deleteByConversationIdAndUserId(@Param("conversationId") Long conversationId, @Param("userId") Long userId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from AiChatIdempotencyRecord record where record.expiresAt <= :cutoff")
     int deleteExpiredRecords(@Param("cutoff") Instant cutoff);

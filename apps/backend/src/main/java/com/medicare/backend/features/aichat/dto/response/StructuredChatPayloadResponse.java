@@ -25,4 +25,9 @@ public class StructuredChatPayloadResponse {
     @JsonAlias("recommended_actions")
     private List<StructuredAiActionResponse> recommendedActions;
     private StructuredAiSafetyResponse safety;
+    @JsonAlias("source_refs")
+    private List<String> sourceRefs;
+    @JsonAlias("context_used")
+    private String contextUsed;
+    private List<StructuredChatSourceResponse> sources;
 }

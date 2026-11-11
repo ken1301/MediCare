@@ -1,8 +1,6 @@
 package com.medicare.backend.features.aichat.dto.request;
 
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -13,7 +11,10 @@ public class ChatRequest {
     private String message;
     private Long conversationId;
 
-    @NotNull(message = "Chưa nhận được xác nhận đồng ý xử lý dữ liệu y tế")
-    @AssertTrue(message = "Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI")
+    @NotBlank(message = "Chế độ chat không được để trống")
+    private String mode = "GENERAL";
+
+    /** Legacy field ignored by V2; a client boolean is not a consent grant. */
+    @Deprecated
     private Boolean consentGiven;
 }

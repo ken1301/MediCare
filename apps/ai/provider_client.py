@@ -120,6 +120,10 @@ def call_structured_response(
             }
         }
     elif settings.ai_provider == "openai":
+        if require_zero_retention and not getattr(settings, "ai_openai_zdr_approved", False):
+            raise NonRetryableAiProviderError(
+                "OpenAI Zero Data Retention has not been approved for this project."
+            )
         payload = {
             "model": model,
             "instructions": instructions,
@@ -133,8 +137,9 @@ def call_structured_response(
                 }
             },
         }
-        if require_zero_retention:
-            payload["store"] = False
+        # Disable Responses API application storage in every mode. This does not
+        # establish contractual Zero Data Retention or disable abuse monitoring.
+        payload["store"] = False
     else:
         raise AiProviderError(f"Unsupported AI_PROVIDER: {settings.ai_provider}")
 

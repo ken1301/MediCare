@@ -25,6 +25,9 @@ public class AiChatMessage extends BaseEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
+    @Column(name = "structured_response_json", columnDefinition = "TEXT")
+    private String structuredResponseJson;
+
     @Column(name = "tokens_used")
     private Integer tokensUsed;
 

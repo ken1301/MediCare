@@ -17,6 +17,7 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 - Hai **miền dữ liệu logic**: kiến thức y tế chung có nguồn và hồ sơ riêng tư trong DB của BE. Chưa cần DB vật lý thứ hai cho demo. AI service/model không có DB credential, không có SQL tool và không nhận JWT người dùng.
 - Có ba trạng thái người dùng: chỉ xem FAQ tĩnh; AI `GENERAL` chỉ xử lý câu hỏi đã được đồng ý; AI `PROFILE` cần thêm quyền riêng cho đúng hồ sơ và phạm vi dữ liệu. Nội dung người dùng tự gõ vẫn có thể là dữ liệu cá nhân ngay trong `GENERAL`.
 - Consent được BE lưu và thực thi; `profileId`, family context, `consentGiven` hoặc nhãn mode từ client không phải bằng chứng quyền. Dùng `X-Family-Id` theo convention RN hiện tại, nhưng BE kiểm tra giá trị đó và hồ sơ thuộc scope.
+- `AI_CHAT_MESSAGE_PROCESSING` là grant theo principal, độc lập với family; `AI_CHAT_PROFILE_CONTEXT` gắn đúng profile/family/category. Mọi `X-Idempotency-Key` gửi/replay phải được xử lý ở BE; ref hồ sơ gửi tới model là alias opaque do BE ánh xạ.
 - AI là công cụ thông tin và giải thích hồ sơ do người dùng nhập, **không đưa ra quyết định lâm sàng**, không kê đơn, không tự sửa lịch thuốc hay hồ sơ. Chat với bác sĩ là luồng sản phẩm riêng.
 - V1 chỉ mở UI AI Chat cho role `USER`; endpoint BE cũng phải chặn role khác ở policy, không dựa vào ẩn nút. ADMIN/DOCTOR giữ luồng hiện tại.
 - Tài liệu OCR có scope riêng trong `docs/ocr/`; đồng ý AI Chat **không** đồng nghĩa đồng ý OCR hoặc ngược lại.
@@ -25,10 +26,10 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 
 | Lớp | Hiện có | Cần thay đổi |
 |---|---|---|
-| RN | `App.tsx` giữ `activeFamilyId` và `selectedCareProfile`, `careProfile.ts` ràng buộc lựa chọn theo user/family; `requestJson` hỗ trợ `X-Family-Id` và idempotency key. Chưa có screen/API AI Chat trong RN. | Screen chat, consent UI, API client, xoá context tạm khi đổi tài khoản/family/profile. |
-| BE | `/chat/send` và `/chat/sessions/{id}/messages`; `ChatRequest` bắt `consentGiven=true`; service lưu nguyên văn câu hỏi/đáp án và chuyển `message` sang `AiGatewayClient`. | Consent ledger, mode/profile policy, session isolation, context builder, source references, response safety. |
-| AI | `/ai/chat` yêu cầu service bearer; `chat.v1` trả JSON có safety, provider/stub; đã có cấu hình timeout và giới hạn payload. | Contract nội bộ v2, kiểm tra mode/context, nguồn kiến thức, output validation và bộ test an toàn. |
-| Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false`; `application-prod.yml` đặt chat false. | Chỉ bật local synthetic theo gate; chưa đụng production. |
+| RN | `App.tsx` có entry role USER, consent UI hiển thị provider/region/retention đã cấu hình, khôi phục session active, xóa lịch sử, structured safety/nguồn và retry cùng idempotency key. | PROFILE, chọn giữa nhiều session và FAQ tĩnh. |
+| BE | Consent ledger, session/message API, xóa session cùng cached response, retention nội dung cấu hình được, GENERAL dùng tối đa 8 tin gần nhất; khóa consent khi finalize để sắp thứ tự với revoke. | PROFILE policy/context, khóa cả bước dispatch khi revoke nếu cần guarantee mạnh hơn. |
+| AI | `/ai/chat` nhận `chat.v2` GENERAL cùng lịch sử giới hạn; hai nguồn medication-safety allowlist, citation chỉ từ ref được cấp, output có risk/safety; stub bị tắt. | Mở rộng knowledge sau rà soát lâm sàng, đánh giá theo bộ tình huống tiếng Việt và phê duyệt chuyên môn. |
+| Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `RN_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false` mặc định; production vẫn tắt. | Chỉ bật thủ công trong môi trường synthetic/local sau khi cấu hình provider phù hợp; không dùng dữ liệu thật. |
 
 ## Căn cứ
 

@@ -1,6 +1,6 @@
 # 02 — Frontend React Native
 
-Contract chung: [01_CONTRACT.md](01_CONTRACT.md). Đây là thiết kế mục tiêu, **chưa có screen AI Chat trong `apps/mobile-rn`**. Dùng kiến trúc navigation/state đang có trong `App.tsx`; dự án là React Native hiện tại, không giả định Expo Router/TanStack Query hay thêm thư viện chỉ để làm màn này.
+Contract chung: [01_CONTRACT.md](01_CONTRACT.md). Lát cắt `GENERAL` hiện có trong `apps/mobile-rn`: entry ở Home, consent trước khi chat, khôi phục session active, xóa lịch sử, structured safety fields và thu hồi consent. Feature flag `RN_FEATURE_AI_CHAT_ENABLED` mặc định tắt. PROFILE, chọn giữa nhiều session và FAQ tĩnh chưa triển khai. Dùng kiến trúc navigation/state đang có trong `App.tsx`; không thêm thư viện cho màn này.
 
 ## Điểm vào và phạm vi role
 
@@ -13,7 +13,7 @@ Contract chung: [01_CONTRACT.md](01_CONTRACT.md). Đây là thiết kế mục t
 
 ```text
 Home/Family -> Trợ lý sức khỏe
-  -> trạng thái chưa cấp AI_MESSAGE: FAQ tĩnh + nút “Bắt đầu hỏi AI”
+  -> trạng thái chưa cấp AI_CHAT_MESSAGE_PROCESSING: FAQ tĩnh + nút “Bắt đầu hỏi AI”
      -> màn giải thích xử lý nội dung chat -> đồng ý / quay lại
   -> GENERAL chat + nhãn “Tư vấn chung”
      -> “Dùng hồ sơ” -> chọn người -> xem loại dữ liệu -> đồng ý riêng
@@ -24,7 +24,7 @@ Home/Family -> Trợ lý sức khỏe
 
 **Màn chat:** thanh trên gồm Back, “Trợ lý sức khỏe”, nút thông tin/quyền riêng tư. Dưới header đặt một dòng context nhỏ: `Gia đình: ... · Chăm sóc: ...` theo `CareContextBanner` hiện có; dòng tiếp theo là chip `Tư vấn chung` hoặc `Dựa trên hồ sơ của <tên>`. Không dùng hero/card lớn chiếm nửa màn. Phần nội dung là transcript dạng chat với user bubble và assistant block đọc dễ, mỗi phản hồi có nhãn nguồn gọn và CTA xem nguồn; giữ message composer cố định trên bàn phím và safe area. Nút `Dùng hồ sơ`/`Dừng dùng hồ sơ` đặt gần chip context, không giấu trong menu ba chấm.
 
-**Màn đồng ý:** full screen/modal có tiêu đề, mô tả ngắn “AI sẽ đọc gì”, “AI sẽ không làm gì”, ai xử lý dữ liệu, nơi xử lý, thời hạn/lưu trữ và cách rút lại. `PROFILE` hiển thị người được chăm sóc + các category với checkbox bỏ chọn mặc định; category bị cấm không xuất hiện. Hai hành động rõ `Đồng ý dùng hồ sơ` và `Tiếp tục tư vấn chung`. Không gộp đồng ý chat text và đồng ý profile trong một checkbox. Gắn link chính sách chi tiết; một banner dài trong chat không thay cho bước đồng ý.
+**Màn đồng ý:** full screen/modal có tiêu đề, mô tả ngắn “AI sẽ đọc gì”, “AI sẽ không làm gì”, ai xử lý dữ liệu, nơi xử lý, thời hạn/lưu trữ và cách rút lại. Grant `AI_CHAT_MESSAGE_PROCESSING` áp dụng theo tài khoản, không phụ thuộc family đang chọn; nêu rõ nội dung người dùng tự gõ vẫn có thể chứa dữ liệu sức khỏe. `PROFILE` hiển thị người được chăm sóc + các category với checkbox bỏ chọn mặc định; grant này riêng theo profile/family/category. Hai hành động rõ `Đồng ý dùng hồ sơ` và `Tiếp tục tư vấn chung`. Không gộp đồng ý chat text và đồng ý profile trong một checkbox. Gắn link chính sách chi tiết; một banner dài trong chat không thay cho bước đồng ý.
 
 **Lịch sử:** phân biệt GENERAL/PROFILE bằng icon + text; không đưa nội dung nhạy cảm vào preview notification hoặc Android recent-app snapshot. Xóa hiển thị trạng thái đang xử lý và kết quả, không hứa đã xóa bản provider/backup khi chưa xác nhận được.
 
@@ -32,12 +32,13 @@ Home/Family -> Trợ lý sức khỏe
 
 | Trạng thái | UI/điều hướng |
 |---|---|
-| Chưa cấp AI_MESSAGE | FAQ tĩnh, không có composer gửi server; nút mở consent. |
-| AI message đã cấp, PROFILE chưa cấp | GENERAL mở được; `Dùng hồ sơ` dẫn tới chọn profile + consent. |
+| Chưa cấp `AI_CHAT_MESSAGE_PROCESSING` | FAQ tĩnh, không có composer gửi server; nút mở consent. |
+| `AI_CHAT_MESSAGE_PROCESSING` đã cấp, PROFILE chưa cấp | GENERAL mở được; `Dùng hồ sơ` dẫn tới chọn profile + consent riêng. |
 | PROFILE được cấp | Chip profile + category đang dùng; mỗi câu trả lời có nhãn nguồn hồ sơ và thời điểm dữ liệu. |
 | Consent vừa thu hồi ở thiết bị khác | Dừng gửi, xóa draft/context PROFILE khỏi memory, đóng session, hiển thị `Quyền dùng hồ sơ đã kết thúc`; người dùng có thể mở GENERAL sau khi đủ grant chat. |
 | Đổi family/profile hoặc logout | Hủy request đang chờ, xóa state tạm và không hiện transcript PROFILE của context cũ. Back về nơi an toàn. |
-| Mạng mất/timeout | Giữ draft; `Thử lại` dùng cùng idempotency key khi server có thể đã nhận; không tạo hai câu trả lời. |
+| Mạng mất/timeout | Giữ draft và cùng `X-Idempotency-Key` cho lần retry của đúng payload; không tạo key mới cho đến khi request có kết quả cuối. |
+| Kết quả upstream chưa xác định | Hiện trạng thái chưa xác định; không tự gửi lại bằng key mới. Cho người dùng kiểm tra lịch sử và chủ động gửi request mới nếu cần. |
 | Quota/AI service tắt | Không hiện nội dung stub như câu trả lời thật; gợi ý FAQ hoặc liên hệ bác sĩ nếu cần. |
 | Dữ liệu hồ sơ không có/đã cũ | Nói rõ thiếu/cũ theo BE response; không thêm nhãn “đã kiểm tra hồ sơ” nếu không có fact được cấp. |
 | Cảnh báo khẩn cấp | Phần cảnh báo dễ thấy, hành động liên hệ cấp cứu/cơ sở y tế; không che bởi CTA đặt lịch thường. |
@@ -67,7 +68,7 @@ State server: consent/capabilities/sessions/messages lấy lại từ BE khi foc
 ## Checklist FE
 
 - [ ] USER thấy entry; DOCTOR/ADMIN không thấy; gọi endpoint trực tiếp bằng role sai vẫn bị BE từ chối.
-- [ ] Không có grant AI_MESSAGE thì không gửi câu hỏi đến model; FAQ vẫn đọc được.
+- [ ] Không có grant `AI_CHAT_MESSAGE_PROCESSING` thì không gửi câu hỏi đến model; FAQ vẫn đọc được.
 - [ ] GENERAL request không có `profileId`, không giữ history PROFILE.
 - [ ] PROFILE yêu cầu chọn người/category và consent; tên hồ sơ hiển thị trên mọi phản hồi.
 - [ ] Đổi family/profile/logout/revoke trong khi đang chờ phản hồi không hiển thị dữ liệu của context cũ.

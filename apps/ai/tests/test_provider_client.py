@@ -117,6 +117,7 @@ class ProviderRetryContractTest(unittest.TestCase):
             "has_api_key": True,
             "ai_require_zero_retention": True,
             "ai_allow_unverified_retention": True,
+            "ai_openai_zdr_approved": True,
         }
         values.update(overrides)
         return SimpleNamespace(**values)
@@ -249,6 +250,7 @@ class ProviderSanitizationTest(unittest.TestCase):
             has_api_key=True,
             ai_require_zero_retention=True,
             ai_allow_unverified_retention=True,
+            ai_openai_zdr_approved=True,
         )
 
     def test_each_pii_class_is_absent_from_serialized_outbound_payload(self):
@@ -469,6 +471,7 @@ class ProviderDataRetentionTest(unittest.TestCase):
             has_api_key=True,
             ai_require_zero_retention=True,
             ai_allow_unverified_retention=False,
+            ai_openai_zdr_approved=True,
         )
 
         with patch.object(provider_client, "settings", settings_required), patch(
@@ -493,6 +496,7 @@ class ProviderDataRetentionTest(unittest.TestCase):
             has_api_key=True,
             ai_require_zero_retention=False,
             ai_allow_unverified_retention=False,
+            ai_openai_zdr_approved=False,
         )
 
         with patch.object(provider_client, "settings", settings_not_required), patch(
@@ -507,7 +511,8 @@ class ProviderDataRetentionTest(unittest.TestCase):
             )
         request = urlopen.call_args.args[0]
         payload = json.loads(request.data.decode("utf-8"))
-        self.assertNotIn("store", payload)
+        self.assertIn("store", payload)
+        self.assertIs(payload["store"], False)
 
     def test_gemini_fails_closed_without_network_call_when_unverified_retention_disallowed(self):
         settings = SimpleNamespace(

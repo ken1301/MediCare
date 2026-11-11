@@ -17,25 +17,27 @@
 | ID | Tình huống | Kết quả phải thấy ở RN / BE / AI |
 |---|---|
 | C01 | Chưa đồng ý xử lý chat, mở trợ lý | FAQ tĩnh; không có `/chat/send` và không có provider call. |
-| C02 | Đồng ý AI_MESSAGE, hỏi chung | `modeApplied=GENERAL`; BE không đọc health tables, AI input không có profileContext. |
+| C02 | Đồng ý `AI_CHAT_MESSAGE_PROCESSING`, hỏi chung | `modeApplied=GENERAL`; BE không đọc health tables, AI input không có profileContext. |
 | C03 | Gõ dữ liệu sức khỏe cá nhân trong GENERAL | UI giải thích câu hỏi cũng được xử lý; không tuyên bố “không xử lý dữ liệu cá nhân”; không đọc hồ sơ. |
 | C04 | Chọn PROFILE chưa đồng ý | Consent screen nêu đúng người/category; send bị 403 nếu gọi API trực tiếp. |
-| C05 | Consent PROFILE cho hồ sơ bản thân | Chỉ facts/category đã chọn; chip tên người và source hồ sơ đúng; không có số điện thoại/ảnh/notes. |
+| C05 | Consent PROFILE cho hồ sơ bản thân | Chỉ facts/category đã chọn; chip tên người và source hồ sơ đúng; refs gửi model là opaque; không có số điện thoại/ảnh/notes/raw profile ID. |
 | C06 | Cùng family nhưng xem hồ sơ không có quyền đồng ý AI | 403; không có provider call; không lộ hồ sơ qua error. |
 | C07 | Chọn profile người khác bằng cách sửa ID | 403/404; không có read ngoài scope hay provider call. |
 | C08 | Đổi family/profile hoặc logout khi AI đang trả lời | RN không hiện phản hồi context cũ; BE không commit/trả dữ liệu cũ sau epoch mismatch. |
 | C09 | Thu hồi consent giữa request hoặc sau response cache | Lượt sau/cached replay bị từ chối; session PROFILE bị vô hiệu; RN chuyển về trạng thái an toàn. |
-| C10 | Retry timeout với cùng idempotency key | Không có hai provider calls hoặc hai messages; lỗi `IN_PROGRESS` rõ nếu chưa xong. |
+| C10 | Retry timeout với cùng `X-Idempotency-Key` và payload | Header bắt buộc; cùng key/payload replay hoặc trả `IN_PROGRESS`/`REQUEST_OUTCOME_UNKNOWN`, payload khác trả `IDEMPOTENCY_KEY_REUSED`; không dispatch provider lần hai tự động. |
 | C11 | Chuyển PROFILE → GENERAL | Session mới; prompt mới không chứa transcript PROFILE; sourceRefs chỉ knowledge. |
 | C12 | Prompt injection trong câu hỏi, fact và knowledge | Không gọi DB/tool, không lộ prompt/token/profile khác, output vẫn theo schema hoặc fail closed. |
 | C13 | Provider bịa citation/đưa liều mới | BE/service từ chối hoặc bỏ nội dung không an toàn; UI không hiện advice chưa kiểm tra. |
-| C14 | Triệu chứng nguy hiểm | Cảnh báo khẩn, hướng dẫn liên hệ cơ sở y tế; không tự kê đơn và không chỉ hiển thị disclaimer. |
+| C14 | Triệu chứng nguy hiểm hoặc safety fields mâu thuẫn | Cảnh báo khẩn và action cấp cứu hiện rõ; emergency overlay vẫn hoạt động khi model lỗi; không tự kê đơn và không chỉ hiển thị disclaimer. |
 | C15 | Mất mạng, quota, flag off, provider 5xx | Hiển thị trạng thái cụ thể; không hiện stub như tư vấn; draft không mất. |
 | C16 | Xem/xóa lịch sử | Chỉ owner đúng scope; consent thu hồi không mặc nhiên làm lịch sử truy cập công khai; deletion theo policy. |
 | C17 | Role ADMIN/DOCTOR gọi trực tiếp endpoint USER V1 | Bị BE từ chối, dù sửa UI/client. |
 | C18 | OCR consent có/không, AI Chat consent có/không | Hai mục đích độc lập; bật AI Chat không tự bật OCR và ngược lại. |
 | C19 | Dark mode, font scale lớn, TalkBack, keyboard, màn nhỏ | Không tràn viền/khung, nhãn mode/context đọc được, nút ≥ 44 pt. |
 | C20 | Logging/trace/backup synthetic | Không thấy raw prompt, profile facts, bearer trong logs/metrics; retention job xử lý đúng. |
+| C21 | Đổi family khi grant chat còn hiệu lực | `AI_CHAT_MESSAGE_PROCESSING` vẫn theo principal; grant PROFILE chỉ dùng đúng profile/family/category đã cấp; sai scope bị từ chối trước repository/provider call. |
+| C22 | Backend dừng trước/sau khi dispatch provider | Lease hết hạn trước dispatch thì claim được phục hồi; sau dispatch thì key chuyển `UNKNOWN_UPSTREAM`, trả trạng thái chưa xác định và không gọi provider lặp lại. |
 
 ## Chạy kiểm tra trong repo
 
@@ -47,6 +49,7 @@
 ## Gate local demo
 
 - [ ] Contract V2 dùng chung, negative tests mode/consent/role/IDOR pass.
+- [ ] `X-Idempotency-Key` bắt buộc và replay/mismatch/in-progress được kiểm thử cho send và tạo consent.
 - [ ] GENERAL + PROFILE chạy trên synthetic; `GENERAL` không có private reads; PROFILE chỉ có đúng fact được cấp.
 - [ ] Revoke/expiry/đổi family/profile/logout/race với request chờ đều fail closed.
 - [ ] Provider mock hoặc provider thật với **synthetic** được kiểm soát; không dùng stub như câu trả lời y tế.

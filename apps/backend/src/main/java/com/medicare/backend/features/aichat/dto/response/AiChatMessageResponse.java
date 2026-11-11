@@ -12,5 +12,6 @@ public class AiChatMessageResponse {
     private Long sessionId;
     private String role;
     private String content;
+    private StructuredChatPayloadResponse structured;
     private Instant createdAt;
 }

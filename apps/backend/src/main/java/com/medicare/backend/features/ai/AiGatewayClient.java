@@ -3,6 +3,7 @@ package com.medicare.backend.features.ai;
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
+import com.medicare.backend.features.ocr.dto.response.RecognizedOcrImageDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -19,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
@@ -55,11 +57,18 @@ public class AiGatewayClient {
     private String serviceToken;
 
     public ChatResponse chat(String message, Long conversationId) {
+        return chat(message, conversationId, List.of());
+    }
+
+    public ChatResponse chat(String message, Long conversationId, List<Map<String, String>> history) {
         Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("schemaVersion", "chat.v2");
+        payload.put("mode", "GENERAL");
         payload.put("message", message);
         if (conversationId != null) {
             payload.put("conversationId", conversationId);
         }
+        payload.put("history", history == null ? List.of() : history);
         return post(OPERATION_CHAT, "/ai/chat", payload, ChatResponse.class);
     }
 
@@ -70,6 +79,15 @@ public class AiGatewayClient {
     }
 
     private <T> T post(String operation, String path, Object payload, Class<T> responseType) {
+        return post(operation, path, payload, responseType, timeoutMs);
+    }
+
+    public RecognizedOcrImageDto recognizeImage(String imageBase64) {
+        return post(OPERATION_OCR, "/ai/ocr/image", Map.of("image_base64", imageBase64),
+                RecognizedOcrImageDto.class, 120000);
+    }
+
+    private <T> T post(String operation, String path, Object payload, Class<T> responseType, int requestTimeoutMs) {
         Timer.Sample sample = null;
         String outcome = OUTCOME_ERROR;
         try {
@@ -83,7 +101,7 @@ public class AiGatewayClient {
                 throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
             }
 
-            Duration timeout = Duration.ofMillis(Math.max(timeoutMs, 1000));
+            Duration timeout = Duration.ofMillis(Math.max(requestTimeoutMs, 1000));
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(normalizedBaseUrl() + path))
                     .timeout(timeout)

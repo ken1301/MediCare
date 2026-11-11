@@ -35,6 +35,7 @@ import { FamilyScreen } from './src/screens/FamilyScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
 import { MedicineCabinetScreen } from './src/screens/MedicineCabinetScreen';
 import { OcrScreen } from './src/screens/OcrScreen';
+import { AiChatScreen } from './src/screens/AiChatScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
 import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
@@ -57,7 +58,7 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import type { NotificationItem } from './src/api/notifications';
 import { getColors } from './src/theme/tokens';
 import { resolveNotificationRouting } from './src/navigation/notificationRouting';
-import { OCR_FEATURE_ENABLED } from './src/config/runtime';
+import { AI_CHAT_FEATURE_ENABLED, OCR_FEATURE_ENABLED } from './src/config/runtime';
 import { resolveRootRoute } from './src/navigation/guards';
 import {
   resolveCareProfile,
@@ -421,10 +422,21 @@ function App() {
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
+                key={`ocr-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay('medications')}
                 profileId={careProfile.profileId}
+                familyId={activeFamilyId}
+                profileName={careProfile.fullName}
+                canEdit={careProfile.canEdit}
+              />
+            ) : AI_CHAT_FEATURE_ENABLED && activeOverlay === 'ai-chat' && session.user.role === 'USER' ? (
+              <AiChatScreen
+                key={`ai-chat-${session.user.id}`}
+                accessToken={session.accessToken}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
               />
             ) : activeOverlay === 'vaccinations' ? (
               <VaccinationScreen
@@ -549,6 +561,11 @@ function App() {
                     onOpenMedicine={() => setActiveOverlay('medications')}
                     onOpenAppointment={() => setActiveOverlay('appointments')}
                     onOpenVaccination={() => setActiveOverlay('vaccinations')}
+                    onOpenAiChat={
+                      AI_CHAT_FEATURE_ENABLED && session.user.role === 'USER'
+                        ? () => setActiveOverlay('ai-chat')
+                        : undefined
+                    }
                   />
                 ) : activeTab === 'family' ? (
                   <FamilyScreen
