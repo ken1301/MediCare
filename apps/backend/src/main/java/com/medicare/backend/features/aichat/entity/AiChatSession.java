@@ -1,7 +1,10 @@
 package com.medicare.backend.features.aichat.entity;
 
 import com.medicare.backend.core.entity.BaseEntity;
+import com.medicare.backend.features.aichat.entity.AiChatConsent;
 import com.medicare.backend.features.auth.entity.User;
+import com.medicare.backend.features.family.entity.Family;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,4 +29,31 @@ public class AiChatSession extends BaseEntity {
     @Column(nullable = false, length = 20)
     @Builder.Default
     private String status = "ACTIVE";
+
+    @Column(nullable = false, length = 12)
+    @Builder.Default
+    private String mode = "LEGACY";
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "subject_profile_id")
+    private HealthProfile subjectProfile;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "family_id")
+    private Family family;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "message_consent_id")
+    private AiChatConsent messageConsent;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "profile_consent_id")
+    private AiChatConsent profileConsent;
+
+    @Column(name = "context_epoch", nullable = false)
+    @Builder.Default
+    private Long contextEpoch = 0L;
+
+    @Column(name = "notice_version", length = 80)
+    private String noticeVersion;
 }

@@ -54,10 +54,14 @@ import { MessagesScreen } from './src/screens/MessagesScreen';
 import { FamilyChatScreen } from './src/screens/FamilyChatScreen';
 import { DoctorVerificationScreen } from './src/screens/DoctorVerificationScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
+import { AiChatScreen } from './src/screens/AiChatScreen';
 import type { NotificationItem } from './src/api/notifications';
 import { getColors } from './src/theme/tokens';
 import { resolveNotificationRouting } from './src/navigation/notificationRouting';
-import { OCR_FEATURE_ENABLED } from './src/config/runtime';
+import {
+  AI_CHAT_FEATURE_ENABLED,
+  OCR_FEATURE_ENABLED,
+} from './src/config/runtime';
 import { resolveRootRoute } from './src/navigation/guards';
 import {
   resolveCareProfile,
@@ -120,11 +124,42 @@ function App() {
         ? activeFamilyLabel.name
         : 'Đang tải gia đình'
       : undefined);
+  const previousAiChatContext = useRef({
+    userId: session?.user.id ?? null,
+    role: session?.user.role ?? null,
+    familyId: activeFamilyId,
+    profileId: careProfile.profileId,
+  });
+
+  useEffect(() => {
+    const nextContext = {
+      userId: session?.user.id ?? null,
+      role: session?.user.role ?? null,
+      familyId: activeFamilyId,
+      profileId: careProfile.profileId,
+    };
+    const previous = previousAiChatContext.current;
+    const changed =
+      previous.userId !== nextContext.userId ||
+      previous.role !== nextContext.role ||
+      previous.familyId !== nextContext.familyId ||
+      previous.profileId !== nextContext.profileId;
+    previousAiChatContext.current = nextContext;
+    if (changed) {
+      setActiveOverlay(current => (current === 'ai-chat' ? null : current));
+    }
+  }, [
+    activeFamilyId,
+    careProfile.profileId,
+    session?.user.id,
+    session?.user.role,
+  ]);
 
   function finishAdminLogout() {
     setSession(null);
     setActiveFamilyId(null);
     setSelectedCareProfile(null);
+    setActiveOverlay(null);
     setAdminOverlay(null);
     setAuthRoute('login');
   }
@@ -371,7 +406,23 @@ function App() {
           />
         ) : rootRoute === 'main' && session ? (
           <>
-            {activeOverlay === 'notifications' ? (
+            {activeOverlay === 'ai-chat' ? (
+              session.user.role === 'USER' ? (
+                <AiChatScreen
+                  key={`ai-chat-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  familyId={activeFamilyId}
+                  familyName={activeCareFamilyName}
+                  profileId={careProfile.profileId}
+                  profileName={careProfile.fullName}
+                  canEditProfile={careProfile.canEdit}
+                  role={session.user.role}
+                  clientFeatureEnabled={AI_CHAT_FEATURE_ENABLED}
+                  onBack={() => setActiveOverlay(null)}
+                />
+              ) : null
+            ) : activeOverlay === 'notifications' ? (
               <NotificationScreen
                 accessToken={session.accessToken}
                 colors={colors}
@@ -542,6 +593,11 @@ function App() {
                     activeFamilyId={activeFamilyId}
                     role={session.user.role}
                     onOpenBooking={() => setActiveOverlay('booking')}
+                    onOpenAiChat={() => {
+                      if (session.user.role === 'USER') {
+                        setActiveOverlay('ai-chat');
+                      }
+                    }}
                     onOpenFamily={() => setActiveTab('family')}
                     onOpenNotifications={() =>
                       setActiveOverlay('notifications')
@@ -559,12 +615,18 @@ function App() {
                     colors={colors}
                     onSelectFamilyId={familyId => {
                       careContextGeneration.current += 1;
+                      setActiveOverlay(current =>
+                        current === 'ai-chat' ? null : current,
+                      );
                       setActiveFamilyId(familyId);
                       setSelectedCareProfile(null);
                       persistCareContext(familyId, null);
                     }}
                     onSelectCareProfile={selection => {
                       careContextGeneration.current += 1;
+                      setActiveOverlay(current =>
+                        current === 'ai-chat' ? null : current,
+                      );
                       setActiveFamilyId(selection.familyId);
                       setSelectedCareProfile(selection);
                       persistCareContext(
@@ -598,6 +660,7 @@ function App() {
                       setSession(null);
                       setActiveFamilyId(null);
                       setSelectedCareProfile(null);
+                      setActiveOverlay(null);
                       setActiveTab('home');
                       setAuthRoute('login');
                     }}
@@ -656,6 +719,7 @@ function App() {
                 setSessionNotice(null);
                 setActiveFamilyId(null);
                 setSelectedCareProfile(null);
+                setActiveOverlay(null);
                 setSession(authenticatedSession);
               }}
             />
@@ -672,6 +736,7 @@ function App() {
                 setSessionNotice(null);
                 setActiveFamilyId(null);
                 setSelectedCareProfile(null);
+                setActiveOverlay(null);
                 setSession(authenticatedSession);
               }}
               onOpenForgotPassword={() => setAuthRoute('forgot')}

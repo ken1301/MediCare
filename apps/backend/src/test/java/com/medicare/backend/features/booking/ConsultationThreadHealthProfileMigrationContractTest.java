@@ -37,7 +37,7 @@ class ConsultationThreadHealthProfileMigrationContractTest {
 
     private String read(String filename) throws IOException {
         try (var input = new ClassPathResource("db/migration/" + filename).getInputStream()) {
-            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
         }
     }
 }

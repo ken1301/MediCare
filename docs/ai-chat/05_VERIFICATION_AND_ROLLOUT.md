@@ -52,6 +52,7 @@
 - [ ] Provider mock hoặc provider thật với **synthetic** được kiểm soát; không dùng stub như câu trả lời y tế.
 - [ ] Safety golden cases tiếng Việt được rà soát; citation đúng nguồn, không đưa chẩn đoán/đổi liều.
 - [ ] RN visual E2E qua emulator đầy đủ state, light/dark, font scale lớn, TalkBack; không tràn layout.
+- [ ] Chốt chính sách sao chép/chụp nội dung chat và kiểm tra che nội dung ở Android recent apps/iOS app switcher trước khi mở hội thoại chứa dữ liệu thật.
 - [ ] CI có thể tạm không chạy theo quyết định demo của dự án, nhưng phải có log test thủ công/reproducible và báo cáo pass/fail.
 
 ## Gate dữ liệu sức khỏe thật (tách hẳn khỏi local demo)

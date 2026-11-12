@@ -9,12 +9,14 @@ export type ApiEnvelope<T> = {
 export class ApiError extends Error {
   readonly status: number;
   readonly path: string;
+  readonly code?: string;
 
-  constructor(message: string, status: number, path: string) {
+  constructor(message: string, status: number, path: string, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.path = path;
+    this.code = code;
   }
 }
 
@@ -26,6 +28,7 @@ type RequestOptions = {
   idempotencyKey?: string;
   timeoutMs?: number;
   familyId?: number | null;
+  signal?: AbortSignal;
 };
 
 type AuthRecoveryHandler = () => Promise<string | null>;
@@ -51,6 +54,12 @@ export async function requestJson<T>(
     () => controller.abort(),
     options.timeoutMs ?? API_TIMEOUT_MS,
   );
+  const abortFromCaller = () => controller.abort();
+  if (options.signal?.aborted) {
+    controller.abort();
+  } else {
+    options.signal?.addEventListener('abort', abortFromCaller, { once: true });
+  }
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Correlation-Id': correlationId(),
@@ -103,6 +112,7 @@ export async function requestJson<T>(
     if (
       !response.ok &&
       response.status === 401 &&
+      !options.signal?.aborted &&
       options.accessToken &&
       options.retryOnUnauthorized !== false &&
       authRecoveryHandler
@@ -122,7 +132,11 @@ export async function requestJson<T>(
         typeof payload === 'object' && payload !== null && 'message' in payload
           ? String(payload.message ?? 'Backend request failed.')
           : 'Backend request failed.';
-      throw new ApiError(message, response.status, path);
+      const code =
+        typeof payload === 'object' && payload !== null && 'code' in payload
+          ? String(payload.code ?? '') || undefined
+          : undefined;
+      throw new ApiError(message, response.status, path, code);
     }
 
     if (payload === undefined) {
@@ -139,5 +153,6 @@ export async function requestJson<T>(
     return payload as T;
   } finally {
     clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', abortFromCaller);
   }
 }

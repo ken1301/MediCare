@@ -1,0 +1,194 @@
+import { requestJson } from './http';
+
+export type ChatMode = 'GENERAL' | 'PROFILE';
+export type ChatPurpose =
+  | 'AI_CHAT_MESSAGE_PROCESSING'
+  | 'AI_CHAT_PROFILE_CONTEXT';
+export type ChatDataCategory =
+  | 'BASIC_HEALTH'
+  | 'MEDICATION_SCHEDULE'
+  | 'VACCINATION_SCHEDULE';
+
+export type ChatCapabilities = {
+  featureEnabled?: boolean;
+  noticeVersion?: string;
+  availableModes?: ChatMode[];
+  provider?: string;
+  region?: string;
+  retention?: string;
+  privacyPolicyUrl?: string;
+};
+
+export type ChatKnowledgeItem = {
+  ref: string;
+  title: string;
+  kind: 'KNOWLEDGE';
+  url?: string;
+  reviewedAt?: string;
+};
+
+export type ChatKnowledgeResponse = {
+  version?: string;
+  items: ChatKnowledgeItem[];
+};
+
+export type ChatConsent = {
+  id: number;
+  purpose: ChatPurpose;
+  profileId: number | null;
+  dataCategories: ChatDataCategory[];
+  grantedAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  noticeVersion: string;
+};
+
+export type ChatConsentRequest =
+  | {
+      purpose: 'AI_CHAT_MESSAGE_PROCESSING';
+      profileId: null;
+      dataCategories: [];
+      noticeVersion: string;
+      acknowledged: true;
+    }
+  | {
+      purpose: 'AI_CHAT_PROFILE_CONTEXT';
+      profileId: number;
+      dataCategories: ChatDataCategory[];
+      noticeVersion: string;
+      acknowledged: true;
+    };
+
+export type ChatSource = {
+  ref: string;
+  kind: 'PROFILE' | 'KNOWLEDGE';
+  title: string;
+  updatedAt?: string;
+  url?: string;
+  reviewedAt?: string;
+};
+
+export type ChatStructuredReply = {
+  schemaVersion: 'chat.v2';
+  intent: string;
+  summary: string;
+  advice: string[];
+  riskLevel: 'low' | 'medium' | 'high' | 'emergency' | string;
+  followUpQuestions: string[];
+  recommendedActions: string[];
+  safety: {
+    needsDoctor: boolean;
+    needsEmergency: boolean;
+    disclaimer: string;
+  };
+  sourceRefs: string[];
+};
+
+export type ChatSendRequest =
+  | {
+      message: string;
+      mode: 'GENERAL';
+      conversationId: number | null;
+    }
+  | {
+      message: string;
+      mode: 'PROFILE';
+      profileId: number;
+      conversationId: number | null;
+    };
+
+export type ChatSendResponse = {
+  conversationId: number;
+  messageId: number;
+  modeApplied: ChatMode;
+  contextProfileId: number | null;
+  reply: string;
+  structured: ChatStructuredReply;
+  sources: ChatSource[];
+};
+
+export function getChatCapabilities(accessToken: string, signal?: AbortSignal) {
+  return requestJson<ChatCapabilities>('/chat/capabilities', {
+    accessToken,
+    signal,
+  });
+}
+
+/** This endpoint may return approved static material while the AI flag is off. */
+export function getChatKnowledge(accessToken?: string, signal?: AbortSignal) {
+  return requestJson<ChatKnowledgeResponse>('/chat/knowledge', {
+    accessToken,
+    signal,
+  });
+}
+
+export function getChatConsents(
+  accessToken: string,
+  profileId?: number,
+  familyId?: number | null,
+  signal?: AbortSignal,
+) {
+  const query =
+    profileId !== undefined
+      ? `?profileId=${encodeURIComponent(profileId)}`
+      : '';
+  return requestJson<ChatConsent[]>(`/chat/consents${query}`, {
+    accessToken,
+    familyId,
+    signal,
+  });
+}
+
+export function createChatConsent(
+  accessToken: string,
+  body: ChatConsentRequest,
+  idempotencyKey: string,
+  familyId?: number | null,
+  signal?: AbortSignal,
+) {
+  return requestJson<ChatConsent>('/chat/consents', {
+    method: 'POST',
+    accessToken,
+    body,
+    idempotencyKey,
+    familyId,
+    signal,
+  });
+}
+
+export function revokeChatConsent(
+  accessToken: string,
+  consentId: number,
+  familyId?: number | null,
+  signal?: AbortSignal,
+) {
+  return requestJson<void>(`/chat/consents/${consentId}`, {
+    method: 'DELETE',
+    accessToken,
+    familyId,
+    signal,
+  });
+}
+
+export function sendChatMessage(
+  accessToken: string,
+  body: ChatSendRequest,
+  idempotencyKey: string,
+  familyId?: number | null,
+  signal?: AbortSignal,
+) {
+  if (
+    body.mode === 'PROFILE' &&
+    (!Number.isInteger(body.profileId) || body.profileId <= 0)
+  ) {
+    throw new Error('A valid profile is required for PROFILE chat.');
+  }
+  return requestJson<ChatSendResponse>('/chat/send', {
+    method: 'POST',
+    accessToken,
+    body,
+    idempotencyKey,
+    familyId,
+    signal,
+  });
+}

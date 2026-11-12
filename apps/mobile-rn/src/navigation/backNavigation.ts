@@ -2,6 +2,7 @@ import type { MainTab } from '../components/BottomTabBar';
 import type { RootRoute } from './guards';
 
 export type OverlayRoute =
+  | 'ai-chat'
   | 'notifications'
   | 'medications'
   | 'medicine-cabinet'

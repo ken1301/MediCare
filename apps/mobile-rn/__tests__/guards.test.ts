@@ -1,6 +1,7 @@
 import type { AuthSession } from '../src/api/auth';
 import {
   canAccessProtectedRoute,
+  canSeeAiChatEntry,
   resolveRootRoute,
 } from '../src/navigation/guards';
 
@@ -13,6 +14,12 @@ const baseSession: AuthSession = {
 };
 
 describe('navigation guards', () => {
+  it('shows the AI Chat entry only for USER accounts', () => {
+    expect(canSeeAiChatEntry('USER')).toBe(true);
+    expect(canSeeAiChatEntry('DOCTOR')).toBe(false);
+    expect(canSeeAiChatEntry('ADMIN')).toBe(false);
+  });
+
   it('keeps onboarding and login distinct for anonymous users', () => {
     expect(resolveRootRoute(null, false)).toBe('onboarding');
     expect(resolveRootRoute(null, true)).toBe('login');

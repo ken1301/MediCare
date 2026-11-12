@@ -1,6 +1,6 @@
 # AI Chat MediCare — bộ tài liệu triển khai
 
-Trạng thái: **design specification**, chưa phải chức năng đã hoàn thiện. Ngày đối chiếu source: 2026-11-11. Phạm vi hiện tại: app RN + Java backend + Python AI service, chạy local với tài khoản và dữ liệu synthetic. Giữ feature flag AI Chat tắt đến khi đạt checklist.
+Trạng thái: **contract mục tiêu và nền tảng triển khai một phần**. Đối chiếu source: 2026-11-12. Phạm vi hiện tại là app RN và Java backend trên dữ liệu synthetic; Python AI service chưa được thay đổi trong phase này. Giữ feature flag AI Chat tắt đến khi đạt checklist.
 
 ## Đọc theo thứ tự
 
@@ -23,12 +23,15 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 
 ## Hiện trạng source đã xác minh
 
-| Lớp | Hiện có | Cần thay đổi |
+| Lớp | Đã có trong source | Chưa xong / cổng bật |
 |---|---|---|
-| RN | `App.tsx` giữ `activeFamilyId` và `selectedCareProfile`, `careProfile.ts` ràng buộc lựa chọn theo user/family; `requestJson` hỗ trợ `X-Family-Id` và idempotency key. Chưa có screen/API AI Chat trong RN. | Screen chat, consent UI, API client, xoá context tạm khi đổi tài khoản/family/profile. |
-| BE | `/chat/send` và `/chat/sessions/{id}/messages`; `ChatRequest` bắt `consentGiven=true`; service lưu nguyên văn câu hỏi/đáp án và chuyển `message` sang `AiGatewayClient`. | Consent ledger, mode/profile policy, session isolation, context builder, source references, response safety. |
-| AI | `/ai/chat` yêu cầu service bearer; `chat.v1` trả JSON có safety, provider/stub; đã có cấu hình timeout và giới hạn payload. | Contract nội bộ v2, kiểm tra mode/context, nguồn kiến thức, output validation và bộ test an toàn. |
-| Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false`; `application-prod.yml` đặt chat false. | Chỉ bật local synthetic theo gate; chưa đụng production. |
+| RN | USER-only entry, typed client, màn FAQ/chat/consent, tách GENERAL và PROFILE, dọn state khi đổi user/family/profile. | Chưa thể nghiệm thu gửi chat E2E; `RN_FEATURE_AI_CHAT_ENABLED` mặc định false và BE báo chưa sẵn sàng. |
+| BE | Migration V46 cho consent/audit/session scope, đã chạy qua PostgreSQL 16 synthetic trống; policy chỉ cho hồ sơ bản thân, context builder theo category; `GET /chat/capabilities` và `/chat/knowledge` trả trạng thái fail closed. | V46 chưa áp dụng trên DB demo hiện hữu; chưa có gateway `chat.v2`, idempotency send, safety/output validation, race-safe revoke, retention/xóa/export. `/chat/send` từ chối trước khi gọi AI. |
+| AI | Service hiện tại vẫn là `chat.v1` với service bearer; phase này không sửa `apps/ai`. | Toàn bộ `chat.v2`, provider/safety/knowledge tests thuộc phase AI service riêng. |
+| Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false`, `RN_FEATURE_AI_CHAT_ENABLED` mặc định false; `application-prod.yml` đặt chat false. | Chỉ bật sau gate local synthetic và phê duyệt riêng; chưa đụng production. |
+
+`GET /chat/knowledge` hiện trả danh sách rỗng; FAQ RN là nội dung tĩnh về trạng thái tính năng, không phải tri thức y tế đã duyệt. Không coi việc có consent schema là đã có dịch vụ AI hoạt động.
+BE không nhận consent mới và không gửi câu hỏi khi `chat.v2` chưa sẵn sàng. API xem/thu hồi consent vẫn hoạt động khi flag tắt để quyền rút lại không phụ thuộc trạng thái AI.
 
 ## Căn cứ
 

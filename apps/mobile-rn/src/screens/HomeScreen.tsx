@@ -26,6 +26,7 @@ import {
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import { radius, spacing, typography, uiColors } from '../theme/tokens';
+import { canSeeAiChatEntry } from '../navigation/guards';
 
 type HomeScreenProps = {
   colors: MediCareColors;
@@ -41,6 +42,7 @@ type HomeScreenProps = {
   onOpenAppointment: () => void;
   onOpenVaccination: () => void;
   onOpenBooking: () => void;
+  onOpenAiChat?: () => void;
 };
 
 export function HomeScreen(props: HomeScreenProps) {
@@ -57,11 +59,13 @@ function PatientHomeScreen({
   activeFamilyId,
   displayName,
   profileName,
+  role,
   onOpenFamily,
   onOpenNotifications,
   onOpenMedicine,
   onOpenAppointment,
   onOpenVaccination,
+  onOpenAiChat,
 }: HomeScreenProps) {
   const { width, fontScale } = useWindowDimensions();
   const compactLayout = width < 390 || fontScale >= 1.3;
@@ -330,6 +334,47 @@ function PatientHomeScreen({
           onPress={onOpenVaccination}
         />
       </View>
+
+      {canSeeAiChatEntry(role) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Trợ lý sức khỏe, xem câu hỏi thường gặp"
+          accessibilityHint="Mở thông tin hỏi đáp. Câu hỏi chỉ được gửi khi tính năng được bật và có quyền phù hợp."
+          onPress={() => onOpenAiChat?.()}
+          style={({ pressed }) => [
+            styles.aiChatEntry,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.surfaceMuted,
+            },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View
+            style={[
+              styles.aiChatIcon,
+              { backgroundColor: domainColors.ai.surface },
+            ]}
+          >
+            <Glyph
+              name="heartOutline"
+              color={domainColors.ai.primary}
+              size={22}
+            />
+          </View>
+          <View style={styles.aiChatCopy}>
+            <Text style={[styles.aiChatTitle, { color: colors.text }]}>
+              Trợ lý sức khỏe
+            </Text>
+            <Text
+              style={[styles.aiChatSubtitle, { color: colors.textSecondary }]}
+            >
+              Câu hỏi thường gặp · AI chỉ dùng khi được bật
+            </Text>
+          </View>
+          <Glyph name="arrowRight" color={colors.primary} size={20} />
+        </Pressable>
+      ) : null}
 
       {!isLoading && !error && !hasTasks ? (
         <Pressable
@@ -903,6 +948,27 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cardRowCompact: { flexDirection: 'column' },
+  aiChatEntry: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  aiChatIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  aiChatCopy: { flex: 1, gap: spacing.xxs },
+  aiChatTitle: { ...typography.label },
+  aiChatSubtitle: { ...typography.bodySmall, fontSize: 13, lineHeight: 19 },
   quickCard: {
     flex: 1,
     minHeight: 84,

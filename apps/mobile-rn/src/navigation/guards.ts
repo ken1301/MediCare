@@ -43,3 +43,7 @@ export function canAccessProtectedRoute(
   }
   return role === 'USER' || role === 'DOCTOR';
 }
+
+export function canSeeAiChatEntry(role: UserRole): boolean {
+  return role === 'USER';
+}

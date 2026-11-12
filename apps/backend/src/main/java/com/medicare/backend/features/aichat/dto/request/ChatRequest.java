@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import com.medicare.backend.features.aichat.enums.ChatMode;
 
 @Data
 public class ChatRequest {
@@ -13,7 +14,18 @@ public class ChatRequest {
     private String message;
     private Long conversationId;
 
-    @NotNull(message = "Chưa nhận được xác nhận đồng ý xử lý dữ liệu y tế")
-    @AssertTrue(message = "Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI")
-    private Boolean consentGiven;
+    @NotNull(message = "Chat mode is required")
+    private ChatMode mode;
+    private Long profileId;
+
+    @AssertTrue(message = "PROFILE requires a profileId; GENERAL must not include one")
+    public boolean isModeProfileBindingValid() {
+        if (mode == null) {
+            return true;
+        }
+        return switch (mode) {
+            case GENERAL -> profileId == null;
+            case PROFILE -> profileId != null && profileId > 0;
+        };
+    }
 }

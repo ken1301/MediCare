@@ -7,9 +7,7 @@ import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import org.springframework.data.domain.Pageable;
 
 public interface AiChatService {
-    /**
-     * Nhận tin nhắn từ user, tiêm bối cảnh y tế từ DB, gọi LLM và trả về phản hồi an toàn.
-     */
+    /** Processes an authorized chat request. V2 provider calls remain fail-closed until supported upstream. */
     default ChatResponse sendMessage(ChatRequest request) {
         return sendMessage(request, null);
     }

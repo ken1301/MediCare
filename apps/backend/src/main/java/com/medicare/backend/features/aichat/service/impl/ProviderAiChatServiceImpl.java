@@ -1,38 +1,31 @@
 package com.medicare.backend.features.aichat.service.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
-import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
-import com.medicare.backend.features.ai.AiGatewayClient;
-import com.medicare.backend.features.ai.AiQuotaService;
+import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.request.ChatRequest;
 import com.medicare.backend.features.aichat.dto.response.AiChatMessageResponse;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
-import com.medicare.backend.features.aichat.entity.AiChatIdempotencyRecord;
-import com.medicare.backend.features.aichat.entity.AiChatMessage;
 import com.medicare.backend.features.aichat.entity.AiChatSession;
-import com.medicare.backend.features.aichat.repository.AiChatIdempotencyRecordRepository;
+import com.medicare.backend.features.aichat.enums.ChatMode;
+import com.medicare.backend.features.aichat.exception.AiChatContextMismatchException;
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
+import com.medicare.backend.features.aichat.service.AiChatAuthorization;
+import com.medicare.backend.features.aichat.service.AiChatPolicyService;
 import com.medicare.backend.features.aichat.service.AiChatService;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
+import java.util.Objects;
 
 @Service
+@Transactional(readOnly = true)
 public class ProviderAiChatServiceImpl implements AiChatService {
 
     private static final int MAX_MESSAGE_LENGTH = 4000;
@@ -40,38 +33,17 @@ public class ProviderAiChatServiceImpl implements AiChatService {
     private final FamilySecurityUtil familySecurityUtil;
     private final AiChatSessionRepository sessionRepository;
     private final AiChatMessageRepository messageRepository;
-    private final AiGatewayClient aiGatewayClient;
-    private final AiQuotaService aiQuotaService;
-    private final AiChatIdempotencyRecordRepository idempotencyRecordRepository;
-    private final ObjectMapper objectMapper;
+    private final AiChatPolicyService policyService;
 
-    @Autowired
     public ProviderAiChatServiceImpl(
             FamilySecurityUtil familySecurityUtil,
             AiChatSessionRepository sessionRepository,
             AiChatMessageRepository messageRepository,
-            AiGatewayClient aiGatewayClient,
-            AiQuotaService aiQuotaService,
-            AiChatIdempotencyRecordRepository idempotencyRecordRepository,
-            ObjectMapper objectMapper
-    ) {
+            AiChatPolicyService policyService) {
         this.familySecurityUtil = familySecurityUtil;
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
-        this.aiGatewayClient = aiGatewayClient;
-        this.aiQuotaService = aiQuotaService;
-        this.idempotencyRecordRepository = idempotencyRecordRepository;
-        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
-    }
-
-    public ProviderAiChatServiceImpl(
-            FamilySecurityUtil familySecurityUtil,
-            AiChatSessionRepository sessionRepository,
-            AiChatMessageRepository messageRepository,
-            AiGatewayClient aiGatewayClient,
-            AiQuotaService aiQuotaService
-    ) {
-        this(familySecurityUtil, sessionRepository, messageRepository, aiGatewayClient, aiQuotaService, null, new ObjectMapper());
+        this.policyService = policyService;
     }
 
     @Override
@@ -81,205 +53,23 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
     @Override
     public ChatResponse sendMessage(ChatRequest request, String idempotencyKey) {
-        if (request == null || !Boolean.TRUE.equals(request.getConsentGiven())) {
-            throw BadRequestException.internal("Bạn phải đồng ý cho phép xử lý dữ liệu y tế bằng AI");
-        }
-        if (request.getMessage() == null || request.getMessage().trim().isEmpty()) {
-            throw BadRequestException.internal("Nội dung chat không được để trống");
-        }
-        if (request.getMessage().length() > MAX_MESSAGE_LENGTH) {
-            throw BadRequestException.internal("Nội dung chat không được vượt quá " + MAX_MESSAGE_LENGTH + " ký tự");
-        }
+        validateRequest(request, idempotencyKey);
 
         User currentUser = familySecurityUtil.getCurrentUser();
+        AiChatAuthorization requestedAuthorization = policyService.authorizeRequest(
+                currentUser, request.getMode(), request.getProfileId());
 
-        if (idempotencyKey == null) {
-            return processUnkeyedChat(
-                    currentUser,
-                    request,
-                    resolveRequestedSession(currentUser, request)
-            );
+        if (request.getConversationId() != null) {
+            AiChatSession session = sessionRepository
+                    .findByIdAndUserId(request.getConversationId(), currentUser.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", request.getConversationId()));
+            AiChatAuthorization sessionAuthorization = policyService.authorizeSession(currentUser, session);
+            validateSessionBinding(request, session, requestedAuthorization, sessionAuthorization);
         }
 
-        String trimmedKey = idempotencyKey.trim();
-        if (trimmedKey.isEmpty() || trimmedKey.length() > 128) {
-            throw BadRequestException.internal("X-Idempotency-Key must be non-blank and at most 128 characters");
-        }
-
-        String keyHash = sha256Hex(trimmedKey);
-        String requestHash = computeRequestHash(request);
-
-        if (idempotencyRecordRepository != null) {
-            Optional<AiChatIdempotencyRecord> existingOpt = idempotencyRecordRepository.findByUserIdAndKeyHash(currentUser.getId(), keyHash);
-            if (existingOpt.isPresent()) {
-                Optional<ChatResponse> cachedResponse = evaluateRecord(existingOpt.get(), requestHash);
-                if (cachedResponse.isPresent()) {
-                    return cachedResponse.get();
-                }
-            }
-        }
-
-        AiChatSession requestedSession = resolveRequestedSession(currentUser, request);
-
-        AiChatIdempotencyRecord claim = null;
-        if (idempotencyRecordRepository != null) {
-            try {
-                claim = idempotencyRecordRepository.saveAndFlush(AiChatIdempotencyRecord.builder()
-                        .user(currentUser)
-                        .keyHash(keyHash)
-                        .requestHash(requestHash)
-                        .status("IN_PROGRESS")
-                        .expiresAt(Instant.now().plus(Duration.ofHours(24)))
-                        .build());
-            } catch (DataIntegrityViolationException e) {
-                Optional<AiChatIdempotencyRecord> racedOpt = idempotencyRecordRepository.findByUserIdAndKeyHash(currentUser.getId(), keyHash);
-                if (racedOpt.isPresent()) {
-                    Optional<ChatResponse> racedResponse = evaluateRecord(racedOpt.get(), requestHash);
-                    if (racedResponse.isPresent()) {
-                        return racedResponse.get();
-                    }
-                }
-                throw e;
-            }
-        }
-
-        java.util.List<AiChatMessage> trackedMessages = new java.util.ArrayList<>();
-        try {
-            aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
-            ChatResponse response = executeChatFlow(currentUser, request, trackedMessages, requestedSession);
-
-            if (claim != null && idempotencyRecordRepository != null) {
-                try {
-                    claim.setResponseJson(objectMapper.writeValueAsString(response));
-                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-                    throw new IllegalStateException("Failed to serialize response", e);
-                }
-                claim.setStatus("COMPLETED");
-                claim.setConversationId(response.getConversationId());
-                claim.setExpiresAt(Instant.now().plus(Duration.ofHours(24)));
-                idempotencyRecordRepository.save(claim);
-            }
-
-            return response;
-        } catch (Exception e) {
-            if (!trackedMessages.isEmpty() && messageRepository != null) {
-                try {
-                    for (AiChatMessage msg : trackedMessages) {
-                        messageRepository.delete(msg);
-                    }
-                    messageRepository.flush();
-                } catch (Exception ignored) {
-                }
-            }
-            if (claim != null && idempotencyRecordRepository != null) {
-                try {
-                    idempotencyRecordRepository.delete(claim);
-                    idempotencyRecordRepository.flush();
-                } catch (Exception ignored) {
-                }
-            }
-            throw e;
-        }
-    }
-
-    private Optional<ChatResponse> evaluateRecord(AiChatIdempotencyRecord record, String requestHash) {
-        if (record.getExpiresAt() != null && !record.getExpiresAt().isAfter(Instant.now())) {
-            if (idempotencyRecordRepository != null) {
-                idempotencyRecordRepository.delete(record);
-                idempotencyRecordRepository.flush();
-            }
-            return Optional.empty();
-        }
-        if ("COMPLETED".equals(record.getStatus())) {
-            if (requestHash.equals(record.getRequestHash())) {
-                try {
-                    return Optional.of(objectMapper.readValue(record.getResponseJson(), ChatResponse.class));
-                } catch (Exception e) {
-                    throw new IllegalStateException("Failed to deserialize cached response", e);
-                }
-            } else {
-                throw BadRequestException.internal("Payload hash mismatch for idempotency key");
-            }
-        } else if ("IN_PROGRESS".equals(record.getStatus())) {
-            throw new DuplicateResourceException("Yêu cầu đang được xử lý, vui lòng thử lại sau.");
-        }
-        return Optional.empty();
-    }
-
-    private ChatResponse processUnkeyedChat(
-            User currentUser,
-            ChatRequest request,
-            AiChatSession requestedSession
-    ) {
-        aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
-        return executeChatFlow(currentUser, request, null, requestedSession);
-    }
-
-    private AiChatSession resolveRequestedSession(User currentUser, ChatRequest request) {
-        if (request.getConversationId() == null) {
-            return null;
-        }
-
-        AiChatSession session = sessionRepository
-                .findByIdAndUserId(request.getConversationId(), currentUser.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", request.getConversationId()));
-
-        if (!"ACTIVE".equals(session.getStatus())) {
-            throw new BadRequestException("Cuộc trò chuyện không còn hoạt động");
-        }
-        return session;
-    }
-
-    private ChatResponse executeChatFlow(
-            User currentUser,
-            ChatRequest request,
-            java.util.List<AiChatMessage> trackedMessages,
-            AiChatSession requestedSession
-    ) {
-        AiChatSession session = requestedSession != null
-                ? requestedSession
-                : sessionRepository
-                .findByUserIdAndStatus(currentUser.getId(), "ACTIVE")
-                .orElseGet(() -> sessionRepository.save(AiChatSession.builder()
-                        .user(currentUser)
-                        .title(createTitle(request.getMessage()))
-                        .status("ACTIVE")
-                        .build()));
-
-        AiChatMessage userMessage = messageRepository.save(AiChatMessage.builder()
-                .session(session)
-                .role("USER")
-                .content(request.getMessage())
-                .build());
-        if (trackedMessages != null) {
-            trackedMessages.add(userMessage);
-        }
-
-        ChatResponse response = aiGatewayClient.chat(request.getMessage(), session.getId());
-
-        AiChatMessage assistantMessage = messageRepository.save(AiChatMessage.builder()
-                .session(session)
-                .role("ASSISTANT")
-                .content(response.getReply())
-                .build());
-        if (trackedMessages != null) {
-            trackedMessages.add(assistantMessage);
-        }
-
-        response.setConversationId(session.getId());
-        return response;
-    }
-
-    private String computeRequestHash(ChatRequest request) {
-        try {
-            java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
-            canonicalPayload.put("message", request.getMessage());
-            canonicalPayload.put("conversationId", request.getConversationId());
-            String jsonStr = objectMapper.writeValueAsString(canonicalPayload);
-            return sha256Hex(jsonStr);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize canonical request payload", e);
-        }
+        // The Python endpoint currently implements chat.v1. Never forward a V2
+        // request, consent, message, or profile context to that incompatible API.
+        throw new UpstreamServiceException("AI chat is unavailable until the AI service supports chat.v2.");
     }
 
     @Override
@@ -288,42 +78,60 @@ public class ProviderAiChatServiceImpl implements AiChatService {
             throw BadRequestException.internal("Mã phiên trò chuyện không hợp lệ");
         }
         User currentUser = familySecurityUtil.getCurrentUser();
-        sessionRepository.findByIdAndUserId(sessionId, currentUser.getId())
+        AiChatSession session = sessionRepository.findByIdAndUserId(sessionId, currentUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", sessionId));
+        policyService.authorizeSession(currentUser, session);
+
         Page<AiChatMessageResponse> page = messageRepository
                 .findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, pageable)
                 .map(this::toResponse);
         return PageResponse.of(page);
     }
 
-    private String sha256Hex(String input) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hexString = new StringBuilder();
-            for (byte b : hash) {
-                String hex = Integer.toHexString(0xff & b);
-                if (hex.length() == 1) hexString.append('0');
-                hexString.append(hex);
-            }
-            return hexString.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm not available", e);
+    private void validateRequest(ChatRequest request, String idempotencyKey) {
+        if (request == null) {
+            throw BadRequestException.internal("Chat request is required");
+        }
+        if (request.getMessage() == null || request.getMessage().isBlank()) {
+            throw BadRequestException.internal("Nội dung chat không được để trống");
+        }
+        if (request.getMessage().length() > MAX_MESSAGE_LENGTH) {
+            throw BadRequestException.internal("Nội dung chat không được vượt quá " + MAX_MESSAGE_LENGTH + " ký tự");
+        }
+        if (idempotencyKey != null
+                && (idempotencyKey.isBlank() || idempotencyKey.trim().length() > 128)) {
+            throw BadRequestException.internal("X-Idempotency-Key must be non-blank and at most 128 characters");
+        }
+        ChatMode mode = request.getMode();
+        Long profileId = request.getProfileId();
+        if (mode == null
+                || (mode == ChatMode.GENERAL && profileId != null)
+                || (mode == ChatMode.PROFILE && (profileId == null || profileId <= 0))) {
+            throw BadRequestException.internal("Chat mode and profile scope do not match");
         }
     }
 
-    private String createTitle(String message) {
-        if (message == null || message.isBlank()) {
-            return "Cuộc trò chuyện AI";
+    private void validateSessionBinding(
+            ChatRequest request,
+            AiChatSession session,
+            AiChatAuthorization requestAuthorization,
+            AiChatAuthorization sessionAuthorization) {
+        Long sessionProfileId = session.getSubjectProfile() == null ? null : session.getSubjectProfile().getId();
+        Long requestedProfileId = request.getMode() == ChatMode.PROFILE ? request.getProfileId() : null;
+        Long boundProfileId = request.getMode() == ChatMode.PROFILE ? sessionProfileId : null;
+        if (!Objects.equals(session.getMode(), request.getMode().name())
+                || !Objects.equals(requestedProfileId, boundProfileId)
+                || !Objects.equals(session.getFamily() == null ? null : session.getFamily().getId(),
+                        requestAuthorization.familyId())
+                || !Objects.equals(requestAuthorization.familyId(), sessionAuthorization.familyId())) {
+            throw new AiChatContextMismatchException();
         }
-        String compact = message.trim().replaceAll("\\s+", " ");
-        return compact.length() > 80 ? compact.substring(0, 80) : compact;
     }
 
-    private AiChatMessageResponse toResponse(AiChatMessage message) {
+    private AiChatMessageResponse toResponse(com.medicare.backend.features.aichat.entity.AiChatMessage message) {
         return AiChatMessageResponse.builder()
                 .id(message.getId())
-                .sessionId(message.getSession() != null ? message.getSession().getId() : null)
+                .sessionId(message.getSession() == null ? null : message.getSession().getId())
                 .role(message.getRole())
                 .content(message.getContent())
                 .createdAt(message.getCreatedAt())
