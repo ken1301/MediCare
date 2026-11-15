@@ -342,7 +342,7 @@ function InfoTab({
         {editable ? (
           <PickerShortcut
             colors={colors}
-            label="Chọn ngày sinh"
+            label="Ngày sinh"
             mode="date"
             format="display-date"
             value={birthdayInput}
@@ -350,18 +350,22 @@ function InfoTab({
             minimumDate={new Date(1900, 0, 1)}
             maximumDate={new Date()}
             onChange={onBirthdayChange}
+            onChangeText={value =>
+              onBirthdayChange(maskDisplayDate(value, birthdayInput))
+            }
+            placeholder="DD/MM/YYYY"
+            keyboardType="numeric"
+            maxLength={10}
           />
-        ) : null}
-        <Field
-          colors={colors}
-          editable={editable}
-          label="Ngày sinh"
-          keyboardType="numeric"
-          onChangeText={value =>
-            onBirthdayChange(maskDisplayDate(value, birthdayInput))
-          }
-          value={birthdayInput}
-        />
+        ) : (
+          <Field
+            colors={colors}
+            editable={false}
+            label="Ngày sinh"
+            value={birthdayInput}
+            onChangeText={() => undefined}
+          />
+        )}
         <Text style={[styles.label, { color: colors.textSecondary }]}>
           Giới tính
         </Text>

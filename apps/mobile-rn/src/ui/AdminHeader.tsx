@@ -23,7 +23,7 @@ export function AdminHeader({
   isLoggingOut?: boolean;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.4;
+  const compact = width < 350 || fontScale >= 1.3;
   return (
     <View style={[styles.bar, { backgroundColor: colors.primaryStrong }]}>
       <Image
@@ -31,10 +31,18 @@ export function AdminHeader({
         style={styles.logo}
       />
       <View style={styles.copy}>
-        <Text style={[styles.title, { color: colors.onPrimary }]}>
+        <Text
+          style={[
+            styles.title,
+            { color: colors.onPrimary, lineHeight: 23 * fontScale },
+          ]}
+        >
           MediCare
         </Text>
-        <Text numberOfLines={1} style={styles.subtitle}>
+        <Text
+          numberOfLines={1}
+          style={[styles.subtitle, { lineHeight: 14 * fontScale }]}
+        >
           {compact ? 'QUẢN TRỊ' : 'QUẢN TRỊ HỆ THỐNG'}
         </Text>
       </View>
@@ -49,6 +57,7 @@ export function AdminHeader({
       <Pressable
         accessibilityLabel="Đăng xuất quản trị"
         accessibilityRole="button"
+        accessibilityState={{ disabled: isLoggingOut }}
         disabled={isLoggingOut}
         onPress={onLogout}
         style={styles.action}
@@ -72,8 +81,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   logo: { width: 30, height: 30 },
-  copy: { flex: 1 },
-  title: { ...typography.title, fontSize: 19, lineHeight: 23 },
+  copy: { flex: 1, minWidth: 0 },
+  title: {
+    ...typography.title,
+    fontSize: 19,
+    lineHeight: 23,
+    flexShrink: 1,
+  },
   subtitle: {
     ...typography.overline,
     color: '#C7E3F7',

@@ -19,6 +19,7 @@ import { ApiError } from '../api/http';
 import { pickDoctorVerificationDocument } from '../native/documentPicker';
 import { displayIsoDate } from './localCalendarDate';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -157,11 +158,9 @@ export function DoctorVerificationScreen({
         <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
       </Pressable>
 
-      <Text style={[styles.title, { color: colors.text }]}>
-        Xác thực bác sĩ
-      </Text>
+      <Text style={[styles.title, { color: colors.text }]}>Hồ sơ bác sĩ</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Gửi thông tin và chứng chỉ hành nghề để admin xét duyệt.
+        Gửi thông tin và chứng chỉ để ADMIN rà soát tài liệu.
       </Text>
 
       {isLoading ? (
@@ -282,6 +281,14 @@ function StatusCard({
   verification: DoctorVerification | null;
 }) {
   const status = verification?.status?.toUpperCase();
+  const accent =
+    status === 'APPROVED'
+      ? colors.success
+      : status === 'PENDING'
+      ? domainColors.warning.primary
+      : status === 'REJECTED' || status === 'EXPIRED'
+      ? colors.error
+      : colors.primary;
   const title =
     status === 'APPROVED'
       ? 'Hồ sơ đã được duyệt'
@@ -315,7 +322,16 @@ function StatusCard({
       : 'Hoàn thiện thông tin để gửi hồ sơ cho admin.';
 
   return (
-    <View style={[styles.statusCard, { backgroundColor: colors.surface }]}>
+    <View
+      style={[
+        styles.statusCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.surfaceMuted,
+          borderLeftColor: accent,
+        },
+      ]}
+    >
       <Text style={[styles.statusTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.statusBody, { color: colors.textSecondary }]}>
         {body}
@@ -360,7 +376,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.xl, paddingBottom: 40 },
+  content: { padding: spacing.md, paddingBottom: spacing.xxl },
   backButton: {
     alignSelf: 'flex-start',
     minHeight: 44,
@@ -368,17 +384,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   backText: { fontSize: 34, lineHeight: 38 },
-  title: { ...typography.title, fontSize: 28, marginTop: spacing.md },
-  subtitle: { ...typography.body, lineHeight: 22, marginTop: spacing.sm },
+  title: { ...typography.headline, marginTop: spacing.xs },
+  subtitle: { ...typography.bodySmall, marginTop: spacing.xs },
   loader: { marginTop: 48 },
   statusCard: {
-    borderRadius: radius.md,
-    marginTop: spacing.xl,
-    padding: spacing.lg,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
+    marginTop: spacing.md,
+    padding: spacing.md,
   },
   statusTitle: { ...typography.title, fontSize: 18 },
   statusBody: { ...typography.body, lineHeight: 21, marginTop: spacing.sm },
-  card: { borderRadius: radius.lg, marginTop: spacing.lg, padding: spacing.lg },
+  card: { borderRadius: radius.md, marginTop: spacing.sm, padding: spacing.md },
   field: { marginBottom: spacing.md },
   label: { ...typography.label, marginBottom: spacing.xs },
   input: {

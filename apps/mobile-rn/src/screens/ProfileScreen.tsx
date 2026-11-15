@@ -275,7 +275,7 @@ export function ProfileScreen({
             <View style={styles.pickerRow}>
               <PickerShortcut
                 colors={colors}
-                label="Chọn ngày sinh"
+                label="Ngày sinh"
                 mode="date"
                 format="display-date"
                 value={draftBirthday}
@@ -283,18 +283,14 @@ export function ProfileScreen({
                 maximumDate={new Date()}
                 fallbackDate={new Date(2000, 0, 1)}
                 onChange={setDraftBirthday}
+                onChangeText={value =>
+                  setDraftBirthday(maskDisplayDate(value, draftBirthday))
+                }
+                placeholder="DD/MM/YYYY"
+                keyboardType="numeric"
+                maxLength={10}
               />
             </View>
-            <EditField
-              colors={colors}
-              label="Ngày sinh (DD/MM/YYYY)"
-              value={draftBirthday}
-              onChangeText={value =>
-                setDraftBirthday(maskDisplayDate(value, draftBirthday))
-              }
-              keyboardType="numeric"
-              maxLength={10}
-            />
             <Text style={[styles.editFieldLabel, { color: colors.textMuted }]}>
               Giới tính
             </Text>

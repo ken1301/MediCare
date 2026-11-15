@@ -40,6 +40,7 @@ import {
 import { maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -702,7 +703,13 @@ function BookingCard({
         {booking.note}
       </Text>
       <Text
-        style={[styles.status, { color: statusColor(colors, booking.status) }]}
+        style={[
+          styles.status,
+          {
+            color: statusColor(colors, booking.status),
+            backgroundColor: statusSurface(colors, booking.status),
+          },
+        ]}
       >
         {statusLabel(booking.status)}
       </Text>
@@ -1078,8 +1085,19 @@ function statusColor(colors: MediCareColors, status: string) {
   return status === 'REJECTED' || status === 'CANCELLED'
     ? colors.error
     : status === 'COMPLETED'
-    ? colors.textSecondary
-    : colors.primary;
+    ? colors.success
+    : status === 'PENDING' || status === 'APPROVED'
+    ? domainColors.appointment.primary
+    : domainColors.communication.primary;
+}
+function statusSurface(colors: MediCareColors, status: string) {
+  return status === 'REJECTED' || status === 'CANCELLED'
+    ? domainColors.danger.surface
+    : status === 'COMPLETED'
+    ? domainColors.growth.surface
+    : status === 'PENDING' || status === 'APPROVED'
+    ? domainColors.appointment.surface
+    : colors.primarySoft;
 }
 
 const styles = StyleSheet.create({
@@ -1161,7 +1179,15 @@ const styles = StyleSheet.create({
   cardMeta: typography.bodySmall,
   profileContext: typography.label,
   cardNote: { ...typography.body, marginTop: spacing.xs },
-  status: { ...typography.bodySmall, marginTop: spacing.xs },
+  status: {
+    ...typography.bodySmall,
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+    marginTop: spacing.xs,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

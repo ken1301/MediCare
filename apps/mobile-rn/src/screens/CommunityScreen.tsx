@@ -1291,7 +1291,7 @@ function GroupLanding({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.landingHeader}>
-        <View style={styles.headerBody}>
+        <View style={styles.landingHeaderBody}>
           <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Cộng đồng sức khỏe bạn quan tâm
@@ -1689,9 +1689,11 @@ function PostCard({
           ]}
         >
           {status}
-          {post.status === 'REJECTED' && post.rejectionReason
-            ? ` · ${post.rejectionReason}`
-            : ''}
+        </Text>
+      ) : null}
+      {post.status === 'REJECTED' && post.rejectionReason ? (
+        <Text style={[styles.postMeta, { color: colors.textSecondary }]}>
+          {post.rejectionReason}
         </Text>
       ) : null}
       <Text style={[styles.postTitle, { color: colors.text }]}>
@@ -1709,6 +1711,7 @@ function PostCard({
           accessibilityLabel={
             expanded ? 'Thu gọn bài viết' : 'Xem thêm bài viết'
           }
+          accessibilityState={{ expanded }}
           onPress={() => setExpanded(value => !value)}
           style={styles.postExpand}
         >
@@ -1953,6 +1956,9 @@ function Empty({
 }) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
+        <Glyph name="community" color={colors.primary} size={24} />
+      </View>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {text}
@@ -1993,6 +1999,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  landingHeaderBody: { flex: 1, minWidth: 0 },
   requestGroup: {
     minHeight: 48,
     flexDirection: 'row',
@@ -2029,6 +2036,7 @@ const styles = StyleSheet.create({
   },
   groupListMain: {
     flex: 1,
+    minWidth: 0,
     minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
@@ -2041,11 +2049,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  groupListBody: { flex: 1, gap: spacing.xxs },
-  groupListName: typography.section,
-  groupListDescription: typography.bodySmall,
+  groupListBody: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  groupListName: { ...typography.section, flexShrink: 1 },
+  groupListDescription: { ...typography.bodySmall, flexShrink: 1 },
   groupJoinButton: {
-    minHeight: 44,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
@@ -2121,7 +2129,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  headerBody: { flex: 1 },
   title: typography.headline,
   subtitle: typography.bodySmall,
   modeRow: {
@@ -2161,7 +2168,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  sectionTitle: typography.title,
+  sectionTitle: { ...typography.title, flexShrink: 1 },
   sectionMeta: typography.bodySmall,
   addButton: {
     width: 48,
@@ -2268,7 +2275,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   postAvatarText: typography.label,
-  postAuthorBody: { flex: 1 },
+  postAuthorBody: { flex: 1, minWidth: 0 },
   postAuthorName: typography.label,
   postMenu: {
     width: 44,
@@ -2289,12 +2296,15 @@ const styles = StyleSheet.create({
   postFooter: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: spacing.xs,
     gap: spacing.md,
   },
   postFooterAction: {
-    minHeight: 44,
+    minHeight: 48,
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -2306,7 +2316,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   morePosts: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  actionText: typography.label,
+  actionText: { ...typography.label, flexShrink: 1 },
   commentsPanel: {
     borderRadius: radius.md,
     padding: spacing.md,
@@ -2346,6 +2356,13 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginTop: spacing.sm,
     gap: spacing.xs,
+  },
+  emptyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   emptyTitle: typography.title,
   emptyText: typography.bodySmall,

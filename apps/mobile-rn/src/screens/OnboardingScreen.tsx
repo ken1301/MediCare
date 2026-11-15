@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { markOnboardingCompleted } from '../auth/session';
 import { MediCareColors, radius, spacing, typography } from '../theme/tokens';
@@ -43,6 +44,8 @@ export function OnboardingScreen({
   colors,
   onComplete,
 }: OnboardingScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  const isCompact = height < 640 || fontScale >= 1.3;
   const [index, setIndex] = useState(0);
   const slide = slides[index];
   const isLastSlide = index === slides.length - 1;
@@ -68,7 +71,10 @@ export function OnboardingScreen({
         style={[styles.bottomCircle, { backgroundColor: colors.surfaceLow }]}
       />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isCompact && styles.compactContent,
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <Pressable
@@ -85,10 +91,11 @@ export function OnboardingScreen({
           </Text>
         </Pressable>
 
-        <View style={styles.hero}>
+        <View style={[styles.hero, isCompact && styles.compactHero]}>
           <View
             style={[
               styles.logoBackdrop,
+              isCompact && styles.compactLogoBackdrop,
               { backgroundColor: colors.primarySoft },
             ]}
           >
@@ -102,14 +109,18 @@ export function OnboardingScreen({
                   accessible={false}
                   source={houseLogo}
                   resizeMode="contain"
-                  style={styles.logo}
+                  style={[styles.logo, isCompact && styles.compactLogo]}
                 />
                 <Text style={[styles.wordmark, { color: colors.primary }]}>
                   MediCare
                 </Text>
               </View>
             ) : (
-              <Glyph color={colors.primary} name={slide.glyph} size={96} />
+              <Glyph
+                color={colors.primary}
+                name={slide.glyph}
+                size={isCompact ? 80 : 96}
+              />
             )}
           </View>
           <Text style={[styles.title, { color: colors.text }]}>
@@ -124,7 +135,7 @@ export function OnboardingScreen({
           <View
             accessible
             accessibilityLabel={`Trang ${index + 1} trên ${slides.length}`}
-            style={styles.dots}
+            style={[styles.dots, isCompact && styles.compactDots]}
           >
             {slides.map((item, itemIndex) => (
               <View
@@ -170,6 +181,11 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     paddingBottom: spacing.xl,
   },
+  compactContent: {
+    paddingHorizontal: spacing.md,
+    paddingTop: 0,
+    paddingBottom: spacing.md,
+  },
   topCircle: {
     borderRadius: 150,
     height: 300,
@@ -199,6 +215,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.xl,
   },
+  compactHero: { paddingVertical: spacing.md },
   logoBackdrop: {
     alignItems: 'center',
     borderRadius: radius.lg,
@@ -208,8 +225,13 @@ const styles = StyleSheet.create({
     maxWidth: 240,
     width: '100%',
   },
+  compactLogoBackdrop: {
+    height: 176,
+    marginBottom: spacing.md,
+  },
   brand: { alignItems: 'center' },
   logo: { height: 132, width: 132 },
+  compactLogo: { height: 108, width: 108 },
   wordmark: {
     ...typography.title,
     fontSize: 26,
@@ -235,6 +257,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.lg,
   },
+  compactDots: { marginBottom: spacing.md },
   dot: {
     borderRadius: radius.pill,
     height: 8,

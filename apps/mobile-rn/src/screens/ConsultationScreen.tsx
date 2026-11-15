@@ -252,7 +252,10 @@ export function ConsultationScreen({
           <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
         </Pressable>
         <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, { color: colors.text }]}
+          >
             Phòng tư vấn
           </Text>
           <Text
@@ -270,11 +273,33 @@ export function ConsultationScreen({
         </View>
       </View>
       {error ? (
-        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, { color: colors.error }]}
+        >
+          {error}
+        </Text>
       ) : null}
       {bookingContext ? (
         <View
+          accessible
           accessibilityLabel="Ngữ cảnh cuộc tư vấn"
+          accessibilityHint={[
+            `Hồ sơ được tư vấn: ${
+              bookingContext.healthProfileName || 'Chưa ghi nhận hồ sơ sức khỏe'
+            }`,
+            bookingContext.familyName
+              ? `Gia đình: ${bookingContext.familyName}`
+              : null,
+            `${role === 'DOCTOR' ? 'Người liên hệ' : 'Bác sĩ'}: ${
+              role === 'DOCTOR'
+                ? bookingContext.patientFullName
+                : bookingContext.doctorFullName || 'Bác sĩ MediCare'
+            }`,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+          accessibilityRole="summary"
           style={[styles.contextCard, { backgroundColor: colors.surface }]}
         >
           <Text style={[styles.contextLabel, { color: colors.textMuted }]}>
@@ -331,14 +356,34 @@ export function ConsultationScreen({
             {messages.length === 0 ? (
               <Empty colors={colors} />
             ) : (
-              messages.map(message => (
-                <MessageBubble
-                  key={message.id}
-                  colors={colors}
-                  message={message}
-                  own={message.senderId === currentUserId}
-                />
-              ))
+              messages.map((message, index) => {
+                const previous = messages[index - 1];
+                const next = messages[index + 1];
+                const groupedWithPrevious = previous
+                  ? areMessagesGrouped(
+                      previous.senderId === message.senderId,
+                      previous.createdAt,
+                      message.createdAt,
+                    )
+                  : false;
+                const groupedWithNext = next
+                  ? areMessagesGrouped(
+                      message.senderId === next.senderId,
+                      message.createdAt,
+                      next.createdAt,
+                    )
+                  : false;
+                return (
+                  <MessageBubble
+                    key={message.id}
+                    colors={colors}
+                    message={message}
+                    own={message.senderId === currentUserId}
+                    groupedWithPrevious={groupedWithPrevious}
+                    groupedWithNext={groupedWithNext}
+                  />
+                );
+              })
             )}
           </ScrollView>
           {!isReadOnly ? (
@@ -347,6 +392,7 @@ export function ConsultationScreen({
             >
               <TextInput
                 accessibilityLabel="Nội dung tin nhắn"
+                accessibilityHint="Nhập nội dung tin nhắn để gửi trong phòng tư vấn"
                 multiline
                 value={draft}
                 onChangeText={setDraft}
@@ -364,12 +410,16 @@ export function ConsultationScreen({
               <Pressable
                 accessibilityLabel="Gửi tin nhắn"
                 accessibilityRole="button"
+                accessibilityState={{
+                  disabled: !isConnected || !draft.trim() || isSending,
+                }}
                 disabled={!isConnected || !draft.trim() || isSending}
                 onPress={send}
                 style={[
                   styles.sendButton,
                   { backgroundColor: colors.primary },
-                  (!isConnected || !draft.trim()) && styles.disabled,
+                  (!isConnected || !draft.trim() || isSending) &&
+                    styles.disabled,
                 ]}
               >
                 <Text style={[styles.sendText, { color: colors.onPrimary }]}>
@@ -388,10 +438,14 @@ function MessageBubble({
   colors,
   message,
   own,
+  groupedWithPrevious,
+  groupedWithNext,
 }: {
   colors: MediCareColors;
   message: ConsultationMessage;
   own: boolean;
+  groupedWithPrevious: boolean;
+  groupedWithNext: boolean;
 }) {
   return (
     <View
@@ -399,17 +453,21 @@ function MessageBubble({
         styles.message,
         own ? styles.ownMessage : styles.otherMessage,
         { backgroundColor: own ? colors.primary : colors.surface },
+        groupedWithPrevious &&
+          (own ? styles.groupedPreviousOwn : styles.groupedPreviousOther),
+        groupedWithNext &&
+          (own ? styles.groupedNextOwn : styles.groupedNextOther),
       ]}
     >
+      {!own && !groupedWithPrevious ? (
+        <Text style={[styles.sender, { color: colors.textSecondary }]}>
+          {message.senderName}
+        </Text>
+      ) : null}
       <Text
-        style={[
-          styles.sender,
-          { color: own ? colors.primarySoft : colors.textSecondary },
-        ]}
-      >
-        {message.senderName}
-      </Text>
-      <Text
+        accessibilityLabel={`${
+          own ? 'Bạn' : message.senderName
+        }, ${formatMessageTime(message.createdAt)}: ${message.content}`}
         style={[
           styles.messageText,
           { color: own ? colors.onPrimary : colors.text },
@@ -417,9 +475,40 @@ function MessageBubble({
       >
         {message.content}
       </Text>
+      {!groupedWithNext ? (
+        <Text
+          style={[
+            styles.timestamp,
+            { color: own ? colors.primarySoft : colors.textMuted },
+          ]}
+        >
+          {formatMessageTime(message.createdAt)}
+        </Text>
+      ) : null}
     </View>
   );
 }
+
+function areMessagesGrouped(
+  sameSender: boolean,
+  previousCreatedAt: string,
+  currentCreatedAt: string,
+) {
+  if (!sameSender) return false;
+  const elapsed = Date.parse(currentCreatedAt) - Date.parse(previousCreatedAt);
+  return Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 5 * 60 * 1000;
+}
+
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : `${date.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })} · ${date.toLocaleDateString('vi-VN')}`;
+}
+
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
@@ -442,9 +531,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  backButton: { width: 44, height: 44, justifyContent: 'center' },
+  backButton: {
+    width: 48,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   backText: { fontSize: 36, lineHeight: 40 },
-  headerBody: { flex: 1 },
+  headerBody: { flex: 1, minWidth: 0 },
   title: typography.headline,
   subtitle: typography.bodySmall,
   contextCard: {
@@ -473,20 +567,27 @@ const styles = StyleSheet.create({
   loader: { marginTop: spacing.xxl },
   messageList: {
     padding: spacing.lg,
-    gap: spacing.sm,
+    gap: 0,
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
   message: {
     maxWidth: '84%',
+    minWidth: 0,
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: 2,
+    marginBottom: spacing.sm,
   },
+  groupedPreviousOwn: { borderTopRightRadius: 6 },
+  groupedPreviousOther: { borderTopLeftRadius: 6 },
+  groupedNextOwn: { borderBottomRightRadius: 6, marginBottom: 2 },
+  groupedNextOther: { borderBottomLeftRadius: 6, marginBottom: 2 },
   ownMessage: { alignSelf: 'flex-end' },
   otherMessage: { alignSelf: 'flex-start' },
   sender: typography.bodySmall,
   messageText: typography.body,
+  timestamp: { ...typography.bodySmall, fontSize: 12, alignSelf: 'flex-end' },
   composer: {
     padding: spacing.sm,
     flexDirection: 'row',
@@ -503,6 +604,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     fontSize: 15,
     textAlignVertical: 'top',
+    minWidth: 0,
   },
   sendButton: {
     minHeight: 48,

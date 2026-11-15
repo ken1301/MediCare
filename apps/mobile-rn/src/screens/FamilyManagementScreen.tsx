@@ -648,7 +648,7 @@ export function FamilyManagementScreen({
                   />
                   <PickerShortcut
                     colors={colors}
-                    label="Chọn ngày sinh người phụ thuộc"
+                    label="Ngày sinh người phụ thuộc"
                     mode="date"
                     format="display-date"
                     value={dependentBirthday}
@@ -656,23 +656,14 @@ export function FamilyManagementScreen({
                     minimumDate={new Date(1900, 0, 1)}
                     maximumDate={new Date()}
                     fallbackDate={new Date(2020, 0, 1)}
-                  />
-                  <TextInput
-                    accessibilityLabel="Ngày sinh người phụ thuộc"
-                    placeholder="DD/MM/YYYY"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="numeric"
-                    value={dependentBirthday}
                     onChangeText={value =>
                       setDependentBirthday(
                         maskDisplayDate(value, dependentBirthday),
                       )
                     }
+                    placeholder="DD/MM/YYYY"
+                    keyboardType="numeric"
                     maxLength={10}
-                    style={[
-                      styles.input,
-                      { color: colors.text, borderColor: colors.surfaceMuted },
-                    ]}
                   />
                   <View style={styles.actions}>
                     {(

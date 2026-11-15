@@ -47,7 +47,7 @@ export function AdminLandingScreen({
   onOpenUsers: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.4;
+  const compact = width < 350 || fontScale >= 1.3;
   const [isLoggingOut, setLoggingOut] = useState(false);
   const [pendingVerifications, setPendingVerifications] = useState<
     number | null
@@ -130,10 +130,7 @@ export function AdminLandingScreen({
             <Text style={[styles.title, { color: colors.text }]}>
               Tổng quan
             </Text>
-            <Text
-              style={[styles.subtitle, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               {session.user.fullName || session.user.email}
             </Text>
           </View>
@@ -192,41 +189,6 @@ export function AdminLandingScreen({
             tint={domainColors.communication.surface}
             onPress={onOpenEkyc}
           />
-          <MetricCard
-            colors={colors}
-            label={compact ? 'Chờ duyệt' : 'Hồ sơ chờ duyệt'}
-            value={pendingVerifications}
-            icon="shield"
-            accent={domainColors.warning.primary}
-            tint={domainColors.warning.surface}
-            onPress={onOpenEkyc}
-          />
-          <MetricCard
-            colors={colors}
-            label={compact ? 'Báo cáo' : 'Báo cáo chờ xử lý'}
-            value={pendingReports}
-            icon="flag"
-            accent={colors.error}
-            tint={domainColors.danger.surface}
-            onPress={onOpenModeration}
-          />
-        </View>
-
-        <View style={[styles.trendCard, { backgroundColor: colors.surface }]}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionHeadingCopy}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Xu hướng người dùng
-              </Text>
-              <Text
-                style={[styles.sectionHint, { color: colors.textSecondary }]}
-              >
-                Tổng tài khoản trong 7 ngày
-              </Text>
-            </View>
-            <Glyph name="chart" color={colors.primary} size={24} />
-          </View>
-          <TrendChart colors={colors} values={dashboardStats?.trend ?? []} />
         </View>
 
         <View style={styles.workHeader}>
@@ -290,6 +252,23 @@ export function AdminLandingScreen({
           </View>
           <Glyph name="arrowRight" color={colors.primary} size={18} />
         </Pressable>
+
+        <View style={[styles.trendCard, { backgroundColor: colors.surface }]}>
+          <View style={styles.sectionHeading}>
+            <View style={styles.sectionHeadingCopy}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Xu hướng người dùng
+              </Text>
+              <Text
+                style={[styles.sectionHint, { color: colors.textSecondary }]}
+              >
+                Tổng tài khoản trong 7 ngày
+              </Text>
+            </View>
+            <Glyph name="chart" color={colors.primary} size={24} />
+          </View>
+          <TrendChart colors={colors} values={dashboardStats?.trend ?? []} />
+        </View>
       </View>
     </ScrollView>
   );
@@ -383,6 +362,9 @@ function WorkRow({
             {count === null ? '—' : count.toLocaleString('vi-VN')}
           </Text>
         </View>
+        <Text style={[styles.countCaption, { color: colors.textMuted }]}>
+          {count === null ? 'chưa tải' : 'chờ'}
+        </Text>
         <Glyph name="arrowRight" color={colors.primary} size={16} />
       </View>
     </Pressable>
@@ -511,6 +493,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     marginBottom: spacing.md,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
   },
@@ -583,6 +566,7 @@ const styles = StyleSheet.create({
   trendEmptyText: typography.bodySmall,
   workHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: spacing.lg,
@@ -614,7 +598,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowCopy: { flex: 1, gap: spacing.xxs },
+  rowCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   rowTitle: typography.label,
   rowDetail: typography.bodySmall,
   countColumn: { alignItems: 'center', gap: spacing.xxs },
@@ -627,4 +611,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: typography.label,
+  countCaption: typography.overline,
 });

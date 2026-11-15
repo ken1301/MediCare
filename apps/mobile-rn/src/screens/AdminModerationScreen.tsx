@@ -6,7 +6,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
+  type StyleProp,
+  type TextStyle,
 } from 'react-native';
 import {
   deleteReportedContent,
@@ -34,7 +37,13 @@ export function AdminModerationScreen({
   onBack: () => void;
 }) {
   const [reports, setReports] = useState<AdminReport[]>([]);
+  const [totalPendingCount, setTotalPendingCount] = useState<number | null>(
+    null,
+  );
+  const [pageNumber, setPageNumber] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [isLoading, setLoading] = useState(true);
+  const [isLoadingMore, setLoadingMore] = useState(false);
   const [busyReportId, setBusyReportId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,8 +51,11 @@ export function AdminModerationScreen({
     setLoading(true);
     setError(null);
     try {
-      const page = await getAdminReports(accessToken);
+      const page = await getAdminReports(accessToken, 'PENDING', 0, 30);
       setReports(page.content);
+      setTotalPendingCount(page.totalElements);
+      setPageNumber(page.page);
+      setHasMore(!page.last);
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -65,6 +77,12 @@ export function AdminModerationScreen({
     try {
       await dismissAdminReport(accessToken, report.id);
       setReports(current => current.filter(item => item.id !== report.id));
+      setTotalPendingCount(current =>
+        current === null ? null : Math.max(0, current - 1),
+      );
+      setPageNumber(0);
+      setHasMore(false);
+      await load();
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -82,6 +100,12 @@ export function AdminModerationScreen({
     try {
       await deleteReportedContent(accessToken, report);
       setReports(current => current.filter(item => item.id !== report.id));
+      setTotalPendingCount(current =>
+        current === null ? null : Math.max(0, current - 1),
+      );
+      setPageNumber(0);
+      setHasMore(false);
+      await load();
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
@@ -92,6 +116,46 @@ export function AdminModerationScreen({
       setBusyReportId(null);
     }
   }
+
+  const loadMore = useCallback(async () => {
+    if (isLoading || isLoadingMore || !hasMore || busyReportId !== null) return;
+
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const nextPage = await getAdminReports(
+        accessToken,
+        'PENDING',
+        pageNumber + 1,
+        30,
+      );
+      setReports(current => {
+        const existingIds = new Set(current.map(report => report.id));
+        return [
+          ...current,
+          ...nextPage.content.filter(report => !existingIds.has(report.id)),
+        ];
+      });
+      setTotalPendingCount(nextPage.totalElements);
+      setPageNumber(nextPage.page);
+      setHasMore(!nextPage.last);
+    } catch (requestError) {
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể tải thêm báo cáo.',
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [
+    accessToken,
+    busyReportId,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    pageNumber,
+  ]);
 
   return (
     <ScrollView
@@ -111,12 +175,46 @@ export function AdminModerationScreen({
           <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>Báo cáo</Text>
+        <Pressable
+          accessibilityLabel="Làm mới báo cáo"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isLoading || isLoadingMore }}
+          disabled={isLoading || isLoadingMore}
+          onPress={load}
+          style={({ pressed }) => [
+            styles.refreshButton,
+            { borderColor: colors.outline },
+            pressed && styles.pressed,
+            isLoading && styles.disabled,
+          ]}
+        >
+          {isLoading ? (
+            <ActivityIndicator color={colors.primary} size="small" />
+          ) : (
+            <Text style={[styles.refreshText, { color: colors.primary }]}>
+              ↻
+            </Text>
+          )}
+        </Pressable>
       </View>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
         Kiểm duyệt nội dung được cộng đồng báo cáo.
       </Text>
+      {!isLoading && reports.length > 0 ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.queueSummary, { color: colors.primaryStrong }]}
+        >
+          {totalPendingCount ?? reports.length} báo cáo đang chờ xử lý
+        </Text>
+      ) : null}
       {error && reports.length > 0 ? (
-        <Text style={[styles.feedback, { color: colors.error }]}>{error}</Text>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.feedback, { color: colors.error }]}
+        >
+          {error}
+        </Text>
       ) : null}
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
@@ -170,11 +268,39 @@ export function AdminModerationScreen({
             colors={colors}
             report={report}
             isBusy={busyReportId === report.id}
+            actionsDisabled={busyReportId !== null || isLoadingMore}
             onDismiss={() => dismiss(report)}
             onDelete={() => removeContent(report)}
           />
         ))
       )}
+      {!isLoading && hasMore && reports.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tải thêm báo cáo đang chờ xử lý"
+          accessibilityState={{
+            disabled: isLoadingMore || busyReportId !== null,
+          }}
+          disabled={isLoadingMore || busyReportId !== null}
+          onPress={loadMore}
+          style={({ pressed }) => [
+            styles.loadMoreButton,
+            { borderColor: colors.primary },
+            (isLoadingMore || busyReportId !== null) && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          {isLoadingMore ? (
+            <ActivityIndicator color={colors.primary} size="small" />
+          ) : (
+            <Text
+              style={[styles.secondaryButtonText, { color: colors.primary }]}
+            >
+              Tải thêm báo cáo
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
@@ -183,12 +309,14 @@ function ReportCard({
   colors,
   report,
   isBusy,
+  actionsDisabled,
   onDismiss,
   onDelete,
 }: {
   colors: MediCareColors;
   report: AdminReport;
   isBusy: boolean;
+  actionsDisabled: boolean;
   onDismiss: () => void;
   onDelete: () => void;
 }) {
@@ -219,10 +347,7 @@ function ReportCard({
           <Glyph name="flag" color={colors.error} size={22} />
         </View>
         <View style={styles.reporterCopy}>
-          <Text
-            numberOfLines={1}
-            style={[styles.reporterName, { color: colors.text }]}
-          >
+          <Text style={[styles.reporterName, { color: colors.text }]}>
             {report.reporterName || 'Người dùng MediCare'}
           </Text>
           <Text
@@ -241,19 +366,26 @@ function ReportCard({
       <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
         LÝ DO BÁO CÁO
       </Text>
-      <Text style={[styles.reason, { color: colors.error }]}>
-        {report.reason || 'Không có lý do'}
-      </Text>
+      <ExpandableText
+        colors={colors}
+        label="Lý do báo cáo"
+        lines={3}
+        style={styles.reason}
+        textColor={colors.error}
+        value={report.reason || 'Không có lý do'}
+      />
       <View style={[styles.previewBox, { backgroundColor: colors.surfaceLow }]}>
         <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
           NỘI DUNG {kindLabel.toLocaleUpperCase('vi-VN')}
         </Text>
-        <Text
-          numberOfLines={4}
-          style={[styles.preview, { color: colors.text }]}
-        >
-          {report.previewText || 'Không có nội dung xem trước.'}
-        </Text>
+        <ExpandableText
+          colors={colors}
+          label={`Nội dung ${kindLabel.toLocaleLowerCase('vi-VN')}`}
+          lines={4}
+          style={styles.preview}
+          textColor={colors.text}
+          value={report.previewText || 'Không có nội dung xem trước.'}
+        />
       </View>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
         Tác giả: {report.contentAuthorName || 'Không rõ'}
@@ -262,7 +394,8 @@ function ReportCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Bỏ qua báo cáo ${report.id}`}
-          disabled={isBusy}
+          accessibilityState={{ disabled: actionsDisabled }}
+          disabled={actionsDisabled}
           onPress={onDismiss}
           style={({ pressed }) => [
             styles.secondaryButton,
@@ -283,7 +416,8 @@ function ReportCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Gỡ nội dung bị báo cáo ${report.id}`}
-          disabled={isBusy}
+          accessibilityState={{ disabled: actionsDisabled }}
+          disabled={actionsDisabled}
           onPress={() =>
             Alert.alert(
               `Gỡ ${kindLabel.toLocaleLowerCase('vi-VN')}`,
@@ -322,14 +456,86 @@ function ReportCard({
   );
 }
 
+function ExpandableText({
+  colors,
+  label,
+  lines,
+  style,
+  textColor,
+  value,
+}: {
+  colors: MediCareColors;
+  label: string;
+  lines: number;
+  style: StyleProp<TextStyle>;
+  textColor: string;
+  value: string;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const [expanded, setExpanded] = useState(false);
+  const minimumLengthForDisclosure = Math.floor(
+    (lines === 3 ? 96 : 136) / fontScale,
+  );
+  const canExpand = value.length > minimumLengthForDisclosure;
+
+  return (
+    <>
+      <Text
+        accessibilityLabel={`${label}: ${value}`}
+        numberOfLines={expanded ? undefined : lines}
+        style={[style, { color: textColor }]}
+      >
+        {value}
+      </Text>
+      {canExpand ? (
+        <Pressable
+          accessibilityLabel={`${
+            expanded ? 'Thu gọn' : 'Xem đầy đủ'
+          } ${label.toLocaleLowerCase('vi-VN')}`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded(current => !current)}
+          style={({ pressed }) => [
+            styles.disclosure,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.disclosureText, { color: colors.primary }]}>
+            {expanded ? 'Thu gọn' : 'Xem đầy đủ'}
+          </Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },
-  title: typography.title,
+  title: { ...typography.title, flex: 1, minWidth: 0, flexShrink: 1 },
+  refreshButton: {
+    width: 48,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refreshText: { fontSize: 25, lineHeight: 30 },
   subtitle: typography.bodySmall,
+  queueSummary: { ...typography.label, marginTop: spacing.xxs },
   feedback: typography.bodySmall,
+  loadMoreButton: {
+    minHeight: 48,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   loader: { marginVertical: spacing.xl },
   empty: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.xs },
   emptyIcon: {
@@ -344,6 +550,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   cardHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
   },
@@ -354,14 +561,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  reporterCopy: { flex: 1 },
+  reporterCopy: { flex: 1, minWidth: 0 },
   reporterName: typography.label,
   typeBadge: {
+    flexShrink: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
-  type: typography.label,
+  type: { ...typography.label, flexShrink: 1, textAlign: 'center' },
   reportId: typography.bodySmall,
   eyebrow: typography.overline,
   previewBox: {
@@ -372,29 +580,40 @@ const styles = StyleSheet.create({
   preview: typography.body,
   meta: typography.bodySmall,
   reason: typography.label,
+  disclosure: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  disclosureText: typography.label,
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
   secondaryButton: {
     minHeight: 48,
+    flexGrow: 1,
+    flexBasis: 108,
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: radius.pill,
     justifyContent: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
   },
   secondaryButtonText: typography.label,
   dangerButton: {
     minHeight: 48,
-    minWidth: 110,
+    flexGrow: 1,
+    flexBasis: 108,
+    minWidth: 0,
     borderRadius: radius.pill,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.sm,
   },
   dangerButtonText: typography.label,
   pressed: { opacity: 0.78 },

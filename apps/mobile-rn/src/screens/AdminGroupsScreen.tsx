@@ -217,6 +217,26 @@ export function AdminGroupsScreen({
           <Glyph name="arrowLeft" color={colors.primary} size={22} />
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới hội nhóm"
+          accessibilityState={{ disabled: loading }}
+          disabled={loading}
+          onPress={() => load(0, mode)}
+          style={({ pressed }) => [
+            styles.refresh,
+            pressed && styles.pressed,
+            loading && styles.disabled,
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator color={colors.primary} size="small" />
+          ) : (
+            <Text style={[styles.link, { color: colors.primary }]}>
+              Làm mới
+            </Text>
+          )}
+        </Pressable>
       </View>
       <View style={styles.tabs}>
         {(
@@ -252,15 +272,6 @@ export function AdminGroupsScreen({
           </Pressable>
         ))}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Làm mới hội nhóm"
-        disabled={loading}
-        onPress={() => load(0, mode)}
-        style={styles.refresh}
-      >
-        <Text style={[styles.link, { color: colors.primary }]}>Làm mới</Text>
-      </Pressable>
       {notice ? (
         <Text
           accessibilityRole="alert"
@@ -310,12 +321,14 @@ export function AdminGroupsScreen({
               label="Hủy"
               colors={colors}
               disabled={actingId !== null}
+              stretch
               onPress={() => setPendingAction(null)}
             />
             <Action
               label="Xác nhận"
               colors={colors}
               disabled={actingId !== null || !reason.trim()}
+              stretch
               onPress={submitReason}
             />
           </View>
@@ -350,7 +363,13 @@ export function AdminGroupsScreen({
                     size={22}
                   />
                 </View>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                <Text
+                  style={[
+                    styles.cardTitle,
+                    styles.groupTitle,
+                    { color: colors.text },
+                  ]}
+                >
                   {item.name}
                 </Text>
               </View>
@@ -376,12 +395,14 @@ export function AdminGroupsScreen({
                     label="Duyệt"
                     colors={colors}
                     disabled={actingId !== null}
+                    stretch
                     onPress={() => approve(item)}
                   />
                   <Action
                     label="Từ chối"
                     colors={colors}
                     disabled={actingId !== null}
+                    stretch
                     onPress={() =>
                       beginReasonAction({
                         kind: 'reject',
@@ -418,7 +439,13 @@ export function AdminGroupsScreen({
                     size={22}
                   />
                 </View>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>
+                <Text
+                  style={[
+                    styles.cardTitle,
+                    styles.groupTitle,
+                    { color: colors.text },
+                  ]}
+                >
                   {item.name}
                 </Text>
               </View>
@@ -435,12 +462,14 @@ export function AdminGroupsScreen({
                   accessibilityLabel={`Thành viên ${item.name}`}
                   colors={colors}
                   disabled={actingId !== null}
+                  stretch
                   onPress={() => setGovernanceGroup(item)}
                 />
                 <Action
                   label={item.isFrozen ? 'Mở khóa' : 'Tạm khóa'}
                   colors={colors}
                   disabled={actingId !== null}
+                  stretch
                   onPress={() =>
                     beginReasonAction({
                       kind: item.isFrozen ? 'unfreeze' : 'freeze',
@@ -502,12 +531,14 @@ function Action({
   accessibilityLabel,
   colors,
   disabled,
+  stretch = false,
   onPress,
 }: {
   label: string;
   accessibilityLabel?: string;
   colors: MediCareColors;
   disabled: boolean;
+  stretch?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -519,11 +550,14 @@ function Action({
       onPress={onPress}
       style={[
         styles.action,
+        stretch && styles.actionStretch,
         { borderColor: colors.primary },
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.link, { color: colors.primary }]}>{label}</Text>
+      <Text style={[styles.link, styles.actionText, { color: colors.primary }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -537,7 +571,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   back: { minWidth: 48, minHeight: 48, justifyContent: 'center' },
-  title: typography.title,
+  title: { ...typography.title, flex: 1, minWidth: 0, flexShrink: 1 },
   link: typography.label,
   tabs: { flexDirection: 'row', gap: spacing.xs },
   tab: {
@@ -549,8 +583,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  tabText: { ...typography.label, textAlign: 'center' },
-  refresh: { minHeight: 48, alignSelf: 'flex-end', justifyContent: 'center' },
+  tabText: {
+    ...typography.label,
+    flexShrink: 1,
+    minWidth: 0,
+    width: '100%',
+    textAlign: 'center',
+  },
+  refresh: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   feedback: typography.bodySmall,
   card: {
     borderWidth: 1,
@@ -559,6 +605,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   cardTitle: typography.section,
+  groupTitle: { flex: 1, minWidth: 0, flexShrink: 1 },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardIcon: {
     width: 42,
@@ -584,6 +631,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  actionStretch: { flexGrow: 1, flexBasis: 104, minWidth: 0 },
+  actionText: { textAlign: 'center', flexShrink: 1 },
+  pressed: { opacity: 0.78 },
   disabled: { opacity: 0.5 },
   empty: {
     padding: spacing.lg,

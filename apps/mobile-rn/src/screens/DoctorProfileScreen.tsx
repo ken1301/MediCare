@@ -109,28 +109,28 @@ export function DoctorProfileScreen({
             <View
               style={[styles.avatar, { backgroundColor: colors.primarySoft }]}
             >
-              <Glyph name="profile" color={colors.primary} size={40} />
+              <Glyph name="profile" color={colors.primary} size={28} />
             </View>
-            <Text style={[styles.title, { color: colors.text }]}>
-              {doctor.fullName}
-            </Text>
-            <Text style={[styles.specialty, { color: colors.primaryStrong }]}>
-              {doctor.specialty || 'Bác sĩ'}
-            </Text>
-            <Text
-              style={[
-                styles.status,
-                {
-                  color: doctor.isVerified
-                    ? colors.primaryStrong
-                    : colors.error,
-                },
-              ]}
-            >
-              {doctor.isVerified
-                ? 'Đã được MediCare duyệt hồ sơ'
-                : 'Chưa được duyệt hồ sơ'}
-            </Text>
+            <View style={styles.heroCopy}>
+              <Text style={[styles.title, { color: colors.text }]}>
+                {doctor.fullName}
+              </Text>
+              <Text style={[styles.specialty, { color: colors.primaryStrong }]}>
+                {doctor.specialty || 'Bác sĩ'}
+              </Text>
+              <Text
+                style={[
+                  styles.status,
+                  {
+                    color: doctor.isVerified ? colors.success : colors.error,
+                  },
+                ]}
+              >
+                {doctor.isVerified
+                  ? 'Đã được MediCare duyệt hồ sơ'
+                  : 'Chưa được duyệt hồ sơ'}
+              </Text>
+            </View>
           </View>
           <View
             style={[
@@ -216,18 +216,20 @@ const styles = StyleSheet.create({
   hero: {
     borderWidth: 1,
     borderRadius: radius.md,
-    padding: spacing.lg,
+    padding: spacing.md,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
+  heroCopy: { flex: 1, minWidth: 0, gap: spacing.xxs },
   avatar: {
-    width: 88,
-    height: 88,
+    width: 56,
+    height: 56,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { ...typography.title, textAlign: 'center' },
+  title: typography.title,
   specialty: typography.label,
   status: typography.bodySmall,
   card: {

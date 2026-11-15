@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -36,6 +37,8 @@ export function FamilyChatScreen({
   currentUserId?: number;
   onBack: () => void;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width <= 380 || (fontScale >= 1.3 && width <= 480);
   const [messages, setMessages] = useState<FamilyChatMessage[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [isConnected, setConnected] = useState(false);
@@ -203,24 +206,52 @@ export function FamilyChatScreen({
           <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
         </Pressable>
         <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, { color: colors.text }]}
+          >
             Chat gia đình
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {familyName}
-          </Text>
+          {compactHeader ? (
+            <>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                {familyName}
+              </Text>
+              <Text
+                style={[
+                  styles.connection,
+                  {
+                    color: isConnected ? colors.success : colors.textSecondary,
+                  },
+                ]}
+              >
+                {isConnected ? 'Đã kết nối' : 'Đang kết nối...'}
+              </Text>
+            </>
+          ) : (
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              {familyName}
+            </Text>
+          )}
         </View>
-        <Text
-          style={[
-            styles.connection,
-            { color: isConnected ? colors.success : colors.textSecondary },
-          ]}
-        >
-          {isConnected ? 'Đã kết nối' : 'Đang kết nối...'}
-        </Text>
+        {!compactHeader ? (
+          <Text
+            style={[
+              styles.connection,
+              { color: isConnected ? colors.success : colors.textSecondary },
+            ]}
+          >
+            {isConnected ? 'Đã kết nối' : 'Đang kết nối...'}
+          </Text>
+        ) : null}
       </View>
       {error ? (
-        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, { color: colors.error }]}
+        >
+          {error}
+        </Text>
       ) : null}
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
@@ -259,19 +290,40 @@ export function FamilyChatScreen({
             {messages.length === 0 ? (
               <Empty colors={colors} />
             ) : (
-              messages.map(message => (
-                <MessageBubble
-                  key={message.id}
-                  colors={colors}
-                  message={message}
-                  own={message.user.id === currentUserId}
-                />
-              ))
+              messages.map((message, index) => {
+                const previous = messages[index - 1];
+                const next = messages[index + 1];
+                const groupedWithPrevious = previous
+                  ? areMessagesGrouped(
+                      previous.user.id === message.user.id,
+                      previous.createdAt,
+                      message.createdAt,
+                    )
+                  : false;
+                const groupedWithNext = next
+                  ? areMessagesGrouped(
+                      message.user.id === next.user.id,
+                      message.createdAt,
+                      next.createdAt,
+                    )
+                  : false;
+                return (
+                  <MessageBubble
+                    key={message.id}
+                    colors={colors}
+                    message={message}
+                    own={message.user.id === currentUserId}
+                    groupedWithPrevious={groupedWithPrevious}
+                    groupedWithNext={groupedWithNext}
+                  />
+                );
+              })
             )}
           </ScrollView>
           <View style={[styles.composer, { backgroundColor: colors.surface }]}>
             <TextInput
               accessibilityLabel="Nội dung chat gia đình"
+              accessibilityHint="Nhập tin nhắn để gửi cho các thành viên gia đình"
               maxLength={2000}
               multiline
               onChangeText={setDraft}
@@ -290,7 +342,11 @@ export function FamilyChatScreen({
             <Pressable
               accessibilityLabel="Gửi tin nhắn gia đình"
               accessibilityRole="button"
+              accessibilityState={{
+                disabled: !draft.trim() || !isConnected || isSending,
+              }}
               disabled={!draft.trim() || !isConnected || isSending}
+              accessibilityHint="Gửi tin nhắn trong chat gia đình"
               onPress={send}
               style={[
                 styles.sendButton,
@@ -313,10 +369,14 @@ function MessageBubble({
   colors,
   message,
   own,
+  groupedWithPrevious,
+  groupedWithNext,
 }: {
   colors: MediCareColors;
   message: FamilyChatMessage;
   own: boolean;
+  groupedWithPrevious: boolean;
+  groupedWithNext: boolean;
 }) {
   return (
     <View
@@ -324,17 +384,21 @@ function MessageBubble({
         styles.message,
         own ? styles.ownMessage : styles.otherMessage,
         { backgroundColor: own ? colors.primary : colors.surface },
+        groupedWithPrevious &&
+          (own ? styles.groupedPreviousOwn : styles.groupedPreviousOther),
+        groupedWithNext &&
+          (own ? styles.groupedNextOwn : styles.groupedNextOther),
       ]}
     >
+      {!own && !groupedWithPrevious ? (
+        <Text style={[styles.sender, { color: colors.textSecondary }]}>
+          {message.user.name}
+        </Text>
+      ) : null}
       <Text
-        style={[
-          styles.sender,
-          { color: own ? colors.primarySoft : colors.textSecondary },
-        ]}
-      >
-        {message.user.name}
-      </Text>
-      <Text
+        accessibilityLabel={`${
+          own ? 'Bạn' : message.user.name
+        }, ${formatMessageTime(message.createdAt)}: ${message.text}`}
         style={[
           styles.messageText,
           { color: own ? colors.onPrimary : colors.text },
@@ -342,16 +406,28 @@ function MessageBubble({
       >
         {message.text}
       </Text>
-      <Text
-        style={[
-          styles.timestamp,
-          { color: own ? colors.primarySoft : colors.textMuted },
-        ]}
-      >
-        {formatDate(message.createdAt)}
-      </Text>
+      {!groupedWithNext ? (
+        <Text
+          style={[
+            styles.timestamp,
+            { color: own ? colors.primarySoft : colors.textMuted },
+          ]}
+        >
+          {formatMessageTime(message.createdAt)}
+        </Text>
+      ) : null}
     </View>
   );
+}
+
+function areMessagesGrouped(
+  sameSender: boolean,
+  previousCreatedAt: string,
+  currentCreatedAt: string,
+) {
+  if (!sameSender) return false;
+  const elapsed = Date.parse(currentCreatedAt) - Date.parse(previousCreatedAt);
+  return Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 5 * 60 * 1000;
 }
 
 function Empty({ colors }: { colors: MediCareColors }) {
@@ -367,12 +443,14 @@ function Empty({ colors }: { colors: MediCareColors }) {
   );
 }
 
-function formatDate(value?: string) {
-  if (!value) return 'vừa xong';
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed)
-    ? new Date(parsed).toLocaleDateString('vi-VN')
-    : value;
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : `${date.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })} · ${date.toLocaleDateString('vi-VN')}`;
 }
 
 const styles = StyleSheet.create({
@@ -384,9 +462,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  backButton: { width: 44, height: 44, justifyContent: 'center' },
+  backButton: {
+    width: 48,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   backText: { fontSize: 36, lineHeight: 40 },
-  headerBody: { flex: 1 },
+  headerBody: { flex: 1, minWidth: 0 },
   title: typography.headline,
   subtitle: typography.bodySmall,
   connection: typography.bodySmall,
@@ -398,7 +481,7 @@ const styles = StyleSheet.create({
   loader: { marginTop: spacing.xxl },
   messageList: {
     padding: spacing.lg,
-    gap: spacing.sm,
+    gap: 0,
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
@@ -411,15 +494,25 @@ const styles = StyleSheet.create({
   historyText: typography.label,
   message: {
     maxWidth: '84%',
+    minWidth: 0,
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: 2,
+    marginBottom: spacing.sm,
   },
+  groupedPreviousOwn: { borderTopRightRadius: 6 },
+  groupedPreviousOther: { borderTopLeftRadius: 6 },
+  groupedNextOwn: { borderBottomRightRadius: 6, marginBottom: 2 },
+  groupedNextOther: { borderBottomLeftRadius: 6, marginBottom: 2 },
   ownMessage: { alignSelf: 'flex-end' },
   otherMessage: { alignSelf: 'flex-start' },
   sender: typography.bodySmall,
   messageText: typography.body,
-  timestamp: { ...typography.bodySmall, fontSize: 12 },
+  timestamp: {
+    ...typography.bodySmall,
+    fontSize: 12,
+    alignSelf: 'flex-end',
+  },
   composer: {
     padding: spacing.sm,
     flexDirection: 'row',
@@ -436,6 +529,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     fontSize: 15,
     textAlignVertical: 'top',
+    minWidth: 0,
   },
   sendButton: {
     minHeight: 48,

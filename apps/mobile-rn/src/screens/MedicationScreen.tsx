@@ -439,7 +439,14 @@ export function MedicationScreen({
           </>
         ) : isScheduleEmpty ? (
           <View
-            style={[styles.emptySchedule, { backgroundColor: colors.surface }]}
+            style={[
+              styles.emptySchedule,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.surfaceMuted,
+                borderLeftColor: domainColors.medication.primary,
+              },
+            ]}
           >
             <Text style={[styles.emptyScheduleTitle, { color: colors.text }]}>
               Chưa có lịch thuốc
@@ -458,7 +465,7 @@ export function MedicationScreen({
                 onPress={openCreate}
                 style={[
                   styles.createFirstButton,
-                  { backgroundColor: colors.primary },
+                  { backgroundColor: domainColors.medication.primary },
                 ]}
               >
                 <Text
@@ -825,19 +832,16 @@ function MedicationEditor({
       </View>
       <PickerShortcut
         colors={colors}
-        label="Chọn ngày bắt đầu uống thuốc"
+        label="Ngày bắt đầu *"
         mode="date"
         format="iso-date"
         value={draft.startDate}
         onChange={startDate => onChange(current => ({ ...current, startDate }))}
-      />
-      <EditorField
-        colors={colors}
-        label="Ngày bắt đầu *"
-        value={draft.startDate}
-        onChangeText={value =>
-          onChange(current => ({ ...current, startDate: value }))
+        onChangeText={startDate =>
+          onChange(current => ({ ...current, startDate }))
         }
+        placeholder="YYYY-MM-DD"
+        maxLength={10}
       />
       <Text style={[styles.unitHint, { color: colors.textMuted }]}>
         Có thể để trống số lượng nếu chỉ muốn ghi chú liều bằng chữ.
@@ -1246,7 +1250,9 @@ const styles = StyleSheet.create({
   loader: { marginVertical: spacing.xxl },
   sectionTitle: { ...typography.section, marginTop: spacing.sm },
   emptySchedule: {
-    borderRadius: radius.card,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
     padding: spacing.md,
     alignItems: 'flex-start',
     gap: spacing.xs,

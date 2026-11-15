@@ -307,7 +307,7 @@ export function AdminEkycScreen({
             <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
           </Pressable>
           <Text style={[styles.title, { color: colors.text }]}>
-            {compactHeader ? 'Bác sĩ' : 'Hồ sơ bác sĩ'}
+            {compactHeader ? 'Hồ sơ bác sĩ' : 'Rà soát hồ sơ bác sĩ'}
           </Text>
         </View>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -881,6 +881,7 @@ function ActionButton({
     <Pressable
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -913,7 +914,7 @@ function Detail({
   value?: string | null;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.8;
+  const compact = width < 390 || fontScale >= 1.3;
   return (
     <View style={[styles.detail, compact && styles.detailCompact]}>
       <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
@@ -957,7 +958,10 @@ function VerificationCard({
         {item.userFullName || item.userEmail || `Hồ sơ #${item.id}`}
       </Text>
       {item.userFullName ? (
-        <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
+        <Text
+          selectable
+          style={[styles.cardSub, { color: colors.textSecondary }]}
+        >
           {item.userEmail}
         </Text>
       ) : null}
@@ -1040,7 +1044,10 @@ function VerifiedDoctorCard({
       <Text style={[styles.cardTitle, { color: colors.text }]}>
         {item.fullName}
       </Text>
-      <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
+      <Text
+        selectable
+        style={[styles.cardSub, { color: colors.textSecondary }]}
+      >
         {item.email}
       </Text>
       <View
@@ -1104,18 +1111,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backText: { fontSize: 36, lineHeight: 40 },
-  title: { ...typography.title, flexShrink: 1 },
+  title: { ...typography.title, flexShrink: 1, minWidth: 0 },
   subtitle: { ...typography.bodySmall, marginTop: spacing.xxs },
   tabs: { flexDirection: 'row' },
   tab: {
     flex: 1,
+    minWidth: 0,
     minHeight: 52,
     borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
   },
-  tabText: { ...typography.label, textAlign: 'center' },
+  tabText: {
+    ...typography.label,
+    flexShrink: 1,
+    minWidth: 0,
+    width: '100%',
+    textAlign: 'center',
+  },
   feedback: {
     ...typography.bodySmall,
     marginHorizontal: spacing.lg,
@@ -1156,8 +1170,18 @@ const styles = StyleSheet.create({
   },
   detailCompact: { flexDirection: 'column', gap: spacing.xxs },
   detailLabel: { ...typography.bodySmall, flexShrink: 0 },
-  detailValue: { ...typography.label, flex: 1, textAlign: 'right' },
-  detailValueCompact: { textAlign: 'left' },
+  detailValue: {
+    ...typography.label,
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  detailValueCompact: {
+    flex: 0,
+    width: '100%',
+    textAlign: 'left',
+  },
   document: { marginTop: spacing.sm, minHeight: 176 },
   documentImage: { width: '100%', height: 144, borderRadius: radius.sm },
   documentHint: {
@@ -1174,13 +1198,16 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     minHeight: 48,
+    maxWidth: '100%',
+    minWidth: 0,
+    flexShrink: 1,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  actionText: typography.label,
+  actionText: { ...typography.label, flexShrink: 1, textAlign: 'center' },
   revokeButton: { alignItems: 'flex-end', marginTop: spacing.sm },
   pressed: { opacity: 0.76 },
   disabled: { opacity: 0.52 },
@@ -1233,7 +1260,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxMark: { fontSize: 16, lineHeight: 18, fontWeight: '700' },
-  noExpiryText: { ...typography.bodySmall, flex: 1 },
+  noExpiryText: { ...typography.bodySmall, flex: 1, minWidth: 0 },
   reviewInput: {
     borderWidth: 1,
     borderRadius: radius.sm,

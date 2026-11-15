@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -8,6 +8,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { ApiError } from '../api/http';
 import { requestPasswordReset, resetPassword } from '../api/auth';
@@ -29,6 +30,14 @@ export function ForgotPasswordScreen({
   colors,
   onBack,
 }: ForgotPasswordScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  const isCompact = height < 640 || fontScale >= 1.3;
+  const newPasswordInputRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
+  const confirmPasswordInputRef = useRef<React.ElementRef<
+    typeof TextInput
+  > | null>(null);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -83,11 +92,15 @@ export function ForgotPasswordScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isCompact && styles.compactContent,
+        ]}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -100,20 +113,21 @@ export function ForgotPasswordScreen({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={24} />
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>
           {codeSent ? 'Đặt lại mật khẩu' : 'Quên mật khẩu?'}
         </Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           {codeSent
-            ? `Kiểm tra ${email.trim()} rồi nhập mã gồm 6 chữ số.`
+            ? `Nhập mã đã gửi đến ${email.trim()} để tiếp tục.`
             : 'Nhập email để nhận mã đặt lại mật khẩu.'}
         </Text>
 
         <View
           style={[
             styles.card,
+            isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
               borderColor: colors.surfaceMuted,
@@ -132,6 +146,8 @@ export function ForgotPasswordScreen({
             onChangeText={setEmail}
             placeholder="email@vi-du.com"
             placeholderTextColor={colors.outline}
+            returnKeyType={codeSent ? 'done' : 'send'}
+            onSubmitEditing={codeSent ? undefined : sendCode}
             style={[
               styles.input,
               { backgroundColor: colors.surfaceMuted, color: colors.text },
@@ -145,9 +161,11 @@ export function ForgotPasswordScreen({
               </Text>
               <TextInput
                 accessibilityLabel="Mã OTP"
+                onSubmitEditing={() => newPasswordInputRef.current?.focus()}
                 keyboardType="number-pad"
                 maxLength={6}
                 onChangeText={value => setOtp(value.replace(/\D/g, ''))}
+                returnKeyType="next"
                 placeholder="123456"
                 placeholderTextColor={colors.outline}
                 textContentType="oneTimeCode"
@@ -161,10 +179,13 @@ export function ForgotPasswordScreen({
                 Mật khẩu mới
               </Text>
               <TextInput
+                ref={newPasswordInputRef}
                 accessibilityLabel="Mật khẩu mới"
                 autoComplete="new-password"
                 autoCapitalize="none"
                 onChangeText={setNewPassword}
+                onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
+                returnKeyType="next"
                 placeholder="Tối thiểu 6 ký tự"
                 placeholderTextColor={colors.outline}
                 secureTextEntry
@@ -178,12 +199,15 @@ export function ForgotPasswordScreen({
                 Xác nhận mật khẩu mới
               </Text>
               <TextInput
+                ref={confirmPasswordInputRef}
                 accessibilityLabel="Xác nhận mật khẩu mới"
                 autoComplete="new-password"
                 autoCapitalize="none"
                 onChangeText={setConfirmPassword}
+                onSubmitEditing={confirmReset}
                 placeholder="Nhập lại mật khẩu mới"
                 placeholderTextColor={colors.outline}
+                returnKeyType="done"
                 secureTextEntry
                 style={[
                   styles.input,
@@ -278,12 +302,24 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: {
     flexGrow: 1,
+    alignSelf: 'center',
+    maxWidth: 600,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
+    width: '100%',
   },
-  backButton: { minHeight: 48, justifyContent: 'center', width: 48 },
-  backText: { fontSize: 40, fontWeight: '300', lineHeight: 40 },
+  compactContent: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.lg,
+  },
+  backButton: {
+    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
   title: {
     ...typography.title,
     fontSize: 22,
@@ -297,6 +333,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     padding: spacing.lg,
   },
+  compactCard: { padding: spacing.md },
   label: {
     ...typography.label,
     marginBottom: spacing.xs,
@@ -319,7 +356,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  primaryButtonContent: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  primaryButtonContent: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   primaryText: {
     ...typography.label,
     color: uiColors.onPrimary,

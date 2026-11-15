@@ -383,7 +383,11 @@ function PatientHomeScreen({
           onPress={onOpenAppointment}
           style={({ pressed }) => [
             styles.emptySchedule,
-            { backgroundColor: domainColors.appointment.surface },
+            {
+              backgroundColor: colors.surface,
+              borderColor: domainColors.appointment.surface,
+              borderLeftColor: domainColors.appointment.primary,
+            },
             pressed && styles.pressed,
           ]}
         >
@@ -761,11 +765,18 @@ function QuickCard({
       style={({ pressed }) => [
         styles.quickCard,
         compact && styles.quickCardCompact,
-        { backgroundColor: domainColors[domain].surface },
+        { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
         pressed && styles.pressed,
       ]}
     >
-      <Glyph name={icon} color={domainColors[domain].primary} size={22} />
+      <View
+        style={[
+          styles.quickIcon,
+          { backgroundColor: domainColors[domain].surface },
+        ]}
+      >
+        <Glyph name={icon} color={domainColors[domain].primary} size={22} />
+      </View>
       <Text
         style={[
           styles.quickLabel,
@@ -861,7 +872,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xxl,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   header: {
     flexDirection: 'row',
@@ -876,8 +887,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 4,
-    padding: spacing.sm,
-    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    gap: spacing.xs,
   },
   familyHeader: {
     minHeight: 40,
@@ -971,14 +983,22 @@ const styles = StyleSheet.create({
   aiChatSubtitle: { ...typography.bodySmall, fontSize: 13, lineHeight: 19 },
   quickCard: {
     flex: 1,
-    minHeight: 84,
+    minHeight: 92,
     borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.xs,
     paddingHorizontal: spacing.xxs,
     flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: spacing.xxs,
+  },
+  quickIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickCardCompact: {
     flex: 0,
@@ -1008,9 +1028,12 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
   },
   emptySchedule: {
-    minHeight: 68,
+    minHeight: 64,
     borderRadius: radius.sm,
-    padding: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

@@ -21,11 +21,14 @@ export function CareContextBanner({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 350 || fontScale >= 1.8;
-  if (!profileName) return null;
+  if (!profileName && !familyName) return null;
+  const careLabel = profileName || 'Chưa chọn hồ sơ chăm sóc';
   return (
     <View
       accessible
-      accessibilityLabel={`Đang chăm sóc ${profileName}${
+      accessibilityLabel={`${profileName ? 'Đang chăm sóc' : 'Chưa chọn'} ${
+        profileName || 'hồ sơ chăm sóc'
+      }${
         familyName ? `, trong gia đình ${familyName}` : ', trong hồ sơ cá nhân'
       }${canEdit ? '' : ', chỉ xem'}`}
       style={[
@@ -46,7 +49,7 @@ export function CareContextBanner({
         <Text style={[styles.label, { color: colors.primaryStrong }]}>
           {familyName ? `GIA ĐÌNH · ${familyName}` : 'HỒ SƠ CÁ NHÂN'}
         </Text>
-        <Text style={[styles.name, { color: colors.text }]}>{profileName}</Text>
+        <Text style={[styles.name, { color: colors.text }]}>{careLabel}</Text>
         {!canEdit ? (
           <Text style={[styles.readOnly, { color: colors.textSecondary }]}>
             Chỉ xem

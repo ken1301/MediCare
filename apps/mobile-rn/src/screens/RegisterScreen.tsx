@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { register } from '../api/auth';
 import { ApiError } from '../api/http';
@@ -37,6 +38,13 @@ export function RegisterScreen({
   onBack,
   onAuthenticated,
 }: RegisterScreenProps) {
+  const { height, fontScale } = useWindowDimensions();
+  const isCompact = height < 640 || fontScale >= 1.3;
+  const emailInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
+  const phoneInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
+  const passwordInputRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -47,14 +55,16 @@ export function RegisterScreen({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleRegister() {
-    if (!fullName.trim() || !email.trim() || password.length < 6) {
-      setErrorMessage(
-        'Vui lòng nhập đủ thông tin và mật khẩu tối thiểu 6 ký tự.',
-      );
+    if (!fullName.trim() || !email.trim()) {
+      setErrorMessage('Vui lòng nhập họ tên và email.');
+      return;
+    }
+    if (password.length < 6) {
+      setErrorMessage('Mật khẩu cần có ít nhất 6 ký tự.');
       return;
     }
     if (!agreed) {
-      setErrorMessage('Vui lòng đọc thông tin sử dụng dữ liệu bản demo.');
+      setErrorMessage('Xác nhận đã đọc thông tin sử dụng dữ liệu để tiếp tục.');
       return;
     }
 
@@ -119,11 +129,15 @@ export function RegisterScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isCompact && styles.compactContent,
+        ]}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -136,7 +150,7 @@ export function RegisterScreen({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={24} />
         </Pressable>
         <Text style={[styles.title, { color: colors.text }]}>
           Tạo tài khoản
@@ -148,6 +162,7 @@ export function RegisterScreen({
         <View
           style={[
             styles.card,
+            isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
               borderColor: colors.surfaceMuted,
@@ -160,6 +175,8 @@ export function RegisterScreen({
             value={fullName}
             onChangeText={setFullName}
             placeholder="Nguyễn Văn A"
+            returnKeyType="next"
+            onSubmitEditing={() => emailInputRef.current?.focus()}
           />
           <Field
             colors={colors}
@@ -168,6 +185,9 @@ export function RegisterScreen({
             onChangeText={setEmail}
             placeholder="email@vi-du.com"
             keyboardType="email-address"
+            inputRef={emailInputRef}
+            returnKeyType="next"
+            onSubmitEditing={() => phoneInputRef.current?.focus()}
           />
           <Field
             colors={colors}
@@ -176,6 +196,9 @@ export function RegisterScreen({
             onChangeText={setPhoneNumber}
             placeholder="0901234567"
             keyboardType="phone-pad"
+            inputRef={phoneInputRef}
+            returnKeyType="next"
+            onSubmitEditing={() => passwordInputRef.current?.focus()}
           />
           <Field
             colors={colors}
@@ -184,6 +207,9 @@ export function RegisterScreen({
             onChangeText={setPassword}
             placeholder="Tối thiểu 6 ký tự"
             secureTextEntry
+            inputRef={passwordInputRef}
+            returnKeyType="done"
+            onSubmitEditing={handleRegister}
           />
 
           <Pressable
@@ -193,6 +219,7 @@ export function RegisterScreen({
             onPress={() => setAgreed(value => !value)}
             style={({ pressed }) => [
               styles.termsRow,
+              isCompact && styles.compactTermsRow,
               pressed && styles.pressed,
             ]}
           >
@@ -217,6 +244,10 @@ export function RegisterScreen({
             accessibilityRole="button"
             accessibilityLabel="Xem thông tin sử dụng dữ liệu"
             onPress={() => setShowPolicy(true)}
+            style={({ pressed }) => [
+              styles.termsLinkButton,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={[styles.termsLink, { color: colors.primary }]}>
               Xem thông tin sử dụng dữ liệu
@@ -254,7 +285,9 @@ export function RegisterScreen({
             </View>
           </Pressable>
 
-          <View style={styles.dividerRow}>
+          <View
+            style={[styles.dividerRow, isCompact && styles.compactDividerRow]}
+          >
             <View
               style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
             />
@@ -286,7 +319,7 @@ export function RegisterScreen({
           </Pressable>
         </View>
 
-        <View style={styles.footerRow}>
+        <View style={[styles.footerRow, isCompact && styles.compactFooterRow]}>
           <Text style={[styles.footerPrompt, { color: colors.textSecondary }]}>
             Đã có tài khoản?
           </Text>
@@ -317,6 +350,9 @@ function Field({
   placeholder,
   keyboardType,
   secureTextEntry,
+  inputRef,
+  returnKeyType,
+  onSubmitEditing,
 }: {
   colors: MediCareColors;
   label: string;
@@ -325,6 +361,9 @@ function Field({
   placeholder: string;
   keyboardType?: 'email-address' | 'phone-pad';
   secureTextEntry?: boolean;
+  inputRef?: React.Ref<React.ElementRef<typeof TextInput>>;
+  returnKeyType?: 'next' | 'done';
+  onSubmitEditing?: () => void;
 }) {
   return (
     <View style={styles.field}>
@@ -332,6 +371,7 @@ function Field({
         {label}
       </Text>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         autoCapitalize={label === 'Họ và tên' ? 'words' : 'none'}
         autoComplete={
@@ -345,8 +385,10 @@ function Field({
         }
         keyboardType={keyboardType}
         onChangeText={onChangeText}
+        onSubmitEditing={onSubmitEditing}
         placeholder={placeholder}
         placeholderTextColor={colors.outline}
+        returnKeyType={returnKeyType ?? 'default'}
         secureTextEntry={secureTextEntry}
         style={[
           styles.input,
@@ -366,8 +408,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  backButton: { minHeight: 48, justifyContent: 'center', width: 48 },
-  backText: { fontSize: 40, fontWeight: '300', lineHeight: 40 },
+  compactContent: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.lg,
+  },
+  backButton: {
+    alignItems: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
   title: {
     ...typography.title,
     fontSize: 22,
@@ -381,7 +432,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     padding: spacing.lg,
   },
-  field: { marginBottom: spacing.md },
+  compactCard: { padding: spacing.md },
+  field: { marginBottom: spacing.sm },
   label: { ...typography.label, marginBottom: spacing.xs },
   input: {
     borderRadius: radius.md,
@@ -395,6 +447,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     marginBottom: spacing.lg,
   },
+  compactTermsRow: { marginBottom: spacing.md },
   checkbox: {
     alignItems: 'center',
     borderRadius: 5,
@@ -406,6 +459,7 @@ const styles = StyleSheet.create({
   },
   terms: { flex: 1, fontSize: 14, lineHeight: 21 },
   termsLink: { fontWeight: '600' },
+  termsLinkButton: { minHeight: 44, justifyContent: 'center' },
   error: { fontSize: 14, lineHeight: 21, marginBottom: spacing.md },
   primaryButton: {
     alignItems: 'center',
@@ -415,12 +469,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  primaryButtonContent: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  primaryButtonContent: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   primaryText: {
     ...typography.label,
     color: uiColors.onPrimary,
     fontSize: 16,
+    flexShrink: 1,
     lineHeight: 23,
+    textAlign: 'center',
   },
   dividerRow: {
     alignItems: 'center',
@@ -428,6 +491,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginVertical: spacing.lg,
   },
+  compactDividerRow: { marginVertical: spacing.md },
   divider: { flex: 1, height: 1 },
   dividerText: typography.bodySmall,
   googleButton: {
@@ -460,6 +524,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: spacing.lg,
   },
+  compactFooterRow: { marginTop: spacing.md },
   footerPrompt: typography.bodySmall,
   footerButton: {
     minHeight: 48,

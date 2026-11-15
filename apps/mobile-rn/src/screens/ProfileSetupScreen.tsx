@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { AuthSession } from '../api/auth';
 import {
@@ -40,6 +41,8 @@ export function ProfileSetupScreen({
   session: AuthSession;
   onCompleted: (profileId?: number) => void;
 }) {
+  const { height, fontScale } = useWindowDimensions();
+  const isCompact = height < 640 || fontScale >= 1.3;
   const [fullName, setFullName] = useState(session.user.fullName || '');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<HealthProfileGender | null>(null);
@@ -91,12 +94,16 @@ export function ProfileSetupScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={[
+          styles.content,
+          isCompact && styles.compactContent,
+        ]}
       >
         <View style={[styles.logo, { backgroundColor: colors.primarySoft }]}>
           <Glyph name="profile" color={colors.primary} size={28} />
@@ -104,7 +111,13 @@ export function ProfileSetupScreen({
         <Text style={[styles.title, { color: colors.text }]}>
           Hoàn tất hồ sơ sức khỏe
         </Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>
+        <Text
+          style={[
+            styles.description,
+            isCompact && styles.compactDescription,
+            { color: colors.textSecondary },
+          ]}
+        >
           Thêm thông tin cơ bản để sử dụng các tính năng chăm sóc phù hợp.
         </Text>
 
@@ -117,7 +130,7 @@ export function ProfileSetupScreen({
         />
         <PickerShortcut
           colors={colors}
-          label="Chọn ngày sinh"
+          label="Ngày sinh"
           mode="date"
           format="display-date"
           value={dateOfBirth}
@@ -125,25 +138,21 @@ export function ProfileSetupScreen({
           minimumDate={new Date(1900, 0, 1)}
           maximumDate={new Date()}
           onChange={setDateOfBirth}
-        />
-        <Field
-          label="Ngày sinh"
-          value={dateOfBirth}
           onChangeText={value =>
             setDateOfBirth(current => maskDisplayDate(value, current))
           }
-          colors={colors}
           placeholder="DD/MM/YYYY"
           keyboardType="numeric"
+          maxLength={10}
         />
         <Text style={[styles.helper, { color: colors.textSecondary }]}>
-          Chọn từ lịch hoặc nhập DD/MM/YYYY, ví dụ 31/01/2000.
+          Ngày sinh hợp lệ trong khoảng 01/01/1900 đến hôm nay.
         </Text>
 
         <Text style={[styles.label, { color: colors.textSecondary }]}>
           Giới tính
         </Text>
-        <View style={styles.genderRow}>
+        <View style={[styles.genderRow, isCompact && styles.compactGenderRow]}>
           {(['MALE', 'FEMALE', 'OTHER'] as const).map(option => {
             const selected = gender === option;
             return (
@@ -255,6 +264,10 @@ function genderLabel(gender: HealthProfileGender) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { flexGrow: 1, padding: spacing.xl, paddingBottom: spacing.xxl },
+  compactContent: {
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+  },
   logo: {
     width: 56,
     height: 56,
@@ -269,6 +282,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.lg,
   },
+  compactDescription: { marginBottom: spacing.md },
   fieldGroup: { marginBottom: spacing.md },
   label: { ...typography.label, marginBottom: spacing.xs },
   input: {
@@ -289,6 +303,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.lg,
   },
+  compactGenderRow: { marginBottom: spacing.md },
   genderOption: {
     flexGrow: 1,
     minWidth: 88,

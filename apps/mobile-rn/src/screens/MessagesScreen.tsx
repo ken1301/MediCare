@@ -129,7 +129,10 @@ export function MessagesScreen({
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.heading}>
-        <Text style={[styles.headingText, { color: colors.text }]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.headingText, { color: colors.text }]}
+        >
           Tư vấn bác sĩ
         </Text>
       </View>
@@ -161,7 +164,10 @@ export function MessagesScreen({
                       { backgroundColor: domainColors.communication.primary },
                     ]}
                   />
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  <Text
+                    accessibilityRole="header"
+                    style={[styles.sectionTitle, { color: colors.text }]}
+                  >
                     Tin nhắn gần đây
                   </Text>
                   <Text
@@ -180,12 +186,16 @@ export function MessagesScreen({
                         ? item.patientFullName
                         : item.doctorFullName
                     }`}
+                    accessibilityHint={`${statusLabel(
+                      item.status,
+                    )}. Mở phòng tư vấn`}
                     onPress={() =>
                       onOpenConsultation({ id: item.latestBookingId })
                     }
-                    style={[
+                    style={({ pressed }) => [
                       styles.threadRow,
                       { backgroundColor: colors.surface },
+                      pressed && styles.pressed,
                     ]}
                   >
                     <View
@@ -226,9 +236,14 @@ export function MessagesScreen({
                     accessibilityLabel="Tải thêm hội thoại"
                     disabled={loadingMore}
                     onPress={() => loadMore('inbox')}
+                    style={({ pressed }) => [
+                      styles.loadMoreButton,
+                      pressed && styles.pressed,
+                      loadingMore && styles.disabled,
+                    ]}
                   >
                     <Text style={[styles.retry, { color: colors.primary }]}>
-                      Tải thêm hội thoại
+                      {loadingMore ? 'Đang tải…' : 'Tải thêm hội thoại'}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -261,9 +276,14 @@ export function MessagesScreen({
                 accessibilityLabel="Tải thêm lịch sử tư vấn"
                 disabled={loadingMore}
                 onPress={() => loadMore('booking')}
+                style={({ pressed }) => [
+                  styles.loadMoreButton,
+                  pressed && styles.pressed,
+                  loadingMore && styles.disabled,
+                ]}
               >
                 <Text style={[styles.retry, { color: colors.primary }]}>
-                  Tải thêm lịch sử
+                  {loadingMore ? 'Đang tải…' : 'Tải thêm lịch sử'}
                 </Text>
               </Pressable>
             ) : null}
@@ -311,7 +331,10 @@ function BookingSection({
             { backgroundColor: sectionColor(heading, colors) },
           ]}
         />
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: colors.text }]}
+        >
           {heading}
         </Text>
         <Text style={[styles.sectionCount, { color: colors.textMuted }]}>
@@ -558,7 +581,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { ...typography.label, fontSize: 18, lineHeight: 24 },
-  bookingBody: { flex: 1, gap: spacing.xxs },
+  bookingBody: { flex: 1, minWidth: 0, gap: spacing.xxs },
   bookingName: { ...typography.section, fontSize: 16, lineHeight: 22 },
   bookingDetail: typography.bodySmall,
   bookingStatus: typography.label,
@@ -571,6 +594,12 @@ const styles = StyleSheet.create({
   emptyTitle: typography.title,
   emptyText: { ...typography.body, textAlign: 'center' },
   retry: typography.label,
-  loader: { marginTop: 48 },
+  loadMoreButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  disabled: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
+  loader: { marginTop: 48 },
 });

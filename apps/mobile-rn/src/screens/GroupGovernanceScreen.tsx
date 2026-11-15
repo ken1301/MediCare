@@ -20,6 +20,7 @@ import {
 } from '../api/groupGovernance';
 import type { CommunityGroupRole } from '../api/community';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import {
   radius,
   spacing,
@@ -181,17 +182,39 @@ export function GroupGovernanceScreen({
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Button label="Quay lại nhóm" colors={colors} onPress={onBack} />
-      <Text style={[styles.title, { color: colors.text }]}>{groupName}</Text>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại nhóm"
+          onPress={onBack}
+          style={styles.headerAction}
+        >
+          <Glyph name="arrowLeft" color={colors.primary} size={22} />
+        </Pressable>
+        <Text
+          style={[styles.title, styles.headerTitle, { color: colors.text }]}
+        >
+          {groupName}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới thành viên"
+          accessibilityState={{ disabled: loading || busy }}
+          disabled={loading || busy}
+          onPress={load}
+          style={styles.headerAction}
+        >
+          <Text
+            allowFontScaling={false}
+            style={[styles.refresh, { color: colors.primary }]}
+          >
+            ↻
+          </Text>
+        </Pressable>
+      </View>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         Thành viên và lịch sử quản trị nhóm
       </Text>
-      <Button
-        label="Làm mới thành viên"
-        colors={colors}
-        onPress={load}
-        disabled={loading}
-      />
       {notice ? (
         <Text
           accessibilityRole="alert"
@@ -211,7 +234,10 @@ export function GroupGovernanceScreen({
       {loading && !members.length ? (
         <ActivityIndicator color={colors.primary} />
       ) : null}
-      <Text style={[styles.section, { color: colors.text }]}>Thành viên</Text>
+      <Text style={[styles.section, { color: colors.text }]}>
+        Thành viên ({members.length}
+        {moreMembers ? '+' : ''})
+      </Text>
       {members.map(member => (
         <View
           key={member.userId}
@@ -452,6 +478,15 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   title: typography.headline,
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerAction: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refresh: { fontSize: 28, lineHeight: 32 },
   section: typography.section,
   label: typography.label,
   body: typography.bodySmall,

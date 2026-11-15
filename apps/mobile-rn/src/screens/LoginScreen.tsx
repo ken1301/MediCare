@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -43,7 +43,10 @@ export function LoginScreen({
 }: LoginScreenProps) {
   const { width, height, fontScale } = useWindowDimensions();
   const isNarrow = width > 0 && width <= 360;
-  const isCompact = height < 480 || fontScale >= 1.3;
+  const isCompact = height < 640 || fontScale >= 1.3;
+  const passwordInputRef = useRef<React.ElementRef<typeof TextInput> | null>(
+    null,
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setPasswordVisible] = useState(false);
@@ -111,13 +114,14 @@ export function LoginScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
       <View pointerEvents="none" style={styles.decorativeCircleTop} />
       <View pointerEvents="none" style={styles.decorativeCircleBottom} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[
           styles.content,
           isNarrow && styles.narrowContent,
@@ -180,6 +184,7 @@ export function LoginScreen({
               autoComplete="email"
               keyboardType="email-address"
               onChangeText={setEmail}
+              onSubmitEditing={() => passwordInputRef.current?.focus()}
               placeholder="email@vi-du.com"
               placeholderTextColor={colors.outline}
               returnKeyType="next"
@@ -205,9 +210,12 @@ export function LoginScreen({
             <TextInput
               accessibilityLabel="Mật khẩu"
               autoCapitalize="none"
+              ref={passwordInputRef}
               onChangeText={setPassword}
+              onSubmitEditing={handleLogin}
               placeholder="••••••••"
               placeholderTextColor={colors.outline}
+              returnKeyType="done"
               secureTextEntry={!isPasswordVisible}
               style={[
                 styles.input,
@@ -460,12 +468,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.xs,
   },
-  primaryButtonContent: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  primaryButtonContent: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   primaryButtonText: {
     color: uiColors.onPrimary,
     ...typography.label,
     fontSize: 16,
+    flexShrink: 1,
     lineHeight: 23,
+    textAlign: 'center',
   },
   dividerRow: {
     alignItems: 'center',

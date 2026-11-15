@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -36,6 +37,8 @@ export function GroupChatScreen({
   currentUserId?: number;
   initialGroupId?: number;
 }) {
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width <= 380 || (fontScale >= 1.3 && width <= 480);
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
   const [selectedGroup, setSelectedGroup] = useState<CommunityGroup | null>(
     null,
@@ -250,23 +253,53 @@ export function GroupChatScreen({
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>Tin nhắn</Text>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, { color: colors.text }]}
+          >
+            Tin nhắn
+          </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Trò chuyện trong cộng đồng
           </Text>
+          {compactHeader ? (
+            <Text
+              style={[
+                styles.connection,
+                { color: isConnected ? colors.success : colors.textSecondary },
+              ]}
+            >
+              {isConnected
+                ? 'Đã kết nối'
+                : selectedGroup
+                ? 'Đang kết nối...'
+                : ''}
+            </Text>
+          ) : null}
         </View>
-        <Text
-          style={[
-            styles.connection,
-            { color: isConnected ? colors.success : colors.textSecondary },
-          ]}
-        >
-          {isConnected ? 'Đã kết nối' : selectedGroup ? 'Đang kết nối...' : ''}
-        </Text>
+        {!compactHeader ? (
+          <Text
+            style={[
+              styles.connection,
+              { color: isConnected ? colors.success : colors.textSecondary },
+            ]}
+          >
+            {isConnected
+              ? 'Đã kết nối'
+              : selectedGroup
+              ? 'Đang kết nối...'
+              : ''}
+          </Text>
+        ) : null}
       </View>
       {error ? (
         <View style={styles.errorRow}>
-          <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+          <Text
+            accessibilityRole="alert"
+            style={[styles.error, { color: colors.error }]}
+          >
+            {error}
+          </Text>
           <Pressable
             accessibilityLabel="Thử lại"
             accessibilityRole="button"
@@ -335,19 +368,40 @@ export function GroupChatScreen({
               <ScrollView
                 contentContainerStyle={styles.messageList}
                 keyboardShouldPersistTaps="handled"
+                maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
               >
                 {messages.length === 0 ? (
                   <Empty colors={colors} />
                 ) : (
-                  messages.map(message => (
-                    <MessageBubble
-                      key={message.id}
-                      colors={colors}
-                      message={message}
-                      own={message.user.id === currentUserId}
-                      onReport={reportMessage}
-                    />
-                  ))
+                  messages.map((message, index) => {
+                    const previous = messages[index - 1];
+                    const next = messages[index + 1];
+                    const groupedWithPrevious = previous
+                      ? areMessagesGrouped(
+                          previous.user.id === message.user.id,
+                          previous.createdAt,
+                          message.createdAt,
+                        )
+                      : false;
+                    const groupedWithNext = next
+                      ? areMessagesGrouped(
+                          message.user.id === next.user.id,
+                          message.createdAt,
+                          next.createdAt,
+                        )
+                      : false;
+                    return (
+                      <MessageBubble
+                        key={message.id}
+                        colors={colors}
+                        message={message}
+                        own={message.user.id === currentUserId}
+                        groupedWithPrevious={groupedWithPrevious}
+                        groupedWithNext={groupedWithNext}
+                        onReport={reportMessage}
+                      />
+                    );
+                  })
                 )}
               </ScrollView>
               <View
@@ -355,6 +409,7 @@ export function GroupChatScreen({
               >
                 <TextInput
                   accessibilityLabel="Nội dung tin nhắn nhóm"
+                  accessibilityHint="Nhập tin nhắn để gửi vào nhóm"
                   maxLength={2000}
                   multiline
                   onChangeText={setDraft}
@@ -373,7 +428,9 @@ export function GroupChatScreen({
                 <Pressable
                   accessibilityLabel="Gửi tin nhắn nhóm"
                   accessibilityRole="button"
+                  accessibilityState={{ disabled: !draft.trim() || isSending }}
                   disabled={!draft.trim() || isSending}
+                  accessibilityHint="Gửi tin nhắn vào nhóm"
                   onPress={send}
                   style={[
                     styles.sendButton,
@@ -398,11 +455,15 @@ function MessageBubble({
   colors,
   message,
   own,
+  groupedWithPrevious,
+  groupedWithNext,
   onReport,
 }: {
   colors: MediCareColors;
   message: GroupChatMessage;
   own: boolean;
+  groupedWithPrevious: boolean;
+  groupedWithNext: boolean;
   onReport: (message: GroupChatMessage) => void;
 }) {
   return (
@@ -411,17 +472,21 @@ function MessageBubble({
         styles.message,
         own ? styles.ownMessage : styles.otherMessage,
         { backgroundColor: own ? colors.primary : colors.surface },
+        groupedWithPrevious &&
+          (own ? styles.groupedPreviousOwn : styles.groupedPreviousOther),
+        groupedWithNext &&
+          (own ? styles.groupedNextOwn : styles.groupedNextOther),
       ]}
     >
+      {!own && !groupedWithPrevious ? (
+        <Text style={[styles.sender, { color: colors.textSecondary }]}>
+          {message.user.name}
+        </Text>
+      ) : null}
       <Text
-        style={[
-          styles.sender,
-          { color: own ? colors.primarySoft : colors.textSecondary },
-        ]}
-      >
-        {message.user.name}
-      </Text>
-      <Text
+        accessibilityLabel={`${
+          own ? 'Bạn' : message.user.name
+        }, ${formatMessageTime(message.createdAt)}: ${message.text}`}
         style={[
           styles.messageText,
           { color: own ? colors.onPrimary : colors.text },
@@ -429,18 +494,21 @@ function MessageBubble({
       >
         {message.text}
       </Text>
-      <Text
-        style={[
-          styles.timestamp,
-          { color: own ? colors.primarySoft : colors.textMuted },
-        ]}
-      >
-        {formatDate(message.createdAt)}
-      </Text>
+      {!groupedWithNext ? (
+        <Text
+          style={[
+            styles.timestamp,
+            { color: own ? colors.primarySoft : colors.textMuted },
+          ]}
+        >
+          {formatMessageTime(message.createdAt)}
+        </Text>
+      ) : null}
       {!own ? (
         <Pressable
           accessibilityLabel={`Báo cáo tin nhắn của ${message.user.name}`}
           accessibilityRole="button"
+          hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
           onPress={() => onReport(message)}
           style={styles.reportButton}
         >
@@ -466,12 +534,24 @@ function Empty({ colors }: { colors: MediCareColors }) {
   );
 }
 
-function formatDate(value?: string) {
-  if (!value) return 'vừa xong';
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed)
-    ? new Date(parsed).toLocaleDateString('vi-VN')
-    : value;
+function areMessagesGrouped(
+  sameSender: boolean,
+  previousCreatedAt: string,
+  currentCreatedAt: string,
+) {
+  if (!sameSender) return false;
+  const elapsed = Date.parse(currentCreatedAt) - Date.parse(previousCreatedAt);
+  return Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 5 * 60 * 1000;
+}
+
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : `${date.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })} · ${date.toLocaleDateString('vi-VN')}`;
 }
 
 const styles = StyleSheet.create({
@@ -483,7 +563,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  headerBody: { flex: 1 },
+  headerBody: { flex: 1, minWidth: 0 },
   title: typography.headline,
   subtitle: typography.bodySmall,
   connection: typography.bodySmall,
@@ -505,38 +585,49 @@ const styles = StyleSheet.create({
   },
   groupChip: {
     minWidth: 190,
+    maxWidth: 280,
     minHeight: 64,
     borderRadius: radius.md,
     padding: spacing.md,
     justifyContent: 'center',
     gap: spacing.xs,
   },
-  groupName: typography.label,
-  groupMeta: typography.bodySmall,
+  groupName: { ...typography.label, minWidth: 0, flexShrink: 1 },
+  groupMeta: { ...typography.bodySmall, minWidth: 0, flexShrink: 1 },
   roomHeader: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
     gap: spacing.xs,
   },
-  roomTitle: typography.title,
+  roomTitle: { ...typography.title, minWidth: 0 },
   roomMeta: typography.bodySmall,
   messageList: {
     padding: spacing.lg,
-    gap: spacing.sm,
+    gap: 0,
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
   message: {
     maxWidth: '84%',
+    minWidth: 0,
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: 2,
+    marginBottom: spacing.sm,
   },
+  groupedPreviousOwn: { borderTopRightRadius: 6 },
+  groupedPreviousOther: { borderTopLeftRadius: 6 },
+  groupedNextOwn: { borderBottomRightRadius: 6, marginBottom: 2 },
+  groupedNextOther: { borderBottomLeftRadius: 6, marginBottom: 2 },
   ownMessage: { alignSelf: 'flex-end' },
   otherMessage: { alignSelf: 'flex-start' },
   sender: typography.bodySmall,
   messageText: typography.body,
-  timestamp: { ...typography.bodySmall, fontSize: 12 },
+  timestamp: {
+    ...typography.bodySmall,
+    fontSize: 12,
+    alignSelf: 'flex-end',
+  },
   reportButton: {
     minHeight: 44,
     justifyContent: 'center',
@@ -559,6 +650,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     fontSize: 15,
     textAlignVertical: 'top',
+    minWidth: 0,
   },
   sendButton: {
     minHeight: 48,

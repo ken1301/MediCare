@@ -33,7 +33,7 @@ export function AdminTabBar({
   onSelect: (tab: AdminTab) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.4;
+  const compact = width < 350 || fontScale >= 1.3;
   return (
     <View style={[styles.bar, { backgroundColor: colors.primaryStrong }]}>
       {tabs.map(tab => {
@@ -52,8 +52,11 @@ export function AdminTabBar({
               <Glyph name={tab.icon} color={foreground} size={22} />
             </View>
             <Text
-              numberOfLines={1}
-              style={[styles.label, { color: foreground }]}
+              numberOfLines={2}
+              style={[
+                styles.label,
+                { color: foreground, lineHeight: 16 * fontScale },
+              ]}
             >
               {compact ? tab.shortLabel : tab.label}
             </Text>
@@ -74,6 +77,7 @@ const styles = StyleSheet.create({
   tab: {
     minHeight: 64,
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xxs,
@@ -86,6 +90,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activeIconWell: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  label: { ...typography.overline, fontSize: 11, lineHeight: 16 },
+  label: {
+    ...typography.overline,
+    fontSize: 11,
+    lineHeight: 16,
+    width: '100%',
+    flexShrink: 1,
+    textAlign: 'center',
+  },
   pressed: { opacity: 0.75 },
 });

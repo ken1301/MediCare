@@ -332,7 +332,7 @@ function GrowthForm({
       ) : null}
       <PickerShortcut
         colors={colors}
-        label="Chọn ngày ghi nhận"
+        label="Ngày ghi nhận *"
         mode="date"
         format="iso-date"
         value={draft.recordDate}
@@ -340,14 +340,11 @@ function GrowthForm({
         onChange={recordDate =>
           onChange(current => ({ ...current, recordDate }))
         }
-      />
-      <Field
-        colors={colors}
-        label="Ngày ghi nhận *"
-        value={draft.recordDate}
-        onChangeText={value =>
-          onChange(current => ({ ...current, recordDate: value }))
+        onChangeText={recordDate =>
+          onChange(current => ({ ...current, recordDate }))
         }
+        placeholder="YYYY-MM-DD"
+        maxLength={10}
       />
       <View style={styles.formRow}>
         <View style={styles.formHalf}>

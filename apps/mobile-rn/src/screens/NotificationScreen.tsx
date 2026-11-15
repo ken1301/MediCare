@@ -19,7 +19,6 @@ import {
   radius,
   spacing,
   typography,
-  uiColors,
   type MediCareColors,
 } from '../theme/tokens';
 
@@ -167,9 +166,12 @@ export function NotificationScreen({
           onPress={onBack}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>←</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
-        <Text style={[styles.title, { color: colors.primaryStrong }]}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: colors.primaryStrong }]}
+        >
           Trung tâm thông báo
         </Text>
         <Pressable
@@ -177,7 +179,11 @@ export function NotificationScreen({
           accessibilityRole="button"
           disabled={isLoading || isMarkingAll}
           onPress={load}
-          style={styles.headerAction}
+          style={({ pressed }) => [
+            styles.headerAction,
+            pressed && styles.pressed,
+            (isLoading || isMarkingAll) && styles.disabled,
+          ]}
         >
           <Text style={[styles.refreshText, { color: colors.primary }]}>↻</Text>
         </Pressable>
@@ -187,9 +193,14 @@ export function NotificationScreen({
         <Pressable
           accessibilityLabel="Đánh dấu tất cả đã đọc"
           accessibilityRole="button"
+          accessibilityState={{ disabled: isMarkingAll }}
           disabled={isMarkingAll}
           onPress={markAllRead}
-          style={styles.markAllButton}
+          style={({ pressed }) => [
+            styles.markAllButton,
+            pressed && styles.pressed,
+            isMarkingAll && styles.disabled,
+          ]}
         >
           <Text style={[styles.markAll, { color: colors.primary }]}>
             {isMarkingAll ? '...' : 'Đọc hết'}
@@ -198,7 +209,12 @@ export function NotificationScreen({
       ) : null}
 
       {error ? (
-        <Text style={[styles.error, { color: colors.error }]}>{error}</Text>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, { color: colors.error }]}
+        >
+          {error}
+        </Text>
       ) : null}
       {isLoading ? (
         <ActivityIndicator
@@ -228,10 +244,18 @@ export function NotificationScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${item.title}. ${item.message}`}
+              accessibilityHint={
+                item.isRead
+                  ? 'Đã đọc. Mở nội dung liên quan'
+                  : 'Chưa đọc. Đánh dấu đã đọc và mở nội dung liên quan'
+              }
               onPress={() => markRead(item)}
               style={({ pressed }) => [
                 styles.card,
-                { backgroundColor: colors.surface },
+                {
+                  backgroundColor: colors.surface,
+                  borderBottomColor: colors.surfaceMuted,
+                },
                 !item.isRead && {
                   borderLeftColor: colors.primary,
                   borderLeftWidth: 4,
@@ -240,6 +264,7 @@ export function NotificationScreen({
               ]}
             >
               <View
+                accessible={false}
                 style={[styles.icon, { backgroundColor: colors.primarySoft }]}
               >
                 <Glyph name="bell" color={colors.primary} size={22} />
@@ -257,6 +282,7 @@ export function NotificationScreen({
               </View>
               {!item.isRead ? (
                 <View
+                  accessible={false}
                   style={[styles.dot, { backgroundColor: colors.primary }]}
                 />
               ) : null}
@@ -290,25 +316,36 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 64,
+    minHeight: 72,
     paddingHorizontal: spacing.sm,
+    gap: spacing.xs,
   },
   backButton: {
-    width: 44,
-    height: 44,
+    width: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  backText: { fontSize: 30, lineHeight: 34 },
-  title: { ...typography.title, flex: 1, fontSize: 18 },
+  title: {
+    ...typography.title,
+    flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
+    fontSize: 18,
+  },
   headerAction: {
-    width: 44,
-    height: 44,
+    width: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  refreshText: { fontSize: 34, lineHeight: 38, fontWeight: '500' },
-  markAllButton: { alignSelf: 'flex-end', paddingHorizontal: spacing.md },
+  refreshText: { fontSize: 26, lineHeight: 32, fontWeight: '500' },
+  markAllButton: {
+    alignSelf: 'flex-end',
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
   markAll: typography.label,
   error: {
     ...typography.bodySmall,
@@ -324,26 +361,31 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: spacing.md,
     gap: spacing.md,
-    borderBottomColor: uiColors.divider,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   icon: {
     width: 48,
     height: 48,
+    flexShrink: 0,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBody: { flex: 1 },
+  cardBody: { flex: 1, minWidth: 0 },
   cardTitle: typography.label,
   message: { ...typography.bodySmall, marginTop: 2 },
   time: { ...typography.overline, marginTop: spacing.xs },
-  dot: { width: 9, height: 9, borderRadius: radius.pill },
+  dot: {
+    width: 9,
+    height: 9,
+    borderRadius: radius.pill,
+    flexShrink: 0,
+    marginTop: spacing.xs,
+  },
   empty: {
     maxWidth: 340,
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    transform: [{ translateY: -36 }],
   },
   emptyTitle: {
     ...typography.title,
@@ -356,5 +398,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textAlign: 'center',
   },
+  disabled: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
 });

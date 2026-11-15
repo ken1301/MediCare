@@ -689,7 +689,7 @@ function MembersSection({
         <View style={styles.membersSection}>
           <View style={styles.membersHeading}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>
-              Thành viên
+              Thành viên · {selected.name}
             </Text>
             <View style={styles.membersTools}>
               <Text

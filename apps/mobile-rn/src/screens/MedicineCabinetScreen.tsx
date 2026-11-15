@@ -254,11 +254,35 @@ export function MedicineCabinetScreen({
           </Text>
         </View>
       </View>
-      <Button
-        label="Xem lịch uống thuốc"
-        colors={colors}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Xem lịch uống thuốc theo hồ sơ đang chăm sóc"
         onPress={onOpenSchedule}
-      />
+        style={({ pressed }) => [
+          styles.scheduleLink,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.surfaceMuted,
+            borderLeftColor: domainColors.medication.primary,
+          },
+          pressed && styles.disabled,
+        ]}
+      >
+        <Glyph
+          name="calendar"
+          color={domainColors.medication.primary}
+          size={22}
+        />
+        <View style={styles.headingText}>
+          <Text style={[styles.label, { color: colors.text }]}>
+            Lịch uống thuốc
+          </Text>
+          <Text style={[styles.body, { color: colors.textSecondary }]}>
+            Theo hồ sơ đang chăm sóc
+          </Text>
+        </View>
+        <Glyph name="arrowRight" color={colors.primary} size={18} />
+      </Pressable>
       {!familyId ? (
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           Hãy chọn gia đình trước khi mở tủ thuốc.
@@ -309,7 +333,7 @@ export function MedicineCabinetScreen({
               {hasMore ? '+' : ''} thuốc
             </Text>
           </View>
-          {editingId === null ? (
+          {editingId === null && medicines.length > 0 ? (
             <Button
               label="Thêm thuốc vào tủ"
               colors={colors}
@@ -402,7 +426,13 @@ export function MedicineCabinetScreen({
           ) : null}
           {!medicines.length && !loading && editingId === null ? (
             <View
-              style={[styles.emptyCard, { backgroundColor: colors.surface }]}
+              style={[
+                styles.emptyCard,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.surfaceMuted,
+                },
+              ]}
             >
               <Glyph
                 name="medicine"
@@ -416,6 +446,17 @@ export function MedicineCabinetScreen({
                 Thêm thuốc để theo dõi số lượng và hạn dùng. Lịch uống thuốc
                 được quản lý riêng theo hồ sơ đang chăm sóc.
               </Text>
+              <Button
+                label="Thêm thuốc vào tủ"
+                colors={colors}
+                onPress={() => {
+                  setDraft(emptyDraft());
+                  setEditingId('new');
+                  setError(null);
+                }}
+                disabled={busy}
+                primary
+              />
             </View>
           ) : null}
           {medicines.map(item => (
@@ -593,6 +634,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headingText: { flex: 1, gap: spacing.xxs },
+  scheduleLink: {
+    minHeight: 64,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -601,8 +653,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   emptyCard: {
-    borderRadius: radius.card,
-    padding: spacing.lg,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
     gap: spacing.sm,
   },
   form: {

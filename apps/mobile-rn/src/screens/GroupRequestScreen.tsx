@@ -15,7 +15,9 @@ import {
   type GroupCreationRequest,
 } from '../api/groupRequests';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import {
+  domainColors,
   radius,
   spacing,
   typography,
@@ -126,19 +128,39 @@ export function GroupRequestScreen({
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >
-      <Button label="Quay lại cộng đồng" colors={colors} onPress={onBack} />
-      <Text style={[styles.title, { color: colors.text }]}>
-        Yêu cầu tạo nhóm
-      </Text>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại cộng đồng"
+          onPress={onBack}
+          style={styles.headerAction}
+        >
+          <Glyph name="arrowLeft" color={colors.primary} size={22} />
+        </Pressable>
+        <Text
+          style={[styles.title, styles.headerTitle, { color: colors.text }]}
+        >
+          Yêu cầu tạo nhóm
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới yêu cầu"
+          accessibilityState={{ disabled: loading || saving }}
+          disabled={loading || saving}
+          onPress={() => load()}
+          style={styles.headerAction}
+        >
+          <Text
+            allowFontScaling={false}
+            style={[styles.refresh, { color: colors.primary }]}
+          >
+            ↻
+          </Text>
+        </Pressable>
+      </View>
       <Text style={[styles.body, { color: colors.textSecondary }]}>
         Bác sĩ gửi đề xuất; nhóm chỉ xuất hiện sau khi ADMIN duyệt.
       </Text>
-      <Button
-        label="Làm mới yêu cầu"
-        colors={colors}
-        onPress={() => load()}
-        disabled={loading}
-      />
       {notice ? (
         <Text
           accessibilityRole="alert"
@@ -185,7 +207,25 @@ export function GroupRequestScreen({
               ? 'Phòng khám số'
               : 'Nhóm chuyên khoa'}
           </Text>
-          <Text style={[styles.body, { color: colors.text }]}>
+          <Text
+            style={[
+              styles.status,
+              {
+                color:
+                  item.status === 'PENDING'
+                    ? domainColors.warning.primary
+                    : item.status === 'APPROVED'
+                    ? colors.success
+                    : colors.error,
+                backgroundColor:
+                  item.status === 'PENDING'
+                    ? domainColors.warning.surface
+                    : item.status === 'APPROVED'
+                    ? domainColors.growth.surface
+                    : domainColors.danger.surface,
+              },
+            ]}
+          >
             {item.status === 'PENDING'
               ? 'Đang chờ duyệt'
               : item.status === 'APPROVED'
@@ -399,9 +439,26 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   title: typography.headline,
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerAction: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  refresh: { fontSize: 28, lineHeight: 32 },
   section: typography.section,
   body: typography.bodySmall,
   label: typography.label,
+  status: {
+    ...typography.label,
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+  },
   card: {
     borderWidth: 1,
     borderRadius: radius.md,
