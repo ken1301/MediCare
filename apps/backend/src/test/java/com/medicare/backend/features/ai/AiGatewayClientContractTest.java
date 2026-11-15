@@ -1,6 +1,8 @@
 package com.medicare.backend.features.ai;
 
 import com.medicare.backend.core.exception.UpstreamServiceException;
+import com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest;
+import com.medicare.backend.features.aichat.dto.response.ChatV2GatewayResponse;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,6 +20,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,6 +88,49 @@ class AiGatewayClientContractTest {
         assertThat(response.getStructured().getSchemaVersion()).isEqualTo("chat.v1");
         assertThat(response.getStructured().getRiskLevel()).isEqualTo("low");
         assertMetric("chat", "success");
+    }
+
+    @Test
+    void chatV2SendsScopedRequestAndReadsStrictV2Envelope() throws Exception {
+        respond("/ai/chat", 200, """
+                {
+                  "reply": "Thông tin chung.",
+                  "structured": {
+                    "schemaVersion": "chat.v2",
+                    "intent": "general_health",
+                    "summary": "Tóm tắt.",
+                    "advice": [],
+                    "riskLevel": "low",
+                    "followUpQuestions": [],
+                    "recommendedActions": [],
+                    "safety": {"needsDoctor": false, "needsEmergency": false, "disclaimer": "Không thay thế bác sĩ."},
+                    "sourceRefs": [],
+                    "contextUsed": "NONE"
+                  }
+                }
+                """);
+
+        ChatV2GatewayResponse response = client("service-secret").chatV2(
+                new ChatV2GatewayRequest("chat.v2", "GENERAL", "Câu hỏi synthetic", "vi-VN", List.of(), null));
+
+        JsonNode body = objectMapper.readTree(capturedRequest.get().body());
+        assertThat(body.get("schemaVersion").asText()).isEqualTo("chat.v2");
+        assertThat(body.get("mode").asText()).isEqualTo("GENERAL");
+        assertThat(body.get("knowledgeSnippets").isEmpty()).isTrue();
+        assertThat(body.get("profileContext").isNull()).isTrue();
+        assertThat(response.structured().schemaVersion()).isEqualTo("chat.v2");
+        assertMetric("chat_v2", "success");
+    }
+
+    @Test
+    void chatV2RejectsLegacyExtraFieldsWithoutLeakingBody() {
+        respond("/ai/chat", 200, "{\"reply\":\"private data\",\"id\":1}");
+
+        assertThatThrownBy(() -> client("service-secret").chatV2(
+                new ChatV2GatewayRequest("chat.v2", "GENERAL", "synthetic", "vi-VN", List.of(), null)))
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasMessageNotContaining("private data");
+        assertMetric("chat_v2", "error");
     }
 
     @Test

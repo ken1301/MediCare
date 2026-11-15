@@ -141,7 +141,7 @@ public class AiChatConsentService {
         if (consentId == null || consentId <= 0) {
             throw new ResourceNotFoundException("AiChatConsent", consentId == null ? 0L : consentId);
         }
-        AiChatConsent consent = consentRepository.findByIdAndGrantorId(consentId, actor.getId())
+        AiChatConsent consent = consentRepository.findByIdAndGrantorIdForUpdate(consentId, actor.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("AiChatConsent", consentId));
         if (consent.getRevokedAt() != null) {
             return;

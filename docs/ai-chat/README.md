@@ -1,6 +1,6 @@
 # AI Chat MediCare — bộ tài liệu triển khai
 
-Trạng thái: **contract mục tiêu và nền tảng triển khai một phần**. Đối chiếu source: 2026-11-12. Phạm vi hiện tại là app RN và Java backend trên dữ liệu synthetic; Python AI service chưa được thay đổi trong phase này. Giữ feature flag AI Chat tắt đến khi đạt checklist.
+Trạng thái: **contract mục tiêu và nền tảng triển khai một phần**. Đối chiếu source: 2026-11-15. Phạm vi hiện tại là app RN và Java backend trên dữ liệu synthetic; Python AI service chưa được thay đổi trong phase này. Giữ feature flag AI Chat tắt đến khi đạt checklist.
 
 ## Đọc theo thứ tự
 
@@ -25,13 +25,20 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 
 | Lớp | Đã có trong source | Chưa xong / cổng bật |
 |---|---|---|
-| RN | USER-only entry, typed client, màn FAQ/chat/consent, tách GENERAL và PROFILE, dọn state khi đổi user/family/profile. | Chưa thể nghiệm thu gửi chat E2E; `RN_FEATURE_AI_CHAT_ENABLED` mặc định false và BE báo chưa sẵn sàng. |
-| BE | Migration V46 cho consent/audit/session scope, đã chạy qua PostgreSQL 16 synthetic trống; policy chỉ cho hồ sơ bản thân, context builder theo category; `GET /chat/capabilities` và `/chat/knowledge` trả trạng thái fail closed. | V46 chưa áp dụng trên DB demo hiện hữu; chưa có gateway `chat.v2`, idempotency send, safety/output validation, race-safe revoke, retention/xóa/export. `/chat/send` từ chối trước khi gọi AI. |
+| RN | USER-only entry, typed client, màn FAQ/chat/consent, tách GENERAL và PROFILE, dọn state khi đổi user/family/profile; chặn phản hồi sai schema/scope và vẫn cho thu hồi consent cũ khi flag tắt. | Chưa thể nghiệm thu gửi chat E2E; `RN_FEATURE_AI_CHAT_ENABLED` mặc định false và BE báo chưa sẵn sàng. |
+| BE | Migration V46 cho consent/audit/session scope, đã chạy qua PostgreSQL 16 synthetic trống; policy chỉ cho hồ sơ bản thân, context builder theo category; gateway DTO `chat.v2` riêng, claim idempotency, kiểm tra nguồn và lưu phản hồi trong transaction ngắn; revoke khóa consent trước khi hủy session. | V46 chưa áp dụng trên DB demo hiện hữu; chưa có AI service `chat.v2`, bộ ca lâm sàng/đối kháng, retention/xóa/export và kiểm thử E2E tranh chấp trên DB thật. `GET /chat/capabilities` vẫn trả disabled và `/chat/send` từ chối trước khi gọi AI. |
 | AI | Service hiện tại vẫn là `chat.v1` với service bearer; phase này không sửa `apps/ai`. | Toàn bộ `chat.v2`, provider/safety/knowledge tests thuộc phase AI service riêng. |
 | Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false`, `RN_FEATURE_AI_CHAT_ENABLED` mặc định false; `application-prod.yml` đặt chat false. | Chỉ bật sau gate local synthetic và phê duyệt riêng; chưa đụng production. |
 
 `GET /chat/knowledge` hiện trả danh sách rỗng; FAQ RN là nội dung tĩnh về trạng thái tính năng, không phải tri thức y tế đã duyệt. Không coi việc có consent schema là đã có dịch vụ AI hoạt động.
-BE không nhận consent mới và không gửi câu hỏi khi `chat.v2` chưa sẵn sàng. API xem/thu hồi consent vẫn hoạt động khi flag tắt để quyền rút lại không phụ thuộc trạng thái AI.
+BE không nhận consent mới và không gửi câu hỏi khi `chat.v2` chưa sẵn sàng. API xem/thu hồi consent vẫn hoạt động khi flag tắt để quyền rút lại không phụ thuộc trạng thái AI. Cấu hình mẫu và Compose đều giữ `AI_CHAT_V2_COMPATIBLE=false`, `AI_CHAT_DISCLOSURES_APPROVED=false`; profile `prod` ép hai cờ này về false. Đường gửi trong BE đã được chuẩn bị để tích hợp, không phải bằng chứng AI Chat đã dùng được.
+
+## Bằng chứng local ngày 2026-11-15
+
+- BE: Maven offline với JDK 17, 1.053 test pass; gateway `chat.v2` được kiểm tra bằng HTTP server synthetic, không gọi AI service thật.
+- RN: TypeScript, lint và 51 suite/214 test pass; có test thu hồi consent khi flag tắt và chặn phản hồi đến muộn.
+- Compose local/distributed: `config --quiet` pass với biến synthetic. Migration V46 đã chạy đến `46:true` trên PostgreSQL 16 synthetic trống trong lượt trước; container và image thử nghiệm đã dọn.
+- Chưa có E2E với AI service `chat.v2`, migration trên DB demo hiện hữu, test tranh chấp consent trên PostgreSQL thật, visual QA màn chat hoặc gate dữ liệu sức khỏe thật. Các mục này vẫn giữ trạng thái pending trong [05_VERIFICATION_AND_ROLLOUT.md](05_VERIFICATION_AND_ROLLOUT.md).
 
 ## Căn cứ
 

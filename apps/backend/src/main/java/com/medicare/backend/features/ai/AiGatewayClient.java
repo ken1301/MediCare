@@ -2,8 +2,11 @@ package com.medicare.backend.features.ai;
 
 import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
+import com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest;
+import com.medicare.backend.features.aichat.dto.response.ChatV2GatewayResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +32,7 @@ public class AiGatewayClient {
     private static final String TAG_OPERATION = "operation";
     private static final String TAG_OUTCOME = "outcome";
     private static final String OPERATION_CHAT = "chat";
+    private static final String OPERATION_CHAT_V2 = "chat_v2";
     private static final String OPERATION_OCR = "ocr";
     private static final String OUTCOME_SUCCESS = "success";
     private static final String OUTCOME_CONFIGURATION_ERROR = "configuration_error";
@@ -63,6 +67,11 @@ public class AiGatewayClient {
         return post(OPERATION_CHAT, "/ai/chat", payload, ChatResponse.class);
     }
 
+    /** V2 is deliberately separate from the legacy chat mapper and OCR path. */
+    public ChatV2GatewayResponse chatV2(ChatV2GatewayRequest request) {
+        return post(OPERATION_CHAT_V2, "/ai/chat", request, ChatV2GatewayResponse.class, true);
+    }
+
     public StructuredOcrMedicationPayloadDto parseMedicine(String rawText) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("raw_text", rawText);
@@ -70,6 +79,15 @@ public class AiGatewayClient {
     }
 
     private <T> T post(String operation, String path, Object payload, Class<T> responseType) {
+        return post(operation, path, payload, responseType, false);
+    }
+
+    private <T> T post(
+            String operation,
+            String path,
+            Object payload,
+            Class<T> responseType,
+            boolean strictResponse) {
         Timer.Sample sample = null;
         String outcome = OUTCOME_ERROR;
         try {
@@ -98,7 +116,11 @@ public class AiGatewayClient {
                 throw new UpstreamServiceException(upstreamError(response.statusCode()));
             }
 
-            T result = objectMapper.readValue(response.body(), responseType);
+            T result = strictResponse
+                    ? objectMapper.readerFor(responseType)
+                            .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                            .readValue(response.body())
+                    : objectMapper.readValue(response.body(), responseType);
             outcome = OUTCOME_SUCCESS;
             return result;
         } catch (UpstreamServiceException ex) {

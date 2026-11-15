@@ -88,6 +88,14 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://10.0.2.2:8081,http://localhost:8081,http://127.0.0.1:8081}
   ai:
     service-base-url: ${AI_SERVICE_BASE_URL:http://localhost:8000}
+    chat:
+      v2-compatible: ${AI_CHAT_V2_COMPATIBLE:false}
+      disclosures-approved: ${AI_CHAT_DISCLOSURES_APPROVED:false}
+      provider: ${AI_CHAT_PROVIDER:}
+      region: ${AI_CHAT_REGION:}
+      retention: ${AI_CHAT_RETENTION:}
+      privacy-policy-url: ${AI_CHAT_PRIVACY_POLICY_URL:}
+      notice-version: ${AI_CHAT_NOTICE_VERSION:ai-chat-notice.v1}
     idempotency-retention:
       cron: ${APP_AI_IDEMPOTENCY_RETENTION_CRON:0 30 * * * *}
     service-token: ${AI_SERVICE_TOKEN:}

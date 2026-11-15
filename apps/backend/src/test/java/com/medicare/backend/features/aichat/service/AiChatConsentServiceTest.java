@@ -208,7 +208,7 @@ class AiChatConsentServiceTest {
                 .noticeVersion("ai-chat-notice.v1")
                 .build();
         consent.setId(61L);
-        when(consentRepository.findByIdAndGrantorId(61L, 7L)).thenReturn(Optional.of(consent));
+        when(consentRepository.findByIdAndGrantorIdForUpdate(61L, 7L)).thenReturn(Optional.of(consent));
 
         service.revoke(61L);
 
@@ -220,7 +220,7 @@ class AiChatConsentServiceTest {
 
     @Test
     void revokeCannotFindOrChangeAnotherUsersConsent() {
-        when(consentRepository.findByIdAndGrantorId(62L, 7L)).thenReturn(Optional.empty());
+        when(consentRepository.findByIdAndGrantorIdForUpdate(62L, 7L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> service.revoke(62L));
 

@@ -49,6 +49,10 @@ app:
   features:
     ai-chat-enabled: false
     ocr-enabled: false
+  ai:
+    chat:
+      v2-compatible: false
+      disclosures-approved: false
   ocr:
     enabled: false
   jwt:

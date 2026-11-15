@@ -1,8 +1,11 @@
 package com.medicare.backend.features.aichat.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
+import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.aichat.dto.request.ChatRequest;
+import com.medicare.backend.features.aichat.dto.response.ChatV2Response;
 import com.medicare.backend.features.aichat.entity.AiChatConsent;
 import com.medicare.backend.features.aichat.entity.AiChatSession;
 import com.medicare.backend.features.aichat.enums.AiChatConsentPurpose;
@@ -12,6 +15,10 @@ import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
 import com.medicare.backend.features.aichat.service.AiChatPolicyService;
+import com.medicare.backend.features.aichat.service.AiChatSendClaim;
+import com.medicare.backend.features.aichat.service.AiChatSendPersistenceService;
+import com.medicare.backend.features.aichat.service.AiChatV2OutputValidator;
+import com.medicare.backend.features.aichat.service.ProfileContextBuilder;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
@@ -20,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -45,6 +53,16 @@ class ProviderAiChatServiceImplTest {
     private AiChatMessageRepository messageRepository;
     @Mock
     private AiChatPolicyService policyService;
+    @Mock
+    private ProfileContextBuilder profileContextBuilder;
+    @Mock
+    private AiChatSendPersistenceService sendPersistenceService;
+    @Mock
+    private AiChatV2OutputValidator outputValidator;
+    @Mock
+    private AiGatewayClient aiGatewayClient;
+    @Spy
+    private ObjectMapper objectMapper = new ObjectMapper();
     @InjectMocks
     private ProviderAiChatServiceImpl service;
 
@@ -84,16 +102,39 @@ class ProviderAiChatServiceImplTest {
     }
 
     @Test
-    void sendMessage_authorizedRequestFailsClosedBeforeLegacyPythonGatewayOrPersistence() {
+    void sendMessage_doesNotReachGatewayWhenClaimFails() {
         ChatRequest request = request(ChatMode.GENERAL, null);
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(policyService.authorizeRequest(user, ChatMode.GENERAL, null)).thenReturn(
                 new AiChatAuthorization(ChatMode.GENERAL, null, null, activeMessageConsent(), null));
+        when(sendPersistenceService.claimAndOpen(eq(user), eq(request), any(), any(), any()))
+                .thenThrow(new UpstreamServiceException("Claim failed"));
 
         assertThrows(UpstreamServiceException.class, () -> service.sendMessage(request, "new-key"));
 
         verify(policyService).authorizeRequest(user, ChatMode.GENERAL, null);
-        verifyNoInteractions(sessionRepository, messageRepository);
+        verifyNoInteractions(sessionRepository, messageRepository, aiGatewayClient);
+    }
+
+    @Test
+    void completedRetryReauthorizesSessionBeforeReturningCachedResponse() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        AiChatAuthorization authorization = new AiChatAuthorization(
+                ChatMode.GENERAL, null, null, activeMessageConsent(), null);
+        AiChatSession session = AiChatSession.builder().user(user).status("REVOKED").mode("GENERAL").build();
+        session.setId(82L);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(policyService.authorizeRequest(user, ChatMode.GENERAL, null)).thenReturn(authorization);
+        when(sendPersistenceService.claimAndOpen(eq(user), eq(request), eq(authorization), any(), any()))
+                .thenReturn(new AiChatSendClaim(82L, null, true,
+                        ChatV2Response.builder().conversationId(82L).build()));
+        when(sessionRepository.findByIdAndUserId(82L, 10L)).thenReturn(Optional.of(session));
+        doThrow(new AiChatContextMismatchException()).when(policyService).authorizeSession(user, session);
+
+        assertThrows(AiChatContextMismatchException.class,
+                () -> service.sendMessage(request, "cached-key"));
+
+        verifyNoInteractions(aiGatewayClient, messageRepository);
     }
 
     @Test
@@ -113,7 +154,7 @@ class ProviderAiChatServiceImplTest {
         when(policyService.authorizeSession(user, legacyGeneral)).thenReturn(
                 new AiChatAuthorization(ChatMode.GENERAL, null, null, activeMessageConsent(), null));
 
-        assertThrows(AiChatContextMismatchException.class, () -> service.sendMessage(request));
+        assertThrows(AiChatContextMismatchException.class, () -> service.sendMessage(request, "scope-key"));
 
         verify(sessionRepository).findByIdAndUserId(81L, 10L);
         verify(messageRepository, never()).save(any());

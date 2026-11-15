@@ -118,9 +118,19 @@ function isLiveConsent(
   profileId: number | null,
 ) {
   return (
+    isUnrevokedConsent(consent, purpose, profileId) &&
+    consent.noticeVersion === noticeVersion
+  );
+}
+
+function isUnrevokedConsent(
+  consent: ChatConsent,
+  purpose: ChatConsent['purpose'],
+  profileId: number | null,
+) {
+  return (
     consent.purpose === purpose &&
     consent.profileId === profileId &&
-    consent.noticeVersion === noticeVersion &&
     !consent.revokedAt &&
     Number.isFinite(Date.parse(consent.expiresAt)) &&
     Date.parse(consent.expiresAt) > Date.now()
@@ -145,17 +155,64 @@ function safeRequestError(error: unknown, mode: ChatMode) {
       return 'Quyền xử lý tin nhắn chưa còn hiệu lực. Câu hỏi chưa được gửi.';
     }
     if (error.status === 409) {
-      return 'Ngữ cảnh đã thay đổi. Câu hỏi chưa được hiển thị; hãy kiểm tra quyền rồi thử lại.';
+      return 'Yêu cầu đang xử lý hoặc ngữ cảnh đã đổi. Kiểm tra quyền hoặc đợi trước khi thử lại.';
     }
   }
   return 'Không thể kết nối. Bản nháp được giữ lại và chưa có phản hồi được xác nhận.';
 }
 
-function isSafeResponse(
+export function isSafeResponse(
   response: ChatSendResponse,
   mode: ChatMode,
   profileId: number | null,
 ) {
+  if (
+    !response ||
+    !Number.isInteger(response.conversationId) ||
+    response.conversationId <= 0 ||
+    !Number.isInteger(response.messageId) ||
+    response.messageId <= 0 ||
+    typeof response.reply !== 'string' ||
+    !response.reply.trim() ||
+    response.structured?.schemaVersion !== 'chat.v2' ||
+    typeof response.structured.summary !== 'string' ||
+    typeof response.structured.intent !== 'string' ||
+    !['low', 'medium', 'high', 'emergency'].includes(
+      response.structured.riskLevel,
+    ) ||
+    !Array.isArray(response.structured.advice) ||
+    !response.structured.advice.every(item => typeof item === 'string') ||
+    !Array.isArray(response.structured.followUpQuestions) ||
+    !response.structured.followUpQuestions.every(
+      item => typeof item === 'string',
+    ) ||
+    !Array.isArray(response.structured.recommendedActions) ||
+    !response.structured.recommendedActions.every(
+      item => typeof item === 'string',
+    ) ||
+    !Array.isArray(response.structured.sourceRefs) ||
+    !response.structured.sourceRefs.every(ref => typeof ref === 'string') ||
+    !response.structured.safety ||
+    typeof response.structured.safety.needsDoctor !== 'boolean' ||
+    typeof response.structured.safety.needsEmergency !== 'boolean' ||
+    typeof response.structured.safety.disclaimer !== 'string' ||
+    !Array.isArray(response.sources)
+  ) return false;
+  const sourceRefs = new Set(response.sources.map(source => source?.ref));
+  if (
+    response.sources.some(
+      source =>
+        !source ||
+        typeof source.ref !== 'string' ||
+        !source.ref ||
+        !['PROFILE', 'KNOWLEDGE'].includes(source.kind) ||
+        (source.url !== undefined && !isSecurePolicyUrl(source.url)),
+    ) ||
+    response.structured.sourceRefs.some(ref => !sourceRefs.has(ref)) ||
+    response.sources.some(
+      source => !response.structured.sourceRefs.includes(source.ref),
+    )
+  ) return false;
   if (response.modeApplied !== mode) return false;
   if (mode === 'GENERAL') {
     return (
@@ -226,8 +283,31 @@ export function AiChatScreen({
     setBusy(false);
     pendingSend.current = null;
 
-    if (role !== 'USER' || !clientFeatureEnabled) {
+    if (role !== 'USER') {
       setStatus('disabled');
+      return () => {
+        controller.abort();
+        requestGeneration.current += 1;
+      };
+    }
+
+    if (!clientFeatureEnabled) {
+      setStatus('disabled');
+      getChatConsents(accessToken, undefined, familyId, controller.signal)
+        .then(consents => {
+          if (controller.signal.aborted || generation !== requestGeneration.current)
+            return;
+          setMessageConsent(
+            consents.find(consent =>
+              isUnrevokedConsent(consent, 'AI_CHAT_MESSAGE_PROCESSING', null),
+            ) ?? null,
+          );
+        })
+        .catch(() => {
+          if (controller.signal.aborted || generation !== requestGeneration.current)
+            return;
+          setError('Không thể kiểm tra quyền AI đã cấp. Hãy thử lại khi có mạng.');
+        });
       return () => {
         controller.abort();
         requestGeneration.current += 1;
@@ -258,6 +338,9 @@ export function AiChatScreen({
           generation !== requestGeneration.current
         )
           return;
+        const unrevokedMessageConsent = consents.find(consent =>
+          isUnrevokedConsent(consent, 'AI_CHAT_MESSAGE_PROCESSING', null),
+        );
         const activeMessageConsent = consents.find(consent =>
           isLiveConsent(
             consent,
@@ -266,7 +349,7 @@ export function AiChatScreen({
             null,
           ),
         );
-        if (activeMessageConsent) setMessageConsent(activeMessageConsent);
+        if (unrevokedMessageConsent) setMessageConsent(unrevokedMessageConsent);
         if (!isChatCapabilitiesReady(serverCapabilities, 'GENERAL')) {
           setStatus('server-disabled');
           return;
@@ -531,6 +614,9 @@ export function AiChatScreen({
   }
 
   async function performRevoke(consent: ChatConsent) {
+    activeController.current?.abort();
+    requestGeneration.current += 1;
+    setBusy(false);
     if (consent.purpose === 'AI_CHAT_PROFILE_CONTEXT') {
       setMode('GENERAL');
       setProfileConsent(null);

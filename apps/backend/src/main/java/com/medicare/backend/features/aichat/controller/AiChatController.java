@@ -9,7 +9,7 @@ import com.medicare.backend.features.aichat.dto.response.AiChatConsentResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatCapabilitiesResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatKnowledgeResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatMessageResponse;
-import com.medicare.backend.features.aichat.dto.response.ChatResponse;
+import com.medicare.backend.features.aichat.dto.response.ChatV2Response;
 import com.medicare.backend.features.aichat.enums.ChatMode;
 import com.medicare.backend.features.aichat.service.AiChatConsentGrantResult;
 import com.medicare.backend.features.aichat.service.AiChatConsentService;
@@ -93,15 +93,15 @@ public class AiChatController {
     }
 
     @PostMapping("/send")
-    public ResponseEntity<ApiResponse<ChatResponse>> sendMessage(
-            @RequestHeader(name = "X-Idempotency-Key", required = false) String idempotencyKey,
+    public ResponseEntity<ApiResponse<ChatV2Response>> sendMessage(
+            @RequestHeader(name = "X-Idempotency-Key") String idempotencyKey,
             @RequestBody @Valid ChatRequest request) {
         ensureAiChatReady();
-        ChatResponse response = aiChatService.sendMessage(request, idempotencyKey);
+        ChatV2Response response = aiChatService.sendMessage(request, idempotencyKey);
         return ResponseEntity.ok(ApiResponse.success("Đã nhận phản hồi từ AI", response));
     }
 
-    public ResponseEntity<ApiResponse<ChatResponse>> sendMessage(ChatRequest request) {
+    public ResponseEntity<ApiResponse<ChatV2Response>> sendMessage(ChatRequest request) {
         return sendMessage(null, request);
     }
 
