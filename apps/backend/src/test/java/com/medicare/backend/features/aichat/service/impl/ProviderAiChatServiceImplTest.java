@@ -105,14 +105,16 @@ class ProviderAiChatServiceImplTest {
         request.setConsentGiven(true);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
-        when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.empty());
+        when(sessionRepository.findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(10L, "ACTIVE"))
+                .thenReturn(Optional.empty());
         when(sessionRepository.save(any(AiChatSession.class))).thenReturn(savedSession);
+        when(sessionRepository.findByIdAndUserId(77L, 10L)).thenReturn(Optional.of(savedSession));
         when(aiGatewayClient.chat(request.getMessage(), 77L)).thenReturn(ChatResponse.builder()
                 .reply("Theo doi nhiet do va hoi bac si neu sot cao.")
                 .conversationId(77L)
                 .build());
 
-        ChatResponse response = service.sendMessage(request);
+        ChatResponse response = service.sendMessage(request, "create-key");
 
         assertEquals("Theo doi nhiet do va hoi bac si neu sot cao.", response.getReply());
         assertEquals(77L, response.getConversationId());
@@ -120,7 +122,7 @@ class ProviderAiChatServiceImplTest {
         InOrder inOrder = inOrder(familySecurityUtil, aiQuotaService, sessionRepository, messageRepository, aiGatewayClient);
         inOrder.verify(familySecurityUtil).getCurrentUser();
         inOrder.verify(aiQuotaService).checkQuota(10L, "chat");
-        inOrder.verify(sessionRepository).findByUserIdAndStatus(10L, "ACTIVE");
+        inOrder.verify(sessionRepository).findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(10L, "ACTIVE");
         inOrder.verify(sessionRepository).save(any(AiChatSession.class));
         inOrder.verify(messageRepository).save(any(AiChatMessage.class));
         inOrder.verify(aiGatewayClient).chat(request.getMessage(), 77L);
@@ -175,12 +177,12 @@ class ProviderAiChatServiceImplTest {
                 .reply("Continued reply")
                 .build());
 
-        ChatResponse response = service.sendMessage(request);
+        ChatResponse response = service.sendMessage(request, "continue-key");
 
         assertEquals(88L, response.getConversationId());
-        verify(sessionRepository).findByIdAndUserId(88L, 10L);
-        verify(sessionRepository, never()).findByUserIdAndStatus(10L, "ACTIVE");
-        verify(sessionRepository, never()).save(any(AiChatSession.class));
+        verify(sessionRepository, times(2)).findByIdAndUserId(88L, 10L);
+        verify(sessionRepository, never()).findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(10L, "ACTIVE");
+        verify(sessionRepository, times(2)).save(any(AiChatSession.class));
         verify(aiGatewayClient).chat(request.getMessage(), 88L);
     }
 
@@ -208,7 +210,7 @@ class ProviderAiChatServiceImplTest {
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(sessionRepository.findByIdAndUserId(98L, 10L)).thenReturn(Optional.of(inactiveSession));
 
-        assertThrows(BadRequestException.class, () -> service.sendMessage(request));
+        assertThrows(BadRequestException.class, () -> service.sendMessage(request, "inactive-key"));
 
         verify(aiQuotaService, never()).checkQuota(any(), any());
         verifyNoInteractions(messageRepository, aiGatewayClient);
@@ -231,11 +233,11 @@ class ProviderAiChatServiceImplTest {
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
         when(sessionRepository.findByIdAndUserId(99L, 10L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> service.sendMessage(request));
+        assertThrows(ResourceNotFoundException.class, () -> service.sendMessage(request, "missing-session-key"));
 
         verify(aiQuotaService, never()).checkQuota(any(), any());
         verifyNoInteractions(messageRepository, aiGatewayClient);
-        verify(sessionRepository, never()).findByUserIdAndStatus(any(), any());
+        verify(sessionRepository, never()).findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(any(), any());
         verify(sessionRepository, never()).save(any(AiChatSession.class));
     }
     @Test
@@ -255,7 +257,7 @@ class ProviderAiChatServiceImplTest {
         doThrow(new RateLimitExceededException("Rate limit exceeded"))
                 .when(aiQuotaService).checkQuota(10L, "chat");
 
-        assertThrows(RateLimitExceededException.class, () -> service.sendMessage(request));
+        assertThrows(RateLimitExceededException.class, () -> service.sendMessage(request, "quota-key"));
 
         verify(aiQuotaService).checkQuota(10L, "chat");
         verifyNoInteractions(sessionRepository);
@@ -280,7 +282,7 @@ class ProviderAiChatServiceImplTest {
         doThrow(new UpstreamServiceException("Không thể xác thực giới hạn sử dụng AI. Vui lòng thử lại sau."))
                 .when(aiQuotaService).checkQuota(10L, "chat");
 
-        assertThrows(UpstreamServiceException.class, () -> service.sendMessage(request));
+        assertThrows(UpstreamServiceException.class, () -> service.sendMessage(request, "redis-key"));
 
         verify(aiQuotaService).checkQuota(10L, "chat");
         verifyNoInteractions(sessionRepository);
@@ -315,7 +317,7 @@ class ProviderAiChatServiceImplTest {
                 .build();
 
         String rawKey = "idempotency-key-123";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
         when(familySecurityUtil.getCurrentUser()).thenReturn(user);
 
@@ -325,8 +327,10 @@ class ProviderAiChatServiceImplTest {
         ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
         when(idempotencyRecordRepository.saveAndFlush(claimCaptor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.empty());
+        when(sessionRepository.findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(10L, "ACTIVE"))
+                .thenReturn(Optional.empty());
         when(sessionRepository.save(any(AiChatSession.class))).thenReturn(savedSession);
+        when(sessionRepository.findByIdAndUserId(88L, 10L)).thenReturn(Optional.of(savedSession));
         when(aiGatewayClient.chat(request.getMessage(), 88L)).thenReturn(initialChatResponse);
 
         // Execute first call
@@ -386,12 +390,9 @@ class ProviderAiChatServiceImplTest {
         mismatchedRequest.setConsentGiven(true);
 
         String rawKey = "idempotency-key-456";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
-        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
-        canonicalPayload.put("message", originalRequest.getMessage());
-        canonicalPayload.put("conversationId", originalRequest.getConversationId());
-        String originalRequestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+        String originalRequestHash = requestHash(originalRequest);
 
         AiChatIdempotencyRecord completedRecord = AiChatIdempotencyRecord.builder()
                 .user(user)
@@ -428,7 +429,7 @@ class ProviderAiChatServiceImplTest {
         request.setConsentGiven(true);
 
         String rawKey = "idempotency-key-789";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
         AiChatIdempotencyRecord inProgressRecord = AiChatIdempotencyRecord.builder()
                 .user(user)
@@ -463,8 +464,6 @@ class ProviderAiChatServiceImplTest {
         request.setMessage("Test message");
         request.setConsentGiven(true);
 
-        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
-
         // Blank key
         assertThrows(BadRequestException.class, () -> service.sendMessage(request, ""));
         assertThrows(BadRequestException.class, () -> service.sendMessage(request, "   "));
@@ -492,7 +491,7 @@ class ProviderAiChatServiceImplTest {
         request.setConsentGiven(true);
 
         String rawKey = "fail-key";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
         ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
 
@@ -540,7 +539,7 @@ class ProviderAiChatServiceImplTest {
         userMessage.setId(501L);
 
         String rawKey = "provider-fail-key";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
         ArgumentCaptor<AiChatIdempotencyRecord> claimCaptor = ArgumentCaptor.forClass(AiChatIdempotencyRecord.class);
 
@@ -548,7 +547,8 @@ class ProviderAiChatServiceImplTest {
         when(idempotencyRecordRepository.findByUserIdAndKeyHash(10L, keyHash)).thenReturn(Optional.empty());
         when(idempotencyRecordRepository.saveAndFlush(claimCaptor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(sessionRepository.findByUserIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(session));
+        when(sessionRepository.findTopByUserIdAndStatusOrderByUpdatedAtDescIdDesc(10L, "ACTIVE"))
+                .thenReturn(Optional.of(session));
         when(messageRepository.save(any(AiChatMessage.class))).thenReturn(userMessage);
 
         doThrow(new UpstreamServiceException("AI service unavailable"))
@@ -577,17 +577,14 @@ class ProviderAiChatServiceImplTest {
         request.setConsentGiven(true);
 
         String rawKey = "race-key-999";
-        String keyHash = sha256(rawKey);
+        String keyHash = keyHash(rawKey);
 
         ChatResponse cachedChatResponse = ChatResponse.builder()
                 .reply("Replayed response from unique race")
                 .conversationId(88L)
                 .build();
 
-        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
-        canonicalPayload.put("message", request.getMessage());
-        canonicalPayload.put("conversationId", request.getConversationId());
-        String requestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+        String requestHash = requestHash(request);
 
         AiChatIdempotencyRecord racedCompletedRecord = AiChatIdempotencyRecord.builder()
                 .user(user)
@@ -633,11 +630,8 @@ class ProviderAiChatServiceImplTest {
         request.setConsentGiven(true);
 
         String rawKey = "replay-closed-session-key";
-        String keyHash = sha256(rawKey);
-        java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
-        canonicalPayload.put("message", request.getMessage());
-        canonicalPayload.put("conversationId", request.getConversationId());
-        String requestHash = sha256(objectMapper.writeValueAsString(canonicalPayload));
+        String keyHash = keyHash(rawKey);
+         String requestHash = requestHash(request);
 
         AiChatIdempotencyRecord completedRecord = AiChatIdempotencyRecord.builder()
                 .user(user)
@@ -663,25 +657,6 @@ class ProviderAiChatServiceImplTest {
         verify(aiQuotaService, never()).checkQuota(any(), any());
         verifyNoInteractions(sessionRepository, messageRepository, aiGatewayClient);
     }
-    @Test
-    void sendMessage_missingOrFalseConsent_throwsBadRequestAndDoesNotCheckQuotaOrCallGateway() {
-        ChatRequest falseConsentRequest = new ChatRequest();
-        falseConsentRequest.setMessage("Test message");
-        falseConsentRequest.setConsentGiven(false);
-
-        assertThrows(BadRequestException.class, () -> service.sendMessage(falseConsentRequest));
-
-        ChatRequest nullConsentRequest = new ChatRequest();
-        nullConsentRequest.setMessage("Test message");
-
-        assertThrows(BadRequestException.class, () -> service.sendMessage(nullConsentRequest));
-
-        verifyNoInteractions(aiQuotaService);
-        verifyNoInteractions(sessionRepository);
-        verifyNoInteractions(messageRepository);
-        verifyNoInteractions(aiGatewayClient);
-    }
-
     @Test
     void sendMessage_blankMessage_failsBeforeAuthenticationQuotaOrPersistence() {
         ChatRequest request = new ChatRequest();
@@ -713,6 +688,23 @@ class ProviderAiChatServiceImplTest {
                 sb.append(String.format("%02x", b));
             }
             return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private String keyHash(String rawKey) {
+        return sha256("POST:/chat/send:" + rawKey.trim());
+    }
+
+    private String requestHash(ChatRequest request) {
+        try {
+            java.util.Map<String, Object> canonicalPayload = new java.util.LinkedHashMap<>();
+            canonicalPayload.put("message", request.getMessage());
+            canonicalPayload.put("mode", request.getMode());
+            canonicalPayload.put("conversationId", request.getConversationId());
+            canonicalPayload.put("noticeVersion", null);
+            return sha256(objectMapper.writeValueAsString(canonicalPayload));
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

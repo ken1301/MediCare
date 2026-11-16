@@ -102,20 +102,18 @@ class AiChatControllerTest {
     }
 
     @Test
-    void chatRequest_failsValidationWhenConsentMissingOrFalse() {
+    void chatRequest_legacyConsentFieldIsIgnoredByV2() {
         ChatRequest falseConsentRequest = new ChatRequest();
         falseConsentRequest.setMessage("Xin chao");
         falseConsentRequest.setConsentGiven(false);
 
         Set<ConstraintViolation<ChatRequest>> falseViolations = validator.validate(falseConsentRequest);
-        assertFalse(falseViolations.isEmpty());
-        assertTrue(falseViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
+        assertTrue(falseViolations.isEmpty());
 
         ChatRequest missingConsentRequest = new ChatRequest();
         missingConsentRequest.setMessage("Xin chao");
 
         Set<ConstraintViolation<ChatRequest>> missingViolations = validator.validate(missingConsentRequest);
-        assertFalse(missingViolations.isEmpty());
-        assertTrue(missingViolations.stream().anyMatch(v -> v.getPropertyPath().toString().equals("consentGiven")));
+        assertTrue(missingViolations.isEmpty());
     }
 }

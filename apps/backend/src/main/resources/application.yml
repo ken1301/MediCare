@@ -107,6 +107,7 @@ app:
         per-minute: ${AI_QUOTA_OCR_PER_MINUTE:5}
         per-day: ${AI_QUOTA_OCR_PER_DAY:30}
   ocr:
+    vaipe-enabled: ${VAIPE_ENABLED:false}
     enabled: ${OCR_ENABLED:false}
   media:
     upload-dir: ${MEDIA_UPLOAD_DIR:uploads/media}

@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from config import settings
 from provider_client import AiProviderError, call_structured_response
 from schemas.ocr_schemas import OcrMedicationPayload, OcrMedicationSafety
+from vaipe_client import recognize_image
 
 router = APIRouter()
 
@@ -77,6 +78,15 @@ Add warnings for uncertain, incomplete, or unsafe medication details.
 
 class RawTextRequest(BaseModel):
     raw_text: str = Field(min_length=1, max_length=128_000)
+
+
+class ImageRequest(BaseModel):
+    image_base64: str = Field(min_length=1, max_length=1_398_104)
+
+
+@router.post("/image")
+def recognize_prescription_image(request: ImageRequest):
+    return recognize_image(request.image_base64, settings)
 
 
 @router.post("/medicine/parse", response_model=OcrMedicationPayload)

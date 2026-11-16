@@ -1,5 +1,10 @@
 # Báo cáo đóng phase OCR on-device
 
+> Cập nhật 2026-11-02: đã thêm [pilot VAIPe trên server](VAIPE_SERVER_PILOT.md)
+> và sửa luồng xác nhận/lưu thuốc RN. Phần dưới là kết luận lịch sử cho
+> **on-device**, không phải trạng thái của pilot server mới. ONNX Android vẫn
+> chưa tích hợp; tất cả cờ OCR tiếp tục mặc định tắt.
+
 **Ngày đánh giá:** 2026-10-26  
 **Repo ứng dụng:** `ken1301/MediCare`, commit `a5ad928e9449a22ca76f6f9a1f911c4290e43a1a`  
 **Nguồn nghiên cứu đã ghim:** `ken1301/NCKH_Mediacare-`, commit `9564318a33dc9cff825c192a9696f3b719926c1d`  

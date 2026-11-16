@@ -1,8 +1,11 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
-import { scanPrescriptionText } from '../src/native/ocrScanner';
+import {
+  scanPrescriptionText,
+  pickPrescriptionImage,
+} from '../src/native/ocrScanner';
 
 describe('native OCR scanner boundary', () => {
-  const nativeScanner = { scan: jest.fn() };
+  const nativeScanner = { scan: jest.fn(), scanImage: jest.fn() };
   const originalPlatform = Platform.OS;
 
   beforeEach(() => {
@@ -16,6 +19,7 @@ describe('native OCR scanner boundary', () => {
       value: 'android',
     });
     nativeScanner.scan.mockReset();
+    nativeScanner.scanImage.mockReset();
   });
 
   afterEach(() => {
@@ -64,5 +68,24 @@ describe('native OCR scanner boundary', () => {
     await expect(scanPrescriptionText('gallery')).resolves.toBe('Vitamin D');
     expect(permissionSpy).not.toHaveBeenCalled();
     expect(nativeScanner.scan).toHaveBeenCalledWith('gallery');
+  });
+
+  it('prepares an image for the server without invoking local recognition', async () => {
+    nativeScanner.scanImage.mockResolvedValue('jpeg-base64');
+    await expect(pickPrescriptionImage('gallery')).resolves.toBe('jpeg-base64');
+    expect(nativeScanner.scan).not.toHaveBeenCalled();
+  });
+
+  it('preserves cancellation when preparing a server image', async () => {
+    nativeScanner.scanImage.mockResolvedValue(null);
+    await expect(pickPrescriptionImage('gallery')).resolves.toBeNull();
+  });
+
+  it('does not prepare a camera image when permission is denied', async () => {
+    jest
+      .spyOn(PermissionsAndroid, 'request')
+      .mockResolvedValue(PermissionsAndroid.RESULTS.DENIED);
+    await expect(pickPrescriptionImage('camera')).rejects.toThrow();
+    expect(nativeScanner.scanImage).not.toHaveBeenCalled();
   });
 });

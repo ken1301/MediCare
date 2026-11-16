@@ -6,6 +6,7 @@ export type OverlayRoute =
   | 'medications'
   | 'medicine-cabinet'
   | 'ocr'
+  | 'ai-chat'
   | 'vaccinations'
   | 'appointments'
   | 'booking'

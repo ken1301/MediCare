@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,9 +10,21 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from '../api/http';
-import { createMedication, type MedicationFrequency } from '../api/medication';
-import { parseOcrText, type ParsedMedication } from '../api/ocr';
-import { scanPrescriptionText } from '../native/ocrScanner';
+import { createMedication, type MedicineUnit } from '../api/medication';
+import { parseOcrText, recognizePrescriptionImage } from '../api/ocr';
+import { PickerShortcut } from '../components/PickerShortcut';
+import { CareContextBanner } from '../components/CareContextBanner';
+import {
+  buildOcrMedicationRequest,
+  createOcrDraft,
+  OCR_FREQUENCIES,
+  type OcrMedicationDraft,
+} from './ocrMedicationDraft';
+import {
+  scanPrescriptionText,
+  pickPrescriptionImage,
+} from '../native/ocrScanner';
+import { VAIPE_SERVER_ENABLED } from '../config/runtime';
 import { Glyph } from '../ui/Glyph';
 import {
   radius,
@@ -26,29 +39,65 @@ export function OcrScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  canEdit = true,
   onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  canEdit?: boolean;
   onBack: () => void;
 }) {
   const [rawText, setRawText] = useState('');
+  const [engine, setEngine] = useState('mlkit');
   const [consentGiven, setConsentGiven] = useState(false);
-  const [parsed, setParsed] = useState<ParsedMedication[]>([]);
+  const [parsed, setParsed] = useState<OcrMedicationDraft[]>([]);
   const [isParsing, setParsing] = useState(false);
   const [isScanning, setScanning] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [saveStatuses, setSaveStatuses] = useState<SaveStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const busy = useRef(false);
+  const parseAttempt = useRef({ text: '', key: '' });
+  const isBusy = isScanning || isParsing || isSaving;
+  const hasUncertainSave = saveStatuses.includes('uncertain');
+  const hasSaved = saveStatuses.includes('saved');
+
+  function changeRawText(value: string) {
+    if (busy.current || hasUncertainSave) return;
+    setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH));
+    setParsed([]);
+    setSaveStatuses([]);
+    setNotice(null);
+  }
 
   async function scan(source: 'camera' | 'gallery') {
+    if (busy.current || hasUncertainSave || !canEdit) return;
+    if (engine === 'vaipe' && !consentGiven) {
+      setError(
+        'Bạn cần đồng ý gửi ảnh toa thuốc lên máy chủ để nhận dạng bằng VAIPe.',
+      );
+      return;
+    }
+    busy.current = true;
     setScanning(true);
     setError(null);
     setNotice(null);
     try {
-      const text = await scanPrescriptionText(source);
+      let text: string | null;
+      if (engine === 'vaipe') {
+        const imageBase64 = await pickPrescriptionImage(source);
+        if (imageBase64 === null) return;
+        text = (await recognizePrescriptionImage(accessToken, imageBase64))
+          .rawText;
+      } else {
+        text = await scanPrescriptionText(source);
+      }
       if (text === null) {
         return;
       }
@@ -59,8 +108,12 @@ export function OcrScreen({
         return;
       }
       setRawText(text.slice(0, MAX_OCR_TEXT_LENGTH));
+      setParsed([]);
+      setSaveStatuses([]);
       setNotice(
-        'Đã nhận dạng văn bản trên thiết bị. Hãy kiểm tra trước khi gửi AI.',
+        engine === 'vaipe'
+          ? 'Đã nhận dạng bằng VAIPe trên máy chủ. Hãy kiểm tra kết quả.'
+          : 'Đã nhận dạng văn bản trên thiết bị. Hãy kiểm tra trước khi gửi AI.',
       );
     } catch (scanError) {
       setError(
@@ -69,11 +122,13 @@ export function OcrScreen({
           : 'Không thể quét toa thuốc.',
       );
     } finally {
+      busy.current = false;
       setScanning(false);
     }
   }
 
   async function analyze() {
+    if (busy.current || hasUncertainSave || hasSaved || !canEdit) return;
     if (!rawText.trim()) {
       setError('Vui lòng nhập nội dung toa thuốc trước khi phân tích.');
       return;
@@ -82,16 +137,20 @@ export function OcrScreen({
       setError('Bạn cần đồng ý cho phép AI xử lý dữ liệu y tế.');
       return;
     }
+    busy.current = true;
     setParsing(true);
     setError(null);
     setNotice(null);
     try {
+      if (parseAttempt.current.text !== rawText.trim()) {
+        parseAttempt.current = { text: rawText.trim(), key: createBatchId() };
+      }
       const result = await parseOcrText(
         accessToken,
         { rawText: rawText.trim(), consentGiven: true },
-        createBatchId(),
+        parseAttempt.current.key,
       );
-      setParsed(result);
+      setParsed(result.map(createOcrDraft));
       setSaveStatuses(result.map(() => 'pending'));
       if (result.length === 0) {
         setError('Không nhận diện được thuốc từ nội dung đã nhập.');
@@ -103,20 +162,34 @@ export function OcrScreen({
           : 'Không thể phân tích nội dung toa thuốc.',
       );
     } finally {
+      busy.current = false;
       setParsing(false);
     }
   }
 
   async function saveAll() {
+    if (busy.current || hasUncertainSave || !canEdit) return;
     if (!profileId || parsed.length === 0) {
       setError('Chưa có thuốc để lưu vào hồ sơ sức khỏe.');
       return;
     }
-    const invalidIndex = parsed.findIndex(item => !item.medicineName.trim());
-    if (invalidIndex >= 0) {
-      setError(`Vui lòng nhập tên thuốc ở dòng ${invalidIndex + 1}.`);
+    let payloads;
+    try {
+      payloads = parsed.map((item, index) => {
+        if (saveStatuses[index] === 'saved') return null;
+        try {
+          return buildOcrMedicationRequest(item);
+        } catch (validationError) {
+          throw new Error(
+            `Thuốc ${index + 1}: ${(validationError as Error).message}`,
+          );
+        }
+      });
+    } catch (validationError) {
+      setError((validationError as Error).message);
       return;
     }
+    busy.current = true;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -128,18 +201,12 @@ export function OcrScreen({
         }
         statuses[index] = 'saving';
         setSaveStatuses([...statuses]);
-        const medication = parsed[index];
-        await createMedication(accessToken, profileId, {
-          medicineName: medication.medicineName.trim(),
-          dosage: medication.dosage?.trim() || undefined,
-          frequency: normalizeFrequency(medication.frequency),
-          timesPerDay: medication.timesPerDay || undefined,
-          startDate: todayIsoDate(),
-          endDate: medication.durationDays
-            ? addDays(todayIsoDate(), medication.durationDays)
-            : undefined,
-          notes: mergeNotes(medication.frequencySource, medication.notes),
-        });
+        await createMedication(
+          accessToken,
+          profileId,
+          payloads[index]!,
+          familyId,
+        );
         statuses[index] = 'saved';
         setSaveStatuses([...statuses]);
       }
@@ -147,28 +214,40 @@ export function OcrScreen({
     } catch (requestError) {
       const failedIndex = statuses.findIndex(status => status === 'saving');
       if (failedIndex >= 0) {
-        statuses[failedIndex] = 'failed';
+        statuses[failedIndex] =
+          requestError instanceof ApiError &&
+          requestError.status >= 400 &&
+          requestError.status < 500
+            ? 'failed'
+            : 'uncertain';
         setSaveStatuses([...statuses]);
       }
       setError(
-        requestError instanceof ApiError
+        statuses.includes('uncertain')
+          ? 'Chưa xác định được kết quả lưu. Hãy quay lại lịch thuốc để kiểm tra trước khi tạo lại, tránh lưu trùng.'
+          : requestError instanceof ApiError
           ? requestError.message
           : 'Không thể lưu thuốc. Bạn có thể bấm lưu lại để tiếp tục.',
       );
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
 
-  function updateMedication(index: number, patch: Partial<ParsedMedication>) {
+  function updateMedication(index: number, patch: Partial<OcrMedicationDraft>) {
+    if (
+      busy.current ||
+      hasUncertainSave ||
+      !canEdit ||
+      saveStatuses[index] === 'saved'
+    )
+      return;
     setParsed(current =>
       current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, ...patch } : item,
-      ),
-    );
-    setSaveStatuses(current =>
-      current.map((status, itemIndex) =>
-        itemIndex === index && status === 'saved' ? 'pending' : status,
+        itemIndex === index
+          ? { ...item, ...patch, confirmed: patch.confirmed ?? false }
+          : item,
       ),
     );
   }
@@ -183,6 +262,7 @@ export function OcrScreen({
         accessibilityLabel="Quay lại"
         accessibilityRole="button"
         onPress={onBack}
+        disabled={isBusy}
         style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
       >
         <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
@@ -203,7 +283,30 @@ export function OcrScreen({
         </View>
       </View>
 
+      <CareContextBanner
+        colors={colors}
+        profileName={profileName}
+        canEdit={canEdit}
+      />
+
       <View style={[styles.card, { backgroundColor: colors.surface }]}>
+        {VAIPE_SERVER_ENABLED ? (
+          <ChoiceField
+            colors={colors}
+            label="Bộ nhận dạng"
+            value={engine}
+            options={[
+              { value: 'mlkit', label: 'ML Kit trên thiết bị' },
+              { value: 'vaipe', label: 'VAIPe trên máy chủ' },
+            ]}
+            disabled={isBusy || hasUncertainSave || !canEdit}
+            onChange={value => {
+              setEngine(value);
+              setConsentGiven(false);
+              changeRawText('');
+            }}
+          />
+        ) : null}
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Nội dung toa thuốc
         </Text>
@@ -214,7 +317,7 @@ export function OcrScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Chụp ảnh toa thuốc"
-            disabled={isScanning}
+            disabled={isBusy || hasUncertainSave || !canEdit}
             onPress={() => scan('camera')}
             style={({ pressed }) => [
               styles.scanButton,
@@ -230,7 +333,7 @@ export function OcrScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Chọn ảnh toa thuốc từ thư viện"
-            disabled={isScanning}
+            disabled={isBusy || hasUncertainSave || !canEdit}
             onPress={() => scan('gallery')}
             style={({ pressed }) => [
               styles.scanButton,
@@ -249,9 +352,8 @@ export function OcrScreen({
         <TextInput
           accessibilityLabel="Nội dung toa thuốc"
           multiline
-          onChangeText={value =>
-            setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH))
-          }
+          editable={!isBusy && !hasUncertainSave && canEdit}
+          onChangeText={changeRawText}
           placeholder="Ví dụ: Paracetamol 500mg, uống 1 viên ngày 2 lần..."
           placeholderTextColor={colors.textMuted}
           style={[
@@ -273,6 +375,7 @@ export function OcrScreen({
           accessibilityRole="checkbox"
           accessibilityState={{ checked: consentGiven }}
           onPress={() => setConsentGiven(current => !current)}
+          disabled={isBusy || hasUncertainSave || !canEdit}
           style={({ pressed }) => [
             styles.consentRow,
             pressed && styles.pressed,
@@ -294,13 +397,15 @@ export function OcrScreen({
             ) : null}
           </View>
           <Text style={[styles.consentText, { color: colors.text }]}>
-            Tôi đồng ý cho phép AI xử lý dữ liệu y tế để gợi ý thuốc.
+            {engine === 'vaipe'
+              ? 'Tôi đồng ý gửi ảnh toa thuốc lên máy chủ VAIPe và gửi văn bản cho dịch vụ AI để trích xuất thông tin thuốc.'
+              : 'Tôi đồng ý gửi văn bản toa thuốc cho dịch vụ AI để trích xuất thông tin thuốc.'}
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Phân tích toa thuốc"
-          disabled={isParsing}
+          disabled={isBusy || hasUncertainSave || hasSaved || !canEdit}
           onPress={analyze}
           style={({ pressed }) => [
             styles.primaryButton,
@@ -339,18 +444,30 @@ export function OcrScreen({
           </Text>
           {parsed.map((item, index) => (
             <MedicationResult
-              key={`${index}-${item.medicineName}`}
+              key={index}
               colors={colors}
               item={item}
               index={index}
               status={saveStatuses[index] || 'pending'}
+              disabled={
+                isBusy ||
+                hasUncertainSave ||
+                !canEdit ||
+                saveStatuses[index] === 'saved'
+              }
               onChange={patch => updateMedication(index, patch)}
             />
           ))}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Lưu các thuốc đã xác nhận"
-            disabled={isSaving || !profileId}
+            disabled={
+              isBusy ||
+              hasUncertainSave ||
+              !profileId ||
+              !canEdit ||
+              saveStatuses.every(status => status === 'saved')
+            }
             onPress={saveAll}
             style={({ pressed }) => [
               styles.primaryButton,
@@ -373,20 +490,22 @@ export function OcrScreen({
   );
 }
 
-type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
+type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed' | 'uncertain';
 
 function MedicationResult({
   colors,
   item,
   index,
   status,
+  disabled,
   onChange,
 }: {
   colors: MediCareColors;
-  item: ParsedMedication;
+  item: OcrMedicationDraft;
   index: number;
   status: SaveStatus;
-  onChange: (patch: Partial<ParsedMedication>) => void;
+  disabled: boolean;
+  onChange: (patch: Partial<OcrMedicationDraft>) => void;
 }) {
   return (
     <View style={[styles.result, { borderColor: colors.outline }]}>
@@ -413,27 +532,154 @@ function MedicationResult({
       <Field
         colors={colors}
         label="Tên thuốc *"
+        disabled={disabled}
         value={item.medicineName}
         onChangeText={medicineName => onChange({ medicineName })}
       />
       <Field
         colors={colors}
         label="Liều dùng"
+        disabled={disabled}
         value={item.dosage || ''}
         onChangeText={dosage => onChange({ dosage })}
       />
       <Field
         colors={colors}
         label="Ghi chú"
+        disabled={disabled}
         value={item.notes || ''}
         onChangeText={notes => onChange({ notes })}
         multiline
       />
+      <ChoiceField
+        colors={colors}
+        label="Tần suất"
+        value={item.frequency || ''}
+        options={OCR_FREQUENCIES}
+        disabled={disabled}
+        onChange={frequency =>
+          onChange({ frequency, frequencyRequiresReview: false, timeSlots: [] })
+        }
+      />
+      <PickerShortcut
+        colors={colors}
+        label="Ngày bắt đầu"
+        mode="date"
+        format="iso-date"
+        value={item.startDate}
+        disabled={disabled}
+        onChange={startDate => onChange({ startDate })}
+      />
+      <Field
+        colors={colors}
+        label="Số ngày dùng"
+        value={item.durationInput}
+        disabled={disabled}
+        numeric
+        onChangeText={durationInput => onChange({ durationInput })}
+      />
+      <Field
+        colors={colors}
+        label="Liều mỗi lần"
+        value={item.doseQuantityInput}
+        disabled={disabled}
+        numeric
+        onChangeText={doseQuantityInput => onChange({ doseQuantityInput })}
+      />
+      <ChoiceField
+        colors={colors}
+        label="Đơn vị liều"
+        value={item.doseUnit || ''}
+        disabled={disabled}
+        options={DOSE_UNITS}
+        onChange={doseUnit =>
+          onChange({
+            doseUnit: (doseUnit || undefined) as MedicineUnit | undefined,
+          })
+        }
+      />
+      {item.frequency !== 'AS_NEEDED' ? (
+        <View>
+          {item.timeSlots.map((time, slotIndex) => (
+            <View key={slotIndex} style={styles.timeRow}>
+              <View style={styles.timePicker}>
+                <PickerShortcut
+                  colors={colors}
+                  label={`Giờ uống ${slotIndex + 1}`}
+                  mode="time"
+                  format="time"
+                  value={time}
+                  disabled={disabled}
+                  onChange={value =>
+                    onChange({
+                      timeSlots: item.timeSlots.map((slot, i) =>
+                        i === slotIndex ? value : slot,
+                      ),
+                    })
+                  }
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Xóa giờ uống ${slotIndex + 1}`}
+                disabled={disabled}
+                style={styles.iconButton}
+                onPress={() =>
+                  onChange({
+                    timeSlots: item.timeSlots.filter((_, i) => i !== slotIndex),
+                  })
+                }
+              >
+                <Text style={[styles.removeText, { color: colors.error }]}>
+                  ×
+                </Text>
+              </Pressable>
+            </View>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thêm giờ uống"
+            disabled={disabled || item.timeSlots.length >= 24}
+            style={styles.addTime}
+            onPress={() => onChange({ timeSlots: [...item.timeSlots, ''] })}
+          >
+            <Glyph name="plus" color={colors.primary} size={22} />
+            <Text style={{ color: colors.primary }}>Thêm giờ uống</Text>
+          </Pressable>
+        </View>
+      ) : null}
       {item.frequencyRequiresReview ? (
         <Text style={[styles.review, { color: colors.error }]}>
           Cần xác nhận lại tần suất: {item.frequencySource || 'chưa xác định'}.
         </Text>
       ) : null}
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Xác nhận thuốc ${index + 1}`}
+        accessibilityState={{ checked: item.confirmed, disabled }}
+        disabled={disabled}
+        style={styles.consentRow}
+        onPress={() => onChange({ confirmed: !item.confirmed })}
+      >
+        <View
+          style={[
+            styles.checkbox,
+            {
+              borderColor: colors.primary,
+              backgroundColor: item.confirmed
+                ? colors.primary
+                : colors.background,
+            },
+          ]}
+        >
+          {item.confirmed ? (
+            <Glyph name="check" color={colors.onPrimary} size={16} />
+          ) : null}
+        </View>
+        <Text style={[styles.consentText, { color: colors.text }]}>
+          Đã kiểm tra thông tin và lịch uống của thuốc này
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -444,12 +690,16 @@ function Field({
   value,
   onChangeText,
   multiline,
+  disabled,
+  numeric,
 }: {
   colors: MediCareColors;
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
+  disabled?: boolean;
+  numeric?: boolean;
 }) {
   return (
     <View style={styles.field}>
@@ -459,6 +709,8 @@ function Field({
       <TextInput
         accessibilityLabel={label}
         multiline={multiline}
+        editable={!disabled}
+        keyboardType={numeric ? 'decimal-pad' : 'default'}
         onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
         style={[
@@ -476,34 +728,6 @@ function Field({
   );
 }
 
-function normalizeFrequency(value?: string): MedicationFrequency {
-  switch (value) {
-    case 'ONCE_DAILY':
-    case 'TWICE_DAILY':
-    case 'THREE_TIMES_DAILY':
-    case 'WEEKLY':
-    case 'DAILY':
-    case 'EVERY_OTHER_DAY':
-    case 'SPECIFIC_DAYS':
-    case 'AS_NEEDED':
-    case 'CUSTOM':
-      return value;
-    default:
-      return 'CUSTOM';
-  }
-}
-
-function mergeNotes(frequencySource?: string, notes?: string) {
-  return (
-    [
-      frequencySource ? `Tần suất OCR: ${frequencySource}` : null,
-      notes?.trim() || null,
-    ]
-      .filter(Boolean)
-      .join('\n') || undefined
-  );
-}
-
 function saveStatusLabel(status: SaveStatus) {
   return status === 'saving'
     ? 'Đang lưu'
@@ -511,24 +735,147 @@ function saveStatusLabel(status: SaveStatus) {
     ? 'Đã lưu'
     : status === 'failed'
     ? 'Lỗi, thử lại'
+    : status === 'uncertain'
+    ? 'Cần kiểm tra lịch thuốc'
     : 'Chưa lưu';
+}
+
+const DOSE_UNITS = [
+  { value: '', label: 'Chưa chọn' },
+  { value: 'TABLET', label: 'Viên nén' },
+  { value: 'CAPSULE', label: 'Viên nang' },
+  { value: 'ML', label: 'ml' },
+  { value: 'MG', label: 'mg' },
+  { value: 'G', label: 'g' },
+  { value: 'DROP', label: 'Giọt' },
+  { value: 'PUFF', label: 'Nhát hít' },
+  { value: 'SACHET', label: 'Gói' },
+  { value: 'PIECE', label: 'Cái' },
+  { value: 'VIAL', label: 'Lọ' },
+  { value: 'AMPOULE', label: 'Ống' },
+  { value: 'TUBE', label: 'Tuýp' },
+  { value: 'SPRAY', label: 'Nhát xịt' },
+  { value: 'PATCH', label: 'Miếng dán' },
+  { value: 'BOTTLE', label: 'Chai' },
+  { value: 'DOSE', label: 'Liều' },
+  { value: 'OTHER', label: 'Khác' },
+];
+
+function ChoiceField({
+  colors,
+  label,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  colors: MediCareColors;
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+        style={[
+          styles.option,
+          styles.choiceBorder,
+          { borderColor: colors.outline },
+        ]}
+      >
+        <Text style={[styles.consentText, { color: colors.text }]}>
+          {options.find(option => option.value === value)?.label || 'Chưa chọn'}
+        </Text>
+        <Glyph name="chevronDown" color={colors.textSecondary} size={20} />
+      </Pressable>
+      <Modal transparent visible={open} onRequestClose={() => setOpen(false)}>
+        <View style={styles.modalRoot}>
+          <View style={[styles.modalBody, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              {label}
+            </Text>
+            <ScrollView>
+              {options.map(option => (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected: option.value === value }}
+                  style={styles.option}
+                  onPress={() => {
+                    onChange(option.value);
+                    setOpen(false);
+                  }}
+                >
+                  <Text style={[styles.consentText, { color: colors.text }]}>
+                    {option.label}
+                  </Text>
+                  {option.value === value ? (
+                    <Glyph name="check" color={colors.primary} size={20} />
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đóng lựa chọn"
+              style={styles.option}
+              onPress={() => setOpen(false)}
+            >
+              <Text style={{ color: colors.primary }}>Đóng</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
 }
 
 function createBatchId() {
   return `rn-ocr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function addDays(start: string, days: number) {
-  const date = new Date(`${start}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 const styles = StyleSheet.create({
+  removeText: { fontSize: 24 },
+  choiceBorder: { borderWidth: 1, borderRadius: 8 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  timePicker: { flex: 1 },
+  iconButton: {
+    width: 48,
+    height: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  addTime: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  modalRoot: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  modalBody: { maxHeight: '80%', borderRadius: 8, padding: spacing.md },
+  option: {
+    minHeight: 48,
+    padding: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },

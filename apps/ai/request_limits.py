@@ -56,9 +56,11 @@ class RequestLimitMiddleware:
     before downstream side effects.
     """
 
-    def __init__(self, app: Any, max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES) -> None:
+    def __init__(self, app: Any, max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES,
+                 image_request_bytes: int | None = None) -> None:
         self.app = app
         self.max_request_bytes = max_request_bytes
+        self.image_request_bytes = image_request_bytes
 
     async def __call__(self, scope: dict[str, Any], receive: Callable, send: Callable) -> None:
         if scope.get("type") != "http":
@@ -66,13 +68,14 @@ class RequestLimitMiddleware:
             return
 
         headers = scope.get("headers", [])
+        limit = self.image_request_bytes if scope.get("path") == "/ai/ocr/image" and self.image_request_bytes else self.max_request_bytes
         content_length, is_valid = parse_content_length_header(headers)
 
         if not is_valid:
             await self._send_error(send, 400, ERROR_400_BODY)
             return
 
-        if content_length is not None and content_length > self.max_request_bytes:
+        if content_length is not None and content_length > limit:
             await self._send_error(send, 413, ERROR_413_BODY)
             return
 
@@ -90,7 +93,7 @@ class RequestLimitMiddleware:
             if message.get("type") == "http.request":
                 chunk = message.get("body", b"")
                 bytes_received += len(chunk)
-                if bytes_received > self.max_request_bytes:
+                if bytes_received > limit:
                     middleware_responded = True
                     if not response_started:
                         await self._send_error(send, 413, ERROR_413_BODY)

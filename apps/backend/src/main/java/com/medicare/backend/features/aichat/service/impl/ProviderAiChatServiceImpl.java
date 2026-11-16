@@ -169,8 +169,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         try {
             aiQuotaService.checkQuota(currentUser.getId(), AiQuotaService.OPERATION_CHAT);
             ChatResponse response = executeChatFlow(currentUser, request, trackedMessages, requestedSession);
+            final AiChatIdempotencyRecord claimForFinalize = claim;
             java.util.function.Supplier<ChatResponse> finalizeAction = () -> {
-                finalizeChatFlow(currentUser, response, trackedMessages, claim);
+                finalizeChatFlow(currentUser, response, trackedMessages, claimForFinalize);
                 return response;
             };
             return consentService != null && activeConsent != null

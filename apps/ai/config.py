@@ -55,6 +55,10 @@ class Settings:
     ai_allow_unverified_retention: bool = False
     ai_openai_zdr_approved: bool = False
     ai_tts_mock_enabled: bool = False
+    vaipe_enabled: bool = False
+    vaipe_research_root: str = ""
+    vaipe_python: str = ""
+    vaipe_device: str = "cpu"
 
     @property
     def has_api_key(self) -> bool:
@@ -93,6 +97,10 @@ def load_settings() -> Settings:
         ai_allow_unverified_retention=_as_bool(os.getenv("AI_ALLOW_UNVERIFIED_RETENTION"), False),
         ai_openai_zdr_approved=_as_bool(os.getenv("AI_OPENAI_ZDR_APPROVED"), False),
         ai_tts_mock_enabled=_as_bool(os.getenv("AI_TTS_MOCK_ENABLED"), False),
+        vaipe_enabled=_as_bool(os.getenv("VAIPE_ENABLED"), False),
+        vaipe_research_root=os.getenv("VAIPE_RESEARCH_ROOT", ""),
+        vaipe_python=os.getenv("VAIPE_PYTHON", ""),
+        vaipe_device=os.getenv("VAIPE_DEVICE", "cpu"),
     )
 
 

@@ -12,38 +12,39 @@ from schemas.chat_schemas import ChatRequest, StructuredChatPayload
 
 class ChatContractTest(unittest.TestCase):
     @staticmethod
-    def _provider_payload(schema_version="chat.v1"):
+    def _provider_payload(schema_version="chat.v2"):
         return {
-            "schema_version": schema_version,
+            "schemaVersion": schema_version,
             "intent": "general_health",
             "summary": "Health summary",
             "advice": ["Stay hydrated"],
-            "risk_level": "low",
-            "follow_up_questions": [],
-            "recommended_actions": [],
+            "riskLevel": "low",
+            "followUpQuestions": [],
+            "recommendedActions": [],
             "safety": {
-                "needs_doctor": False,
-                "needs_emergency": False,
+                "needsDoctor": False,
+                "needsEmergency": False,
                 "disclaimer": "Test disclaimer",
             },
+            "sourceRefs": [],
+            "contextUsed": "NONE",
         }
 
-    def test_json_schema_requires_and_pins_chat_v1(self):
-        self.assertIn("schema_version", chat.CHAT_JSON_SCHEMA["required"])
+    def test_json_schema_requires_and_pins_chat_v2(self):
+        self.assertIn("schemaVersion", chat.CHAT_JSON_SCHEMA["required"])
         self.assertEqual(
-            chat.CHAT_JSON_SCHEMA["properties"]["schema_version"]["enum"],
-            ["chat.v1"],
+            chat.CHAT_JSON_SCHEMA["properties"]["schemaVersion"]["enum"],
+            ["chat.v2"],
         )
 
-    def test_fallback_path_serializes_chat_v1(self):
+    def test_disabled_path_fails_closed(self):
         settings = SimpleNamespace(ai_enabled=False, has_api_key=False)
         with patch.object(chat, "settings", settings):
-            reply = asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
+        self.assertEqual(raised.exception.status_code, 503)
 
-        self.assertEqual(reply.structured.schema_version, "chat.v1")
-        self.assertEqual(reply.model_dump()["structured"]["schema_version"], "chat.v1")
-
-    def test_provider_path_serializes_chat_v1(self):
+    def test_provider_path_serializes_chat_v2(self):
         settings = SimpleNamespace(
             ai_enabled=True,
             has_api_key=True,
@@ -56,11 +57,12 @@ class ChatContractTest(unittest.TestCase):
             reply = asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
 
         provider.assert_called_once()
-        self.assertEqual(reply.model_dump()["structured"]["schema_version"], "chat.v1")
+        self.assertEqual(reply.structured.schema_version, "chat.v2")
+        self.assertEqual(reply.model_dump(by_alias=True)["structured"]["schemaVersion"], "chat.v2")
 
     def test_model_rejects_invalid_schema_version(self):
         with self.assertRaises(ValidationError):
-            StructuredChatPayload(**self._provider_payload("chat.v2"))
+            StructuredChatPayload(**self._provider_payload("chat.v3"))
 
     def test_provider_rejects_invalid_schema_version_as_502(self):
         settings = SimpleNamespace(
@@ -70,7 +72,7 @@ class ChatContractTest(unittest.TestCase):
         )
         with patch.object(chat, "settings", settings), patch(
             "routers.chat.call_structured_response",
-            return_value=self._provider_payload("chat.v2"),
+            return_value=self._provider_payload("chat.v3"),
         ):
             with self.assertRaises(HTTPException) as raised:
                 asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
@@ -84,7 +86,7 @@ class ChatContractTest(unittest.TestCase):
             ai_model_chat="test-model",
         )
         payload = self._provider_payload()
-        payload.pop("schema_version")
+        payload.pop("schemaVersion")
         with patch.object(chat, "settings", settings), patch(
             "routers.chat.call_structured_response",
             return_value=payload,

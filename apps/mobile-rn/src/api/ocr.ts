@@ -28,5 +28,18 @@ export function parseOcrText(
     accessToken,
     body: request,
     idempotencyKey,
+    timeoutMs: 20000,
+  });
+}
+
+export function recognizePrescriptionImage(
+  accessToken: string,
+  imageBase64: string,
+) {
+  return requestJson<{ rawText: string; engine: string }>('/ocr/image', {
+    method: 'POST',
+    accessToken,
+    body: { imageBase64, consentGiven: true },
+    timeoutMs: 130000,
   });
 }

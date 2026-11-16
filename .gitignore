@@ -61,6 +61,7 @@ local.properties
 stash_diff*.txt
 
 # Python bytecode / debug scripts
+.venv/
 __pycache__/
 *.pyc
 *.pyo
