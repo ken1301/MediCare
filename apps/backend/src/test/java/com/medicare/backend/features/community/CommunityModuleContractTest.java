@@ -7,6 +7,7 @@ import com.medicare.backend.features.community.controller.GroupCreationRequestCo
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.entity.Article;
+import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.ArticleCommentRepository;
@@ -20,11 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Collection;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,10 +80,15 @@ class CommunityModuleContractTest {
     @Test
     void versionedGroupRequestLists_preserveRoleBoundaries() throws NoSuchMethodException {
         Method mine = GroupCreationRequestController.class.getMethod("getMyGroupRequestsPage", Pageable.class);
-        Method admin = GroupCreationRequestController.class.getMethod("getAdminGroupRequestsPage", Pageable.class);
+        Method admin = GroupCreationRequestController.class.getMethod(
+                "getAdminGroupRequestsPage", GroupCreationRequestStatus.class, Pageable.class);
 
         assertTrue(mine.getAnnotation(PreAuthorize.class).value().contains("DOCTOR"));
         assertTrue(admin.getAnnotation(PreAuthorize.class).value().contains("ADMIN"));
+        RequestParam statusFilter = admin.getParameters()[0].getAnnotation(RequestParam.class);
+        assertNotNull(statusFilter);
+        assertEquals("status", statusFilter.name());
+        assertFalse(statusFilter.required());
     }
 
     @Test
