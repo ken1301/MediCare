@@ -1,0 +1,43 @@
+android.view.View | (0, 136, 360, 274) | Thành viên |
+android.widget.TextView | (77, 182, 282, 266) |  | Thành viên
+android.view.View | (360, 136, 720, 274) | Tủ thuốc |
+android.widget.TextView | (459, 182, 620, 266) |  | Tủ thuốc
+android.view.View | (720, 136, 1080, 274) | Trò chuyện |
+android.widget.TextView | (796, 182, 1003, 266) |  | Trò chuyện
+android.widget.RadioButton | (44, 274, 1036, 286) | Chọn gia đình Gia dinh B |
+android.widget.RadioButton | (44, 319, 1036, 516) | Chọn gia đình E2E-1129-01-U03 |
+android.widget.TextView | (242, 341, 915, 402) |  | E2E-1129-01-U03
+android.widget.TextView | (275, 424, 471, 482) |  | 1 tài khoản
+android.widget.TextView | (526, 424, 659, 482) |  | Chủ hộ
+android.widget.RadioButton | (44, 549, 1036, 746) | Chọn gia đình E2E Gia dinh quyen 1130 |
+android.widget.TextView | (242, 571, 915, 632) |  | E2E Gia dinh quyen 1130
+android.widget.TextView | (275, 654, 471, 712) |  | 1 tài khoản
+android.widget.TextView | (526, 654, 659, 712) |  | Chủ hộ
+android.widget.TextView | (44, 823, 614, 898) |  | Thành viên · Gia dinh A
+android.widget.TextView | (44, 957, 182, 1015) |  | 2 người
+android.widget.Button | (215, 920, 455, 1052) | Quản lý Gia dinh A |
+android.widget.TextView | (237, 958, 378, 1013) |  | Quản lý
+android.view.ViewGroup | (44, 1074, 1036, 1329) | RN Demo Patient, Chủ hộ, Chưa có hồ sơ có thể xem |
+android.widget.TextView | (231, 1096, 1025, 1162) |  | RN Demo Patient
+android.widget.TextView | (94, 1168, 159, 1234) |  | RP
+android.widget.TextView | (231, 1173, 408, 1242) |  | Chủ hộ
+android.widget.TextView | (231, 1253, 1025, 1306) |  | Chưa có hồ sơ có thể xem
+android.widget.Button | (44, 1351, 1036, 1658) | Be Na, Thành viên, Có thể xem và chỉnh sửa hồ sơ |
+android.widget.TextView | (231, 1373, 1025, 1439) |  | Be Na
+android.widget.TextView | (92, 1471, 160, 1537) |  | BN
+android.widget.TextView | (231, 1450, 641, 1519) |  | Thành viên · Trẻ em
+android.widget.TextView | (231, 1530, 1025, 1636) |  | Chọn để chăm sóc · Có thể xem và chỉnh sửa hồ sơ
+android.widget.Button | (44, 1691, 1036, 1823) | Tham gia bằng mã |
+android.widget.TextView | (369, 1729, 711, 1784) |  | Tham gia bằng mã
+android.widget.Button | (44, 1856, 1036, 1988) | Tham gia gia đình bằng ảnh QR |
+android.widget.TextView | (305, 1894, 775, 1949) |  | Chọn ảnh QR để tham gia
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

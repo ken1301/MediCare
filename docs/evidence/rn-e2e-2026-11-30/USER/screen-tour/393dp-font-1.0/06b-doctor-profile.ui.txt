@@ -1,0 +1,14 @@
+android.widget.Button | (55, 191, 252, 323) | Quay lại chọn bác sĩ |
+android.widget.TextView | (55, 229, 252, 284) |  | ← Quay lại
+android.widget.TextView | (289, 414, 980, 489) |  | RN Demo Doctor
+android.widget.TextView | (289, 500, 980, 555) |  | Da khoa
+android.widget.TextView | (289, 566, 980, 624) |  | Chưa được duyệt hồ sơ
+android.widget.TextView | (101, 761, 979, 830) |  | Thông tin hành nghề
+android.widget.TextView | (102, 864, 345, 922) |  | Chuyên khoa
+android.widget.TextView | (826, 864, 978, 922) |  | Da khoa
+android.widget.TextView | (102, 955, 334, 1013) |  | Đơn vị/cơ sở
+android.widget.TextView | (606, 955, 978, 1013) |  | Benh vien MediCare
+android.widget.TextView | (102, 1046, 344, 1104) |  | Số chứng chỉ
+android.widget.TextView | (788, 1046, 978, 1104) |  | ****9012
+android.widget.TextView | (102, 1137, 426, 1195) |  | Ngày duyệt hồ sơ
+android.widget.TextView | (773, 1137, 978, 1195) |  | 29/11/2026

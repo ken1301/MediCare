@@ -1,0 +1,36 @@
+android.widget.Button | (55, 191, 309, 323) | Quay lại danh sách nhóm |
+android.widget.TextView | (132, 229, 309, 284) |  | Hội nhóm
+android.widget.TextView | (55, 356, 1025, 450) |  | Me va Be MediCare
+android.widget.TextView | (55, 472, 1025, 588) |  | Hoi nhom chia se kinh nghiem nuoi day va cham soc tre nho.
+android.widget.TextView | (55, 610, 1025, 668) |  | 3 thành viên · Me va Be
+android.widget.Button | (55, 723, 427, 855) | Mở trò chuyện nhóm |
+android.widget.TextView | (173, 761, 380, 816) |  | Trò chuyện
+android.widget.Button | (460, 723, 764, 855) | Tạo bài viết |
+android.widget.TextView | (581, 761, 720, 816) |  | Viết bài
+android.widget.Button | (55, 888, 425, 1020) | Mở quản trị thành viên nhóm |
+android.widget.TextView | (173, 926, 378, 981) |  | Thành viên
+android.view.View | (55, 1075, 540, 1207) | Bảng tin nhóm |
+android.widget.TextView | (222, 1110, 373, 1198) |  | Bảng tin
+android.view.View | (540, 1075, 1025, 1207) | Bài của tôi |
+android.widget.TextView | (686, 1110, 878, 1198) |  | Bài của tôi
+android.widget.TextView | (135, 1318, 161, 1373) |  | R
+android.widget.TextView | (231, 1289, 827, 1344) |  | RN Demo Patient
+android.widget.TextView | (231, 1344, 827, 1402) |  | 29/11/2026
+android.widget.Button | (860, 1285, 981, 1406) | Tùy chọn bài Hoi ve lich tiem chung cho be 6 thang tuoi |
+android.widget.TextView | (99, 1439, 981, 1589) |  | Hoi ve lich tiem chung cho be 6 thang tuoi
+android.widget.TextView | (99, 1622, 981, 1829) |  | Be nha em duoc 6 thang tuoi thi can tiem nhung mui vac-xin gi? Mong moi nguoi tu van them.
+android.widget.TextView | (99, 1862, 981, 1920) |  | tiem-chung,vac-xin
+android.widget.Button | (99, 1976, 518, 2076) | Bỏ thích bài viết |
+android.widget.TextView | (176, 2014, 306, 2069) |  | Thích 1
+android.widget.Button | (562, 1976, 981, 2076) | Mở bình luận cho Hoi ve lich tiem chung cho be 6 thang tuoi |
+android.widget.TextView | (636, 2014, 833, 2069) |  | Bình luận 1
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

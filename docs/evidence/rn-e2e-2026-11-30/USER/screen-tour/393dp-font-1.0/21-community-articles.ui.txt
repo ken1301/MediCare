@@ -1,0 +1,20 @@
+android.view.View | (0, 136, 540, 274) | Cẩm nang |
+android.widget.TextView | (176, 182, 364, 266) |  | Cẩm nang
+android.view.View | (540, 136, 1080, 274) | Hội nhóm |
+android.widget.TextView | (721, 182, 898, 266) |  | Hội nhóm
+android.widget.TextView | (110, 373, 860, 448) |  | Cẩm nang sức khỏe
+android.widget.TextView | (110, 448, 860, 506) |  | Bài viết từ cộng đồng MediCare
+android.widget.TextView | (360, 772, 720, 841) |  | Chưa có bài viết
+android.widget.TextView | (157, 874, 923, 990) |  | Khi có bài mới, nội dung sẽ xuất hiện ở đây.
+android.widget.Button | (310, 1024, 770, 1156) | Khám phá hội nhóm |
+android.widget.TextView | (356, 1062, 723, 1117) |  | Khám phá hội nhóm
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

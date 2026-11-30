@@ -1,0 +1,31 @@
+android.widget.Button | (55, 191, 309, 323) | Quay lại danh sách nhóm |
+android.widget.TextView | (132, 229, 309, 284) |  | Hội nhóm
+android.widget.TextView | (55, 356, 1025, 450) |  | E2E UI UX review 1130
+android.widget.TextView | (55, 472, 1025, 530) |  | Nhom synthetic de kiem tra hang doi quan tri
+android.widget.TextView | (55, 552, 1025, 610) |  | 1 thành viên · Do an
+android.widget.Button | (55, 665, 427, 797) | Mở trò chuyện nhóm |
+android.widget.TextView | (173, 703, 380, 758) |  | Trò chuyện
+android.widget.Button | (460, 665, 764, 797) | Tạo bài viết |
+android.widget.TextView | (581, 703, 720, 758) |  | Viết bài
+android.widget.Button | (55, 830, 425, 962) | Mở quản trị thành viên nhóm |
+android.widget.TextView | (173, 868, 378, 923) |  | Thành viên
+android.view.View | (55, 1017, 540, 1149) | Bảng tin nhóm |
+android.widget.TextView | (222, 1052, 373, 1140) |  | Bảng tin
+android.view.View | (540, 1017, 1025, 1149) | Bài của tôi |
+android.widget.TextView | (686, 1052, 878, 1140) |  | Bài của tôi
+android.widget.Button | (55, 1183, 1025, 1359) | Mở hàng chờ duyệt bài viết |
+android.widget.TextView | (100, 1209, 888, 1264) |  | Bài viết chờ duyệt
+android.widget.TextView | (100, 1275, 888, 1333) |  | Quyền Host
+android.widget.TextView | (921, 1243, 980, 1298) |  | Mở
+android.widget.TextView | (99, 1656, 981, 1731) |  | Chưa có bài viết
+android.widget.TextView | (99, 1753, 981, 1869) |  | Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

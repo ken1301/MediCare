@@ -1,0 +1,40 @@
+android.widget.ScrollView | (0, 136, 1080, 2076) | Trang chủ |
+android.widget.TextView | (148, 186, 387, 261) |  | MediCare
+android.widget.Button | (904, 158, 1036, 290) | Thông báo, 123 chưa đọc |
+android.widget.TextView | (977, 166, 1025, 205) |  | 99+
+android.view.View | (44, 323, 1036, 417) |  | Hôm nay
+android.widget.Button | (88, 473, 1002, 605) | Xem gia đình Gia dinh A |
+android.widget.TextView | (231, 481, 655, 528) |  | GIA ĐÌNH ĐANG XEM
+android.widget.TextView | (231, 528, 655, 597) |  | Gia dinh A
+android.widget.TextView | (721, 516, 887, 563) |  | 1 tài khoản
+android.widget.Button | (88, 672, 1002, 804) | Mở hồ sơ y tế của Be Na |
+android.widget.TextView | (123, 707, 185, 768) |  | BN
+android.widget.TextView | (253, 683, 920, 730) |  | ĐANG CHĂM SÓC
+android.widget.TextView | (253, 730, 920, 794) |  | Be Na
+android.view.View | (44, 882, 1036, 951) |  | Lịch chăm sóc
+android.view.View | (44, 973, 529, 1105) | Hôm nay, 0 mục |
+android.widget.TextView | (175, 1011, 397, 1066) |  | Hôm nay · 0
+android.view.View | (551, 973, 1036, 1105) | Ngày mai, 0 mục |
+android.widget.TextView | (678, 1011, 909, 1066) |  | Ngày mai · 0
+android.widget.TextView | (44, 1127, 1036, 1273) |  | Hôm nay chưa có lịch
+android.widget.TextView | (44, 1328, 1036, 1397) |  | Lối tắt sức khỏe
+android.widget.Button | (44, 1430, 353, 1683) | Lịch thuốc |
+android.widget.TextView | (109, 1589, 287, 1639) |  | Lịch thuốc
+android.widget.Button | (386, 1430, 694, 1683) | Lịch hẹn |
+android.widget.TextView | (467, 1589, 612, 1639) |  | Lịch hẹn
+android.widget.Button | (727, 1430, 1036, 1683) | Tiêm chủng |
+android.widget.TextView | (780, 1589, 982, 1639) |  | Tiêm chủng
+android.widget.Button | (44, 1749, 1036, 1936) | Đặt lịch với bác sĩ |
+android.widget.TextView | (221, 1815, 914, 1870) |  | Đặt lịch với bác sĩ
+android.widget.Button | (44, 2002, 1036, 2076) | Trợ lý sức khỏe, xem câu hỏi thường gặp |
+android.widget.TextView | (232, 2025, 914, 2076) |  | Trợ lý sức khỏe
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

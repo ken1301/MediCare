@@ -1,0 +1,5 @@
+android.widget.TextView | (137, 1030, 943, 1104) |  | Báo cáo bài viết
+android.widget.TextView | (71, 1126, 1009, 1185) |  | Chọn lý do báo cáo
+android.widget.Button | (104, 1269, 280, 1418) |  | HỦY
+android.widget.Button | (350, 1269, 526, 1418) |  | SPAM
+android.widget.Button | (526, 1269, 976, 1418) |  | THÔNG TIN SAI LỆCH

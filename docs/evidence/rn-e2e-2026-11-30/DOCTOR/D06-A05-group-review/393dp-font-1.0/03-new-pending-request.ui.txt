@@ -1,0 +1,23 @@
+android.widget.Button | (55, 191, 187, 323) | Quay lại cộng đồng |
+android.widget.TextView | (209, 210, 871, 304) |  | Yêu cầu tạo nhóm
+android.widget.Button | (893, 191, 1025, 323) | Làm mới yêu cầu |
+android.widget.TextView | (920, 213, 997, 301) |  | ↻
+android.widget.TextView | (55, 367, 1025, 483) |  | Bác sĩ gửi đề xuất; nhóm chỉ xuất hiện sau khi ADMIN duyệt.
+android.view.View | (55, 527, 1025, 585) |  | Yêu cầu đã gửi; ADMIN sẽ xem xét.
+android.widget.TextView | (101, 675, 979, 744) |  | E2E Group review reject 1130
+android.widget.TextView | (101, 777, 979, 835) |  | Do an · Nhóm chuyên khoa
+android.widget.TextView | (101, 868, 459, 945) |  | Đang chờ duyệt
+android.widget.TextView | (101, 1083, 979, 1152) |  | E2E UI UX review 1130
+android.widget.TextView | (101, 1185, 979, 1243) |  | Do an · Nhóm chuyên khoa
+android.widget.TextView | (101, 1276, 333, 1353) |  | Đã duyệt
+android.widget.TextView | (55, 1444, 1025, 1560) |  | Bạn đang có yêu cầu chờ duyệt. Có thể gửi đề xuất khác sau khi yêu cầu này được xử lý.
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

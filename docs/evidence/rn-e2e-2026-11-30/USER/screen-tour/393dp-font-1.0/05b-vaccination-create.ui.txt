@@ -1,0 +1,23 @@
+android.widget.Button | (55, 191, 187, 323) | Quay lại |
+android.widget.TextView | (55, 202, 187, 312) |  | ‹
+android.view.View | (55, 389, 1025, 464) |  | Tiêm chủng
+android.widget.TextView | (55, 464, 1025, 522) |  | Các mũi tiêm theo hồ sơ đang xem
+android.view.ViewGroup | (55, 566, 1025, 739) | Đang chăm sóc Be Na, trong gia đình Gia dinh A |
+android.widget.TextView | (242, 589, 991, 636) |  | GIA ĐÌNH · Gia dinh A
+android.widget.TextView | (242, 647, 991, 716) |  | Be Na
+android.widget.TextView | (88, 849, 992, 915) |  | Thêm lịch tiêm
+android.widget.TextView | (88, 937, 335, 992) |  | Tên vắc-xin *
+android.widget.EditText | (88, 1014, 992, 1146) | Tên vắc-xin * |
+android.widget.TextView | (88, 1168, 211, 1223) |  | Mũi số
+android.widget.EditText | (88, 1245, 992, 1377) | Mũi số | 1
+android.widget.TextView | (88, 1410, 992, 1465) |  | Ngày dự kiến *
+android.widget.EditText | (90, 1489, 858, 1621) | Ngày dự kiến * | 30/11/2026
+android.widget.Button | (857, 1490, 989, 1622) | Chọn Ngày dự kiến, 30/11/2026 |
+android.widget.TextView | (88, 1647, 251, 1702) |  | Địa điểm
+android.widget.EditText | (88, 1724, 992, 1856) | Địa điểm |
+android.widget.TextView | (88, 1878, 229, 1933) |  | Ghi chú
+android.widget.EditText | (88, 1955, 992, 2181) | Ghi chú |
+android.widget.Button | (572, 2235, 712, 2274) | Hủy thêm lịch tiêm |
+android.widget.TextView | (605, 2273, 679, 2274) |  | Hủy
+android.widget.Button | (767, 2235, 992, 2274) | Lưu lịch tiêm |
+android.widget.TextView | (844, 2273, 914, 2274) |  | Lưu

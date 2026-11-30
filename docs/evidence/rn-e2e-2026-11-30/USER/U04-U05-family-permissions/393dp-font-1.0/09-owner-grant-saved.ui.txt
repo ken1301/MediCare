@@ -1,0 +1,29 @@
+android.widget.Button | (55, 136, 256, 260) | Quay lại gia đình |
+android.widget.TextView | (55, 166, 256, 221) |  | ← Gia đình
+android.widget.TextView | (55, 293, 1025, 368) |  | Quản lý E2E Gia dinh quyen 1130
+android.view.View | (55, 401, 1025, 459) |  | Đã đổi vai trò.
+android.widget.Button | (55, 492, 211, 624) | Làm mới quản lý gia đình |
+android.widget.TextView | (55, 530, 211, 585) |  | Làm mới
+android.widget.TextView | (55, 690, 1025, 759) |  | Thành viên
+android.widget.TextView | (101, 838, 979, 893) |  | RN Demo Patient
+android.widget.TextView | (101, 915, 979, 973) |  | patient@rn-local.example.test · OWNER
+android.widget.TextView | (101, 1100, 979, 1155) |  | RN Demo Family
+android.widget.TextView | (101, 1177, 979, 1235) |  | family@rn-local.example.test · Quản trị
+android.widget.Button | (102, 1280, 697, 1412) | Đổi vai trò RN Demo Family |
+android.widget.TextView | (148, 1318, 650, 1373) |  | Đổi vai trò RN Demo Family
+android.widget.Button | (102, 1434, 828, 1566) | Xóa RN Demo Family khỏi gia đình |
+android.widget.TextView | (148, 1472, 781, 1527) |  | Xóa RN Demo Family khỏi gia đình
+android.widget.Button | (102, 1588, 868, 1720) | Chuyển chủ hộ cho RN Demo Family |
+android.widget.TextView | (148, 1626, 821, 1681) |  | Chuyển chủ hộ cho RN Demo Family
+android.widget.TextView | (55, 1832, 1025, 1901) |  | Mời thành viên
+android.widget.EditText | (101, 1980, 979, 2076) | Email người được mời | Email
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

@@ -1,0 +1,27 @@
+android.widget.TextView | (149, 178, 729, 242) |  | MediCare
+android.widget.TextView | (149, 242, 729, 281) |  | QUẢN TRỊ HỆ THỐNG
+android.widget.Button | (750, 164, 882, 296) | Quản lý hội nhóm |
+android.widget.Button | (904, 164, 1036, 296) | Đăng xuất quản trị |
+android.widget.Button | (55, 406, 187, 538) | Quay lại nhóm |
+android.widget.TextView | (209, 378, 871, 566) |  | E2E UI UX review 1130
+android.widget.Button | (893, 406, 1025, 538) | Làm mới thành viên |
+android.widget.TextView | (920, 428, 997, 516) |  | ↻
+android.widget.TextView | (55, 610, 1025, 668) |  | Thành viên và lịch sử quản trị nhóm
+android.widget.TextView | (55, 712, 1025, 781) |  | Thành viên (1)
+android.widget.TextView | (101, 871, 979, 926) |  | RN Demo Doctor
+android.widget.TextView | (101, 959, 979, 1017) |  | Host
+android.widget.Button | (102, 1051, 702, 1183) | Đổi vai trò RN Demo Doctor |
+android.widget.TextView | (148, 1089, 655, 1144) |  | Đổi vai trò RN Demo Doctor
+android.widget.Button | (102, 1216, 771, 1348) | Gỡ RN Demo Doctor khỏi nhóm |
+android.widget.TextView | (148, 1254, 724, 1309) |  | Gỡ RN Demo Doctor khỏi nhóm
+android.widget.TextView | (55, 1438, 1025, 1507) |  | Nhật ký quản trị
+android.view.View | (22, 2076, 229, 2252) | Quản trị: Tổng quan |
+android.widget.TextView | (44, 2188, 206, 2232) |  | Tổng quan
+android.view.View | (229, 2076, 436, 2252) | Quản trị: Người dùng |
+android.widget.TextView | (243, 2188, 421, 2232) |  | Người dùng
+android.view.View | (436, 2076, 644, 2252) | Quản trị: Bác sĩ |
+android.widget.TextView | (493, 2188, 586, 2232) |  | Bác sĩ
+android.view.View | (644, 2076, 851, 2252) | Quản trị: Báo cáo |
+android.widget.TextView | (685, 2188, 809, 2232) |  | Báo cáo
+android.view.View | (851, 2076, 1058, 2252) | Quản trị: Hội nhóm |
+android.widget.TextView | (881, 2188, 1028, 2232) |  | Hội nhóm

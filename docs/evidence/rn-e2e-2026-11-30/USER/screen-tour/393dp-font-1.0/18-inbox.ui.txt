@@ -1,0 +1,39 @@
+android.view.View | (44, 169, 1036, 238) |  | Tin nhắn tư vấn
+android.widget.Button | (44, 260, 511, 392) | Đặt lịch với bác sĩ |
+android.widget.TextView | (154, 298, 478, 353) |  | Đặt lịch với bác sĩ
+android.view.View | (77, 488, 330, 549) |  | Đang tư vấn
+android.widget.TextView | (1012, 489, 1036, 547) |  | 2
+android.widget.Button | (44, 590, 1036, 926) | Mở tư vấn với RN Demo Doctor. Hồ sơ · RN Demo Patient. Gửi lúc · 29/11/2026 · 13:57. Chủ đề · RN closure online consultation. Đang tư vấn |
+android.widget.TextView | (234, 624, 1003, 685) |  | BS. RN Demo Doctor
+android.widget.TextView | (126, 724, 159, 790) |  | B
+android.widget.TextView | (234, 696, 1003, 754) |  | Hồ sơ · RN Demo Patient
+android.widget.TextView | (234, 765, 1003, 823) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (234, 834, 1003, 892) |  | Chủ đề · RN closure online consultation
+android.widget.Button | (44, 948, 1036, 1342) | Mở tư vấn với RN Demo Pediatric. Hồ sơ · RN Demo Patient. Gửi lúc · 29/11/2026 · 13:57. Chủ đề · Tu van be bi ho khan kho khe dem. Đang tư vấn |
+android.widget.TextView | (234, 982, 1003, 1043) |  | BS. RN Demo Pediatric
+android.widget.TextView | (126, 1111, 159, 1177) |  | B
+android.widget.TextView | (234, 1054, 1003, 1112) |  | Hồ sơ · RN Demo Patient
+android.widget.TextView | (234, 1123, 1003, 1181) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (234, 1192, 1003, 1308) |  | Chủ đề · Tu van be bi ho khan kho khe dem
+android.view.View | (77, 1416, 316, 1477) |  | Đã kết thúc
+android.widget.TextView | (1010, 1417, 1036, 1475) |  | 4
+android.view.ViewGroup | (44, 1518, 1036, 1920) | RN Demo Pediatric. Hồ sơ · RN Demo Patient. Gửi lúc · 29/11/2026 · 13:57. Chủ đề · Kham viem phe quan nhe. Đã hủy |
+android.widget.TextView | (234, 1552, 1003, 1613) |  | BS. RN Demo Pediatric
+android.widget.TextView | (234, 1624, 1003, 1679) |  | Đã hủy
+android.widget.TextView | (126, 1685, 159, 1751) |  | B
+android.widget.TextView | (234, 1690, 1003, 1748) |  | Hồ sơ · RN Demo Patient
+android.widget.TextView | (234, 1759, 1003, 1817) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (234, 1828, 1003, 1886) |  | Chủ đề · Kham viem phe quan nhe
+android.view.ViewGroup | (44, 1942, 1036, 2076) | RN Demo Pediatric. Hồ sơ · RN Demo Patient. Gửi lúc · 29/11/2026 · 13:57. Chủ đề · Tu van sot phat ban o tre. Đã từ chối |
+android.widget.TextView | (234, 1976, 1003, 2037) |  | BS. RN Demo Pediatric
+android.widget.TextView | (234, 2048, 1003, 2076) |  | Đã từ chối
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

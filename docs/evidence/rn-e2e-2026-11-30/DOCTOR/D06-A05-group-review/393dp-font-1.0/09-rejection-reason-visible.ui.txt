@@ -1,0 +1,30 @@
+android.widget.Button | (55, 191, 187, 323) | Quay lại cộng đồng |
+android.widget.TextView | (209, 210, 871, 304) |  | Yêu cầu tạo nhóm
+android.widget.Button | (893, 191, 1025, 323) | Làm mới yêu cầu |
+android.widget.TextView | (920, 213, 997, 301) |  | ↻
+android.widget.TextView | (55, 367, 1025, 483) |  | Bác sĩ gửi đề xuất; nhóm chỉ xuất hiện sau khi ADMIN duyệt.
+android.widget.TextView | (101, 573, 979, 642) |  | E2E Group review reject 1130
+android.widget.TextView | (101, 675, 979, 733) |  | Do an · Nhóm chuyên khoa
+android.widget.TextView | (101, 766, 355, 843) |  | Đã từ chối
+android.widget.TextView | (101, 876, 979, 992) |  | Lý do · Bo sung quy tac dieu hanh truoc khi duyet
+android.widget.TextView | (101, 1130, 979, 1199) |  | E2E UI UX review 1130
+android.widget.TextView | (101, 1232, 979, 1290) |  | Do an · Nhóm chuyên khoa
+android.widget.TextView | (101, 1323, 333, 1400) |  | Đã duyệt
+android.widget.TextView | (101, 1537, 979, 1606) |  | Đề xuất nhóm mới
+android.widget.RadioButton | (102, 1640, 531, 1772) | Nhóm chuyên khoa |
+android.widget.TextView | (137, 1678, 495, 1733) |  | Nhóm chuyên khoa
+android.widget.RadioButton | (565, 1640, 922, 1772) | Phòng khám số |
+android.widget.TextView | (600, 1678, 885, 1733) |  | Phòng khám số
+android.widget.TextView | (102, 1805, 980, 1860) |  | Tên nhóm
+android.widget.EditText | (102, 1882, 980, 2014) | Tên nhóm |
+android.widget.TextView | (102, 2047, 980, 2076) |  | Mô tả ngắn
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

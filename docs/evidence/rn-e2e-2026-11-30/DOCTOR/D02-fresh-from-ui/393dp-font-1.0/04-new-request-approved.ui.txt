@@ -1,0 +1,29 @@
+android.widget.Button | (55, 202, 187, 334) | Quay lại |
+android.widget.TextView | (55, 213, 187, 323) |  | ‹
+android.widget.TextView | (220, 192, 1025, 286) |  | Yêu cầu tư vấn
+android.widget.TextView | (220, 286, 1025, 344) |  | Quản lý yêu cầu khám
+android.widget.TextView | (99, 433, 981, 508) |  | Be Na
+android.widget.TextView | (99, 530, 981, 588) |  | Tư vấn trực tuyến
+android.widget.TextView | (99, 610, 981, 665) |  | Hồ sơ · Be Na
+android.widget.TextView | (99, 687, 981, 745) |  | Gia đình · Gia dinh A
+android.widget.TextView | (99, 767, 981, 825) |  | Gửi lúc · 30/11/2026 · 09:43
+android.widget.TextView | (99, 869, 981, 1007) |  | E2E-1130 chat moi chi dung du lieu tong hop
+android.widget.TextView | (99, 1051, 420, 1131) |  | Đã chấp nhận
+android.widget.Button | (99, 1175, 478, 1307) | Mở phòng tư vấn |
+android.widget.TextView | (132, 1213, 445, 1268) |  | Mở phòng tư vấn
+android.widget.Button | (500, 1175, 775, 1307) | Xác nhận giờ tư vấn |
+android.widget.TextView | (533, 1213, 742, 1268) |  | Đổi giờ hẹn
+android.widget.Button | (99, 1329, 409, 1461) | Hạn chế nhắn tin tư vấn |
+android.widget.TextView | (132, 1367, 376, 1422) |  | Hạn chế chat
+android.widget.Button | (431, 1329, 654, 1461) | Hoàn tất tư vấn |
+android.widget.TextView | (464, 1367, 621, 1422) |  | Hoàn tất
+android.widget.TextView | (99, 1593, 981, 1668) |  | RN Demo Patient
+android.widget.TextView | (99, 1690, 981, 1748) |  | Tư vấn trực tuyến
+android.widget.TextView | (99, 1770, 981, 1825) |  | Hồ sơ · RN Demo Patient
+android.widget.TextView | (99, 1847, 981, 1905) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (99, 1949, 981, 2018) |  | RN closure online consultation
+android.widget.TextView | (99, 2062, 389, 2142) |  | Đang tư vấn
+android.widget.Button | (99, 2186, 478, 2274) | Mở phòng tư vấn |
+android.widget.TextView | (132, 2224, 445, 2274) |  | Mở phòng tư vấn
+android.widget.Button | (500, 2186, 810, 2274) | Hạn chế nhắn tin tư vấn |
+android.widget.TextView | (533, 2224, 777, 2274) |  | Hạn chế chat

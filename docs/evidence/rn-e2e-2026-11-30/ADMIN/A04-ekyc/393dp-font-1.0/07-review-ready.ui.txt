@@ -1,0 +1,15 @@
+android.widget.TextView | (110, 222, 970, 242) |  | Phạm vi đã xác minh (bắt buộc)
+android.widget.EditText | (110, 286, 970, 528) | Phạm vi đã xác minh (bắt buộc) | Tu van demo theo tai lieu tong hop
+android.widget.TextView | (110, 594, 970, 649) |  | Ghi chú rà soát (bắt buộc)
+android.widget.EditText | (110, 693, 970, 935) | Ghi chú rà soát (bắt buộc) | Hinh E2E chi dung cho Docker local
+android.widget.TextView | (110, 1001, 970, 1111) |  | Thời hạn chứng chỉ (bắt buộc chọn một phương án)
+android.widget.TextView | (110, 1155, 970, 1271) |  | Ngày hết hạn có hiệu lực đến hết ngày được ghi trên chứng chỉ.
+android.widget.CheckBox | (110, 1315, 970, 1502) | Xác nhận chứng chỉ không có thời hạn |
+android.widget.TextView | (171, 1384, 208, 1434) |  | ✓
+android.widget.TextView | (255, 1350, 924, 1466) |  | ADMIN xác nhận rõ: chứng chỉ không ghi ngày hết hạn
+android.widget.TextView | (110, 1568, 970, 1623) |  | Căn cứ xác nhận không thời hạn (bắt buộc)
+android.widget.EditText | (110, 1667, 970, 1909) | Căn cứ xác nhận chứng chỉ không thời hạn (bắt buộc) | Fixture E2E khong ghi thoi han
+android.widget.Button | (310, 1987, 478, 2119) | Hủy |
+android.widget.TextView | (356, 2025, 430, 2080) |  | Hủy
+android.widget.Button | (511, 1987, 970, 2119) | Xác nhận phê duyệt |
+android.widget.TextView | (557, 2025, 923, 2080) |  | Xác nhận phê duyệt

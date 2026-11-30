@@ -1,0 +1,29 @@
+android.view.View | (44, 169, 1036, 238) |  | Tin nhắn tư vấn
+android.widget.Button | (44, 260, 511, 392) | Đặt lịch với bác sĩ |
+android.widget.TextView | (154, 298, 478, 353) |  | Đặt lịch với bác sĩ
+android.view.View | (77, 488, 330, 549) |  | Đang tư vấn
+android.widget.TextView | (1020, 489, 1036, 547) |  | 1
+android.widget.Button | (44, 590, 1036, 984) | Mở tư vấn với RN Demo Doctor. Hồ sơ · RN Demo Family. Giờ mong muốn · Buoi toi 19:00 - 21:00. Chủ đề · Can tu van che do dinh duong tang de khang. Đang tư vấn |
+android.widget.TextView | (234, 624, 1003, 685) |  | BS. RN Demo Doctor
+android.widget.TextView | (126, 753, 159, 819) |  | B
+android.widget.TextView | (234, 696, 1003, 754) |  | Hồ sơ · RN Demo Family
+android.widget.TextView | (234, 765, 1003, 823) |  | Giờ mong muốn · Buoi toi 19:00 - 21:00
+android.widget.TextView | (234, 834, 1003, 950) |  | Chủ đề · Can tu van che do dinh duong tang de khang
+android.view.View | (77, 1058, 311, 1119) |  | Đã hạn chế
+android.widget.TextView | (1020, 1059, 1036, 1117) |  | 1
+android.widget.Button | (44, 1160, 1036, 1496) | Mở tư vấn với RN Demo Pediatric. Hồ sơ · RN Demo Family. Gửi lúc · 29/11/2026 · 13:57. Chủ đề · Tu van be bi di ung hai san. Đã hạn chế |
+android.widget.TextView | (234, 1194, 1003, 1255) |  | BS. RN Demo Pediatric
+android.widget.TextView | (126, 1294, 159, 1360) |  | B
+android.widget.TextView | (234, 1266, 1003, 1324) |  | Hồ sơ · RN Demo Family
+android.widget.TextView | (234, 1335, 1003, 1393) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (234, 1404, 1003, 1462) |  | Chủ đề · Tu van be bi di ung hai san
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

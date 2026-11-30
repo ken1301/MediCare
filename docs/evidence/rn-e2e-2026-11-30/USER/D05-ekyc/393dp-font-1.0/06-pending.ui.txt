@@ -1,0 +1,18 @@
+android.widget.Button | (44, 136, 116, 235) | Quay lại hồ sơ |
+android.widget.TextView | (66, 136, 94, 227) |  | ‹
+android.widget.TextView | (44, 257, 1036, 351) |  | Hồ sơ bác sĩ
+android.widget.TextView | (44, 373, 1036, 431) |  | Gửi thông tin và chứng chỉ để ADMIN rà soát tài liệu.
+android.widget.TextView | (99, 520, 991, 595) |  | Hồ sơ đang chờ duyệt
+android.widget.TextView | (99, 628, 991, 686) |  | Thông tin đang được admin kiểm tra.
+android.widget.TextView | (88, 819, 536, 874) |  | Số chứng chỉ hành nghề
+android.widget.EditText | (88, 885, 992, 1028) | Số chứng chỉ hành nghề | RN-DEMO-1130
+android.widget.TextView | (88, 1083, 331, 1138) |  | Chuyên khoa
+android.widget.EditText | (88, 1149, 992, 1292) | Chuyên khoa | Kiem thu UX
+android.widget.TextView | (88, 1347, 322, 1402) |  | Nơi công tác
+android.widget.EditText | (88, 1413, 992, 1556) | Nơi công tác | MediCare Synthetic
+android.widget.Button | (88, 1622, 992, 1886) | Chọn ảnh chứng chỉ hành nghề |
+android.widget.TextView | (134, 1668, 946, 1727) |  | Đã có chứng chỉ đã tải lên
+android.widget.TextView | (134, 1738, 946, 1838) |  | Chỉ chọn ảnh từ thiết bị, không gửi dữ liệu ngoài màn hình này.
+android.widget.TextView | (88, 1929, 992, 1984) |  | Hồ sơ đã được gửi và đang chờ admin duyệt.
+android.widget.Button | (88, 2040, 992, 2183) | Gửi hồ sơ xác thực |
+android.widget.TextView | (356, 2082, 724, 2141) |  | Gửi hồ sơ xác thực

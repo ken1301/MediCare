@@ -1,0 +1,7 @@
+android.widget.TextView | (110, 789, 970, 864) |  | Từ chối hồ sơ
+android.widget.TextView | (110, 908, 970, 1024) |  | Nêu rõ lý do để người đăng ký có thể sửa hồ sơ.
+android.widget.EditText | (110, 1068, 970, 1343) | Lý do từ chối hồ sơ | Can lam ro pham vi tren giay demo
+android.widget.Button | (476, 1420, 644, 1552) | Hủy |
+android.widget.TextView | (522, 1458, 596, 1513) |  | Hủy
+android.widget.Button | (677, 1420, 970, 1552) | Gửi từ chối |
+android.widget.TextView | (723, 1458, 923, 1513) |  | Gửi từ chối

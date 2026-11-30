@@ -1,0 +1,30 @@
+android.widget.Button | (11, 170, 143, 302) | Quay lại |
+android.widget.TextView | (35, 189, 118, 283) |  | ←
+android.widget.TextView | (319, 136, 1036, 219) |  | Lịch uống thuốc
+android.widget.TextView | (319, 219, 1036, 335) |  | Liều dùng và giờ uống theo hồ sơ đang xem
+android.view.ViewGroup | (44, 335, 1036, 508) | Đang chăm sóc Be Na, trong gia đình Gia dinh A |
+android.widget.TextView | (231, 358, 1002, 405) |  | GIA ĐÌNH · Gia dinh A
+android.widget.TextView | (231, 416, 1002, 485) |  | Be Na
+android.widget.TextView | (88, 657, 573, 732) |  | Tạo lịch uống thuốc
+android.widget.Button | (860, 629, 992, 761) | Đóng |
+android.widget.TextView | (905, 651, 946, 739) |  | ×
+android.widget.TextView | (88, 794, 302, 849) |  | Tên thuốc *
+android.widget.EditText | (88, 871, 992, 1003) | Tên thuốc * |
+android.widget.TextView | (88, 1036, 271, 1091) |  | Liều dùng
+android.widget.EditText | (88, 1113, 992, 1245) | Liều dùng |
+android.widget.TextView | (88, 1278, 250, 1333) |  | Số lượng
+android.widget.EditText | (88, 1355, 992, 1487) | Số lượng |
+android.widget.TextView | (88, 1520, 992, 1575) |  | Đơn vị liều
+android.widget.Button | (88, 1575, 992, 1707) | Chọn đơn vị liều, hiện tại Viên |
+android.widget.TextView | (123, 1613, 206, 1668) |  | Viên
+android.widget.TextView | (88, 1740, 992, 1795) |  | Ngày bắt đầu *
+android.widget.EditText | (90, 1819, 858, 1951) | Ngày bắt đầu * | 30/11/2026
+android.widget.Button | (857, 1820, 989, 1952) | Chọn Ngày bắt đầu, 30/11/2026 |
+android.widget.TextView | (88, 1987, 992, 2103) |  | Có thể để trống số lượng nếu chỉ muốn ghi chú liều bằng chữ.
+android.widget.TextView | (88, 2136, 992, 2191) |  | Tần suất
+android.widget.RadioButton | (88, 2225, 346, 2274) | Tần suất 1 lần/ngày |
+android.widget.TextView | (123, 2262, 309, 2274) |  | 1 lần/ngày
+android.widget.RadioButton | (368, 2225, 633, 2274) | Tần suất 2 lần/ngày |
+android.widget.TextView | (403, 2262, 597, 2274) |  | 2 lần/ngày
+android.widget.RadioButton | (655, 2225, 921, 2274) | Tần suất 3 lần/ngày |
+android.widget.TextView | (690, 2262, 884, 2274) |  | 3 lần/ngày

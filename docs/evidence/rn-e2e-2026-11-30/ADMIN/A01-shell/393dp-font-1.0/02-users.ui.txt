@@ -1,0 +1,39 @@
+android.widget.TextView | (149, 178, 729, 242) |  | MediCare
+android.widget.TextView | (149, 242, 729, 281) |  | QUẢN TRỊ HỆ THỐNG
+android.widget.Button | (750, 164, 882, 296) | Quản lý hội nhóm |
+android.widget.Button | (904, 164, 1036, 296) | Đăng xuất quản trị |
+android.widget.Button | (55, 423, 187, 555) | Quay lại khu vực quản trị |
+android.widget.TextView | (55, 434, 187, 544) |  | ‹
+android.widget.TextView | (220, 378, 860, 472) |  | Người dùng
+android.widget.TextView | (220, 483, 860, 599) |  | Tìm tài khoản, quản lý quyền và xem lịch sử thay đổi.
+android.widget.Button | (893, 423, 1025, 555) | Làm mới danh sách |
+android.widget.TextView | (926, 450, 992, 527) |  | ↻
+android.view.View | (77, 643, 540, 775) | Tab Tài khoản |
+android.widget.TextView | (77, 681, 540, 736) |  | Tài khoản
+android.view.View | (540, 643, 1003, 775) | Tab Lịch sử |
+android.widget.TextView | (540, 681, 1003, 736) |  | Lịch sử
+android.widget.EditText | (189, 821, 979, 964) | Tìm theo tên hoặc email | Tên hoặc email
+android.widget.TextView | (144, 1136, 175, 1211) |  | E
+android.widget.TextView | (253, 1078, 981, 1147) |  | E2E Fixed Profile
+android.widget.TextView | (253, 1152, 981, 1268) |  | e2e-fixed-profile-1129-03@rn-local.example.test
+android.widget.TextView | (132, 1324, 346, 1382) |  | Người dùng
+android.widget.TextView | (434, 1324, 730, 1382) |  | Đang hoạt động
+android.widget.Button | (99, 1459, 524, 1591) | Khóa tài khoản của E2E Fixed Profile |
+android.widget.TextView | (173, 1497, 448, 1552) |  | Khóa tài khoản
+android.widget.Button | (557, 1459, 981, 1591) | Cấp quyền quản trị cho E2E Fixed Profile |
+android.widget.TextView | (607, 1497, 930, 1552) |  | Cấp quyền admin
+android.widget.TextView | (144, 1780, 175, 1855) |  | E
+android.widget.TextView | (253, 1722, 981, 1791) |  | E2E Profile Demo
+android.widget.TextView | (253, 1796, 981, 1912) |  | e2e-profile-1129-01@rn-local.example.test
+android.widget.TextView | (132, 1968, 346, 2026) |  | Người dùng
+android.widget.TextView | (434, 1968, 730, 2026) |  | Đang hoạt động
+android.view.View | (22, 2076, 229, 2252) | Quản trị: Tổng quan |
+android.widget.TextView | (44, 2188, 206, 2232) |  | Tổng quan
+android.view.View | (229, 2076, 436, 2252) | Quản trị: Người dùng |
+android.widget.TextView | (243, 2188, 421, 2232) |  | Người dùng
+android.view.View | (436, 2076, 644, 2252) | Quản trị: Bác sĩ |
+android.widget.TextView | (493, 2188, 586, 2232) |  | Bác sĩ
+android.view.View | (644, 2076, 851, 2252) | Quản trị: Báo cáo |
+android.widget.TextView | (685, 2188, 809, 2232) |  | Báo cáo
+android.view.View | (851, 2076, 1058, 2252) | Quản trị: Hội nhóm |
+android.widget.TextView | (881, 2188, 1028, 2232) |  | Hội nhóm

@@ -1,0 +1,29 @@
+android.widget.Button | (55, 202, 187, 334) | Quay lại |
+android.widget.TextView | (55, 213, 187, 323) |  | ‹
+android.widget.TextView | (220, 192, 1025, 286) |  | Tư vấn bác sĩ
+android.widget.TextView | (220, 286, 1025, 344) |  | Yêu cầu và lịch tư vấn
+android.view.ViewGroup | (55, 389, 1025, 562) | Đang chăm sóc Be Na, trong gia đình Gia dinh A |
+android.widget.TextView | (242, 412, 991, 459) |  | GIA ĐÌNH · Gia dinh A
+android.widget.TextView | (242, 470, 991, 539) |  | Be Na
+android.widget.TextView | (99, 683, 981, 758) |  | Đặt lịch cho Be Na
+android.widget.TextView | (99, 791, 981, 846) |  | Chọn bác sĩ
+android.widget.RadioButton | (99, 879, 512, 1064) | Chọn bác sĩ RN Demo Doctor |
+android.widget.TextView | (132, 912, 479, 967) |  | RN Demo Doctor
+android.widget.TextView | (132, 972, 479, 1030) |  | Da khoa
+android.widget.RadioButton | (545, 879, 959, 1064) | Chọn bác sĩ RN Demo Pediatric |
+android.widget.TextView | (578, 912, 926, 967) |  | RN Demo Pediatric
+android.widget.TextView | (578, 972, 926, 1030) |  | Nhi khoa
+android.widget.Button | (99, 1086, 512, 1218) | Xem hồ sơ bác sĩ RN Demo Doctor |
+android.widget.TextView | (132, 1125, 479, 1183) |  | Xem hồ sơ
+android.widget.Button | (545, 1086, 959, 1218) | Xem hồ sơ bác sĩ RN Demo Pediatric |
+android.widget.TextView | (578, 1125, 926, 1183) |  | Xem hồ sơ
+android.widget.TextView | (99, 1251, 981, 1306) |  | Nội dung cần tư vấn *
+android.widget.EditText | (99, 1328, 981, 1554) | Nội dung cần tư vấn * |
+android.widget.TextView | (99, 1586, 981, 1641) |  | Thời gian mong muốn
+android.widget.EditText | (99, 1663, 981, 1795) | Thời gian mong muốn |
+android.widget.Button | (544, 1894, 618, 1949) | Hủy yêu cầu tư vấn mới |
+android.widget.TextView | (544, 1894, 618, 1949) |  | Hủy
+android.widget.Button | (673, 1861, 981, 1982) | Gửi yêu cầu tư vấn |
+android.widget.TextView | (717, 1894, 937, 1949) |  | Gửi yêu cầu
+android.view.View | (55, 2070, 1025, 2145) |  | Yêu cầu của tất cả hồ sơ
+android.widget.TextView | (99, 2233, 981, 2274) |  | RN Demo Doctor

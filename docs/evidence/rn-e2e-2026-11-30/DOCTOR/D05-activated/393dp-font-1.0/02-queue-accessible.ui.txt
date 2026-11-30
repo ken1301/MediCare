@@ -1,0 +1,6 @@
+android.widget.Button | (55, 202, 187, 334) | Quay lại |
+android.widget.TextView | (55, 213, 187, 323) |  | ‹
+android.widget.TextView | (220, 192, 1025, 286) |  | Yêu cầu tư vấn
+android.widget.TextView | (220, 286, 1025, 344) |  | Quản lý yêu cầu khám
+android.widget.TextView | (110, 444, 970, 519) |  | Chưa có dữ liệu
+android.widget.TextView | (110, 541, 970, 610) |  | Chưa có yêu cầu tư vấn.

@@ -1,0 +1,14 @@
+android.widget.Button | (55, 166, 187, 298) | Quay lại |
+android.widget.TextView | (106, 177, 136, 287) |  | ‹
+android.view.View | (220, 156, 1025, 250) |  | Phòng tư vấn
+android.widget.TextView | (220, 250, 1025, 308) |  | Đã kết nối
+android.view.View | (44, 329, 1036, 646) | Ngữ cảnh cuộc tư vấn |
+android.widget.TextView | (88, 362, 992, 409) |  | HỒ SƠ ĐƯỢC TƯ VẤN
+android.widget.TextView | (88, 420, 992, 475) |  | Be Na
+android.widget.TextView | (88, 486, 992, 544) |  | Gia đình · Gia dinh A
+android.widget.TextView | (88, 555, 992, 613) |  | Bác sĩ · RN Demo Doctor
+android.widget.TextView | (165, 1746, 915, 1821) |  | Chưa có tin nhắn
+android.widget.TextView | (165, 1843, 915, 1912) |  | Bắt đầu cuộc trò chuyện với bác sĩ.
+android.widget.EditText | (33, 2109, 863, 2241) | Nội dung tin nhắn | Nhập tin nhắn...
+android.widget.Button | (896, 2109, 1047, 2241) | Gửi tin nhắn |
+android.widget.TextView | (940, 2147, 1003, 2202) |  | Gửi

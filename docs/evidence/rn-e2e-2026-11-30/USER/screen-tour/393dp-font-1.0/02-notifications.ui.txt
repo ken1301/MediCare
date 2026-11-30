@@ -1,0 +1,26 @@
+android.widget.Button | (33, 169, 165, 301) | Quay lại |
+android.view.View | (187, 197, 893, 272) |  | Trung tâm thông báo
+android.widget.Button | (915, 169, 1047, 301) | Làm mới thông báo |
+android.widget.TextView | (945, 191, 1017, 279) |  | ↻
+android.widget.Button | (848, 334, 1080, 466) | Đánh dấu tất cả đã đọc |
+android.widget.TextView | (892, 372, 1036, 427) |  | Đọc hết
+android.widget.Button | (0, 466, 1080, 801) | Yêu cầu tư vấn đã được chấp nhận. Bác sĩ RN Demo Doctor đã chấp nhận yêu cầu tư vấn trực tuyến của bạn. |
+android.widget.TextView | (231, 510, 968, 565) |  | Yêu cầu tư vấn đã được chấp nhận
+android.widget.TextView | (231, 570, 968, 686) |  | Bác sĩ RN Demo Doctor đã chấp nhận yêu cầu tư vấn trực tuyến của bạn.
+android.widget.TextView | (231, 708, 968, 755) |  | 09:26:24 30/11/2026
+android.widget.Button | (0, 801, 1080, 1135) | Bạn có lời mời gia đình mới. RN Demo Patient đã mời bạn tham gia gia đình E2E Gia dinh quyen 1130. |
+android.widget.TextView | (231, 845, 968, 900) |  | Bạn có lời mời gia đình mới
+android.widget.TextView | (231, 905, 968, 1021) |  | RN Demo Patient đã mời bạn tham gia gia đình E2E Gia dinh quyen 1130.
+android.widget.TextView | (231, 1043, 968, 1090) |  | 09:18:18 30/11/2026
+android.widget.Button | (0, 1135, 1080, 1470) | Quyền bác sĩ đã bị thu hồi. Quyền bác sĩ của bạn đã bị thu hồi bởi quản trị viên. |
+android.widget.TextView | (231, 1179, 968, 1234) |  | Quyền bác sĩ đã bị thu hồi
+android.widget.TextView | (231, 1239, 968, 1355) |  | Quyền bác sĩ của bạn đã bị thu hồi bởi quản trị viên.
+android.widget.TextView | (231, 1377, 968, 1424) |  | 09:09:41 30/11/2026
+android.widget.Button | (0, 1470, 1080, 1804) | Hồ sơ bác sĩ đã được duyệt. Bạn đã được cấp quyền bác sĩ trên MediCare. |
+android.widget.TextView | (231, 1514, 968, 1569) |  | Hồ sơ bác sĩ đã được duyệt
+android.widget.TextView | (231, 1574, 968, 1690) |  | Bạn đã được cấp quyền bác sĩ trên MediCare.
+android.widget.TextView | (231, 1712, 968, 1759) |  | 09:07:21 30/11/2026
+android.widget.Button | (0, 1804, 1080, 2197) | Hồ sơ bác sĩ bị từ chối. Hồ sơ xác thực bác sĩ của bạn bị từ chối: Can lam ro pham vi tren giay demo |
+android.widget.TextView | (231, 1848, 968, 1903) |  | Hồ sơ bác sĩ bị từ chối
+android.widget.TextView | (231, 1908, 968, 2082) |  | Hồ sơ xác thực bác sĩ của bạn bị từ chối: Can lam ro pham vi tren giay demo
+android.widget.TextView | (231, 2104, 968, 2151) |  | 09:05:26 30/11/2026

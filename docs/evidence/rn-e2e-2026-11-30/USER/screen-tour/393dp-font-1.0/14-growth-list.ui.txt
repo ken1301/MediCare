@@ -1,0 +1,11 @@
+android.widget.Button | (55, 225, 187, 357) | Quay lại |
+android.widget.TextView | (55, 236, 187, 346) |  | ‹
+android.widget.TextView | (220, 191, 860, 274) |  | Tăng trưởng
+android.widget.TextView | (220, 274, 860, 390) |  | Cân nặng và chiều cao theo hồ sơ đang xem
+android.widget.Button | (893, 225, 1025, 357) | Thêm chỉ số |
+android.widget.TextView | (937, 249, 981, 332) |  | +
+android.view.ViewGroup | (55, 434, 1025, 607) | Đang chăm sóc RN Demo Patient, trong hồ sơ cá nhân |
+android.widget.TextView | (242, 457, 991, 504) |  | HỒ SƠ CÁ NHÂN
+android.widget.TextView | (242, 515, 991, 584) |  | RN Demo Patient
+android.widget.TextView | (110, 739, 970, 814) |  | Chưa có chỉ số
+android.widget.TextView | (110, 836, 970, 974) |  | Thêm cân nặng và chiều cao để theo dõi xu hướng tăng trưởng.

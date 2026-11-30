@@ -1,0 +1,4 @@
+android.widget.TextView | (110, 500, 970, 575) |  | Ảnh chứng chỉ hành nghề
+android.widget.ImageView | (110, 619, 970, 1664) | Ảnh chứng chỉ hành nghề phóng to |
+android.widget.Button | (110, 1708, 970, 1840) | Đóng |
+android.widget.TextView | (490, 1746, 589, 1801) |  | Đóng

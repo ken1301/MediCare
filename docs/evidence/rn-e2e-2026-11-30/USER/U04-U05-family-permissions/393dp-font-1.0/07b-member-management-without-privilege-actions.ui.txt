@@ -1,0 +1,22 @@
+android.widget.Button | (55, 191, 256, 323) | Quay lại gia đình |
+android.widget.TextView | (55, 229, 256, 284) |  | ← Gia đình
+android.widget.TextView | (55, 356, 1025, 431) |  | Quản lý E2E Gia dinh quyen 1130
+android.widget.Button | (55, 464, 211, 596) | Làm mới quản lý gia đình |
+android.widget.TextView | (55, 502, 211, 557) |  | Làm mới
+android.widget.TextView | (55, 662, 1025, 731) |  | Thành viên
+android.widget.TextView | (101, 810, 979, 865) |  | RN Demo Patient
+android.widget.TextView | (101, 887, 979, 945) |  | patient@rn-local.example.test · OWNER
+android.widget.TextView | (101, 1072, 979, 1127) |  | RN Demo Family
+android.widget.TextView | (101, 1149, 979, 1207) |  | family@rn-local.example.test · Thành viên
+android.widget.Button | (55, 1287, 365, 1419) | Rời gia đình |
+android.widget.TextView | (101, 1325, 317, 1380) |  | Rời gia đình
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

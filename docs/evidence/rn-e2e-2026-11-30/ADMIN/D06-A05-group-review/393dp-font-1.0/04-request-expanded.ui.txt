@@ -1,0 +1,35 @@
+android.widget.TextView | (149, 178, 729, 242) |  | MediCare
+android.widget.TextView | (149, 242, 729, 281) |  | QUẢN TRỊ HỆ THỐNG
+android.widget.Button | (750, 164, 882, 296) | Quản lý hội nhóm |
+android.widget.Button | (904, 164, 1036, 296) | Đăng xuất quản trị |
+android.widget.Button | (55, 378, 187, 510) | Quay lại quản trị |
+android.widget.TextView | (220, 406, 860, 481) |  | Hội nhóm
+android.widget.Button | (893, 378, 1025, 510) | Làm mới hội nhóm |
+android.widget.TextView | (923, 400, 995, 488) |  | ↻
+android.view.View | (55, 543, 364, 675) | Chờ duyệt |
+android.widget.TextView | (90, 581, 328, 636) |  | Chờ duyệt
+android.view.View | (386, 543, 694, 675) | Tất cả yêu cầu |
+android.widget.TextView | (421, 554, 659, 664) |  | Tất cả yêu cầu
+android.view.View | (716, 543, 1025, 675) | Danh sách nhóm |
+android.widget.TextView | (751, 554, 989, 664) |  | Danh sách nhóm
+android.widget.TextView | (250, 778, 978, 847) |  | E2E Group review reject 1130
+android.widget.TextView | (101, 892, 979, 961) |  | De xuat tong hop kiem thu tu choi
+android.widget.TextView | (101, 983, 979, 1041) |  | Người gửi #5 · Do an · Chờ duyệt
+android.widget.Button | (102, 1063, 390, 1195) | Chi tiết yêu cầu E2E Group review reject 1130 |
+android.widget.TextView | (102, 1101, 390, 1156) |  | Thu gọn chi tiết
+android.widget.TextView | (102, 1217, 980, 1272) |  | Mục đích lập nhóm
+android.widget.TextView | (102, 1294, 980, 1432) |  | Kiem tra quan tri tu choi va bac si doc ly do
+android.widget.Button | (102, 1476, 524, 1608) | Duyệt |
+android.widget.TextView | (258, 1514, 366, 1569) |  | Duyệt
+android.widget.Button | (557, 1476, 978, 1608) | Từ chối |
+android.widget.TextView | (699, 1514, 835, 1569) |  | Từ chối
+android.view.View | (22, 2076, 229, 2252) | Quản trị: Tổng quan |
+android.widget.TextView | (44, 2188, 206, 2232) |  | Tổng quan
+android.view.View | (229, 2076, 436, 2252) | Quản trị: Người dùng |
+android.widget.TextView | (243, 2188, 421, 2232) |  | Người dùng
+android.view.View | (436, 2076, 644, 2252) | Quản trị: Bác sĩ |
+android.widget.TextView | (493, 2188, 586, 2232) |  | Bác sĩ
+android.view.View | (644, 2076, 851, 2252) | Quản trị: Báo cáo |
+android.widget.TextView | (685, 2188, 809, 2232) |  | Báo cáo
+android.view.View | (851, 2076, 1058, 2252) | Quản trị: Hội nhóm |
+android.widget.TextView | (881, 2188, 1028, 2232) |  | Hội nhóm

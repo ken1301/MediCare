@@ -1,0 +1,27 @@
+android.widget.TextView | (149, 178, 729, 242) |  | MediCare
+android.widget.TextView | (149, 242, 729, 281) |  | QUẢN TRỊ HỆ THỐNG
+android.widget.Button | (750, 164, 882, 296) | Quản lý hội nhóm |
+android.widget.Button | (904, 164, 1036, 296) | Đăng xuất quản trị |
+android.widget.Button | (55, 345, 187, 477) | Quay lại khu vực quản trị |
+android.widget.TextView | (55, 356, 187, 466) |  | ‹
+android.widget.TextView | (220, 373, 715, 448) |  | Rà soát hồ sơ bác sĩ
+android.widget.TextView | (55, 488, 1025, 546) |  | Duyệt nội bộ hồ sơ bác sĩ tải lên.
+android.view.View | (0, 590, 540, 733) | Chờ duyệt |
+android.widget.TextView | (22, 629, 518, 684) |  | Chờ duyệt
+android.view.View | (540, 590, 1080, 733) | Hồ sơ bác sĩ đã duyệt |
+android.widget.TextView | (562, 629, 1058, 684) |  | Hồ sơ bác sĩ đã duyệt
+android.widget.TextView | (55, 766, 1025, 824) |  | Đã phê duyệt hồ sơ của RN Demo Family.
+android.widget.TextView | (110, 1110, 970, 1185) |  | Không có hồ sơ chờ duyệt
+android.widget.TextView | (110, 1207, 970, 1265) |  | Danh sách sẽ cập nhật khi có thay đổi.
+android.widget.Button | (440, 1397, 640, 1529) | Tải lại |
+android.widget.TextView | (486, 1435, 592, 1490) |  | Tải lại
+android.view.View | (22, 2076, 229, 2252) | Quản trị: Tổng quan |
+android.widget.TextView | (44, 2188, 206, 2232) |  | Tổng quan
+android.view.View | (229, 2076, 436, 2252) | Quản trị: Người dùng |
+android.widget.TextView | (243, 2188, 421, 2232) |  | Người dùng
+android.view.View | (436, 2076, 644, 2252) | Quản trị: Bác sĩ |
+android.widget.TextView | (493, 2188, 586, 2232) |  | Bác sĩ
+android.view.View | (644, 2076, 851, 2252) | Quản trị: Báo cáo |
+android.widget.TextView | (685, 2188, 809, 2232) |  | Báo cáo
+android.view.View | (851, 2076, 1058, 2252) | Quản trị: Hội nhóm |
+android.widget.TextView | (881, 2188, 1028, 2232) |  | Hội nhóm

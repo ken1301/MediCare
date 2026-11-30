@@ -1,0 +1,19 @@
+android.widget.Button | (55, 166, 187, 298) | Quay lại |
+android.widget.TextView | (106, 177, 136, 287) |  | ‹
+android.view.View | (220, 156, 1025, 250) |  | Phòng tư vấn
+android.widget.TextView | (220, 250, 1025, 308) |  | Đã kết nối
+android.view.View | (44, 329, 1036, 577) | Ngữ cảnh cuộc tư vấn |
+android.widget.TextView | (88, 362, 992, 409) |  | HỒ SƠ ĐƯỢC TƯ VẤN
+android.widget.TextView | (88, 420, 992, 475) |  | RN Demo Patient
+android.widget.TextView | (88, 486, 992, 544) |  | Người liên hệ · RN Demo Patient
+android.widget.TextView | (88, 1095, 836, 1153) |  | RN Demo Patient
+android.widget.TextView | (88, 1158, 836, 1296) | RN Demo Patient, 13:57 · 29/11/2026: Toi muon hoi ve che do an cho nguoi bi trao nguoc da day. | Toi muon hoi ve che do an cho nguoi bi trao nguoc da day.
+android.widget.TextView | (553, 1302, 836, 1360) |  | 13:57 · 29/11/2026
+android.widget.TextView | (244, 1459, 992, 1597) | Bạn, 13:57 · 29/11/2026: Can tranh do chua cay, nuoc co gas va khong nam ngay sau khi an. | Can tranh do chua cay, nuoc co gas va khong nam ngay sau khi an.
+android.widget.TextView | (709, 1602, 992, 1660) |  | 13:57 · 29/11/2026
+android.widget.TextView | (88, 1760, 592, 1818) |  | RN Demo Patient
+android.widget.TextView | (88, 1823, 592, 1892) | RN Demo Patient, 13:57 · 29/11/2026: Cam on bac si, toi da ro. | Cam on bac si, toi da ro.
+android.widget.TextView | (309, 1898, 592, 1956) |  | 13:57 · 29/11/2026
+android.widget.EditText | (33, 2109, 863, 2241) | Nội dung tin nhắn | Nhập tin nhắn...
+android.widget.Button | (896, 2109, 1047, 2241) | Gửi tin nhắn |
+android.widget.TextView | (940, 2147, 1003, 2202) |  | Gửi

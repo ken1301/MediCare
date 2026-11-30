@@ -1,0 +1,17 @@
+android.widget.Button | (33, 158, 209, 290) | Quay lại |
+android.widget.TextView | (79, 177, 162, 271) |  | ←
+android.widget.TextView | (209, 186, 871, 261) |  | Hồ sơ y tế
+android.view.ViewGroup | (0, 312, 1080, 485) | Đang chăm sóc RN Demo Patient, trong hồ sơ cá nhân |
+android.widget.TextView | (187, 335, 1046, 382) |  | HỒ SƠ CÁ NHÂN
+android.widget.TextView | (187, 393, 1046, 462) |  | RN Demo Patient
+android.view.View | (0, 518, 270, 693) | Thông tin |
+android.widget.TextView | (47, 578, 222, 633) |  | Thông tin
+android.view.View | (270, 518, 540, 693) | Tăng trưởng |
+android.widget.TextView | (293, 578, 516, 633) |  | Tăng trưởng
+android.view.View | (540, 518, 810, 693) | Khẩn cấp |
+android.widget.TextView | (588, 578, 762, 633) |  | Khẩn cấp
+android.view.View | (810, 518, 1080, 693) | Lịch trình |
+android.widget.TextView | (859, 578, 1031, 633) |  | Lịch trình
+android.widget.Button | (55, 749, 1025, 1039) | Mở theo dõi tăng trưởng |
+android.widget.TextView | (253, 793, 882, 868) |  | Theo dõi tăng trưởng
+android.widget.TextView | (253, 879, 882, 995) |  | Biểu đồ chiều cao, cân nặng và lần đo mới

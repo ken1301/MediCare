@@ -1,0 +1,26 @@
+android.view.View | (0, 136, 360, 274) | Thành viên |
+android.widget.TextView | (77, 182, 282, 266) |  | Thành viên
+android.view.View | (360, 136, 720, 274) | Tủ thuốc |
+android.widget.TextView | (459, 182, 620, 266) |  | Tủ thuốc
+android.view.View | (720, 136, 1080, 274) | Trò chuyện |
+android.widget.TextView | (796, 182, 1003, 266) |  | Trò chuyện
+android.widget.TextView | (44, 357, 251, 432) |  | Gia đình
+android.widget.Button | (667, 329, 1036, 461) | Tạo gia đình |
+android.widget.TextView | (777, 367, 1003, 422) |  | Tạo gia đình
+android.widget.TextView | (44, 521, 1036, 576) |  | Đang tham gia
+android.widget.TextView | (44, 654, 1036, 729) |  | Chưa có gia đình
+android.widget.TextView | (44, 784, 1036, 922) |  | Tạo hoặc tham gia một gia đình để quản lý sức khỏe cùng nhau.
+android.widget.Button | (44, 999, 1036, 1131) | Tham gia bằng mã |
+android.widget.TextView | (369, 1037, 711, 1092) |  | Tham gia bằng mã
+android.widget.Button | (44, 1164, 1036, 1296) | Tham gia gia đình bằng ảnh QR |
+android.widget.TextView | (305, 1202, 775, 1257) |  | Chọn ảnh QR để tham gia
+android.view.View | (11, 2091, 223, 2263) | Trang chủ |
+android.widget.TextView | (11, 2207, 223, 2251) |  | Trang chủ
+android.view.View | (223, 2091, 434, 2263) | Gia đình |
+android.widget.TextView | (223, 2207, 434, 2251) |  | Gia đình
+android.view.View | (434, 2091, 646, 2263) | Cộng đồng |
+android.widget.TextView | (434, 2207, 646, 2251) |  | Cộng đồng
+android.view.View | (646, 2091, 857, 2263) | Tin nhắn |
+android.widget.TextView | (646, 2207, 857, 2251) |  | Tin nhắn
+android.view.View | (857, 2091, 1069, 2263) | Tôi |
+android.widget.TextView | (857, 2207, 1069, 2251) |  | Tôi

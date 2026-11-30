@@ -1,0 +1,24 @@
+android.widget.Button | (99, 136, 322, 205) | Hoàn tất tư vấn |
+android.widget.TextView | (132, 136, 289, 166) |  | Hoàn tất
+android.widget.TextView | (99, 337, 981, 412) |  | RN Demo Family
+android.widget.TextView | (99, 434, 981, 492) |  | Tư vấn trực tuyến
+android.widget.TextView | (99, 514, 981, 569) |  | Hồ sơ · RN Demo Family
+android.widget.TextView | (99, 591, 981, 649) |  | Giờ mong muốn · Buoi toi 19:00 - 21:00
+android.widget.TextView | (99, 693, 981, 831) |  | Can tu van che do dinh duong tang de khang
+android.widget.TextView | (99, 875, 420, 955) |  | Đã chấp nhận
+android.widget.Button | (99, 999, 478, 1131) | Mở phòng tư vấn |
+android.widget.TextView | (132, 1037, 445, 1092) |  | Mở phòng tư vấn
+android.widget.Button | (500, 999, 775, 1131) | Xác nhận giờ tư vấn |
+android.widget.TextView | (533, 1037, 742, 1092) |  | Đổi giờ hẹn
+android.widget.Button | (99, 1153, 409, 1285) | Hạn chế nhắn tin tư vấn |
+android.widget.TextView | (132, 1191, 376, 1246) |  | Hạn chế chat
+android.widget.Button | (431, 1153, 654, 1285) | Hoàn tất tư vấn |
+android.widget.TextView | (464, 1191, 621, 1246) |  | Hoàn tất
+android.widget.TextView | (99, 1417, 981, 1492) |  | RN Demo Patient
+android.widget.TextView | (99, 1514, 981, 1572) |  | Tư vấn trực tuyến
+android.widget.TextView | (99, 1594, 981, 1649) |  | Hồ sơ · RN Demo Patient
+android.widget.TextView | (99, 1671, 981, 1729) |  | Gửi lúc · 29/11/2026 · 13:57
+android.widget.TextView | (99, 1773, 981, 1842) |  | Tu van trao nguoc da day
+android.widget.TextView | (99, 1886, 377, 1966) |  | Đã hoàn tất
+android.widget.Button | (99, 2010, 504, 2142) | Xem lịch sử tư vấn |
+android.widget.TextView | (132, 2048, 471, 2103) |  | Xem lịch sử tư vấn

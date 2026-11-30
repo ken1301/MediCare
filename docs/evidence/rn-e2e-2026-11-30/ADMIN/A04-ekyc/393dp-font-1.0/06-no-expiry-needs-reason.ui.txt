@@ -1,0 +1,11 @@
+android.widget.TextView | (110, 203, 970, 319) |  | Ngày hết hạn có hiệu lực đến hết ngày được ghi trên chứng chỉ.
+android.widget.CheckBox | (110, 363, 970, 550) | Xác nhận chứng chỉ không có thời hạn |
+android.widget.TextView | (171, 432, 208, 482) |  | ✓
+android.widget.TextView | (255, 398, 924, 514) |  | ADMIN xác nhận rõ: chứng chỉ không ghi ngày hết hạn
+android.widget.TextView | (110, 616, 970, 671) |  | Căn cứ xác nhận không thời hạn (bắt buộc)
+android.widget.EditText | (110, 715, 970, 957) | Căn cứ xác nhận chứng chỉ không thời hạn (bắt buộc) | Nêu phần tài liệu thể hiện chứng chỉ không có thời hạn
+android.view.View | (110, 1001, 970, 1117) |  | Vui lòng ghi căn cứ xác nhận chứng chỉ không có thời hạn.
+android.widget.Button | (310, 1195, 478, 1327) | Hủy |
+android.widget.TextView | (356, 1233, 430, 1288) |  | Hủy
+android.widget.Button | (511, 1195, 970, 1327) | Xác nhận phê duyệt |
+android.widget.TextView | (557, 1233, 923, 1288) |  | Xác nhận phê duyệt
