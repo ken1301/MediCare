@@ -16,6 +16,16 @@ import java.util.Optional;
 public interface AiChatIdempotencyRecordRepository extends JpaRepository<AiChatIdempotencyRecord, Long> {
     Optional<AiChatIdempotencyRecord> findByUserIdAndKeyHash(Long userId, String keyHash);
 
+    boolean existsByConversationIdAndUserIdAndStatusAndExpiresAtAfter(
+            Long conversationId, Long userId, String status, Instant now);
+
+    @Modifying
+    @Query("""
+            delete from AiChatIdempotencyRecord record
+            where record.conversationId = :sessionId and record.user.id = :userId
+            """)
+    int deleteHistoryForSession(@Param("sessionId") Long sessionId, @Param("userId") Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select record from AiChatIdempotencyRecord record where record.user.id = :userId and record.keyHash = :keyHash")
     Optional<AiChatIdempotencyRecord> findByUserIdAndKeyHashForUpdate(

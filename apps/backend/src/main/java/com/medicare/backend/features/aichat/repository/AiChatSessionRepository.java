@@ -9,6 +9,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import jakarta.persistence.LockModeType;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -20,6 +22,23 @@ public interface AiChatSessionRepository extends JpaRepository<AiChatSession, Lo
     @Query("select session from AiChatSession session where session.id = :id and session.user.id = :userId")
     Optional<AiChatSession> findByIdAndUserIdForUpdate(
             @Param("id") Long id, @Param("userId") Long userId);
+
+    @Query(value = """
+            select s.* from ai_chat_sessions s
+            where s.updated_at < :cutoff
+              and not exists (
+                  select 1 from ai_chat_messages m
+                  where m.session_id = s.id and m.created_at >= :cutoff
+              )
+              and not exists (
+                  select 1 from ai_chat_idempotency_records r
+                  where r.conversation_id = s.id and r.user_id = s.user_id
+                    and r.status = 'IN_PROGRESS' and r.expires_at > :now
+              )
+            order by s.updated_at, s.id
+            limit 100 for update of s skip locked
+            """, nativeQuery = true)
+    List<AiChatSession> lockExpiredHistoryBatch(@Param("cutoff") Instant cutoff, @Param("now") Instant now);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

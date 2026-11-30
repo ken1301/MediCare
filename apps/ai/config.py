@@ -53,6 +53,7 @@ class Settings:
     ai_max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES
     ai_require_zero_retention: bool = True
     ai_allow_unverified_retention: bool = False
+    ai_openai_zdr_approved: bool = False
     ai_tts_mock_enabled: bool = False
 
     @property
@@ -90,6 +91,7 @@ def load_settings() -> Settings:
         ai_max_request_bytes=max_request_bytes,
         ai_require_zero_retention=_as_bool(os.getenv("AI_REQUIRE_ZERO_RETENTION"), True),
         ai_allow_unverified_retention=_as_bool(os.getenv("AI_ALLOW_UNVERIFIED_RETENTION"), False),
+        ai_openai_zdr_approved=_as_bool(os.getenv("AI_OPENAI_ZDR_APPROVED"), False),
         ai_tts_mock_enabled=_as_bool(os.getenv("AI_TTS_MOCK_ENABLED"), False),
     )
 

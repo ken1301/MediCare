@@ -96,6 +96,10 @@ app:
       retention: ${AI_CHAT_RETENTION:}
       privacy-policy-url: ${AI_CHAT_PRIVACY_POLICY_URL:}
       notice-version: ${AI_CHAT_NOTICE_VERSION:ai-chat-notice.v1}
+    chat-history-retention:
+      enabled: ${APP_AI_CHAT_HISTORY_RETENTION_ENABLED:false}
+      days: ${APP_AI_CHAT_HISTORY_RETENTION_DAYS:30}
+      cron: ${APP_AI_CHAT_HISTORY_RETENTION_CRON:0 20 * * * *}
     idempotency-retention:
       cron: ${APP_AI_IDEMPOTENCY_RETENTION_CRON:0 30 * * * *}
     service-token: ${AI_SERVICE_TOKEN:}

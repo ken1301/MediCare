@@ -69,6 +69,10 @@ public class AiChatSendPersistenceService {
             String keyHash,
             String requestHash) {
         Instant now = Instant.now();
+        // Retention takes the session lock before removing its idempotency records.
+        AiChatSession existingSession = request.getConversationId() == null ? null
+                : sessionRepository.findByIdAndUserIdForUpdate(request.getConversationId(), user.getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", request.getConversationId()));
         idempotencyRepository.deleteExpiredForKey(user.getId(), keyHash, now);
         int insertedClaim = idempotencyRepository.tryCreateInProgress(
                 user.getId(), keyHash, requestHash, now.plus(IDEMPOTENCY_TTL));
@@ -92,9 +96,8 @@ public class AiChatSendPersistenceService {
         AiChatAuthorization current = policyService.authorizeRequest(user, request.getMode(), request.getProfileId());
         requireSameConsentBindings(expectedAuthorization, current);
         AiChatSession session;
-        if (request.getConversationId() != null) {
-            session = sessionRepository.findByIdAndUserId(request.getConversationId(), user.getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("AiChatSession", request.getConversationId()));
+        if (existingSession != null) {
+            session = existingSession;
             AiChatAuthorization sessionAuthorization = policyService.authorizeSession(user, session);
             requireScopeMatches(request, session, current, sessionAuthorization);
         } else {

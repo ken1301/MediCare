@@ -335,7 +335,9 @@ class ProviderSanitizationTest(unittest.TestCase):
             def read(self):
                 return json.dumps({"output_text": '{"ok": true}'}).encode("utf-8")
 
-        with patch.object(provider_client, "settings", self._settings("openai")), patch(
+        approved_settings = self._settings("openai")
+        approved_settings.ai_openai_zdr_approved = True
+        with patch.object(provider_client, "settings", approved_settings), patch(
             "provider_client.urllib.request.urlopen", return_value=_OpenAiResponse()
         ) as urlopen_openai:
             provider_client.call_structured_response(
@@ -447,17 +449,20 @@ class ProviderDataRetentionTest(unittest.TestCase):
             loaded = config.load_settings()
         self.assertTrue(loaded.ai_require_zero_retention)
         self.assertFalse(loaded.ai_allow_unverified_retention)
+        self.assertFalse(loaded.ai_openai_zdr_approved)
 
         custom_env = {
             "AI_REQUIRE_ZERO_RETENTION": "false",
             "AI_ALLOW_UNVERIFIED_RETENTION": "true",
+            "AI_OPENAI_ZDR_APPROVED": "true",
         }
         with patch.dict(os.environ, custom_env, clear=True):
             loaded = config.load_settings()
         self.assertFalse(loaded.ai_require_zero_retention)
         self.assertTrue(loaded.ai_allow_unverified_retention)
+        self.assertTrue(loaded.ai_openai_zdr_approved)
 
-    def test_openai_payload_includes_store_false_when_zero_retention_required(self):
+    def test_openai_payload_always_disables_application_storage(self):
         class _OpenAiResponse(_Response):
             def read(self):
                 return json.dumps({"output_text": '{"ok": true}'}).encode("utf-8")
@@ -469,6 +474,7 @@ class ProviderDataRetentionTest(unittest.TestCase):
             has_api_key=True,
             ai_require_zero_retention=True,
             ai_allow_unverified_retention=False,
+            ai_openai_zdr_approved=True,
         )
 
         with patch.object(provider_client, "settings", settings_required), patch(
@@ -507,7 +513,27 @@ class ProviderDataRetentionTest(unittest.TestCase):
             )
         request = urlopen.call_args.args[0]
         payload = json.loads(request.data.decode("utf-8"))
-        self.assertNotIn("store", payload)
+        self.assertIs(payload["store"], False)
+
+    def test_openai_requires_explicit_zero_retention_approval_before_network(self):
+        settings = SimpleNamespace(
+            ai_provider="openai",
+            has_api_key=True,
+            ai_require_zero_retention=True,
+            ai_openai_zdr_approved=False,
+        )
+        with patch.object(provider_client, "settings", settings), patch(
+            "provider_client.urllib.request.urlopen"
+        ) as urlopen:
+            with self.assertRaisesRegex(provider_client.NonRetryableAiProviderError, "has not been approved"):
+                provider_client.call_structured_response(
+                    model="test-model",
+                    instructions="sys",
+                    user_input="test input",
+                    schema_name="schema",
+                    schema={"type": "object"},
+                )
+        urlopen.assert_not_called()
 
     def test_gemini_fails_closed_without_network_call_when_unverified_retention_disallowed(self):
         settings = SimpleNamespace(

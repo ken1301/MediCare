@@ -38,6 +38,8 @@ Messages hiện lưu `content TEXT` nguyên văn; trong V2 cần chính sách m�
 
 `ai_chat_idempotency_records.response_json` hiện giữ response JSON 24 giờ. V2 không trả cached PROFILE response nếu consent hết hạn/bị thu hồi hoặc context epoch khác; request hash phải bao gồm `mode`, `profileId`, `familyId`, session, notice version và principal binding (không chỉ `message`/`conversationId`). Lưu cached response tối thiểu và áp dụng thời hạn ngắn/retention do policy quyết định. Retry sau timeout phải có trạng thái xử lý rõ, không gọi provider hai lần khi claim vẫn `IN_PROGRESS`.
 
+Job dọn lịch sử mặc định tắt (`APP_AI_CHAT_HISTORY_RETENTION_ENABLED=false`). Khi bật theo chính sách đã duyệt, mặc định là 30 ngày, tối đa 100 phiên mỗi lượt. PostgreSQL khóa các phiên đủ điều kiện và bỏ qua phiên đang bị khóa. Job kiểm lại tin gần đây và claim chưa hết hạn trước khi xóa tin, cache idempotency và phiên cùng giao dịch. Consent và audit consent vẫn được lưu theo chính sách riêng.
+
 ## Policy và context builder
 
 `FamilySecurityUtil.checkCanReadHealthProfile` là điểm tái sử dụng để kiểm tra quyền đọc nhưng **chưa đủ** để cấp AI consent. Trong family profile, membership hiện có thể cho quyền đọc; luật cấp consent AI cho trẻ/người phụ thuộc cần dịch vụ riêng. Không suy ra quyền đại diện từ `isChild` hoặc vai trò family. Nếu chưa định nghĩa bằng chứng đại diện, trả `PROFILE_ACCESS_DENIED` cho profile phụ thuộc khi dùng dữ liệu thật.

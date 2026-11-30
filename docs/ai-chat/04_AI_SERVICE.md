@@ -29,7 +29,7 @@ Các câu hỏi triệu chứng khẩn cấp cần detection trước và sau pr
 
 ## Provider và dữ liệu thật
 
-`AI_PROVIDER`, `AI_API_KEY`, `AI_BASE_URL`, model, timeout và retry đã có trong `config.py`. Hiện `AI_REQUIRE_ZERO_RETENTION=true` và nhánh Gemini chặn khi chưa cho phép retention chưa xác minh; nhánh OpenAI đặt `store=false`. **`store=false` không tự chứng minh zero retention theo hợp đồng.** Trước dữ liệu thật phải có chính sách của provider cho loại tài khoản/API cụ thể, nơi xử lý, thời gian lưu, training use, DPA/thỏa thuận xử lý, cách xóa/yêu cầu truy cập, phụ trợ/subprocessor và đánh giá chuyển dữ liệu. Nếu chưa chứng minh được, fail closed hoặc dùng phương án local đã đánh giá; không mở `AI_ALLOW_UNVERIFIED_RETENTION` cho dữ liệu thật.
+`config.py` cấu hình provider, model, timeout và retry. Với `AI_REQUIRE_ZERO_RETENTION=true`, client OpenAI yêu cầu `AI_OPENAI_ZDR_APPROVED=true` trước khi gửi request và luôn đặt `store=false`. Chỉ đặt cờ phê duyệt sau khi xác minh Zero Data Retention cho dự án OpenAI đã cấu hình. Nhánh Gemini tiếp tục chặn khi yêu cầu xác minh retention chưa được đáp ứng. Trước dữ liệu thật, cần xác minh chính sách provider theo loại tài khoản/API, nơi xử lý, thời gian lưu, training, DPA, yêu cầu xóa/truy cập, subprocessor và chuyển dữ liệu. Cấu hình mặc định từ chối gửi khi thiếu phê duyệt.
 
 Local demo: `AI_ENABLED=false` vẫn được dùng để test contract/mocks, nhưng UI không được coi stub đó là tư vấn. Khi tích hợp provider thật ở môi trường synthetic, xác nhận thời gian phản hồi và giới hạn chi phí. Không upload hồ sơ thật vào prompts trong thử nghiệm.
 
