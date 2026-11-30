@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import {
   administerDose,
   createVaccination,
   getVaccinations,
+  updateScheduledDose,
   type CreateVaccinationRequest,
   type VaccinationDose,
   type VaccinationDoseStatus,
@@ -63,46 +65,110 @@ export function VaccinationScreen({
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [isLoadingMore, setLoadingMore] = useState(false);
+  const requestGeneration = useRef(0);
+  const pageInFlight = useRef(false);
   const [dateError, setDateError] = useState<string | null>(null);
   const [isFormOpen, setFormOpen] = useState(false);
   const [pendingDose, setPendingDose] = useState<VaccinationDose | null>(null);
+  const [doseAction, setDoseAction] = useState<'administer' | 'reschedule'>(
+    'administer',
+  );
   const [administerDate, setAdministerDate] = useState('');
   const [administerError, setAdministerError] = useState<string | null>(null);
   const [isAdministering, setAdministering] = useState(false);
   const [draft, setDraft] = useState<CreateVaccinationRequest>(() =>
     emptyDraft(),
   );
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!profileId) {
-      setLoading(false);
-      setRecords([]);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const page = await getVaccinations(accessToken, profileId, familyId);
-      setRecords(page.content);
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể tải lịch tiêm chủng.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken, profileId, familyId]);
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true),
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const load = useCallback(
+    async (pageNumber = 0) => {
+      if (pageNumber > 0 && pageInFlight.current) return;
+      const generation = ++requestGeneration.current;
+      if (!profileId) {
+        setLoading(false);
+        setRecords([]);
+        setNextPage(null);
+        return;
+      }
+      pageInFlight.current = true;
+      setLoading(pageNumber === 0);
+      setLoadingMore(pageNumber > 0);
+      setError(null);
+      if (pageNumber === 0) {
+        setRecords([]);
+        setNextPage(null);
+      }
+      try {
+        const page =
+          pageNumber === 0
+            ? await getVaccinations(accessToken, profileId, familyId)
+            : await getVaccinations(
+                accessToken,
+                profileId,
+                familyId,
+                pageNumber,
+              );
+        if (generation !== requestGeneration.current) return;
+        setRecords(current =>
+          pageNumber === 0
+            ? page.content
+            : [
+                ...current,
+                ...page.content.filter(
+                  record => !current.some(item => item.id === record.id),
+                ),
+              ],
+        );
+        setNextPage(page.last === false ? pageNumber + 1 : null);
+      } catch (requestError) {
+        if (generation !== requestGeneration.current) return;
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : pageNumber > 0
+            ? 'Không thể tải thêm lịch tiêm.'
+            : 'Không thể tải lịch tiêm chủng.',
+        );
+      } finally {
+        if (generation === requestGeneration.current) {
+          pageInFlight.current = false;
+          setLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [accessToken, profileId, familyId],
+  );
 
   useEffect(() => {
     load();
+    return () => {
+      requestGeneration.current += 1;
+      pageInFlight.current = false;
+    };
   }, [load]);
 
   async function save() {
-    if (!canEdit) return;
+    if (!canEdit || isSaving || isAdministering || pageInFlight.current) return;
     if (!profileId || !draft.vaccineName.trim()) {
-      setError('Vui lòng nhập tên vắc-xin.');
+      setFormError('Vui lòng nhập tên vắc-xin.');
       return;
     }
     const scheduledDate = parseDisplayDate(draft.date);
@@ -111,7 +177,7 @@ export function VaccinationScreen({
       return;
     }
     setSaving(true);
-    setError(null);
+    setFormError(null);
     setDateError(null);
     try {
       await createVaccination(
@@ -131,7 +197,7 @@ export function VaccinationScreen({
       setDateError(null);
       await load();
     } catch (requestError) {
-      setError(
+      setFormError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tạo lịch tiêm chủng.',
@@ -141,37 +207,64 @@ export function VaccinationScreen({
     }
   }
 
-  function reviewDose(dose: VaccinationDose) {
+  function reviewDose(
+    dose: VaccinationDose,
+    action: 'administer' | 'reschedule',
+  ) {
     if (!canEdit) return;
+    const today = todayLocalIsoDate();
     setPendingDose(dose);
-    setAdministerDate(displayIsoDate(todayLocalIsoDate()));
+    setDoseAction(action);
+    setAdministerDate(
+      displayIsoDate(
+        action === 'reschedule' && dose.scheduledDate
+          ? dose.scheduledDate
+          : today,
+      ),
+    );
     setAdministerError(null);
   }
 
-  async function markAdministered() {
+  async function saveDose() {
     if (!canEdit) return;
-    if (!pendingDose || isAdministering) return;
-    const dateAdministered = parseDisplayDate(administerDate);
-    if (!dateAdministered || dateAdministered > todayLocalIsoDate()) {
-      setAdministerError('Nhập ngày đã tiêm hợp lệ, không sau hôm nay.');
+    if (!pendingDose || isAdministering || isSaving || pageInFlight.current)
+      return;
+    const date = parseDisplayDate(administerDate);
+    const today = todayLocalIsoDate();
+    const rescheduling = doseAction === 'reschedule';
+    if (!date || (rescheduling ? date < today : date > today)) {
+      setAdministerError(
+        rescheduling
+          ? 'Nhập ngày dự kiến hợp lệ, từ hôm nay trở đi.'
+          : 'Nhập ngày đã tiêm hợp lệ, không sau hôm nay.',
+      );
       return;
     }
     setAdministering(true);
     setError(null);
     setAdministerError(null);
     try {
-      await administerDose(
-        accessToken,
-        pendingDose.id,
-        {
-          dateAdministered,
-          location: pendingDose.location,
-          notes: pendingDose.notes,
-        },
-        familyId,
-      );
+      const doseDetails = {
+        location: pendingDose.location,
+        notes: pendingDose.notes,
+      };
+      const updated = rescheduling
+        ? await updateScheduledDose(
+            accessToken,
+            pendingDose.id,
+            { ...doseDetails, scheduledDate: date },
+            familyId,
+          )
+        : await administerDose(
+            accessToken,
+            pendingDose.id,
+            { ...doseDetails, dateAdministered: date },
+            familyId,
+          );
       setPendingDose(null);
-      await load();
+      setRecords(current =>
+        current.map(record => (record.id === updated.id ? updated : record)),
+      );
     } catch (requestError) {
       setAdministerError(
         requestError instanceof ApiError
@@ -181,6 +274,14 @@ export function VaccinationScreen({
     } finally {
       setAdministering(false);
     }
+  }
+
+  function openForm() {
+    setDraft(emptyDraft());
+    setPendingDose(null);
+    setFormOpen(true);
+    setFormError(null);
+    setDateError(null);
   }
 
   return (
@@ -213,7 +314,10 @@ export function VaccinationScreen({
         ) : null}
         <View style={styles.titleRow}>
           <View style={styles.titleBody}>
-            <Text style={[styles.title, { color: colors.text }]}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, { color: colors.text }]}
+            >
               Tiêm chủng
             </Text>
             {!compact ? (
@@ -222,19 +326,20 @@ export function VaccinationScreen({
               </Text>
             ) : null}
           </View>
-          {profileId && canEdit ? (
+          {profileId && canEdit && records.length > 0 && !isFormOpen ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Thêm lịch tiêm chủng"
-              onPress={() => {
-                setDraft(emptyDraft());
-                setFormOpen(true);
-                setError(null);
-                setDateError(null);
+              accessibilityState={{
+                disabled: isLoading || isLoadingMore || isAdministering,
               }}
+              disabled={isLoading || isLoadingMore || isAdministering}
+              onPress={openForm}
               style={({ pressed }) => [
                 styles.addButton,
                 { backgroundColor: colors.primary },
+                (isLoading || isLoadingMore || isAdministering) &&
+                  styles.disabled,
                 pressed && styles.pressed,
               ]}
             >
@@ -255,8 +360,8 @@ export function VaccinationScreen({
           familyName={familyName}
           canEdit={canEdit}
         />
-        {error ? (
-          <RetryBanner colors={colors} message={error} onRetry={load} />
+        {error && records.length === 0 ? (
+          <RetryBanner colors={colors} message={error} onRetry={() => load()} />
         ) : null}
         {!profileId ? (
           <Empty
@@ -277,6 +382,8 @@ export function VaccinationScreen({
                 colors={colors}
                 draft={draft}
                 dateError={dateError}
+                formError={formError}
+                keyboardVisible={keyboardVisible}
                 isSaving={isSaving}
                 onCancel={() => setFormOpen(false)}
                 onChange={setDraft}
@@ -284,11 +391,11 @@ export function VaccinationScreen({
                 onSave={save}
               />
             ) : null}
-            {records.length === 0 ? (
+            {records.length === 0 && !isFormOpen && !error ? (
               <Empty
                 colors={colors}
                 title="Chưa có lịch tiêm"
-                text="Thêm mũi tiêm đầu tiên."
+                onAdd={canEdit ? openForm : undefined}
               />
             ) : (
               records.map(record => (
@@ -296,8 +403,10 @@ export function VaccinationScreen({
                   key={record.id}
                   colors={colors}
                   record={record}
-                  canEdit={canEdit}
+                  canEdit={canEdit && !isFormOpen}
+                  isLoadingMore={isLoadingMore}
                   pendingDoseId={pendingDose?.id ?? null}
+                  rescheduling={doseAction === 'reschedule'}
                   administerDate={administerDate}
                   administerError={administerError}
                   isAdministering={isAdministering}
@@ -309,10 +418,40 @@ export function VaccinationScreen({
                     setAdministerError(null);
                   }}
                   onCancelReview={() => setPendingDose(null)}
-                  onConfirmAdminister={markAdministered}
+                  onConfirmAdminister={saveDose}
                 />
               ))
             )}
+            {error && records.length > 0 ? (
+              <Text
+                accessibilityRole="alert"
+                style={[styles.formError, { color: colors.error }]}
+              >
+                {error}
+              </Text>
+            ) : null}
+            {nextPage !== null ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tải thêm lịch tiêm"
+                accessibilityState={{
+                  disabled: isLoadingMore || isFormOpen || pendingDose !== null,
+                }}
+                disabled={isLoadingMore || isFormOpen || pendingDose !== null}
+                onPress={() => load(nextPage)}
+                style={({ pressed }) => [
+                  styles.loadMoreButton,
+                  { borderColor: colors.outline },
+                  (isLoadingMore || isFormOpen || pendingDose !== null) &&
+                    styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.saveText, { color: colors.primary }]}>
+                  {isLoadingMore ? 'Đang tải…' : 'Tải thêm lịch tiêm'}
+                </Text>
+              </Pressable>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -324,7 +463,9 @@ function RecordCard({
   colors,
   record,
   canEdit,
+  isLoadingMore,
   pendingDoseId,
+  rescheduling,
   administerDate,
   administerError,
   isAdministering,
@@ -336,11 +477,16 @@ function RecordCard({
   colors: MediCareColors;
   record: VaccinationRecord;
   canEdit: boolean;
+  isLoadingMore: boolean;
   pendingDoseId: number | null;
+  rescheduling: boolean;
   administerDate: string;
   administerError: string | null;
   isAdministering: boolean;
-  onReview: (dose: VaccinationDose) => void;
+  onReview: (
+    dose: VaccinationDose,
+    action: 'administer' | 'reschedule',
+  ) => void;
   onAdministerDateChange: (value: string) => void;
   onCancelReview: () => void;
   onConfirmAdminister: () => void;
@@ -388,21 +534,31 @@ function RecordCard({
                 ]}
               >
                 <Text style={[styles.confirmTitle, { color: colors.text }]}>
-                  Xác nhận mũi {dose.doseNumber} đã tiêm
+                  {rescheduling
+                    ? `Đổi lịch mũi ${dose.doseNumber}`
+                    : `Xác nhận mũi ${dose.doseNumber} đã tiêm`}
                 </Text>
                 <Text
                   style={[styles.confirmHint, { color: colors.textSecondary }]}
                 >
-                  Ngày thực tế đã tiêm (DD/MM/YYYY). Các mũi tiếp theo có thể
-                  được dời lịch.
+                  {rescheduling
+                    ? 'Chọn ngày dự kiến mới cho mũi này.'
+                    : 'Ngày thực tế đã tiêm (DD/MM/YYYY). Các mũi tiếp theo có thể được dời lịch.'}
                 </Text>
                 <PickerShortcut
                   colors={colors}
-                  label={`Ngày đã tiêm mũi ${dose.doseNumber} *`}
+                  label={`Ngày ${rescheduling ? 'dự kiến' : 'đã tiêm'} mũi ${
+                    dose.doseNumber
+                  } *`}
                   mode="date"
                   format="display-date"
                   value={administerDate}
-                  maximumDate={new Date()}
+                  minimumDate={
+                    rescheduling
+                      ? new Date(new Date().setHours(0, 0, 0, 0))
+                      : undefined
+                  }
+                  maximumDate={rescheduling ? undefined : new Date()}
                   onChange={onAdministerDateChange}
                   onChangeText={onAdministerDateChange}
                   placeholder="DD/MM/YYYY"
@@ -420,7 +576,11 @@ function RecordCard({
                 ) : null}
                 <View style={styles.confirmActions}>
                   <Pressable
-                    accessibilityLabel="Hủy xác nhận đã tiêm"
+                    accessibilityLabel={
+                      rescheduling
+                        ? 'Hủy đổi lịch tiêm'
+                        : 'Hủy xác nhận đã tiêm'
+                    }
                     accessibilityRole="button"
                     disabled={isAdministering}
                     onPress={onCancelReview}
@@ -436,7 +596,11 @@ function RecordCard({
                     </Text>
                   </Pressable>
                   <Pressable
-                    accessibilityLabel={`Xác nhận đã tiêm mũi ${dose.doseNumber}`}
+                    accessibilityLabel={
+                      rescheduling
+                        ? `Lưu lịch mũi ${dose.doseNumber}`
+                        : `Xác nhận đã tiêm mũi ${dose.doseNumber}`
+                    }
                     accessibilityRole="button"
                     disabled={isAdministering}
                     onPress={onConfirmAdminister}
@@ -455,30 +619,43 @@ function RecordCard({
                           { color: colors.onPrimary },
                         ]}
                       >
-                        Xác nhận đã tiêm
+                        {rescheduling ? 'Lưu lịch' : 'Xác nhận đã tiêm'}
                       </Text>
                     )}
                   </Pressable>
                 </View>
               </View>
             ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Đánh dấu đã tiêm mũi ${dose.doseNumber}`}
-                disabled={isAdministering}
-                onPress={() => onReview(dose)}
-                style={({ pressed }) => [
-                  styles.administerButton,
-                  { backgroundColor: colors.primary },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text
-                  style={[styles.administerText, { color: colors.onPrimary }]}
+              <View style={styles.confirmActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Đánh dấu đã tiêm mũi ${dose.doseNumber}`}
+                  disabled={isAdministering || isLoadingMore}
+                  onPress={() => onReview(dose, 'administer')}
+                  style={({ pressed }) => [
+                    styles.administerButton,
+                    { backgroundColor: colors.primary },
+                    pressed && styles.pressed,
+                  ]}
                 >
-                  Đã tiêm
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[styles.administerText, { color: colors.onPrimary }]}
+                  >
+                    Đã tiêm
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Đổi lịch mũi ${dose.doseNumber}`}
+                  disabled={isAdministering || isLoadingMore}
+                  onPress={() => onReview(dose, 'reschedule')}
+                  style={styles.cancelButton}
+                >
+                  <Text style={[styles.cancelText, { color: colors.primary }]}>
+                    Đổi lịch
+                  </Text>
+                </Pressable>
+              </View>
             )
           ) : null}
         </View>
@@ -491,6 +668,8 @@ function CreateForm({
   colors,
   draft,
   dateError,
+  formError,
+  keyboardVisible,
   isSaving,
   onCancel,
   onChange,
@@ -500,6 +679,8 @@ function CreateForm({
   colors: MediCareColors;
   draft: CreateVaccinationRequest;
   dateError: string | null;
+  formError: string | null;
+  keyboardVisible: boolean;
   isSaving: boolean;
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<CreateVaccinationRequest>>;
@@ -511,9 +692,18 @@ function CreateForm({
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm lịch tiêm
       </Text>
+      {formError ? (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.formError, { color: colors.error }]}
+        >
+          {formError}
+        </Text>
+      ) : null}
       <Field
         colors={colors}
         label="Tên vắc-xin *"
+        disabled={isSaving}
         value={draft.vaccineName}
         onChangeText={value =>
           onChange(current => ({ ...current, vaccineName: value }))
@@ -524,6 +714,7 @@ function CreateForm({
           <Field
             colors={colors}
             label="Mũi số"
+            disabled={isSaving}
             keyboardType="number-pad"
             value={String(draft.doseNumber)}
             onChangeText={value =>
@@ -541,6 +732,7 @@ function CreateForm({
             mode="date"
             format="display-date"
             value={draft.date}
+            disabled={isSaving}
             minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
             onChange={date => {
               onChange(current => ({ ...current, date }));
@@ -570,6 +762,7 @@ function CreateForm({
       <Field
         colors={colors}
         label="Địa điểm"
+        disabled={isSaving}
         value={draft.location || ''}
         onChangeText={value =>
           onChange(current => ({ ...current, location: value }))
@@ -578,6 +771,8 @@ function CreateForm({
       <Field
         colors={colors}
         label="Ghi chú"
+        keyboardVisible={keyboardVisible}
+        disabled={isSaving}
         multiline
         value={draft.notes || ''}
         onChangeText={value =>
@@ -588,6 +783,7 @@ function CreateForm({
         <Pressable
           accessibilityLabel="Hủy thêm lịch tiêm"
           accessibilityRole="button"
+          disabled={isSaving}
           onPress={onCancel}
           style={styles.cancelButton}
         >
@@ -629,6 +825,8 @@ function Field({
   multiline,
   placeholder,
   maxLength,
+  disabled = false,
+  keyboardVisible = false,
 }: {
   colors: MediCareColors;
   label: string;
@@ -638,14 +836,33 @@ function Field({
   multiline?: boolean;
   placeholder?: string;
   maxLength?: number;
+  disabled?: boolean;
+  keyboardVisible?: boolean;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
+      <View style={styles.fieldLabelRow}>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        {keyboardVisible ? (
+          <Pressable
+            accessibilityLabel="Ẩn bàn phím"
+            accessibilityRole="button"
+            onPress={Keyboard.dismiss}
+            style={styles.keyboardDismissButton}
+          >
+            <Text
+              style={[styles.keyboardDismissText, { color: colors.primary }]}
+            >
+              Ẩn bàn phím
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <TextInput
         accessibilityLabel={label}
+        editable={!disabled}
         keyboardType={keyboardType}
         maxLength={maxLength}
         multiline={multiline}
@@ -671,17 +888,37 @@ function Empty({
   colors,
   title,
   text,
+  onAdd,
 }: {
   colors: MediCareColors;
   title: string;
-  text: string;
+  text?: string;
+  onAdd?: () => void;
 }) {
   return (
     <View style={[styles.empty, { backgroundColor: colors.surface }]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
-      <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-        {text}
-      </Text>
+      {text ? (
+        <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+          {text}
+        </Text>
+      ) : null}
+      {onAdd ? (
+        <Pressable
+          accessibilityLabel="Thêm lịch tiêm chủng"
+          accessibilityRole="button"
+          onPress={onAdd}
+          style={({ pressed }) => [
+            styles.emptyAction,
+            { backgroundColor: colors.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.saveText, { color: colors.onPrimary }]}>
+            Thêm lịch tiêm
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -769,7 +1006,20 @@ const styles = StyleSheet.create({
   formRow: { gap: spacing.sm },
   formHalf: { width: '100%' },
   field: { gap: spacing.xs },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
   fieldLabel: typography.label,
+  keyboardDismissButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  keyboardDismissText: typography.bodySmall,
   input: {
     minHeight: 48,
     borderRadius: radius.md,
@@ -784,6 +1034,7 @@ const styles = StyleSheet.create({
   },
   formActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     alignItems: 'center',
     gap: spacing.lg,
@@ -804,6 +1055,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   saveText: typography.label,
+  emptyAction: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  loadMoreButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+  },
   disabled: { opacity: 0.65 },
   pressed: { opacity: 0.78 },
   empty: { borderRadius: radius.md, padding: spacing.lg },

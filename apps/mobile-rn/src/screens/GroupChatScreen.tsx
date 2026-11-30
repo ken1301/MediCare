@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
+  FlatList,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -17,8 +18,13 @@ import {
   sendGroupChatMessage,
   type GroupChatMessage,
 } from '../api/groupChat';
-import { getMyCommunityGroups, type CommunityGroup } from '../api/community';
+import {
+  getCommunityGroupPreview,
+  getMyCommunityGroups,
+  type CommunityGroup,
+} from '../api/community';
 import { ApiError } from '../api/http';
+import { Glyph } from '../ui/Glyph';
 import {
   radius,
   spacing,
@@ -26,427 +32,762 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
+type ChatGroup = Pick<CommunityGroup, 'id' | 'name' | 'isFrozen'> &
+  Partial<Pick<CommunityGroup, 'memberCount'>>;
+
 export function GroupChatScreen({
   colors,
   accessToken,
   currentUserId,
   initialGroupId,
+  onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   currentUserId?: number;
   initialGroupId?: number;
+  onBack?: () => void;
 }) {
-  const { width, fontScale } = useWindowDimensions();
-  const compactHeader = width <= 380 || (fontScale >= 1.3 && width <= 480);
-  const [groups, setGroups] = useState<CommunityGroup[]>([]);
-  const [selectedGroup, setSelectedGroup] = useState<CommunityGroup | null>(
-    null,
-  );
-  const [messages, setMessages] = useState<GroupChatMessage[]>([]);
-  const [isGroupsLoading, setGroupsLoading] = useState(true);
-  const [isMessagesLoading, setMessagesLoading] = useState(false);
-  const [isConnected, setConnected] = useState(false);
-  const [isSending, setSending] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [groups, setGroups] = useState<ChatGroup[]>([]);
+  const [selectedId, setSelectedId] = useState<number>();
+  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const socketRef = useRef<GroupChatSocket | null>(null);
-  const reconnectAttempt = useRef(0);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const connectionGeneration = useRef(0);
+  const generation = useRef(0);
+  const loadingPage = useRef(false);
 
   const loadGroups = useCallback(async () => {
-    setGroupsLoading(true);
+    const request = ++generation.current;
+    setLoading(true);
     setError(null);
+    setGroupPickerOpen(false);
+    setSelectedId(undefined);
+    setNextPage(null);
+    loadingPage.current = false;
+    setLoadingMore(false);
     try {
       const page = await getMyCommunityGroups(accessToken);
-      const joinedGroups = page.content.filter(group => group.joined);
-      setGroups(joinedGroups);
-      setSelectedGroup(current =>
+      const joined: ChatGroup[] = page.content.filter(group => group.joined);
+      let initialError = null;
+      if (
         initialGroupId &&
-        joinedGroups.some(group => group.id === initialGroupId)
-          ? joinedGroups.find(group => group.id === initialGroupId) || null
-          : current && joinedGroups.some(group => group.id === current.id)
-          ? current
-          : joinedGroups[0] || null,
-      );
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể tải danh sách nhóm chat.',
-      );
+        !joined.some(group => group.id === initialGroupId)
+      ) {
+        try {
+          const preview = await getCommunityGroupPreview(
+            accessToken,
+            initialGroupId,
+          );
+          if (preview.joined) joined.unshift(preview);
+          else initialError = 'Bạn chưa tham gia nhóm của thông báo này.';
+        } catch {
+          initialError = 'Không thể mở nhóm của thông báo này.';
+        }
+      }
+      if (generation.current !== request) return;
+      setGroups(joined);
+      setNextPage(page.last ? null : 1);
+      setSelectedId(initialError ? undefined : initialGroupId ?? joined[0]?.id);
+      setGroupPickerOpen(Boolean(initialError));
+      setError(initialError);
+    } catch (cause) {
+      if (generation.current !== request) return;
+      setGroups([]);
+      setError(errorMessage(cause, 'Không thể tải danh sách nhóm chat.'));
     } finally {
-      setGroupsLoading(false);
+      if (generation.current === request) setLoading(false);
     }
   }, [accessToken, initialGroupId]);
 
   useEffect(() => {
     loadGroups();
+    return () => {
+      generation.current += 1;
+    };
   }, [loadGroups]);
 
-  const connect = useCallback(
-    (groupId: number, generation: number) => {
-      socketRef.current?.disconnect();
-      const socket = new GroupChatSocket();
-      socketRef.current = socket;
-      socket.connect(accessToken, groupId, {
-        onConnected: () => {
-          if (generation !== connectionGeneration.current) return;
-          reconnectAttempt.current = 0;
-          setConnected(true);
-          setError(null);
-        },
-        onDisconnected: () => {
-          if (generation !== connectionGeneration.current) return;
-          setConnected(false);
-          if (reconnectAttempt.current >= 5) return;
-          const delay = 1000 * 2 ** reconnectAttempt.current;
-          reconnectAttempt.current += 1;
-          reconnectTimer.current = setTimeout(
-            () => connect(groupId, generation),
-            delay,
-          );
-        },
-        onMessage: message => {
-          if (generation !== connectionGeneration.current) return;
-          setMessages(current =>
-            current.some(item => item.id === message.id)
-              ? current
-              : [...current, message],
-          );
-        },
-        onError: message => {
-          if (generation === connectionGeneration.current) setError(message);
-        },
+  async function loadMoreGroups() {
+    if (nextPage === null || loadingPage.current) return;
+    const request = generation.current;
+    loadingPage.current = true;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const page = await getMyCommunityGroups(accessToken, nextPage);
+      if (generation.current !== request) return;
+      setGroups(current => {
+        const known = new Set(current.map(group => group.id));
+        return [
+          ...current,
+          ...page.content.filter(group => group.joined && !known.has(group.id)),
+        ];
       });
+      setNextPage(page.last ? null : nextPage + 1);
+    } catch (cause) {
+      if (generation.current === request)
+        setError(errorMessage(cause, 'Không thể tải thêm nhóm.'));
+    } finally {
+      if (generation.current === request) {
+        loadingPage.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }
+
+  const selected = groups.find(group => group.id === selectedId);
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        {onBack ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại"
+            onPress={onBack}
+            style={styles.backButton}
+          >
+            <Glyph name="arrowLeft" color={colors.text} size={22} />
+          </Pressable>
+        ) : null}
+        <Text
+          accessibilityRole="header"
+          style={[styles.title, { color: colors.text }]}
+        >
+          Tin nhắn nhóm
+        </Text>
+      </View>
+      {error ? (
+        <ChatFeedback
+          colors={colors}
+          message={error}
+          onRetry={groups.length ? undefined : loadGroups}
+        />
+      ) : null}
+      {loading ? (
+        <ActivityIndicator
+          accessibilityLabel="Đang tải danh sách nhóm"
+          color={colors.primary}
+          style={styles.loader}
+        />
+      ) : (
+        <>
+          {groupPickerOpen && (groups.length > 0 || nextPage !== null) ? (
+            <View>
+              <ScrollView
+                horizontal
+                contentContainerStyle={styles.groupRow}
+                showsHorizontalScrollIndicator={false}
+              >
+                {groups.map(group => (
+                  <Pressable
+                    key={group.id}
+                    accessibilityLabel={'Chọn nhóm chat ' + group.name}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: selectedId === group.id }}
+                    onPress={() => {
+                      setError(null);
+                      setSelectedId(group.id);
+                      setGroupPickerOpen(false);
+                    }}
+                    style={[
+                      styles.groupChip,
+                      {
+                        backgroundColor:
+                          selectedId === group.id
+                            ? colors.primarySoft
+                            : colors.surface,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.groupName, { color: colors.text }]}>
+                      {group.name}
+                    </Text>
+                  </Pressable>
+                ))}
+                {nextPage !== null ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Tải thêm nhóm chat"
+                    disabled={loadingMore}
+                    accessibilityState={{
+                      busy: loadingMore,
+                      disabled: loadingMore,
+                    }}
+                    onPress={loadMoreGroups}
+                    style={styles.retryButton}
+                  >
+                    <Text style={[styles.retryText, { color: colors.primary }]}>
+                      {loadingMore ? 'Đang tải…' : 'Tải thêm nhóm'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </ScrollView>
+            </View>
+          ) : null}
+          {selected ? (
+            <GroupChatRoom
+              key={selected.id}
+              colors={colors}
+              group={selected}
+              accessToken={accessToken}
+              currentUserId={currentUserId}
+              canChangeGroup={groups.length > 1 || nextPage !== null}
+              groupPickerOpen={groupPickerOpen}
+              onToggleGroupPicker={() =>
+                setGroupPickerOpen(open => !open)
+              }
+            />
+          ) : (
+            <Text
+              style={[
+                styles.emptyText,
+                styles.empty,
+                { color: colors.textSecondary },
+              ]}
+            >
+              {groups.length
+                ? 'Chọn một nhóm để xem tin nhắn.'
+                : 'Bạn chưa tham gia nhóm chat nào.'}
+            </Text>
+          )}
+        </>
+      )}
+    </View>
+  );
+}
+
+function GroupChatRoom({
+  group,
+  colors,
+  accessToken,
+  currentUserId,
+  canChangeGroup,
+  groupPickerOpen,
+  onToggleGroupPicker,
+}: {
+  group: ChatGroup;
+  colors: MediCareColors;
+  accessToken: string;
+  currentUserId?: number;
+  canChangeGroup: boolean;
+  groupPickerOpen: boolean;
+  onToggleGroupPicker: () => void;
+}) {
+  const [messages, setMessages] = useState<GroupChatMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [connection, setConnection] = useState<
+    'connecting' | 'live' | 'offline'
+  >('connecting');
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  const [reconnectVersion, setReconnectVersion] = useState(0);
+  const lifetime = useRef(0);
+  const historyGeneration = useRef(0);
+  const refreshing = useRef(false);
+  const historyInFlight = useRef(false);
+  const sendInFlight = useRef(false);
+  const reportInFlight = useRef(false);
+  const latestMessages = useRef(messages);
+  latestMessages.current = messages;
+  const groupId = group.id;
+
+  const refreshLatest = useCallback(
+    async (generation: number, resetHistory = false) => {
+      if (refreshing.current || lifetime.current !== generation) return;
+      refreshing.current = true;
+      setSyncError(null);
+      historyGeneration.current += 1;
+      historyInFlight.current = false;
+      setLoadingHistory(false);
+      setHistoryError(null);
+      const previouslyLoaded = new Set(
+        latestMessages.current.map(item => item.id),
+      );
+      try {
+        const page = await getGroupChatMessages(accessToken, groupId);
+        if (generation !== lifetime.current) return;
+        setMessages(current => {
+          const ids = new Set(page.content.map(item => item.id));
+          // If the latest page has no overlap, reload the window and let pagination reopen older history.
+          const receivedDuringLoad = current.filter(
+            item => !previouslyLoaded.has(item.id),
+          );
+          const hasOverlap = Array.from(previouslyLoaded).some(id =>
+            ids.has(id),
+          );
+          const oldest = page.content.at(-1);
+          const olderHistory =
+            !resetHistory && !page.last && hasOverlap && oldest
+              ? current.filter(item => compareNewestFirst(item, oldest) > 0)
+              : [];
+          return mergeMessages(
+            [...olderHistory, ...receivedDuringLoad],
+            page.content,
+          );
+        });
+        setNextPage(page.last ? null : 1);
+        setReady(true);
+      } catch (cause) {
+        if (generation !== lifetime.current) return;
+        if (
+          cause instanceof ApiError &&
+          [401, 403, 404].includes(cause.status)
+        ) {
+          setMessages([]);
+          setNextPage(null);
+          setReady(false);
+        }
+        setSyncError(errorMessage(cause, 'Không thể tải tin nhắn mới nhất.'));
+      } finally {
+        if (generation === lifetime.current) {
+          refreshing.current = false;
+          setLoading(false);
+        }
+      }
     },
-    [accessToken],
+    [accessToken, groupId],
   );
 
   useEffect(() => {
-    const group = selectedGroup;
-    if (!group) {
-      setMessages([]);
-      setConnected(false);
-      return;
-    }
-    const groupId = group.id;
-    const generation = ++connectionGeneration.current;
-    let active = true;
-    reconnectAttempt.current = 0;
-    if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-    socketRef.current?.disconnect();
-    setMessages([]);
-    setConnected(false);
-    setMessagesLoading(true);
-    setError(null);
+    const generation = ++lifetime.current;
+    refreshing.current = false;
+    historyInFlight.current = false;
+    sendInFlight.current = false;
+    reportInFlight.current = false;
+    setSending(false);
+    setReportingId(null);
+    let socket: GroupChatSocket | undefined;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    let connectDeadline: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
 
-    async function loadRoom() {
-      try {
-        const page = await getGroupChatMessages(accessToken, groupId);
-        if (!active || generation !== connectionGeneration.current) return;
-        setMessages(page.content.slice().reverse());
-        connect(groupId, generation);
-      } catch (requestError) {
-        if (!active || generation !== connectionGeneration.current) return;
-        setError(
-          requestError instanceof ApiError
-            ? requestError.message
-            : 'Không thể tải lịch sử chat nhóm.',
-        );
-      } finally {
-        if (active && generation === connectionGeneration.current) {
-          setMessagesLoading(false);
+    function connect() {
+      if (generation !== lifetime.current) return;
+      setConnection('connecting');
+      socket?.disconnect();
+      const current = new GroupChatSocket();
+      socket = current;
+      function reconnect() {
+        if (generation !== lifetime.current || socket !== current) return;
+        clearTimeout(connectDeadline);
+        current.disconnect();
+        socket = undefined;
+        setConnection('offline');
+        if (attempts < 5) {
+          reconnectTimer = setTimeout(connect, 1000 * 2 ** attempts);
+          attempts += 1;
         }
       }
+      connectDeadline = setTimeout(reconnect, 8000);
+      try {
+        current.connect(accessToken, groupId, {
+          onConnected: () => {
+            if (generation !== lifetime.current || socket !== current) return;
+            clearTimeout(connectDeadline);
+            attempts = 0;
+            setConnection('live');
+            // The HTTP history fills gaps while the socket was disconnected.
+            refreshLatest(generation);
+          },
+          onDisconnected: reconnect,
+          onMessage: message => {
+            if (generation !== lifetime.current || socket !== current) return;
+            setMessages(previous => mergeMessages(previous, [message]));
+          },
+          onError: message => {
+            if (generation === lifetime.current && socket === current)
+              setSyncError(message);
+          },
+        });
+      } catch {
+        reconnect();
+      }
     }
-    loadRoom();
-    return () => {
-      active = false;
-      connectionGeneration.current += 1;
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-      socketRef.current?.disconnect();
-      socketRef.current = null;
-      setConnected(false);
-    };
-  }, [accessToken, connect, selectedGroup]);
 
-  useEffect(
-    () => () => {
-      connectionGeneration.current += 1;
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-      socketRef.current?.disconnect();
-      socketRef.current = null;
-    },
-    [],
-  );
+    refreshLatest(generation);
+    connect();
+    const appState = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      clearTimeout(reconnectTimer);
+      clearTimeout(connectDeadline);
+      attempts = 0;
+      connect();
+    });
+    return () => {
+      lifetime.current += 1;
+      historyGeneration.current += 1;
+      clearTimeout(reconnectTimer);
+      clearTimeout(connectDeadline);
+      appState.remove();
+      socket?.disconnect();
+    };
+  }, [accessToken, groupId, reconnectVersion, refreshLatest]);
+
+  async function loadOlder() {
+    if (nextPage === null || refreshing.current || historyInFlight.current)
+      return;
+    const request = ++historyGeneration.current;
+    historyInFlight.current = true;
+    setLoadingHistory(true);
+    setHistoryError(null);
+    try {
+      const page = await getGroupChatMessages(accessToken, groupId, nextPage);
+      if (request !== historyGeneration.current) return;
+      setMessages(current => mergeMessages(current, page.content));
+      setNextPage(page.last ? null : nextPage + 1);
+    } catch (cause) {
+      if (request === historyGeneration.current)
+        setHistoryError(errorMessage(cause, 'Không thể tải tin nhắn cũ.'));
+    } finally {
+      if (request === historyGeneration.current) {
+        historyInFlight.current = false;
+        setLoadingHistory(false);
+      }
+    }
+  }
 
   async function send() {
     const content = draft.trim();
-    if (!selectedGroup || !content || isSending) return;
-    if (content.length > 2000) {
-      setError('Tin nhắn không được vượt quá 2000 ký tự.');
-      return;
-    }
+    if (!content || !ready || group.isFrozen || sendInFlight.current) return;
+    const generation = lifetime.current;
+    sendInFlight.current = true;
     setSending(true);
-    setError(null);
-    const queued = socketRef.current?.send(selectedGroup.id, content) ?? false;
-    if (queued) {
-      setDraft('');
-      setSending(false);
-      return;
-    }
+    setActionError(null);
+    setNotice(null);
     try {
-      const message = await sendGroupChatMessage(
-        accessToken,
-        selectedGroup.id,
-        content,
-      );
-      setMessages(current =>
-        current.some(item => item.id === message.id)
-          ? current
-          : [...current, message],
-      );
-      setDraft('');
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể gửi tin nhắn nhóm.',
-      );
+      const saved = await sendGroupChatMessage(accessToken, groupId, content);
+      if (generation !== lifetime.current) return;
+      setMessages(current => mergeMessages(current, [saved]));
+      setDraft(current => (current.trim() === content ? '' : current));
+    } catch (cause) {
+      if (generation === lifetime.current)
+        setActionError(
+          errorMessage(
+            cause,
+            'Chưa xác nhận được tin đã gửi. Bản nháp vẫn được giữ.',
+          ),
+        );
     } finally {
-      setSending(false);
+      if (generation === lifetime.current) {
+        sendInFlight.current = false;
+        setSending(false);
+      }
     }
   }
 
   function reportMessage(message: GroupChatMessage) {
+    const generation = lifetime.current;
+    async function report(reason: string) {
+      if (generation !== lifetime.current || reportInFlight.current) return;
+      reportInFlight.current = true;
+      setReportingId(message.id);
+      setActionError(null);
+      setNotice(null);
+      try {
+        await reportGroupChatMessage(accessToken, message.id, reason);
+        if (generation === lifetime.current)
+          setNotice('Đã gửi báo cáo tin nhắn.');
+      } catch (cause) {
+        if (generation === lifetime.current)
+          setActionError(
+            errorMessage(cause, 'Không thể gửi báo cáo tin nhắn.'),
+          );
+      } finally {
+        if (generation === lifetime.current) {
+          reportInFlight.current = false;
+          setReportingId(null);
+        }
+      }
+    }
     Alert.alert('Báo cáo tin nhắn', 'Chọn lý do báo cáo', [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Spam hoặc quảng cáo',
-        onPress: () => submitMessageReport(message.id, 'Spam hoặc quảng cáo'),
+        onPress: () => report('Spam hoặc quảng cáo'),
       },
       {
         text: 'Nội dung không phù hợp',
-        onPress: () =>
-          submitMessageReport(message.id, 'Nội dung không phù hợp'),
+        onPress: () => report('Nội dung không phù hợp'),
       },
     ]);
   }
 
-  async function submitMessageReport(messageId: number, reason: string) {
-    setError(null);
-    try {
-      await reportGroupChatMessage(accessToken, messageId, reason);
-      setError('Đã gửi báo cáo tin nhắn.');
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể gửi báo cáo tin nhắn.',
-      );
-    }
-  }
-
+  const sendDisabled =
+    !ready || Boolean(group.isFrozen) || !draft.trim() || sending;
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
-        <View style={styles.headerBody}>
+    <View style={styles.container}>
+      <View style={styles.roomHeader}>
+        <View style={styles.roomHeadingRow}>
           <Text
             accessibilityRole="header"
-            style={[styles.title, { color: colors.text }]}
+            style={[styles.roomTitle, { color: colors.text }]}
           >
-            Tin nhắn
+            {group.name}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Trò chuyện trong cộng đồng
-          </Text>
-          {compactHeader ? (
-            <Text
-              style={[
-                styles.connection,
-                { color: isConnected ? colors.success : colors.textSecondary },
-              ]}
+          {canChangeGroup ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đổi nhóm chat"
+              accessibilityState={{ expanded: groupPickerOpen }}
+              onPress={onToggleGroupPicker}
+              style={styles.roomAction}
             >
-              {isConnected
-                ? 'Đã kết nối'
-                : selectedGroup
-                ? 'Đang kết nối...'
-                : ''}
-            </Text>
+              <Text style={[styles.retryText, { color: colors.primary }]}>
+                Đổi nhóm
+              </Text>
+              <Glyph name="chevronDown" color={colors.primary} size={16} />
+            </Pressable>
           ) : null}
         </View>
-        {!compactHeader ? (
+        <View style={styles.roomMetaRow}>
           <Text
+            accessibilityLiveRegion="polite"
             style={[
               styles.connection,
-              { color: isConnected ? colors.success : colors.textSecondary },
+              {
+                color:
+                  connection === 'live' ? colors.success : colors.textSecondary,
+              },
             ]}
           >
-            {isConnected
+            {connection === 'live'
               ? 'Đã kết nối'
-              : selectedGroup
-              ? 'Đang kết nối...'
-              : ''}
+              : connection === 'offline'
+              ? 'Mất kết nối trực tiếp'
+              : 'Đang kết nối…'}
           </Text>
-        ) : null}
-      </View>
-      {error ? (
-        <View style={styles.errorRow}>
-          <Text
-            accessibilityRole="alert"
-            style={[styles.error, { color: colors.error }]}
-          >
-            {error}
-          </Text>
-          <Pressable
-            accessibilityLabel="Thử lại"
-            accessibilityRole="button"
-            onPress={loadGroups}
-            style={styles.retryButton}
-          >
-            <Text style={[styles.retryText, { color: colors.primary }]}>
-              Thử lại
-            </Text>
-          </Pressable>
+          {ready ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Làm mới tin nhắn nhóm"
+              onPress={() => refreshLatest(lifetime.current, true)}
+              style={styles.roomAction}
+            >
+              <Text style={[styles.retryText, { color: colors.primary }]}>
+                Làm mới
+              </Text>
+            </Pressable>
+          ) : null}
+          {connection === 'offline' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kết nối lại chat nhóm"
+              onPress={() => setReconnectVersion(version => version + 1)}
+              style={styles.roomAction}
+            >
+              <Text style={[styles.retryText, { color: colors.primary }]}>
+                Kết nối lại
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
+      </View>
+      {syncError ? (
+        <ChatFeedback
+          colors={colors}
+          message={syncError}
+          onRetry={() => refreshLatest(lifetime.current)}
+        />
       ) : null}
-      {isGroupsLoading ? (
-        <ActivityIndicator color={colors.primary} style={styles.loader} />
-      ) : groups.length === 0 ? (
-        <Empty colors={colors} />
+      {actionError ? (
+        <ChatFeedback colors={colors} message={actionError} />
+      ) : null}
+      {notice ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.roomMeta, styles.feedback, { color: colors.success }]}
+        >
+          {notice}
+        </Text>
+      ) : null}
+      {loading ? (
+        <ActivityIndicator
+          accessibilityLabel="Đang tải tin nhắn nhóm"
+          color={colors.primary}
+          style={styles.loader}
+        />
+      ) : !ready && messages.length === 0 ? (
+        <View style={styles.container} />
       ) : (
-        <>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.groupRow}
-          >
-            {groups.map(group => (
-              <Pressable
-                key={group.id}
-                accessibilityLabel={`Chọn nhóm chat ${group.name}`}
-                accessibilityRole="button"
-                accessibilityState={{
-                  selected: selectedGroup?.id === group.id,
-                }}
-                onPress={() => setSelectedGroup(group)}
-                style={[
-                  styles.groupChip,
-                  {
-                    backgroundColor:
-                      selectedGroup?.id === group.id
-                        ? colors.primarySoft
-                        : colors.surface,
-                  },
-                ]}
-              >
-                <Text style={[styles.groupName, { color: colors.text }]}>
-                  {group.name}
-                </Text>
-                <Text
-                  style={[styles.groupMeta, { color: colors.textSecondary }]}
-                >
-                  {group.memberCount} thành viên
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-          <View style={styles.roomHeader}>
-            <Text style={[styles.roomTitle, { color: colors.text }]}>
-              {selectedGroup?.name || 'Chọn một nhóm'}
-            </Text>
-            <Text style={[styles.roomMeta, { color: colors.textSecondary }]}>
-              Tin nhắn nhóm
-            </Text>
-          </View>
-          {isMessagesLoading ? (
-            <ActivityIndicator color={colors.primary} style={styles.loader} />
-          ) : (
-            <>
-              <ScrollView
-                contentContainerStyle={styles.messageList}
-                keyboardShouldPersistTaps="handled"
-                maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-              >
-                {messages.length === 0 ? (
-                  <Empty colors={colors} />
-                ) : (
-                  messages.map((message, index) => {
-                    const previous = messages[index - 1];
-                    const next = messages[index + 1];
-                    const groupedWithPrevious = previous
-                      ? areMessagesGrouped(
-                          previous.user.id === message.user.id,
-                          previous.createdAt,
-                          message.createdAt,
-                        )
-                      : false;
-                    const groupedWithNext = next
-                      ? areMessagesGrouped(
-                          message.user.id === next.user.id,
-                          message.createdAt,
-                          next.createdAt,
-                        )
-                      : false;
-                    return (
-                      <MessageBubble
-                        key={message.id}
-                        colors={colors}
-                        message={message}
-                        own={message.user.id === currentUserId}
-                        groupedWithPrevious={groupedWithPrevious}
-                        groupedWithNext={groupedWithNext}
-                        onReport={reportMessage}
-                      />
-                    );
-                  })
-                )}
-              </ScrollView>
-              <View
-                style={[styles.composer, { backgroundColor: colors.surface }]}
-              >
-                <TextInput
-                  accessibilityLabel="Nội dung tin nhắn nhóm"
-                  accessibilityHint="Nhập tin nhắn để gửi vào nhóm"
-                  maxLength={2000}
-                  multiline
-                  onChangeText={setDraft}
-                  placeholder="Nhập tin nhắn..."
-                  placeholderTextColor={colors.textMuted}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: colors.background,
-                      borderColor: colors.outline,
-                      color: colors.text,
-                    },
-                  ]}
-                  value={draft}
-                />
+        <FlatList
+          inverted={messages.length > 0}
+          data={messages}
+          keyExtractor={message => String(message.id)}
+          style={styles.container}
+          contentContainerStyle={styles.messageList}
+          keyboardShouldPersistTaps="handled"
+          maintainVisibleContentPosition={visibleMessagePosition}
+          ListEmptyComponent={<Empty colors={colors} />}
+          ListFooterComponent={
+            nextPage !== null ? (
+              <View style={styles.history}>
+                {historyError ? (
+                  <Text
+                    accessibilityRole="alert"
+                    style={[styles.roomMeta, { color: colors.error }]}
+                  >
+                    {historyError}
+                  </Text>
+                ) : null}
                 <Pressable
-                  accessibilityLabel="Gửi tin nhắn nhóm"
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: !draft.trim() || isSending }}
-                  disabled={!draft.trim() || isSending}
-                  accessibilityHint="Gửi tin nhắn vào nhóm"
-                  onPress={send}
-                  style={[
-                    styles.sendButton,
-                    { backgroundColor: colors.primary },
-                    (!draft.trim() || isSending) && styles.disabled,
-                  ]}
+                  accessibilityLabel="Tải tin nhắn nhóm cũ hơn"
+                  accessibilityState={{ disabled: loadingHistory }}
+                  onPress={loadOlder}
+                  disabled={loadingHistory}
+                  style={styles.retryButton}
                 >
-                  <Text style={[styles.sendText, { color: colors.onPrimary }]}>
-                    Gửi
+                  <Text style={[styles.retryText, { color: colors.primary }]}>
+                    {loadingHistory
+                      ? 'Đang tải…'
+                      : historyError
+                      ? 'Thử tải lại tin cũ'
+                      : 'Tải tin cũ hơn'}
                   </Text>
                 </Pressable>
               </View>
-            </>
+            ) : undefined
+          }
+          renderItem={({ item, index }) => (
+            <MessageBubble
+              colors={colors}
+              message={item}
+              own={item.user.id === currentUserId}
+              groupedWithPrevious={sameMessageGroup(messages[index + 1], item)}
+              groupedWithNext={sameMessageGroup(item, messages[index - 1])}
+              reportDisabled={reportingId !== null}
+              onReport={reportMessage}
+            />
           )}
-        </>
+        />
       )}
+      {group.isFrozen ? (
+        <Text
+          style={[
+            styles.roomMeta,
+            styles.feedback,
+            { color: colors.textSecondary },
+          ]}
+        >
+          Nhóm đang tạm khóa. Bạn vẫn có thể xem tin nhắn.
+        </Text>
+      ) : (
+        <View style={[styles.composer, { backgroundColor: colors.surface }]}>
+          <TextInput
+            accessibilityLabel="Nội dung tin nhắn nhóm"
+            maxLength={2000}
+            multiline
+            editable={!sending}
+            onChangeText={setDraft}
+            placeholder="Nhập tin nhắn…"
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.outline,
+                color: colors.text,
+              },
+            ]}
+            value={draft}
+          />
+          <Pressable
+            accessibilityLabel="Gửi tin nhắn nhóm"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: sendDisabled, busy: sending }}
+            disabled={sendDisabled}
+            onPress={send}
+            style={[
+              styles.sendButton,
+              { backgroundColor: colors.primary },
+              sendDisabled && styles.disabled,
+            ]}
+          >
+            <Text style={[styles.sendText, { color: colors.onPrimary }]}>
+              {sending ? 'Đang gửi…' : 'Gửi'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const visibleMessagePosition = {
+  minIndexForVisible: 0,
+  autoscrollToTopThreshold: 48,
+};
+
+function errorMessage(cause: unknown, fallback: string) {
+  return cause instanceof ApiError ? cause.message : fallback;
+}
+
+function mergeMessages(
+  current: GroupChatMessage[],
+  incoming: GroupChatMessage[],
+) {
+  const byId = new Map(current.map(message => [message.id, message]));
+  incoming.forEach(message => byId.set(message.id, message));
+  return [...byId.values()].sort(compareNewestFirst);
+}
+
+function compareNewestFirst(a: GroupChatMessage, b: GroupChatMessage) {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id;
+}
+
+function sameMessageGroup(
+  earlier?: GroupChatMessage,
+  later?: GroupChatMessage,
+) {
+  return Boolean(
+    earlier &&
+      later &&
+      areMessagesGrouped(
+        earlier.user.id === later.user.id,
+        earlier.createdAt,
+        later.createdAt,
+      ),
+  );
+}
+
+function ChatFeedback({
+  colors,
+  message,
+  onRetry,
+}: {
+  colors: MediCareColors;
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <View style={styles.errorRow}>
+      <Text
+        accessibilityRole="alert"
+        style={[styles.error, { color: colors.error }]}
+      >
+        {message}
+      </Text>
+      {onRetry ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Thử tải lại"
+          onPress={onRetry}
+          style={styles.retryButton}
+        >
+          <Text style={[styles.retryText, { color: colors.primary }]}>
+            Thử lại
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -457,6 +798,7 @@ function MessageBubble({
   own,
   groupedWithPrevious,
   groupedWithNext,
+  reportDisabled,
   onReport,
 }: {
   colors: MediCareColors;
@@ -464,6 +806,7 @@ function MessageBubble({
   own: boolean;
   groupedWithPrevious: boolean;
   groupedWithNext: boolean;
+  reportDisabled: boolean;
   onReport: (message: GroupChatMessage) => void;
 }) {
   return (
@@ -508,6 +851,8 @@ function MessageBubble({
         <Pressable
           accessibilityLabel={`Báo cáo tin nhắn của ${message.user.name}`}
           accessibilityRole="button"
+          accessibilityState={{ disabled: reportDisabled }}
+          disabled={reportDisabled}
           hitSlop={{ top: 2, bottom: 2, left: 2, right: 2 }}
           onPress={() => onReport(message)}
           style={styles.reportButton}
@@ -557,15 +902,19 @@ function formatMessageTime(value: string) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    minHeight: 70,
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  headerBody: { flex: 1, minWidth: 0 },
-  title: typography.headline,
-  subtitle: typography.bodySmall,
+  title: typography.title,
+  backButton: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   connection: typography.bodySmall,
   errorRow: {
     paddingHorizontal: spacing.lg,
@@ -581,31 +930,50 @@ const styles = StyleSheet.create({
   groupRow: {
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xs,
   },
   groupChip: {
-    minWidth: 190,
+    minWidth: 160,
     maxWidth: 280,
-    minHeight: 64,
+    minHeight: 48,
     borderRadius: radius.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
     justifyContent: 'center',
-    gap: spacing.xs,
   },
   groupName: { ...typography.label, minWidth: 0, flexShrink: 1 },
-  groupMeta: { ...typography.bodySmall, minWidth: 0, flexShrink: 1 },
   roomHeader: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.xs,
+    gap: spacing.xxs,
+  },
+  roomHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  roomTitle: { ...typography.title, minWidth: 0 },
+  roomTitle: { ...typography.section, flex: 1, minWidth: 0 },
+  roomMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xxs,
+  },
+  roomAction: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.xs,
+  },
   roomMeta: typography.bodySmall,
+  feedback: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
+  history: { alignItems: 'center', paddingVertical: spacing.xs },
   messageList: {
     padding: spacing.lg,
-    gap: 0,
     flexGrow: 1,
-    justifyContent: 'flex-end',
   },
   message: {
     maxWidth: '84%',

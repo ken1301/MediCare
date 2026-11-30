@@ -51,9 +51,10 @@ export function getVaccinations(
   accessToken: string,
   profileId: number,
   familyId?: number | null,
+  page = 0,
 ) {
   return requestJson<PageResponse<VaccinationRecord>>(
-    `/health-profiles/${profileId}/vaccinations/v2?page=0&size=50`,
+    `/health-profiles/${profileId}/vaccinations/v2?page=${page}&size=50`,
     { accessToken, familyId },
   );
 }
@@ -74,11 +75,13 @@ export function updateScheduledDose(
   accessToken: string,
   doseId: number,
   body: UpdateScheduledDoseRequest,
+  familyId?: number | null,
 ) {
   return requestJson<VaccinationRecord>(`/vaccination-doses/${doseId}`, {
     method: 'PUT',
     accessToken,
     body,
+    familyId,
   });
 }
 

@@ -1,5 +1,7 @@
 package com.medicare.backend.features.community.controller;
 
+import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
+
 import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
@@ -62,8 +64,9 @@ public class GroupCreationRequestController {
     @GetMapping("/admin/group-requests/v2")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<PageResponse<GroupCreationRequestResponse>> getAdminGroupRequestsPage(
+            @RequestParam(name = "status", required = false) GroupCreationRequestStatus status,
             @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
-        return ApiResponse.success(communityKnowledgeService.getAdminGroupRequestsPage(pageable));
+        return ApiResponse.success(communityKnowledgeService.getAdminGroupRequestsPage(pageable, status));
     }
 
     @PostMapping("/admin/group-requests/{id}/approve")

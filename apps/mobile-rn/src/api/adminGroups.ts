@@ -12,12 +12,21 @@ export type GroupCreationRequest = {
   groupType?: string;
   status: string;
   rejectionReason?: string;
+  reviewerId?: number;
+  reviewedAt?: string;
   createdAt?: string;
 };
 
-export function getAdminGroupRequests(accessToken: string, page = 0) {
+export function getAdminGroupRequests(
+  accessToken: string,
+  page = 0,
+  status?: 'PENDING',
+  size = 30,
+) {
   return requestJson<PageResponse<GroupCreationRequest>>(
-    `/admin/group-requests/v2?page=${page}&size=30`,
+    `/admin/group-requests/v2?page=${page}&size=${size}${
+      status ? `&status=${status}` : ''
+    }`,
     { accessToken },
   );
 }

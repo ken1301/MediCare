@@ -10,9 +10,11 @@ export type OverlayRoute =
   | 'vaccinations'
   | 'appointments'
   | 'booking'
+  | 'new-booking'
   | 'consultation'
   | 'growth'
   | 'medical-profile'
+  | 'personal-medical-profile'
   | 'family-chat'
   | 'doctor-verification'
   | null;

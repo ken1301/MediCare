@@ -1,4 +1,5 @@
 import React from 'react';
+import { BackHandler } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { markOnboardingCompleted } from '../src/auth/session';
 import { OnboardingScreen } from '../src/screens/OnboardingScreen';
@@ -79,5 +80,34 @@ describe('OnboardingScreen', () => {
     expect(
       renderer!.root.findByProps({ accessibilityLabel: 'Bắt đầu' }),
     ).toBeDefined();
+  });
+
+  it('uses Android Back to return to the preceding slide', async () => {
+    const listener = jest.spyOn(BackHandler, 'addEventListener');
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    try {
+      await ReactTestRenderer.act(async () => {
+        renderer = ReactTestRenderer.create(
+          <OnboardingScreen colors={colors} onComplete={jest.fn()} />,
+        );
+      });
+      await ReactTestRenderer.act(async () => {
+        renderer!.root
+          .findByProps({ accessibilityLabel: 'Tiếp theo' })
+          .props.onPress();
+      });
+      const handleBack = listener.mock.calls[0]?.[1];
+      expect(handleBack).toBeDefined();
+      await ReactTestRenderer.act(async () => {
+        expect(handleBack?.({ type: 'hardwareBackPress', timeStamp: 0 })).toBe(
+          true,
+        );
+      });
+      expect(
+        renderer!.root.findByProps({ accessibilityLabel: 'Trang 1 trên 3' }),
+      ).toBeDefined();
+    } finally {
+      listener.mockRestore();
+    }
   });
 });

@@ -15,6 +15,7 @@ import {
   type AdminDashboardStats,
 } from '../api/adminDashboard';
 import { getAdminReports } from '../api/adminModeration';
+import { getAdminGroupRequests } from '../api/adminGroups';
 import { getPendingDoctorVerifications } from '../api/doctorVerification';
 import { logoutStoredSession } from '../auth/sessionManager';
 import {
@@ -28,6 +29,11 @@ import { Glyph } from '../ui/Glyph';
 import { AdminHeader } from '../ui/AdminHeader';
 
 type IconName = 'family' | 'shield' | 'flag' | 'chart' | 'community';
+
+function pendingCountLabel(count: number | null) {
+  if (count === null) return '—';
+  return count > 999 ? '999+' : count.toLocaleString('vi-VN');
+}
 
 export function AdminLandingScreen({
   colors,
@@ -53,6 +59,7 @@ export function AdminLandingScreen({
     number | null
   >(null);
   const [pendingReports, setPendingReports] = useState<number | null>(null);
+  const [pendingGroups, setPendingGroups] = useState<number | null>(null);
   const [dashboardStats, setDashboardStats] =
     useState<AdminDashboardStats | null>(null);
   const [isLoading, setLoading] = useState(true);
@@ -61,11 +68,12 @@ export function AdminLandingScreen({
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
-    const [verificationResult, reportsResult, statsResult] =
+    const [verificationResult, reportsResult, statsResult, groupsResult] =
       await Promise.allSettled([
         getPendingDoctorVerifications(session.accessToken, 0, 1),
         getAdminReports(session.accessToken, 'PENDING', 0, 1),
         getAdminDashboardStats(session.accessToken),
+        getAdminGroupRequests(session.accessToken, 0, 'PENDING', 1),
       ]);
     const stats = statsResult.status === 'fulfilled' ? statsResult.value : null;
     setDashboardStats(stats);
@@ -79,15 +87,22 @@ export function AdminLandingScreen({
         ? reportsResult.value.totalElements
         : stats?.moderationQueueCount ?? null,
     );
+    setPendingGroups(
+      groupsResult.status === 'fulfilled'
+        ? groupsResult.value.totalElements
+        : null,
+    );
     setLoadError(
       verificationResult.status === 'rejected' ||
         reportsResult.status === 'rejected' ||
-        statsResult.status === 'rejected',
+        statsResult.status === 'rejected' ||
+        groupsResult.status === 'rejected',
     );
     if (
       verificationResult.status === 'fulfilled' ||
       reportsResult.status === 'fulfilled' ||
-      statsResult.status === 'fulfilled'
+      statsResult.status === 'fulfilled' ||
+      groupsResult.status === 'fulfilled'
     ) {
       setLastUpdatedAt(new Date());
     }
@@ -182,7 +197,7 @@ export function AdminLandingScreen({
           />
           <MetricCard
             colors={colors}
-            label={compact ? 'Bác sĩ' : 'Bác sĩ hoạt động'}
+            label="Bác sĩ"
             value={dashboardStats?.totalDoctors ?? null}
             icon="shield"
             accent={domainColors.communication.primary}
@@ -206,6 +221,7 @@ export function AdminLandingScreen({
         </View>
         <WorkRow
           colors={colors}
+          compact={compact}
           label="Duyệt hồ sơ bác sĩ"
           detail="Kiểm tra giấy tờ và phạm vi hành nghề"
           count={pendingVerifications}
@@ -216,6 +232,7 @@ export function AdminLandingScreen({
         />
         <WorkRow
           colors={colors}
+          compact={compact}
           label="Kiểm duyệt báo cáo"
           detail="Xem nội dung cộng đồng bị báo cáo"
           count={pendingReports}
@@ -224,40 +241,23 @@ export function AdminLandingScreen({
           tint={domainColors.danger.surface}
           onPress={onOpenModeration}
         />
-        <Pressable
-          accessibilityLabel="Mở quản lý hội nhóm"
-          accessibilityRole="button"
+        <WorkRow
+          colors={colors}
+          compact={compact}
+          label="Duyệt yêu cầu tạo nhóm"
+          detail="Xem đề xuất và xử lý yêu cầu"
+          count={pendingGroups}
+          icon="community"
+          accent={domainColors.community.primary}
+          tint={domainColors.community.surface}
           onPress={onOpenGroups}
-          style={[styles.groupRow, { backgroundColor: colors.surface }]}
-        >
-          <View
-            style={[
-              styles.rowIcon,
-              { backgroundColor: domainColors.community.surface },
-            ]}
-          >
-            <Glyph
-              name="community"
-              color={domainColors.community.primary}
-              size={22}
-            />
-          </View>
-          <View style={styles.rowCopy}>
-            <Text style={[styles.rowTitle, { color: colors.text }]}>
-              Quản lý hội nhóm
-            </Text>
-            <Text style={[styles.rowDetail, { color: colors.textSecondary }]}>
-              Duyệt yêu cầu và điều hành nhóm
-            </Text>
-          </View>
-          <Glyph name="arrowRight" color={colors.primary} size={18} />
-        </Pressable>
+        />
 
         <View style={[styles.trendCard, { backgroundColor: colors.surface }]}>
           <View style={styles.sectionHeading}>
             <View style={styles.sectionHeadingCopy}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Xu hướng người dùng
+                Theo dõi người dùng
               </Text>
               <Text
                 style={[styles.sectionHint, { color: colors.textSecondary }]}
@@ -306,10 +306,7 @@ function MetricCard({
       <Text style={[styles.metricValue, { color: accent }]}>
         {value === null ? '—' : value.toLocaleString('vi-VN')}
       </Text>
-      <Text
-        numberOfLines={2}
-        style={[styles.metricLabel, { color: colors.textSecondary }]}
-      >
+      <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
         {label}
       </Text>
     </Pressable>
@@ -318,6 +315,7 @@ function MetricCard({
 
 function WorkRow({
   colors,
+  compact,
   label,
   detail,
   count,
@@ -327,6 +325,7 @@ function WorkRow({
   onPress,
 }: {
   colors: MediCareColors;
+  compact: boolean;
   label: string;
   detail: string;
   count: number | null;
@@ -338,32 +337,37 @@ function WorkRow({
   return (
     <Pressable
       accessibilityLabel={`${label}. ${
-        count === null ? 'Chưa tải số lượng' : `${count} đang chờ`
+        count === null
+          ? 'Chưa tải số lượng'
+          : `${count.toLocaleString('vi-VN')} đang chờ`
       }`}
       accessibilityRole="button"
       onPress={onPress}
-      style={[styles.workRow, { backgroundColor: colors.surface }]}
+      style={[
+        styles.workRow,
+        compact && styles.workRowCompact,
+        { backgroundColor: colors.surface },
+      ]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
-        <Glyph name={icon} color={accent} size={22} />
+      <View style={[styles.rowMain, !compact && styles.rowMainWide]}>
+        <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+          <Glyph name={icon} color={accent} size={22} />
+        </View>
+        <View style={styles.rowCopy}>
+          <Text style={[styles.rowTitle, { color: colors.text }]}>{label}</Text>
+          <Text style={[styles.rowDetail, { color: colors.textSecondary }]}>
+            {detail}
+          </Text>
+        </View>
       </View>
-      <View style={styles.rowCopy}>
-        <Text style={[styles.rowTitle, { color: colors.text }]}>{label}</Text>
-        <Text
-          numberOfLines={2}
-          style={[styles.rowDetail, { color: colors.textSecondary }]}
-        >
-          {detail}
-        </Text>
-      </View>
-      <View style={styles.countColumn}>
+      <View style={compact ? styles.countSummaryCompact : styles.countColumn}>
         <View style={[styles.countBadge, { backgroundColor: tint }]}>
           <Text style={[styles.countText, { color: accent }]}>
-            {count === null ? '—' : count.toLocaleString('vi-VN')}
+            {pendingCountLabel(count)}
           </Text>
         </View>
         <Text style={[styles.countCaption, { color: colors.textMuted }]}>
-          {count === null ? 'chưa tải' : 'chờ'}
+          {count === null ? 'chưa tải' : 'đang chờ'}
         </Text>
         <Glyph name="arrowRight" color={colors.primary} size={16} />
       </View>
@@ -582,15 +586,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  groupRow: {
-    minHeight: 76,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  workRowCompact: {
+    alignItems: 'stretch',
+    flexDirection: 'column',
+    padding: spacing.md,
   },
+  rowMain: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  rowMainWide: { flex: 1, minWidth: 0 },
   rowIcon: {
     width: 44,
     height: 44,
@@ -602,9 +604,16 @@ const styles = StyleSheet.create({
   rowTitle: typography.label,
   rowDetail: typography.bodySmall,
   countColumn: { alignItems: 'center', gap: spacing.xxs },
+  countSummaryCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    marginLeft: 44 + spacing.sm,
+  },
   countBadge: {
     minWidth: 34,
-    height: 28,
+    minHeight: 28,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.xs,
     alignItems: 'center',

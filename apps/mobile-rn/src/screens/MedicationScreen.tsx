@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -29,7 +32,12 @@ import {
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
-import { todayLocalIsoDate } from './localCalendarDate';
+import {
+  displayIsoDate,
+  maskDisplayDate,
+  parseDisplayDate,
+  todayLocalIsoDate,
+} from './localCalendarDate';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import {
@@ -275,7 +283,7 @@ export function MedicationScreen({
       frequency: (medication.frequency as MedicationFrequency) || 'ONCE_DAILY',
       timesPerDay: medication.timesPerDay,
       timeSlots: medication.timeSlots,
-      startDate: medication.startDate || todayLocalIsoDate(),
+      startDate: displayIsoDate(medication.startDate || todayLocalIsoDate()),
       endDate: medication.endDate,
       notes: medication.notes,
     });
@@ -287,8 +295,14 @@ export function MedicationScreen({
     if (!canEdit) return;
     const requestContext = { accessToken, profileId, familyId, canEdit };
     if (!isCurrentContext(requestContext)) return;
-    if (!profileId || !draft.medicineName.trim() || !draft.startDate) {
+    if (!profileId || !draft.medicineName.trim()) {
       setError('Vui lòng nhập tên thuốc và ngày bắt đầu.');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+    const startDate = parseDisplayDate(draft.startDate || '');
+    if (!startDate) {
+      setError('Nhập ngày bắt đầu hợp lệ theo định dạng DD/MM/YYYY.');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
@@ -302,6 +316,7 @@ export function MedicationScreen({
     try {
       const payload = {
         ...draft,
+        startDate,
         doseQuantity: draft.doseQuantity ?? undefined,
         doseUnit:
           draft.doseQuantity != null ? draft.doseUnit || 'TABLET' : undefined,
@@ -339,7 +354,10 @@ export function MedicationScreen({
   const isScheduleEmpty = logs.length === 0 && medications.length === 0;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
       <View style={[styles.header, compactHeader && styles.headerCompact]}>
         <View style={styles.headerControls}>
           {onBack ? (
@@ -375,6 +393,7 @@ export function MedicationScreen({
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -460,7 +479,7 @@ export function MedicationScreen({
             </Text>
             {canEdit ? (
               <Pressable
-                accessibilityLabel="Tạo lịch đầu tiên"
+                accessibilityLabel="Tạo lịch uống thuốc"
                 accessibilityRole="button"
                 onPress={openCreate}
                 style={[
@@ -471,7 +490,7 @@ export function MedicationScreen({
                 <Text
                   style={[styles.createFirstText, { color: colors.onPrimary }]}
                 >
-                  Tạo lịch đầu tiên
+                  Tạo lịch uống thuốc
                 </Text>
               </Pressable>
             ) : null}
@@ -543,7 +562,7 @@ export function MedicationScreen({
       !isScheduleEmpty ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Thêm đơn thuốc"
+          accessibilityLabel="Tạo lịch uống thuốc"
           onPress={openCreate}
           style={({ pressed }) => [
             styles.fab,
@@ -554,7 +573,7 @@ export function MedicationScreen({
           <Text style={[styles.fabText, { color: colors.onPrimary }]}>+</Text>
         </Pressable>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -673,6 +692,9 @@ function MedicationCard({
         {medicationFrequencyLabel(medication.frequency)} ·{' '}
         {(medication.timeSlots || []).join(', ') || 'Chưa đặt giờ'}
       </Text>
+      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+        Bắt đầu từ {displayIsoDate(medication.startDate || '')}
+      </Text>
       {canEdit ? (
         <View style={styles.medicationActions}>
           {active ? (
@@ -749,7 +771,20 @@ function MedicationEditor({
   onChange: React.Dispatch<React.SetStateAction<MedicationCreateRequest>>;
   onSave: () => void;
 }) {
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [isUnitPickerOpen, setUnitPickerOpen] = useState(false);
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true),
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
   const frequencies: MedicationFrequency[] = [
     'ONCE_DAILY',
     'TWICE_DAILY',
@@ -760,7 +795,7 @@ function MedicationEditor({
     <View style={[styles.editor, { backgroundColor: colors.surface }]}>
       <View style={styles.editorHeader}>
         <Text style={[styles.editorTitle, { color: colors.text }]}>
-          {isEditing ? 'Chỉnh sửa đơn thuốc' : 'Thêm đơn thuốc'}
+          {isEditing ? 'Chỉnh sửa lịch uống thuốc' : 'Tạo lịch uống thuốc'}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -834,13 +869,17 @@ function MedicationEditor({
         colors={colors}
         label="Ngày bắt đầu *"
         mode="date"
-        format="iso-date"
+        format="display-date"
         value={draft.startDate}
         onChange={startDate => onChange(current => ({ ...current, startDate }))}
         onChangeText={startDate =>
-          onChange(current => ({ ...current, startDate }))
+          onChange(current => ({
+            ...current,
+            startDate: maskDisplayDate(startDate, current.startDate || ''),
+          }))
         }
-        placeholder="YYYY-MM-DD"
+        placeholder="DD/MM/YYYY"
+        keyboardType="numeric"
         maxLength={10}
       />
       <Text style={[styles.unitHint, { color: colors.textMuted }]}>
@@ -904,6 +943,7 @@ function MedicationEditor({
       <EditorField
         colors={colors}
         label="Ghi chú"
+        keyboardVisible={keyboardVisible}
         multiline
         value={draft.notes || ''}
         onChangeText={value =>
@@ -1056,6 +1096,7 @@ function EditorField({
   onChangeText,
   keyboardType,
   multiline,
+  keyboardVisible = false,
 }: {
   colors: MediCareColors;
   label: string;
@@ -1063,12 +1104,29 @@ function EditorField({
   onChangeText: (value: string) => void;
   keyboardType?: 'default' | 'decimal-pad';
   multiline?: boolean;
+  keyboardVisible?: boolean;
 }) {
   return (
     <View style={styles.editorField}>
-      <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
+      <View style={styles.editorFieldLabelRow}>
+        <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        {keyboardVisible ? (
+          <Pressable
+            accessibilityLabel="Ẩn bàn phím"
+            accessibilityRole="button"
+            onPress={Keyboard.dismiss}
+            style={styles.keyboardDismissButton}
+          >
+            <Text
+              style={[styles.keyboardDismissText, { color: colors.primary }]}
+            >
+              Ẩn bàn phím
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <TextInput
         accessibilityLabel={label}
         keyboardType={keyboardType}
@@ -1097,7 +1155,7 @@ function emptyDraft(): MedicationCreateRequest {
     frequency: 'ONCE_DAILY',
     timesPerDay: 1,
     timeSlots: ['08:00'],
-    startDate: todayLocalIsoDate(),
+    startDate: displayIsoDate(todayLocalIsoDate()),
   };
 }
 
@@ -1340,6 +1398,19 @@ const styles = StyleSheet.create({
   },
   closeText: { fontSize: 28, lineHeight: 32 },
   editorField: { gap: spacing.xs },
+  editorFieldLabelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  keyboardDismissButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  keyboardDismissText: typography.bodySmall,
   unitButton: {
     minHeight: 48,
     borderRadius: radius.md,

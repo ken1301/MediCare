@@ -2,13 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Alert,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -110,6 +114,8 @@ export function AdminUsersScreen({
   currentAdminId: number | null;
   onBack: () => void;
 }) {
+  const { width } = useWindowDimensions();
+  const compactModal = width < 360;
   const [tab, setTab] = useState<AdminUsersTab>('users');
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminUserAuditLog[]>([]);
@@ -129,8 +135,22 @@ export function AdminUsersScreen({
   const requestId = useRef(0);
   const loadingRef = useRef(false);
   const searchInputRef = useRef('');
+  const keyboardVisibleRef = useRef(false);
   const currentAdminIsKnown =
     Number.isSafeInteger(currentAdminId) && (currentAdminId ?? 0) > 0;
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
+      keyboardVisibleRef.current = true;
+    });
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardVisibleRef.current = false;
+    });
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -257,6 +277,7 @@ export function AdminUsersScreen({
 
   function openStatusAction(user: AdminUserSummary) {
     if (!currentAdminIsKnown || user.id === currentAdminId) return;
+    Keyboard.dismiss();
     setReason('');
     setActionError(null);
     setPendingAction({
@@ -275,6 +296,7 @@ export function AdminUsersScreen({
     ) {
       return;
     }
+    Keyboard.dismiss();
     setReason('');
     setActionError(null);
     setPendingAction({
@@ -342,6 +364,7 @@ export function AdminUsersScreen({
       }
       setPendingAction(null);
       setReason('');
+      Keyboard.dismiss();
     } catch (requestError) {
       setActionError(
         errorMessage(requestError, 'Không thể hoàn tất thao tác quản trị.'),
@@ -363,8 +386,40 @@ export function AdminUsersScreen({
 
   function closeAction() {
     if (submitting) return;
+    Keyboard.dismiss();
     setPendingAction(null);
+    setReason('');
     setActionError(null);
+  }
+
+  function confirmCloseAction() {
+    if (submitting) return;
+    if (!reason.trim()) {
+      closeAction();
+      return;
+    }
+
+    Alert.alert(
+      'Bỏ thao tác quản trị?',
+      'Lý do đã nhập sẽ bị xóa nếu bạn hủy.',
+      [
+        { text: 'Tiếp tục nhập', style: 'cancel' },
+        {
+          text: 'Bỏ thao tác',
+          style: 'destructive',
+          onPress: closeAction,
+        },
+      ],
+    );
+  }
+
+  function handleModalRequestClose() {
+    if (submitting) return;
+    if (Keyboard.isVisible() || keyboardVisibleRef.current) {
+      Keyboard.dismiss();
+      return;
+    }
+    confirmCloseAction();
   }
 
   const header = (
@@ -584,69 +639,84 @@ export function AdminUsersScreen({
 
       <Modal
         animationType="fade"
-        onRequestClose={closeAction}
+        onRequestClose={handleModalRequestClose}
         transparent
         visible={pendingAction !== null}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalBackdrop}
         >
-          <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {pendingAction ? actionTitle(pendingAction) : ''}
-            </Text>
-            <Text
-              style={[styles.modalDescription, { color: colors.textSecondary }]}
+          <View
+            style={[
+              styles.modalCard,
+              compactModal && styles.modalCardCompact,
+              { backgroundColor: colors.surface },
+            ]}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.modalBody}
+              contentContainerStyle={styles.modalBodyContent}
             >
-              {pendingAction
-                ? `${displayName(pendingAction.target)} · ${
-                    pendingAction.target.email
-                  }`
-                : ''}
-            </Text>
-            <Text style={[styles.reasonLabel, { color: colors.text }]}>
-              Lý do thao tác <Text style={{ color: colors.error }}>*</Text>
-            </Text>
-            <TextInput
-              accessibilityLabel="Lý do thao tác bắt buộc"
-              editable={!submitting}
-              maxLength={500}
-              multiline
-              onChangeText={value => {
-                setReason(value);
-                setActionError(null);
-              }}
-              placeholder="Nhập lý do để lưu cùng lịch sử quản trị"
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.reasonInput,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: actionError ? colors.error : colors.outline,
-                  color: colors.text,
-                },
-              ]}
-              textAlignVertical="top"
-              value={reason}
-            />
-            <Text style={[styles.reasonHint, { color: colors.textMuted }]}>
-              Bắt buộc · tối đa 500 ký tự
-            </Text>
-            {actionError ? (
-              <Text
-                accessibilityRole="alert"
-                style={[styles.feedback, { color: colors.error }]}
-              >
-                {actionError}
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                {pendingAction ? actionTitle(pendingAction) : ''}
               </Text>
-            ) : null}
+              <Text
+                style={[
+                  styles.modalDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                {pendingAction
+                  ? `${displayName(pendingAction.target)} · ${
+                      pendingAction.target.email
+                    }`
+                  : ''}
+              </Text>
+              <Text style={[styles.reasonLabel, { color: colors.text }]}>
+                Lý do thao tác <Text style={{ color: colors.error }}>*</Text>
+              </Text>
+              <TextInput
+                accessibilityLabel="Lý do thao tác bắt buộc"
+                editable={!submitting}
+                maxLength={500}
+                multiline
+                onChangeText={value => {
+                  setReason(value);
+                  setActionError(null);
+                }}
+                placeholder="Nhập lý do để lưu cùng lịch sử quản trị"
+                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.reasonInput,
+                  {
+                    backgroundColor: colors.background,
+                    borderColor: actionError ? colors.error : colors.outline,
+                    color: colors.text,
+                  },
+                ]}
+                textAlignVertical="top"
+                value={reason}
+              />
+              <Text style={[styles.reasonHint, { color: colors.textMuted }]}>
+                Bắt buộc · tối đa 500 ký tự
+              </Text>
+              {actionError ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={[styles.feedback, { color: colors.error }]}
+                >
+                  {actionError}
+                </Text>
+              ) : null}
+            </ScrollView>
             <View style={styles.modalActions}>
               <Pressable
                 accessibilityLabel="Hủy thao tác quản trị"
                 accessibilityRole="button"
                 disabled={submitting}
-                onPress={closeAction}
+                onPress={confirmCloseAction}
                 style={({ pressed }) => [
                   styles.modalSecondary,
                   { borderColor: colors.outline },
@@ -1110,16 +1180,21 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.md,
     backgroundColor: 'rgba(0, 20, 35, 0.48)',
   },
   modalCard: {
     width: '100%',
     maxWidth: 520,
+    maxHeight: '100%',
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.sm,
   },
+  modalCardCompact: { padding: spacing.md },
+  modalBody: { flexShrink: 1 },
+  modalBodyContent: { gap: spacing.sm, paddingVertical: spacing.xxs },
   modalTitle: typography.title,
   modalDescription: typography.bodySmall,
   reasonLabel: typography.label,
@@ -1137,7 +1212,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginTop: spacing.sm,
   },
   modalSecondary: {
     minHeight: 48,

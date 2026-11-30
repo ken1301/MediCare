@@ -44,6 +44,7 @@ jest.mock('../src/native/documentPicker', () => ({
 jest.mock('../src/api/community', () => ({
   createCommunityPost: jest.fn(),
   createCommunityPostComment: jest.fn(),
+  getCommunityGroupPreview: jest.fn().mockResolvedValue({ myRole: 'MEMBER' }),
   getCommunityPostComments: jest.fn(),
   getCommunityPosts: jest.fn(),
   getDiscoverCommunityGroups: jest.fn(),
@@ -236,8 +237,23 @@ describe('legacy visual hierarchy contracts', () => {
     );
   });
 
-  it('keeps Community on Cẩm nang by default and preserves Hội nhóm', async () => {
-    (getMyCommunityGroups as jest.Mock).mockResolvedValue(emptyPage);
+  it('opens joined groups first, keeps one post action, and preserves Cẩm nang', async () => {
+    const joinedGroup = {
+      id: 21,
+      name: 'Chia sẻ kinh nghiệm Nhi khoa',
+      description: 'Hỏi đáp về nhi khoa.',
+      memberCount: 3,
+      joined: true,
+      category: 'Nhi khoa',
+      isPrivate: false,
+      isFrozen: false,
+    };
+    (getMyCommunityGroups as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [joinedGroup],
+      totalElements: 1,
+      totalPages: 1,
+    });
     (getCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
     let renderer: ReactTestRenderer.ReactTestRenderer;
 
@@ -252,15 +268,54 @@ describe('legacy visual hierarchy contracts', () => {
     });
 
     expect(
-      renderer!.root.findAllByProps({ children: 'Chưa có bài viết' }),
+      renderer!.root.findAllByProps({ children: 'Nhóm đã tham gia' }),
     ).not.toHaveLength(0);
-    await ReactTestRenderer.act(() => {
+    expect(
+      renderer!.root.findAllByProps({ children: joinedGroup.name }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Hội nhóm' })
+        .findByProps({ accessibilityLabel: `Chọn nhóm ${joinedGroup.name}` })
         .props.onPress();
+      await Promise.resolve();
     });
     expect(
-      renderer!.root.findAllByProps({ children: 'Chưa tham gia nhóm nào' }),
+      renderer!.root.findAllByProps({ children: 'Chưa có bài viết' }),
+    ).not.toHaveLength(0);
+    const composerButtons = renderer!.root
+      .findAllByProps({ accessibilityLabel: 'Tạo bài viết' })
+      .filter(
+        node =>
+          typeof node.type === 'function' && node.type.name === 'Pressable',
+      );
+    expect(composerButtons).toHaveLength(1);
+    expect(composerButtons[0].props.accessibilityRole).toBe('button');
+    const composerLabels = renderer!.root
+      .findAllByProps({ children: 'Viết bài' })
+      .filter(
+        node => typeof node.type === 'function' && node.type.name === 'Text',
+      );
+    expect(composerLabels).toHaveLength(1);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Tạo bài viết' }),
+    ).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Quay lại danh sách nhóm' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Cẩm nang' })
+        .props.onPress();
+      await Promise.resolve();
+    });
+    expect(
+      renderer!.root.findAllByProps({
+        accessibilityLabel: 'Khám phá hội nhóm',
+      }),
     ).not.toHaveLength(0);
   });
 
@@ -545,7 +600,7 @@ describe('legacy visual hierarchy contracts', () => {
     ).not.toHaveLength(0);
     ReactTestRenderer.act(() => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Mở hồ sơ y tế' })
+        .findByProps({ accessibilityLabel: 'Mở hồ sơ y tế của tôi' })
         .props.onPress();
     });
     expect(openMedicalProfile).toHaveBeenCalledTimes(1);
@@ -597,13 +652,14 @@ describe('legacy visual hierarchy contracts', () => {
         ['Lịch uống thuốc', 'Lịch thuốc'].includes(node.props.children),
       ),
     ).not.toHaveLength(0);
-    expect(
-      renderer!.root.findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })
-        .props.accessibilityRole,
-    ).toBe('button');
-    expect(
-      renderer!.root.findAllByProps({ accessibilityLabel: 'Thêm đơn thuốc' }),
-    ).toHaveLength(0);
+    const createButtons = renderer!.root
+      .findAllByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
+      .filter(
+        node =>
+          typeof node.type === 'function' && node.type.name === 'Pressable',
+      );
+    expect(createButtons).toHaveLength(1);
+    expect(createButtons[0].props.accessibilityRole).toBe('button');
   });
 
   it('restores the four-tab legacy medical-profile hierarchy', async () => {

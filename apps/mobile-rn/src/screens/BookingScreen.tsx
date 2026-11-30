@@ -74,6 +74,7 @@ export function BookingScreen({
   familyId,
   canEdit,
   role,
+  startWithRequest = false,
   onBack,
   onOpenConsultation,
 }: {
@@ -85,6 +86,7 @@ export function BookingScreen({
   familyId?: number | null;
   canEdit: boolean;
   role: AuthSession['user']['role'];
+  startWithRequest?: boolean;
   onBack: () => void;
   onOpenConsultation: (booking: Booking) => void;
 }) {
@@ -102,7 +104,9 @@ export function BookingScreen({
   const [loadingMore, setLoadingMore] = useState(false);
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
-  const [isFormOpen, setFormOpen] = useState(false);
+  const [isFormOpen, setFormOpen] = useState(
+    startWithRequest && canCreatePatientBooking,
+  );
   const [selectedDoctorProfileId, setSelectedDoctorProfileId] = useState<
     number | null
   >(null);
@@ -116,11 +120,11 @@ export function BookingScreen({
   );
 
   useEffect(() => {
-    setFormOpen(false);
+    setFormOpen(startWithRequest && canCreatePatientBooking);
     setSelectedDoctorProfileId(null);
     setDraft(emptyDraft(profileId));
     setError(null);
-  }, [canEdit, profileId]);
+  }, [canCreatePatientBooking, profileId, startWithRequest]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -334,11 +338,11 @@ export function BookingScreen({
           </Text>
           {!compact ? (
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {isDoctor ? 'Quản lý yêu cầu khám' : 'Kết nối với bác sĩ'}
+              {isDoctor ? 'Quản lý yêu cầu khám' : 'Yêu cầu và lịch tư vấn'}
             </Text>
           ) : null}
         </View>
-        {canCreatePatientBooking ? (
+        {canCreatePatientBooking && !isFormOpen ? (
           <Pressable
             accessibilityLabel="Tạo yêu cầu tư vấn"
             accessibilityRole="button"
@@ -353,14 +357,6 @@ export function BookingScreen({
           </Pressable>
         ) : null}
       </View>
-      {!isDoctor ? (
-        <CareContextBanner
-          colors={colors}
-          familyName={familyName}
-          profileName={profileName}
-          canEdit={canEdit}
-        />
-      ) : null}
       {!isDoctor && profileId && !canEdit ? (
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           Hồ sơ này chỉ có quyền xem; không thể gửi yêu cầu tư vấn.
@@ -383,19 +379,38 @@ export function BookingScreen({
       ) : (
         <>
           {isFormOpen && canCreatePatientBooking ? (
-            <BookingForm
-              colors={colors}
-              doctors={doctors}
-              hasMoreDoctors={moreDoctors}
-              loadingMore={loadingMore}
-              draft={draft}
-              isSaving={isSaving}
-              onCancel={() => setFormOpen(false)}
-              onChange={setDraft}
-              onOpenDoctorProfile={setSelectedDoctorProfileId}
-              onLoadMoreDoctors={loadMoreDoctors}
-              onSave={save}
-            />
+            <>
+              <CareContextBanner
+                colors={colors}
+                familyName={familyName}
+                profileName={profileName}
+                canEdit={canEdit}
+              />
+              <BookingForm
+                colors={colors}
+                profileName={profileName}
+                doctors={doctors}
+                hasMoreDoctors={moreDoctors}
+                loadingMore={loadingMore}
+                draft={draft}
+                isSaving={isSaving}
+                onCancel={() =>
+                  startWithRequest ? onBack() : setFormOpen(false)
+                }
+                onChange={setDraft}
+                onOpenDoctorProfile={setSelectedDoctorProfileId}
+                onLoadMoreDoctors={loadMoreDoctors}
+                onSave={save}
+              />
+            </>
+          ) : null}
+          {!isDoctor && bookings.length > 0 ? (
+            <Text
+              accessibilityRole="header"
+              style={[styles.formTitle, { color: colors.text }]}
+            >
+              Yêu cầu của tất cả hồ sơ
+            </Text>
           ) : null}
           {bookings.map(item => (
             <React.Fragment key={item.id}>
@@ -461,6 +476,7 @@ export function BookingScreen({
 
 function BookingForm({
   colors,
+  profileName,
   doctors,
   hasMoreDoctors,
   loadingMore,
@@ -473,6 +489,7 @@ function BookingForm({
   onSave,
 }: {
   colors: MediCareColors;
+  profileName?: string;
   doctors: DoctorSummary[];
   hasMoreDoctors: boolean;
   loadingMore: boolean;
@@ -487,7 +504,7 @@ function BookingForm({
   return (
     <View style={[styles.form, { backgroundColor: colors.surface }]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
-        Yêu cầu tư vấn
+        {profileName ? `Đặt lịch cho ${profileName}` : 'Đặt lịch với bác sĩ'}
       </Text>
       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
         Chọn bác sĩ
@@ -747,9 +764,12 @@ function BookingCard({
                 accessibilityRole="button"
                 disabled={actionId !== null}
                 onPress={() => onAction(booking, 'approve')}
-                style={styles.actionButton}
+                style={[
+                  styles.actionButton,
+                  { backgroundColor: colors.primary },
+                ]}
               >
-                <Text style={[styles.link, { color: colors.primary }]}>
+                <Text style={[styles.link, { color: colors.onPrimary }]}>
                   Chấp nhận
                 </Text>
               </Pressable>
@@ -762,9 +782,17 @@ function BookingCard({
               }
               accessibilityRole="button"
               onPress={() => onOpenConsultation(booking)}
-              style={styles.actionButton}
+              style={[
+                styles.actionButton,
+                canOpen && { backgroundColor: colors.primary },
+              ]}
             >
-              <Text style={[styles.link, { color: colors.primary }]}>
+              <Text
+                style={[
+                  styles.link,
+                  { color: canOpen ? colors.onPrimary : colors.primary },
+                ]}
+              >
                 {canOpen ? 'Mở phòng tư vấn' : 'Xem lịch sử tư vấn'}
               </Text>
             </Pressable>
@@ -1086,7 +1114,7 @@ function statusColor(colors: MediCareColors, status: string) {
     ? colors.error
     : status === 'COMPLETED'
     ? colors.success
-    : status === 'PENDING' || status === 'APPROVED'
+    : status === 'PENDING' || status === 'APPROVED' || status === 'RESTRICTED'
     ? domainColors.appointment.primary
     : domainColors.communication.primary;
 }
@@ -1095,7 +1123,7 @@ function statusSurface(colors: MediCareColors, status: string) {
     ? domainColors.danger.surface
     : status === 'COMPLETED'
     ? domainColors.growth.surface
-    : status === 'PENDING' || status === 'APPROVED'
+    : status === 'PENDING' || status === 'APPROVED' || status === 'RESTRICTED'
     ? domainColors.appointment.surface
     : colors.primarySoft;
 }
@@ -1108,7 +1136,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  backButton: { width: 44, height: 44, justifyContent: 'center' },
+  backButton: { width: 48, height: 48, justifyContent: 'center' },
   backText: { fontSize: 36, lineHeight: 40 },
   headerBody: { flex: 1 },
   title: typography.headline,
@@ -1196,9 +1224,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   actionButton: {
-    minHeight: 44,
+    minHeight: 48,
+    minWidth: 48,
+    borderRadius: radius.sm,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   link: typography.label,
   empty: { borderRadius: radius.md, padding: spacing.lg },

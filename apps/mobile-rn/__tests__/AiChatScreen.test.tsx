@@ -97,7 +97,10 @@ describe('AI Chat RN foundation', () => {
     expect(isSafeResponse(valid, 'GENERAL', null)).toBe(true);
     expect(
       isSafeResponse(
-        { ...valid, sources: [{ ref: 'profile:1', kind: 'PROFILE', title: 'Hồ sơ' }] },
+        {
+          ...valid,
+          sources: [{ ref: 'profile:1', kind: 'PROFILE', title: 'Hồ sơ' }],
+        },
         'GENERAL',
         null,
       ),
@@ -111,7 +114,10 @@ describe('AI Chat RN foundation', () => {
     ).toBe(false);
     expect(
       isSafeResponse(
-        { ...valid, structured: { ...valid.structured, schemaVersion: 'chat.v1' } } as unknown as ChatSendResponse,
+        {
+          ...valid,
+          structured: { ...valid.structured, schemaVersion: 'chat.v1' },
+        } as unknown as ChatSendResponse,
         'GENERAL',
         null,
       ),
@@ -196,47 +202,75 @@ describe('AI Chat RN foundation', () => {
       retention: 'Synthetic only',
       privacyPolicyUrl: 'https://example.test/privacy',
     });
-    mockGetConsents.mockResolvedValue([{
-      id: 32,
-      purpose: 'AI_CHAT_MESSAGE_PROCESSING',
-      profileId: null,
-      dataCategories: [],
-      grantedAt: '2026-11-12T00:00:00Z',
-      expiresAt: '2099-01-01T00:00:00Z',
-      revokedAt: null,
-      noticeVersion: 'ai-chat-notice.v1',
-    }]);
+    mockGetConsents.mockResolvedValue([
+      {
+        id: 32,
+        purpose: 'AI_CHAT_MESSAGE_PROCESSING',
+        profileId: null,
+        dataCategories: [],
+        grantedAt: '2026-11-12T00:00:00Z',
+        expiresAt: '2099-01-01T00:00:00Z',
+        revokedAt: null,
+        noticeVersion: 'ai-chat-notice.v1',
+      },
+    ]);
     mockRevokeConsent.mockResolvedValue(undefined);
     let resolveSend!: (response: ChatSendResponse) => void;
-    mockSendMessage.mockImplementation(() => new Promise(resolve => {
-      resolveSend = resolve;
-    }));
-    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
-    await ReactTestRenderer.act(async () => {
-      renderer.root.findByType(TextInput).props.onChangeText('Câu hỏi synthetic');
+    mockSendMessage.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveSend = resolve;
+        }),
+    );
+    const renderer = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
     });
-    const sendButton = renderer.root.find(node => node.props.accessibilityLabel === 'Gửi câu hỏi');
-    ReactTestRenderer.act(() => { sendButton.props.onPress(); });
-    const privacyButton = renderer.root.find(node =>
-      node.props.accessibilityLabel === 'Quyền riêng tư và quyền đồng ý');
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByType(TextInput)
+        .props.onChangeText('Câu hỏi synthetic');
+    });
+    const sendButton = renderer.root.find(
+      node => node.props.accessibilityLabel === 'Gửi câu hỏi',
+    );
+    ReactTestRenderer.act(() => {
+      sendButton.props.onPress();
+    });
+    const privacyButton = renderer.root.find(
+      node =>
+        node.props.accessibilityLabel === 'Quyền riêng tư và quyền đồng ý',
+    );
     await ReactTestRenderer.act(async () => privacyButton.props.onPress());
-    const revokeButton = renderer.root.find(node =>
-      node.props.accessibilityLabel === 'Rút lại quyền xử lý tin nhắn');
+    const revokeButton = renderer.root.find(
+      node => node.props.accessibilityLabel === 'Rút lại quyền xử lý tin nhắn',
+    );
     await ReactTestRenderer.act(async () => revokeButton.props.onPress());
-    await ReactTestRenderer.act(async () => resolveSend({
-      conversationId: 1,
-      messageId: 2,
-      modeApplied: 'GENERAL',
-      contextProfileId: null,
-      reply: 'Phản hồi đến muộn',
-      structured: {
-        schemaVersion: 'chat.v2', intent: 'general_health', summary: 'Phản hồi đến muộn',
-        advice: [], riskLevel: 'low', followUpQuestions: [], recommendedActions: [],
-        safety: { needsDoctor: false, needsEmergency: false, disclaimer: 'Test' },
-        sourceRefs: [],
-      },
-      sources: [],
-    }));
+    await ReactTestRenderer.act(async () =>
+      resolveSend({
+        conversationId: 1,
+        messageId: 2,
+        modeApplied: 'GENERAL',
+        contextProfileId: null,
+        reply: 'Phản hồi đến muộn',
+        structured: {
+          schemaVersion: 'chat.v2',
+          intent: 'general_health',
+          summary: 'Phản hồi đến muộn',
+          advice: [],
+          riskLevel: 'low',
+          followUpQuestions: [],
+          recommendedActions: [],
+          safety: {
+            needsDoctor: false,
+            needsEmergency: false,
+            disclaimer: 'Test',
+          },
+          sourceRefs: [],
+        },
+        sources: [],
+      }),
+    );
 
     expect(visibleText(renderer)).not.toContain('Phản hồi đến muộn');
   });

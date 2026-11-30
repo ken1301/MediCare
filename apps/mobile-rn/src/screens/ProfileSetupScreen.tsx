@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -39,7 +39,7 @@ export function ProfileSetupScreen({
 }: {
   colors: MediCareColors;
   session: AuthSession;
-  onCompleted: (profileId?: number) => void;
+  onCompleted: (profileId: number) => void | Promise<void>;
 }) {
   const { height, fontScale } = useWindowDimensions();
   const isCompact = height < 640 || fontScale >= 1.3;
@@ -48,8 +48,10 @@ export function ProfileSetupScreen({
   const [gender, setGender] = useState<HealthProfileGender | null>(null);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savedProfileId = useRef<number | null>(null);
 
   async function handleSubmit() {
+    if (isSaving) return;
     const normalizedName = fullName.trim();
     const normalizedDate = parseDisplayDate(dateOfBirth);
     if (
@@ -67,23 +69,27 @@ export function ProfileSetupScreen({
 
     setError(null);
     setSaving(true);
+    let profileSaved = false;
     try {
       const payload = {
         fullName: normalizedName,
         dateOfBirth: normalizedDate,
         gender,
       };
-      const profile = session.profileId
-        ? await updateHealthProfile(
-            session.accessToken,
-            session.profileId,
-            payload,
-          )
+      const existingId = savedProfileId.current ?? session.profileId;
+      const profile = existingId
+        ? await updateHealthProfile(session.accessToken, existingId, payload)
         : await createMyHealthProfile(session.accessToken, payload);
-      onCompleted(profile.id);
+      const profileId = profile.id ?? existingId;
+      if (!profileId) throw new Error('Missing health profile ID.');
+      savedProfileId.current = profileId;
+      profileSaved = true;
+      await onCompleted(profileId);
     } catch (requestError) {
       setError(
-        requestError instanceof ApiError
+        profileSaved
+          ? 'Hồ sơ đã lưu. Chạm Tiếp tục để thử lưu lại phiên trên thiết bị.'
+          : requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tạo hồ sơ. Vui lòng thử lại.',
       );

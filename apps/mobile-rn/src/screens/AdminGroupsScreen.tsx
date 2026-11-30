@@ -30,7 +30,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
-type Mode = 'requests' | 'groups';
+type Mode = 'requests' | 'history' | 'groups';
 type PendingAction = {
   kind: 'reject' | 'freeze' | 'unfreeze';
   id: number;
@@ -66,18 +66,26 @@ export function AdminGroupsScreen({
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const loadGeneration = useRef(0);
 
   const load = useCallback(
     async (nextPage = 0, nextMode: Mode = mode) => {
+      const generation = ++loadGeneration.current;
       setLoading(true);
       setError(null);
       try {
         const result =
-          nextMode === 'requests'
-            ? await getAdminGroupRequests(accessToken, nextPage)
-            : await getGroupsForAdmin(accessToken, nextPage);
-        if (nextMode === 'requests') {
+          nextMode === 'groups'
+            ? await getGroupsForAdmin(accessToken, nextPage)
+            : await getAdminGroupRequests(
+                accessToken,
+                nextPage,
+                nextMode === 'requests' ? 'PENDING' : undefined,
+              );
+        if (generation !== loadGeneration.current) return;
+        if (nextMode !== 'groups') {
           const items = result.content as GroupCreationRequest[];
           setRequests(previous => (nextPage ? [...previous, ...items] : items));
         } else {
@@ -87,13 +95,14 @@ export function AdminGroupsScreen({
         setPage(nextPage);
         setHasMore(!result.last);
       } catch (cause) {
+        if (generation !== loadGeneration.current) return;
         setError(
           cause instanceof ApiError
             ? cause.message
             : 'Không tải được dữ liệu hội nhóm.',
         );
       } finally {
-        setLoading(false);
+        if (generation === loadGeneration.current) setLoading(false);
       }
     },
     [accessToken, mode],
@@ -101,10 +110,20 @@ export function AdminGroupsScreen({
 
   useEffect(() => {
     load(0, mode);
+    return () => {
+      loadGeneration.current += 1;
+    };
   }, [load, mode]);
 
   function selectMode(nextMode: Mode) {
+    if (mode === nextMode || actingId !== null) return;
+    loadGeneration.current += 1;
+    setLoading(true);
+    setRequests([]);
+    setGroups([]);
+    setHasMore(false);
     setPendingAction(null);
+    setExpandedId(null);
     setNotice(null);
     setMode(nextMode);
   }
@@ -129,7 +148,7 @@ export function AdminGroupsScreen({
           try {
             await approveAdminGroupRequest(accessToken, request.id);
             setNotice('Đã duyệt yêu cầu tạo nhóm.');
-            await load(0, 'requests');
+            await load(0, mode);
           } catch (cause) {
             setError(
               cause instanceof ApiError
@@ -171,7 +190,7 @@ export function AdminGroupsScreen({
           ? 'Đã tạm khóa nhóm.'
           : 'Đã mở khóa nhóm.',
       );
-      const nextMode = pendingAction.kind === 'reject' ? 'requests' : 'groups';
+      const nextMode = pendingAction.kind === 'reject' ? mode : 'groups';
       setPendingAction(null);
       setReason('');
       await load(0, nextMode);
@@ -220,8 +239,8 @@ export function AdminGroupsScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Làm mới hội nhóm"
-          accessibilityState={{ disabled: loading }}
-          disabled={loading}
+          accessibilityState={{ disabled: loading || actingId !== null }}
+          disabled={loading || actingId !== null}
           onPress={() => load(0, mode)}
           style={({ pressed }) => [
             styles.refresh,
@@ -232,8 +251,12 @@ export function AdminGroupsScreen({
           {loading ? (
             <ActivityIndicator color={colors.primary} size="small" />
           ) : (
-            <Text style={[styles.link, { color: colors.primary }]}>
-              Làm mới
+            <Text
+              allowFontScaling={false}
+              importantForAccessibility="no"
+              style={[styles.refreshGlyph, { color: colors.primary }]}
+            >
+              ↻
             </Text>
           )}
         </Pressable>
@@ -241,18 +264,24 @@ export function AdminGroupsScreen({
       <View style={styles.tabs}>
         {(
           [
-            ['requests', 'Yêu cầu tạo nhóm'],
-            ['groups', 'Nhóm đang hoạt động'],
+            ['requests', 'Chờ duyệt'],
+            ['history', 'Tất cả yêu cầu'],
+            ['groups', 'Danh sách nhóm'],
           ] as const
         ).map(([key, label]) => (
           <Pressable
             key={key}
             accessibilityRole="tab"
-            accessibilityState={{ selected: mode === key }}
+            accessibilityState={{
+              selected: mode === key,
+              disabled: actingId !== null,
+            }}
+            disabled={actingId !== null}
             accessibilityLabel={label}
             onPress={() => selectMode(key)}
             style={[
               styles.tab,
+              compact && styles.tabCompact,
               {
                 borderColor:
                   mode === key ? colors.primary : colors.surfaceMuted,
@@ -267,7 +296,7 @@ export function AdminGroupsScreen({
                 { color: mode === key ? colors.primaryStrong : colors.text },
               ]}
             >
-              {compact ? (key === 'requests' ? 'Yêu cầu' : 'Nhóm') : label}
+              {compact && key === 'groups' ? 'Danh sách' : label}
             </Text>
           </Pressable>
         ))}
@@ -338,7 +367,7 @@ export function AdminGroupsScreen({
         <ActivityIndicator color={colors.primary} />
       ) : null}
 
-      {mode === 'requests'
+      {mode !== 'groups'
         ? requests.map(item => (
             <View
               key={item.id}
@@ -380,7 +409,11 @@ export function AdminGroupsScreen({
               </Text>
               <Text style={[styles.meta, { color: colors.textMuted }]}>
                 Người gửi #{item.requesterId} ·{' '}
-                {item.groupType || item.category || 'Hội nhóm'} ·{' '}
+                {item.category ||
+                  (item.groupType === 'DOCTOR_CLINIC'
+                    ? 'Nhóm phòng khám'
+                    : 'Nhóm chuyên khoa')}{' '}
+                ·{' '}
                 {item.status === 'PENDING'
                   ? 'Chờ duyệt'
                   : item.status === 'APPROVED'
@@ -389,6 +422,66 @@ export function AdminGroupsScreen({
                   ? 'Đã từ chối'
                   : item.status}
               </Text>
+              {item.detailedPurpose ||
+              item.rejectionReason ||
+              item.reviewedAt ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Chi tiết yêu cầu ${item.name}`}
+                  accessibilityState={{ expanded: expandedId === item.id }}
+                  onPress={() =>
+                    setExpandedId(current =>
+                      current === item.id ? null : item.id,
+                    )
+                  }
+                  style={styles.disclosure}
+                >
+                  <Text style={[styles.tabText, { color: colors.primary }]}>
+                    {expandedId === item.id
+                      ? 'Thu gọn chi tiết'
+                      : 'Xem chi tiết'}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {expandedId === item.id ? (
+                <View style={styles.requestDetails}>
+                  {item.detailedPurpose ? (
+                    <>
+                      <Text style={[styles.tabText, { color: colors.text }]}>
+                        Mục đích lập nhóm
+                      </Text>
+                      <Text
+                        style={[styles.body, { color: colors.textSecondary }]}
+                      >
+                        {item.detailedPurpose}
+                      </Text>
+                    </>
+                  ) : null}
+                  {item.rejectionReason ? (
+                    <>
+                      <Text style={[styles.tabText, { color: colors.text }]}>
+                        Lý do từ chối
+                      </Text>
+                      <Text
+                        style={[styles.body, { color: colors.textSecondary }]}
+                      >
+                        {item.rejectionReason}
+                      </Text>
+                    </>
+                  ) : null}
+                  {item.reviewedAt ? (
+                    <Text
+                      style={[styles.meta, { color: colors.textSecondary }]}
+                    >
+                      Đã xử lý ngày{' '}
+                      {new Date(item.reviewedAt).toLocaleDateString('vi-VN')}
+                      {item.reviewerId
+                        ? ` · Quản trị viên #${item.reviewerId}`
+                        : ''}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               {item.status === 'PENDING' ? (
                 <View style={styles.actions}>
                   <Action
@@ -482,7 +575,7 @@ export function AdminGroupsScreen({
             </View>
           ))}
       {!loading &&
-      (mode === 'requests' ? requests.length === 0 : groups.length === 0) ? (
+      (mode === 'groups' ? groups.length === 0 : requests.length === 0) ? (
         <View style={[styles.empty, { backgroundColor: colors.surface }]}>
           <View
             style={[
@@ -505,20 +598,22 @@ export function AdminGroupsScreen({
               ? 'Chưa tải được hội nhóm'
               : mode === 'requests'
               ? 'Không có yêu cầu chờ duyệt'
+              : mode === 'history'
+              ? 'Chưa có yêu cầu tạo nhóm'
               : 'Chưa có nhóm hoạt động'}
           </Text>
-          <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
-            {error
-              ? 'Kiểm tra kết nối rồi thử làm mới.'
-              : 'Danh sách sẽ cập nhật khi có thay đổi.'}
-          </Text>
+          {error ? (
+            <Text style={[styles.emptyCopy, { color: colors.textSecondary }]}>
+              Kiểm tra kết nối rồi thử làm mới.
+            </Text>
+          ) : null}
         </View>
       ) : null}
       {hasMore ? (
         <Action
           label={loading ? 'Đang tải...' : 'Tải thêm'}
           colors={colors}
-          disabled={loading}
+          disabled={loading || actingId !== null}
           onPress={() => load(page + 1, mode)}
         />
       ) : null}
@@ -573,9 +668,17 @@ const styles = StyleSheet.create({
   back: { minWidth: 48, minHeight: 48, justifyContent: 'center' },
   title: { ...typography.title, flex: 1, minWidth: 0, flexShrink: 1 },
   link: typography.label,
-  tabs: { flexDirection: 'row', gap: spacing.xs },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  disclosure: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+  },
+  requestDetails: { gap: spacing.xs },
   tab: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 88,
+    minWidth: 0,
     minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.md,
@@ -583,6 +686,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  tabCompact: { flexBasis: 128 },
   tabText: {
     ...typography.label,
     flexShrink: 1,
@@ -597,6 +701,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  refreshGlyph: { fontSize: 26, lineHeight: 32 },
   feedback: typography.bodySmall,
   card: {
     borderWidth: 1,

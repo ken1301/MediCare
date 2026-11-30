@@ -19,6 +19,7 @@ import {
 } from './src/auth/session';
 import {
   logoutStoredSession,
+  persistCompletedProfile,
   refreshStoredSession,
   restoreStoredSession,
 } from './src/auth/sessionManager';
@@ -113,6 +114,9 @@ function App() {
   } | null>(null);
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
+  const [medicalReturn, setMedicalReturn] = useState<
+    'medical-profile' | 'personal-medical-profile' | null
+  >(null);
   const rootRoute = resolveRootRoute(session, hasOnboarded);
   const careProfile = session
     ? resolveCareProfile(session, activeFamilyId, selectedCareProfile)
@@ -124,6 +128,22 @@ function App() {
         ? activeFamilyLabel.name
         : 'Đang tải gia đình'
       : undefined);
+  const personalMedicalScope =
+    activeOverlay === 'personal-medical-profile' ||
+    medicalReturn === 'personal-medical-profile';
+  const medicalCare =
+    session && personalMedicalScope
+      ? resolveCareProfile(session, null, null)
+      : careProfile;
+  const medicalFamilyId = personalMedicalScope ? null : activeFamilyId;
+  const medicalFamilyName = personalMedicalScope
+    ? undefined
+    : activeCareFamilyName;
+
+  function closeMedicalSection() {
+    setActiveOverlay(medicalReturn);
+    setMedicalReturn(null);
+  }
   const previousAiChatContext = useRef({
     userId: session?.user.id ?? null,
     role: session?.user.role ?? null,
@@ -160,6 +180,7 @@ function App() {
     setActiveFamilyId(null);
     setSelectedCareProfile(null);
     setActiveOverlay(null);
+    setMedicalReturn(null);
     setAdminOverlay(null);
     setAuthRoute('login');
   }
@@ -196,6 +217,20 @@ function App() {
           setAdminOverlay(null);
           return true;
         }
+        if (
+          rootRoute === 'main' &&
+          activeTab === 'messages' &&
+          !activeOverlay &&
+          notificationGroupId
+        ) {
+          setNotificationGroupId(undefined);
+          return true;
+        }
+        if (rootRoute === 'main' && medicalReturn && activeOverlay !== 'ocr') {
+          setActiveOverlay(medicalReturn);
+          setMedicalReturn(null);
+          return true;
+        }
         const action = resolveBackAction({
           rootRoute,
           activeTab,
@@ -222,6 +257,8 @@ function App() {
     activeTab,
     adminOverlay,
     consultationReturnOverlay,
+    medicalReturn,
+    notificationGroupId,
     rootRoute,
     selectedBookingId,
   ]);
@@ -240,6 +277,7 @@ function App() {
         setActiveFamilyId(null);
         setSelectedCareProfile(null);
         setActiveOverlay(null);
+        setMedicalReturn(null);
         setAuthRoute('login');
         setSessionNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       }
@@ -384,9 +422,7 @@ function App() {
             </View>
             <AdminTabBar
               colors={colors}
-              selected={
-                adminOverlay === 'groups' ? null : adminOverlay ?? 'dashboard'
-              }
+              selected={adminOverlay ?? 'dashboard'}
               onSelect={tab =>
                 setAdminOverlay(tab === 'dashboard' ? null : tab)
               }
@@ -396,13 +432,18 @@ function App() {
           <ProfileSetupScreen
             colors={colors}
             session={session}
-            onCompleted={profileId =>
-              setSession({
-                ...session,
+            onCompleted={async profileId => {
+              const updated = await persistCompletedProfile(
+                session.user,
                 profileId,
-                isProfileComplete: true,
-              })
-            }
+              );
+              setSession(current =>
+                current?.user.email === updated.user.email &&
+                current.user.id === updated.user.id
+                  ? updated
+                  : current,
+              );
+            }}
           />
         ) : rootRoute === 'main' && session ? (
           <>
@@ -455,67 +496,68 @@ function App() {
               />
             ) : activeOverlay === 'medications' ? (
               <MedicationScreen
-                key={`medications-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                key={`medications-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                onBack={() => setActiveOverlay(null)}
+                onBack={closeMedicalSection}
                 onOpenOcr={
                   OCR_FEATURE_ENABLED
                     ? () => setActiveOverlay('ocr')
                     : undefined
                 }
-                profileId={careProfile.profileId}
-                familyId={activeFamilyId}
-                familyName={activeCareFamilyName}
-                profileName={careProfile.fullName}
-                canEdit={careProfile.canEdit}
+                profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                familyName={medicalFamilyName}
+                profileName={medicalCare.fullName}
+                canEdit={medicalCare.canEdit}
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay('medications')}
-                profileId={careProfile.profileId}
+                profileId={medicalCare.profileId}
               />
             ) : activeOverlay === 'vaccinations' ? (
               <VaccinationScreen
-                key={`vaccinations-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                key={`vaccinations-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                onBack={() => setActiveOverlay(null)}
-                profileId={careProfile.profileId}
-                familyId={activeFamilyId}
-                familyName={activeCareFamilyName}
-                profileName={careProfile.fullName}
-                canEdit={careProfile.canEdit}
+                onBack={closeMedicalSection}
+                profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                familyName={medicalFamilyName}
+                profileName={medicalCare.fullName}
+                canEdit={medicalCare.canEdit}
               />
             ) : activeOverlay === 'growth' ? (
               <GrowthScreen
-                key={`growth-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                key={`growth-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                onBack={() => setActiveOverlay(null)}
-                profileId={careProfile.profileId}
-                familyId={activeFamilyId}
-                familyName={activeCareFamilyName}
-                profileName={careProfile.fullName}
-                canEdit={careProfile.canEdit}
+                onBack={closeMedicalSection}
+                profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                familyName={medicalFamilyName}
+                profileName={medicalCare.fullName}
+                canEdit={medicalCare.canEdit}
               />
             ) : activeOverlay === 'appointments' ? (
               <AppointmentScreen
-                key={`appointments-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                key={`appointments-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                onBack={() => setActiveOverlay(null)}
-                profileId={careProfile.profileId}
-                familyId={activeFamilyId}
-                familyName={activeCareFamilyName}
-                profileName={careProfile.fullName}
-                canEdit={careProfile.canEdit}
+                onBack={closeMedicalSection}
+                profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                familyName={medicalFamilyName}
+                profileName={medicalCare.fullName}
+                canEdit={medicalCare.canEdit}
               />
-            ) : activeOverlay === 'booking' ? (
+            ) : activeOverlay === 'booking' ||
+              activeOverlay === 'new-booking' ? (
               <BookingScreen
-                key={`booking-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}`}
+                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={() => setActiveOverlay(null)}
@@ -525,10 +567,11 @@ function App() {
                 familyId={activeFamilyId}
                 canEdit={careProfile.canEdit}
                 role={session.user.role}
+                startWithRequest={activeOverlay === 'new-booking'}
                 onOpenConsultation={booking => {
                   setSelectedBookingId(booking.id);
                   setSelectedBookingContext(booking);
-                  setConsultationReturnOverlay('booking');
+                  setConsultationReturnOverlay(activeOverlay);
                   setActiveOverlay('consultation');
                 }}
               />
@@ -546,21 +589,34 @@ function App() {
                 role={session.user.role}
                 onBack={() => setActiveOverlay(consultationReturnOverlay)}
               />
-            ) : activeOverlay === 'medical-profile' ? (
+            ) : activeOverlay === 'medical-profile' ||
+              activeOverlay === 'personal-medical-profile' ? (
               <MedicalProfileScreen
-                key={`medical-profile-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                key={`${activeOverlay}-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                profileId={careProfile.profileId}
-                familyId={activeFamilyId}
-                familyName={activeCareFamilyName}
-                profileName={careProfile.fullName}
-                canEdit={careProfile.canEdit}
+                profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                familyName={medicalFamilyName}
+                profileName={medicalCare.fullName}
+                canEdit={medicalCare.canEdit}
                 onBack={() => setActiveOverlay(null)}
-                onOpenGrowth={() => setActiveOverlay('growth')}
-                onOpenMedication={() => setActiveOverlay('medications')}
-                onOpenAppointments={() => setActiveOverlay('appointments')}
-                onOpenVaccinations={() => setActiveOverlay('vaccinations')}
+                onOpenGrowth={() => {
+                  setMedicalReturn(activeOverlay);
+                  setActiveOverlay('growth');
+                }}
+                onOpenMedication={() => {
+                  setMedicalReturn(activeOverlay);
+                  setActiveOverlay('medications');
+                }}
+                onOpenAppointments={() => {
+                  setMedicalReturn(activeOverlay);
+                  setActiveOverlay('appointments');
+                }}
+                onOpenVaccinations={() => {
+                  setMedicalReturn(activeOverlay);
+                  setActiveOverlay('vaccinations');
+                }}
               />
             ) : activeOverlay === 'family-chat' && selectedFamilyChat ? (
               <FamilyChatScreen
@@ -592,7 +648,16 @@ function App() {
                     profileId={careProfile.profileId}
                     activeFamilyId={activeFamilyId}
                     role={session.user.role}
-                    onOpenBooking={() => setActiveOverlay('booking')}
+                    onOpenBooking={() =>
+                      setActiveOverlay(
+                        session.user.role === 'DOCTOR'
+                          ? 'booking'
+                          : 'new-booking',
+                      )
+                    }
+                    onOpenMedicalProfile={() =>
+                      setActiveOverlay('medical-profile')
+                    }
                     onOpenAiChat={() => {
                       if (session.user.role === 'USER') {
                         setActiveOverlay('ai-chat');
@@ -650,7 +715,7 @@ function App() {
                       )
                     }
                     onOpenMedicalProfile={() =>
-                      setActiveOverlay('medical-profile')
+                      setActiveOverlay('personal-medical-profile')
                     }
                     onOpenBooking={() => setActiveOverlay('booking')}
                     onOpenDoctorVerification={() =>
@@ -661,6 +726,7 @@ function App() {
                       setActiveFamilyId(null);
                       setSelectedCareProfile(null);
                       setActiveOverlay(null);
+                      setMedicalReturn(null);
                       setActiveTab('home');
                       setAuthRoute('login');
                     }}
@@ -672,12 +738,14 @@ function App() {
                       colors={colors}
                       currentUserId={session.user.id}
                       initialGroupId={notificationGroupId}
+                      onBack={() => setNotificationGroupId(undefined)}
                     />
                   ) : (
                     <MessagesScreen
                       accessToken={session.accessToken}
                       colors={colors}
                       role={session.user.role}
+                      onOpenBooking={() => setActiveOverlay('new-booking')}
                       onOpenConsultation={booking => {
                         setSelectedBookingId(booking.id);
                         setSelectedBookingContext(
@@ -720,6 +788,7 @@ function App() {
                 setActiveFamilyId(null);
                 setSelectedCareProfile(null);
                 setActiveOverlay(null);
+                setMedicalReturn(null);
                 setSession(authenticatedSession);
               }}
             />

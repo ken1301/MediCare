@@ -14,43 +14,37 @@ export type MainTab = 'home' | 'family' | 'community' | 'messages' | 'profile';
 const tabs: Array<{
   key: MainTab;
   label: string;
-  shortLabel: string;
-  smallestLabel: string;
+  compactLabel: string;
   glyph: Parameters<typeof Glyph>[0]['name'];
 }> = [
   {
     key: 'home',
     label: 'Trang chủ',
-    shortLabel: 'Nhà',
-    smallestLabel: 'Nhà',
+    compactLabel: 'Trang\nchủ',
     glyph: 'home',
   },
   {
     key: 'family',
     label: 'Gia đình',
-    shortLabel: 'Gia',
-    smallestLabel: 'Gia',
+    compactLabel: 'Gia\nđình',
     glyph: 'family',
   },
   {
     key: 'community',
     label: 'Cộng đồng',
-    shortLabel: 'Nhóm',
-    smallestLabel: 'Hội',
+    compactLabel: 'Cộng\nđồng',
     glyph: 'community',
   },
   {
     key: 'messages',
     label: 'Tin nhắn',
-    shortLabel: 'Tin',
-    smallestLabel: 'Tin',
+    compactLabel: 'Tin\nnhắn',
     glyph: 'messages',
   },
   {
     key: 'profile',
     label: 'Tôi',
-    shortLabel: 'Tôi',
-    smallestLabel: 'Tôi',
+    compactLabel: 'Tôi',
     glyph: 'profile',
   },
 ];
@@ -82,7 +76,11 @@ export function BottomTabBar({
             accessibilityState={{ selected }}
             accessibilityLabel={tab.label}
             onPress={() => onSelect(tab.key)}
-            style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.item,
+              compactLabels && styles.compactItem,
+              pressed && styles.pressed,
+            ]}
           >
             <View
               style={[
@@ -97,17 +95,12 @@ export function BottomTabBar({
               />
             </View>
             <Text
-              numberOfLines={1}
               style={[
                 styles.label,
                 { color: selected ? colors.primary : colors.textMuted },
               ]}
             >
-              {fontScale >= 1.8
-                ? tab.smallestLabel
-                : compactLabels
-                ? tab.shortLabel
-                : tab.label}
+              {compactLabels ? tab.compactLabel : tab.label}
             </Text>
           </Pressable>
         );
@@ -133,6 +126,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  compactItem: { justifyContent: 'flex-start', paddingTop: 4 },
   iconIndicator: {
     width: 58,
     height: 34,

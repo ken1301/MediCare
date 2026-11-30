@@ -74,8 +74,14 @@ export function createDependentHealthProfile(
   });
 }
 
-export function getMyHealthProfile(accessToken: string) {
-  return requestJson<HealthProfile>('/health-profiles/me', { accessToken });
+export function getMyHealthProfile(
+  accessToken: string,
+  retryOnUnauthorized = true,
+) {
+  return requestJson<HealthProfile>('/health-profiles/me', {
+    accessToken,
+    retryOnUnauthorized,
+  });
 }
 
 export function getHealthProfileById(

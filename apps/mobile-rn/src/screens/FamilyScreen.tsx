@@ -465,7 +465,10 @@ function MembersSection({
           onPress={() => onOpenAction('create')}
           style={[styles.addButton, { backgroundColor: colors.primary }]}
         >
-          <Glyph name="plus" color={colors.onPrimary} size={24} />
+          <Glyph name="plus" color={colors.onPrimary} size={20} />
+          <Text style={[styles.addLabel, { color: colors.onPrimary }]}>
+            Tạo gia đình
+          </Text>
         </Pressable>
       </View>
       {error ? (
@@ -767,13 +770,13 @@ function MembersSection({
         </View>
       ) : null}
       <Pressable
-        accessibilityLabel="Thêm gia đình"
+        accessibilityLabel="Tham gia bằng mã"
         accessibilityRole="button"
         onPress={() => onOpenAction('join')}
         style={[styles.joinButton, { borderColor: colors.surfaceMuted }]}
       >
         <Text style={[styles.joinButtonText, { color: colors.primary }]}>
-          Thêm gia đình
+          Tham gia bằng mã
         </Text>
       </Pressable>
       <Pressable
@@ -953,12 +956,17 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.section, fontSize: 20, lineHeight: 27 },
   addButton: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.pill,
+    minHeight: 48,
+    maxWidth: '60%',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
   },
+  addLabel: { ...typography.label, flexShrink: 1 },
   error: typography.bodySmall,
   actionCard: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   actionTitle: typography.title,

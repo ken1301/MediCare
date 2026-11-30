@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -84,6 +85,20 @@ export function AppointmentScreen({
     defaultAppointmentDateTime,
   );
   const [dateTimeError, setDateTimeError] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true),
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
@@ -462,9 +477,6 @@ export function AppointmentScreen({
               </Pressable>
             ) : null}
           </View>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Thời gian và địa điểm khám theo hồ sơ đang xem
-          </Text>
         </View>
         <CareContextBanner
           colors={colors}
@@ -491,6 +503,7 @@ export function AppointmentScreen({
                 draft={draft}
                 dateTime={dateTime}
                 dateTimeError={dateTimeError}
+                keyboardVisible={keyboardVisible}
                 isEditing={Boolean(editingAppointment)}
                 isSaving={isSaving}
                 onCancel={() => {
@@ -569,6 +582,7 @@ function AppointmentForm({
   draft,
   dateTime,
   dateTimeError,
+  keyboardVisible,
   isEditing,
   isSaving,
   onCancel,
@@ -580,6 +594,7 @@ function AppointmentForm({
   draft: AppointmentCreateRequest;
   dateTime: AppointmentDateTimeInput;
   dateTimeError: string | null;
+  keyboardVisible: boolean;
   isEditing: boolean;
   isSaving: boolean;
   onCancel: () => void;
@@ -672,6 +687,7 @@ function AppointmentForm({
       <Field
         colors={colors}
         label="Ghi chú"
+        keyboardVisible={keyboardVisible}
         multiline
         value={draft.notes || ''}
         maxLength={2000}
@@ -1059,6 +1075,7 @@ function Field({
   placeholder,
   keyboardType,
   maxLength,
+  keyboardVisible = false,
 }: {
   colors: MediCareColors;
   label: string;
@@ -1069,12 +1086,29 @@ function Field({
   placeholder?: string;
   keyboardType?: 'numeric';
   maxLength?: number;
+  keyboardVisible?: boolean;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
+      <View style={styles.fieldLabelRow}>
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        {keyboardVisible ? (
+          <Pressable
+            accessibilityLabel="Ẩn bàn phím"
+            accessibilityRole="button"
+            onPress={Keyboard.dismiss}
+            style={styles.keyboardDismissButton}
+          >
+            <Text
+              style={[styles.keyboardDismissText, { color: colors.primary }]}
+            >
+              Ẩn bàn phím
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <TextInput
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
@@ -1168,7 +1202,6 @@ const styles = StyleSheet.create({
   backText: { fontSize: 36, lineHeight: 40 },
   headerBody: { flex: 1, minWidth: 0 },
   title: { ...typography.title, fontSize: 20, lineHeight: 27 },
-  subtitle: { ...typography.bodySmall, marginLeft: 56 },
   addButton: {
     width: 48,
     height: 48,
@@ -1182,7 +1215,20 @@ const styles = StyleSheet.create({
   form: { borderRadius: radius.lg, padding: spacing.sm, gap: spacing.xs },
   formTitle: { ...typography.section, fontSize: 18, lineHeight: 24 },
   field: { gap: spacing.xs },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
   fieldLabel: typography.label,
+  keyboardDismissButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  keyboardDismissText: typography.bodySmall,
   fieldError: typography.bodySmall,
   input: {
     minHeight: 48,

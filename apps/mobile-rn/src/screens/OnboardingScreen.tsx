@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -49,6 +50,15 @@ export function OnboardingScreen({
   const [index, setIndex] = useState(0);
   const slide = slides[index];
   const isLastSlide = index === slides.length - 1;
+
+  useEffect(() => {
+    if (index === 0) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setIndex(current => Math.max(0, current - 1));
+      return true;
+    });
+    return () => back.remove();
+  }, [index]);
 
   async function finish() {
     try {

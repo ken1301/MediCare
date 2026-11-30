@@ -30,11 +30,13 @@ export function MessagesScreen({
   accessToken,
   colors,
   role,
+  onOpenBooking,
   onOpenConsultation,
 }: {
   accessToken: string;
   colors: MediCareColors;
   role: AuthSession['user']['role'];
+  onOpenBooking?: () => void;
   onOpenConsultation: (booking: Booking | { id: number }) => void;
 }) {
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -118,10 +120,11 @@ export function MessagesScreen({
   const active = consultations.filter(item =>
     ['ACTIVE', 'APPROVED'].includes(item.status.toUpperCase()),
   );
+  const restricted = consultations.filter(
+    item => item.status.toUpperCase() === 'RESTRICTED',
+  );
   const ended = consultations.filter(item =>
-    ['COMPLETED', 'CANCELLED', 'REJECTED', 'RESTRICTED'].includes(
-      item.status.toUpperCase(),
-    ),
+    ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(item.status.toUpperCase()),
   );
   const bookingIds = new Set(consultations.map(item => item.id));
   const inboxOnly = inbox.filter(item => !bookingIds.has(item.latestBookingId));
@@ -133,8 +136,27 @@ export function MessagesScreen({
           accessibilityRole="header"
           style={[styles.headingText, { color: colors.text }]}
         >
-          Tư vấn bác sĩ
+          Tin nhắn tư vấn
         </Text>
+        {role === 'USER' && onOpenBooking ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đặt lịch với bác sĩ"
+            onPress={onOpenBooking}
+            style={({ pressed }) => [
+              styles.requestButton,
+              { backgroundColor: colors.primarySoft },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <Glyph name="calendar" size={20} color={colors.primary} />
+            <Text
+              style={[styles.requestLabel, { color: colors.primaryStrong }]}
+            >
+              Đặt lịch với bác sĩ
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
       <ScrollView contentContainerStyle={styles.content}>
         {error ? (
@@ -260,6 +282,13 @@ export function MessagesScreen({
               bookings={active}
               colors={colors}
               heading="Đang tư vấn"
+              role={role}
+              onOpen={onOpenConsultation}
+            />
+            <BookingSection
+              bookings={restricted}
+              colors={colors}
+              heading="Đã hạn chế"
               role={role}
               onOpen={onOpenConsultation}
             />
@@ -488,18 +517,20 @@ function formatBookingDate(value: string) {
 
 function sectionColor(heading: string, colors: MediCareColors) {
   if (heading === 'Đang tư vấn') return colors.success;
-  if (heading === 'Chờ xác nhận') return domainColors.appointment.primary;
+  if (heading === 'Chờ xác nhận' || heading === 'Đã hạn chế') {
+    return domainColors.appointment.primary;
+  }
   return colors.textMuted;
 }
 
 function bookingStatusColor(booking: Booking, colors: MediCareColors) {
-  if (booking.status.toUpperCase() === 'PENDING') {
+  const status = booking.status.toUpperCase();
+  if (status === 'PENDING' || status === 'RESTRICTED') {
     return domainColors.appointment.primary;
   }
-  if (
-    canOpenConsultation(booking) &&
-    booking.status.toUpperCase() !== 'COMPLETED'
-  ) {
+  if (status === 'COMPLETED') return colors.success;
+  if (status === 'CANCELLED' || status === 'REJECTED') return colors.error;
+  if (canOpenConsultation(booking)) {
     return colors.primary;
   }
   return colors.textMuted;
@@ -521,6 +552,8 @@ function statusLabel(status: string) {
       return 'Đang tư vấn';
     case 'PENDING':
       return 'Chờ xác nhận';
+    case 'RESTRICTED':
+      return 'Đã hạn chế';
     case 'COMPLETED':
       return 'Đã kết thúc';
     case 'CANCELLED':
@@ -534,8 +567,23 @@ function statusLabel(status: string) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  heading: { paddingHorizontal: 16, paddingVertical: spacing.sm },
+  heading: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
   headingText: { ...typography.section },
+  requestButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  requestLabel: { ...typography.label, flexShrink: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   section: { gap: spacing.xs },
   sectionHeading: {

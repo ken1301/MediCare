@@ -17,23 +17,73 @@ export type GroupChatMessage = {
   user: GroupChatUser;
 };
 
-export function getGroupChatMessages(accessToken: string, groupId: number) {
-  return requestJson<PageResponse<GroupChatMessage>>(
-    `/communities/${groupId}/messages?page=0&size=50`,
-    { accessToken },
-  );
+type WireGroupChatMessage = Omit<GroupChatMessage, 'id' | 'user'> & {
+  id?: number;
+  _id?: number;
+  user: Omit<GroupChatUser, 'id'> & { id?: number; _id?: number };
+};
+
+function normalizeGroupChatMessage(
+  message: WireGroupChatMessage,
+): GroupChatMessage {
+  const id = message?.id ?? message?._id;
+  const userId = message?.user?.id ?? message?.user?._id;
+  if (
+    !id ||
+    !userId ||
+    !Number.isSafeInteger(id) ||
+    !Number.isSafeInteger(userId) ||
+    id < 1 ||
+    userId < 1 ||
+    typeof message.text !== 'string' ||
+    typeof message.createdAt !== 'string' ||
+    typeof message.user.name !== 'string'
+  ) {
+    throw new Error('Dữ liệu tin nhắn nhóm không hợp lệ.');
+  }
+  const { name, avatar, role } = message.user;
+  return {
+    id,
+    text: message.text,
+    createdAt: message.createdAt,
+    user: {
+      id: userId,
+      name,
+      ...(avatar !== undefined ? { avatar } : {}),
+      ...(role !== undefined ? { role } : {}),
+    },
+  };
 }
 
-export function sendGroupChatMessage(
+export async function getGroupChatMessages(
+  accessToken: string,
+  groupId: number,
+  page = 0,
+) {
+  const response = await requestJson<PageResponse<WireGroupChatMessage>>(
+    `/communities/${groupId}/messages?page=${page}&size=50`,
+    { accessToken },
+  );
+  return {
+    ...response,
+    content: response.content.map(normalizeGroupChatMessage),
+  };
+}
+
+export async function sendGroupChatMessage(
   accessToken: string,
   groupId: number,
   content: string,
 ) {
-  return requestJson<GroupChatMessage>(`/communities/${groupId}/messages`, {
-    method: 'POST',
-    accessToken,
-    body: { content },
-  });
+  const saved = await requestJson<WireGroupChatMessage>(
+    `/communities/${groupId}/messages`,
+    {
+      method: 'POST',
+      accessToken,
+      body: { content },
+    },
+  );
+  return normalizeGroupChatMessage(saved);
 }
 
 export function reportGroupChatMessage(
@@ -89,7 +139,9 @@ export class GroupChatSocket {
         handlers.onConnected();
       } else if (parsed.command === 'MESSAGE' && parsed.body) {
         try {
-          handlers.onMessage(JSON.parse(parsed.body) as GroupChatMessage);
+          handlers.onMessage(
+            normalizeGroupChatMessage(JSON.parse(parsed.body)),
+          );
         } catch {
           handlers.onError('Dữ liệu tin nhắn nhóm không hợp lệ.');
         }
@@ -99,21 +151,6 @@ export class GroupChatSocket {
     };
     socket.onerror = () => handlers.onError('Mất kết nối phòng chat nhóm.');
     socket.onclose = () => handlers.onDisconnected();
-  }
-
-  send(groupId: number, content: string) {
-    if (this.socket?.readyState !== WebSocket.OPEN) return false;
-    this.socket.send(
-      frame(
-        'SEND',
-        {
-          destination: `/app/group/${groupId}`,
-          'content-type': 'application/json',
-        },
-        JSON.stringify({ content }),
-      ),
-    );
-    return true;
   }
 
   disconnect() {

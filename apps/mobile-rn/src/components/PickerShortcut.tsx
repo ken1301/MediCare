@@ -7,6 +7,7 @@ import React, {
 import {
   AccessibilityInfo,
   findNodeHandle,
+  FlatList,
   Keyboard,
   Modal,
   Platform,
@@ -14,6 +15,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import DateTimePicker, {
@@ -43,6 +45,7 @@ type Props = {
   minimumDate?: Date;
   maximumDate?: Date;
   fallbackDate?: Date;
+  androidDisplay?: 'default' | 'calendar' | 'spinner';
   disabled?: boolean;
   onChangeText?: (value: string) => void;
   placeholder?: string;
@@ -53,6 +56,10 @@ type Props = {
 export type PickerShortcutHandle = {
   focusForAccessibility: () => void;
 };
+
+export function needsCompactDatePicker(width: number, fontScale: number) {
+  return (width > 0 && width <= 350) || fontScale >= 1.5;
+}
 
 /** Keeps typed input available while making the platform picker the primary path. */
 export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
@@ -67,6 +74,7 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
       minimumDate,
       maximumDate,
       fallbackDate,
+      androidDisplay,
       disabled = false,
       onChangeText,
       placeholder,
@@ -75,6 +83,14 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
     },
     ref,
   ) {
+    const { width, fontScale } = useWindowDimensions();
+    // Some Android 16 dialogs ignore the spinner display and overlap their
+    // month header at large font sizes.
+    const useCompactDate =
+      Platform.OS === 'android' &&
+      mode === 'date' &&
+      androidDisplay === undefined &&
+      needsCompactDatePicker(width, fontScale);
     const [isOpen, setOpen] = useState(false);
     const [selection, setSelection] = useState(
       () => fallbackDate || new Date(),
@@ -101,10 +117,11 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
         mode === 'date' ? minimumDate : undefined,
         mode === 'date' ? maximumDate : undefined,
       );
-      if (Platform.OS === 'android') {
+      if (Platform.OS === 'android' && !useCompactDate) {
         DateTimePickerAndroid.open({
           value: selected,
           mode,
+          display: androidDisplay,
           is24Hour: true,
           minimumDate,
           maximumDate,
@@ -204,7 +221,7 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
         ) : (
           pickerButton
         )}
-        {Platform.OS === 'ios' ? (
+        {Platform.OS === 'ios' || useCompactDate ? (
           <Modal
             animationType="slide"
             transparent
@@ -222,15 +239,27 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
                 <Text style={[styles.sheetTitle, { color: colors.text }]}>
                   {label}
                 </Text>
-                <DateTimePicker
-                  value={selection}
-                  mode={mode}
-                  display="spinner"
-                  locale="vi-VN"
-                  minimumDate={minimumDate}
-                  maximumDate={maximumDate}
-                  onValueChange={(_event, date) => setSelection(date)}
-                />
+                {useCompactDate ? (
+                  isOpen ? (
+                    <CompactDateOptions
+                      colors={colors}
+                      value={selection}
+                      minimumDate={minimumDate}
+                      maximumDate={maximumDate}
+                      onChange={setSelection}
+                    />
+                  ) : null
+                ) : (
+                  <DateTimePicker
+                    value={selection}
+                    mode={mode}
+                    display="spinner"
+                    locale="vi-VN"
+                    minimumDate={minimumDate}
+                    maximumDate={maximumDate}
+                    onValueChange={(_event, date) => setSelection(date)}
+                  />
+                )}
                 <View style={styles.actions}>
                   <Pressable
                     accessibilityLabel="Hủy chọn"
@@ -272,6 +301,136 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
   },
 );
 PickerShortcut.displayName = 'PickerShortcut';
+
+const dateParts = [
+  ['day', 'Ngày'],
+  ['month', 'Tháng'],
+  ['year', 'Năm'],
+] as const;
+
+function CompactDateOptions({
+  colors,
+  value,
+  minimumDate,
+  maximumDate,
+  onChange,
+}: {
+  colors: MediCareColors;
+  value: Date;
+  minimumDate?: Date;
+  maximumDate?: Date;
+  onChange: (date: Date) => void;
+}) {
+  const [part, setPart] = useState<(typeof dateParts)[number][0]>('day');
+  const { fontScale } = useWindowDimensions();
+  const rowHeight = Math.max(
+    48,
+    Math.ceil(typography.label.lineHeight * fontScale) + 8,
+  );
+  const year = value.getFullYear();
+  const month = value.getMonth() + 1;
+  const day = value.getDate();
+  const current = { year, month, day };
+  const firstYear = minimumDate?.getFullYear() ?? Math.min(1900, year);
+  const lastYear = maximumDate?.getFullYear() ?? Math.max(2100, year);
+  const minYear = minimumDate?.getFullYear() === year;
+  const maxYear = maximumDate?.getFullYear() === year;
+  const minMonth = minYear && minimumDate?.getMonth() === month - 1;
+  const maxMonth = maxYear && maximumDate?.getMonth() === month - 1;
+  const first = {
+    year: firstYear,
+    month: minYear && minimumDate ? minimumDate.getMonth() + 1 : 1,
+    day: minMonth && minimumDate ? minimumDate.getDate() : 1,
+  }[part];
+  const last = {
+    year: lastYear,
+    month: maxYear && maximumDate ? maximumDate.getMonth() + 1 : 12,
+    day:
+      maxMonth && maximumDate
+        ? maximumDate.getDate()
+        : new Date(year, month, 0).getDate(),
+  }[part];
+  const options = Array.from(
+    { length: last - first + 1 },
+    (_, index) => first + index,
+  );
+  const activeLabel = dateParts.find(([key]) => key === part)?.[1];
+
+  function select(option: number) {
+    const next = { ...current, [part]: option };
+    const daysInMonth = new Date(next.year, next.month, 0).getDate();
+    onChange(
+      clampPickerDate(
+        new Date(next.year, next.month - 1, Math.min(next.day, daysInMonth)),
+        minimumDate,
+        maximumDate,
+      ),
+    );
+  }
+
+  return (
+    <>
+      <View style={styles.dateParts}>
+        {dateParts.map(([key, name]) => (
+          <Pressable
+            key={key}
+            accessibilityLabel={`Đổi ${name.toLowerCase()}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: part === key }}
+            accessibilityValue={{ text: String(current[key]) }}
+            onPress={() => setPart(key)}
+            style={[
+              styles.datePart,
+              {
+                backgroundColor:
+                  part === key ? colors.primarySoft : colors.surfaceLow,
+              },
+            ]}
+          >
+            <Text style={[styles.actionText, { color: colors.text }]}>
+              {name} {current[key]}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <FlatList
+        key={part}
+        data={options}
+        keyExtractor={String}
+        initialScrollIndex={current[part] - first}
+        getItemLayout={(_, index) => ({
+          length: rowHeight,
+          offset: rowHeight * index,
+          index,
+        })}
+        style={[styles.dateList, { maxHeight: rowHeight * 4 }]}
+        renderItem={({ item }) => {
+          const selected = current[part] === item;
+          return (
+            <Pressable
+              accessibilityLabel={`${activeLabel} ${item}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => select(item)}
+              style={[
+                styles.dateOption,
+                { height: rowHeight },
+                selected && { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <Text style={[styles.actionText, { color: colors.text }]}>
+                {item}
+              </Text>
+              {selected ? (
+                <Glyph name="check" color={colors.primary} size={20} />
+              ) : null}
+            </Pressable>
+          );
+        }}
+      />
+    </>
+  );
+}
 
 const styles = StyleSheet.create({
   trigger: {
@@ -322,10 +481,34 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     padding: spacing.lg,
+    maxHeight: '95%',
   },
   sheetTitle: typography.section,
+  dateParts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginVertical: spacing.sm,
+  },
+  datePart: {
+    flexGrow: 1,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xs,
+    borderRadius: radius.sm,
+  },
+  dateList: { marginBottom: spacing.sm, flexGrow: 0, flexShrink: 1 },
+  dateOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+  },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: spacing.sm,
   },

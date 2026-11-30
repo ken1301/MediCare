@@ -64,3 +64,66 @@ it('requires a reason before an admin rejects a group request', async () => {
     'Không đủ thông tin',
   );
 });
+
+it('loads the pending queue separately and restores review details in history', async () => {
+  jest.mocked(getAdminGroupRequests).mockClear();
+  jest
+    .mocked(getAdminGroupRequests)
+    .mockImplementation(async (_token, _page, status) =>
+      status === 'PENDING'
+        ? page
+        : {
+            ...page,
+            content: [
+              {
+                id: 99,
+                requesterId: 10,
+                name: 'Nhóm đã xử lý',
+                status: 'REJECTED',
+                shortDescription: 'Giới thiệu nhóm',
+                detailedPurpose: 'Nội dung kế hoạch hoạt động',
+                rejectionReason: 'Cần bổ sung nội quy',
+              },
+            ],
+          },
+    );
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <AdminGroupsScreen
+        accessToken="synthetic-token"
+        colors={getColors('light')}
+        onBack={jest.fn()}
+      />,
+    );
+  });
+  expect(getAdminGroupRequests).toHaveBeenCalledWith(
+    'synthetic-token',
+    0,
+    'PENDING',
+  );
+  await ReactTestRenderer.act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Tất cả yêu cầu' })
+      .props.onPress();
+  });
+  expect(getAdminGroupRequests).toHaveBeenLastCalledWith(
+    'synthetic-token',
+    0,
+    undefined,
+  );
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Duyệt' }),
+  ).toHaveLength(0);
+  await ReactTestRenderer.act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Chi tiết yêu cầu Nhóm đã xử lý' })
+      .props.onPress();
+  });
+  for (const children of [
+    'Nội dung kế hoạch hoạt động',
+    'Cần bổ sung nội quy',
+  ]) {
+    expect(renderer.root.findAllByProps({ children })).not.toHaveLength(0);
+  }
+});

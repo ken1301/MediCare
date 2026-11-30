@@ -6,6 +6,7 @@ import {
   administerDose,
   createVaccination,
   getVaccinations,
+  updateScheduledDose,
 } from '../src/api/vaccination';
 import { AppointmentScreen } from '../src/screens/AppointmentScreen';
 import { GrowthScreen } from '../src/screens/GrowthScreen';
@@ -30,6 +31,7 @@ jest.mock('../src/api/vaccination', () => ({
   administerDose: jest.fn(),
   createVaccination: jest.fn(),
   getVaccinations: jest.fn(),
+  updateScheduledDose: jest.fn(),
 }));
 
 const colors = getColors('light');
@@ -89,6 +91,72 @@ describe('P1 screen source states', () => {
     ).toBeTruthy();
   });
 
+  it('keeps vaccination history visible and retries the same page after a load-more error', async () => {
+    const first = {
+      id: 1,
+      healthProfileId: 7,
+      vaccineName: 'Bản ghi đầu',
+      doses: [],
+    };
+    const second = {
+      id: 2,
+      healthProfileId: 7,
+      vaccineName: 'Bản ghi tiếp theo',
+      doses: [],
+    };
+    (getVaccinations as jest.Mock)
+      .mockResolvedValueOnce({
+        ...page([first]),
+        totalElements: 2,
+        totalPages: 2,
+        last: false,
+      })
+      .mockRejectedValueOnce(new Error('synthetic page failure'))
+      .mockResolvedValueOnce({ ...page([first, second]), page: 1 });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          colors={colors}
+          accessToken="access-token"
+          profileId={7}
+          familyId={3}
+        />,
+      );
+    });
+    const loadMore = () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Tải thêm lịch tiêm' })
+        .props.onPress();
+    await ReactTestRenderer.act(async () => loadMore());
+    expect(
+      renderer.root.findAllByProps({ children: first.vaccineName }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Không thể tải thêm lịch tiêm.',
+      }),
+    ).not.toHaveLength(0);
+    await ReactTestRenderer.act(async () => loadMore());
+    expect(getVaccinations).toHaveBeenNthCalledWith(2, 'access-token', 7, 3, 1);
+    expect(getVaccinations).toHaveBeenNthCalledWith(3, 'access-token', 7, 3, 1);
+    expect(
+      renderer.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          node.props.children === first.vaccineName,
+      ),
+    ).toHaveLength(1);
+    expect(
+      renderer.root.findAllByProps({ children: second.vaccineName }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Tải thêm lịch tiêm',
+      }),
+    ).toHaveLength(0);
+  });
+
   it('requires review and a valid actual date before recording a vaccine dose', async () => {
     (getVaccinations as jest.Mock).mockResolvedValue(
       page([
@@ -100,7 +168,19 @@ describe('P1 screen source states', () => {
         },
       ]),
     );
-    (administerDose as jest.Mock).mockResolvedValue({ id: 3 });
+    jest.mocked(administerDose).mockResolvedValue({
+      id: 3,
+      healthProfileId: 7,
+      vaccineName: 'Vắc-xin thử nghiệm',
+      doses: [
+        {
+          id: 12,
+          doseNumber: 1,
+          status: 'COMPLETED',
+          dateAdministered: '2026-01-01',
+        },
+      ],
+    });
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -150,6 +230,72 @@ describe('P1 screen source states', () => {
       },
       undefined,
     );
+  });
+
+  it('reschedules an upcoming dose in the selected family and keeps the returned record visible', async () => {
+    const dose = {
+      id: 12,
+      doseNumber: 1,
+      status: 'PENDING' as const,
+      scheduledDate: '2030-01-01',
+      location: 'Phòng khám thử nghiệm',
+    };
+    const record = {
+      id: 3,
+      healthProfileId: 7,
+      vaccineName: 'Vắc-xin thử nghiệm',
+      doses: [dose],
+    };
+    jest.mocked(getVaccinations).mockResolvedValue(page([record]));
+    jest.mocked(updateScheduledDose).mockResolvedValue({
+      ...record,
+      doses: [{ ...dose, scheduledDate: '2030-12-31' }],
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <VaccinationScreen
+          accessToken="access-token"
+          colors={colors}
+          profileId={7}
+          familyId={3}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Đổi lịch mũi 1' })
+        .props.onPress();
+    });
+    const dateField = () =>
+      renderer.root.findByProps({ accessibilityLabel: 'Ngày dự kiến mũi 1 *' });
+    const save = () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Lưu lịch mũi 1' })
+        .props.onPress();
+    expect(dateField().props.value).toBe('01/01/2030');
+    await ReactTestRenderer.act(() =>
+      dateField().props.onChangeText('01/01/2020'),
+    );
+    await ReactTestRenderer.act(async () => save());
+    expect(updateScheduledDose).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(() =>
+      dateField().props.onChangeText('31/12/2030'),
+    );
+    await ReactTestRenderer.act(async () => save());
+    expect(updateScheduledDose).toHaveBeenCalledWith(
+      'access-token',
+      12,
+      {
+        scheduledDate: '2030-12-31',
+        location: dose.location,
+        notes: undefined,
+      },
+      3,
+    );
+    expect(
+      renderer.root.findAllByProps({ children: '31/12/2030' }),
+    ).not.toHaveLength(0);
   });
 
   it('shows a local scheduled date and sends backend LocalDate only after validation', async () => {

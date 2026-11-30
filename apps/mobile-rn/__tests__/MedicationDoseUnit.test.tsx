@@ -6,6 +6,7 @@ import {
   getTodayMedicationLogs,
 } from '../src/api/medication';
 import { MedicationScreen } from '../src/screens/MedicationScreen';
+import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/medication', () => ({
@@ -42,7 +43,7 @@ async function openMedicationEditor() {
   });
   await ReactTestRenderer.act(() => {
     renderer.root
-      .findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })
+      .findByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
       .props.onPress();
   });
   return renderer;
@@ -85,6 +86,9 @@ describe('medication dose quantity and unit', () => {
       22,
       expect.objectContaining({ doseQuantity: 1.5, doseUnit: 'ML' }),
       undefined,
+    );
+    expect((createMedication as jest.Mock).mock.calls[0][2].startDate).toBe(
+      todayLocalIsoDate(),
     );
   });
 

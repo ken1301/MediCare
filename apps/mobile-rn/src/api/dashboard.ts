@@ -6,6 +6,7 @@ export type DashboardTask = {
   time?: string;
   memberName?: string;
   referenceId?: number;
+  profileId?: number;
 };
 
 export type DashboardOverview = {

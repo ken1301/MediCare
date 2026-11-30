@@ -218,7 +218,7 @@ export function ProfileScreen({
       </View>
 
       <Pressable
-        accessibilityLabel="Mở hồ sơ y tế"
+        accessibilityLabel="Mở hồ sơ y tế của tôi"
         accessibilityRole="button"
         onPress={onOpenMedicalProfile}
         style={({ pressed }) => [
@@ -234,7 +234,7 @@ export function ProfileScreen({
         <IconTile domain="brand" icon="heartOutline" />
         <View style={styles.flex}>
           <Text style={[styles.medicalTitle, { color: colors.text }]}>
-            Hồ sơ y tế
+            Hồ sơ y tế của tôi
           </Text>
           <Text style={[styles.medicalSubtitle, { color: colors.textMuted }]}>
             Xem tiền sử, dị ứng và nhóm máu

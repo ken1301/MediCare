@@ -39,6 +39,10 @@ public interface GroupCreationRequestRepository extends JpaRepository<GroupCreat
     Page<GroupCreationRequest> findPageOrderByCreatedAtDesc(Pageable pageable);
 
     @EntityGraph(attributePaths = {"requester", "reviewer"})
+    Page<GroupCreationRequest> findByStatusOrderByCreatedAtDescIdDesc(
+            GroupCreationRequestStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"requester", "reviewer"})
     @Query(
             value = "select request from GroupCreationRequest request where request.requester.id = :requesterId order by request.createdAt desc, request.id desc",
             countQuery = "select count(request) from GroupCreationRequest request where request.requester.id = :requesterId"

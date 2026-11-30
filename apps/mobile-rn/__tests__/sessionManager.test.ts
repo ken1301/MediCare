@@ -5,11 +5,16 @@ jest.mock('../src/api/auth', () => ({
 }));
 
 jest.mock('../src/auth/google', () => ({ signOutGoogle: jest.fn() }));
+jest.mock('../src/api/healthProfile', () => ({
+  getMyHealthProfile: jest.fn(),
+}));
 
 import { getCurrentUser, logout, refreshSession } from '../src/api/auth';
 import type { AuthSession } from '../src/api/auth';
+import { getMyHealthProfile } from '../src/api/healthProfile';
 import {
   logoutStoredSession,
+  persistCompletedProfile,
   refreshStoredSession,
   restoreStoredSession,
 } from '../src/auth/sessionManager';
@@ -55,6 +60,56 @@ describe('session refresh coordinator', () => {
     expect(first).toEqual(nextSession);
     expect(second).toEqual(nextSession);
     expect(refreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores profile completion without reverting rotated credentials', async () => {
+    await saveSession(currentSession);
+    (refreshSession as jest.Mock).mockResolvedValue(nextSession);
+    const refresh = refreshStoredSession();
+
+    await expect(
+      persistCompletedProfile(currentSession.user, 7),
+    ).resolves.toEqual({
+      ...nextSession,
+      profileId: 7,
+      isProfileComplete: true,
+    });
+    await refresh;
+    await expect(loadSession()).resolves.toMatchObject({
+      refreshToken: nextSession.refreshToken,
+      profileId: 7,
+      isProfileComplete: true,
+    });
+  });
+
+  it('repairs a stale incomplete session only if the personal profile is complete', async () => {
+    const staleSession = {
+      ...currentSession,
+      profileId: 7,
+      isProfileComplete: false,
+    };
+    await saveSession(staleSession);
+    (getCurrentUser as jest.Mock).mockResolvedValue(currentSession.user);
+    (getMyHealthProfile as jest.Mock)
+      .mockResolvedValueOnce({ id: 7, dateOfBirth: null, gender: 'OTHER' })
+      .mockResolvedValueOnce({
+        id: 7,
+        dateOfBirth: '2000-01-02',
+        gender: 'OTHER',
+      });
+
+    await expect(restoreStoredSession()).resolves.toEqual(staleSession);
+    await expect(restoreStoredSession()).resolves.toMatchObject({
+      profileId: 7,
+      isProfileComplete: true,
+    });
+    expect(getMyHealthProfile).toHaveBeenCalledWith(
+      currentSession.accessToken,
+      false,
+    );
+    await expect(loadSession()).resolves.toMatchObject({
+      isProfileComplete: true,
+    });
   });
 
   it('refreshes an expired access token during session restore', async () => {

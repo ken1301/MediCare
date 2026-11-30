@@ -25,7 +25,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
-import { radius, spacing, typography, uiColors } from '../theme/tokens';
+import { radius, spacing, typography } from '../theme/tokens';
 import { canSeeAiChatEntry } from '../navigation/guards';
 
 type HomeScreenProps = {
@@ -42,6 +42,7 @@ type HomeScreenProps = {
   onOpenAppointment: () => void;
   onOpenVaccination: () => void;
   onOpenBooking: () => void;
+  onOpenMedicalProfile?: () => void;
   onOpenAiChat?: () => void;
 };
 
@@ -65,10 +66,12 @@ function PatientHomeScreen({
   onOpenMedicine,
   onOpenAppointment,
   onOpenVaccination,
+  onOpenBooking,
+  onOpenMedicalProfile,
   onOpenAiChat,
 }: HomeScreenProps) {
   const { width, fontScale } = useWindowDimensions();
-  const compactLayout = width < 390 || fontScale >= 1.3;
+  const compactLayout = width < 350 || fontScale >= 1.3;
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
   const [familyName, setFamilyName] = useState('Gia đình');
   const [familyMemberCount, setFamilyMemberCount] = useState<number | null>(
@@ -76,6 +79,8 @@ function PatientHomeScreen({
   );
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [day, setDay] = useState<'today' | 'tomorrow'>('today');
+  const [showAll, setShowAll] = useState(false);
   const requestGeneration = useRef(0);
 
   const load = useCallback(async () => {
@@ -92,6 +97,11 @@ function PatientHomeScreen({
         ? families.find(family => family.id === activeFamilyId)
         : undefined;
       if (generation !== requestGeneration.current) return;
+      if (activeFamilyId && !currentFamily) {
+        setFamilyName('Gia đình không còn khả dụng');
+        setError('Hãy chọn lại gia đình để xem lịch chăm sóc.');
+        return;
+      }
       setFamilyName(
         currentFamily?.name ??
           (families.length ? 'Hồ sơ cá nhân' : 'Chưa có gia đình'),
@@ -129,41 +139,28 @@ function PatientHomeScreen({
 
   const todayTasks = dashboard?.todayTasks ?? [];
   const tomorrowTasks = dashboard?.tomorrowTasks ?? [];
-  const medicationCount = todayTasks.filter(
-    task => task.type === 'MEDICATION',
-  ).length;
-  const appointmentCount = todayTasks.filter(
-    task => task.type === 'APPOINTMENT',
-  ).length;
-  const vaccinationCount = todayTasks.filter(
-    task => task.type === 'VACCINATION',
-  ).length;
-  const hasTasks = todayTasks.length > 0;
-  const taskSummary = [
-    medicationCount ? `${medicationCount} lịch thuốc` : null,
-    appointmentCount ? `${appointmentCount} lịch hẹn` : null,
-    vaccinationCount ? `${vaccinationCount} mũi tiêm` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const statusTitle = isLoading
-    ? 'Đang cập nhật lịch hôm nay'
-    : error
-    ? 'Chưa tải được lịch hôm nay'
-    : hasTasks
-    ? `${todayTasks.length} việc cần làm`
-    : 'Chưa có lịch chăm sóc hôm nay';
-  const statusDetail = isLoading
-    ? 'Vui lòng đợi trong giây lát.'
-    : error
-    ? error
-    : hasTasks
-    ? taskSummary || 'Xem các mục cần theo dõi bên dưới.'
-    : 'Theo lịch chăm sóc hiện có.';
+  const tasks = day === 'today' ? todayTasks : tomorrowTasks;
+  const visibleTasks = showAll ? tasks : tasks.slice(0, 4);
   const unreadCount = dashboard?.unreadNotifications ?? 0;
   const activeProfileName = profileId
     ? profileName || displayName
+    : activeFamilyId
+    ? 'Tất cả thành viên'
     : 'Chưa có hồ sơ sức khỏe';
+
+  function taskAction(task: DashboardTask) {
+    if (!profileId || task.profileId !== profileId) return undefined;
+    switch (task.type) {
+      case 'MEDICATION':
+        return onOpenMedicine;
+      case 'APPOINTMENT':
+        return onOpenAppointment;
+      case 'VACCINATION':
+        return onOpenVaccination;
+      default:
+        return undefined;
+    }
+  }
 
   return (
     <ScrollView
@@ -208,32 +205,40 @@ function PatientHomeScreen({
       </View>
 
       <View style={styles.intro}>
-        <Text style={[styles.greeting, { color: colors.text }]}>Hôm nay</Text>
         <Text
-          style={[styles.greetingSubtitle, { color: colors.textSecondary }]}
+          accessibilityRole="header"
+          style={[styles.greeting, { color: colors.text }]}
         >
-          Lịch và hồ sơ sức khỏe của cả nhà.
+          Hôm nay
         </Text>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          activeFamilyId ? `Xem gia đình ${familyName}` : 'Chọn gia đình'
-        }
-        accessibilityHint={`Đang chăm sóc ${activeProfileName}`}
-        onPress={onOpenFamily}
-        style={({ pressed }) => [
+      <View
+        style={[
           styles.familyContext,
           {
             backgroundColor: colors.surface,
             borderColor: colors.surfaceMuted,
             borderLeftColor: colors.primary,
           },
-          pressed && styles.pressed,
         ]}
       >
-        <View style={styles.familyHeader}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            activeFamilyId ? `Xem gia đình ${familyName}` : 'Chọn gia đình'
+          }
+          accessibilityHint={
+            profileId
+              ? `Đang chăm sóc ${activeProfileName}`
+              : 'Mở danh sách hồ sơ chăm sóc'
+          }
+          onPress={onOpenFamily}
+          style={({ pressed }) => [
+            styles.familyHeader,
+            pressed && styles.pressed,
+          ]}
+        >
           <IconTile domain="brand" icon="family" size="sm" />
           <View style={styles.familyText}>
             <Text style={[styles.contextEyebrow, { color: colors.textMuted }]}>
@@ -243,15 +248,12 @@ function PatientHomeScreen({
                   : 'GIA ĐÌNH ĐANG XEM'
                 : 'PHẠM VI ĐANG XEM'}
             </Text>
-            <Text
-              numberOfLines={compactLayout ? undefined : 1}
-              style={[styles.familyName, { color: colors.text }]}
-            >
+            <Text style={[styles.familyName, { color: colors.text }]}>
               {familyName}
             </Text>
             {compactLayout && familyMemberCount !== null ? (
               <Text style={[styles.memberCountText, { color: colors.primary }]}>
-                {familyMemberCount} thành viên
+                {familyMemberCount} tài khoản
               </Text>
             ) : null}
             {!activeFamilyId && familyName === 'Hồ sơ cá nhân' ? (
@@ -268,19 +270,32 @@ function PatientHomeScreen({
               ]}
             >
               <Text style={[styles.memberCountText, { color: colors.primary }]}>
-                {familyMemberCount} thành viên
+                {familyMemberCount} tài khoản
               </Text>
             </View>
           ) : null}
           <Glyph name="arrowRight" color={colors.primary} size={18} />
-        </View>
+        </Pressable>
         <View
           style={[
             styles.contextDivider,
             { backgroundColor: colors.surfaceMuted },
           ]}
         />
-        <View style={styles.careRecipient}>
+        <Pressable
+          accessibilityLabel={
+            profileId ? `Mở hồ sơ y tế của ${activeProfileName}` : undefined
+          }
+          accessibilityRole={
+            profileId && onOpenMedicalProfile ? 'button' : undefined
+          }
+          disabled={!profileId || !onOpenMedicalProfile}
+          onPress={onOpenMedicalProfile}
+          style={({ pressed }) => [
+            styles.careRecipient,
+            pressed && styles.pressed,
+          ]}
+        >
           <View
             style={[
               styles.profileAvatar,
@@ -293,17 +308,153 @@ function PatientHomeScreen({
           </View>
           <View style={styles.profileText}>
             <Text style={[styles.profileLabel, { color: colors.textMuted }]}>
-              {compactLayout ? 'CHĂM SÓC' : 'ĐANG CHĂM SÓC'}
+              {profileId ? 'ĐANG CHĂM SÓC' : 'HỒ SƠ CHĂM SÓC'}
             </Text>
-            <Text
-              numberOfLines={2}
-              style={[styles.profileName, { color: colors.text }]}
-            >
+            <Text style={[styles.profileName, { color: colors.text }]}>
               {activeProfileName}
             </Text>
           </View>
-        </View>
-      </Pressable>
+          {profileId && onOpenMedicalProfile ? (
+            <Glyph name="arrowRight" color={colors.primary} size={18} />
+          ) : null}
+        </Pressable>
+      </View>
+
+      <View style={styles.todaySection}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.sectionTitle, { color: colors.text }]}
+        >
+          Lịch chăm sóc
+        </Text>
+        {isLoading ? (
+          <ActivityIndicator
+            accessibilityLabel="Đang cập nhật lịch chăm sóc"
+            color={colors.primary}
+            style={styles.heroLoader}
+          />
+        ) : error ? (
+          <View
+            style={[styles.statusCard, { backgroundColor: colors.surface }]}
+          >
+            <Text
+              accessibilityRole="alert"
+              style={[styles.statusDetail, { color: colors.error }]}
+            >
+              {error}
+            </Text>
+            <Pressable
+              accessibilityLabel="Thử tải lại lịch hôm nay"
+              accessibilityRole="button"
+              onPress={load}
+              style={({ pressed }) => [
+                styles.heroRetry,
+                { borderColor: colors.primary },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.retryText, { color: colors.primary }]}>
+                Thử lại
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <View accessibilityRole="tablist" style={styles.agendaDays}>
+              {(['today', 'tomorrow'] as const).map(option => {
+                const selected = option === day;
+                const label = option === 'today' ? 'Hôm nay' : 'Ngày mai';
+                const count =
+                  option === 'today' ? todayTasks.length : tomorrowTasks.length;
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="tab"
+                    accessibilityLabel={`${label}, ${count} mục`}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      if (selected) return;
+                      setDay(option);
+                      setShowAll(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.agendaDay,
+                      {
+                        backgroundColor: selected
+                          ? colors.primary
+                          : colors.surface,
+                        borderColor: selected ? colors.primary : colors.outline,
+                      },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.agendaDayText,
+                        { color: selected ? colors.onPrimary : colors.text },
+                      ]}
+                    >
+                      {`${label} · ${count}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {tasks.length === 0 ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[
+                  styles.emptyAgenda,
+                  {
+                    color: colors.textSecondary,
+                    backgroundColor: colors.surface,
+                  },
+                ]}
+              >
+                {day === 'today'
+                  ? 'Hôm nay chưa có lịch'
+                  : 'Ngày mai chưa có lịch'}
+              </Text>
+            ) : (
+              <View
+                style={[styles.agendaList, { backgroundColor: colors.surface }]}
+              >
+                {visibleTasks.map((task, index) => (
+                  <TaskCard
+                    key={`${day}-${task.type}-${task.referenceId ?? index}`}
+                    colors={colors}
+                    task={task}
+                    onPress={taskAction(task)}
+                    showDivider={index < visibleTasks.length - 1}
+                  />
+                ))}
+                {tasks.length > 4 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showAll
+                        ? 'Thu gọn danh sách'
+                        : `Xem thêm ${tasks.length - 4} mục`
+                    }
+                    accessibilityState={{ expanded: showAll }}
+                    onPress={() => setShowAll(current => !current)}
+                    style={({ pressed }) => [
+                      styles.agendaExpand,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.retryText, { color: colors.primary }]}>
+                      {showAll
+                        ? 'Thu gọn danh sách'
+                        : `Xem thêm ${tasks.length - 4} mục`}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            )}
+          </>
+        )}
+      </View>
 
       <Text style={[styles.sectionTitle, { color: colors.text }]}>
         Lối tắt sức khỏe
@@ -334,6 +485,28 @@ function PatientHomeScreen({
           onPress={onOpenVaccination}
         />
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Đặt lịch với bác sĩ"
+        onPress={onOpenBooking}
+        style={({ pressed }) => [
+          styles.shortcutRow,
+          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          pressed && styles.pressed,
+        ]}
+      >
+        <IconTile domain="communication" icon="calendar" size="sm" />
+        <Text
+          style={[
+            styles.shortcutCopy,
+            styles.shortcutTitle,
+            { color: colors.primary },
+          ]}
+        >
+          Đặt lịch với bác sĩ
+        </Text>
+        <Glyph name="arrowRight" color={colors.primary} size={20} />
+      </Pressable>
 
       {canSeeAiChatEntry(role) ? (
         <Pressable
@@ -342,7 +515,7 @@ function PatientHomeScreen({
           accessibilityHint="Mở thông tin hỏi đáp. Câu hỏi chỉ được gửi khi tính năng được bật và có quyền phù hợp."
           onPress={() => onOpenAiChat?.()}
           style={({ pressed }) => [
-            styles.aiChatEntry,
+            styles.shortcutRow,
             {
               backgroundColor: colors.surface,
               borderColor: colors.surfaceMuted,
@@ -362,158 +535,18 @@ function PatientHomeScreen({
               size={22}
             />
           </View>
-          <View style={styles.aiChatCopy}>
-            <Text style={[styles.aiChatTitle, { color: colors.text }]}>
+          <View style={styles.shortcutCopy}>
+            <Text style={[styles.shortcutTitle, { color: colors.text }]}>
               Trợ lý sức khỏe
             </Text>
             <Text
-              style={[styles.aiChatSubtitle, { color: colors.textSecondary }]}
+              style={[styles.shortcutSubtitle, { color: colors.textSecondary }]}
             >
               Câu hỏi thường gặp · AI chỉ dùng khi được bật
             </Text>
           </View>
           <Glyph name="arrowRight" color={colors.primary} size={20} />
         </Pressable>
-      ) : null}
-
-      {!isLoading && !error && !hasTasks ? (
-        <Pressable
-          accessibilityLabel="Hôm nay chưa có lịch, mở lịch hẹn"
-          accessibilityRole="button"
-          onPress={onOpenAppointment}
-          style={({ pressed }) => [
-            styles.emptySchedule,
-            {
-              backgroundColor: colors.surface,
-              borderColor: domainColors.appointment.surface,
-              borderLeftColor: domainColors.appointment.primary,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph
-            name="calendar"
-            color={domainColors.appointment.primary}
-            size={24}
-          />
-          <View style={styles.emptyScheduleText}>
-            <Text style={[styles.emptyScheduleTitle, { color: colors.text }]}>
-              Hôm nay chưa có lịch
-            </Text>
-            <Text
-              style={[styles.statusDetail, { color: colors.textSecondary }]}
-            >
-              Tạo lịch hẹn để bắt đầu theo dõi.
-            </Text>
-          </View>
-          <Glyph
-            name="arrowRight"
-            color={domainColors.appointment.primary}
-            size={20}
-          />
-        </Pressable>
-      ) : (
-        <View style={[styles.statusCard, { backgroundColor: colors.primary }]}>
-          <Text
-            style={[
-              styles.statusEyebrow,
-              styles.heroMuted,
-              { color: colors.onPrimary },
-            ]}
-          >
-            CHĂM SÓC HÔM NAY
-          </Text>
-          <Text style={[styles.statusTitle, { color: colors.onPrimary }]}>
-            {statusTitle}
-          </Text>
-          <Text
-            style={[
-              styles.statusDetail,
-              styles.heroMuted,
-              { color: colors.onPrimary },
-            ]}
-          >
-            {statusDetail}
-          </Text>
-          {isLoading ? (
-            <ActivityIndicator
-              color={colors.onPrimary}
-              style={styles.heroLoader}
-            />
-          ) : error ? (
-            <Pressable
-              accessibilityLabel="Thử tải lại lịch hôm nay"
-              accessibilityRole="button"
-              onPress={load}
-              style={({ pressed }) => [
-                styles.heroRetry,
-                { borderColor: colors.onPrimary },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.retryText, { color: colors.onPrimary }]}>
-                Thử lại
-              </Text>
-            </Pressable>
-          ) : (
-            <View style={styles.heroMetrics}>
-              {familyMemberCount !== null ? (
-                <HeroMetric
-                  colors={colors}
-                  label="Thành viên"
-                  value={String(familyMemberCount)}
-                />
-              ) : null}
-              <HeroMetric
-                colors={colors}
-                label="Lịch hôm nay"
-                value={String(todayTasks.length)}
-              />
-            </View>
-          )}
-        </View>
-      )}
-
-      {hasTasks && !error && !isLoading ? (
-        <View style={styles.todaySection}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Lịch chăm sóc
-          </Text>
-          {todayTasks.slice(0, 3).map((task, index, visibleTasks) => (
-            <TaskCard
-              key={`${task.type}-${task.referenceId ?? task.title}`}
-              colors={colors}
-              task={task}
-              showDivider={index < visibleTasks.length - 1}
-            />
-          ))}
-          {todayTasks.length > 3 ? (
-            <Text style={[styles.moreTasks, { color: colors.textSecondary }]}>
-              Còn {todayTasks.length - 3} việc khác. Xem theo từng mục bên dưới.
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-
-      {tomorrowTasks.length > 0 ? (
-        <View style={styles.upcomingSection}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Ngày mai
-          </Text>
-          {tomorrowTasks.slice(0, 2).map((task, index, visibleTasks) => (
-            <TaskCard
-              key={`tomorrow-${task.type}-${task.referenceId ?? task.title}`}
-              colors={colors}
-              task={task}
-              showDivider={index < visibleTasks.length - 1}
-            />
-          ))}
-          {tomorrowTasks.length > 2 ? (
-            <Text style={[styles.moreTasks, { color: colors.textSecondary }]}>
-              Còn {tomorrowTasks.length - 2} việc khác trong lịch ngày mai.
-            </Text>
-          ) : null}
-        </View>
       ) : null}
     </ScrollView>
   );
@@ -705,33 +738,6 @@ function DoctorHomeScreen({
   );
 }
 
-function HeroMetric({
-  colors,
-  label,
-  value,
-}: {
-  colors: MediCareColors;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={styles.heroMetric}>
-      <Text style={[styles.heroMetricValue, { color: colors.onPrimary }]}>
-        {value}
-      </Text>
-      <Text
-        style={[
-          styles.heroMetricLabel,
-          styles.heroMuted,
-          { color: colors.onPrimary },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 function initialsOf(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
@@ -800,10 +806,12 @@ function QuickCard({
 function TaskCard({
   colors,
   task,
+  onPress,
   showDivider,
 }: {
   colors: MediCareColors;
   task: DashboardTask;
+  onPress?: () => void;
   showDivider: boolean;
 }) {
   const icon =
@@ -818,16 +826,28 @@ function TaskCard({
       : task.type === 'VACCINATION'
       ? 'vaccination'
       : 'appointment';
-  return (
-    <View
-      style={[
-        styles.taskCard,
-        showDivider && {
-          borderBottomColor: colors.surfaceMuted,
-          borderBottomWidth: StyleSheet.hairlineWidth,
-        },
-      ]}
-    >
+  const time =
+    task.time && task.type !== 'VACCINATION'
+      ? formatTime(task.time)
+      : undefined;
+  const category =
+    task.type === 'MEDICATION'
+      ? 'Lịch thuốc'
+      : task.type === 'VACCINATION'
+      ? 'Tiêm chủng'
+      : task.type === 'APPOINTMENT'
+      ? 'Lịch hẹn'
+      : undefined;
+  const details = [time, category, task.memberName].filter(Boolean).join(' · ');
+  const style = [
+    styles.taskCard,
+    showDivider && {
+      borderBottomColor: colors.surfaceMuted,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+  ];
+  const content = (
+    <>
       <View
         style={[
           styles.taskIcon,
@@ -840,20 +860,29 @@ function TaskCard({
         <Text style={[styles.taskTitle, { color: colors.text }]}>
           {task.title}
         </Text>
-        {task.memberName ? (
+        {details ? (
           <Text style={[styles.taskText, { color: colors.textSecondary }]}>
-            {task.memberName}
+            {details}
           </Text>
         ) : null}
       </View>
-      {task.time && task.type !== 'VACCINATION' ? (
-        <Text
-          style={[styles.taskTime, { color: domainColors[domain].primary }]}
-        >
-          {formatTime(task.time)}
-        </Text>
+      {onPress ? (
+        <Glyph name="arrowRight" color={colors.primary} size={18} />
       ) : null}
-    </View>
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[task.title, details].filter(Boolean).join('. ')}
+      accessibilityHint={`Mở màn ${category?.toLocaleLowerCase('vi-VN')}`}
+      onPress={onPress}
+      style={({ pressed }) => [...style, pressed && styles.pressed]}
+    >
+      {content}
+    </Pressable>
+  ) : (
+    <View style={style}>{content}</View>
   );
 }
 
@@ -892,7 +921,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   familyHeader: {
-    minHeight: 40,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -954,13 +983,37 @@ const styles = StyleSheet.create({
   profileName: { ...typography.label, fontSize: 16, lineHeight: 23 },
   sectionTitle: { ...typography.section, marginTop: spacing.xs },
   todaySection: { gap: spacing.xs },
-  upcomingSection: { gap: spacing.xs },
+  agendaDays: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  agendaDay: {
+    flexGrow: 1,
+    flexBasis: 112,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  agendaDayText: { ...typography.label, textAlign: 'center' },
+  agendaList: { borderRadius: radius.md, paddingHorizontal: spacing.sm },
+  emptyAgenda: {
+    ...typography.bodySmall,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  agendaExpand: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    paddingVertical: spacing.xs,
+  },
   cardRow: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
   cardRowCompact: { flexDirection: 'column' },
-  aiChatEntry: {
+  shortcutRow: {
     minHeight: 68,
     flexDirection: 'row',
     alignItems: 'center',
@@ -978,9 +1031,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.pill,
   },
-  aiChatCopy: { flex: 1, gap: spacing.xxs },
-  aiChatTitle: { ...typography.label },
-  aiChatSubtitle: { ...typography.bodySmall, fontSize: 13, lineHeight: 19 },
+  shortcutCopy: { flex: 1, gap: spacing.xxs },
+  shortcutTitle: { ...typography.label },
+  shortcutSubtitle: { ...typography.bodySmall, fontSize: 13, lineHeight: 19 },
   quickCard: {
     flex: 1,
     minHeight: 92,
@@ -1027,40 +1080,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 4,
   },
-  emptySchedule: {
-    minHeight: 64,
-    borderRadius: radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyScheduleText: { flex: 1, gap: spacing.xxs },
-  emptyScheduleTitle: typography.label,
-  statusEyebrow: { ...typography.label, letterSpacing: 0.5 },
-  heroMuted: { opacity: 0.82 },
   statusTitle: {
     fontSize: 20,
     lineHeight: 28,
     fontWeight: '700',
   },
   statusDetail: typography.bodySmall,
-  heroMetrics: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  heroMetric: {
-    flex: 1,
-    minHeight: 64,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: uiColors.heroOverlayBorder,
-    backgroundColor: uiColors.heroOverlay,
-    padding: spacing.sm,
-    justifyContent: 'center',
-  },
-  heroMetricValue: { ...typography.title, fontSize: 20, lineHeight: 27 },
-  heroMetricLabel: { ...typography.overline, letterSpacing: 0 },
   heroLoader: { marginTop: spacing.xs, alignSelf: 'flex-start' },
   doctorBookingButton: {
     minHeight: 76,
@@ -1106,15 +1131,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  taskTime: { ...typography.label, fontVariant: ['tabular-nums'] },
-  taskText: {
-    ...typography.bodySmall,
-    flex: 1,
-  },
-  taskBody: { flex: 1 },
+  taskText: { ...typography.bodySmall, fontVariant: ['tabular-nums'] },
+  taskBody: { flex: 1, minWidth: 0 },
   taskTitle: { ...typography.label, fontSize: 16, lineHeight: 23 },
   retryText: typography.label,
-  moreTasks: typography.bodySmall,
   pressed: {
     opacity: 0.78,
   },

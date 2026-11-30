@@ -16,6 +16,7 @@ import {
   rejectCommunityPost,
 } from '../src/api/community';
 import { CommunityScreen } from '../src/screens/CommunityScreen';
+import { getGroupChatMessages } from '../src/api/groupChat';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/community', () => ({
@@ -47,6 +48,14 @@ jest.mock('../src/api/articles', () => ({
     totalPages: 0,
     last: true,
   }),
+}));
+
+jest.mock('../src/api/groupChat', () => ({
+  getGroupChatMessages: jest.fn(),
+  GroupChatSocket: jest.fn(() => ({
+    connect: jest.fn(),
+    disconnect: jest.fn(),
+  })),
 }));
 
 const colors = getColors('light');
@@ -134,6 +143,29 @@ describe('community host moderation', () => {
     (joinCommunityGroup as jest.Mock).mockResolvedValue(undefined);
     (updateCommunityPost as jest.Mock).mockResolvedValue(undefined);
     (deleteCommunityPost as jest.Mock).mockResolvedValue(undefined);
+    jest.mocked(getGroupChatMessages).mockResolvedValue(emptyPage);
+  });
+
+  it('opens chat from the joined group and returns to the same community feed', async () => {
+    const renderer = await openGroupCommunity();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Mở trò chuyện nhóm' })
+        .props.onPress();
+    });
+    expect(getGroupChatMessages).toHaveBeenCalledWith(
+      'access-token',
+      hostGroup.id,
+    );
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Quay lại' })
+        .props.onPress();
+    });
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: 'Mở trò chuyện nhóm' }),
+    ).toBeTruthy();
+    await ReactTestRenderer.act(() => renderer.unmount());
   });
 
   it('keeps group discovery separate from the feed and returns to the list', async () => {

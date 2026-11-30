@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -46,6 +49,20 @@ export function DoctorVerificationScreen({
   const [isSubmitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
+      setKeyboardVisible(true),
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () =>
+      setKeyboardVisible(false),
+    );
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -144,132 +161,146 @@ export function DoctorVerificationScreen({
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: colors.background }}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.screen, { backgroundColor: colors.background }]}
     >
-      <Pressable
-        accessibilityLabel="Quay lại hồ sơ"
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
-      </Pressable>
+        <Pressable
+          accessibilityLabel="Quay lại hồ sơ"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={({ pressed }) => [
+            styles.backButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+        </Pressable>
 
-      <Text style={[styles.title, { color: colors.text }]}>Hồ sơ bác sĩ</Text>
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Gửi thông tin và chứng chỉ để ADMIN rà soát tài liệu.
-      </Text>
+        <Text style={[styles.title, { color: colors.text }]}>Hồ sơ bác sĩ</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Gửi thông tin và chứng chỉ để ADMIN rà soát tài liệu.
+        </Text>
 
-      {isLoading ? (
-        <ActivityIndicator color={colors.primary} style={styles.loader} />
-      ) : (
-        <>
-          <StatusCard colors={colors} verification={verification} />
-          <View style={[styles.card, { backgroundColor: colors.surface }]}>
-            <Field
-              colors={colors}
-              label="Số chứng chỉ hành nghề"
-              value={certificationNumber}
-              editable={!isLocked}
-              onChangeText={value => {
-                setCertificationNumber(value);
-                setError(null);
-              }}
-            />
-            <Field
-              colors={colors}
-              label="Chuyên khoa"
-              value={specialty}
-              editable={!isLocked}
-              onChangeText={value => {
-                setSpecialty(value);
-                setError(null);
-              }}
-            />
-            <Field
-              colors={colors}
-              label="Nơi công tác"
-              value={hospitalName}
-              editable={!isLocked}
-              onChangeText={value => {
-                setHospitalName(value);
-                setError(null);
-              }}
-            />
+        {isLoading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : (
+          <>
+            <StatusCard colors={colors} verification={verification} />
+            <View style={[styles.card, { backgroundColor: colors.surface }]}>
+              <Field
+                colors={colors}
+                label="Số chứng chỉ hành nghề"
+                value={certificationNumber}
+                editable={!isLocked}
+                onChangeText={value => {
+                  setCertificationNumber(value);
+                  setError(null);
+                }}
+              />
+              <Field
+                colors={colors}
+                label="Chuyên khoa"
+                value={specialty}
+                editable={!isLocked}
+                onChangeText={value => {
+                  setSpecialty(value);
+                  setError(null);
+                }}
+              />
+              <Field
+                colors={colors}
+                label="Nơi công tác"
+                keyboardVisible={keyboardVisible}
+                value={hospitalName}
+                editable={!isLocked}
+                onChangeText={value => {
+                  setHospitalName(value);
+                  setError(null);
+                }}
+              />
 
-            <Pressable
-              accessibilityLabel="Chọn ảnh chứng chỉ hành nghề"
-              accessibilityRole="button"
-              disabled={isLocked}
-              onPress={chooseDocument}
-              style={({ pressed }) => [
-                styles.documentButton,
-                { borderColor: colors.primary },
-                pressed && styles.pressed,
-                isLocked && styles.disabled,
-              ]}
-            >
-              <Text style={[styles.documentTitle, { color: colors.primary }]}>
-                {document?.name ||
-                  (verification?.documentUrl
-                    ? 'Đã có chứng chỉ đã tải lên'
-                    : 'Chọn ảnh chứng chỉ')}
-              </Text>
-              <Text style={[styles.documentHint, { color: colors.textMuted }]}>
-                Chỉ chọn ảnh từ thiết bị, không gửi dữ liệu ngoài màn hình này.
-              </Text>
-            </Pressable>
-
-            {message ? (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={[styles.message, { color: colors.primary }]}
+              <Pressable
+                accessibilityLabel="Chọn ảnh chứng chỉ hành nghề"
+                accessibilityRole="button"
+                disabled={isLocked}
+                onPress={chooseDocument}
+                style={({ pressed }) => [
+                  styles.documentButton,
+                  { borderColor: colors.primary },
+                  pressed && styles.pressed,
+                  isLocked && styles.disabled,
+                ]}
               >
-                {message}
-              </Text>
-            ) : null}
-            {error ? (
-              <Text
-                accessibilityRole="alert"
-                style={[styles.error, { color: colors.error }]}
-              >
-                {error}
-              </Text>
-            ) : null}
-
-            <Pressable
-              accessibilityLabel={
-                isSubmitting ? 'Đang gửi hồ sơ' : 'Gửi hồ sơ xác thực'
-              }
-              accessibilityRole="button"
-              disabled={isLocked}
-              onPress={submit}
-              style={({ pressed }) => [
-                styles.submitButton,
-                { backgroundColor: colors.primary },
-                pressed && styles.pressed,
-                isLocked && styles.disabled,
-              ]}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color={colors.onPrimary} />
-              ) : (
-                <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                  {canReplaceMissingPendingEvidence
-                    ? 'Tải lại tài liệu'
-                    : status === 'REJECTED'
-                    ? 'Gửi lại hồ sơ'
-                    : 'Gửi hồ sơ xác thực'}
+                <Text style={[styles.documentTitle, { color: colors.primary }]}>
+                  {document?.name ||
+                    (verification?.documentUrl
+                      ? 'Đã có chứng chỉ đã tải lên'
+                      : 'Chọn ảnh chứng chỉ')}
                 </Text>
-              )}
-            </Pressable>
-          </View>
-        </>
-      )}
-    </ScrollView>
+                <Text
+                  style={[styles.documentHint, { color: colors.textMuted }]}
+                >
+                  Chỉ chọn ảnh từ thiết bị, không gửi dữ liệu ngoài màn hình
+                  này.
+                </Text>
+              </Pressable>
+
+              {message ? (
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={[styles.message, { color: colors.primary }]}
+                >
+                  {message}
+                </Text>
+              ) : null}
+              {error ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={[styles.error, { color: colors.error }]}
+                >
+                  {error}
+                </Text>
+              ) : null}
+
+              <Pressable
+                accessibilityLabel={
+                  isSubmitting ? 'Đang gửi hồ sơ' : 'Gửi hồ sơ xác thực'
+                }
+                accessibilityRole="button"
+                disabled={isLocked}
+                onPress={submit}
+                style={({ pressed }) => [
+                  styles.submitButton,
+                  { backgroundColor: colors.primary },
+                  pressed && styles.pressed,
+                  isLocked && styles.disabled,
+                ]}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color={colors.onPrimary} />
+                ) : (
+                  <Text
+                    style={[styles.submitText, { color: colors.onPrimary }]}
+                  >
+                    {canReplaceMissingPendingEvidence
+                      ? 'Tải lại tài liệu'
+                      : status === 'REJECTED'
+                      ? 'Gửi lại hồ sơ'
+                      : 'Gửi hồ sơ xác thực'}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -346,18 +377,36 @@ function Field({
   value,
   editable,
   onChangeText,
+  keyboardVisible = false,
 }: {
   colors: MediCareColors;
   label: string;
   value: string;
   editable: boolean;
   onChangeText: (value: string) => void;
+  keyboardVisible?: boolean;
 }) {
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
+      <View style={styles.fieldLabelRow}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        {keyboardVisible ? (
+          <Pressable
+            accessibilityLabel="Ẩn bàn phím"
+            accessibilityRole="button"
+            onPress={Keyboard.dismiss}
+            style={styles.keyboardDismissButton}
+          >
+            <Text
+              style={[styles.keyboardDismissText, { color: colors.primary }]}
+            >
+              Ẩn bàn phím
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <TextInput
         accessibilityLabel={label}
         editable={editable}
@@ -376,6 +425,7 @@ function Field({
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { padding: spacing.md, paddingBottom: spacing.xxl },
   backButton: {
     alignSelf: 'flex-start',
@@ -398,7 +448,20 @@ const styles = StyleSheet.create({
   statusBody: { ...typography.body, lineHeight: 21, marginTop: spacing.sm },
   card: { borderRadius: radius.md, marginTop: spacing.sm, padding: spacing.md },
   field: { marginBottom: spacing.md },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
   label: { ...typography.label, marginBottom: spacing.xs },
+  keyboardDismissButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  keyboardDismissText: typography.bodySmall,
   input: {
     borderRadius: radius.md,
     borderWidth: 1,

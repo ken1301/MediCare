@@ -15,7 +15,10 @@ import { FamilyScreen } from '../src/screens/FamilyScreen';
 import { MedicationScreen } from '../src/screens/MedicationScreen';
 import { NotificationScreen } from '../src/screens/NotificationScreen';
 import { ProfileScreen } from '../src/screens/ProfileScreen';
-import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
+import {
+  displayIsoDate,
+  todayLocalIsoDate,
+} from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 import type { AuthSession } from '../src/api/auth';
 
@@ -194,6 +197,99 @@ describe('P0 screen component states', () => {
     ).toHaveLength(0);
   });
 
+  it('reveals the full daily agenda and only routes tasks for the active profile', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([]);
+    (getDashboardOverview as jest.Mock).mockResolvedValue({
+      todayTasks: Array.from({ length: 5 }, (_, index) => ({
+        type: 'MEDICATION',
+        title: `Lịch thuốc ${index + 1}`,
+        referenceId: index + 1,
+        profileId: 12,
+      })),
+      tomorrowTasks: [
+        { type: 'APPOINTMENT', title: 'Lịch hồ sơ khác', profileId: 13 },
+      ],
+      unreadNotifications: 0,
+    });
+    const onOpenMedicine = jest.fn();
+    const onOpenAppointment = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          colors={colors}
+          accessToken="access-token"
+          displayName="Người dùng local"
+          profileId={12}
+          role="USER"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={onOpenMedicine}
+          onOpenAppointment={onOpenAppointment}
+          onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
+        />,
+      );
+    });
+    expect(
+      renderer.root.findAllByProps({ children: 'Lịch thuốc 5' }),
+    ).toHaveLength(0);
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Xem thêm 1 mục' })
+        .props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Lịch thuốc 5. Lịch thuốc' })
+        .props.onPress();
+    });
+    expect(onOpenMedicine).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Ngày mai, 1 mục' })
+        .props.onPress();
+    });
+    expect(
+      renderer.root.findAllByProps({ children: 'Lịch hồ sơ khác' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Lịch hồ sơ khác. Lịch hẹn',
+      }),
+    ).toHaveLength(0);
+    expect(onOpenAppointment).not.toHaveBeenCalled();
+  });
+
+  it('asks for a new family selection when the active family is no longer accessible', async () => {
+    (getMyFamilies as jest.Mock).mockResolvedValue([]);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen
+          colors={colors}
+          accessToken="access-token"
+          displayName="Người dùng local"
+          activeFamilyId={3}
+          profileId={12}
+          role="USER"
+          onOpenFamily={jest.fn()}
+          onOpenNotifications={jest.fn()}
+          onOpenMedicine={jest.fn()}
+          onOpenAppointment={jest.fn()}
+          onOpenVaccination={jest.fn()}
+          onOpenBooking={jest.fn()}
+        />,
+      );
+    });
+    expect(getDashboardOverview).not.toHaveBeenCalled();
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Hãy chọn lại gia đình để xem lịch chăm sóc.',
+      }),
+    ).not.toHaveLength(0);
+  });
+
   it('gives DOCTOR a booking overview and a direct queue action', async () => {
     (getDoctorBookings as jest.Mock).mockResolvedValue({
       content: [
@@ -269,7 +365,7 @@ describe('P0 screen component states', () => {
     ).not.toHaveLength(0);
   });
 
-  it('shows only real next-day tasks and summarizes today by care domain', async () => {
+  it('keeps today and tomorrow separate and identifies the type of each task', async () => {
     (getDashboardOverview as jest.Mock).mockResolvedValue({
       todayTasks: [
         {
@@ -327,15 +423,22 @@ describe('P0 screen component states', () => {
 
     expect(
       renderer!.root.findAllByProps({
-        children: '1 lịch thuốc · 1 lịch hẹn · 1 mũi tiêm',
+        children: 'Tiêm chủng · Bé Na',
       }),
     ).not.toHaveLength(0);
-    expect(
-      renderer!.root.findAllByProps({ children: 'Ngày mai' }),
-    ).not.toHaveLength(0);
+    const tomorrow = renderer!.root.findByProps({
+      accessibilityLabel: 'Ngày mai, 1 mục',
+    });
+    expect(renderer!.root.findAllByProps({ children: 'Canxi' })).toHaveLength(
+      0,
+    );
+    await ReactTestRenderer.act(() => tomorrow.props.onPress());
     expect(
       renderer!.root.findAllByProps({ children: 'Canxi' }),
     ).not.toHaveLength(0);
+    expect(
+      renderer!.root.findAllByProps({ children: 'Vitamin D' }),
+    ).toHaveLength(0);
   });
 
   it('renders the Family empty state after an empty synthetic fixture response', async () => {
@@ -754,14 +857,14 @@ describe('P0 screen component states', () => {
     });
     await ReactTestRenderer.act(() => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Tạo lịch đầu tiên' })
+        .findByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
         .props.onPress();
     });
 
     expect(
       renderer!.root.findByProps({ accessibilityLabel: 'Ngày bắt đầu *' }).props
         .value,
-    ).toBe(todayLocalIsoDate());
+    ).toBe(displayIsoDate(todayLocalIsoDate()));
   });
 
   it('only exposes doctor verification action to the USER role', async () => {

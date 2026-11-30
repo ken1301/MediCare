@@ -1,5 +1,7 @@
 package com.medicare.backend.features.community.service;
 
+import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
+
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
 import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
@@ -58,7 +60,8 @@ public interface CommunityKnowledgeService {
 
     List<GroupCreationRequestResponse> getAdminGroupRequests();
 
-    PageResponse<GroupCreationRequestResponse> getAdminGroupRequestsPage(Pageable pageable);
+    PageResponse<GroupCreationRequestResponse> getAdminGroupRequestsPage(
+            Pageable pageable, GroupCreationRequestStatus status);
 
     void approveGroupRequest(Long requestId);
 

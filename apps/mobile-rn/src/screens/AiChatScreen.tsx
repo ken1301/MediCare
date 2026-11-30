@@ -197,7 +197,8 @@ export function isSafeResponse(
     typeof response.structured.safety.needsEmergency !== 'boolean' ||
     typeof response.structured.safety.disclaimer !== 'string' ||
     !Array.isArray(response.sources)
-  ) return false;
+  )
+    return false;
   const sourceRefs = new Set(response.sources.map(source => source?.ref));
   if (
     response.sources.some(
@@ -212,7 +213,8 @@ export function isSafeResponse(
     response.sources.some(
       source => !response.structured.sourceRefs.includes(source.ref),
     )
-  ) return false;
+  )
+    return false;
   if (response.modeApplied !== mode) return false;
   if (mode === 'GENERAL') {
     return (
@@ -295,7 +297,10 @@ export function AiChatScreen({
       setStatus('disabled');
       getChatConsents(accessToken, undefined, familyId, controller.signal)
         .then(consents => {
-          if (controller.signal.aborted || generation !== requestGeneration.current)
+          if (
+            controller.signal.aborted ||
+            generation !== requestGeneration.current
+          )
             return;
           setMessageConsent(
             consents.find(consent =>
@@ -304,9 +309,14 @@ export function AiChatScreen({
           );
         })
         .catch(() => {
-          if (controller.signal.aborted || generation !== requestGeneration.current)
+          if (
+            controller.signal.aborted ||
+            generation !== requestGeneration.current
+          )
             return;
-          setError('Không thể kiểm tra quyền AI đã cấp. Hãy thử lại khi có mạng.');
+          setError(
+            'Không thể kiểm tra quyền AI đã cấp. Hãy thử lại khi có mạng.',
+          );
         });
       return () => {
         controller.abort();

@@ -227,6 +227,12 @@ describe('RN API client', () => {
   });
 
   it('keeps P0 family, notification and medication paths typed and authenticated', async () => {
+    const savedGroupMessage = {
+      _id: 15,
+      user: { _id: 7, name: 'RN Demo' },
+      text: 'Tin nhắn nhóm RN',
+      createdAt: '2026-09-23T08:00:00Z',
+    };
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async input => {
@@ -276,6 +282,8 @@ describe('RN API client', () => {
             : { success: true, data: null }
           : url.includes('/consultations/threads')
           ? { success: true, data: { content: [] } }
+          : url.endsWith('/communities/4/messages')
+          ? { success: true, data: savedGroupMessage }
           : url.includes('/communities')
           ? url.includes('/v2/') ||
             url.includes('/posts?page') ||
@@ -435,7 +443,11 @@ describe('RN API client', () => {
     );
     await expect(
       sendGroupChatMessage('access-token-test', 4, 'Tin nhắn nhóm RN'),
-    ).resolves.toBeNull();
+    ).resolves.toMatchObject({
+      id: 15,
+      user: { id: 7 },
+      text: savedGroupMessage.text,
+    });
     await expect(
       reportGroupChatMessage('access-token-test', 15, 'Không phù hợp'),
     ).resolves.toBeNull();

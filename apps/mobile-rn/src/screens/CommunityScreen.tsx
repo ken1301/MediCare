@@ -47,6 +47,7 @@ import { Glyph } from '../ui/Glyph';
 import { CommunityArticlesScreen } from './CommunityArticlesScreen';
 import { GroupRequestScreen } from './GroupRequestScreen';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
+import { GroupChatScreen } from './GroupChatScreen';
 
 function appendUniqueById<T extends { id: number }>(
   current: T[],
@@ -69,9 +70,10 @@ export function CommunityScreen({
   currentUserId?: number;
   role: AuthSession['user']['role'];
 }) {
-  const [section, setSection] = useState<'wiki' | 'groups'>('wiki');
+  const [section, setSection] = useState<'wiki' | 'groups'>('groups');
   const [showGroupRequest, setShowGroupRequest] = useState(false);
   const [showGovernance, setShowGovernance] = useState(false);
+  const [showGroupChat, setShowGroupChat] = useState(false);
   const [mode, setMode] = useState<'mine' | 'discover'>('mine');
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
   const [groupPage, setGroupPage] = useState(0);
@@ -339,12 +341,16 @@ export function CommunityScreen({
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        if (showGroupChat) {
+          setShowGroupChat(false);
+          return true;
+        }
         setSelectedGroup(null);
         return true;
       },
     );
     return () => subscription.remove();
-  }, [section, selectedGroup, showGovernance, showGroupRequest]);
+  }, [section, selectedGroup, showGovernance, showGroupRequest, showGroupChat]);
   useEffect(() => {
     commentRequestId.current += 1;
     pendingRequestId.current += 1;
@@ -749,6 +755,18 @@ export function CommunityScreen({
     );
   }
 
+  if (showGroupChat && selectedGroup?.joined) {
+    return (
+      <GroupChatScreen
+        accessToken={accessToken}
+        colors={colors}
+        currentUserId={currentUserId}
+        initialGroupId={selectedGroup.id}
+        onBack={() => setShowGroupChat(false)}
+      />
+    );
+  }
+
   if (section === 'wiki') {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -845,6 +863,20 @@ export function CommunityScreen({
       <View style={styles.detailActions}>
         {selectedGroup.joined ? (
           <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở trò chuyện nhóm"
+              onPress={() => setShowGroupChat(true)}
+              style={[
+                styles.detailSecondaryAction,
+                { borderColor: colors.outline },
+              ]}
+            >
+              <Glyph name="messages" color={colors.primary} size={18} />
+              <Text style={[styles.joinText, { color: colors.primary }]}>
+                Trò chuyện
+              </Text>
+            </Pressable>
             <Pressable
               accessibilityLabel="Tạo bài viết"
               accessibilityRole="button"
@@ -1235,16 +1267,6 @@ export function CommunityScreen({
               ? 'Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.'
               : 'Bài viết sẽ hiển thị sau khi bạn tham gia nhóm.'
           }
-          actionLabel={selectedGroup.joined ? 'Tạo bài viết' : undefined}
-          onAction={
-            selectedGroup.joined
-              ? () => {
-                  setEditingPostId(null);
-                  setDraft({ title: '', content: '' });
-                  setFormOpen(true);
-                }
-              : undefined
-          }
         />
       ) : null}
     </ScrollView>
@@ -1293,9 +1315,6 @@ function GroupLanding({
       <View style={styles.landingHeader}>
         <View style={styles.landingHeaderBody}>
           <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Cộng đồng sức khỏe bạn quan tâm
-          </Text>
         </View>
         {role === 'DOCTOR' ? (
           <Pressable
@@ -1398,10 +1417,7 @@ function GroupLanding({
                     <Glyph name="community" color={colors.primary} size={24} />
                   </View>
                   <View style={styles.groupListBody}>
-                    <Text
-                      numberOfLines={2}
-                      style={[styles.groupListName, { color: colors.text }]}
-                    >
+                    <Text style={[styles.groupListName, { color: colors.text }]}>
                       {group.name}
                     </Text>
                     {group.description ? (
@@ -1993,7 +2009,7 @@ function formatDate(value?: string) {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: spacing.lg },
   landingScroll: { flex: 1 },
-  landingContent: { gap: spacing.md, paddingBottom: spacing.xxl },
+  landingContent: { gap: spacing.sm, paddingBottom: spacing.xxl },
   landingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2020,6 +2036,7 @@ const styles = StyleSheet.create({
   groupModeIndicator: { height: 3, alignSelf: 'stretch' },
   landingSectionHeading: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: spacing.sm,
@@ -2029,17 +2046,17 @@ const styles = StyleSheet.create({
   groupListRow: {
     minHeight: 88,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
   },
   groupListMain: {
     flex: 1,
     minWidth: 0,
     minHeight: 60,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
   },
   groupAvatar: {
@@ -2129,8 +2146,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  title: typography.headline,
-  subtitle: typography.bodySmall,
+  title: typography.title,
   modeRow: {
     flexDirection: 'row',
     gap: spacing.sm,

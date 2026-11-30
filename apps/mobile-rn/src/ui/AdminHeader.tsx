@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   action: {
-    width: 44,
+    width: 48,
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',

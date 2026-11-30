@@ -4,6 +4,7 @@ import {
   refreshSession as requestRefresh,
 } from '../api/auth';
 import type { AuthSession } from '../api/auth';
+import { getMyHealthProfile } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import {
   clearCareContext,
@@ -63,7 +64,17 @@ export async function restoreStoredSession(
 
   try {
     const user = await getCurrentUser(current.accessToken);
-    const next = { ...current, user };
+    let next = { ...current, user };
+    // Repair sessions saved by builds that only updated completion in memory.
+    if (user.role === 'USER' && current.isProfileComplete === false) {
+      const profile = await getMyHealthProfile(
+        current.accessToken,
+        false,
+      ).catch(() => null);
+      if (profile?.id && profile.dateOfBirth && profile.gender) {
+        next = { ...next, profileId: profile.id, isProfileComplete: true };
+      }
+    }
     await saveSession(next);
     return next;
   } catch (error) {
@@ -87,6 +98,27 @@ export async function restoreStoredSession(
       return current;
     }
   }
+}
+
+export async function persistCompletedProfile(
+  user: AuthSession['user'],
+  profileId: number,
+) {
+  // A 401 during profile save can rotate credentials. Read the stored session
+  // after that refresh so the completion update preserves the newest tokens.
+  if (refreshInFlight) await refreshInFlight;
+  const current = await loadSession();
+  if (
+    !current ||
+    current.user.email !== user.email ||
+    (user.id !== undefined && current.user.id !== user.id)
+  ) {
+    throw new Error('The profile session is no longer active.');
+  }
+
+  const next = { ...current, profileId, isProfileComplete: true };
+  await saveSession(next);
+  return next;
 }
 
 export async function logoutStoredSession(): Promise<void> {

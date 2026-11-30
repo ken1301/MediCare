@@ -175,13 +175,20 @@ try {
         location = 'Synthetic clinic'; doseIntervalDays = 30; notes = 'Synthetic E2E only'
     }
     Check-Status 'vaccination.create' $response @(201) | Out-Null
-    $doseId = [long]$response.Data.id
+    $vaccineRecordId = [long]$response.Data.id
+    $dose = $response.Data.doses | Where-Object doseNumber -eq 1 | Select-Object -First 1
+    $doseId = [long]$dose.id
     $response = Invoke-MediCareApi 'patient' 'GET' "/health-profiles/$dependentId/vaccinations/v2?page=0&size=50"
     Check-Status 'vaccination.readback' $response @(200) | Out-Null
-    Check-Value 'vaccination.created-dose-visible' (@($response.Data.content | Where-Object id -eq $doseId).Count -eq 1) | Out-Null
-    Check-Status 'vaccination.reschedule' (Invoke-MediCareApi 'patient' 'PUT' "/vaccination-doses/$doseId" @{
-        scheduledDate = (Get-Date).AddDays(22).ToString('yyyy-MM-dd'); location = 'Synthetic clinic B'; notes = 'Synthetic E2E updated'
-    }) @(200) | Out-Null
+    $record = $response.Data.content | Where-Object id -eq $vaccineRecordId | Select-Object -First 1
+    Check-Value 'vaccination.created-dose-visible' ($doseId -gt 0 -and @($record.doses | Where-Object id -eq $doseId).Count -eq 1) | Out-Null
+    $rescheduledDate = $vietnamNow.AddDays(22).ToString('yyyy-MM-dd')
+    $rescheduled = Invoke-MediCareApi 'patient' 'PUT' "/vaccination-doses/$doseId" @{
+        scheduledDate = $rescheduledDate; location = 'Synthetic clinic B'; notes = 'Synthetic E2E updated'
+    }
+    Check-Status 'vaccination.reschedule' $rescheduled @(200) | Out-Null
+    $updatedDose = $rescheduled.Data.doses | Where-Object id -eq $doseId | Select-Object -First 1
+    Check-Value 'vaccination.rescheduled-dose-verified' ($updatedDose.scheduledDate -eq $rescheduledDate) | Out-Null
 
     $future = [DateTimeOffset]::UtcNow.AddDays(4).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
     $response = Invoke-MediCareApi 'patient' 'POST' '/appointments' @{

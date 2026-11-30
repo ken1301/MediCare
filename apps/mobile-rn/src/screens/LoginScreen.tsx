@@ -51,17 +51,26 @@ export function LoginScreen({
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setPasswordVisible] = useState(false);
   const [isLoading, setLoading] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleLogin() {
     const normalizedEmail = email.trim();
+    setEmailError(null);
+    setErrorMessage(null);
     if (!normalizedEmail || !password) {
       setErrorMessage('Vui lòng nhập email và mật khẩu.');
       return;
     }
+    if (
+      normalizedEmail.length > 255 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+    ) {
+      setEmailError('Nhập email theo dạng ten@vi-du.com.');
+      return;
+    }
 
     setLoading(true);
-    setErrorMessage(null);
     try {
       const session = await login(normalizedEmail, password);
       await saveSession(session);
@@ -83,6 +92,7 @@ export function LoginScreen({
 
   async function handleGoogleLogin() {
     setLoading(true);
+    setEmailError(null);
     setErrorMessage(null);
     try {
       const session = await signInWithGoogle();
@@ -169,8 +179,12 @@ export function LoginScreen({
           <View
             style={[
               styles.inputShell,
+              styles.emailInputShell,
               isNarrow && styles.narrowInputShell,
-              { backgroundColor: colors.surfaceMuted },
+              {
+                backgroundColor: colors.surfaceMuted,
+                borderColor: emailError ? colors.error : colors.surfaceMuted,
+              },
             ]}
           >
             <View
@@ -183,16 +197,28 @@ export function LoginScreen({
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
-              onChangeText={setEmail}
+              onChangeText={value => {
+                setEmail(value);
+                setEmailError(null);
+              }}
               onSubmitEditing={() => passwordInputRef.current?.focus()}
               placeholder="email@vi-du.com"
-              placeholderTextColor={colors.outline}
+              placeholderTextColor={colors.textSecondary}
               returnKeyType="next"
               style={[styles.input, { color: colors.text }]}
               textContentType="emailAddress"
               value={email}
             />
           </View>
+          {emailError ? (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.fieldError, { color: colors.error }]}
+            >
+              {emailError}
+            </Text>
+          ) : null}
 
           <FieldLabel colors={colors} text="Mật khẩu" />
           <View
@@ -214,7 +240,7 @@ export function LoginScreen({
               onChangeText={setPassword}
               onSubmitEditing={handleLogin}
               placeholder="••••••••"
-              placeholderTextColor={colors.outline}
+              placeholderTextColor={colors.textSecondary}
               returnKeyType="done"
               secureTextEntry={!isPasswordVisible}
               style={[
@@ -432,6 +458,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   narrowInputShell: { paddingHorizontal: spacing.sm },
+  emailInputShell: { borderWidth: 1 },
   inputIcon: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -455,6 +482,7 @@ const styles = StyleSheet.create({
   },
   forgotText: typography.label,
   error: { fontSize: 14, lineHeight: 20, marginBottom: spacing.md },
+  fieldError: { ...typography.bodySmall, marginTop: -spacing.xs },
   sessionNotice: {
     fontSize: 15,
     fontWeight: '600',

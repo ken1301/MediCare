@@ -582,7 +582,7 @@ class CommunityKnowledgeServiceImplTest {
         when(groupCreationRequestRepository.findPageOrderByCreatedAtDesc(pageable))
                 .thenReturn(new PageImpl<>(List.of(request), pageable, 1));
 
-        var response = service.getAdminGroupRequestsPage(pageable);
+        var response = service.getAdminGroupRequestsPage(pageable, null);
 
         assertThat(response.getContent()).hasSize(1);
         assertThat(response.getContent().get(0).getName()).isEqualTo("Admin page group");
