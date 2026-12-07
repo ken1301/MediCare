@@ -77,6 +77,13 @@ import {
   type OverlayRoute,
 } from './src/navigation/backNavigation';
 
+const adminOverlayTitles = {
+  moderation: 'Kiểm duyệt nội dung',
+  ekyc: 'Duyệt hồ sơ bác sĩ',
+  groups: 'Hội nhóm',
+  users: 'Người dùng',
+} as const;
+
 function App() {
   // The redesign currently uses one tested light palette; dark mode needs its own UAT.
   const colors = getColors('light');
@@ -387,6 +394,7 @@ function App() {
             {adminOverlay ? (
               <AdminHeader
                 colors={colors}
+                title={adminOverlayTitles[adminOverlay]}
                 onOpenGroups={() => setAdminOverlay('groups')}
                 onLogout={handleAdminLogout}
                 isLoggingOut={isAdminLoggingOut}

@@ -63,11 +63,11 @@ function errorMessage(error: unknown, fallback: string) {
 export function AdminEkycScreen({
   colors,
   accessToken,
-  onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
-  onBack: () => void;
+  /** Kept for callers; the admin tab bar handles leaving this screen. */
+  onBack?: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compactHeader = width < 390 || fontScale >= 1.3;
@@ -295,22 +295,6 @@ export function AdminEkycScreen({
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Pressable
-            accessibilityLabel="Quay lại khu vực quản trị"
-            accessibilityRole="button"
-            onPress={onBack}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Glyph name="arrowLeft" color={colors.text} size={22} />
-          </Pressable>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {compactHeader ? 'Hồ sơ bác sĩ' : 'Rà soát hồ sơ bác sĩ'}
-          </Text>
-        </View>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           Duyệt nội bộ hồ sơ bác sĩ tải lên.
         </Text>

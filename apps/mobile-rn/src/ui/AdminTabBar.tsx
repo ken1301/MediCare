@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Glyph } from './Glyph';
 import {
+  fonts,
   radius,
   spacing,
   typography,
@@ -20,7 +21,7 @@ const tabs = [
   { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng', icon: 'chart' },
   { id: 'users', label: 'Người dùng', shortLabel: 'Người', icon: 'family' },
   { id: 'ekyc', label: 'Bác sĩ', shortLabel: 'Bác sĩ', icon: 'shield' },
-  { id: 'moderation', label: 'Báo cáo', shortLabel: 'Báo cáo', icon: 'flag' },
+  { id: 'moderation', label: 'Kiểm duyệt', shortLabel: 'Duyệt', icon: 'flag' },
   { id: 'groups', label: 'Hội nhóm', shortLabel: 'Nhóm', icon: 'community' },
 ] as const;
 
@@ -41,12 +42,12 @@ export function AdminTabBar({
       style={[
         styles.bar,
         largeText && styles.largeTextBar,
-        { backgroundColor: colors.primaryStrong },
+        { backgroundColor: colors.surface, borderTopColor: colors.border },
       ]}
     >
       {tabs.map(tab => {
         const active = selected === tab.id;
-        const foreground = active ? colors.onPrimary : '#C7E3F7';
+        const foreground = active ? colors.primary : colors.textMuted;
         return (
           <Pressable
             key={tab.id}
@@ -64,7 +65,7 @@ export function AdminTabBar({
               style={[
                 styles.iconWell,
                 largeText && styles.largeTextIconWell,
-                active && styles.activeIconWell,
+                active && { backgroundColor: colors.primarySoft },
               ]}
             >
               <Glyph
@@ -77,6 +78,7 @@ export function AdminTabBar({
               numberOfLines={2}
               style={[
                 styles.label,
+                active && styles.labelActive,
                 largeText && styles.largeTextLabel,
                 {
                   color: foreground,
@@ -99,6 +101,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xs,
+    borderTopWidth: 1,
   },
   largeTextBar: {
     flexWrap: 'wrap',
@@ -122,14 +125,13 @@ const styles = StyleSheet.create({
   },
   largeTextLabel: { flex: 1, minWidth: 0, maxWidth: '100%' },
   iconWell: {
-    width: 48,
-    height: 30,
+    width: 52,
+    height: 28,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   largeTextIconWell: { width: 24, height: 24 },
-  activeIconWell: { backgroundColor: 'rgba(255,255,255,0.18)' },
   label: {
     ...typography.overline,
     fontSize: 11,
@@ -138,5 +140,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  labelActive: { fontFamily: fonts.semibold, fontWeight: '600' },
   pressed: { opacity: 0.75 },
 });

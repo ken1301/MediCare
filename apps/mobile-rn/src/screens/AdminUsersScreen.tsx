@@ -108,12 +108,12 @@ export function AdminUsersScreen({
   colors,
   accessToken,
   currentAdminId,
-  onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
   currentAdminId: number | null;
-  onBack: () => void;
+  /** Kept for callers; the admin tab bar handles leaving this screen. */
+  onBack?: () => void;
 }) {
   const { width } = useWindowDimensions();
   const compactModal = width < 360;
@@ -426,19 +426,7 @@ export function AdminUsersScreen({
   const header = (
     <View style={styles.headerContent}>
       <View style={styles.headingRow}>
-        <Pressable
-          accessibilityLabel="Quay lại khu vực quản trị"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph name="arrowLeft" color={colors.text} size={22} />
-        </Pressable>
         <View style={styles.headingText}>
-          <Text style={[styles.title, { color: colors.text }]}>Người dùng</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
             Tìm tài khoản, quản lý quyền và xem lịch sử thay đổi.
           </Text>

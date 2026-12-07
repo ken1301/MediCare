@@ -135,6 +135,7 @@ export function AdminLandingScreen({
         <View style={styles.headerBleed}>
           <AdminHeader
             colors={colors}
+            title="Tổng quan"
             onOpenGroups={onOpenGroups}
             onLogout={handleLogout}
             isLoggingOut={isLoggingOut}
@@ -143,9 +144,7 @@ export function AdminLandingScreen({
 
         <View style={styles.intro}>
           <View style={styles.introCopy}>
-            <Text style={[styles.title, { color: colors.text }]}>
-              Tổng quan
-            </Text>
+            <Text style={[styles.title, { color: colors.text }]}>Xin chào</Text>
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               {session.user.fullName || session.user.email}
             </Text>

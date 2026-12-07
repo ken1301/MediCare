@@ -42,12 +42,12 @@ export function AdminGroupsScreen({
   accessToken,
   colors,
   currentUserId,
-  onBack,
 }: {
   accessToken: string;
   colors: MediCareColors;
   currentUserId?: number;
-  onBack: () => void;
+  /** Kept for callers; the admin tab bar handles leaving this screen. */
+  onBack?: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 380 || fontScale >= 1.3;
@@ -228,15 +228,9 @@ export function AdminGroupsScreen({
       contentContainerStyle={styles.content}
     >
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại quản trị"
-          onPress={onBack}
-          style={styles.back}
-        >
-          <Glyph name="arrowLeft" color={colors.primary} size={22} />
-        </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>Hội nhóm</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Duyệt yêu cầu tạo nhóm và quản lý nhóm đang hoạt động.
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Làm mới hội nhóm"
@@ -665,6 +659,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     gap: spacing.sm,
   },
+  subtitle: { ...typography.bodySmall, flex: 1, minWidth: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   back: { minWidth: 48, minHeight: 48, justifyContent: 'center' },
   title: { ...typography.title, flex: 1, minWidth: 0, flexShrink: 1 },

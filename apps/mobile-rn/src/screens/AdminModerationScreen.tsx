@@ -20,6 +20,7 @@ import {
 } from '../api/adminModeration';
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
+import { formatRelativeTime } from '../ui/relativeTime';
 import { cardSurface, domainColors } from '../theme/tokens';
 import {
   radius,
@@ -37,14 +38,12 @@ const reportTabs: { status: ReportStatus; label: string }[] = [
 export function AdminModerationScreen({
   colors,
   accessToken,
-  onBack,
 }: {
   colors: MediCareColors;
   accessToken: string;
-  onBack: () => void;
+  /** Kept for callers; the admin tab bar handles leaving this screen. */
+  onBack?: () => void;
 }) {
-  const { width, fontScale } = useWindowDimensions();
-  const compactFilters = width < 350 || fontScale >= 1.3;
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [status, setStatus] = useState<ReportStatus>('PENDING');
   const [totalCount, setTotalCount] = useState<number | null>(null);
@@ -194,19 +193,50 @@ export function AdminModerationScreen({
       contentContainerStyle={styles.content}
       style={{ backgroundColor: colors.background }}
     >
+      <View style={styles.tabs}>
+        {reportTabs.map(tab => {
+          const selected = status === tab.status;
+          const count =
+            selected && !isLoading && totalCount !== null
+              ? ` · ${totalCount > 99 ? '99+' : totalCount}`
+              : '';
+          return (
+            <Pressable
+              key={tab.status}
+              accessibilityRole="tab"
+              accessibilityLabel={tab.label}
+              accessibilityState={{
+                selected,
+                disabled: busyReportId !== null,
+              }}
+              disabled={busyReportId !== null}
+              onPress={() => selectStatus(tab.status)}
+              style={({ pressed }) => [
+                styles.tab,
+                {
+                  borderColor: selected ? colors.primary : colors.border,
+                  backgroundColor: selected ? colors.primary : colors.surface,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: selected ? colors.onPrimary : colors.text },
+                ]}
+              >
+                {tab.label}
+                {count}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <View style={styles.headerRow}>
-        <Pressable
-          accessibilityLabel="Quay lại khu vực quản trị"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph name="arrowLeft" color={colors.text} size={22} />
-        </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>Báo cáo</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          Nội dung cộng đồng bị báo cáo. Gỡ khi vi phạm, bỏ qua khi không.
+        </Text>
         <Pressable
           accessibilityLabel="Làm mới báo cáo"
           accessibilityRole="button"
@@ -231,55 +261,6 @@ export function AdminModerationScreen({
           )}
         </Pressable>
       </View>
-      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-        Kiểm duyệt nội dung được cộng đồng báo cáo.
-      </Text>
-      <View style={styles.tabs}>
-        {reportTabs.map(tab => (
-          <Pressable
-            key={tab.status}
-            accessibilityRole="tab"
-            accessibilityLabel={tab.label}
-            accessibilityState={{
-              selected: status === tab.status,
-              disabled: busyReportId !== null,
-            }}
-            disabled={busyReportId !== null}
-            onPress={() => selectStatus(tab.status)}
-            style={[
-              styles.tab,
-              compactFilters && styles.tabCompact,
-              {
-                borderColor:
-                  status === tab.status ? colors.primary : colors.outline,
-                backgroundColor:
-                  status === tab.status ? colors.primarySoft : colors.surface,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.tabLabel,
-                {
-                  color:
-                    status === tab.status ? colors.primaryStrong : colors.text,
-                },
-              ]}
-            >
-              {tab.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      {!isLoading && reports.length > 0 ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.queueSummary, { color: colors.primaryStrong }]}
-        >
-          {totalCount ?? reports.length} báo cáo ·{' '}
-          {statusLabel.toLocaleLowerCase('vi-VN')}
-        </Text>
-      ) : null}
       {error && reports.length > 0 ? (
         <Text
           accessibilityRole="alert"
@@ -411,66 +392,43 @@ function ReportCard({
       : kind === 'MESSAGE'
       ? 'Tin nhắn'
       : 'Nội dung';
-  const badge =
-    kind === 'COMMENT'
-      ? domainColors.community
-      : kind === 'MESSAGE'
-      ? domainColors.warning
-      : domainColors.brand;
+  const reportedAt = formatRelativeTime(report.createdAt);
   return (
     <View style={[styles.card, cardSurface(colors)]}>
       <View style={styles.cardHeader}>
-        <View
-          style={[
-            styles.reportIcon,
-            { backgroundColor: domainColors.danger.surface },
-          ]}
+        <Text
+          numberOfLines={1}
+          style={[styles.kind, { color: colors.textSecondary }]}
         >
-          <Glyph name="flag" color={colors.error} size={22} />
-        </View>
-        <View style={styles.reporterCopy}>
-          <Text style={[styles.reporterName, { color: colors.text }]}>
-            {report.reporterName || 'Người dùng MediCare'}
+          {kindLabel} · Báo cáo #{report.id}
+        </Text>
+        {reportedAt ? (
+          <Text style={[styles.reportId, { color: colors.textMuted }]}>
+            {reportedAt}
           </Text>
-          <Text
-            numberOfLines={1}
-            style={[styles.reportId, { color: colors.textMuted }]}
-          >
-            Báo cáo #{report.id}
-          </Text>
-        </View>
-        <View style={[styles.typeBadge, { backgroundColor: badge.surface }]}>
-          <Text style={[styles.type, { color: badge.primary }]}>
-            {kindLabel}
-          </Text>
-        </View>
+        ) : null}
       </View>
-      <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
-        LÝ DO BÁO CÁO
-      </Text>
-      <ExpandableText
-        colors={colors}
-        label="Lý do báo cáo"
-        lines={3}
-        style={styles.reason}
-        textColor={colors.error}
-        value={report.reason || 'Không có lý do'}
-      />
       {hasTarget ? (
         <View
           style={[styles.previewBox, { backgroundColor: colors.surfaceLow }]}
         >
-          <Text style={[styles.eyebrow, { color: colors.textMuted }]}>
-            NỘI DUNG {kindLabel.toLocaleUpperCase('vi-VN')}
-          </Text>
           <ExpandableText
             colors={colors}
             label={`Nội dung ${kindLabel.toLocaleLowerCase('vi-VN')}`}
             lines={4}
             style={styles.preview}
             textColor={colors.text}
-            value={report.previewText || 'Không có nội dung xem trước.'}
+            value={
+              report.previewText
+                ? `“${report.previewText}”`
+                : 'Không có nội dung xem trước.'
+            }
           />
+          {report.contentAuthorName ? (
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Tác giả: {report.contentAuthorName}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
@@ -479,11 +437,19 @@ function ReportCard({
             : 'Nội dung không còn khả dụng.'}
         </Text>
       )}
-      {report.contentAuthorName ? (
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          Tác giả: {report.contentAuthorName}
-        </Text>
-      ) : null}
+      <View style={[styles.reasonChip, { backgroundColor: colors.surfaceLow }]}>
+        <ExpandableText
+          colors={colors}
+          label="Lý do báo cáo"
+          lines={3}
+          style={styles.reason}
+          textColor={colors.text}
+          value={report.reason || 'Không có lý do'}
+        />
+      </View>
+      <Text style={[styles.meta, { color: colors.textMuted }]}>
+        Người báo cáo: {report.reporterName || 'Người dùng MediCare'}
+      </Text>
       {canReview ? (
         <View style={styles.actions}>
           <Pressable
@@ -608,34 +574,27 @@ function ExpandableText({
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   tab: {
-    flexGrow: 1,
-    flexBasis: 88,
-    minHeight: 48,
+    minHeight: 44,
     borderWidth: 1,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  tabCompact: { flexBasis: 128 },
   tabLabel: { ...typography.label, textAlign: 'center' },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  backButton: { width: 48, height: 48, justifyContent: 'center' },
-  backText: { fontSize: 36, lineHeight: 40 },
-  title: { ...typography.title, flex: 1, minWidth: 0, flexShrink: 1 },
   refreshButton: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderWidth: 1,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   refreshText: { fontSize: 25, lineHeight: 30 },
-  subtitle: typography.bodySmall,
-  queueSummary: { ...typography.label, marginTop: spacing.xxs },
+  subtitle: { ...typography.bodySmall, flex: 1, minWidth: 0 },
   feedback: typography.bodySmall,
   loadMoreButton: {
     minHeight: 48,
@@ -660,28 +619,19 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   cardHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  reportIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reporterCopy: { flex: 1, minWidth: 0 },
-  reporterName: typography.label,
-  typeBadge: {
-    flexShrink: 1,
-    borderRadius: radius.pill,
+  kind: { ...typography.bodySmall, flex: 1, minWidth: 0 },
+  reportId: typography.bodySmall,
+  reasonChip: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
   },
-  type: { ...typography.label, flexShrink: 1, textAlign: 'center' },
-  reportId: typography.bodySmall,
-  eyebrow: typography.overline,
   previewBox: {
     borderRadius: radius.sm,
     padding: spacing.sm,
@@ -709,7 +659,7 @@ const styles = StyleSheet.create({
     flexBasis: 108,
     minWidth: 0,
     borderWidth: 1,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
@@ -720,7 +670,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 108,
     minWidth: 0,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,

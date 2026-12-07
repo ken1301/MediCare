@@ -1,71 +1,74 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { spacing, typography, type MediCareColors } from '../theme/tokens';
+import {
+  fonts,
+  radius,
+  spacing,
+  typography,
+  type MediCareColors,
+} from '../theme/tokens';
 import { Glyph } from './Glyph';
 
+/**
+ * Brand bar on every admin screen: "MediCare · Quản trị" above the page title,
+ * logout on the right. Groups live in the tab bar, so no duplicate shortcut here.
+ */
 export function AdminHeader({
   colors,
-  onOpenGroups,
+  title = 'Tổng quan',
   onLogout,
   isLoggingOut = false,
 }: {
   colors: MediCareColors;
-  onOpenGroups: () => void;
+  title?: string;
+  /** Kept for callers that still pass it; groups are reached from the tab bar. */
+  onOpenGroups?: () => void;
   onLogout: () => void;
   isLoggingOut?: boolean;
 }) {
-  const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.3;
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={[styles.bar, { backgroundColor: colors.primaryStrong }]}>
-      <Image
-        source={require('../assets/medicare_logo_house.png')}
-        style={styles.logo}
-      />
+    <View style={[styles.bar, { backgroundColor: colors.primary }]}>
+      <View style={styles.mark}>
+        <Glyph name="shield" color={colors.onPrimary} size={20} />
+      </View>
       <View style={styles.copy}>
         <Text
-          style={[
-            styles.title,
-            { color: colors.onPrimary, lineHeight: 23 * fontScale },
-          ]}
+          numberOfLines={1}
+          style={[styles.eyebrow, { lineHeight: 16 * fontScale }]}
         >
-          MediCare
+          MediCare · Quản trị
         </Text>
         <Text
-          numberOfLines={1}
-          style={[styles.subtitle, { lineHeight: 14 * fontScale }]}
+          accessibilityRole="header"
+          numberOfLines={2}
+          style={[
+            styles.title,
+            { color: colors.onPrimary, lineHeight: 24 * fontScale },
+          ]}
         >
-          {compact ? 'QUẢN TRỊ' : 'QUẢN TRỊ HỆ THỐNG'}
+          {title}
         </Text>
       </View>
-      <Pressable
-        accessibilityLabel="Quản lý hội nhóm"
-        accessibilityRole="button"
-        onPress={onOpenGroups}
-        style={styles.action}
-      >
-        <Glyph name="community" color={colors.onPrimary} size={22} />
-      </Pressable>
       <Pressable
         accessibilityLabel="Đăng xuất quản trị"
         accessibilityRole="button"
         accessibilityState={{ disabled: isLoggingOut }}
         disabled={isLoggingOut}
         onPress={onLogout}
-        style={styles.action}
+        style={({ pressed }) => [styles.action, pressed && styles.pressed]}
       >
         {isLoggingOut ? (
           <ActivityIndicator color={colors.onPrimary} size="small" />
         ) : (
-          <Glyph name="logout" color={colors.onPrimary} size={22} />
+          <Glyph name="logout" color={colors.onPrimary} size={20} />
         )}
       </Pressable>
     </View>
@@ -74,30 +77,42 @@ export function AdminHeader({
 
 const styles = StyleSheet.create({
   bar: {
-    minHeight: 68,
+    minHeight: 72,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
-  logo: { width: 30, height: 30 },
-  copy: { flex: 1, minWidth: 0 },
-  title: {
-    ...typography.title,
-    fontSize: 19,
-    lineHeight: 23,
-    flexShrink: 1,
-  },
-  subtitle: {
-    ...typography.overline,
-    color: '#C7E3F7',
-    fontSize: 10,
-    lineHeight: 14,
-  },
-  action: {
-    width: 48,
-    height: 48,
+  mark: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  copy: { flex: 1, minWidth: 0 },
+  eyebrow: {
+    fontFamily: fonts.medium,
+    fontWeight: '500',
+    fontSize: 12,
+    lineHeight: 16,
+    color: '#D7EAFF',
+  },
+  title: {
+    ...typography.title,
+    fontSize: 19,
+    lineHeight: 24,
+    flexShrink: 1,
+  },
+  action: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.75 },
 });
