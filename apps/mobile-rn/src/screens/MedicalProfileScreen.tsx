@@ -28,6 +28,8 @@ import {
   todayLocalIsoDate,
 } from './localCalendarDate';
 import {
+  cardSurface,
+  domainColors,
   radius,
   spacing,
   typography,
@@ -37,9 +39,10 @@ import {
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 
-type MedicalTab = 'info' | 'growth' | 'emergency' | 'schedule';
+type MedicalTab = 'overview' | 'info' | 'growth' | 'emergency' | 'schedule';
 
 const tabs: Array<{ id: MedicalTab; label: string }> = [
+  { id: 'overview', label: 'Tổng quan' },
   { id: 'info', label: 'Thông tin' },
   { id: 'growth', label: 'Tăng trưởng' },
   { id: 'emergency', label: 'Khẩn cấp' },
@@ -92,7 +95,9 @@ export function MedicalProfileScreen({
   const { width, fontScale } = useWindowDimensions();
   const compactTabs = width <= 380 || (fontScale >= 1.3 && width <= 480);
   const [profile, setProfile] = useState<HealthProfile | null>(null);
-  const [selectedTab, setSelectedTab] = useState<MedicalTab>('info');
+  const [selectedTab, setSelectedTab] = useState<MedicalTab>(
+    onSwitchProfile ? 'overview' : 'info',
+  );
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
   const [isEditing, setEditing] = useState(false);
@@ -294,7 +299,17 @@ export function MedicalProfileScreen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {selectedTab === 'info' ? (
+          {selectedTab === 'overview' ? (
+            <OverviewTab
+              colors={colors}
+              profile={profile}
+              onOpenEmergency={() => setSelectedTab('emergency')}
+              onOpenGrowth={onOpenGrowth}
+              onOpenMedication={onOpenMedication}
+              onOpenAppointments={onOpenAppointments}
+              onOpenVaccinations={onOpenVaccinations}
+            />
+          ) : selectedTab === 'info' ? (
             <InfoTab
               colors={colors}
               editable={canEdit && isEditing}
@@ -502,6 +517,158 @@ function InfoTab({
           value={profile.emergencyContactPhone || ''}
         />
       </View>
+    </>
+  );
+}
+
+function OverviewTab({
+  colors,
+  profile,
+  onOpenEmergency,
+  onOpenGrowth,
+  onOpenMedication,
+  onOpenAppointments,
+  onOpenVaccinations,
+}: {
+  colors: MediCareColors;
+  profile: HealthProfile;
+  onOpenEmergency: () => void;
+  onOpenGrowth?: () => void;
+  onOpenMedication?: () => void;
+  onOpenAppointments?: () => void;
+  onOpenVaccinations?: () => void;
+}) {
+  const allergies = profile.allergies?.trim();
+  const chronic = profile.chronicDiseases?.trim();
+  const stats: Array<[string, string]> = [
+    ['Nhóm máu', bloodTypeLabel(profile.bloodType)],
+    ['Chiều cao', profile.height ? `${profile.height} cm` : 'Chưa có'],
+    ['Cân nặng', profile.weight ? `${profile.weight} kg` : 'Chưa có'],
+  ];
+  const tiles: Array<{
+    label: string;
+    domain: 'medication' | 'appointment' | 'vaccination' | 'growth';
+    icon: Parameters<typeof Glyph>[0]['name'];
+    onPress?: () => void;
+  }> = [
+    {
+      label: 'Thuốc',
+      domain: 'medication',
+      icon: 'medicine',
+      onPress: onOpenMedication,
+    },
+    {
+      label: 'Lịch hẹn',
+      domain: 'appointment',
+      icon: 'calendar',
+      onPress: onOpenAppointments,
+    },
+    {
+      label: 'Tiêm chủng',
+      domain: 'vaccination',
+      icon: 'vaccine',
+      onPress: onOpenVaccinations,
+    },
+    {
+      label: 'Tăng trưởng',
+      domain: 'growth',
+      icon: 'growth',
+      onPress: onOpenGrowth,
+    },
+  ];
+  return (
+    <>
+      <View style={[styles.overviewCard, cardSurface(colors)]}>
+        <View style={styles.statRow}>
+          {stats.map(([label, value]) => (
+            <View
+              key={label}
+              style={[styles.stat, { backgroundColor: colors.background }]}
+            >
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                {label}
+              </Text>
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View
+          accessibilityRole={allergies ? 'alert' : undefined}
+          style={[
+            styles.allergy,
+            {
+              backgroundColor: allergies ? colors.errorSoft : colors.background,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.allergyText,
+              { color: allergies ? colors.error : colors.textSecondary },
+            ]}
+          >
+            {allergies ? `Dị ứng: ${allergies}` : 'Chưa ghi nhận dị ứng'}
+          </Text>
+        </View>
+        {chronic ? (
+          <Text style={[styles.chronic, { color: colors.textSecondary }]}>
+            {`Bệnh nền: ${chronic}`}
+          </Text>
+        ) : null}
+      </View>
+
+      <SectionLabel colors={colors}>Theo dõi sức khỏe</SectionLabel>
+      <View style={styles.overviewGrid}>
+        {tiles.map(tile => (
+          <Pressable
+            key={tile.label}
+            accessibilityRole="button"
+            accessibilityLabel={`Mở ${tile.label.toLowerCase()}`}
+            disabled={!tile.onPress}
+            onPress={tile.onPress}
+            style={({ pressed }) => [
+              styles.overviewTile,
+              cardSurface(colors),
+              pressed && styles.pressedTile,
+            ]}
+          >
+            <View
+              style={[
+                styles.overviewTileIcon,
+                { backgroundColor: domainColors[tile.domain].surface },
+              ]}
+            >
+              <Glyph
+                name={tile.icon}
+                color={domainColors[tile.domain].primary}
+                size={24}
+              />
+            </View>
+            <Text style={[styles.overviewTileLabel, { color: colors.text }]}>
+              {tile.label}
+            </Text>
+            <Glyph name="arrowRight" color={colors.textMuted} size={18} />
+          </Pressable>
+        ))}
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Mở thông tin khẩn cấp"
+        onPress={onOpenEmergency}
+        style={({ pressed }) => [
+          styles.emergencyRow,
+          { borderColor: colors.error, backgroundColor: colors.surface },
+          pressed && styles.pressedTile,
+        ]}
+      >
+        <Text style={[styles.emergencyRowText, { color: colors.error }]}>
+          Thông tin khẩn cấp và gọi 115
+        </Text>
+        <Glyph name="arrowRight" color={colors.error} size={18} />
+      </Pressable>
     </>
   );
 }
@@ -816,6 +983,56 @@ function numberOrUndefined(value: string) {
 }
 
 const styles = StyleSheet.create({
+  overviewCard: { padding: spacing.md, gap: spacing.sm },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  stat: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 88,
+    borderRadius: radius.sm,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  statLabel: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
+  statValue: { ...typography.section },
+  allergy: {
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  allergyText: { ...typography.label },
+  chronic: { ...typography.bodySmall },
+  overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  overviewTile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  overviewTileIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overviewTileLabel: { ...typography.label, flex: 1 },
+  pressedTile: { opacity: 0.8 },
+  emergencyRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
+  },
+  emergencyRowText: { ...typography.label },
   root: { flex: 1 },
   header: {
     minHeight: 64,
