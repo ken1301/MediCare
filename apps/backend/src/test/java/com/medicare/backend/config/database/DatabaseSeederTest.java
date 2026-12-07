@@ -2,6 +2,8 @@ package com.medicare.backend.config.database;
 
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
+import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
@@ -10,6 +12,7 @@ import org.springframework.data.domain.Page;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -37,33 +40,10 @@ class DatabaseSeederTest {
 
     @Test
     void seedingFamiliesNeverDeletesMedicationsOrVaccinations() throws Exception {
-        QaDemoSeedProperties properties = new QaDemoSeedProperties();
-
-        Constructor<?> constructor = DatabaseSeeder.class.getDeclaredConstructors()[0];
-        Object[] arguments = new Object[constructor.getParameterCount()];
-        List<Object> mocks = new ArrayList<>();
-        Answer<Object> answer = new RepositoryLikeAnswer();
-        Class<?>[] types = constructor.getParameterTypes();
-        for (int i = 0; i < types.length; i++) {
-            if (types[i] == QaDemoSeedProperties.class) {
-                arguments[i] = properties;
-            } else {
-                arguments[i] = Mockito.mock(types[i], answer);
-                mocks.add(arguments[i]);
-            }
-        }
-        DatabaseSeeder seeder = (DatabaseSeeder) constructor.newInstance(arguments);
-
-        // The family and profile step is where the old "clear mock data"
-        // block lived; the later booking step needs a real database.
-        Method seedFamilies = DatabaseSeeder.class.getDeclaredMethod(
-                "seedFamiliesAndProfiles", User.class, User.class);
-        seedFamilies.setAccessible(true);
-        seedFamilies.invoke(seeder, user(1L, "patient@rn-local.example.test"), user(2L, "family@rn-local.example.test"));
+        List<Object> mocks = seedFamilies(null);
 
         List<String> deletions = mocks.stream()
-                .filter(mock -> USER_DATA_REPOSITORIES.contains(
-                        Mockito.mockingDetails(mock).getMockCreationSettings().getTypeToMock().getSimpleName()))
+                .filter(mock -> USER_DATA_REPOSITORIES.contains(typeName(mock)))
                 .flatMap(mock -> Mockito.mockingDetails(mock).getInvocations().stream())
                 .map(invocation -> invocation.getMethod().getName())
                 .filter(name -> name.startsWith("delete"))
@@ -71,6 +51,68 @@ class DatabaseSeederTest {
         assertEquals(List.of(), deletions);
         assertTrue(mocks.stream().anyMatch(mock -> !Mockito.mockingDetails(mock).getInvocations().isEmpty()),
                 "the seeder should have run against the repositories");
+    }
+
+    @Test
+    void personalProfilesAreSharedViewOnlyWithTheirFamiliesLikeTheJoinFlow() throws Exception {
+        List<Object> mocks = seedFamilies(null);
+
+        List<ProfilePrivacyGrant> grants = savedGrants(mocks);
+        // patient@ in family A (owner) and B (member); family@ in B (owner).
+        assertEquals(3, grants.size());
+        assertTrue(grants.stream().allMatch(grant -> grant.getAccessLevel() == PrivacyAccessLevel.VIEW));
+        assertTrue(grants.stream().allMatch(grant -> grant.getProfile().getFamily() == null
+                && !Boolean.TRUE.equals(grant.getProfile().getIsChild())));
+        assertEquals(Set.of("Gia dinh A", "Gia dinh B"),
+                grants.stream().map(grant -> grant.getFamily().getName()).collect(Collectors.toSet()));
+    }
+
+    @Test
+    void aSharingTheUserRevokedIsNotGrantedAgain() throws Exception {
+        ProfilePrivacyGrant revoked = ProfilePrivacyGrant.builder()
+                .accessLevel(PrivacyAccessLevel.VIEW)
+                .revokedAt(Instant.parse("2026-12-01T00:00:00Z"))
+                .build();
+
+        List<Object> mocks = seedFamilies(revoked);
+
+        assertEquals(List.of(), savedGrants(mocks));
+    }
+
+    /** Runs the family and profile step; the later booking step needs a real database. */
+    private static List<Object> seedFamilies(ProfilePrivacyGrant existingGrant) throws Exception {
+        Constructor<?> constructor = DatabaseSeeder.class.getDeclaredConstructors()[0];
+        Object[] arguments = new Object[constructor.getParameterCount()];
+        List<Object> mocks = new ArrayList<>();
+        Answer<Object> answer = new RepositoryLikeAnswer(existingGrant);
+        Class<?>[] types = constructor.getParameterTypes();
+        for (int i = 0; i < types.length; i++) {
+            if (types[i] == QaDemoSeedProperties.class) {
+                arguments[i] = new QaDemoSeedProperties();
+            } else {
+                arguments[i] = Mockito.mock(types[i], answer);
+                mocks.add(arguments[i]);
+            }
+        }
+        DatabaseSeeder seeder = (DatabaseSeeder) constructor.newInstance(arguments);
+        Method seedFamilies = DatabaseSeeder.class.getDeclaredMethod(
+                "seedFamiliesAndProfiles", User.class, User.class);
+        seedFamilies.setAccessible(true);
+        seedFamilies.invoke(seeder, user(1L, "patient@rn-local.example.test"), user(2L, "family@rn-local.example.test"));
+        return mocks;
+    }
+
+    private static List<ProfilePrivacyGrant> savedGrants(List<Object> mocks) {
+        return mocks.stream()
+                .filter(mock -> typeName(mock).equals("ProfilePrivacyGrantRepository"))
+                .flatMap(mock -> Mockito.mockingDetails(mock).getInvocations().stream())
+                .filter(invocation -> invocation.getMethod().getName().startsWith("save"))
+                .map(invocation -> (ProfilePrivacyGrant) invocation.getArgument(0))
+                .collect(Collectors.toList());
+    }
+
+    private static String typeName(Object mock) {
+        return Mockito.mockingDetails(mock).getMockCreationSettings().getTypeToMock().getSimpleName();
     }
 
     private static User user(Long id, String email) {
@@ -82,6 +124,11 @@ class DatabaseSeederTest {
     /** Saves return the entity with an id; lookups find nothing. */
     private static final class RepositoryLikeAnswer implements Answer<Object> {
         private final AtomicLong ids = new AtomicLong(1000);
+        private final ProfilePrivacyGrant existingGrant;
+
+        RepositoryLikeAnswer(ProfilePrivacyGrant existingGrant) {
+            this.existingGrant = existingGrant;
+        }
 
         @Override
         public Object answer(InvocationOnMock invocation) throws Throwable {
@@ -95,6 +142,9 @@ class DatabaseSeederTest {
                     assignId(entity);
                 }
                 return entity;
+            }
+            if (existingGrant != null && method.getName().equals("findAllByFamilyIdAndProfileIdIn")) {
+                return new ArrayList<>(List.of(existingGrant));
             }
             if (type == Optional.class) {
                 return Optional.empty();

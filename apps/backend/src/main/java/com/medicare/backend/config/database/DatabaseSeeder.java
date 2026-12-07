@@ -39,8 +39,11 @@ import com.medicare.backend.features.family.enums.FamilyRole;
 import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.repository.FamilyRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
+import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
+import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import com.medicare.backend.features.healthprofile.enums.BloodType;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.healthprofile.repository.ProfilePrivacyGrantRepository;
 import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.entity.MedicationLog;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
@@ -108,6 +111,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     private final ConsultationMessageRepository consultationMessageRepository;
     private final AppointmentRepository appointmentRepository;
     private final NotificationRepository notificationRepository;
+    private final ProfilePrivacyGrantRepository profilePrivacyGrantRepository;
 
     @Override
     @Transactional
@@ -409,7 +413,7 @@ public class DatabaseSeeder implements CommandLineRunner {
             false
         );
 
-        getOrCreateProfile(
+        HealthProfile profileP2 = getOrCreateProfile(
             patient2,
             familyB,
             patient2.getFullName(),
@@ -432,6 +436,13 @@ public class DatabaseSeeder implements CommandLineRunner {
         // ensureMedicationScenario(babyNa);
         // ensureVaccinationScenario(babyNa);
         ensureManualAppointmentScenario(babyNa);
+
+        // Joining a family through the app shares the member's personal
+        // profile with it (view only). Mirror that so the care switcher shows
+        // "(bạn)" and the other adult as read-only, as in the approved mockup.
+        ensurePersonalProfileShared(profileP1, familyA);
+        ensurePersonalProfileShared(profileP1, familyB);
+        ensurePersonalProfileShared(profileP2, familyB);
         // Never clear medications or vaccinations here: the seeder runs on
         // every start and those rows include what users entered themselves.
 
@@ -462,6 +473,25 @@ public class DatabaseSeeder implements CommandLineRunner {
             .family(family)
             .user(user)
             .role(role)
+            .build());
+    }
+
+    /** Creates the view grant once; a grant the user later revoked stays revoked. */
+    private void ensurePersonalProfileShared(HealthProfile profile, Family family) {
+        if (profile == null || profile.getId() == null || profile.getFamily() != null
+                || Boolean.TRUE.equals(profile.getIsChild())) {
+            return;
+        }
+        boolean exists = !profilePrivacyGrantRepository
+            .findAllByFamilyIdAndProfileIdIn(family.getId(), List.of(profile.getId()))
+            .isEmpty();
+        if (exists) {
+            return;
+        }
+        profilePrivacyGrantRepository.save(ProfilePrivacyGrant.builder()
+            .profile(profile)
+            .family(family)
+            .accessLevel(PrivacyAccessLevel.VIEW)
             .build());
     }
 

@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -50,6 +51,8 @@ type HomeScreenProps = {
   onOpenMedicalProfile?: () => void;
   onOpenGrowth?: () => void;
   onOpenAiChat?: () => void;
+  /** False for a "Chỉ xem" profile: the server refuses bookings for it. */
+  canBook?: boolean;
 };
 
 export function HomeScreen(props: HomeScreenProps) {
@@ -77,6 +80,7 @@ function PatientHomeScreen({
   onOpenMedicalProfile,
   onOpenGrowth,
   onOpenAiChat,
+  canBook = true,
 }: HomeScreenProps) {
   const [latestBooking, setLatestBooking] = useState<Booking | null>(null);
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
@@ -243,37 +247,79 @@ function PatientHomeScreen({
       />
 
       <View style={styles.bookingActions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            profileId
-              ? `Đặt khám cho ${activeProfileName}`
-              : 'Đặt khám với bác sĩ'
-          }
-          onPress={onOpenBooking}
-          style={({ pressed }) => [
-            styles.bookingHero,
-            { backgroundColor: colors.primary },
-            pressed && styles.pressed,
-          ]}
-        >
-          <View style={styles.bookingHeroIcon}>
-            <Glyph name="calendar" color={colors.onPrimary} size={24} />
-          </View>
-          <View style={styles.flex}>
-            <Text
-              style={[styles.bookingHeroTitle, { color: colors.onPrimary }]}
-            >
-              {profileId
+        {canBook ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              profileId
                 ? `Đặt khám cho ${activeProfileName}`
-                : 'Đặt khám với bác sĩ'}
-            </Text>
-            <Text style={[styles.bookingHeroMeta, { color: colors.onPrimary }]}>
-              Tư vấn trực tuyến hoặc khám tại cơ sở
-            </Text>
-          </View>
-          <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
-        </Pressable>
+                : 'Đặt khám với bác sĩ'
+            }
+            onPress={onOpenBooking}
+            style={({ pressed }) => [
+              styles.bookingHero,
+              { backgroundColor: colors.primary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.bookingHeroIcon}>
+              <Glyph name="calendar" color={colors.onPrimary} size={24} />
+            </View>
+            <View style={styles.flex}>
+              <Text
+                style={[styles.bookingHeroTitle, { color: colors.onPrimary }]}
+              >
+                {profileId
+                  ? `Đặt khám cho ${activeProfileName}`
+                  : 'Đặt khám với bác sĩ'}
+              </Text>
+              <Text
+                style={[styles.bookingHeroMeta, { color: colors.onPrimary }]}
+              >
+                Tư vấn trực tuyến hoặc khám tại cơ sở
+              </Text>
+            </View>
+            <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Hồ sơ ${activeProfileName} chỉ xem. Chọn người khác để đặt khám`}
+            onPress={onOpenFamily}
+            style={({ pressed }) => [
+              styles.bookingHero,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <View
+              style={[
+                styles.bookingHeroIcon,
+                { backgroundColor: colors.surfaceMuted },
+              ]}
+            >
+              <Glyph name="calendar" color={colors.textSecondary} size={24} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={[styles.bookingHeroTitle, { color: colors.text }]}>
+                Hồ sơ chỉ xem
+              </Text>
+              <Text
+                style={[
+                  styles.bookingHeroMeta,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Chọn người khác để đặt khám
+              </Text>
+            </View>
+            <Glyph name="arrowRight" color={colors.textSecondary} size={20} />
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.todaySection}>
@@ -809,6 +855,9 @@ function ShortcutTile({
   onPress?: () => void;
 }) {
   const palette = domainColors[domain];
+  // Large text: two tiles per row so labels such as "Tăng trưởng" stay whole.
+  const { fontScale } = useWindowDimensions();
+  const twoPerRow = fontScale >= 1.3;
   return (
     <Pressable
       accessibilityRole="button"
@@ -817,6 +866,7 @@ function ShortcutTile({
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
+        twoPerRow && styles.tileTwoPerRow,
         { backgroundColor: colors.surface, borderColor: colors.border },
         pressed && styles.pressed,
       ]}
@@ -1003,6 +1053,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxs,
     paddingVertical: spacing.sm,
   },
+  tileTwoPerRow: { flexBasis: '45%' },
   tileIcon: {
     width: 52,
     height: 52,

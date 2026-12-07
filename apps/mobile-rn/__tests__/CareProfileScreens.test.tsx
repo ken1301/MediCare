@@ -289,6 +289,11 @@ describe('read-only family profile screens', () => {
       growth.root.findAllByProps({ accessibilityLabel: 'Thêm chỉ số' }),
     ).toHaveLength(0);
     expect(
+      growth.root.findAllByProps({
+        children: 'Hồ sơ này chỉ xem. Người quản lý hồ sơ chưa ghi chỉ số nào.',
+      }),
+    ).not.toHaveLength(0);
+    expect(
       appointment.root.findAllByProps({ accessibilityLabel: 'Thêm lịch hẹn' }),
     ).toHaveLength(0);
     expect(

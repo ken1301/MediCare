@@ -739,6 +739,7 @@ function App() {
                     profileName={careProfile.fullName}
                     profileId={careProfile.profileId}
                     activeFamilyId={activeFamilyId}
+                    canBook={careProfile.canEdit}
                     role={session.user.role}
                     onOpenBooking={() =>
                       setActiveOverlay(
