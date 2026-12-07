@@ -6,6 +6,14 @@ services:
       # Keep this allowlist local-only; application-prod.yml stays closed.
       CORS_ALLOWED_ORIGINS: http://10.0.2.2:8081,http://localhost:8081,http://127.0.0.1:8081,http://localhost:8080,http://127.0.0.1:8080
       APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS: "true"
+      # Password reset OTP mail goes to the local Mailpit inbox, never to a
+      # real mailbox. Read it at http://127.0.0.1:8025.
+      SPRING_MAIL_HOST: medicare-mailpit
+      SPRING_MAIL_PORT: "1025"
+      SPRING_MAIL_USERNAME: ""
+      SPRING_MAIL_PASSWORD: ""
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
       # The release profile "prod" pins AI chat off (application-prod.yml and
       # ProductionRuntimeSafetyPolicy). This synthetic demo stack runs without
       # it so AI chat can be switched on from .env.rn-local; every AI switch
@@ -30,3 +38,14 @@ services:
       APP_SEED_QA_DEMO_MODERATOR_FULL_NAME: RN Demo Moderator
       APP_SEED_QA_DEMO_RN_CLOSURE_FIXTURES_ENABLED: "true"
       APP_SEED_QA_DEMO_RN_CLOSURE_LARGE_NOTIFICATION_COUNT: "120"
+
+  # Local mail catcher for the OTP flow. SMTP stays on the compose network;
+  # the web inbox binds to the loopback address only.
+  medicare-mailpit:
+    image: axllent/mailpit:v1.27
+    environment:
+      MP_MAX_MESSAGES: "200"
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    networks:
+      - medicare-network
