@@ -80,7 +80,7 @@ describe('CareSwitcherSheet', () => {
     );
   });
 
-  async function render(onSelect = jest.fn()) {
+  async function render(onSelect = jest.fn(), onManageFamilies = jest.fn()) {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -93,7 +93,7 @@ describe('CareSwitcherSheet', () => {
           selectedProfileId={101}
           onSelect={onSelect}
           onClose={jest.fn()}
-          onManageFamilies={jest.fn()}
+          onManageFamilies={onManageFamilies}
         />,
       );
       await flush();
@@ -113,6 +113,22 @@ describe('CareSwitcherSheet', () => {
       accessibilityLabel: 'Bé Na, Gia đình An',
     });
     expect(selected.props.accessibilityState.checked).toBe(true);
+  });
+
+  it('opens family management straight into create or join', async () => {
+    const onManageFamilies = jest.fn();
+    const renderer = await render(jest.fn(), onManageFamilies);
+    for (const label of ['Tạo gia đình', 'Tham gia bằng mã']) {
+      await ReactTestRenderer.act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: label })
+          .props.onPress();
+      });
+    }
+    expect(onManageFamilies.mock.calls).toEqual([['create'], ['join']]);
+    expect(textOf(renderer)).toContain(
+      'Quản lý thành viên và quyền: Tài khoản → Gia đình của tôi',
+    );
   });
 
   it('switches family and person together after the server confirms access', async () => {

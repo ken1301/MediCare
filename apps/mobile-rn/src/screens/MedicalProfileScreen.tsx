@@ -18,6 +18,21 @@ import {
   type HealthProfileGender,
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
+import { getGrowthRecords, type GrowthRecord } from '../api/growth';
+import { getMedications, type Medication } from '../api/medication';
+import { getVaccinations } from '../api/vaccination';
+import {
+  activeMedications,
+  ageLabel,
+  genderText,
+  growthNote,
+  latestGrowth,
+  meaningfulText,
+  medicationLine,
+  vaccinationNote,
+  vaccinationSummary,
+  type VaccinationSummary,
+} from './healthOverview';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareSwitcherButton } from '../components/CareSwitcherButton';
 import { CareContextBanner } from '../components/CareContextBanner';
@@ -302,11 +317,17 @@ export function MedicalProfileScreen({
           {selectedTab === 'overview' ? (
             <OverviewTab
               colors={colors}
+              accessToken={accessToken}
+              familyId={familyId}
               profile={profile}
+              canEdit={canEdit}
+              onEdit={() => {
+                setSelectedTab('info');
+                setEditing(true);
+              }}
               onOpenEmergency={() => setSelectedTab('emergency')}
               onOpenGrowth={onOpenGrowth}
               onOpenMedication={onOpenMedication}
-              onOpenAppointments={onOpenAppointments}
               onOpenVaccinations={onOpenVaccinations}
             />
           ) : selectedTab === 'info' ? (
@@ -523,62 +544,95 @@ function InfoTab({
 
 function OverviewTab({
   colors,
+  accessToken,
+  familyId,
   profile,
+  canEdit,
+  onEdit,
   onOpenEmergency,
   onOpenGrowth,
   onOpenMedication,
-  onOpenAppointments,
   onOpenVaccinations,
 }: {
   colors: MediCareColors;
+  accessToken: string;
+  familyId?: number | null;
   profile: HealthProfile;
+  canEdit: boolean;
+  onEdit: () => void;
   onOpenEmergency: () => void;
   onOpenGrowth?: () => void;
   onOpenMedication?: () => void;
-  onOpenAppointments?: () => void;
   onOpenVaccinations?: () => void;
 }) {
-  const allergies = profile.allergies?.trim();
-  const chronic = profile.chronicDiseases?.trim();
+  const [medications, setMedications] = useState<Medication[] | null>(null);
+  const [vaccines, setVaccines] = useState<VaccinationSummary | null>(null);
+  const [growth, setGrowth] = useState<GrowthRecord | null | undefined>();
+  const profileKey = profile.id;
+
+  useEffect(() => {
+    if (!profileKey) return;
+    let alive = true;
+    getMedications(accessToken, profileKey, familyId)
+      .then(page => alive && setMedications(activeMedications(page.content)))
+      .catch(() => alive && setMedications([]));
+    getVaccinations(accessToken, profileKey, familyId)
+      .then(
+        page =>
+          alive &&
+          setVaccines(vaccinationSummary(page.content, todayLocalIsoDate())),
+      )
+      .catch(() => alive && setVaccines(null));
+    getGrowthRecords(accessToken, profileKey, familyId)
+      .then(page => alive && setGrowth(latestGrowth(page.content) ?? null))
+      .catch(() => alive && setGrowth(null));
+    return () => {
+      alive = false;
+    };
+  }, [accessToken, familyId, profileKey]);
+
+  const allergies = meaningfulText(profile.allergies);
+  const chronic = meaningfulText(profile.chronicDiseases);
+  const facts = [ageLabel(profile.dateOfBirth), genderText(profile.gender)]
+    .filter(Boolean)
+    .join(' · ');
   const stats: Array<[string, string]> = [
     ['Nhóm máu', bloodTypeLabel(profile.bloodType)],
     ['Chiều cao', profile.height ? `${profile.height} cm` : 'Chưa có'],
     ['Cân nặng', profile.weight ? `${profile.weight} kg` : 'Chưa có'],
   ];
-  const tiles: Array<{
-    label: string;
-    domain: 'medication' | 'appointment' | 'vaccination' | 'growth';
-    icon: Parameters<typeof Glyph>[0]['name'];
-    onPress?: () => void;
-  }> = [
-    {
-      label: 'Thuốc',
-      domain: 'medication',
-      icon: 'medicine',
-      onPress: onOpenMedication,
-    },
-    {
-      label: 'Lịch hẹn',
-      domain: 'appointment',
-      icon: 'calendar',
-      onPress: onOpenAppointments,
-    },
-    {
-      label: 'Tiêm chủng',
-      domain: 'vaccination',
-      icon: 'vaccine',
-      onPress: onOpenVaccinations,
-    },
-    {
-      label: 'Tăng trưởng',
-      domain: 'growth',
-      icon: 'growth',
-      onPress: onOpenGrowth,
-    },
-  ];
+  const vaccinePercent =
+    vaccines && vaccines.total > 0
+      ? Math.round((vaccines.done / vaccines.total) * 100)
+      : 0;
+
   return (
     <>
       <View style={[styles.overviewCard, cardSurface(colors)]}>
+        <View style={styles.profileRow}>
+          <View style={styles.profileText}>
+            <Text style={[styles.profileName, { color: colors.text }]}>
+              {profile.fullName}
+            </Text>
+            {facts ? (
+              <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+                {facts}
+              </Text>
+            ) : null}
+          </View>
+          {canEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sửa thông tin hồ sơ"
+              onPress={onEdit}
+              hitSlop={8}
+            >
+              <Text style={[styles.action, { color: colors.primary }]}>
+                Sửa
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={styles.statRow}>
           {stats.map(([label, value]) => (
             <View
@@ -603,6 +657,9 @@ function OverviewTab({
             },
           ]}
         >
+          {allergies ? (
+            <Glyph name="warning" color={colors.error} size={16} />
+          ) : null}
           <Text
             style={[
               styles.allergyText,
@@ -619,39 +676,149 @@ function OverviewTab({
         ) : null}
       </View>
 
-      <SectionLabel colors={colors}>Theo dõi sức khỏe</SectionLabel>
-      <View style={styles.overviewGrid}>
-        {tiles.map(tile => (
+      <View style={styles.sectionRow}>
+        <SectionLabel colors={colors}>Thuốc đang dùng</SectionLabel>
+        {onOpenMedication ? (
           <Pressable
-            key={tile.label}
             accessibilityRole="button"
-            accessibilityLabel={`Mở ${tile.label.toLowerCase()}`}
-            disabled={!tile.onPress}
-            onPress={tile.onPress}
-            style={({ pressed }) => [
-              styles.overviewTile,
-              cardSurface(colors),
-              pressed && styles.pressedTile,
-            ]}
+            accessibilityLabel="Xem tất cả thuốc"
+            onPress={onOpenMedication}
+            hitSlop={8}
+          >
+            <Text style={[styles.sectionLink, { color: colors.primary }]}>
+              Tất cả
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[styles.medList, cardSurface(colors)]}>
+        {medications === null ? (
+          <ActivityIndicator color={colors.primary} style={styles.medLoader} />
+        ) : medications.length === 0 ? (
+          <Text style={[styles.medEmpty, { color: colors.textSecondary }]}>
+            Chưa có thuốc đang dùng.
+          </Text>
+        ) : (
+          medications.slice(0, 3).map((medication, index) => (
+            <View
+              key={medication.id}
+              style={[
+                styles.medRow,
+                index > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: colors.border,
+                },
+              ]}
+            >
+              <IconTile domain="medication" icon="medicine" />
+              <View style={styles.profileText}>
+                <Text style={[styles.medName, { color: colors.text }]}>
+                  {medication.medicineName}
+                </Text>
+                {medicationLine(medication) ? (
+                  <Text
+                    style={[styles.statLabel, { color: colors.textSecondary }]}
+                  >
+                    {medicationLine(medication)}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      <View style={styles.summaryRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mở tiêm chủng"
+          disabled={!onOpenVaccinations}
+          onPress={onOpenVaccinations}
+          style={({ pressed }) => [
+            styles.summaryCard,
+            cardSurface(colors),
+            pressed && styles.pressedTile,
+          ]}
+        >
+          <View style={styles.summaryHead}>
+            <Glyph
+              name="vaccine"
+              color={domainColors.vaccination.primary}
+              size={20}
+            />
+            <Text style={[styles.summaryTitle, { color: colors.text }]}>
+              Tiêm chủng
+            </Text>
+          </View>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {vaccines && vaccines.total > 0
+              ? `${vaccines.done}/${vaccines.total}`
+              : '—'}
+          </Text>
+          <View
+            style={[styles.progressTrack, { backgroundColor: colors.border }]}
           >
             <View
               style={[
-                styles.overviewTileIcon,
-                { backgroundColor: domainColors[tile.domain].surface },
+                styles.progressFill,
+                {
+                  width: `${vaccinePercent}%`,
+                  backgroundColor: domainColors.vaccination.primary,
+                },
               ]}
-            >
-              <Glyph
-                name={tile.icon}
-                color={domainColors[tile.domain].primary}
-                size={24}
-              />
-            </View>
-            <Text style={[styles.overviewTileLabel, { color: colors.text }]}>
-              {tile.label}
+            />
+          </View>
+          <Text
+            style={[
+              styles.statLabel,
+              {
+                color:
+                  vaccines && (vaccines.overdue > 0 || vaccines.dueSoon > 0)
+                    ? colors.warning
+                    : colors.textSecondary,
+              },
+            ]}
+          >
+            {vaccines ? vaccinationNote(vaccines) : 'Chưa tải được'}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mở tăng trưởng"
+          disabled={!onOpenGrowth}
+          onPress={onOpenGrowth}
+          style={({ pressed }) => [
+            styles.summaryCard,
+            cardSurface(colors),
+            pressed && styles.pressedTile,
+          ]}
+        >
+          <View style={styles.summaryHead}>
+            <Glyph
+              name="growth"
+              color={domainColors.growth.primary}
+              size={20}
+            />
+            <Text style={[styles.summaryTitle, { color: colors.text }]}>
+              Tăng trưởng
             </Text>
-            <Glyph name="arrowRight" color={colors.textMuted} size={18} />
-          </Pressable>
-        ))}
+          </View>
+          <Text style={[styles.statValue, { color: colors.text }]}>
+            {growth ? `${growth.weightKg} kg · ${growth.heightCm} cm` : '—'}
+          </Text>
+          <Text
+            style={[
+              styles.statLabel,
+              {
+                color: growth?.isAnomalous
+                  ? colors.warning
+                  : colors.textSecondary,
+              },
+            ]}
+          >
+            {growth === undefined ? 'Đang tải' : growthNote(growth ?? undefined)}
+          </Text>
+        </Pressable>
       </View>
 
       <Pressable
@@ -983,6 +1150,31 @@ function numberOrUndefined(value: string) {
 }
 
 const styles = StyleSheet.create({
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  profileText: { flex: 1, gap: 2 },
+  profileName: { ...typography.section },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionLink: { ...typography.label, marginTop: spacing.xs },
+  medList: { paddingHorizontal: spacing.md },
+  medLoader: { marginVertical: spacing.md },
+  medEmpty: { ...typography.bodySmall, paddingVertical: spacing.md },
+  medRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  medName: { ...typography.label },
+  summaryRow: { flexDirection: 'row', gap: spacing.sm },
+  summaryCard: { flex: 1, padding: spacing.md, gap: spacing.xs },
+  summaryHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  summaryTitle: { ...typography.label },
+  progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3 },
   overviewCard: { padding: spacing.md, gap: spacing.sm },
   statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   stat: {
@@ -996,31 +1188,15 @@ const styles = StyleSheet.create({
   statLabel: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
   statValue: { ...typography.section },
   allergy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
   },
   allergyText: { ...typography.label },
   chronic: { ...typography.bodySmall },
-  overviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  overviewTile: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  overviewTileIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  overviewTileLabel: { ...typography.label, flex: 1 },
   pressedTile: { opacity: 0.8 },
   emergencyRow: {
     minHeight: 52,

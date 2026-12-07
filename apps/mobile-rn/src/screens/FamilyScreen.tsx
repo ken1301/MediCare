@@ -51,6 +51,7 @@ export function FamilyScreen({
   onSelectCareProfile,
   onOpenChat,
   onOpenMedicine,
+  initialAction = null,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -61,6 +62,8 @@ export function FamilyScreen({
   onSelectCareProfile?: (selection: SelectedCareProfile) => void;
   onOpenChat?: (family: { id: number; name: string }) => void;
   onOpenMedicine?: () => void;
+  /** Opens straight into the create or join form. */
+  initialAction?: 'create' | 'join' | null;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compactLayout = width < 390 || fontScale >= 1.3;
@@ -71,7 +74,7 @@ export function FamilyScreen({
   const [selected, setSelected] = useState<FamilyDetail | null>(null);
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [action, setAction] = useState<'create' | 'join' | null>(null);
+  const [action, setAction] = useState<'create' | 'join' | null>(initialAction);
   const [actionValue, setActionValue] = useState('');
   const [isSubmitting, setSubmitting] = useState(false);
   const [selectingProfileId, setSelectingProfileId] = useState<number | null>(

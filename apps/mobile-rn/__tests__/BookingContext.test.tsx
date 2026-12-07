@@ -288,7 +288,7 @@ describe('booking care-profile context', () => {
     await press(renderer, 'Tạo yêu cầu tư vấn');
     await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
     const note = renderer.root.findByProps({
-      accessibilityLabel: 'Nội dung cần tư vấn *',
+      accessibilityLabel: 'Lý do khám *',
     });
     await ReactTestRenderer.act(async () => {
       note.props.onChangeText('Tôi cần được tư vấn.');
@@ -313,7 +313,7 @@ describe('booking care-profile context', () => {
   it('opens the verified doctor profile and returns with that doctor selected', async () => {
     const renderer = await renderBookingScreen(77, true);
     await press(renderer, 'Tạo yêu cầu tư vấn');
-    const noteLabel = 'Nội dung cần tư vấn *';
+    const noteLabel = 'Lý do khám *';
     await ReactTestRenderer.act(() =>
       renderer.root
         .findByProps({ accessibilityLabel: noteLabel })
@@ -357,7 +357,7 @@ describe('booking care-profile context', () => {
     await press(renderer, 'Tạo yêu cầu tư vấn');
     await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
     const oldNote = renderer.root.findByProps({
-      accessibilityLabel: 'Nội dung cần tư vấn *',
+      accessibilityLabel: 'Lý do khám *',
     });
     await ReactTestRenderer.act(async () => {
       oldNote.props.onChangeText('Nội dung thuộc hồ sơ cũ.');
@@ -380,18 +380,18 @@ describe('booking care-profile context', () => {
 
     expect(
       renderer.root.findAllByProps({
-        accessibilityLabel: 'Nội dung cần tư vấn *',
+        accessibilityLabel: 'Lý do khám *',
       }),
     ).toHaveLength(0);
     await press(renderer, 'Tạo yêu cầu tư vấn');
     expect(
       renderer.root.findByProps({
-        accessibilityLabel: 'Nội dung cần tư vấn *',
+        accessibilityLabel: 'Lý do khám *',
       }).props.value,
     ).toBe('');
     await press(renderer, 'Chọn bác sĩ Bác sĩ thử');
     const newNote = renderer.root.findByProps({
-      accessibilityLabel: 'Nội dung cần tư vấn *',
+      accessibilityLabel: 'Lý do khám *',
     });
     await ReactTestRenderer.act(async () => {
       newNote.props.onChangeText('Nội dung thuộc hồ sơ mới.');

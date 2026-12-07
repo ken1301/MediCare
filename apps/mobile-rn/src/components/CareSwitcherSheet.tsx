@@ -41,6 +41,18 @@ export function initialsOf(name: string) {
   return (first + last).toUpperCase();
 }
 
+export function memberSubtitle(member: FamilyMember, isSelf: boolean) {
+  if (isSelf) return 'Hồ sơ của bạn';
+  if (member.isChild) {
+    return member.isEditable
+      ? 'Người phụ thuộc · bạn quản lý hồ sơ'
+      : 'Người phụ thuộc';
+  }
+  return member.isEditable
+    ? 'Tài khoản riêng · bạn được sửa'
+    : 'Tài khoản riêng';
+}
+
 function roleLabel(role: string) {
   const value = role.toUpperCase();
   if (value === 'OWNER') return 'Bạn là chủ hộ';
@@ -71,7 +83,8 @@ export function CareSwitcherSheet({
   selectedProfileId?: number | null;
   onSelect: (selection: SelectedCareProfile) => void;
   onClose: () => void;
-  onManageFamilies: () => void;
+  /** Opens family management, optionally straight into create or join. */
+  onManageFamilies: (action?: 'create' | 'join') => void;
 }) {
   const [groups, setGroups] = useState<FamilyGroup[]>([]);
   const [loading, setLoading] = useState(false);
@@ -227,6 +240,12 @@ export function CareSwitcherSheet({
                   <Text style={[styles.empty, { color: colors.textSecondary }]}>
                     Không tải được thành viên của gia đình này.
                   </Text>
+                ) : !detail.members.some(
+                    member => member.profileId && member.profileId > 0,
+                  ) ? (
+                  <Text style={[styles.empty, { color: colors.textSecondary }]}>
+                    Chưa có hồ sơ sức khỏe nào bạn được xem trong gia đình này.
+                  </Text>
                 ) : (
                   detail.members
                     .filter(member => member.profileId && member.profileId > 0)
@@ -293,11 +312,7 @@ export function CareSwitcherSheet({
                                 { color: colors.textSecondary },
                               ]}
                             >
-                              {member.isChild
-                                ? 'Hồ sơ người phụ thuộc'
-                                : isSelf
-                                ? 'Hồ sơ của bạn'
-                                : 'Tài khoản riêng'}
+                              {memberSubtitle(member, isSelf)}
                             </Text>
                           </View>
                           {pending ? (
@@ -329,18 +344,52 @@ export function CareSwitcherSheet({
             ))}
           </ScrollView>
 
+          <View style={styles.manageRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tạo gia đình"
+              onPress={() => onManageFamilies('create')}
+              style={({ pressed }) => [
+                styles.manage,
+                {
+                  borderColor: colors.outline,
+                  backgroundColor: colors.surface,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Glyph name="plus" color={colors.text} size={18} />
+              <Text style={[styles.manageText, { color: colors.text }]}>
+                Tạo gia đình
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tham gia bằng mã"
+              onPress={() => onManageFamilies('join')}
+              style={({ pressed }) => [
+                styles.manage,
+                {
+                  borderColor: colors.outline,
+                  backgroundColor: colors.surface,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Glyph name="family" color={colors.text} size={18} />
+              <Text style={[styles.manageText, { color: colors.text }]}>
+                Tham gia bằng mã
+              </Text>
+            </Pressable>
+          </View>
           <Pressable
-            accessibilityRole="button"
-            onPress={onManageFamilies}
-            style={({ pressed }) => [
-              styles.manage,
-              { borderColor: colors.outline, backgroundColor: colors.surface },
-              pressed && styles.pressed,
-            ]}
+            accessibilityRole="link"
+            accessibilityLabel="Quản lý thành viên và quyền trong Gia đình của tôi"
+            onPress={() => onManageFamilies()}
+            hitSlop={8}
           >
-            <Glyph name="family" color={colors.text} size={20} />
-            <Text style={[styles.manageText, { color: colors.text }]}>
-              Tạo, tham gia hoặc quản lý gia đình
+            <Text style={[styles.footnote, { color: colors.textMuted }]}>
+              Quản lý thành viên và quyền: Tài khoản → Gia đình của tôi
             </Text>
           </Pressable>
         </SafeAreaView>
@@ -422,7 +471,16 @@ const styles = StyleSheet.create({
   },
   error: { ...typography.bodySmall },
   empty: { ...typography.bodySmall },
+  manageRow: { flexDirection: 'row', gap: spacing.sm },
+  footnote: {
+    ...typography.bodySmall,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
   manage: {
+    flex: 1,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',

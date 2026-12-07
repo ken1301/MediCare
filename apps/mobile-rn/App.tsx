@@ -124,6 +124,9 @@ function App() {
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
   const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
+  const [familyManageAction, setFamilyManageAction] = useState<
+    'create' | 'join' | null
+  >(null);
   const [medicalReturn, setMedicalReturn] = useState<
     'medical-profile' | 'personal-medical-profile' | null
   >(null);
@@ -587,6 +590,10 @@ function App() {
                 canEdit={careProfile.canEdit}
                 role={session.user.role}
                 startWithRequest={activeOverlay === 'new-booking'}
+                contactName={
+                  session.user.fullName?.trim() || session.user.email
+                }
+                onChangePerson={() => setCareSwitcherOpen(true)}
                 onOpenConsultation={booking => {
                   setSelectedBookingId(booking.id);
                   setSelectedBookingContext(booking);
@@ -653,10 +660,14 @@ function App() {
                   colors={colors}
                   title="Gia đình của tôi"
                   subtitle="Thành viên, lời mời và quyền"
-                  onBack={() => setActiveOverlay(null)}
+                  onBack={() => {
+                    setFamilyManageAction(null);
+                    setActiveOverlay(null);
+                  }}
                 />
                 <FamilyScreen
                   accessToken={session.accessToken}
+                  initialAction={familyManageAction}
                   activeFamilyId={activeFamilyId}
                   selectedCareProfileId={careProfile.profileId}
                   sessionUserId={session.user.id}
@@ -789,7 +800,10 @@ function App() {
                     onOpenDoctorVerification={() =>
                       setActiveOverlay('doctor-verification')
                     }
-                    onOpenFamily={() => setActiveOverlay('family-manage')}
+                    onOpenFamily={() => {
+                      setFamilyManageAction(null);
+                      setActiveOverlay('family-manage');
+                    }}
                     onLoggedOut={() => {
                       setSession(null);
                       setActiveFamilyId(null);
@@ -859,8 +873,9 @@ function App() {
                 setCareSwitcherOpen(false);
               }}
               onClose={() => setCareSwitcherOpen(false)}
-              onManageFamilies={() => {
+              onManageFamilies={action => {
                 setCareSwitcherOpen(false);
+                setFamilyManageAction(action ?? null);
                 setActiveOverlay('family-manage');
               }}
             />

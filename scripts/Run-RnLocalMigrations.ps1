@@ -41,6 +41,14 @@ function Set-EnvValues {
     [IO.File]::WriteAllLines($Path, $lines, [Text.UTF8Encoding]::new($false))
 }
 
+function Invoke-DockerQuiet {
+    # Windows PowerShell 5.1 turns native stderr into terminating errors under Stop; docker writes progress there.
+    param([string[]]$Arguments)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $script:docker @Arguments *> $null } finally { $ErrorActionPreference = $previous }
+}
+
 function Invoke-LocalSql {
     param([string]$Sql)
     $start = [Diagnostics.ProcessStartInfo]::new()
@@ -82,8 +90,12 @@ if ($envValues.POSTGRES_DB -ne 'medicare_db' -or $envValues.POSTGRES_USER -ne 'm
     $envValues.APP_FEATURE_AI_CHAT_ENABLED -ne 'false' -or $envValues.APP_FEATURE_OCR_ENABLED -ne 'false') {
     throw 'RN-local database/feature guards do not match; no migration attempted.'
 }
-$actualVolume = (& $docker inspect medicare-db --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' 2>$null).Trim()
-if ($LASTEXITCODE -ne 0 -or $actualVolume -ne 'medicare_rn_local_postgres_demo') {
+# No double quotes in the Go template: Windows PowerShell 5.1 strips them from native arguments.
+$mounts = & $docker inspect medicare-db --format '{{range .Mounts}}{{.Destination}}={{.Name}}{{println}}{{end}}' 2>$null
+$inspectExit = $LASTEXITCODE
+$actualVolume = ($mounts | Where-Object { $_ -like '/var/lib/postgresql/data=*' } | Select-Object -First 1)
+if ($actualVolume) { $actualVolume = $actualVolume.Substring('/var/lib/postgresql/data='.Length).Trim() }
+if ($inspectExit -ne 0 -or $actualVolume -ne 'medicare_rn_local_postgres_demo') {
     throw 'Database container is not using the dedicated RN-local PostgreSQL volume.'
 }
 $network = (& $docker inspect medicare-db --format '{{range $name,$n := .NetworkSettings.Networks}}{{$name}}{{end}}' 2>$null).Trim()
@@ -106,13 +118,13 @@ $roleCreated = $false
 $backendStopped = $false
 $healthy = $false
 try {
-    & $docker exec medicare-db pg_dump -U medicare_user -d medicare_db -Fc -f $containerDump *> $null
+    Invoke-DockerQuiet @('exec','medicare-db','pg_dump','-U','medicare_user','-d','medicare_db','-Fc','-f',$containerDump)
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the pre-migration synthetic dump.' }
-    & $docker cp ('medicare-db:' + $containerDump) $backup *> $null
+    Invoke-DockerQuiet @('cp',('medicare-db:' + $containerDump),$backup)
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $backup)) { throw 'Could not preserve a pre-migration synthetic dump.' }
     $backupBytes = [IO.File]::ReadAllBytes($backup)
     if ($backupBytes.Length -lt 5 -or [Text.Encoding]::ASCII.GetString($backupBytes, 0, 5) -ne 'PGDMP') { throw 'Pre-migration dump is not a valid PostgreSQL custom archive.' }
-    & $docker exec medicare-db rm -f $containerDump *> $null
+    Invoke-DockerQuiet @('exec','medicare-db','rm','-f',$containerDump)
     if ($LASTEXITCODE -ne 0) { throw 'Could not remove the temporary in-container dump copy.' }
 
     $bytes = New-Object byte[] 48
@@ -127,12 +139,15 @@ try {
         MIGRATION_DATASOURCE_USERNAME = 'medicare_migration'
         MIGRATION_DATASOURCE_PASSWORD = $password
     }
-    & $docker @($compose + @('stop','medicare-backend')) *> $null
+    Invoke-DockerQuiet @($compose + @('stop','medicare-backend'))
     if ($LASTEXITCODE -ne 0) { throw 'Could not stop the local backend before migration.' }
     $backendStopped = $true
 
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     $migrationOutput = (& $docker run --rm --network $network --env-file $envPath --entrypoint java medicare-medicare-backend -jar /app/app.jar --spring.profiles.active=prod --run-database-migrations --confirm-migration-run 2>&1 | Out-String)
     $migrationExitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousPreference
     if ($migrationExitCode -ne 0) {
         $secretValues = @($envValues.GetEnumerator() | Where-Object { $_.Key -match 'PASSWORD|SECRET|TOKEN|KEY' -and $_.Value } | ForEach-Object { [string]$_.Value })
         if ($password) { $secretValues += $password }
@@ -156,7 +171,7 @@ try {
     Invoke-LocalSql 'REASSIGN OWNED BY medicare_migration TO medicare_user; DROP OWNED BY medicare_migration; DROP ROLE medicare_migration;'
     $roleCreated = $false
     Set-EnvValues $envPath -Remove @('MIGRATION_DATASOURCE_URL','MIGRATION_DATASOURCE_USERNAME','MIGRATION_DATASOURCE_PASSWORD')
-    & $docker @($compose + @('up','-d','--no-deps','medicare-backend')) *> $null
+    Invoke-DockerQuiet @($compose + @('up','-d','--no-deps','medicare-backend'))
     if ($LASTEXITCODE -ne 0) { throw 'Migrations passed, but the backend container could not be restarted.' }
     $backendStopped = $false
 
@@ -171,7 +186,7 @@ try {
     Remove-Item -LiteralPath $backup -Force
     Write-Output "PASS RN-local synthetic database is at V$latestMigrationVersion; backend is healthy."
 } finally {
-    if ($containerDump) { & $docker exec medicare-db rm -f $containerDump *> $null }
+    if ($containerDump) { Invoke-DockerQuiet @('exec','medicare-db','rm','-f',$containerDump) }
     if ($roleCreated) {
         try { Invoke-LocalSql 'REASSIGN OWNED BY medicare_migration TO medicare_user; DROP OWNED BY medicare_migration; DROP ROLE medicare_migration;' }
         catch { Write-Warning 'Temporary migration role cleanup failed; inspect the RN-local database.' }
@@ -179,7 +194,7 @@ try {
     try { Set-EnvValues $envPath -Remove @('MIGRATION_DATASOURCE_URL','MIGRATION_DATASOURCE_USERNAME','MIGRATION_DATASOURCE_PASSWORD') }
     catch { Write-Warning 'Could not remove temporary migration settings from the ignored environment file.' }
     if ($backendStopped) {
-        & $docker @($compose + @('up','-d','--no-deps','medicare-backend')) *> $null
+        Invoke-DockerQuiet @($compose + @('up','-d','--no-deps','medicare-backend'))
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not restart the backend container.' }
     }
     if ($healthy -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Force }
