@@ -13,7 +13,11 @@ import {
   type DashboardOverview,
   type DashboardTask,
 } from '../api/dashboard';
-import { getDoctorBookings, type Booking } from '../api/booking';
+import {
+  getDoctorBookings,
+  getPatientBookings,
+  type Booking,
+} from '../api/booking';
 import { getMyFamilies } from '../api/family';
 import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
@@ -43,6 +47,7 @@ type HomeScreenProps = {
   onOpenBooking: () => void;
   onOpenBookingHistory?: () => void;
   onOpenMedicalProfile?: () => void;
+  onOpenGrowth?: () => void;
   onOpenAiChat?: () => void;
 };
 
@@ -69,8 +74,10 @@ function PatientHomeScreen({
   onOpenBooking,
   onOpenBookingHistory,
   onOpenMedicalProfile,
+  onOpenGrowth,
   onOpenAiChat,
 }: HomeScreenProps) {
+  const [latestBooking, setLatestBooking] = useState<Booking | null>(null);
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
   const [familyName, setFamilyName] = useState('Gia đình');
   const [isLoading, setLoading] = useState(true);
@@ -131,6 +138,26 @@ function PatientHomeScreen({
     };
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    setLatestBooking(null);
+    (async () => {
+      try {
+        const page = await getPatientBookings(accessToken);
+        if (!active) return;
+        const forProfile = profileId
+          ? page.content.filter(item => item.healthProfileId === profileId)
+          : page.content;
+        setLatestBooking(newestBooking(forProfile));
+      } catch {
+        // The card is a shortcut; the full list stays one tap away.
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [accessToken, profileId]);
+
   const todayTasks = dashboard?.todayTasks ?? [];
   const tomorrowTasks = dashboard?.tomorrowTasks ?? [];
   const tasks = day === 'today' ? todayTasks : tomorrowTasks;
@@ -174,7 +201,9 @@ function PatientHomeScreen({
             accessibilityRole="header"
             style={[styles.greeting, { color: colors.text }]}
           >
-            Hôm nay
+            {profileId && activeProfileName
+              ? `Hôm nay của ${activeProfileName}`
+              : 'Hôm nay'}
           </Text>
         </View>
         <Pressable
@@ -241,26 +270,48 @@ function PatientHomeScreen({
           </View>
           <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
         </Pressable>
-        {onOpenBookingHistory ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onOpenBookingHistory}
-            style={styles.bookingHistory}
-          >
-            <Text style={[styles.retryText, { color: colors.primary }]}>
-              Xem yêu cầu đã gửi
-            </Text>
-          </Pressable>
-        ) : null}
       </View>
 
       <View style={styles.todaySection}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.sectionTitle, { color: colors.text }]}
-        >
-          Lịch chăm sóc
-        </Text>
+        <View style={styles.sectionHeader}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.sectionTitle, { color: colors.text }]}
+          >
+            {day === 'today' ? 'Việc hôm nay' : 'Việc ngày mai'}
+          </Text>
+          {!isLoading && !error ? (
+            <View accessibilityRole="tablist" style={styles.agendaDays}>
+              {(['today', 'tomorrow'] as const).map(option => {
+                const selected = option === day;
+                if (selected) return null;
+                const label = option === 'today' ? 'Hôm nay' : 'Ngày mai';
+                const count =
+                  option === 'today' ? todayTasks.length : tomorrowTasks.length;
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="tab"
+                    accessibilityLabel={`${label}, ${count} mục`}
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setDay(option);
+                      setShowAll(false);
+                    }}
+                    style={({ pressed }) => [
+                      styles.sectionLink,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.retryText, { color: colors.primary }]}>
+                      {`${label} · ${count}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
         {isLoading ? (
           <ActivityIndicator
             accessibilityLabel="Đang cập nhật lịch chăm sóc"
@@ -294,46 +345,6 @@ function PatientHomeScreen({
           </View>
         ) : (
           <>
-            <View accessibilityRole="tablist" style={styles.agendaDays}>
-              {(['today', 'tomorrow'] as const).map(option => {
-                const selected = option === day;
-                const label = option === 'today' ? 'Hôm nay' : 'Ngày mai';
-                const count =
-                  option === 'today' ? todayTasks.length : tomorrowTasks.length;
-                return (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="tab"
-                    accessibilityLabel={`${label}, ${count} mục`}
-                    accessibilityState={{ selected }}
-                    onPress={() => {
-                      if (selected) return;
-                      setDay(option);
-                      setShowAll(false);
-                    }}
-                    style={({ pressed }) => [
-                      styles.agendaDay,
-                      {
-                        backgroundColor: selected
-                          ? colors.primary
-                          : colors.surface,
-                        borderColor: selected ? colors.primary : colors.outline,
-                      },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.agendaDayText,
-                        { color: selected ? colors.onPrimary : colors.text },
-                      ]}
-                    >
-                      {`${label} · ${count}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
             {tasks.length === 0 ? (
               <Text
                 accessibilityLiveRegion="polite"
@@ -390,26 +401,87 @@ function PatientHomeScreen({
         )}
       </View>
 
-      <Text
-        accessibilityRole="header"
-        style={[styles.sectionTitle, { color: colors.text }]}
+      {latestBooking || onOpenBookingHistory ? (
+        <View style={styles.todaySection}>
+          {latestBooking ? (
+            <Text
+              accessibilityRole="header"
+              style={[styles.sectionTitle, { color: colors.text }]}
+            >
+              Yêu cầu khám gần nhất
+            </Text>
+          ) : null}
+          <View
+            style={[
+              styles.requestCard,
+              latestBooking
+                ? {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  }
+                : styles.requestCardBare,
+            ]}
+          >
+            {latestBooking ? (
+              <>
+                <View style={styles.requestHead}>
+                  <Text
+                    style={[styles.requestTitle, { color: colors.text }]}
+                    numberOfLines={2}
+                  >
+                    {[
+                      latestBooking.doctorFullName || 'Bác sĩ MediCare',
+                      latestBooking.doctorSpecialty,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.requestStatus,
+                      requestStatusStyle(latestBooking.status, colors),
+                    ]}
+                  >
+                    {requestStatusLabel(latestBooking)}
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.taskText, { color: colors.textSecondary }]}
+                >
+                  {requestMeta(latestBooking)}
+                </Text>
+              </>
+            ) : null}
+            {onOpenBookingHistory ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onOpenBookingHistory}
+                style={({ pressed }) => [
+                  styles.bookingHistory,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.retryText, { color: colors.primary }]}>
+                  {latestBooking
+                    ? 'Xem tất cả yêu cầu đã gửi'
+                    : 'Xem yêu cầu đã gửi'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      <View
+        accessibilityLabel="Lối tắt sức khỏe"
+        style={[styles.tileGrid, styles.shortcutGrid]}
       >
-        Lối tắt sức khỏe
-      </Text>
-      <View style={styles.tileGrid}>
         <ShortcutTile
           colors={colors}
           domain="medication"
           icon="medicine"
-          label="Lịch thuốc"
+          label="Thuốc"
           onPress={onOpenMedicine}
-        />
-        <ShortcutTile
-          colors={colors}
-          domain="appointment"
-          icon="calendar"
-          label="Lịch hẹn"
-          onPress={onOpenAppointment}
         />
         <ShortcutTile
           colors={colors}
@@ -418,12 +490,19 @@ function PatientHomeScreen({
           label="Tiêm chủng"
           onPress={onOpenVaccination}
         />
+        <ShortcutTile
+          colors={colors}
+          domain="growth"
+          icon="growth"
+          label="Tăng trưởng"
+          onPress={onOpenGrowth ?? onOpenMedicalProfile}
+        />
         {canSeeAiChatEntry(role) && onOpenAiChat ? (
           <ShortcutTile
             colors={colors}
-            domain="ai"
+            domain="brand"
             icon="messages"
-            label="Hỏi đáp"
+            label="Hỏi AI"
             onPress={onOpenAiChat}
           />
         ) : (
@@ -626,6 +705,77 @@ function DoctorHomeScreen({
   );
 }
 
+function newestBooking(bookings: Booking[]) {
+  return (
+    [...bookings].sort(
+      (left, right) =>
+        new Date(right.createdAt ?? 0).getTime() -
+        new Date(left.createdAt ?? 0).getTime(),
+    )[0] ?? null
+  );
+}
+
+function requestStatusLabel(booking: Booking) {
+  switch (booking.status) {
+    case 'PENDING':
+      return 'Chờ phản hồi';
+    case 'APPROVED':
+      return booking.scheduledAt ? 'Đã có lịch' : 'Đã chấp nhận';
+    case 'ACTIVE':
+      return 'Đang tư vấn';
+    case 'REJECTED':
+      return 'Đã từ chối';
+    case 'CANCELLED':
+      return 'Đã hủy';
+    case 'COMPLETED':
+      return 'Đã hoàn tất';
+    default:
+      return 'Đã cập nhật';
+  }
+}
+
+function requestStatusStyle(status: string, colors: MediCareColors) {
+  const palette =
+    status === 'REJECTED' || status === 'CANCELLED'
+      ? domainColors.danger
+      : status === 'COMPLETED' || status === 'ACTIVE'
+      ? domainColors.growth
+      : status === 'PENDING'
+      ? domainColors.appointment
+      : { primary: colors.primary, surface: colors.primarySoft };
+  return { color: palette.primary, backgroundColor: palette.surface };
+}
+
+function requestMeta(booking: Booking) {
+  const kind =
+    booking.requestType === 'ONLINE_CHAT'
+      ? 'Tư vấn trực tuyến'
+      : 'Khám tại cơ sở';
+  const when = booking.scheduledAt
+    ? `hẹn ${formatDayTime(booking.scheduledAt)}`
+    : booking.createdAt
+    ? `gửi lúc ${formatDayTime(booking.createdAt)}`
+    : '';
+  return [kind, when].filter(Boolean).join(' · ');
+}
+
+function formatDayTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const time = date.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const sameDay = (left: Date, right: Date) =>
+    left.toDateString() === right.toDateString();
+  if (sameDay(date, today)) return `${time} hôm nay`;
+  if (sameDay(date, yesterday)) return `${time} hôm qua`;
+  return `${time} ${date.toLocaleDateString('vi-VN')}`;
+}
+
 function greetingFor(displayName: string) {
   const hour = new Date().getHours();
   const period =
@@ -774,6 +924,34 @@ function formatTime(value: string) {
 }
 
 const styles = StyleSheet.create({
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sectionLink: { minHeight: 44, justifyContent: 'center' },
+  requestCard: {
+    borderWidth: 1,
+    borderRadius: radius.card,
+    padding: spacing.md,
+    gap: spacing.xxs,
+  },
+  requestCardBare: { borderWidth: 0, padding: 0 },
+  requestHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  requestTitle: { ...typography.label, flex: 1, minWidth: 0 },
+  requestStatus: {
+    ...typography.overline,
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+  },
+  shortcutGrid: { marginTop: spacing.xs },
   patientHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -947,10 +1125,9 @@ const styles = StyleSheet.create({
   cardRowCompact: { flexDirection: 'column' },
   bookingActions: { gap: spacing.xxs },
   bookingHistory: {
-    minHeight: 48,
+    minHeight: 44,
     alignSelf: 'flex-start',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
   },
   shortcutRow: {
     minHeight: 68,

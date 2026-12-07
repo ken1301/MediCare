@@ -129,7 +129,7 @@ describe('P0 screen component states', () => {
 
     expect(getDashboardOverview).toHaveBeenCalledWith('access-token', 12, 3);
     expect(
-      renderer!.root.findAllByProps({ children: 'Hôm nay' }),
+      renderer!.root.findAllByProps({ children: 'Hôm nay của Bé Na' }),
     ).not.toHaveLength(0);
     expect(
       renderer!.root.findAllByProps({ children: 'Bé Na' }),

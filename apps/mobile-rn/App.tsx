@@ -740,6 +740,10 @@ function App() {
                     onOpenMedicine={() => setActiveOverlay('medications')}
                     onOpenAppointment={() => setActiveOverlay('appointments')}
                     onOpenVaccination={() => setActiveOverlay('vaccinations')}
+                    onOpenGrowth={() => {
+                      setMedicalReturn(null);
+                      setActiveOverlay('growth');
+                    }}
                   />
                 ) : activeTab === 'family' ? (
                   <MedicalProfileScreen
