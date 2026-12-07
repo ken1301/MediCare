@@ -6,6 +6,9 @@ services:
       # Keep this allowlist local-only; application-prod.yml stays closed.
       CORS_ALLOWED_ORIGINS: http://10.0.2.2:8081,http://localhost:8081,http://127.0.0.1:8081,http://localhost:8080,http://127.0.0.1:8080
       APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS: "true"
+      # Google Sign-In audience. Set GOOGLE_CLIENT_ID in .env.rn-local to the web
+      # client of your own OAuth project; otherwise the shared default applies.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-848627235778-ksttuv5prb2pvf4gq0dl67igl3lng7rc.apps.googleusercontent.com}
       # Password reset OTP mail goes to the local Mailpit inbox, never to a
       # real mailbox. Read it at http://127.0.0.1:8025.
       SPRING_MAIL_HOST: medicare-mailpit

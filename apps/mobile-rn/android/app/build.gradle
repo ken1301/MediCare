@@ -103,7 +103,11 @@ android {
     }
     signingConfigs {
         debug {
-            storeFile file('debug.keystore')
+            // A developer can keep their own debug key in debug-local.keystore
+            // (git-ignored) so Google Sign-In can be registered under their
+            // own OAuth project; otherwise the shared template key is used.
+            def localDebugKeystore = file('debug-local.keystore')
+            storeFile localDebugKeystore.exists() ? localDebugKeystore : file('debug.keystore')
             storePassword 'android'
             keyAlias 'androiddebugkey'
             keyPassword 'android'
