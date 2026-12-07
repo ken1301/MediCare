@@ -771,7 +771,6 @@ function App() {
             {activeOverlay === null ? (
               <BottomTabBar
                 activeTab={activeTab}
-                brandBackground={session.user.role === 'USER'}
                 colors={colors}
                 onSelect={tab => {
                   setNotificationGroupId(undefined);

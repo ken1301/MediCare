@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Glyph } from '../ui/Glyph';
-import { MediCareColors, radius } from '../theme/tokens';
+import { fonts, MediCareColors, radius } from '../theme/tokens';
 
 export type MainTab = 'home' | 'family' | 'community' | 'messages' | 'profile';
 
@@ -75,7 +75,7 @@ export function BottomTabBar({
         styles.bar,
         {
           backgroundColor: background,
-          borderTopColor: brandBackground ? background : colors.outline,
+          borderTopColor: brandBackground ? background : colors.border,
         },
       ]}
     >
@@ -103,7 +103,13 @@ export function BottomTabBar({
             >
               <Glyph name={tab.glyph} color={foreground} size={24} />
             </View>
-            <Text style={[styles.label, { color: foreground }]}>
+            <Text
+              style={[
+                styles.label,
+                selected && styles.labelSelected,
+                { color: foreground },
+              ]}
+            >
               {compactLabels ? tab.compactLabel : tab.label}
             </Text>
           </Pressable>
@@ -120,9 +126,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     paddingTop: 5,
     paddingBottom: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderTopWidth: 1,
   },
   item: {
     flex: 1,
@@ -132,20 +136,22 @@ const styles = StyleSheet.create({
   },
   compactItem: { justifyContent: 'flex-start', paddingTop: 4 },
   iconIndicator: {
-    width: 58,
-    height: 34,
+    width: 56,
+    height: 32,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
+    fontFamily: fonts.medium,
     fontSize: 12,
     lineHeight: 16,
-    fontWeight: '600',
+    fontWeight: '500',
     marginTop: 4,
     textAlign: 'center',
     width: '100%',
   },
+  labelSelected: { fontFamily: fonts.semibold, fontWeight: '600' },
   pressed: {
     opacity: 0.78,
   },
