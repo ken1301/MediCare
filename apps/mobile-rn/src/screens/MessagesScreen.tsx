@@ -19,6 +19,7 @@ import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
 import { Glyph } from '../ui/Glyph';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -164,7 +165,7 @@ export function MessagesScreen({
             accessibilityLabel="Thử tải lại danh sách tư vấn"
             accessibilityRole="button"
             onPress={load}
-            style={[styles.emptyCard, { backgroundColor: colors.surface }]}
+            style={[styles.emptyCard, cardSurface(colors)]}
           >
             <Text style={[styles.emptyTitle, { color: colors.error }]}>
               {error}
@@ -317,9 +318,7 @@ export function MessagesScreen({
               </Pressable>
             ) : null}
             {consultations.length === 0 && inbox.length === 0 ? (
-              <View
-                style={[styles.emptyCard, { backgroundColor: colors.surface }]}
-              >
+              <View style={[styles.emptyCard, cardSurface(colors)]}>
                 <Text style={[styles.emptyTitle, { color: colors.text }]}>
                   Chưa có cuộc tư vấn
                 </Text>

@@ -28,6 +28,7 @@ import {
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -553,7 +554,7 @@ export function AdminUsersScreen({
   );
 
   const emptyState = (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       {loading ? (
         <ActivityIndicator color={colors.primary} />
       ) : (
@@ -830,7 +831,7 @@ function UserCard({
   const locked = isBanned(user.status);
   const doctor = user.role.toUpperCase() === 'DOCTOR';
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View style={[styles.card, cardSurface(colors)]}>
       <View style={styles.userHeader}>
         <View
           style={[

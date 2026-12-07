@@ -23,6 +23,7 @@ import {
 import { ApiError } from '../api/http';
 import type { AuthSession } from '../api/auth';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -523,7 +524,7 @@ function formatMessageTime(value: string) {
 
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có tin nhắn
       </Text>

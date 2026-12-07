@@ -32,6 +32,7 @@ import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
 import { API_BASE_URL } from '../config/runtime';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -410,7 +411,7 @@ export function AdminEkycScreen({
           loading ? (
             <ActivityIndicator color={colors.primary} style={styles.loader} />
           ) : (
-            <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+            <View style={[styles.empty, cardSurface(colors)]}>
               <View
                 style={[
                   styles.emptyIcon,
@@ -953,7 +954,7 @@ function VerificationCard({
   const [imageError, setImageError] = useState(false);
   const documentUrl = item.documentUrl;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View style={[styles.card, cardSurface(colors)]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
         {item.userFullName || item.userEmail || `Hồ sơ #${item.id}`}
       </Text>
@@ -1040,7 +1041,7 @@ function VerifiedDoctorCard({
   onRevoke: () => void;
 }) {
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View style={[styles.card, cardSurface(colors)]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
         {item.fullName}
       </Text>

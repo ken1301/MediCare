@@ -20,7 +20,7 @@ import {
 } from '../api/adminModeration';
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
-import { domainColors } from '../theme/tokens';
+import { cardSurface, domainColors } from '../theme/tokens';
 import {
   radius,
   spacing,
@@ -291,7 +291,7 @@ export function AdminModerationScreen({
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : reports.length === 0 ? (
-        <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+        <View style={[styles.empty, cardSurface(colors)]}>
           <View
             style={[
               styles.emptyIcon,
@@ -418,7 +418,7 @@ function ReportCard({
       ? domainColors.warning
       : domainColors.brand;
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View style={[styles.card, cardSurface(colors)]}>
       <View style={styles.cardHeader}>
         <View
           style={[

@@ -28,6 +28,7 @@ import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -688,7 +689,7 @@ function CreateForm({
   onSave: () => void;
 }) {
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+    <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm lịch tiêm
       </Text>
@@ -896,7 +897,7 @@ function Empty({
   onAdd?: () => void;
 }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       {text ? (
         <Text style={[styles.emptyText, { color: colors.textSecondary }]}>

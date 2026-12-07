@@ -16,6 +16,7 @@ import {
 } from '../api/familyChat';
 import { ApiError } from '../api/http';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -432,7 +433,7 @@ function areMessagesGrouped(
 
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có tin nhắn
       </Text>

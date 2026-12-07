@@ -19,6 +19,7 @@ import { getAdminGroupRequests } from '../api/adminGroups';
 import { getPendingDoctorVerifications } from '../api/doctorVerification';
 import { logoutStoredSession } from '../auth/sessionManager';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -253,7 +254,7 @@ export function AdminLandingScreen({
           onPress={onOpenGroups}
         />
 
-        <View style={[styles.trendCard, { backgroundColor: colors.surface }]}>
+        <View style={[styles.trendCard, cardSurface(colors)]}>
           <View style={styles.sectionHeading}>
             <View style={styles.sectionHeadingCopy}>
               <Text style={[styles.sectionTitle, { color: colors.text }]}>
@@ -298,7 +299,7 @@ function MetricCard({
       }. Mở chi tiết`}
       accessibilityRole="button"
       onPress={onPress}
-      style={[styles.metricCard, { backgroundColor: colors.surface }]}
+      style={[styles.metricCard, cardSurface(colors)]}
     >
       <View style={[styles.metricIcon, { backgroundColor: tint }]}>
         <Glyph name={icon} color={accent} size={21} />

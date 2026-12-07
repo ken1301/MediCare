@@ -14,6 +14,7 @@ import { parseOcrText, type ParsedMedication } from '../api/ocr';
 import { scanPrescriptionText } from '../native/ocrScanner';
 import { Glyph } from '../ui/Glyph';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -203,7 +204,7 @@ export function OcrScreen({
         </View>
       </View>
 
-      <View style={[styles.card, { backgroundColor: colors.surface }]}>
+      <View style={[styles.card, cardSurface(colors)]}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Nội dung toa thuốc
         </Text>
@@ -329,7 +330,7 @@ export function OcrScreen({
       ) : null}
 
       {parsed.length > 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.surface }]}>
+        <View style={[styles.card, cardSurface(colors)]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             Kiểm tra kết quả
           </Text>

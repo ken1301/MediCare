@@ -23,6 +23,7 @@ import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -576,7 +577,7 @@ export function AdminGroupsScreen({
           ))}
       {!loading &&
       (mode === 'groups' ? groups.length === 0 : requests.length === 0) ? (
-        <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+        <View style={[styles.empty, cardSurface(colors)]}>
           <View
             style={[
               styles.emptyIcon,

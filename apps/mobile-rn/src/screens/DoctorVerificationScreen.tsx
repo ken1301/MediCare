@@ -22,6 +22,7 @@ import { ApiError } from '../api/http';
 import { pickDoctorVerificationDocument } from '../native/documentPicker';
 import { displayIsoDate } from './localCalendarDate';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -192,7 +193,7 @@ export function DoctorVerificationScreen({
         ) : (
           <>
             <StatusCard colors={colors} verification={verification} />
-            <View style={[styles.card, { backgroundColor: colors.surface }]}>
+            <View style={[styles.card, cardSurface(colors)]}>
               <Field
                 colors={colors}
                 label="Số chứng chỉ hành nghề"

@@ -17,6 +17,7 @@ import {
 } from '../api/aiChat';
 import { ApiError } from '../api/http';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -597,7 +598,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <View style={[styles.section, { backgroundColor: colors.surface }]}>
+    <View style={[styles.section, cardSurface(colors)]}>
       <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       {children}
     </View>

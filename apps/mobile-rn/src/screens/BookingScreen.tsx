@@ -1046,7 +1046,7 @@ function BookingActionForm({
   const update = (patch: Partial<BookingActionDraft>) =>
     onChange(current => (current ? { ...current, ...patch } : current));
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+    <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         {draft.type === 'confirm'
           ? 'Xác nhận lịch tư vấn'
@@ -1207,7 +1207,7 @@ function Field({
 }
 function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có dữ liệu
       </Text>

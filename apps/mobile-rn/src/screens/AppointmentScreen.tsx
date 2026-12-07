@@ -29,6 +29,7 @@ import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -605,7 +606,7 @@ function AppointmentForm({
   onSave: () => void;
 }) {
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+    <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         {isEditing ? 'Chỉnh sửa lịch hẹn' : 'Thêm lịch hẹn'}
       </Text>
@@ -1136,7 +1137,7 @@ function Field({
 }
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có lịch hẹn
       </Text>

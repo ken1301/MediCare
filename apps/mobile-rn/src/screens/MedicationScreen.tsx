@@ -41,6 +41,7 @@ import {
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -792,7 +793,7 @@ function MedicationEditor({
     'AS_NEEDED',
   ];
   return (
-    <View style={[styles.editor, { backgroundColor: colors.surface }]}>
+    <View style={[styles.editor, cardSurface(colors)]}>
       <View style={styles.editorHeader}>
         <Text style={[styles.editorTitle, { color: colors.text }]}>
           {isEditing ? 'Chỉnh sửa lịch uống thuốc' : 'Tạo lịch uống thuốc'}
@@ -1240,7 +1241,7 @@ function Empty({
   text: string;
 }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {text}

@@ -28,6 +28,7 @@ import {
   todayLocalIsoDate,
 } from './localCalendarDate';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -303,7 +304,7 @@ export function MedicineCabinetScreen({
         <ActivityIndicator color={colors.primary} />
       ) : null}
       {missing && familyId ? (
-        <View style={[styles.emptyCard, { backgroundColor: colors.surface }]}>
+        <View style={[styles.emptyCard, cardSurface(colors)]}>
           <Text style={[styles.section, { color: colors.text }]}>
             Chưa có tủ thuốc
           </Text>

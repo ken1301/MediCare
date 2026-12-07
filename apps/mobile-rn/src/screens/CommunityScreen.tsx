@@ -1554,7 +1554,7 @@ function PostForm({
   onSave: () => void;
 }) {
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+    <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         {isEditing ? 'Sửa bài viết' : 'Tạo bài viết'}
       </Text>
@@ -1965,7 +1965,7 @@ function Empty({
   onAction?: () => void;
 }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
         <Glyph name="community" color={colors.primary} size={24} />
       </View>

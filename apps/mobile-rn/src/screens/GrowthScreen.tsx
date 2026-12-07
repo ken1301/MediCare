@@ -24,6 +24,7 @@ import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
 import { todayLocalIsoDate } from './localCalendarDate';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -239,7 +240,7 @@ function GrowthChart({
   return (
     <View
       accessibilityLabel="Xu hướng tăng trưởng"
-      style={[styles.chart, { backgroundColor: colors.surface }]}
+      style={[styles.chart, cardSurface(colors)]}
     >
       <Text style={[styles.chartTitle, { color: colors.text }]}>Xu hướng</Text>
       <Text style={[styles.chartSubtitle, { color: colors.textSecondary }]}>
@@ -316,7 +317,7 @@ function GrowthForm({
   onSave: () => void;
 }) {
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
+    <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         Thêm chỉ số
       </Text>
@@ -511,7 +512,7 @@ function Field({
 
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có chỉ số
       </Text>

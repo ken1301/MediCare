@@ -26,6 +26,7 @@ import {
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
@@ -234,9 +235,7 @@ export function GroupChatScreen({
               currentUserId={currentUserId}
               canChangeGroup={groups.length > 1 || nextPage !== null}
               groupPickerOpen={groupPickerOpen}
-              onToggleGroupPicker={() =>
-                setGroupPickerOpen(open => !open)
-              }
+              onToggleGroupPicker={() => setGroupPickerOpen(open => !open)}
             />
           ) : (
             <Text
@@ -868,7 +867,7 @@ function MessageBubble({
 
 function Empty({ colors }: { colors: MediCareColors }) {
   return (
-    <View style={[styles.empty, { backgroundColor: colors.surface }]}>
+    <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có tin nhắn
       </Text>
