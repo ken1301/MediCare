@@ -22,6 +22,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { Glyph } from '../ui/Glyph';
 
 export function FamilyChatScreen({
   colors,
@@ -204,7 +205,7 @@ export function FamilyChatScreen({
           onPress={onBack}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
         <View style={styles.headerBody}>
           <Text

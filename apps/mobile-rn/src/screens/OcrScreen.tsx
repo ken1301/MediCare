@@ -186,7 +186,7 @@ export function OcrScreen({
         onPress={onBack}
         style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
       >
-        <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+        <Glyph name="arrowLeft" color={colors.text} size={22} />
       </Pressable>
       <View style={styles.titleRow}>
         <View style={styles.titleBody}>

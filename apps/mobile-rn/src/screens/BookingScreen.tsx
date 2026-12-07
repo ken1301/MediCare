@@ -50,6 +50,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { Glyph } from '../ui/Glyph';
 
 // Static button fill for StyleSheet; the app ships one tested light palette.
 const lightColors = getColors('light');
@@ -357,7 +358,7 @@ export function BookingScreen({
           onPress={onBack}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
         <View style={styles.headerBody}>
           <Text style={[styles.title, { color: colors.text }]}>

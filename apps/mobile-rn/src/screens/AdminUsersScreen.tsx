@@ -435,7 +435,7 @@ export function AdminUsersScreen({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
         <View style={styles.headingText}>
           <Text style={[styles.title, { color: colors.text }]}>Người dùng</Text>

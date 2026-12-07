@@ -305,7 +305,7 @@ export function AdminEkycScreen({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+            <Glyph name="arrowLeft" color={colors.text} size={22} />
           </Pressable>
           <Text style={[styles.title, { color: colors.text }]}>
             {compactHeader ? 'Hồ sơ bác sĩ' : 'Rà soát hồ sơ bác sĩ'}

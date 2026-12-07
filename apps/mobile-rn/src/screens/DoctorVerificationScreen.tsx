@@ -29,6 +29,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { Glyph } from '../ui/Glyph';
 
 export function DoctorVerificationScreen({
   colors,
@@ -180,7 +181,7 @@ export function DoctorVerificationScreen({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
 
         <Text style={[styles.title, { color: colors.text }]}>Hồ sơ bác sĩ</Text>

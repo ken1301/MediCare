@@ -199,7 +199,7 @@ export function MedicalProfileScreen({
             onPress={onBack}
             style={styles.headerButton}
           >
-            <Text style={[styles.backText, { color: colors.text }]}>←</Text>
+            <Glyph name="arrowLeft" color={colors.text} size={22} />
           </Pressable>
         ) : null}
         <Text

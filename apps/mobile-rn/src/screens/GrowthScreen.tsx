@@ -30,6 +30,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { Glyph } from '../ui/Glyph';
 
 export function GrowthScreen({
   colors,
@@ -143,7 +144,7 @@ export function GrowthScreen({
           onPress={onBack}
           style={styles.backButton}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>‹</Text>
+          <Glyph name="arrowLeft" color={colors.text} size={22} />
         </Pressable>
         <View style={styles.headerBody}>
           <Text style={[styles.title, { color: colors.text }]}>
