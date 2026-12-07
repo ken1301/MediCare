@@ -50,6 +50,7 @@ export function LoginScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setPasswordVisible] = useState(false);
+  const [focused, setFocused] = useState<'email' | 'password' | null>(null);
   const [isLoading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -127,8 +128,6 @@ export function LoginScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
-      <View pointerEvents="none" style={styles.decorativeCircleTop} />
-      <View pointerEvents="none" style={styles.decorativeCircleBottom} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -147,15 +146,24 @@ export function LoginScreen({
             accessibilityLabel="MediCare"
             style={styles.brandLogo}
           >
-            <Image
-              accessible={false}
-              source={logo}
-              resizeMode="contain"
-              style={[styles.logo, isCompact && styles.compactLogo]}
-            />
-            <Text style={[styles.wordmark, { color: colors.primary }]}>
-              MediCare
-            </Text>
+            <View
+              style={[styles.logoTile, { backgroundColor: colors.primarySoft }]}
+            >
+              <Image
+                accessible={false}
+                source={logo}
+                resizeMode="contain"
+                style={styles.logo}
+              />
+            </View>
+            <View>
+              <Text style={[styles.wordmark, { color: colors.primary }]}>
+                MediCare
+              </Text>
+              <Text style={[styles.tagline, { color: colors.textSecondary }]}>
+                Sức khỏe cả nhà, một nơi
+              </Text>
+            </View>
           </View>
           <Text style={[styles.welcome, { color: colors.text }]}>
             Chào mừng trở lại
@@ -179,11 +187,14 @@ export function LoginScreen({
           <View
             style={[
               styles.inputShell,
-              styles.emailInputShell,
               isNarrow && styles.narrowInputShell,
               {
-                backgroundColor: colors.surfaceMuted,
-                borderColor: emailError ? colors.error : colors.surfaceMuted,
+                backgroundColor: colors.surface,
+                borderColor: emailError
+                  ? colors.error
+                  : focused === 'email'
+                  ? colors.primary
+                  : colors.border,
               },
             ]}
           >
@@ -202,6 +213,8 @@ export function LoginScreen({
                 setEmailError(null);
               }}
               onSubmitEditing={() => passwordInputRef.current?.focus()}
+              onFocus={() => setFocused('email')}
+              onBlur={() => setFocused(null)}
               placeholder="email@vi-du.com"
               placeholderTextColor={colors.textSecondary}
               returnKeyType="next"
@@ -225,7 +238,11 @@ export function LoginScreen({
             style={[
               styles.inputShell,
               isNarrow && styles.narrowInputShell,
-              { backgroundColor: colors.surfaceMuted },
+              {
+                backgroundColor: colors.surface,
+                borderColor:
+                  focused === 'password' ? colors.primary : colors.border,
+              },
             ]}
           >
             <View
@@ -239,6 +256,8 @@ export function LoginScreen({
               ref={passwordInputRef}
               onChangeText={setPassword}
               onSubmitEditing={handleLogin}
+              onFocus={() => setFocused('password')}
+              onBlur={() => setFocused(null)}
               placeholder="••••••••"
               placeholderTextColor={colors.textSecondary}
               returnKeyType="done"
@@ -325,13 +344,13 @@ export function LoginScreen({
             style={[styles.dividerRow, isCompact && styles.compactDividerRow]}
           >
             <View
-              style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
+              style={[styles.divider, { backgroundColor: colors.border }]}
             />
             <Text style={[styles.dividerText, { color: colors.textMuted }]}>
               hoặc
             </Text>
             <View
-              style={[styles.divider, { backgroundColor: colors.surfaceMuted }]}
+              style={[styles.divider, { backgroundColor: colors.border }]}
             />
           </View>
 
@@ -342,7 +361,7 @@ export function LoginScreen({
             onPress={handleGoogleLogin}
             style={({ pressed }) => [
               styles.googleButton,
-              { borderColor: colors.border },
+              { borderColor: colors.border, backgroundColor: colors.surface },
               pressed && styles.pressed,
               isLoading && styles.disabled,
             ]}
@@ -407,41 +426,26 @@ const styles = StyleSheet.create({
   },
   narrowContent: { paddingHorizontal: spacing.md },
   compactContent: { paddingTop: spacing.md },
-  decorativeCircleTop: {
-    backgroundColor: uiColors.inputBackground,
-    borderRadius: 220,
-    height: 440,
-    position: 'absolute',
-    right: -155,
-    top: -92,
-    width: 440,
-  },
-  decorativeCircleBottom: {
-    backgroundColor: uiColors.inputBackground,
-    borderRadius: 180,
-    bottom: -130,
-    height: 360,
-    left: -235,
-    position: 'absolute',
-    width: 360,
-  },
-  brandBlock: { alignItems: 'center', marginBottom: spacing.xl },
+  brandBlock: { marginBottom: spacing.xl, gap: spacing.xs },
   compactBrandBlock: { marginBottom: spacing.md },
-  brandLogo: { alignItems: 'center' },
-  logo: { height: 100, width: 104 },
-  compactLogo: { height: 72, width: 76 },
-  wordmark: {
-    ...typography.title,
-    fontSize: 24,
-    lineHeight: 30,
-    marginTop: spacing.xxs,
+  brandLogo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  welcome: { ...typography.title, textAlign: 'center' },
-  welcomeNote: {
-    ...typography.bodySmall,
-    textAlign: 'center',
-    marginTop: spacing.xs,
+  logoTile: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  logo: { height: 38, width: 40 },
+  wordmark: { ...typography.title, fontSize: 22, lineHeight: 28 },
+  tagline: { ...typography.bodySmall, fontSize: 13, lineHeight: 18 },
+  welcome: { ...typography.headline },
+  welcomeNote: typography.body,
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -452,13 +456,13 @@ const styles = StyleSheet.create({
   inputShell: {
     alignItems: 'center',
     borderRadius: radius.md,
+    borderWidth: 1,
     flexDirection: 'row',
     minHeight: 56,
     marginBottom: spacing.md,
     paddingHorizontal: spacing.md,
   },
   narrowInputShell: { paddingHorizontal: spacing.sm },
-  emailInputShell: { borderWidth: 1 },
   inputIcon: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -491,7 +495,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     alignItems: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     minHeight: 52,
     justifyContent: 'center',
     paddingVertical: spacing.xs,
@@ -519,12 +523,12 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg,
   },
   compactDividerRow: { marginVertical: spacing.md },
-  divider: { flex: 1, height: 2 },
+  divider: { flex: 1, height: 1 },
   dividerText: typography.bodySmall,
   googleButton: {
     alignItems: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
     flexDirection: 'row',
     minHeight: 52,
     justifyContent: 'center',

@@ -10,31 +10,45 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { markOnboardingCompleted } from '../auth/session';
-import { MediCareColors, radius, spacing, typography } from '../theme/tokens';
+import {
+  cardSurface,
+  domainColors,
+  MediCareColors,
+  radius,
+  spacing,
+  typography,
+} from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { IconTile } from '../ui/IconTile';
 
 const houseLogo = require('../assets/medicare_logo_house.png');
 
-const slides = [
+type SlideId = 'family' | 'medicine' | 'doctor';
+
+const slides: ReadonlyArray<{
+  id: SlideId;
+  title: string;
+  description: string;
+}> = [
   {
+    id: 'family',
     title: 'Chăm sóc gia đình',
     description:
       'Lưu hồ sơ sức khỏe và theo dõi thông tin chăm sóc của từng thành viên.',
-    glyph: 'family' as const,
   },
   {
+    id: 'medicine',
     title: 'Nhắc lịch uống thuốc',
     description:
       'Xem giờ uống, tên thuốc và liều dùng trong lịch nhắc của bạn.',
-    glyph: 'medicine' as const,
   },
   {
+    id: 'doctor',
     title: 'Kết nối với bác sĩ',
     description:
       'Tìm bác sĩ, đặt lịch trực tuyến hoặc tại phòng khám và trao đổi khi buổi tư vấn được duyệt.',
-    glyph: 'calendar' as const,
   },
-] as const;
+];
 
 type OnboardingScreenProps = {
   colors: MediCareColors;
@@ -71,15 +85,7 @@ export function OnboardingScreen({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.surface }]}>
-      <View
-        pointerEvents="none"
-        style={[styles.topCircle, { backgroundColor: colors.primarySoft }]}
-      />
-      <View
-        pointerEvents="none"
-        style={[styles.bottomCircle, { backgroundColor: colors.surfaceLow }]}
-      />
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
@@ -87,51 +93,44 @@ export function OnboardingScreen({
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Bỏ qua hướng dẫn"
-          onPress={finish}
-          style={({ pressed }) => [
-            styles.skipButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.skipText, { color: colors.textSecondary }]}>
-            Bỏ qua
-          </Text>
-        </Pressable>
+        <View style={styles.topRow}>
+          <View accessible accessibilityLabel="MediCare" style={styles.brand}>
+            <View
+              style={[styles.logoTile, { backgroundColor: colors.primarySoft }]}
+            >
+              <Image
+                accessible={false}
+                source={houseLogo}
+                resizeMode="contain"
+                style={styles.logo}
+              />
+            </View>
+            <Text style={[styles.wordmark, { color: colors.primary }]}>
+              MediCare
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Bỏ qua hướng dẫn"
+            onPress={finish}
+            style={({ pressed }) => [
+              styles.skipButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.skipText, { color: colors.textSecondary }]}>
+              Bỏ qua
+            </Text>
+          </Pressable>
+        </View>
 
         <View style={[styles.hero, isCompact && styles.compactHero]}>
           <View
-            style={[
-              styles.logoBackdrop,
-              isCompact && styles.compactLogoBackdrop,
-              { backgroundColor: colors.primarySoft },
-            ]}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.preview, { backgroundColor: colors.primarySoft }]}
           >
-            {index === 0 ? (
-              <View
-                accessible
-                accessibilityLabel="MediCare"
-                style={styles.brand}
-              >
-                <Image
-                  accessible={false}
-                  source={houseLogo}
-                  resizeMode="contain"
-                  style={[styles.logo, isCompact && styles.compactLogo]}
-                />
-                <Text style={[styles.wordmark, { color: colors.primary }]}>
-                  MediCare
-                </Text>
-              </View>
-            ) : (
-              <Glyph
-                color={colors.primary}
-                name={slide.glyph}
-                size={isCompact ? 80 : 96}
-              />
-            )}
+            <SlidePreview colors={colors} id={slide.id} />
           </View>
           <Text style={[styles.title, { color: colors.text }]}>
             {slide.title}
@@ -149,7 +148,7 @@ export function OnboardingScreen({
           >
             {slides.map((item, itemIndex) => (
               <View
-                key={item.title}
+                key={item.id}
                 style={[
                   styles.dot,
                   {
@@ -176,6 +175,9 @@ export function OnboardingScreen({
             <Text style={[styles.nextText, { color: colors.onPrimary }]}>
               {isLastSlide ? 'Bắt đầu' : 'Tiếp theo'}
             </Text>
+            {!isLastSlide ? (
+              <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
+            ) : null}
           </Pressable>
         </View>
       </ScrollView>
@@ -183,12 +185,172 @@ export function OnboardingScreen({
   );
 }
 
+/** A small, decorative piece of the real app for each slide. */
+function SlidePreview({ colors, id }: { colors: MediCareColors; id: SlideId }) {
+  if (id === 'family') {
+    return (
+      <View style={styles.previewStack}>
+        <PreviewRow
+          colors={colors}
+          initials="BN"
+          title="Bé Na · 4 tuổi"
+          meta="Dị ứng: tôm"
+          trailing="check"
+        />
+        <PreviewRow
+          colors={colors}
+          initials="BH"
+          title="Bà Hoa · 72 tuổi"
+          meta="Huyết áp · đo hôm nay"
+        />
+        <PreviewRow
+          colors={colors}
+          initials="CL"
+          title="Chị Lan (bạn)"
+          meta="Hồ sơ của bạn"
+        />
+      </View>
+    );
+  }
+  if (id === 'medicine') {
+    return (
+      <View style={styles.previewStack}>
+        <MedicineRow colors={colors} time="08:00" name="Siro ho · 5ml" done />
+        <MedicineRow colors={colors} time="12:00" name="Vitamin D · 1 giọt" />
+        <MedicineRow colors={colors} time="20:00" name="Siro ho · 5ml" />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.previewStack}>
+      <View style={[styles.previewCard, cardSurface(colors)]}>
+        <View
+          style={[
+            styles.previewAvatar,
+            { backgroundColor: colors.primarySoft },
+          ]}
+        >
+          <Text style={[styles.previewInitials, { color: colors.primary }]}>
+            TM
+          </Text>
+        </View>
+        <View style={styles.flex}>
+          <Text style={[styles.previewTitle, { color: colors.text }]}>
+            BS. Trần Minh
+          </Text>
+          <Text style={[styles.previewMeta, { color: colors.textSecondary }]}>
+            Nhi khoa · Đã xác minh
+          </Text>
+        </View>
+      </View>
+      <View style={styles.previewChips}>
+        {['Tư vấn trực tuyến', 'Khám tại cơ sở'].map((label, chipIndex) => (
+          <Text
+            key={label}
+            style={[
+              styles.previewChip,
+              chipIndex === 0
+                ? { backgroundColor: colors.primary, color: colors.onPrimary }
+                : {
+                    backgroundColor: colors.surface,
+                    color: colors.textSecondary,
+                  },
+            ]}
+          >
+            {label}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function PreviewRow({
+  colors,
+  initials,
+  title,
+  meta,
+  trailing,
+}: {
+  colors: MediCareColors;
+  initials: string;
+  title: string;
+  meta: string;
+  trailing?: 'check';
+}) {
+  return (
+    <View style={[styles.previewCard, cardSurface(colors)]}>
+      <View
+        style={[styles.previewAvatar, { backgroundColor: colors.primarySoft }]}
+      >
+        <Text style={[styles.previewInitials, { color: colors.primary }]}>
+          {initials}
+        </Text>
+      </View>
+      <View style={styles.flex}>
+        <Text style={[styles.previewTitle, { color: colors.text }]}>
+          {title}
+        </Text>
+        <Text style={[styles.previewMeta, { color: colors.textSecondary }]}>
+          {meta}
+        </Text>
+      </View>
+      {trailing ? (
+        <Glyph name="check" color={colors.primary} size={20} />
+      ) : null}
+    </View>
+  );
+}
+
+function MedicineRow({
+  colors,
+  time,
+  name,
+  done = false,
+}: {
+  colors: MediCareColors;
+  time: string;
+  name: string;
+  done?: boolean;
+}) {
+  return (
+    <View style={[styles.previewCard, cardSurface(colors)]}>
+      <IconTile domain="medication" icon="medicine" size="sm" />
+      <View style={styles.flex}>
+        <Text style={[styles.previewTitle, { color: colors.text }]}>
+          {name}
+        </Text>
+        <Text style={[styles.previewMeta, { color: colors.textSecondary }]}>
+          {time}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.previewStatus,
+          done
+            ? {
+                color: domainColors.growth.primary,
+                backgroundColor: domainColors.growth.surface,
+              }
+            : {
+                color: colors.textSecondary,
+                backgroundColor: colors.surfaceLow,
+              },
+        ]}
+      >
+        {done ? 'Đã uống' : 'Sắp tới'}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  flex: { flex: 1 },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
   },
   compactContent: {
@@ -196,88 +358,100 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     paddingBottom: spacing.md,
   },
-  topCircle: {
-    borderRadius: 150,
-    height: 300,
-    position: 'absolute',
-    right: -100,
-    top: -115,
-    width: 300,
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  bottomCircle: {
-    borderRadius: 120,
-    bottom: -110,
-    height: 240,
-    left: -145,
-    position: 'absolute',
-    width: 240,
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  logoTile: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
+  logo: { width: 28, height: 26 },
+  wordmark: { ...typography.label, fontSize: 17, lineHeight: 22 },
   skipButton: {
-    alignSelf: 'flex-end',
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
   skipText: typography.label,
   hero: {
-    alignItems: 'center',
     flexGrow: 1,
     justifyContent: 'center',
     paddingVertical: spacing.xl,
   },
   compactHero: { paddingVertical: spacing.md },
-  logoBackdrop: {
-    alignItems: 'center',
+  preview: {
     borderRadius: radius.lg,
-    height: 216,
-    justifyContent: 'center',
+    padding: spacing.md,
     marginBottom: spacing.xl,
-    maxWidth: 240,
-    width: '100%',
   },
-  compactLogoBackdrop: {
-    height: 176,
-    marginBottom: spacing.md,
+  previewStack: { gap: spacing.sm },
+  previewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  brand: { alignItems: 'center' },
-  logo: { height: 132, width: 132 },
-  compactLogo: { height: 108, width: 108 },
-  wordmark: {
-    ...typography.title,
-    fontSize: 26,
-    lineHeight: 34,
-    marginTop: spacing.xs,
+  previewAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  title: {
-    ...typography.title,
-    fontSize: 22,
-    lineHeight: 30,
-    textAlign: 'center',
+  previewInitials: typography.label,
+  previewTitle: typography.label,
+  previewMeta: { ...typography.bodySmall, fontSize: 13, lineHeight: 18 },
+  previewStatus: {
+    ...typography.label,
+    fontSize: 12,
+    lineHeight: 16,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
   },
+  previewChips: { flexDirection: 'row', gap: spacing.xs },
+  previewChip: {
+    ...typography.label,
+    fontSize: 13,
+    lineHeight: 18,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  title: typography.headline,
   description: {
     ...typography.body,
     marginTop: spacing.sm,
     maxWidth: 420,
-    textAlign: 'center',
   },
   footer: { width: '100%' },
   dots: {
     alignItems: 'center',
     flexDirection: 'row',
-    justifyContent: 'center',
     marginBottom: spacing.lg,
   },
   compactDots: { marginBottom: spacing.md },
   dot: {
     borderRadius: radius.pill,
     height: 8,
-    marginHorizontal: spacing.xs,
+    marginRight: spacing.xs,
     width: 8,
   },
-  activeDot: { width: 32 },
+  activeDot: { width: 28 },
   nextButton: {
     alignItems: 'center',
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
+    flexDirection: 'row',
+    gap: spacing.xs,
     minHeight: 52,
     justifyContent: 'center',
     paddingVertical: spacing.xs,
