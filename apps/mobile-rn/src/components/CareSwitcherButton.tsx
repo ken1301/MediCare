@@ -48,8 +48,7 @@ export function CareSwitcherButton({
           {profileName}
         </Text>
         <Text style={[styles.meta, { color: colors.textSecondary }]}>
-          {context}
-          {canEdit ? '' : ' · Chỉ xem'}
+          {canEdit ? context : `${context} · Chỉ xem`}
         </Text>
       </View>
       <Glyph name="chevronDown" color={colors.primary} size={20} />

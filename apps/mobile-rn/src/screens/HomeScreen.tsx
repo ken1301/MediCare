@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -24,9 +23,9 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
-import { IconTile } from '../ui/IconTile';
 import { radius, spacing, typography } from '../theme/tokens';
 import { canSeeAiChatEntry } from '../navigation/guards';
+import { CareSwitcherButton } from '../components/CareSwitcherButton';
 
 type HomeScreenProps = {
   colors: MediCareColors;
@@ -72,13 +71,8 @@ function PatientHomeScreen({
   onOpenMedicalProfile,
   onOpenAiChat,
 }: HomeScreenProps) {
-  const { width, fontScale } = useWindowDimensions();
-  const compactLayout = width < 350 || fontScale >= 1.3;
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
   const [familyName, setFamilyName] = useState('Gia đình');
-  const [familyMemberCount, setFamilyMemberCount] = useState<number | null>(
-    null,
-  );
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<'today' | 'tomorrow'>('today');
@@ -91,7 +85,6 @@ function PatientHomeScreen({
     setError(null);
     setDashboard(null);
     setFamilyName('Đang tải phạm vi');
-    setFamilyMemberCount(null);
     let familyResolved = false;
     try {
       const families = await getMyFamilies(accessToken);
@@ -108,7 +101,6 @@ function PatientHomeScreen({
         currentFamily?.name ??
           (families.length ? 'Hồ sơ cá nhân' : 'Chưa có gia đình'),
       );
-      setFamilyMemberCount(currentFamily?.memberCount ?? null);
       familyResolved = true;
       const overview = await getDashboardOverview(
         accessToken,
@@ -171,15 +163,18 @@ function PatientHomeScreen({
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: colors.background }}
     >
-      <View style={styles.header}>
-        <View style={styles.brandLockup}>
-          <Image
-            accessible={false}
-            source={require('../assets/medicare_logo_house.png')}
-            style={styles.brandMark}
-          />
-          <Text style={[styles.brandName, { color: colors.primary }]}>
-            MediCare
+      <View style={styles.patientHeader}>
+        <View style={styles.flex}>
+          <Text
+            style={[styles.greetingEyebrow, { color: colors.textSecondary }]}
+          >
+            {greetingFor(displayName)}
+          </Text>
+          <Text
+            accessibilityRole="header"
+            style={[styles.greeting, { color: colors.text }]}
+          >
+            Hôm nay
           </Text>
         </View>
         <Pressable
@@ -189,14 +184,15 @@ function PatientHomeScreen({
           }
           onPress={onOpenNotifications}
           style={({ pressed }) => [
-            styles.iconButton,
+            styles.bellButton,
+            { backgroundColor: colors.surface, borderColor: colors.border },
             pressed && styles.pressed,
           ]}
         >
-          <Glyph name="bell" color={colors.textSecondary} size={26} />
+          <Glyph name="bell" color={colors.text} size={22} />
           {unreadCount > 0 ? (
             <View
-              style={[styles.unreadBadge, { backgroundColor: colors.primary }]}
+              style={[styles.unreadBadge, { backgroundColor: colors.error }]}
             >
               <Text style={[styles.unreadText, { color: colors.onPrimary }]}>
                 {unreadCount > 99 ? '99+' : unreadCount}
@@ -206,143 +202,43 @@ function PatientHomeScreen({
         </Pressable>
       </View>
 
-      <View style={styles.intro}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.greeting, { color: colors.text }]}
-        >
-          Hôm nay
-        </Text>
-      </View>
-
-      <View
-        style={[
-          styles.familyContext,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.surfaceMuted,
-            borderLeftColor: colors.primary,
-          },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            activeFamilyId ? `Xem gia đình ${familyName}` : 'Chọn gia đình'
-          }
-          accessibilityHint={
-            profileId
-              ? `Đang chăm sóc ${activeProfileName}`
-              : 'Mở danh sách hồ sơ chăm sóc'
-          }
-          onPress={onOpenFamily}
-          style={({ pressed }) => [
-            styles.familyHeader,
-            pressed && styles.pressed,
-          ]}
-        >
-          <IconTile domain="brand" icon="family" size="sm" />
-          <View style={styles.familyText}>
-            <Text style={[styles.contextEyebrow, { color: colors.textMuted }]}>
-              {activeFamilyId
-                ? compactLayout
-                  ? 'GIA ĐÌNH'
-                  : 'GIA ĐÌNH ĐANG XEM'
-                : 'PHẠM VI ĐANG XEM'}
-            </Text>
-            <Text style={[styles.familyName, { color: colors.text }]}>
-              {familyName}
-            </Text>
-            {compactLayout && familyMemberCount !== null ? (
-              <Text style={[styles.memberCountText, { color: colors.primary }]}>
-                {familyMemberCount} tài khoản
-              </Text>
-            ) : null}
-            {!activeFamilyId && familyName === 'Hồ sơ cá nhân' ? (
-              <Text style={[styles.memberCountText, { color: colors.primary }]}>
-                Chọn gia đình
-              </Text>
-            ) : null}
-          </View>
-          {!compactLayout && familyMemberCount !== null ? (
-            <View
-              style={[
-                styles.memberCount,
-                { backgroundColor: colors.primarySoft },
-              ]}
-            >
-              <Text style={[styles.memberCountText, { color: colors.primary }]}>
-                {familyMemberCount} tài khoản
-              </Text>
-            </View>
-          ) : null}
-          <Glyph name="arrowRight" color={colors.primary} size={18} />
-        </Pressable>
-        <View
-          style={[
-            styles.contextDivider,
-            { backgroundColor: colors.surfaceMuted },
-          ]}
-        />
-        <Pressable
-          accessibilityLabel={
-            profileId ? `Mở hồ sơ y tế của ${activeProfileName}` : undefined
-          }
-          accessibilityRole={
-            profileId && onOpenMedicalProfile ? 'button' : undefined
-          }
-          disabled={!profileId || !onOpenMedicalProfile}
-          onPress={onOpenMedicalProfile}
-          style={({ pressed }) => [
-            styles.careRecipient,
-            pressed && styles.pressed,
-          ]}
-        >
-          <View
-            style={[
-              styles.profileAvatar,
-              { backgroundColor: colors.primarySoft },
-            ]}
-          >
-            <Text style={[styles.profileInitials, { color: colors.primary }]}>
-              {profileId ? initialsOf(activeProfileName) : '?'}
-            </Text>
-          </View>
-          <View style={styles.profileText}>
-            <Text style={[styles.profileLabel, { color: colors.textMuted }]}>
-              {profileId ? 'ĐANG CHĂM SÓC' : 'HỒ SƠ CHĂM SÓC'}
-            </Text>
-            <Text style={[styles.profileName, { color: colors.text }]}>
-              {activeProfileName}
-            </Text>
-          </View>
-          {profileId && onOpenMedicalProfile ? (
-            <Glyph name="arrowRight" color={colors.primary} size={18} />
-          ) : null}
-        </Pressable>
-      </View>
+      <CareSwitcherButton
+        colors={colors}
+        profileName={activeProfileName}
+        familyName={activeFamilyId ? familyName : undefined}
+        onPress={onOpenFamily}
+      />
 
       <View style={styles.bookingActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Đặt lịch với bác sĩ"
+          accessibilityLabel={
+            profileId
+              ? `Đặt khám cho ${activeProfileName}`
+              : 'Đặt khám với bác sĩ'
+          }
           onPress={onOpenBooking}
           style={({ pressed }) => [
-            styles.shortcutRow,
-            { backgroundColor: colors.primary, borderColor: colors.primary },
+            styles.bookingHero,
+            { backgroundColor: colors.primary },
             pressed && styles.pressed,
           ]}
         >
-          <Glyph name="calendar" color={colors.onPrimary} size={22} />
-          <Text
-            style={[
-              styles.shortcutCopy,
-              styles.shortcutTitle,
-              { color: colors.onPrimary },
-            ]}
-          >
-            Đặt lịch với bác sĩ
-          </Text>
+          <View style={styles.bookingHeroIcon}>
+            <Glyph name="calendar" color={colors.onPrimary} size={24} />
+          </View>
+          <View style={styles.flex}>
+            <Text
+              style={[styles.bookingHeroTitle, { color: colors.onPrimary }]}
+            >
+              {profileId
+                ? `Đặt khám cho ${activeProfileName}`
+                : 'Đặt khám với bác sĩ'}
+            </Text>
+            <Text style={[styles.bookingHeroMeta, { color: colors.onPrimary }]}>
+              Tư vấn trực tuyến hoặc khám tại cơ sở
+            </Text>
+          </View>
           <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
         </Pressable>
         {onOpenBookingHistory ? (
@@ -494,75 +390,52 @@ function PatientHomeScreen({
         )}
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.sectionTitle, { color: colors.text }]}
+      >
         Lối tắt sức khỏe
       </Text>
-      <View style={[styles.cardRow, compactLayout && styles.cardRowCompact]}>
-        <QuickCard
-          compact={compactLayout}
+      <View style={styles.tileGrid}>
+        <ShortcutTile
           colors={colors}
           domain="medication"
           icon="medicine"
           label="Lịch thuốc"
           onPress={onOpenMedicine}
         />
-        <QuickCard
-          compact={compactLayout}
+        <ShortcutTile
           colors={colors}
           domain="appointment"
           icon="calendar"
           label="Lịch hẹn"
           onPress={onOpenAppointment}
         />
-        <QuickCard
-          compact={compactLayout}
+        <ShortcutTile
           colors={colors}
           domain="vaccination"
           icon="vaccine"
           label="Tiêm chủng"
           onPress={onOpenVaccination}
         />
+        {canSeeAiChatEntry(role) && onOpenAiChat ? (
+          <ShortcutTile
+            colors={colors}
+            domain="ai"
+            icon="messages"
+            label="Hỏi đáp"
+            onPress={onOpenAiChat}
+          />
+        ) : (
+          <ShortcutTile
+            colors={colors}
+            domain="brand"
+            icon="heartOutline"
+            label="Hồ sơ"
+            onPress={onOpenMedicalProfile}
+          />
+        )}
       </View>
-      {canSeeAiChatEntry(role) ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Trợ lý sức khỏe, xem câu hỏi thường gặp"
-          accessibilityHint="Mở thông tin hỏi đáp. Câu hỏi chỉ được gửi khi tính năng được bật và có quyền phù hợp."
-          onPress={() => onOpenAiChat?.()}
-          style={({ pressed }) => [
-            styles.shortcutRow,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
-            },
-            pressed && styles.pressed,
-          ]}
-        >
-          <View
-            style={[
-              styles.aiChatIcon,
-              { backgroundColor: domainColors.ai.surface },
-            ]}
-          >
-            <Glyph
-              name="heartOutline"
-              color={domainColors.ai.primary}
-              size={22}
-            />
-          </View>
-          <View style={styles.shortcutCopy}>
-            <Text style={[styles.shortcutTitle, { color: colors.text }]}>
-              Trợ lý sức khỏe
-            </Text>
-            <Text
-              style={[styles.shortcutSubtitle, { color: colors.textSecondary }]}
-            >
-              Câu hỏi thường gặp · AI chỉ dùng khi được bật
-            </Text>
-          </View>
-          <Glyph name="arrowRight" color={colors.primary} size={20} />
-        </Pressable>
-      ) : null}
     </ScrollView>
   );
 }
@@ -753,67 +626,56 @@ function DoctorHomeScreen({
   );
 }
 
-function initialsOf(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1)
-    return words[0].slice(0, 2).toLocaleUpperCase('vi-VN');
-  return `${words[0][0]}${words[words.length - 1][0]}`.toLocaleUpperCase(
-    'vi-VN',
-  );
+function greetingFor(displayName: string) {
+  const hour = new Date().getHours();
+  const period =
+    hour < 11
+      ? 'buổi sáng'
+      : hour < 14
+      ? 'buổi trưa'
+      : hour < 18
+      ? 'buổi chiều'
+      : 'buổi tối';
+  const words = displayName.trim().split(/\s+/).filter(Boolean);
+  const name = displayName.includes('@') ? '' : words[words.length - 1] ?? '';
+  return name ? `Chào ${period}, ${name}` : `Chào ${period}`;
 }
 
-function QuickCard({
-  compact,
+function ShortcutTile({
   colors,
   domain,
   icon,
   label,
   onPress,
 }: {
-  compact: boolean;
   colors: MediCareColors;
-  domain: CareDomain;
+  domain: keyof typeof domainColors;
   icon: Parameters<typeof Glyph>[0]['name'];
   label: string;
   onPress?: () => void;
 }) {
+  const palette = domainColors[domain];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.quickCard,
-        compact && styles.quickCardCompact,
-        { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+        styles.tile,
+        { backgroundColor: colors.surface, borderColor: colors.border },
         pressed && styles.pressed,
       ]}
     >
-      <View
-        style={[
-          styles.quickIcon,
-          { backgroundColor: domainColors[domain].surface },
-        ]}
-      >
-        <Glyph name={icon} color={domainColors[domain].primary} size={22} />
+      <View style={[styles.tileIcon, { backgroundColor: palette.surface }]}>
+        <Glyph name={icon} color={palette.primary} size={26} />
       </View>
       <Text
-        style={[
-          styles.quickLabel,
-          compact && styles.quickLabelCompact,
-          { color: colors.text },
-        ]}
+        numberOfLines={2}
+        style={[styles.tileLabel, { color: colors.text }]}
       >
         {label}
       </Text>
-      {compact ? (
-        <Glyph
-          name="arrowRight"
-          color={domainColors[domain].primary}
-          size={18}
-        />
-      ) : null}
     </Pressable>
   );
 }
@@ -912,6 +774,61 @@ function formatTime(value: string) {
 }
 
 const styles = StyleSheet.create({
+  patientHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  flex: { flex: 1 },
+  greetingEyebrow: { ...typography.bodySmall, fontSize: 13, lineHeight: 18 },
+  bellButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookingHero: {
+    minHeight: 84,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+  },
+  bookingHeroIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookingHeroTitle: { ...typography.section, fontSize: 17 },
+  bookingHeroMeta: { ...typography.bodySmall, fontSize: 13, opacity: 0.88 },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '22%',
+    minWidth: 76,
+    minHeight: 96,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xxs,
+    paddingVertical: spacing.sm,
+  },
+  tileIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileLabel: { ...typography.label, fontSize: 13, textAlign: 'center' },
   content: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.xs,

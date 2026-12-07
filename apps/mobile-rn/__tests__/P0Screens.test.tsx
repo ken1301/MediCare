@@ -134,9 +134,6 @@ describe('P0 screen component states', () => {
     expect(
       renderer!.root.findAllByProps({ children: 'Bé Na' }),
     ).not.toHaveLength(0);
-    expect(
-      renderer!.root.findAllByProps({ children: 'MediCare' }),
-    ).not.toHaveLength(0);
     expect(renderer!.root.findAllByProps({ children: 'BN' })).not.toHaveLength(
       0,
     );
@@ -149,10 +146,10 @@ describe('P0 screen component states', () => {
     expect(
       renderer!.root.findAllByProps({ children: 'Mọi thứ đều ổn' }),
     ).toHaveLength(0);
+    // The context card is the shared person switcher.
     const familyLink = renderer!.root.findByProps({
-      accessibilityLabel: 'Xem gia đình Gia đình RN',
+      accessibilityLabel: 'Đang chăm sóc Bé Na, Gia đình RN. Đổi người',
     });
-    expect(familyLink.props.accessibilityHint).toBe('Đang chăm sóc Bé Na');
     await ReactTestRenderer.act(() => familyLink.props.onPress());
     expect(onOpenFamily).toHaveBeenCalledTimes(1);
   });
