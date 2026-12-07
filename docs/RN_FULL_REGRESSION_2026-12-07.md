@@ -1,0 +1,149 @@
+# Kiểm thử toàn diện MediCare RN · 07/12/2026
+
+Nhánh `test/full-regression` từ `main` @ `0896fecc` (sau Phase 0–4).
+Dữ liệu: stack rn-local đang chạy, không seed lại (theo yêu cầu của Kiệt). Dữ liệu tạo trong lúc kiểm được ghi thẳng vào DB này.
+Ảnh: `RN_RUNTIME_EVIDENCE/full-1207/` (không commit).
+
+## Môi trường
+
+| Mục | Giá trị |
+| --- | --- |
+| Emulator | `medicare_audit_361`, Android 16, 1080×2400 |
+| Backend | Spring Boot, profile `qa`, migration mới nhất V47 |
+| AI service | `medicare-ai` (OpenAI, dữ liệu giả lập) |
+| Thư OTP | Mailpit local (127.0.0.1:8025) |
+| Node | 25.6.1 (runbook khuyên 22; Jest/Metro vẫn chạy được) |
+| Dữ liệu lúc bắt đầu | 6 tài khoản (1 ADMIN, 2 DOCTOR, 3 USER), 2 gia đình, 7 hồ sơ |
+
+## Lớp tự động
+
+| Bộ | Kết quả |
+| --- | --- |
+| RN tsc, ESLint | Đạt |
+| RN Jest | 69 suite / 300 test đạt |
+| Backend `mvnw test` | 1093 test, 0 lỗi, 3 bỏ qua (symlink trên Windows) |
+| AI service unittest | 63 test đạt (máy local và trong container) |
+| `Test-RnLocal.ps1` | Đạt: đăng nhập, xoay vòng/thu hồi refresh token cho USER, DOCTOR, ADMIN |
+| `Test-RnLocalFeatures.ps1` | Đạt: smoke đọc cho ba vai trò |
+| `Test-RnRouteInventory.ps1` | Đạt: 23 màn được App.tsx import |
+| `Test-RnAccessibility.ps1` | Lỗi → đã sửa (T-01), giờ đạt: 291 Pressable, 46 TextInput |
+| `Test-RnSource.ps1` | Prettier lỗi 4 file → đã sửa (T-02). Bước Jest bị PowerShell 5.1 coi stderr là lỗi (T-03, giới hạn của script); chạy tay Jest, bundle Metro release và `lintDebug` đều đạt |
+
+## E2E trên emulator
+
+Trạng thái: Đạt, Lỗi, Bị chặn, Hoãn, Chưa chạy.
+
+### Khách và phiên
+
+| Ca | Phạm vi | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| AUTH-01 | Splash, Onboarding | Đạt | 3 trang; Back từ trang 2 về trang 1 (UX-01 cũ đã hết); hoàn tất vào Đăng nhập, mở lại không hiện lại. Ảnh AUTH01-* |
+| AUTH-02 | Đăng nhập | Đạt | Trống → "Vui lòng nhập email và mật khẩu."; email sai dạng → báo ngay dưới ô (UX-02 cũ đã hết); sai mật khẩu → "Email hoặc mật khẩu không chính xác."; đúng → Trang chủ. Lỗi nhỏ E-01 |
+| AUTH-03 | Đăng ký, chính sách, hoàn tất hồ sơ | Đạt | Trống, chưa tích đồng ý, xem chính sách và quay lại, đăng ký `reg1207a@…`, đăng nhập, lưu trống bị chặn, ngày sinh tự định dạng, lưu → Trang chủ; mở lại app vào thẳng Trang chủ (UX-07 cũ đã hết). Lỗi nhỏ E-02, E-03 |
+| AUTH-04 | Quên mật khẩu, OTP | Đạt | Phase 4: Mailpit nhận thư, mã sai bị từ chối (chỉ hiện lỗi), mã đúng đổi được, không dùng lại được mã |
+| AUTH-05 | Google | Hoãn | Kiệt hoãn; project OAuth riêng đã sẵn |
+| AUTH-06 | Phiên, đổi vai trò | Đạt | Mở lại app giữ phiên; đăng xuất/đăng nhập USER, DOCTOR, ADMIN; xoay vòng và thu hồi refresh token đạt qua `Test-RnLocal.ps1` |
+
+### USER
+
+Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được chăm sóc: "Be Test" trong "Gia dinh Test 1207".
+
+| Ca | Phạm vi | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| U02 | Chọn người, ngữ cảnh | Đạt | Tài khoản mới: danh sách trống có lối tạo gia đình; sau khi tạo, hồ sơ phụ thuộc hiện trong danh sách |
+| U03 | Tạo gia đình, mã, QR | Đạt | Tạo "Gia dinh Test 1207"; mã mời và QR có hạn 7 ngày. Lỗi E-04 (lần chạm đầu khi bàn phím mở chỉ ẩn bàn phím) |
+| U04 | Lời mời | Đạt | Mời patient@, patient@ chấp nhận, thấy 3 gia đình. Lỗi E-06 |
+| U05 | Vai trò gia đình | Đạt | Đổi patient@ sang Quản trị có hộp xác nhận. Lỗi E-05 |
+| U06 | Xóa thành viên | Đạt | Hủy rồi xác nhận; patient@ rời gia đình |
+| U07 | Người phụ thuộc, hồ sơ y tế | Đạt | Thêm "Be Test" (Con, 01/06/2022); sửa chiều cao, cân nặng, nhóm máu, dị ứng, bệnh nền; Tổng quan hiện đúng. Lỗi E-07, E-08, E-09 |
+| U08 | Tăng trưởng | Đạt | Lưu trống bị chặn; thêm 01/09/2026 16,1 kg 100 cm; danh sách và biểu đồ cập nhật. Màn không có sửa/xóa số đo (đúng thiết kế hiện tại). E-04 lặp lại ở form này |
+| U09 | Tủ thuốc gia đình | Đạt | Tạo tủ, lưu trống bị chặn, thêm, sửa số lượng 2 → 1,5, hủy xóa, xóa. Lỗi E-13 |
+| U10 | Lịch thuốc | Đạt sau sửa | Trước sửa: chọn 2 hoặc 3 lần/ngày không lưu được (E-10). Sau sửa: tạo 2 lần/ngày sinh hai liều 08:00 và 20:00, đánh dấu đã uống, sửa sang 3 lần/ngày, hủy xóa, xóa |
+| U11 | Tiêm chủng | Đạt | Lưu trống bị chặn; thêm MMR; đổi lịch bằng picker ngày; ngày tiêm trong tương lai bị chặn; xác nhận đã tiêm |
+| U12 | Lịch hẹn | Đạt sau sửa | Picker giờ chạy; thêm, sửa ghi chú, ghi kết quả khám. Bấm Hủy hủy ngay không hỏi (E-16), đã sửa: có hộp xác nhận, "Giữ lịch" giữ nguyên. Lỗi E-17 |
+| U13 | Hồ sơ bác sĩ, gửi yêu cầu | Đạt | Thẻ tách "Khám cho Be Test" và người liên hệ; xem hồ sơ bác sĩ (số chứng chỉ che); gửi trống bị chặn; gửi tư vấn trực tuyến 10/12 09:00 → Đang chờ. Lỗi E-18 |
+| U14 | Tin nhắn tư vấn | Chuyển H2 | Cần bác sĩ nhận yêu cầu trước |
+| U15 | Chat gia đình | Đạt | Gửi trống không gửi; gửi tin, hiện giờ gửi. Lỗi E-19 |
+| U16 | Chat nhóm | Đạt | Gửi tin trong "Me va Be MediCare" |
+| U17 | Hội nhóm, bài viết | Đạt | Khám phá, tham gia, thích, bình luận, đăng bài → Chờ duyệt (để ADMIN/HOST duyệt ở H3). Lỗi E-20 |
+| U18 | Cẩm nang, báo cáo | Đạt một phần | Báo cáo bài: chưa chọn lý do thì không gửi; chọn lý do → "Đã gửi báo cáo". Cẩm nang đang trống, kiểm tương tác sau D07 |
+| U19 | Thông báo | Đạt | Có thông báo lời mời được chấp nhận; bấm vào thì đánh dấu đã đọc, chấm đỏ mất. Lỗi E-21 |
+| U20 | Tài khoản, chính sách, xóa tài khoản | Đạt | Sửa ngày sinh, giới tính; xem chính sách; tài khoản dùng một lần `del1207@…`: gõ "delete" thì nút không chạy, gõ "DELETE" → hộp xác nhận → bị đăng xuất, đăng nhập lại bị từ chối. Lỗi E-12, E-23 |
+| U21 | AI chat, OCR | Đạt | Chưa đồng ý chỉ có FAQ và nút 115; chưa tích thì không đồng ý được; câu khó thở tím môi → thẻ "Cần hỗ trợ y tế khẩn cấp" + Gọi 115 + Đặt khám; đồng ý dùng hồ sơ → trả lời dựa trên hồ sơ (chưa có dị ứng); thu hồi → về Tư vấn chung. OCR: mở được màn quét từ form lịch thuốc |
+
+### DOCTOR
+
+| Ca | Phạm vi | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| D01 | Hàng đợi, lịch làm việc | Đạt | pediatric@: 3 số (cần phản hồi, hôm nay, đang tư vấn); thẻ gom người liên hệ, gia đình, hình thức, giờ, lý do |
+| D02 | Hẹn giờ, từ chối | Đạt | Hẹn 10/12 09:00 cho Be Test; từ chối Be Na: thiếu lý do bị chặn, có lý do → Đã từ chối. Lỗi thiếu lý do hiện ngoài tầm nhìn (như E-18). Form hẹn giờ mặc định 09/12 chứ không lấy ngày người bệnh chọn |
+| D03 | Tư vấn, hạn chế, hoàn tất | Đạt | Bác sĩ gửi tin; hạn chế → phía người dùng chỉ xem, không có ô nhập; mở lại chat; hoàn tất có hộp xác nhận → Đã hoàn tất |
+| D04 | Mất mạng, quay lại | Đạt, có ghi chú | Gỡ `adb reverse` 8080: phòng tư vấn báo "Mất kết nối", tin không gửi và giữ nguyên chữ; có mạng lại không tự kết nối, phải quay ra vào lại (E-24) |
+| D05 | Nộp eKYC từ USER | Đạt | reg1207a nộp số chứng chỉ, chuyên khoa, nơi công tác, ảnh → "Đang chờ duyệt" |
+| D06 | Yêu cầu lập nhóm | Bị chặn | Tab bar bác sĩ không còn Cộng đồng (E-25) |
+| D07 | Cẩm nang | Bị chặn | Như D06; server chỉ cho DOCTOR/ADMIN viết cẩm nang |
+| D08 | Quản trị nhóm HOST/MODERATOR | Đạt | moderator@ (Host): đổi Test Dang Ky thành Điều hành, bắt buộc lý do, nhật ký ghi lại; hàng chờ duyệt bài. Lỗi E-20, E-26 |
+
+### ADMIN
+
+| Ca | Phạm vi | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| A01 | Tổng quan | Đạt | Số người dùng, bác sĩ; hàng việc (1 hồ sơ bác sĩ, 2 báo cáo); xu hướng 7 ngày |
+| A02 | Người dùng, tìm kiếm | Đạt | Tìm theo email; reg1207a hiện vai trò Bác sĩ sau khi duyệt. Lỗi E-27 |
+| A03 | Khóa/mở khóa, lịch sử | Đạt | Khóa và mở khóa reg1207a có lý do; tab Lịch sử ghi người làm, trạng thái, quyền, lý do. Chưa thử đổi quyền admin |
+| A04 | Duyệt hồ sơ bác sĩ | Đạt | Xem ảnh phóng to; phê duyệt bắt buộc phạm vi, ghi chú, thời hạn và căn cứ; duyệt xong tự tạo "Phòng tư vấn - BS. Test Dang Ky". Bấm Back khi bàn phím mở làm đóng hộp duyệt và mất chữ (UX-05 cũ còn) |
+| A05 | Hội nhóm | Đạt một phần | Xem chờ duyệt (rỗng), danh sách nhóm. Chưa thử tạm khóa |
+| A06 | Báo cáo chờ xử lý | Đạt | Gỡ bài bị báo cáo (có hộp xác nhận); hai báo cáo cùng bài được xử lý cùng lúc |
+| A07 | Lịch sử kiểm duyệt | Đạt | Khởi động lại app, tab Đã xử lý vẫn còn hai báo cáo, nội dung "không còn hiển thị" |
+| A08 | Phiên quản trị | Đạt | Đăng xuất quản trị, đăng nhập lại các vai trò khác |
+| A09 | Cẩm nang, theo dõi | Bị chặn | ADMIN cũng không có lối vào Cẩm nang (E-25) |
+
+### Gián đoạn và hành trình xuyên vai trò
+
+| Ca | Phạm vi | Trạng thái | Ghi chú |
+| --- | --- | --- | --- |
+| X01 | Bấm Lưu hai lần | Chưa chạy | |
+| X02 | Mất mạng | Đạt một phần | Xem D04 |
+| X03 | Đổi nhanh tab/vai trò | Chưa chạy | |
+| X04 | Picker, bàn phím, modal | Đạt sau sửa | Picker ngày (tiêm chủng), giờ (lịch hẹn), ảnh (eKYC) chạy. Bàn phím che ô chat (E-19) và nuốt lần chạm đầu (E-04), đã sửa và kiểm lại trên emulator |
+| X05 | Nội dung dài, danh sách lớn | Chưa chạy | |
+| X06 | Quyền đổi khi đang mở | Đạt một phần | Bác sĩ hạn chế chat → người dùng mở lại phòng thì chỉ xem |
+| X07 | Hai actor | Đạt | Tư vấn hai chiều reg1207a ↔ pediatric@; thông báo lịch xác nhận và tin nhắn mới |
+| H1 | Chăm sóc gia đình | Đạt | U03–U12 trên người phụ thuộc Be Test |
+| H2 | Đặt lịch → hoàn tất tư vấn | Đạt | U13 → D02 → U14 → D03 |
+| H3 | Hội nhóm, kiểm duyệt | Đạt | Đăng bài → Chờ duyệt → Host duyệt; báo cáo → ADMIN gỡ → lịch sử còn sau khởi động lại |
+| H4 | Vòng đời bác sĩ | Đạt | USER nộp eKYC → ADMIN duyệt → vai trò Bác sĩ, có phòng tư vấn riêng |
+| H5 | Quản trị người dùng | Đạt | Khóa, mở khóa, lịch sử; xóa tài khoản dùng một lần ở U20 |
+
+## Lỗi tìm thấy
+
+| Mã | Mức | Mô tả | Xử lý |
+| --- | --- | --- | --- |
+| T-01 | Trợ năng | Nút "Xem yêu cầu đã gửi" (Trang chủ) và nút Hủy của hộp báo cáo thiếu `accessibilityLabel` | Đã sửa, `267fa892` |
+| T-02 | Công cụ | 4 file lệch Prettier làm `Test-RnSource.ps1` dừng | Đã sửa, `267fa892` |
+| T-03 | Công cụ | `Test-RnSource.ps1` dừng ở bước Jest trên Windows PowerShell 5.1 vì Jest ghi ra stderr | Ghi nhận; chạy bằng PowerShell 7 hoặc chạy tay |
+| E-01 | Thấp · giao diện | Đăng nhập: dòng lỗi email nằm sát nhãn "Mật khẩu" bên dưới | Chưa xử lý |
+| E-02 | Thấp · giao diện | Hoàn tất hồ sơ: gợi ý "Ngày sinh hợp lệ…" dính sát đáy ô ngày sinh | Chưa xử lý |
+| E-03 | Thấp · trợ năng | Hoàn tất hồ sơ: nút hiện "Tiếp tục" nhưng nhãn đọc là "Lưu hồ sơ sức khỏe" (tên hiển thị và tên đọc lệch nhau) | Chưa xử lý |
+| E-04 | Trung bình · thao tác | Lần chạm đầu vào nút hoặc ô khác khi bàn phím đang mở chỉ ẩn bàn phím (thiếu `keyboardShouldPersistTaps`). Gặp ở tạo gia đình, tăng trưởng, hộp duyệt eKYC | Đã sửa cho 13 màn có form, `6bdcd7ff`. Hộp duyệt eKYC (Modal) vẫn còn |
+| E-05 | Thấp · nội dung | Quản lý gia đình hiện "OWNER" thay vì "Chủ hộ" | Chưa xử lý |
+| E-06 | Thấp · thao tác | Bàn phím che nút "Gửi lời mời", màn không cuộn tới | Chưa xử lý |
+| E-07 | Thấp · trợ năng | Nút "Sửa thông tin hồ sơ" (~27×20 dp) và "Xem tất cả thuốc" (~45×28 dp) nhỏ hơn 48 dp | Chưa xử lý |
+| E-08 | Trung bình · phản hồi | Quản lý gia đình: lỗi và thông báo hiện ở đầu màn, lưu người phụ thuộc trống không thấy phản hồi | Chưa xử lý |
+| E-09 | Thấp · giao diện | Ô nhập người phụ thuộc không có nền, Android vẽ gạch chân mặc định | Chưa xử lý |
+| E-10 | Cao · chức năng | Lịch thuốc: luôn gửi `timesPerDay: 1`, nên 2 hoặc 3 lần/ngày bị server từ chối với thông báo lộ mã `TWICE_DAILY`; ô giờ uống nuốt dấu phẩy khi gõ | Đã sửa, `c415288a` |
+| E-11 | Thấp · trợ năng | Hai liều cùng thuốc trong ngày có cùng nhãn "Đánh dấu đã uống …", không nêu giờ | Chưa xử lý |
+| E-12 | Thấp · dữ liệu | Tài khoản: "Ngày sinh: Chưa cập nhật" dù đã nhập ngày sinh lúc hoàn tất hồ sơ | Chưa xử lý |
+| E-13 | Thấp · form | Tủ thuốc: ô hạn dùng không tự chèn "/" như các form khác; lỗi kiểm tra kèm nút "Tải lại tủ thuốc" không liên quan; nút hủy ở form thêm đọc là "Hủy sửa thuốc" | Chưa xử lý |
+| E-14 | Thấp · nhất quán | Ngày hiện theo nhiều kiểu: tăng trưởng 2026-12-08, lịch hẹn 9/12/2026, các màn khác 08/12/2026. Ba màn Tăng trưởng, Lịch thuốc, Tiêm chủng dùng ba kiểu header khác nhau | Chưa xử lý |
+| E-16 | Trung bình · an toàn thao tác | Lịch hẹn: bấm Hủy hủy ngay, không hỏi xác nhận | Đã sửa, `0cc83a8c` |
+| E-17 | Thấp · nghiệp vụ | Ghi kết quả khám được cho lịch hẹn chưa tới ngày (ngày mai), lịch chuyển sang Đã hoàn tất | Chưa xử lý |
+| E-18 | Trung bình · phản hồi | Đặt khám: bấm "Gửi yêu cầu" ở thanh dưới khi thiếu lý do, lỗi hiện ở đầu màn (ngoài tầm nhìn), kèm nút "Thử lại" không liên quan, nội dung nói chung chung "chọn bác sĩ, hồ sơ và nhập nội dung" | Chưa xử lý |
+| E-19 | Cao · thao tác | Android 16 (edge-to-edge) bỏ qua `adjustResize`: bàn phím che ô nhập và nút Gửi ở chat gia đình, chat AI (và nhiều khả năng chat nhóm, tư vấn); phải ẩn bàn phím mới bấm Gửi được. Có thể cùng gốc với E-06 | Đã sửa, `6bdcd7ff`; kiểm trên emulator: chat gia đình, chat nhóm, AI chat. Phòng tư vấn mới qua test |
+| E-20 | Thấp · nội dung | Hội nhóm: vai trò hiện "Host" (tiếng Anh); thành viên thường cũng thấy nút đọc là "Mở quản trị thành viên nhóm"; có nút "Báo cáo" trên bình luận của chính mình; nút "Hủy" soạn bài ~27×20 dp | Chưa xử lý |
+| E-21 | Thấp · điều hướng | Bấm thông báo "lời mời gia đình được chấp nhận" mở tab Sức khỏe, không mở Gia đình của tôi | Chưa xử lý |
+| E-23 | Thấp · nội dung | Xóa tài khoản: chữ xác nhận là "DELETE" tiếng Anh; ô mật khẩu chỉ có placeholder; nút không phản hồi gì khi chữ xác nhận sai | Chưa xử lý |
+| E-24 | Thấp · kết nối | Phòng tư vấn không tự kết nối lại khi có mạng, phải quay ra vào lại; kéo làm mới danh sách khi mất mạng không báo lỗi. Thông báo "tin nhắn tư vấn mới" mở danh sách yêu cầu, không mở thẳng phòng. Phía bác sĩ, phòng trống ghi "Bắt đầu cuộc trò chuyện với bác sĩ" | Chưa xử lý |
+| E-25 | Cao · điều hướng | Từ `f8059981` tab bar DOCTOR bỏ Cộng đồng, ADMIN cũng không có. Server chỉ cho DOCTOR/ADMIN viết cẩm nang, nên trong app hiện không ai viết được cẩm nang; bác sĩ cũng mất lối gửi đề xuất lập nhóm | Cần Kiệt quyết |
+| E-26 | Trung bình · giao diện | Hội nhóm: nút nổi "Viết bài" đè lên nút "Từ chối" của bài thứ hai trong hàng chờ duyệt | Chưa xử lý |
+| E-27 | Trung bình · quản trị | ADMIN vẫn thấy "Mở khóa" và "Cấp quyền admin" cho tài khoản đã xóa ("Deleted user"); nhật ký hiện mã thô BANNED/ACTIVE/DOCTOR, ROLE_UPDATED | Chưa xử lý |
