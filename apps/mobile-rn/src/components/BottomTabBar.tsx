@@ -57,7 +57,10 @@ const patientTabs: TabSpec[] = [
   },
 ];
 
-/** Doctors work from their queue: no family health or community tabs. */
+/**
+ * Doctors work from their queue. They have no family health tab, but keep
+ * the community tab to write articles and propose groups.
+ */
 const doctorTabs: TabSpec[] = [
   { key: 'home', label: 'Hàng đợi', compactLabel: 'Hàng\nđợi', glyph: 'list' },
   {
@@ -71,6 +74,12 @@ const doctorTabs: TabSpec[] = [
     label: 'Tư vấn',
     compactLabel: 'Tư\nvấn',
     glyph: 'messages',
+  },
+  {
+    key: 'community',
+    label: 'Cộng đồng',
+    compactLabel: 'Cộng\nđồng',
+    glyph: 'community',
   },
   {
     key: 'profile',
