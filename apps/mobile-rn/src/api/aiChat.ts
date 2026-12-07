@@ -7,7 +7,8 @@ export type ChatPurpose =
 export type ChatDataCategory =
   | 'BASIC_HEALTH'
   | 'MEDICATION_SCHEDULE'
-  | 'VACCINATION_SCHEDULE';
+  | 'VACCINATION_SCHEDULE'
+  | 'GROWTH_RECORD';
 
 export type ChatCapabilities = {
   featureEnabled?: boolean;

@@ -483,6 +483,13 @@ function App() {
                   role={session.user.role}
                   clientFeatureEnabled={AI_CHAT_FEATURE_ENABLED}
                   onBack={() => setActiveOverlay(null)}
+                  onOpenBooking={() =>
+                    setActiveOverlay(
+                      session.user.role === 'DOCTOR'
+                        ? 'booking'
+                        : 'new-booking',
+                    )
+                  }
                 />
               ) : null
             ) : activeOverlay === 'notifications' ? (
