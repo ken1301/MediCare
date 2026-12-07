@@ -312,6 +312,13 @@ export function MedicationScreen({
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    const timeSlots = (draft.timeSlots || []).filter(Boolean);
+    const timeSlotError = validateTimeSlots(draft.frequency, timeSlots);
+    if (timeSlotError) {
+      setError(timeSlotError);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -324,7 +331,8 @@ export function MedicationScreen({
         medicineName: draft.medicineName.trim(),
         dosage: draft.dosage?.trim() || undefined,
         notes: draft.notes?.trim() || undefined,
-        timeSlots: draft.timeSlots?.filter(Boolean),
+        timesPerDay: timeSlots.length || undefined,
+        timeSlots,
       };
       if (editingMedication) {
         await updateMedication(
@@ -448,6 +456,7 @@ export function MedicationScreen({
               </Pressable>
             ) : null}
             <MedicationEditor
+              key={editingMedication?.id ?? 'new'}
               colors={colors}
               draft={draft}
               isSaving={isSaving}
@@ -774,6 +783,19 @@ function MedicationEditor({
 }) {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [isUnitPickerOpen, setUnitPickerOpen] = useState(false);
+  const [timeSlotText, setTimeSlotText] = useState(() =>
+    (draft.timeSlots || []).join(', '),
+  );
+  function selectFrequency(frequency: MedicationFrequency) {
+    const expected = fixedTimeSlotCount(frequency);
+    const current = parseTimeSlots(timeSlotText);
+    const timeSlots =
+      expected != null && current.length !== expected
+        ? defaultTimeSlots(frequency)
+        : current;
+    setTimeSlotText(timeSlots.join(', '));
+    onChange(previous => ({ ...previous, frequency, timeSlots }));
+  }
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
       setKeyboardVisible(true),
@@ -896,7 +918,7 @@ function MedicationEditor({
             accessibilityLabel={`Tần suất ${frequencyLabel(frequency)}`}
             accessibilityRole="radio"
             accessibilityState={{ selected: draft.frequency === frequency }}
-            onPress={() => onChange(current => ({ ...current, frequency }))}
+            onPress={() => selectFrequency(frequency)}
             style={[
               styles.frequency,
               {
@@ -930,16 +952,14 @@ function MedicationEditor({
       <EditorField
         colors={colors}
         label="Giờ uống (cách nhau bằng dấu phẩy)"
-        value={(draft.timeSlots || []).join(', ')}
-        onChangeText={value =>
+        value={timeSlotText}
+        onChangeText={value => {
+          setTimeSlotText(value);
           onChange(current => ({
             ...current,
-            timeSlots: value
-              .split(',')
-              .map(item => item.trim())
-              .filter(Boolean),
-          }))
-        }
+            timeSlots: parseTimeSlots(value),
+          }));
+        }}
       />
       <EditorField
         colors={colors}
@@ -1204,6 +1224,55 @@ function parseNumber(value: string) {
   if (!trimmed) return undefined;
   const number = Number(trimmed);
   return Number.isFinite(number) ? number : undefined;
+}
+
+function parseTimeSlots(value: string) {
+  return value
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
+function fixedTimeSlotCount(frequency?: MedicationFrequency) {
+  switch (frequency) {
+    case 'ONCE_DAILY':
+      return 1;
+    case 'TWICE_DAILY':
+      return 2;
+    case 'THREE_TIMES_DAILY':
+      return 3;
+    default:
+      return null;
+  }
+}
+
+function defaultTimeSlots(frequency: MedicationFrequency) {
+  switch (frequency) {
+    case 'TWICE_DAILY':
+      return ['08:00', '20:00'];
+    case 'THREE_TIMES_DAILY':
+      return ['08:00', '13:00', '20:00'];
+    case 'AS_NEEDED':
+      return [];
+    default:
+      return ['08:00'];
+  }
+}
+
+function validateTimeSlots(
+  frequency: MedicationFrequency | undefined,
+  timeSlots: string[],
+) {
+  if (timeSlots.some(slot => !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot))) {
+    return 'Nhập giờ uống theo dạng HH:mm, ví dụ 08:00, 20:00.';
+  }
+  const expected = fixedTimeSlotCount(frequency);
+  if (expected != null && timeSlots.length !== expected) {
+    return `Tần suất ${frequencyLabel(
+      frequency || 'ONCE_DAILY',
+    )} cần đúng ${expected} giờ uống.`;
+  }
+  return null;
 }
 
 function frequencyLabel(frequency: MedicationFrequency) {
