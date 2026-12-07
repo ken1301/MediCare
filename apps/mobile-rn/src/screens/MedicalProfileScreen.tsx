@@ -816,7 +816,9 @@ function OverviewTab({
               },
             ]}
           >
-            {growth === undefined ? 'Đang tải' : growthNote(growth ?? undefined)}
+            {growth === undefined
+              ? 'Đang tải'
+              : growthNote(growth ?? undefined)}
           </Text>
         </Pressable>
       </View>

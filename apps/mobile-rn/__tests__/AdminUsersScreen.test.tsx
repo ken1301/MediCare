@@ -161,9 +161,9 @@ describe('ADMIN user management screen', () => {
         .props.onPress();
     });
 
-    expect(
-      renderer.root.findByType(KeyboardAvoidingView).props.behavior,
-    ).toBe('padding');
+    expect(renderer.root.findByType(KeyboardAvoidingView).props.behavior).toBe(
+      'padding',
+    );
     const heading = renderer.root.findByProps({
       accessibilityRole: 'header',
       children: 'Gỡ quyền quản trị',

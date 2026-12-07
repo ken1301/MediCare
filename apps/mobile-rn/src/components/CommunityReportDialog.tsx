@@ -141,6 +141,7 @@ export function CommunityReportDialog({
           )}
           <View style={styles.actions}>
             <Pressable
+              accessibilityLabel={sent ? 'Đóng' : 'Hủy báo cáo'}
               accessibilityRole="button"
               disabled={busy}
               onPress={onClose}

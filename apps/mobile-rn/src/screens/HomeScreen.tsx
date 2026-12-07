@@ -504,6 +504,11 @@ function PatientHomeScreen({
             ) : null}
             {onOpenBookingHistory ? (
               <Pressable
+                accessibilityLabel={
+                  latestBooking
+                    ? 'Xem tất cả yêu cầu đã gửi'
+                    : 'Xem yêu cầu đã gửi'
+                }
                 accessibilityRole="button"
                 onPress={onOpenBookingHistory}
                 style={({ pressed }) => [
