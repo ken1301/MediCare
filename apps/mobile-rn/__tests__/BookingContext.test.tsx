@@ -141,20 +141,40 @@ jest.mock('../src/screens/FamilyScreen', () => ({
 }));
 
 jest.mock('../src/screens/ProfileScreen', () => ({
-  ProfileScreen: ({ onOpenBooking }: { onOpenBooking: () => void }) => {
+  ProfileScreen: ({
+    onOpenBooking,
+    onOpenFamily,
+  }: {
+    onOpenBooking: () => void;
+    onOpenFamily?: () => void;
+  }) => {
     const ReactRuntime = require('react');
     const {
       Pressable: NativePressable,
       Text: NativeText,
+      View: NativeView,
     } = require('react-native');
     return ReactRuntime.createElement(
-      NativePressable,
-      {
-        accessibilityLabel: 'Open doctor bookings',
-        accessibilityRole: 'button',
-        onPress: onOpenBooking,
-      },
-      ReactRuntime.createElement(NativeText, null, 'Tư vấn bác sĩ'),
+      NativeView,
+      null,
+      ReactRuntime.createElement(
+        NativePressable,
+        {
+          accessibilityLabel: 'Open doctor bookings',
+          accessibilityRole: 'button',
+          onPress: onOpenBooking,
+        },
+        ReactRuntime.createElement(NativeText, null, 'Tư vấn bác sĩ'),
+      ),
+      ReactRuntime.createElement(
+        NativePressable,
+        {
+          accessibilityLabel: 'Open my families',
+          accessibilityRole: 'button',
+          onPress: onOpenFamily,
+        },
+        ReactRuntime.createElement(NativeText, null, 'Gia đình của tôi'),
+      ),
     );
   },
 }));
@@ -197,9 +217,11 @@ async function openBookingForProfile(
   renderer: ReactTestRenderer.ReactTestRenderer,
   selectionLabel: string,
 ) {
-  await press(renderer, 'Tab family');
-  await press(renderer, selectionLabel);
+  // Family management now lives under Account → My families.
   await press(renderer, 'Tab profile');
+  await press(renderer, 'Open my families');
+  await press(renderer, selectionLabel);
+  await press(renderer, 'Quay lại');
   await press(renderer, 'Open doctor bookings');
 }
 

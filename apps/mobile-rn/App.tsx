@@ -24,6 +24,8 @@ import {
   restoreStoredSession,
 } from './src/auth/sessionManager';
 import { BottomTabBar, MainTab } from './src/components/BottomTabBar';
+import { CareSwitcherSheet } from './src/components/CareSwitcherSheet';
+import { ScreenHeader } from './src/components/ScreenHeader';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -114,6 +116,7 @@ function App() {
   } | null>(null);
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
+  const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
   const [medicalReturn, setMedicalReturn] = useState<
     'medical-profile' | 'personal-medical-profile' | null
   >(null);
@@ -143,6 +146,14 @@ function App() {
   function closeMedicalSection() {
     setActiveOverlay(medicalReturn);
     setMedicalReturn(null);
+  }
+
+  function applyCareSelection(selection: SelectedCareProfile) {
+    careContextGeneration.current += 1;
+    setActiveOverlay(current => (current === 'ai-chat' ? null : current));
+    setActiveFamilyId(selection.familyId);
+    setSelectedCareProfile(selection);
+    persistCareContext(selection.familyId, selection.profileId);
   }
   const previousAiChatContext = useRef({
     userId: session?.user.id ?? null,
@@ -628,6 +639,34 @@ function App() {
                 familyName={selectedFamilyChat.name}
                 onBack={() => setActiveOverlay(null)}
               />
+            ) : activeOverlay === 'family-manage' ? (
+              <View style={styles.content}>
+                <ScreenHeader
+                  colors={colors}
+                  title="Gia đình của tôi"
+                  subtitle="Thành viên, lời mời và quyền"
+                  onBack={() => setActiveOverlay(null)}
+                />
+                <FamilyScreen
+                  accessToken={session.accessToken}
+                  activeFamilyId={activeFamilyId}
+                  selectedCareProfileId={careProfile.profileId}
+                  sessionUserId={session.user.id}
+                  colors={colors}
+                  onSelectFamilyId={familyId => {
+                    careContextGeneration.current += 1;
+                    setActiveFamilyId(familyId);
+                    setSelectedCareProfile(null);
+                    persistCareContext(familyId, null);
+                  }}
+                  onSelectCareProfile={applyCareSelection}
+                  onOpenMedicine={() => setActiveOverlay('medicine-cabinet')}
+                  onOpenChat={family => {
+                    setSelectedFamilyChat(family);
+                    setActiveOverlay('family-chat');
+                  }}
+                />
+              </View>
             ) : activeOverlay === 'doctor-verification' ? (
               <DoctorVerificationScreen
                 accessToken={session.accessToken}
@@ -664,7 +703,7 @@ function App() {
                         setActiveOverlay('ai-chat');
                       }
                     }}
-                    onOpenFamily={() => setActiveTab('family')}
+                    onOpenFamily={() => setCareSwitcherOpen(true)}
                     onOpenNotifications={() =>
                       setActiveOverlay('notifications')
                     }
@@ -673,37 +712,31 @@ function App() {
                     onOpenVaccination={() => setActiveOverlay('vaccinations')}
                   />
                 ) : activeTab === 'family' ? (
-                  <FamilyScreen
+                  <MedicalProfileScreen
+                    key={`health-tab-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                     accessToken={session.accessToken}
-                    activeFamilyId={activeFamilyId}
-                    selectedCareProfileId={careProfile.profileId}
-                    sessionUserId={session.user.id}
                     colors={colors}
-                    onSelectFamilyId={familyId => {
-                      careContextGeneration.current += 1;
-                      setActiveOverlay(current =>
-                        current === 'ai-chat' ? null : current,
-                      );
-                      setActiveFamilyId(familyId);
-                      setSelectedCareProfile(null);
-                      persistCareContext(familyId, null);
+                    profileId={careProfile.profileId}
+                    familyId={activeFamilyId}
+                    familyName={activeCareFamilyName}
+                    profileName={careProfile.fullName}
+                    canEdit={careProfile.canEdit}
+                    onSwitchProfile={() => setCareSwitcherOpen(true)}
+                    onOpenGrowth={() => {
+                      setMedicalReturn(null);
+                      setActiveOverlay('growth');
                     }}
-                    onSelectCareProfile={selection => {
-                      careContextGeneration.current += 1;
-                      setActiveOverlay(current =>
-                        current === 'ai-chat' ? null : current,
-                      );
-                      setActiveFamilyId(selection.familyId);
-                      setSelectedCareProfile(selection);
-                      persistCareContext(
-                        selection.familyId,
-                        selection.profileId,
-                      );
+                    onOpenMedication={() => {
+                      setMedicalReturn(null);
+                      setActiveOverlay('medications');
                     }}
-                    onOpenMedicine={() => setActiveOverlay('medicine-cabinet')}
-                    onOpenChat={family => {
-                      setSelectedFamilyChat(family);
-                      setActiveOverlay('family-chat');
+                    onOpenAppointments={() => {
+                      setMedicalReturn(null);
+                      setActiveOverlay('appointments');
+                    }}
+                    onOpenVaccinations={() => {
+                      setMedicalReturn(null);
+                      setActiveOverlay('vaccinations');
                     }}
                   />
                 ) : activeTab === 'profile' ? (
@@ -722,6 +755,7 @@ function App() {
                     onOpenDoctorVerification={() =>
                       setActiveOverlay('doctor-verification')
                     }
+                    onOpenFamily={() => setActiveOverlay('family-manage')}
                     onLoggedOut={() => {
                       setSession(null);
                       setActiveFamilyId(null);
@@ -778,6 +812,23 @@ function App() {
                 }}
               />
             ) : null}
+            <CareSwitcherSheet
+              visible={isCareSwitcherOpen}
+              accessToken={session.accessToken}
+              colors={colors}
+              sessionUserId={session.user.id}
+              activeFamilyId={activeFamilyId}
+              selectedProfileId={careProfile.profileId}
+              onSelect={selection => {
+                applyCareSelection(selection);
+                setCareSwitcherOpen(false);
+              }}
+              onClose={() => setCareSwitcherOpen(false)}
+              onManageFamilies={() => {
+                setCareSwitcherOpen(false);
+                setActiveOverlay('family-manage');
+              }}
+            />
           </>
         ) : rootRoute === 'login' ? (
           authRoute === 'register' ? (

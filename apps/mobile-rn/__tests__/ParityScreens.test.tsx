@@ -140,10 +140,10 @@ describe('legacy visual hierarchy contracts', () => {
     ).toEqual({ selected: true });
     for (const label of [
       'Trang chủ',
-      'Gia đình',
+      'Sức khỏe',
+      'Khám bệnh',
       'Cộng đồng',
-      'Tin nhắn',
-      'Tôi',
+      'Tài khoản',
     ]) {
       expect(
         renderer!.root.findByProps({ accessibilityLabel: label }).props

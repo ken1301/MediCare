@@ -17,6 +17,7 @@ export type OverlayRoute =
   | 'personal-medical-profile'
   | 'family-chat'
   | 'doctor-verification'
+  | 'family-manage'
   | null;
 
 export type BackAction =

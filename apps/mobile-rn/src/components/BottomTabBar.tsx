@@ -25,9 +25,15 @@ const tabs: Array<{
   },
   {
     key: 'family',
-    label: 'Gia đình',
-    compactLabel: 'Gia\nđình',
-    glyph: 'family',
+    label: 'Sức khỏe',
+    compactLabel: 'Sức\nkhỏe',
+    glyph: 'heartOutline',
+  },
+  {
+    key: 'messages',
+    label: 'Khám bệnh',
+    compactLabel: 'Khám\nbệnh',
+    glyph: 'calendar',
   },
   {
     key: 'community',
@@ -36,15 +42,9 @@ const tabs: Array<{
     glyph: 'community',
   },
   {
-    key: 'messages',
-    label: 'Tin nhắn',
-    compactLabel: 'Tin\nnhắn',
-    glyph: 'messages',
-  },
-  {
     key: 'profile',
-    label: 'Tôi',
-    compactLabel: 'Tôi',
+    label: 'Tài khoản',
+    compactLabel: 'Tài\nkhoản',
     glyph: 'profile',
   },
 ];

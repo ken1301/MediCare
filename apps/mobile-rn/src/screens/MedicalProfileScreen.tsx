@@ -19,6 +19,7 @@ import {
 } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CareSwitcherButton } from '../components/CareSwitcherButton';
 import { CareContextBanner } from '../components/CareContextBanner';
 import {
   displayIsoDate,
@@ -66,6 +67,7 @@ export function MedicalProfileScreen({
   profileName,
   canEdit = true,
   onBack,
+  onSwitchProfile,
   onOpenGrowth,
   onOpenMedication,
   onOpenAppointments,
@@ -78,7 +80,10 @@ export function MedicalProfileScreen({
   familyName?: string;
   profileName?: string;
   canEdit?: boolean;
-  onBack: () => void;
+  /** Omitted when the screen is a main tab. */
+  onBack?: () => void;
+  /** Shows the shared person switcher in place of the read-only banner. */
+  onSwitchProfile?: () => void;
   onOpenGrowth?: () => void;
   onOpenMedication?: () => void;
   onOpenAppointments?: () => void;
@@ -182,16 +187,25 @@ export function MedicalProfileScreen({
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={styles.headerButton}
+        {onBack ? (
+          <Pressable
+            accessibilityLabel="Quay lại"
+            accessibilityRole="button"
+            onPress={onBack}
+            style={styles.headerButton}
+          >
+            <Text style={[styles.backText, { color: colors.text }]}>←</Text>
+          </Pressable>
+        ) : null}
+        <Text
+          accessibilityRole="header"
+          style={[
+            styles.title,
+            !onBack && styles.titleStart,
+            { color: onBack ? colors.primaryStrong : colors.text },
+          ]}
         >
-          <Text style={[styles.backText, { color: colors.text }]}>←</Text>
-        </Pressable>
-        <Text style={[styles.title, { color: colors.primaryStrong }]}>
-          Hồ sơ y tế
+          {onBack ? 'Hồ sơ y tế' : 'Hồ sơ sức khỏe'}
         </Text>
         {profile && canEdit && selectedTab === 'info' ? (
           <Pressable
@@ -210,12 +224,24 @@ export function MedicalProfileScreen({
         )}
       </View>
 
-      <CareContextBanner
-        colors={colors}
-        familyName={familyName}
-        profileName={profileName}
-        canEdit={canEdit}
-      />
+      {onSwitchProfile && profileName ? (
+        <View style={styles.switcher}>
+          <CareSwitcherButton
+            colors={colors}
+            profileName={profileName}
+            familyName={familyName}
+            canEdit={canEdit}
+            onPress={onSwitchProfile}
+          />
+        </View>
+      ) : (
+        <CareContextBanner
+          colors={colors}
+          familyName={familyName}
+          profileName={profileName}
+          canEdit={canEdit}
+        />
+      )}
 
       <View
         accessibilityRole="tablist"
@@ -805,6 +831,12 @@ const styles = StyleSheet.create({
   },
   backText: { fontSize: 30, lineHeight: 34 },
   title: { ...typography.title, flex: 1, textAlign: 'center', fontSize: 18 },
+  titleStart: {
+    ...typography.headline,
+    textAlign: 'left',
+    paddingLeft: spacing.xs,
+  },
+  switcher: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   action: typography.label,
   tabBar: {
     minHeight: 64,

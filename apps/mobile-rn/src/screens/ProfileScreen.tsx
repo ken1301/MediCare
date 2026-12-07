@@ -41,6 +41,7 @@ export function ProfileScreen({
   onLoggedOut,
   onOpenMedicalProfile,
   onOpenBooking,
+  onOpenFamily,
   onOpenDoctorVerification,
   onUserUpdated,
 }: {
@@ -49,6 +50,7 @@ export function ProfileScreen({
   onLoggedOut: () => void;
   onOpenMedicalProfile: () => void;
   onOpenBooking: () => void;
+  onOpenFamily?: () => void;
   onOpenDoctorVerification: () => void;
   onUserUpdated?: (user: UserInfo) => void;
 }) {
@@ -381,6 +383,15 @@ export function ProfileScreen({
 
       <Text style={[styles.sectionLabel, { color: colors.text }]}>Dịch vụ</Text>
       <View style={[styles.actionGroup, { backgroundColor: colors.surface }]}>
+        {onOpenFamily ? (
+          <ActionRow
+            accessibilityLabel="Mở gia đình của tôi"
+            colors={colors}
+            icon="family"
+            label="Gia đình của tôi"
+            onPress={onOpenFamily}
+          />
+        ) : null}
         <ActionRow
           accessibilityLabel={
             session.user.role === 'DOCTOR'
