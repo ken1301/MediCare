@@ -36,6 +36,7 @@ import {
 import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import {
+  cardSurface,
   domainColors,
   radius,
   spacing,
@@ -892,7 +893,10 @@ export function CommunityScreen({
         )}
       </View>
       {selectedGroup.joined ? (
-        <View style={[styles.feedTabs, { borderColor: colors.surfaceMuted }]}>
+        <View
+          accessibilityRole="tablist"
+          style={[styles.feedTabs, { backgroundColor: colors.surfaceMuted }]}
+        >
           {(['feed', 'mine'] as const).map(item => (
             <Pressable
               key={item}
@@ -905,26 +909,24 @@ export function CommunityScreen({
                 setPublicationNotice(null);
                 setPostMode(item);
               }}
-              style={styles.feedTab}
+              style={[
+                styles.feedTab,
+                postMode === item && { backgroundColor: colors.surface },
+              ]}
             >
               <Text
                 style={[
-                  styles.feedTabText,
+                  postMode === item
+                    ? styles.feedTabTextSelected
+                    : styles.feedTabText,
                   {
                     color:
-                      postMode === item ? colors.primary : colors.textSecondary,
+                      postMode === item ? colors.text : colors.textSecondary,
                   },
                 ]}
               >
                 {item === 'feed' ? 'Bảng tin' : 'Bài của tôi'}
               </Text>
-              <View
-                style={[
-                  styles.groupModeIndicator,
-                  { backgroundColor: colors.primary },
-                  postMode !== item && styles.transparentIndicator,
-                ]}
-              />
             </Pressable>
           ))}
         </View>
@@ -1158,7 +1160,10 @@ export function CommunityScreen({
       {publicationNotice && postMode === 'mine' ? (
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.sectionMeta, { color: colors.success }]}
+          style={[
+            styles.noticeBanner,
+            { color: colors.success, backgroundColor: colors.successSoft },
+          ]}
         >
           {publicationNotice}
         </Text>
@@ -1377,7 +1382,7 @@ function GroupLanding({
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : groups.length ? (
-        <View style={[styles.groupList, { backgroundColor: colors.surface }]}>
+        <View style={[styles.groupList, cardSurface(colors)]}>
           {groups.map((group, index) => (
             <React.Fragment key={group.id}>
               {index > 0 ? (
@@ -1652,7 +1657,7 @@ function PostCard({
   }
 
   return (
-    <View style={[styles.postCard, { backgroundColor: colors.surface }]}>
+    <View style={[styles.postCard, cardSurface(colors)]}>
       <View style={styles.postAuthorRow}>
         <View
           style={[styles.postAvatar, { backgroundColor: colors.primarySoft }]}
@@ -1996,6 +2001,13 @@ function formatDate(value?: string) {
 }
 
 const styles = StyleSheet.create({
+  noticeBanner: {
+    ...typography.label,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
   container: { flex: 1, padding: spacing.lg },
   landingScroll: { flex: 1 },
   landingContent: { gap: spacing.sm, paddingBottom: spacing.xxl },
@@ -2030,7 +2042,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  groupList: { borderRadius: radius.md, overflow: 'hidden' },
+  groupList: { overflow: 'hidden' },
   groupDivider: { height: StyleSheet.hairlineWidth, marginLeft: 72 },
   groupListRow: {
     minHeight: 88,
@@ -2090,7 +2102,8 @@ const styles = StyleSheet.create({
   },
   detailPrimaryAction: {
     minHeight: 48,
-    borderRadius: radius.pill,
+    flexGrow: 1,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2099,8 +2112,9 @@ const styles = StyleSheet.create({
   },
   detailSecondaryAction: {
     minHeight: 48,
+    flexGrow: 1,
     borderWidth: 1,
-    borderRadius: radius.pill,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2109,15 +2123,19 @@ const styles = StyleSheet.create({
   },
   feedTabs: {
     flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.xxs,
+    padding: spacing.xxs,
+    borderRadius: radius.md,
   },
   feedTab: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
+    borderRadius: radius.sm,
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
   },
-  feedTabText: { ...typography.label, paddingBottom: spacing.sm },
+  feedTabText: { ...typography.bodySmall, fontSize: 15 },
+  feedTabTextSelected: { ...typography.label, fontSize: 15 },
   primaryTabs: {
     height: 50,
     flexDirection: 'row',
@@ -2266,7 +2284,7 @@ const styles = StyleSheet.create({
   },
   saveText: typography.label,
   postList: { gap: spacing.md, paddingBottom: spacing.xxl },
-  postCard: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+  postCard: { padding: spacing.md, gap: spacing.sm },
   postAuthorRow: {
     flexDirection: 'row',
     alignItems: 'center',
