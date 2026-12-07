@@ -30,7 +30,8 @@ type GlyphName =
   | 'flag'
   | 'search'
   | 'dot'
-  | 'more';
+  | 'more'
+  | 'list';
 
 type IconProps = {
   color: string;
@@ -613,6 +614,16 @@ function renderGlyph(name: GlyphName, props: IconProps) {
           <Circle cx="12" cy="12" fill={props.color} r="1.5" />
           <Circle cx="19" cy="12" fill={props.color} r="1.5" />
         </>
+      );
+    case 'list':
+      return (
+        <Path
+          d="M4 6h16M4 12h16M4 18h10"
+          fill="none"
+          stroke={props.color}
+          strokeLinecap="round"
+          strokeWidth={props.strokeWidth}
+        />
       );
   }
 }

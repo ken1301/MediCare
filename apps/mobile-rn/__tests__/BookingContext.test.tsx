@@ -458,14 +458,14 @@ describe('booking care-profile context', () => {
           .join(''),
       )
       .join(' ');
-    expect(visibleCard).toContain('Hồ sơ · Bé Na');
-    expect(visibleCard).toContain('Người liên hệ · Phụ huynh thử');
+    // One grouped label–value box per request: the patient is the card title.
+    expect(visibleCard).toContain('Cần phản hồi Bé Na');
+    expect(visibleCard).toContain('Người liên hệ Phụ huynh thử');
     expect(visibleCard.indexOf('Cần phản hồi')).toBeLessThan(
       visibleCard.indexOf('Ca đã xử lý'),
     );
-    expect(visibleCard).toContain('Gia đình · ');
-    expect(visibleCard).toContain('Gia đình A');
-    expect(visibleCard).toContain('Giờ mong muốn · Chiều thứ sáu');
+    expect(visibleCard).toContain('Gia đình Gia đình A');
+    expect(visibleCard).toContain('Mong muốn Chiều thứ sáu');
     expect(visibleCard).not.toContain('Nội khoa');
 
     expect(

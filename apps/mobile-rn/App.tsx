@@ -683,7 +683,29 @@ function App() {
               />
             ) : (
               <View style={styles.content}>
-                {activeTab === 'home' ? (
+                {session.user.role === 'DOCTOR' &&
+                (activeTab === 'home' || activeTab === 'schedule') ? (
+                  <BookingScreen
+                    key={`doctor-${activeTab}-${session.user.id}`}
+                    accessToken={session.accessToken}
+                    colors={colors}
+                    canEdit={false}
+                    role={session.user.role}
+                    doctorView={activeTab === 'home' ? 'queue' : 'schedule'}
+                    doctorName={
+                      session.user.fullName?.trim() || session.user.email
+                    }
+                    onOpenNotifications={() =>
+                      setActiveOverlay('notifications')
+                    }
+                    onOpenConsultation={booking => {
+                      setSelectedBookingId(booking.id);
+                      setSelectedBookingContext(booking);
+                      setConsultationReturnOverlay(null);
+                      setActiveOverlay('consultation');
+                    }}
+                  />
+                ) : activeTab === 'home' ? (
                   <HomeScreen
                     key={`home-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                     accessToken={session.accessToken}
@@ -814,6 +836,7 @@ function App() {
               <BottomTabBar
                 activeTab={activeTab}
                 colors={colors}
+                role={session.user.role}
                 onSelect={tab => {
                   setNotificationGroupId(undefined);
                   setActiveTab(tab);

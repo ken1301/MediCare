@@ -9,14 +9,22 @@ import {
 import { Glyph } from '../ui/Glyph';
 import { fonts, MediCareColors, radius } from '../theme/tokens';
 
-export type MainTab = 'home' | 'family' | 'community' | 'messages' | 'profile';
+export type MainTab =
+  | 'home'
+  | 'family'
+  | 'community'
+  | 'messages'
+  | 'schedule'
+  | 'profile';
 
-const tabs: Array<{
+type TabSpec = {
   key: MainTab;
   label: string;
   compactLabel: string;
   glyph: Parameters<typeof Glyph>[0]['name'];
-}> = [
+};
+
+const patientTabs: TabSpec[] = [
   {
     key: 'home',
     label: 'Trang chủ',
@@ -49,15 +57,44 @@ const tabs: Array<{
   },
 ];
 
+/** Doctors work from their queue: no family health or community tabs. */
+const doctorTabs: TabSpec[] = [
+  { key: 'home', label: 'Hàng đợi', compactLabel: 'Hàng\nđợi', glyph: 'list' },
+  {
+    key: 'schedule',
+    label: 'Lịch làm việc',
+    compactLabel: 'Lịch\nlàm việc',
+    glyph: 'calendar',
+  },
+  {
+    key: 'messages',
+    label: 'Tư vấn',
+    compactLabel: 'Tư\nvấn',
+    glyph: 'messages',
+  },
+  {
+    key: 'profile',
+    label: 'Tài khoản',
+    compactLabel: 'Tài\nkhoản',
+    glyph: 'profile',
+  },
+];
+
+export function tabsForRole(role?: string): MainTab[] {
+  return (role === 'DOCTOR' ? doctorTabs : patientTabs).map(tab => tab.key);
+}
+
 export function BottomTabBar({
   activeTab,
   brandBackground = false,
   colors,
+  role,
   onSelect,
 }: {
   activeTab: MainTab;
   brandBackground?: boolean;
   colors: MediCareColors;
+  role?: string;
   onSelect: (tab: MainTab) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
@@ -79,7 +116,7 @@ export function BottomTabBar({
         },
       ]}
     >
-      {tabs.map(tab => {
+      {(role === 'DOCTOR' ? doctorTabs : patientTabs).map(tab => {
         const selected = tab.key === activeTab;
         const foreground = selected ? selectedColor : inactiveColor;
         return (

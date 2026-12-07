@@ -51,6 +51,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatRelativeTime } from '../ui/relativeTime';
 
 // Static button fill for StyleSheet; the app ships one tested light palette.
 const lightColors = getColors('light');
@@ -82,8 +83,11 @@ export function BookingScreen({
   canEdit,
   role,
   startWithRequest = false,
+  doctorView,
+  doctorName,
   onBack,
   onOpenConsultation,
+  onOpenNotifications,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -94,8 +98,12 @@ export function BookingScreen({
   canEdit: boolean;
   role: AuthSession['user']['role'];
   startWithRequest?: boolean;
-  onBack: () => void;
+  /** Doctor tabs: the queue (needs a reply, today) or the working schedule. */
+  doctorView?: 'queue' | 'schedule';
+  doctorName?: string;
+  onBack?: () => void;
   onOpenConsultation: (booking: Booking) => void;
+  onOpenNotifications?: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 390 || fontScale >= 1.3;
@@ -330,12 +338,38 @@ export function BookingScreen({
     );
   }
 
-  const visibleBookings = isDoctor
-    ? [
-        ...bookings.filter(item => item.status === 'PENDING'),
-        ...bookings.filter(item => item.status !== 'PENDING'),
-      ]
-    : bookings;
+  const tabView = isDoctor ? doctorView : undefined;
+  const pendingBookings = bookings.filter(item => item.status === 'PENDING');
+  const todayBookings = bookings
+    .filter(item => isTodayVisit(item))
+    .sort(byScheduledAt);
+  const upcomingBookings = bookings
+    .filter(item => isUpcomingVisit(item))
+    .sort(byScheduledAt);
+  const visibleBookings =
+    tabView === 'queue'
+      ? pendingBookings
+      : tabView === 'schedule'
+      ? [
+          ...upcomingBookings,
+          ...bookings.filter(
+            item => item.status !== 'PENDING' && !isUpcomingVisit(item),
+          ),
+        ]
+      : isDoctor
+      ? [
+          ...pendingBookings,
+          ...bookings.filter(item => item.status !== 'PENDING'),
+        ]
+      : bookings;
+  const sectionOf = (item: Booking) =>
+    tabView === 'schedule'
+      ? isUpcomingVisit(item)
+        ? 'Sắp tới'
+        : 'Đã xử lý'
+      : item.status === 'PENDING'
+      ? 'Cần phản hồi'
+      : 'Lịch và yêu cầu đã xử lý';
 
   return (
     <ScrollView
@@ -351,41 +385,100 @@ export function BookingScreen({
         />
       }
     >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={styles.backButton}
-        >
-          <Glyph name="arrowLeft" color={colors.text} size={22} />
-        </Pressable>
-        <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            {isDoctor ? 'Yêu cầu tư vấn' : 'Tư vấn bác sĩ'}
-          </Text>
-          {!compact ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {isDoctor ? 'Quản lý yêu cầu khám' : 'Yêu cầu và lịch tư vấn'}
+      {tabView ? (
+        <View style={styles.header}>
+          <View style={styles.headerBody}>
+            {doctorName ? (
+              <Text
+                numberOfLines={1}
+                style={[styles.eyebrow, { color: colors.textSecondary }]}
+              >
+                BS. {doctorName.replace(/^(BS\.?|Bác sĩ)\s+/i, '')}
+              </Text>
+            ) : null}
+            <Text
+              accessibilityRole="header"
+              style={[styles.tabTitle, { color: colors.text }]}
+            >
+              {tabView === 'queue' ? 'Hàng đợi khám' : 'Lịch làm việc'}
             </Text>
+          </View>
+          {onOpenNotifications ? (
+            <Pressable
+              accessibilityLabel="Thông báo"
+              accessibilityRole="button"
+              onPress={onOpenNotifications}
+              style={({ pressed }) => [
+                styles.bellButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Glyph name="bell" color={colors.text} size={22} />
+            </Pressable>
           ) : null}
         </View>
-        {canCreatePatientBooking && !isFormOpen ? (
+      ) : (
+        <View style={styles.header}>
           <Pressable
-            accessibilityLabel="Tạo yêu cầu tư vấn"
+            accessibilityLabel="Quay lại"
             accessibilityRole="button"
-            onPress={() => {
-              if (!canCreatePatientBooking) return;
-              setFormOpen(true);
-              setCreated(false);
-              setError(null);
-            }}
-            style={[styles.addButton, { backgroundColor: colors.primary }]}
+            onPress={onBack}
+            style={styles.backButton}
           >
-            <Text style={[styles.addText, { color: colors.onPrimary }]}>+</Text>
+            <Glyph name="arrowLeft" color={colors.text} size={22} />
           </Pressable>
-        ) : null}
-      </View>
+          <View style={styles.headerBody}>
+            <Text style={[styles.title, { color: colors.text }]}>
+              {isDoctor ? 'Yêu cầu tư vấn' : 'Tư vấn bác sĩ'}
+            </Text>
+            {!compact ? (
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                {isDoctor ? 'Quản lý yêu cầu khám' : 'Yêu cầu và lịch tư vấn'}
+              </Text>
+            ) : null}
+          </View>
+          {canCreatePatientBooking && !isFormOpen ? (
+            <Pressable
+              accessibilityLabel="Tạo yêu cầu tư vấn"
+              accessibilityRole="button"
+              onPress={() => {
+                if (!canCreatePatientBooking) return;
+                setFormOpen(true);
+                setCreated(false);
+                setError(null);
+              }}
+              style={[styles.addButton, { backgroundColor: colors.primary }]}
+            >
+              <Text style={[styles.addText, { color: colors.onPrimary }]}>
+                +
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+      {tabView === 'queue' && !isLoading ? (
+        <View style={styles.statRow}>
+          <StatTile
+            colors={colors}
+            value={pendingBookings.length}
+            label="Cần phản hồi"
+            tone={domainColors.appointment.primary}
+          />
+          <StatTile
+            colors={colors}
+            value={todayBookings.length}
+            label="Lịch hôm nay"
+            tone={colors.primary}
+          />
+          <StatTile
+            colors={colors}
+            value={bookings.filter(item => item.status === 'ACTIVE').length}
+            label="Đang tư vấn"
+            tone={colors.success}
+          />
+        </View>
+      ) : null}
       {!isDoctor && profileId && !canEdit ? (
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
           Hồ sơ này chỉ có quyền xem; không thể gửi yêu cầu tư vấn.
@@ -432,7 +525,7 @@ export function BookingScreen({
                 draft={draft}
                 isSaving={isSaving}
                 onCancel={() =>
-                  startWithRequest ? onBack() : setFormOpen(false)
+                  startWithRequest && onBack ? onBack() : setFormOpen(false)
                 }
                 onChange={setDraft}
                 onOpenDoctorProfile={setSelectedDoctorProfileId}
@@ -454,15 +547,12 @@ export function BookingScreen({
               <React.Fragment key={item.id}>
                 {isDoctor &&
                 (index === 0 ||
-                  (item.status !== 'PENDING' &&
-                    visibleBookings[index - 1]?.status === 'PENDING')) ? (
+                  sectionOf(item) !== sectionOf(visibleBookings[index - 1])) ? (
                   <Text
                     accessibilityRole="header"
                     style={[styles.formTitle, { color: colors.text }]}
                   >
-                    {item.status === 'PENDING'
-                      ? 'Cần phản hồi'
-                      : 'Lịch và yêu cầu đã xử lý'}
+                    {sectionOf(item)}
                   </Text>
                 ) : null}
                 <BookingCard
@@ -502,7 +592,43 @@ export function BookingScreen({
                 ) : null}
               </React.Fragment>
             ))}
-          {!isFormOpen && bookings.length === 0 && !error ? (
+          {tabView === 'queue' && pendingBookings.length === 0 && !error ? (
+            <>
+              <Text
+                accessibilityRole="header"
+                style={[styles.formTitle, { color: colors.text }]}
+              >
+                Cần phản hồi
+              </Text>
+              <Empty colors={colors} text="Không có yêu cầu đang chờ." />
+            </>
+          ) : null}
+          {tabView === 'queue' && !error ? (
+            <>
+              <Text
+                accessibilityRole="header"
+                style={[styles.formTitle, { color: colors.text }]}
+              >
+                Hôm nay
+              </Text>
+              {todayBookings.length === 0 ? (
+                <Empty colors={colors} text="Hôm nay chưa có lịch hẹn." />
+              ) : (
+                <View style={[styles.todayList, cardSurface(colors)]}>
+                  {todayBookings.map((item, index) => (
+                    <TodayVisitRow
+                      key={item.id}
+                      booking={item}
+                      colors={colors}
+                      showDivider={index < todayBookings.length - 1}
+                      onOpenConsultation={onOpenConsultation}
+                    />
+                  ))}
+                </View>
+              )}
+            </>
+          ) : null}
+          {!isFormOpen && bookings.length === 0 && !error && !tabView ? (
             <Empty
               colors={colors}
               text={
@@ -510,6 +636,12 @@ export function BookingScreen({
                   ? 'Chưa có yêu cầu tư vấn.'
                   : 'Chưa có yêu cầu tư vấn nào.'
               }
+            />
+          ) : null}
+          {tabView === 'schedule' && visibleBookings.length === 0 && !error ? (
+            <Empty
+              colors={colors}
+              text="Chưa có lịch hẹn hay yêu cầu đã xử lý."
             />
           ) : null}
           {!isFormOpen && moreBookings ? (
@@ -763,6 +895,125 @@ function BookingForm({
   );
 }
 
+/** Red text buttons get a soft red outline, readable but quieter than the fill. */
+const dangerOutline = '#E8B4B0';
+
+function isSameLocalDay(left: Date, right: Date) {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
+function isTodayVisit(booking: Booking, now = new Date()) {
+  if (!booking.scheduledAt) return false;
+  if (!['APPROVED', 'ACTIVE'].includes(booking.status)) return false;
+  const at = new Date(booking.scheduledAt);
+  return !Number.isNaN(at.getTime()) && isSameLocalDay(at, now);
+}
+function isUpcomingVisit(booking: Booking, now = new Date()) {
+  if (!booking.scheduledAt) return false;
+  if (!['APPROVED', 'ACTIVE'].includes(booking.status)) return false;
+  const at = new Date(booking.scheduledAt);
+  return (
+    !Number.isNaN(at.getTime()) &&
+    (at.getTime() >= now.getTime() || isSameLocalDay(at, now))
+  );
+}
+function byScheduledAt(left: Booking, right: Booking) {
+  return (
+    new Date(left.scheduledAt ?? 0).getTime() -
+    new Date(right.scheduledAt ?? 0).getTime()
+  );
+}
+
+function StatTile({
+  colors,
+  value,
+  label,
+  tone,
+}: {
+  colors: MediCareColors;
+  value: number;
+  label: string;
+  tone: string;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+      style={[styles.statTile, cardSurface(colors)]}
+    >
+      <Text style={[styles.statValue, { color: tone }]}>{value}</Text>
+      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function TodayVisitRow({
+  booking,
+  colors,
+  showDivider,
+  onOpenConsultation,
+}: {
+  booking: Booking;
+  colors: MediCareColors;
+  showDivider: boolean;
+  onOpenConsultation: (booking: Booking) => void;
+}) {
+  const at = new Date(booking.scheduledAt ?? '');
+  const time = Number.isNaN(at.getTime())
+    ? '--:--'
+    : at.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const online = booking.requestType === 'ONLINE_CHAT';
+  const meta = [
+    booking.contactFullName ? `Liên hệ: ${booking.contactFullName}` : null,
+    online ? 'Trực tuyến' : booking.confirmedLocation || 'Tại cơ sở',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <View
+      style={[
+        styles.todayRow,
+        showDivider && {
+          borderBottomColor: colors.divider,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+        },
+      ]}
+    >
+      <Text style={[styles.todayTime, { color: colors.text }]}>{time}</Text>
+      <View style={[styles.todayDivider, { backgroundColor: colors.border }]} />
+      <View style={styles.todayBody}>
+        <Text style={[styles.link, { color: colors.text }]}>
+          {booking.healthProfileName || booking.patientFullName}
+        </Text>
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          {meta}
+        </Text>
+      </View>
+      {online ? (
+        <Pressable
+          accessibilityLabel={`Mở phòng tư vấn ${
+            booking.healthProfileName || booking.patientFullName
+          }`}
+          accessibilityRole="button"
+          onPress={() => onOpenConsultation(booking)}
+          style={({ pressed }) => [
+            styles.todayAction,
+            { borderColor: colors.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>Mở phòng</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function doctorInitials(name: string) {
   const words = name
     .replace(/^(BS\.?|Bác sĩ)\s+/i, '')
@@ -796,135 +1047,138 @@ function BookingCard({
   const canOpen = online && (approved || booking.status === 'ACTIVE');
   const canViewHistory =
     online && ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
-  const timeLabel = bookingTimeLabel(booking);
   const canComplete =
     isDoctor && ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
   const canCancel = ['PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED'].includes(
     booking.status,
   );
+  const title = isDoctor
+    ? booking.healthProfileName || booking.patientFullName
+    : booking.doctorFullName || 'Bác sĩ MediCare';
+  const sentAt = formatRelativeTime(booking.createdAt);
+  const subtitle = isDoctor
+    ? sentAt
+      ? `Gửi ${sentAt.toLocaleLowerCase('vi-VN')}`
+      : requestTypeLabel(booking.requestType)
+    : booking.doctorSpecialty ||
+      booking.doctorHospitalName ||
+      requestTypeLabel(booking.requestType);
+  const details = bookingDetails(booking, isDoctor);
+  const decisionBusy = actionId !== null;
   return (
     <View style={[styles.card, cardSurface(colors)]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>
-        {isDoctor
-          ? `Hồ sơ · ${booking.healthProfileName || booking.patientFullName}`
-          : booking.doctorFullName || 'Bác sĩ MediCare'}
-      </Text>
-      <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-        {isDoctor
-          ? booking.requestType === 'ONLINE_CHAT'
-            ? 'Tư vấn trực tuyến'
-            : 'Khám tại cơ sở'
-          : booking.doctorSpecialty ||
-            booking.doctorHospitalName ||
-            (booking.requestType === 'ONLINE_CHAT'
-              ? 'Tư vấn trực tuyến'
-              : 'Khám tại cơ sở')}
-      </Text>
-      {!isDoctor && booking.healthProfileName ? (
-        <Text style={[styles.profileContext, { color: colors.primaryStrong }]}>
-          Hồ sơ · {booking.healthProfileName}
+      <View style={styles.cardHead}>
+        <View style={styles.cardHeadText}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>
+            {title}
+          </Text>
+          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+            {subtitle}
+          </Text>
+        </View>
+        <Text
+          style={[
+            styles.status,
+            {
+              color: statusColor(colors, booking.status),
+              backgroundColor: statusSurface(colors, booking.status),
+            },
+          ]}
+        >
+          {approved && booking.scheduledAt
+            ? 'Đã xác nhận lịch'
+            : statusLabel(booking.status, isDoctor)}
         </Text>
+      </View>
+      {details.length > 0 ? (
+        <View
+          style={[styles.detailBox, { backgroundColor: colors.surfaceLow }]}
+        >
+          {details.map(detail => (
+            <View key={detail.label} style={styles.detailRow}>
+              <Text style={[styles.detailLabel, { color: colors.textMuted }]}>
+                {detail.label}
+              </Text>
+              <Text
+                style={[
+                  styles.detailValue,
+                  {
+                    color:
+                      detail.tone === 'danger' ? colors.error : colors.text,
+                  },
+                ]}
+              >
+                {detail.value}
+              </Text>
+            </View>
+          ))}
+        </View>
       ) : null}
-      {isDoctor && booking.contactFullName ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          Người liên hệ · {booking.contactFullName}
-        </Text>
-      ) : null}
-      {booking.familyName ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          Gia đình · {booking.familyName}
-        </Text>
-      ) : null}
-      {timeLabel ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          {timeLabel}
-        </Text>
-      ) : null}
-      {booking.confirmedLocation ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          Địa điểm · {booking.confirmedLocation}
-        </Text>
-      ) : null}
-      {booking.confirmedNote ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          Ghi chú xác nhận · {booking.confirmedNote}
-        </Text>
-      ) : null}
-      {booking.rejectReason ? (
-        <Text style={[styles.cardMeta, { color: colors.error }]}>
-          Lý do từ chối · {booking.rejectReason}
-        </Text>
-      ) : null}
-      {booking.cancellationReason ? (
-        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-          Lý do hủy · {booking.cancellationReason}
-        </Text>
-      ) : null}
-      <Text style={[styles.cardNote, { color: colors.text }]}>
-        {booking.note}
-      </Text>
-      <Text
-        style={[
-          styles.status,
-          {
-            color: statusColor(colors, booking.status),
-            backgroundColor: statusSurface(colors, booking.status),
-          },
-        ]}
-      >
-        {approved && booking.scheduledAt
-          ? 'Đã xác nhận lịch'
-          : statusLabel(booking.status)}
-      </Text>
       {pending && !isDoctor ? (
         <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
           Bạn sẽ nhận thông báo khi bác sĩ phản hồi.
         </Text>
       ) : null}
-      {canCancel || canViewHistory ? (
-        <View style={styles.actions}>
-          {pending && isDoctor ? (
-            <>
-              <Pressable
-                accessibilityLabel="Từ chối yêu cầu tư vấn"
-                accessibilityRole="button"
-                disabled={actionId !== null}
-                onPress={() => onOpenAction('reject')}
-                style={styles.actionButton}
-              >
-                <Text style={[styles.link, { color: colors.error }]}>
-                  Từ chối
-                </Text>
-              </Pressable>
+      {pending && isDoctor ? (
+        <View style={styles.decision}>
+          <Pressable
+            accessibilityLabel={
+              online ? 'Chấp nhận yêu cầu tư vấn' : 'Xác nhận lịch tư vấn'
+            }
+            accessibilityRole="button"
+            accessibilityState={{ disabled: decisionBusy }}
+            disabled={decisionBusy}
+            onPress={() =>
+              online ? onAction(booking, 'approve') : onOpenAction('confirm')
+            }
+            style={({ pressed }) => [
+              styles.primaryDecision,
+              { backgroundColor: colors.primary },
+              (pressed || decisionBusy) && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.link, { color: colors.onPrimary }]}>
+              {online ? 'Chấp nhận' : 'Xác nhận lịch khám'}
+            </Text>
+          </Pressable>
+          <View style={styles.decisionRow}>
+            {online ? (
               <Pressable
                 accessibilityLabel="Xác nhận lịch tư vấn"
                 accessibilityRole="button"
-                disabled={actionId !== null}
+                disabled={decisionBusy}
                 onPress={() => onOpenAction('confirm')}
-                style={styles.actionButton}
+                style={({ pressed }) => [
+                  styles.secondaryDecision,
+                  { borderColor: colors.outline },
+                  pressed && styles.pressed,
+                ]}
               >
-                <Text style={[styles.link, { color: colors.primary }]}>
-                  {online ? 'Hẹn giờ' : 'Xác nhận lịch khám'}
+                <Text style={[styles.link, { color: colors.text }]}>
+                  Hẹn giờ
                 </Text>
               </Pressable>
-              {online ? (
-                <Pressable
-                  accessibilityLabel="Chấp nhận yêu cầu tư vấn"
-                  accessibilityRole="button"
-                  disabled={actionId !== null}
-                  onPress={() => onAction(booking, 'approve')}
-                  style={[
-                    styles.actionButton,
-                    { backgroundColor: colors.primary },
-                  ]}
-                >
-                  <Text style={[styles.link, { color: colors.onPrimary }]}>
-                    Chấp nhận
-                  </Text>
-                </Pressable>
-              ) : null}
-            </>
-          ) : null}
+            ) : null}
+            <Pressable
+              accessibilityLabel="Từ chối yêu cầu tư vấn"
+              accessibilityRole="button"
+              disabled={decisionBusy}
+              onPress={() => onOpenAction('reject')}
+              style={({ pressed }) => [
+                styles.secondaryDecision,
+                { borderColor: dangerOutline },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.link, { color: colors.error }]}>
+                Từ chối
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {(canCancel && !(pending && isDoctor)) || canViewHistory ? (
+        <View style={styles.actions}>
           {canOpen || canViewHistory ? (
             <Pressable
               accessibilityLabel={
@@ -934,7 +1188,10 @@ function BookingCard({
               onPress={() => onOpenConsultation(booking)}
               style={[
                 styles.actionButton,
-                canOpen && { backgroundColor: colors.primary },
+                canOpen && {
+                  backgroundColor: colors.primary,
+                  borderColor: colors.primary,
+                },
               ]}
             >
               <Text
@@ -1009,7 +1266,7 @@ function BookingCard({
               </Text>
             </Pressable>
           ) : null}
-          {canCancel ? (
+          {canCancel && !(pending && isDoctor) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Hủy yêu cầu tư vấn"
@@ -1209,9 +1466,6 @@ function Field({
 function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
   return (
     <View style={[styles.empty, cardSurface(colors)]}>
-      <Text style={[styles.emptyTitle, { color: colors.text }]}>
-        Chưa có dữ liệu
-      </Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
         {text}
       </Text>
@@ -1226,9 +1480,11 @@ function emptyDraft(profileId?: number | null): CreateBookingRequest {
     note: '',
   };
 }
-function statusLabel(status: string) {
+function statusLabel(status: string, isDoctor = false) {
   return status === 'PENDING'
-    ? 'Đang chờ'
+    ? isDoctor
+      ? 'Chờ phản hồi'
+      : 'Đang chờ'
     : status === 'APPROVED'
     ? 'Đã chấp nhận'
     : status === 'REJECTED'
@@ -1243,22 +1499,58 @@ function statusLabel(status: string) {
     ? 'Đã hạn chế'
     : 'Trạng thái chưa xác định';
 }
-function bookingTimeLabel(booking: Booking) {
-  if (booking.preferredTimeNote?.trim() && !booking.scheduledAt) {
-    return `Giờ mong muốn · ${booking.preferredTimeNote.trim()}`;
-  }
-  const value = booking.scheduledAt || booking.createdAt;
-  if (value) {
-    const parsed = new Date(value);
-    const display = Number.isNaN(parsed.getTime())
-      ? value
-      : `${parsed.toLocaleDateString('vi-VN')} · ${parsed.toLocaleTimeString(
-          'vi-VN',
-          { hour: '2-digit', minute: '2-digit' },
-        )}`;
-    return `${booking.scheduledAt ? 'Hẹn' : 'Gửi lúc'} · ${display}`;
-  }
-  return null;
+function requestTypeLabel(type: Booking['requestType']) {
+  return type === 'ONLINE_CHAT' ? 'Tư vấn trực tuyến' : 'Khám tại cơ sở';
+}
+function formatBookingDateTime(value: string) {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : `${parsed.toLocaleDateString('vi-VN')} · ${parsed.toLocaleTimeString(
+        'vi-VN',
+        { hour: '2-digit', minute: '2-digit' },
+      )}`;
+}
+type BookingDetail = { label: string; value: string; tone?: 'danger' };
+/** Everything about one request in a single label–value box, in reading order. */
+export function bookingDetails(
+  booking: Booking,
+  isDoctor: boolean,
+): BookingDetail[] {
+  const rows: Array<BookingDetail | null> = [
+    isDoctor
+      ? booking.contactFullName
+        ? { label: 'Người liên hệ', value: booking.contactFullName }
+        : null
+      : booking.healthProfileName
+      ? { label: 'Hồ sơ', value: booking.healthProfileName }
+      : null,
+    booking.familyName
+      ? { label: 'Gia đình', value: booking.familyName }
+      : null,
+    { label: 'Hình thức', value: requestTypeLabel(booking.requestType) },
+    booking.scheduledAt
+      ? { label: 'Lịch hẹn', value: formatBookingDateTime(booking.scheduledAt) }
+      : booking.preferredTimeNote?.trim()
+      ? { label: 'Mong muốn', value: booking.preferredTimeNote.trim() }
+      : null,
+    booking.confirmedLocation
+      ? { label: 'Địa điểm', value: booking.confirmedLocation }
+      : null,
+    booking.confirmedNote
+      ? { label: 'Ghi chú', value: booking.confirmedNote }
+      : null,
+    booking.note?.trim()
+      ? { label: 'Lý do', value: booking.note.trim() }
+      : null,
+    booking.rejectReason
+      ? { label: 'Lý do từ chối', value: booking.rejectReason, tone: 'danger' }
+      : null,
+    booking.cancellationReason
+      ? { label: 'Lý do hủy', value: booking.cancellationReason }
+      : null,
+  ];
+  return rows.filter((row): row is BookingDetail => row !== null);
 }
 function statusColor(colors: MediCareColors, status: string) {
   return status === 'REJECTED' || status === 'CANCELLED'
@@ -1408,19 +1700,85 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.xs,
   },
-  cardTitle: typography.title,
+  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  cardHeadText: { flex: 1, minWidth: 0, gap: 2 },
+  cardTitle: { ...typography.title, fontSize: 17, lineHeight: 24 },
   cardMeta: typography.bodySmall,
-  profileContext: typography.label,
-  cardNote: { ...typography.body, marginTop: spacing.xs },
   status: {
-    ...typography.bodySmall,
-    alignSelf: 'flex-start',
+    ...typography.overline,
     overflow: 'hidden',
     borderRadius: radius.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
+  },
+  detailBox: {
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    gap: spacing.xxs,
     marginTop: spacing.xs,
   },
+  detailRow: { flexDirection: 'row', gap: spacing.sm },
+  detailLabel: { ...typography.bodySmall, width: 104 },
+  detailValue: { ...typography.bodySmall, flex: 1, minWidth: 0 },
+  decision: { gap: spacing.xs, marginTop: spacing.sm },
+  eyebrow: typography.bodySmall,
+  tabTitle: { ...typography.title, fontSize: 24, lineHeight: 32 },
+  bellButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statRow: { flexDirection: 'row', gap: spacing.xs },
+  statTile: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    gap: 2,
+  },
+  statValue: { ...typography.title, fontSize: 24, lineHeight: 30 },
+  statLabel: typography.bodySmall,
+  todayList: { borderRadius: radius.card, paddingHorizontal: spacing.md },
+  todayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  todayTime: { ...typography.title, fontSize: 17, minWidth: 52 },
+  todayDivider: { width: 1, alignSelf: 'stretch' },
+  todayBody: { flex: 1, minWidth: 0, gap: 2 },
+  todayAction: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryDecision: {
+    minHeight: 48,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  decisionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  secondaryDecision: {
+    minHeight: 48,
+    flexGrow: 1,
+    flexBasis: 120,
+    borderWidth: 1,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  pressed: { opacity: 0.78 },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1432,15 +1790,17 @@ const styles = StyleSheet.create({
     minHeight: 48,
     minWidth: 48,
     flexGrow: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: lightColors.outline,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: lightColors.surfaceLow,
+    backgroundColor: lightColors.surface,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
   link: typography.label,
-  empty: { borderRadius: radius.md, padding: spacing.lg },
+  empty: { borderRadius: radius.md, padding: spacing.md },
   emptyTitle: typography.title,
-  emptyText: { ...typography.body, marginTop: spacing.xs },
+  emptyText: typography.body,
 });
