@@ -1,4 +1,5 @@
 import asyncio
+import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -6,93 +7,201 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from provider_client import AiProviderError
 from routers import chat
-from schemas.chat_schemas import ChatRequest, StructuredChatPayload
+from schemas.chat_schemas import ChatV2Request
+
+ENABLED = SimpleNamespace(ai_enabled=True, has_api_key=True, ai_model_chat="test-model")
 
 
-class ChatContractTest(unittest.TestCase):
-    @staticmethod
-    def _provider_payload(schema_version="chat.v1"):
-        return {
-            "schema_version": schema_version,
-            "intent": "general_health",
-            "summary": "Health summary",
-            "advice": ["Stay hydrated"],
-            "risk_level": "low",
-            "follow_up_questions": [],
-            "recommended_actions": [],
-            "safety": {
-                "needs_doctor": False,
-                "needs_emergency": False,
-                "disclaimer": "Test disclaimer",
-            },
-        }
+def general(message="Uống nhiều nước có tốt không?"):
+    return ChatV2Request(schemaVersion="chat.v2", mode="GENERAL", message=message)
 
-    def test_json_schema_requires_and_pins_chat_v1(self):
-        self.assertIn("schema_version", chat.CHAT_JSON_SCHEMA["required"])
-        self.assertEqual(
-            chat.CHAT_JSON_SCHEMA["properties"]["schema_version"]["enum"],
-            ["chat.v1"],
-        )
 
-    def test_fallback_path_serializes_chat_v1(self):
-        settings = SimpleNamespace(ai_enabled=False, has_api_key=False)
-        with patch.object(chat, "settings", settings):
-            reply = asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
+def profile(message="Lịch thuốc hôm nay có gì?"):
+    return ChatV2Request(
+        schemaVersion="chat.v2",
+        mode="PROFILE",
+        message=message,
+        profileContext={
+            "profileRef": "subject",
+            "asOf": "2026-12-07T08:00:00Z",
+            "facts": [
+                {
+                    "ref": "profile:medication:1",
+                    "category": "MEDICATION_SCHEDULE",
+                    "label": "Saved medication schedule",
+                    "value": "name=Amoxicillin 250mg; timesPerDay=2",
+                    "updatedAt": "2026-12-07T07:00:00Z",
+                },
+                {
+                    "ref": "profile:growth:1",
+                    "category": "GROWTH_RECORD",
+                    "label": "Saved growth measurement",
+                    "value": "recordDate=2026-11-30; weightKg=16.2",
+                    "updatedAt": 1764460800.0,
+                },
+            ],
+        },
+    )
 
-        self.assertEqual(reply.structured.schema_version, "chat.v1")
-        self.assertEqual(reply.model_dump()["structured"]["schema_version"], "chat.v1")
 
-    def test_provider_path_serializes_chat_v1(self):
-        settings = SimpleNamespace(
-            ai_enabled=True,
-            has_api_key=True,
-            ai_model_chat="test-model",
-        )
-        with patch.object(chat, "settings", settings), patch(
-            "routers.chat.call_structured_response",
-            return_value=self._provider_payload(),
-        ) as provider:
-            reply = asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
+def provider_answer(**overrides):
+    answer = {
+        "reply": "Theo lịch đã lưu, hôm nay uống Amoxicillin 2 lần.",
+        "intent": "medication_guidance",
+        "summary": "Lịch thuốc hôm nay.",
+        "advice": ["Đối chiếu nhãn thuốc."],
+        "riskLevel": "low",
+        "followUpQuestions": [],
+        "recommendedActions": [],
+        "needsDoctor": False,
+        "needsEmergency": False,
+        "sourceRefs": ["profile:medication:1"],
+        "contextUsed": "PROFILE_FACTS",
+    }
+    answer.update(overrides)
+    return answer
 
-        provider.assert_called_once()
-        self.assertEqual(reply.model_dump()["structured"]["schema_version"], "chat.v1")
 
-    def test_model_rejects_invalid_schema_version(self):
+def run(request, answer):
+    with patch.object(chat, "settings", ENABLED), patch(
+        "routers.chat.call_structured_response", return_value=answer
+    ) as provider:
+        reply = asyncio.run(chat.chat_with_ai(request))
+    return reply, provider
+
+
+class ChatV2RequestTest(unittest.TestCase):
+    def test_general_mode_refuses_profile_context(self):
         with self.assertRaises(ValidationError):
-            StructuredChatPayload(**self._provider_payload("chat.v2"))
+            ChatV2Request(
+                schemaVersion="chat.v2",
+                mode="GENERAL",
+                message="x",
+                profileContext={"profileRef": "subject", "facts": []},
+            )
 
-    def test_provider_rejects_invalid_schema_version_as_502(self):
-        settings = SimpleNamespace(
-            ai_enabled=True,
-            has_api_key=True,
-            ai_model_chat="test-model",
+    def test_profile_mode_needs_context(self):
+        with self.assertRaises(ValidationError):
+            ChatV2Request(schemaVersion="chat.v2", mode="PROFILE", message="x")
+
+    def test_unknown_fields_and_categories_are_refused(self):
+        with self.assertRaises(ValidationError):
+            ChatV2Request(schemaVersion="chat.v2", mode="GENERAL", message="x", userId=5)
+        with self.assertRaises(ValidationError):
+            ChatV2Request(
+                schemaVersion="chat.v2",
+                mode="PROFILE",
+                message="x",
+                profileContext={
+                    "profileRef": "subject",
+                    "facts": [
+                        {"ref": "profile:notes:1", "category": "FREE_TEXT_NOTES", "label": "l", "value": "v"}
+                    ],
+                },
+            )
+
+    def test_old_chat_v1_shape_is_refused(self):
+        with self.assertRaises(ValidationError):
+            ChatV2Request(message="hello", consentGiven=True)
+
+
+class ChatV2ReplyTest(unittest.TestCase):
+    def test_profile_answer_keeps_only_refs_that_were_sent(self):
+        reply, provider = run(
+            profile(), provider_answer(sourceRefs=["profile:medication:1", "profile:medication:99"])
         )
-        with patch.object(chat, "settings", settings), patch(
-            "routers.chat.call_structured_response",
-            return_value=self._provider_payload("chat.v2"),
+        structured = reply.structured
+        self.assertEqual(structured.schemaVersion, "chat.v2")
+        self.assertEqual(structured.sourceRefs, ["profile:medication:1"])
+        self.assertEqual(structured.contextUsed, "PROFILE_FACTS")
+        self.assertEqual(structured.safety.disclaimer, chat.DISCLAIMER)
+        # The facts reach the model as data, without any name.
+        sent = json.loads(provider.call_args.kwargs["user_input"])
+        self.assertEqual(sent["question"], "Lịch thuốc hôm nay có gì?")
+        self.assertEqual([fact["ref"] for fact in sent["profileFacts"]], ["profile:medication:1", "profile:growth:1"])
+
+    def test_general_answer_never_claims_profile_facts(self):
+        reply, provider = run(general(), provider_answer(sourceRefs=["profile:medication:1"]))
+        self.assertEqual(reply.structured.sourceRefs, [])
+        self.assertEqual(reply.structured.contextUsed, "NONE")
+        self.assertNotIn("profileFacts", json.loads(provider.call_args.kwargs["user_input"]))
+
+    def test_emergency_flags_always_agree_and_offer_emergency_and_booking(self):
+        reply, _ = run(
+            general("Bé co giật"),
+            provider_answer(riskLevel="high", needsEmergency=True, recommendedActions=["track_symptom"], sourceRefs=[]),
+        )
+        self.assertEqual(reply.structured.riskLevel, "emergency")
+        self.assertTrue(reply.structured.safety.needsEmergency)
+        self.assertTrue(reply.structured.safety.needsDoctor)
+        self.assertEqual(reply.structured.recommendedActions, ["go_emergency", "book_doctor", "track_symptom"])
+
+    def test_doctor_advice_offers_booking(self):
+        reply, _ = run(general(), provider_answer(needsDoctor=True, sourceRefs=[]))
+        self.assertEqual(reply.structured.recommendedActions, ["book_doctor"])
+
+    def test_output_is_trimmed_to_backend_limits(self):
+        reply, _ = run(
+            general(),
+            provider_answer(
+                reply="a" * 5000,
+                advice=[" ", "x"] + ["b"] * 20,
+                followUpQuestions=["?"] * 20,
+                sourceRefs=[],
+            ),
+        )
+        self.assertLessEqual(len(reply.reply), chat.MAX_REPLY)
+        self.assertEqual(reply.structured.advice[0], "x")
+        self.assertEqual(len(reply.structured.advice), chat.MAX_ADVICE)
+        self.assertEqual(len(reply.structured.followUpQuestions), chat.MAX_FOLLOW_UPS)
+
+    def test_empty_reply_is_an_upstream_error(self):
+        with patch.object(chat, "settings", ENABLED), patch(
+            "routers.chat.call_structured_response", return_value=provider_answer(reply="  ")
         ):
             with self.assertRaises(HTTPException) as raised:
-                asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
-
+                asyncio.run(chat.chat_with_ai(general()))
         self.assertEqual(raised.exception.status_code, 502)
 
-    def test_provider_rejects_missing_schema_version_as_502(self):
-        settings = SimpleNamespace(
-            ai_enabled=True,
-            has_api_key=True,
-            ai_model_chat="test-model",
-        )
-        payload = self._provider_payload()
-        payload.pop("schema_version")
-        with patch.object(chat, "settings", settings), patch(
-            "routers.chat.call_structured_response",
-            return_value=payload,
+    def test_provider_failure_is_502_without_details(self):
+        with patch.object(chat, "settings", ENABLED), patch(
+            "routers.chat.call_structured_response", side_effect=AiProviderError("secret detail")
         ):
             with self.assertRaises(HTTPException) as raised:
-                asyncio.run(chat.chat_with_ai(ChatRequest(message="hello")))
-
+                asyncio.run(chat.chat_with_ai(general()))
         self.assertEqual(raised.exception.status_code, 502)
+        self.assertNotIn("secret", raised.exception.detail)
+
+    def test_no_canned_answer_when_ai_is_off(self):
+        off = SimpleNamespace(ai_enabled=False, has_api_key=False, ai_model_chat="m")
+        with patch.object(chat, "settings", off), patch("routers.chat.call_structured_response") as provider:
+            with self.assertRaises(HTTPException) as raised:
+                asyncio.run(chat.chat_with_ai(general()))
+        self.assertEqual(raised.exception.status_code, 503)
+        provider.assert_not_called()
+
+    def test_reply_serialises_with_the_backend_field_names(self):
+        reply, _ = run(profile(), provider_answer())
+        body = reply.model_dump()
+        self.assertEqual(set(body), {"reply", "structured"})
+        self.assertEqual(
+            set(body["structured"]),
+            {
+                "schemaVersion",
+                "intent",
+                "summary",
+                "advice",
+                "riskLevel",
+                "followUpQuestions",
+                "recommendedActions",
+                "safety",
+                "sourceRefs",
+                "contextUsed",
+            },
+        )
+        self.assertEqual(set(body["structured"]["safety"]), {"needsDoctor", "needsEmergency", "disclaimer"})
 
 
 if __name__ == "__main__":

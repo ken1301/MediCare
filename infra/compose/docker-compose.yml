@@ -169,6 +169,9 @@ services:
       AI_PROVIDER_MAX_RETRIES: ${AI_PROVIDER_MAX_RETRIES:-${AI_MAX_RETRIES:-2}}
       AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-262144}
       AI_OPENAI_ZDR_APPROVED: ${AI_OPENAI_ZDR_APPROVED:-false}
+      # Safe defaults. Only a local .env with synthetic data may relax these.
+      AI_REQUIRE_ZERO_RETENTION: ${AI_REQUIRE_ZERO_RETENTION:-true}
+      AI_ALLOW_UNVERIFIED_RETENTION: ${AI_ALLOW_UNVERIFIED_RETENTION:-false}
     networks:
       - medicare-network
 

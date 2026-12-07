@@ -13,7 +13,7 @@ from request_limits import (
     parse_content_length_header,
 )
 from routers.ocr import RawTextRequest
-from schemas.chat_schemas import ChatRequest, TTSRequest
+from schemas.chat_schemas import ChatV2Request, TTSRequest
 
 
 def _make_send():
@@ -50,7 +50,7 @@ class InputLimitTest(unittest.TestCase):
     # --- Schema Validation Limits ---
     def test_chat_message_is_bounded(self):
         with self.assertRaises(ValidationError):
-            ChatRequest(message="x" * 32_001)
+            ChatV2Request(schemaVersion="chat.v2", mode="GENERAL", message="x" * 4_001)
 
     def test_ocr_text_allows_documents_but_has_a_hard_limit(self):
         RawTextRequest(raw_text="x" * 128_000)
