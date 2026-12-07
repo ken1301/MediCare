@@ -24,10 +24,20 @@ export type DoctorPublicProfile = {
   verifiedAt?: string;
 };
 
-export function getDoctorPublicProfile(accessToken: string, doctorId: number) {
-  return requestJson<DoctorPublicProfile>(`/doctors/${doctorId}/profile`, {
-    accessToken,
-  });
+export async function getDoctorPublicProfile(
+  accessToken: string,
+  doctorId: number,
+): Promise<DoctorPublicProfile> {
+  const profile = await requestJson<
+    Omit<DoctorPublicProfile, 'isVerified'> & {
+      verified?: boolean;
+      isVerified?: boolean;
+    }
+  >(`/doctors/${doctorId}/profile`, { accessToken });
+  return {
+    ...profile,
+    isVerified: profile.verified ?? profile.isVerified ?? false,
+  };
 }
 
 export type BookingStatus =
@@ -45,6 +55,7 @@ export type Booking = {
   id: number;
   patientId: number;
   patientFullName: string;
+  contactFullName?: string | null;
   patientAvatarUrl?: string;
   doctorId: number;
   doctorFullName?: string;

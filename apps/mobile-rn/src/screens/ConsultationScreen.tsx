@@ -29,6 +29,18 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
+function getConsultationContactName(booking: Booking) {
+  const contactName = booking.contactFullName?.trim();
+  if (contactName) return contactName;
+
+  const hasCareProfile =
+    booking.healthProfileId != null ||
+    Boolean(booking.healthProfileName?.trim());
+  if (hasCareProfile) return 'Chưa ghi nhận người liên hệ';
+
+  return booking.patientFullName?.trim() || 'Chưa ghi nhận người liên hệ';
+}
+
 export function ConsultationScreen({
   colors,
   accessToken,
@@ -293,7 +305,7 @@ export function ConsultationScreen({
               : null,
             `${role === 'DOCTOR' ? 'Người liên hệ' : 'Bác sĩ'}: ${
               role === 'DOCTOR'
-                ? bookingContext.patientFullName
+                ? getConsultationContactName(bookingContext)
                 : bookingContext.doctorFullName || 'Bác sĩ MediCare'
             }`,
           ]
@@ -318,7 +330,7 @@ export function ConsultationScreen({
           <Text style={[styles.contextDetail, { color: colors.textSecondary }]}>
             {role === 'DOCTOR' ? 'Người liên hệ' : 'Bác sĩ'} ·{' '}
             {role === 'DOCTOR'
-              ? bookingContext.patientFullName
+              ? getConsultationContactName(bookingContext)
               : bookingContext.doctorFullName || 'Bác sĩ MediCare'}
           </Text>
         </View>

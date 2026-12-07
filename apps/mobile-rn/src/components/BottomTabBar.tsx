@@ -51,24 +51,37 @@ const tabs: Array<{
 
 export function BottomTabBar({
   activeTab,
+  brandBackground = false,
   colors,
   onSelect,
 }: {
   activeTab: MainTab;
+  brandBackground?: boolean;
   colors: MediCareColors;
   onSelect: (tab: MainTab) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compactLabels = width < 390 || fontScale >= 1.3;
+  const background = brandBackground ? colors.primaryStrong : colors.surface;
+  const selectedColor = brandBackground ? colors.onPrimary : colors.primary;
+  const inactiveColor = brandBackground ? '#C7E3F7' : colors.textMuted;
+  const indicatorColor = brandBackground
+    ? 'rgba(255,255,255,0.18)'
+    : colors.primarySoft;
+
   return (
     <View
       style={[
         styles.bar,
-        { backgroundColor: colors.surface, borderTopColor: colors.outline },
+        {
+          backgroundColor: background,
+          borderTopColor: brandBackground ? background : colors.outline,
+        },
       ]}
     >
       {tabs.map(tab => {
         const selected = tab.key === activeTab;
+        const foreground = selected ? selectedColor : inactiveColor;
         return (
           <Pressable
             key={tab.key}
@@ -85,21 +98,12 @@ export function BottomTabBar({
             <View
               style={[
                 styles.iconIndicator,
-                selected && { backgroundColor: colors.primarySoft },
+                selected && { backgroundColor: indicatorColor },
               ]}
             >
-              <Glyph
-                name={tab.glyph}
-                color={selected ? colors.primary : colors.textMuted}
-                size={24}
-              />
+              <Glyph name={tab.glyph} color={foreground} size={24} />
             </View>
-            <Text
-              style={[
-                styles.label,
-                { color: selected ? colors.primary : colors.textMuted },
-              ]}
-            >
+            <Text style={[styles.label, { color: foreground }]}>
               {compactLabels ? tab.compactLabel : tab.label}
             </Text>
           </Pressable>

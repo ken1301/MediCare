@@ -8,7 +8,7 @@ import {
   type ConsultationMessage,
 } from '../src/api/consultation';
 import { ConsultationScreen } from '../src/screens/ConsultationScreen';
-import { getPatientBookings } from '../src/api/booking';
+import { getPatientBookings, type Booking } from '../src/api/booking';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/consultation', () => ({
@@ -65,6 +65,26 @@ async function renderScreen() {
         colors={colors}
         currentUserId={1}
         role="USER"
+        onBack={jest.fn()}
+      />,
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  return renderer;
+}
+
+async function renderDoctorScreen(booking: Booking) {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <ConsultationScreen
+        accessToken="access-token"
+        booking={booking}
+        bookingId={203}
+        colors={colors}
+        currentUserId={2}
+        role="DOCTOR"
         onBack={jest.fn()}
       />,
     );
@@ -148,6 +168,93 @@ describe('consultation history', () => {
       .join(' ');
     expect(visibleText).toContain('Bé Na');
     expect(visibleText).toContain('Gia đình An');
+  });
+
+  it('shows the booking contact separately from the care profile for doctors', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
+    const renderer = await renderDoctorScreen({
+      id: 203,
+      patientId: 1,
+      patientFullName: 'Bé Na',
+      contactFullName: 'Nguyễn An',
+      doctorId: 2,
+      doctorFullName: 'Bác sĩ thử',
+      healthProfileId: 22,
+      healthProfileName: 'Bé Na',
+      requestType: 'ONLINE_CHAT',
+      status: 'ACTIVE',
+      note: 'Đặt tư vấn',
+    });
+
+    const context = renderer.root.findByProps({
+      accessibilityLabel: 'Ngữ cảnh cuộc tư vấn',
+    });
+    const contactLabel = context
+      .findAllByType(Text)
+      .find(node =>
+        JSON.stringify(node.props.children).includes('Người liên hệ'),
+      );
+    expect(contactLabel).toBeDefined();
+    expect(JSON.stringify(contactLabel?.props.children)).toContain('Nguyễn An');
+    expect(JSON.stringify(contactLabel?.props.children)).not.toContain('Bé Na');
+    expect(context.props.accessibilityHint).toContain(
+      'Hồ sơ được tư vấn: Bé Na',
+    );
+    expect(context.props.accessibilityHint).toContain(
+      'Người liên hệ: Nguyễn An',
+    );
+  });
+
+  it('does not use a legacy profile name as the contact when contact is absent', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
+    const renderer = await renderDoctorScreen({
+      id: 203,
+      patientId: 1,
+      patientFullName: 'Bé Na',
+      doctorId: 2,
+      healthProfileId: 22,
+      healthProfileName: 'Bé Na',
+      requestType: 'ONLINE_CHAT',
+      status: 'ACTIVE',
+      note: 'Đặt tư vấn',
+    });
+
+    const context = renderer.root.findByProps({
+      accessibilityLabel: 'Ngữ cảnh cuộc tư vấn',
+    });
+    const contactLabel = context
+      .findAllByType(Text)
+      .find(node =>
+        JSON.stringify(node.props.children).includes('Người liên hệ'),
+      );
+    expect(contactLabel).toBeDefined();
+    expect(JSON.stringify(contactLabel?.props.children)).toContain(
+      'Chưa ghi nhận người liên hệ',
+    );
+    expect(JSON.stringify(contactLabel?.props.children)).not.toContain('Bé Na');
+  });
+
+  it('uses the legacy patient name when no care profile context exists', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
+    const renderer = await renderDoctorScreen({
+      id: 203,
+      patientId: 1,
+      patientFullName: 'Nguyễn An',
+      doctorId: 2,
+      requestType: 'ONLINE_CHAT',
+      status: 'ACTIVE',
+      note: 'Đặt tư vấn',
+    });
+
+    const context = renderer.root.findByProps({
+      accessibilityLabel: 'Ngữ cảnh cuộc tư vấn',
+    });
+    const contactLabel = context
+      .findAllByType(Text)
+      .find(node =>
+        JSON.stringify(node.props.children).includes('Người liên hệ'),
+      );
+    expect(JSON.stringify(contactLabel?.props.children)).toContain('Nguyễn An');
   });
 
   it('finds the booking context when the inbox item is on a later booking page', async () => {

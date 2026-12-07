@@ -13,11 +13,17 @@ export function defaultAppointmentDateTime(
     9,
     0,
   );
+  return formatAppointmentDateTime(tomorrow);
+}
+
+export function formatAppointmentDateTime(
+  date: Date,
+): AppointmentDateTimeInput {
   return {
-    date: `${twoDigits(tomorrow.getDate())}/${twoDigits(
-      tomorrow.getMonth() + 1,
-    )}/${tomorrow.getFullYear()}`,
-    time: '09:00',
+    date: `${twoDigits(date.getDate())}/${twoDigits(
+      date.getMonth() + 1,
+    )}/${date.getFullYear()}`,
+    time: `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`,
   };
 }
 

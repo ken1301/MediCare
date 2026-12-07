@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
+import { Text } from 'react-native';
 import App from '../App';
 import type { AuthSession } from '../src/api/auth';
 import {
@@ -290,6 +291,12 @@ describe('booking care-profile context', () => {
   it('opens the verified doctor profile and returns with that doctor selected', async () => {
     const renderer = await renderBookingScreen(77, true);
     await press(renderer, 'Tạo yêu cầu tư vấn');
+    const noteLabel = 'Nội dung cần tư vấn *';
+    await ReactTestRenderer.act(() =>
+      renderer.root
+        .findByProps({ accessibilityLabel: noteLabel })
+        .props.onChangeText('Nội dung đã nhập'),
+    );
     await press(renderer, 'Xem hồ sơ bác sĩ Bác sĩ thử');
     expect(getDoctorPublicProfile).toHaveBeenCalledWith('access-token', 8);
     expect(
@@ -301,6 +308,9 @@ describe('booking care-profile context', () => {
         accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử',
       }).props.accessibilityState.selected,
     ).toBe(true);
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: noteLabel }).props.value,
+    ).toBe('Nội dung đã nhập');
   });
 
   it('does not open the patient booking form for a read-only selected profile', async () => {
@@ -391,9 +401,19 @@ describe('booking care-profile context', () => {
     (getDoctorBookings as jest.Mock).mockResolvedValue({
       content: [
         {
+          id: 201,
+          patientId: 1,
+          patientFullName: 'Bệnh nhân thử',
+          doctorId: 8,
+          requestType: 'ONLINE_CHAT',
+          status: 'COMPLETED',
+          note: 'Ca đã xử lý',
+        },
+        {
           id: 202,
           patientId: 1,
           patientFullName: 'Bệnh nhân thử',
+          contactFullName: 'Phụ huynh thử',
           doctorId: 8,
           doctorSpecialty: 'Nội khoa',
           healthProfileName: 'Bé Na',
@@ -407,9 +427,20 @@ describe('booking care-profile context', () => {
     });
     const renderer = await renderBookingScreen(null, false, 'DOCTOR');
 
-    const visibleCard = JSON.stringify(renderer.toJSON());
-    expect(visibleCard).toContain('Hồ sơ · ');
-    expect(visibleCard).toContain('Bé Na');
+    const visibleCard = renderer.root
+      .findAllByType(Text)
+      .map(node =>
+        [node.props.children]
+          .flat()
+          .filter(value => typeof value === 'string')
+          .join(''),
+      )
+      .join(' ');
+    expect(visibleCard).toContain('Hồ sơ · Bé Na');
+    expect(visibleCard).toContain('Người liên hệ · Phụ huynh thử');
+    expect(visibleCard.indexOf('Cần phản hồi')).toBeLessThan(
+      visibleCard.indexOf('Ca đã xử lý'),
+    );
     expect(visibleCard).toContain('Gia đình · ');
     expect(visibleCard).toContain('Gia đình A');
     expect(visibleCard).toContain('Giờ mong muốn · Chiều thứ sáu');
@@ -558,5 +589,34 @@ describe('booking care-profile context', () => {
         accessibilityLabel: 'Xem lịch sử tư vấn',
       }),
     ).not.toHaveLength(0);
+  });
+
+  it('keeps the existing clinic details when the doctor opens rescheduling', async () => {
+    (getDoctorBookings as jest.Mock).mockResolvedValue({
+      content: [
+        {
+          id: 210,
+          patientFullName: 'Bé Na',
+          requestType: 'OFFLINE_CLINIC',
+          status: 'APPROVED',
+          scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          confirmedLocation: 'Phòng số 2',
+          confirmedNote: 'Mang hồ sơ lần trước',
+        },
+      ],
+    });
+    const renderer = await renderBookingScreen(null, false, 'DOCTOR');
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Mở phòng tư vấn' }),
+    ).toHaveLength(0);
+    await press(renderer, 'Xác nhận giờ tư vấn');
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: 'Địa điểm khám *' }).props
+        .value,
+    ).toBe('Phòng số 2');
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: 'Ghi chú xác nhận' })
+        .props.value,
+    ).toBe('Mang hồ sơ lần trước');
   });
 });

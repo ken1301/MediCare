@@ -571,7 +571,7 @@ function App() {
                 onOpenConsultation={booking => {
                   setSelectedBookingId(booking.id);
                   setSelectedBookingContext(booking);
-                  setConsultationReturnOverlay(activeOverlay);
+                  setConsultationReturnOverlay('booking');
                   setActiveOverlay('consultation');
                 }}
               />
@@ -655,6 +655,7 @@ function App() {
                           : 'new-booking',
                       )
                     }
+                    onOpenBookingHistory={() => setActiveOverlay('booking')}
                     onOpenMedicalProfile={() =>
                       setActiveOverlay('medical-profile')
                     }
@@ -770,6 +771,7 @@ function App() {
             {activeOverlay === null ? (
               <BottomTabBar
                 activeTab={activeTab}
+                brandBackground={session.user.role === 'USER'}
                 colors={colors}
                 onSelect={tab => {
                   setNotificationGroupId(undefined);

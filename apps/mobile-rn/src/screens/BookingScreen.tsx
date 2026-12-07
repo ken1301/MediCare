@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,6 +34,7 @@ import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import {
   defaultAppointmentDateTime,
+  formatAppointmentDateTime,
   maskAppointmentTime,
   parseAppointmentDateTime,
   type AppointmentDateTimeInput,
@@ -115,6 +117,8 @@ export function BookingScreen({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState(false);
+  const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
     emptyDraft(profileId),
   );
@@ -124,6 +128,7 @@ export function BookingScreen({
     setSelectedDoctorProfileId(null);
     setDraft(emptyDraft(profileId));
     setError(null);
+    setCreated(false);
   }, [canCreatePatientBooking, profileId, startWithRequest]);
 
   const load = useCallback(async () => {
@@ -230,6 +235,8 @@ export function BookingScreen({
         preferredTimeNote: draft.preferredTimeNote?.trim() || undefined,
       });
       setFormOpen(false);
+      setCreated(true);
+      scroll.current?.scrollTo({ y: 0, animated: false });
       setDraft(current =>
         current.healthProfileId === profileId ? emptyDraft(profileId) : current,
       );
@@ -318,10 +325,26 @@ export function BookingScreen({
     );
   }
 
+  const visibleBookings = isDoctor
+    ? [
+        ...bookings.filter(item => item.status === 'PENDING'),
+        ...bookings.filter(item => item.status !== 'PENDING'),
+      ]
+    : bookings;
+
   return (
     <ScrollView
+      ref={scroll}
       contentContainerStyle={styles.content}
       style={{ backgroundColor: colors.background }}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={
+        <RefreshControl
+          refreshing={isLoading}
+          onRefresh={load}
+          colors={[colors.primary]}
+        />
+      }
     >
       <View style={styles.header}>
         <Pressable
@@ -349,6 +372,7 @@ export function BookingScreen({
             onPress={() => {
               if (!canCreatePatientBooking) return;
               setFormOpen(true);
+              setCreated(false);
               setError(null);
             }}
             style={[styles.addButton, { backgroundColor: colors.primary }]}
@@ -364,6 +388,14 @@ export function BookingScreen({
       ) : null}
       {error ? (
         <RetryBanner colors={colors} message={error} onRetry={load} />
+      ) : null}
+      {created ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.subtitle, { color: colors.success }]}
+        >
+          Đã gửi yêu cầu. Bạn sẽ nhận thông báo khi bác sĩ phản hồi.
+        </Text>
       ) : null}
       {!profileId && !isDoctor ? (
         <Empty
@@ -404,7 +436,7 @@ export function BookingScreen({
               />
             </>
           ) : null}
-          {!isDoctor && bookings.length > 0 ? (
+          {!isFormOpen && !isDoctor && bookings.length > 0 ? (
             <Text
               accessibilityRole="header"
               style={[styles.formTitle, { color: colors.text }]}
@@ -412,40 +444,60 @@ export function BookingScreen({
               Yêu cầu của tất cả hồ sơ
             </Text>
           ) : null}
-          {bookings.map(item => (
-            <React.Fragment key={item.id}>
-              <BookingCard
-                booking={item}
-                colors={colors}
-                isDoctor={isDoctor}
-                actionId={actionId}
-                onAction={runAction}
-                onOpenAction={type =>
-                  setActionDraft({
-                    bookingId: item.id,
-                    type,
-                    reason: '',
-                    dateTime: defaultAppointmentDateTime(),
-                    location: '',
-                    note: '',
-                  })
-                }
-                onOpenConsultation={onOpenConsultation}
-              />
-              {actionDraft?.bookingId === item.id ? (
-                <BookingActionForm
-                  colors={colors}
+          {!isFormOpen &&
+            visibleBookings.map((item, index) => (
+              <React.Fragment key={item.id}>
+                {isDoctor &&
+                (index === 0 ||
+                  (item.status !== 'PENDING' &&
+                    visibleBookings[index - 1]?.status === 'PENDING')) ? (
+                  <Text
+                    accessibilityRole="header"
+                    style={[styles.formTitle, { color: colors.text }]}
+                  >
+                    {item.status === 'PENDING'
+                      ? 'Cần phản hồi'
+                      : 'Lịch và yêu cầu đã xử lý'}
+                  </Text>
+                ) : null}
+                <BookingCard
                   booking={item}
-                  draft={actionDraft}
-                  busy={actionId !== null}
-                  onChange={setActionDraft}
-                  onCancel={() => setActionDraft(null)}
-                  onSubmit={() => runAction(item, actionDraft.type)}
+                  colors={colors}
+                  isDoctor={isDoctor}
+                  actionId={actionId}
+                  onAction={runAction}
+                  onOpenAction={type => {
+                    const scheduled = item.scheduledAt
+                      ? new Date(item.scheduledAt)
+                      : null;
+                    setActionDraft({
+                      bookingId: item.id,
+                      type,
+                      reason: '',
+                      dateTime:
+                        scheduled && scheduled.getTime() > Date.now()
+                          ? formatAppointmentDateTime(scheduled)
+                          : defaultAppointmentDateTime(),
+                      location: item.confirmedLocation || '',
+                      note: item.confirmedNote || '',
+                    });
+                  }}
+                  onOpenConsultation={onOpenConsultation}
                 />
-              ) : null}
-            </React.Fragment>
-          ))}
-          {bookings.length === 0 && !error ? (
+                {actionDraft?.bookingId === item.id ? (
+                  <BookingActionForm
+                    colors={colors}
+                    booking={item}
+                    draft={actionDraft}
+                    busy={actionId !== null}
+                    onChange={setActionDraft}
+                    onCancel={() => setActionDraft(null)}
+                    onSubmit={() => runAction(item, actionDraft.type)}
+                  />
+                ) : null}
+              </React.Fragment>
+            ))}
+          {!isFormOpen && bookings.length === 0 && !error ? (
             <Empty
               colors={colors}
               text={
@@ -455,7 +507,7 @@ export function BookingScreen({
               }
             />
           ) : null}
-          {moreBookings ? (
+          {!isFormOpen && moreBookings ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tải thêm yêu cầu tư vấn"
@@ -655,19 +707,22 @@ function BookingCard({
   onOpenConsultation: (booking: Booking) => void;
 }) {
   const pending = booking.status === 'PENDING';
-  const canOpen = booking.status === 'APPROVED' || booking.status === 'ACTIVE';
+  const online = booking.requestType === 'ONLINE_CHAT';
+  const approved = booking.status === 'APPROVED';
+  const canOpen = online && (approved || booking.status === 'ACTIVE');
   const canViewHistory =
-    booking.requestType === 'ONLINE_CHAT' &&
-    ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
+    online && ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
   const timeLabel = bookingTimeLabel(booking);
-  const canCancel =
-    !isDoctor &&
-    ['PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
+  const canComplete =
+    isDoctor && ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
+  const canCancel = ['PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED'].includes(
+    booking.status,
+  );
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
         {isDoctor
-          ? booking.patientFullName
+          ? `Hồ sơ · ${booking.healthProfileName || booking.patientFullName}`
           : booking.doctorFullName || 'Bác sĩ MediCare'}
       </Text>
       <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
@@ -681,9 +736,14 @@ function BookingCard({
               ? 'Tư vấn trực tuyến'
               : 'Khám tại cơ sở')}
       </Text>
-      {booking.healthProfileName ? (
+      {!isDoctor && booking.healthProfileName ? (
         <Text style={[styles.profileContext, { color: colors.primaryStrong }]}>
           Hồ sơ · {booking.healthProfileName}
+        </Text>
+      ) : null}
+      {isDoctor && booking.contactFullName ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Người liên hệ · {booking.contactFullName}
         </Text>
       ) : null}
       {booking.familyName ? (
@@ -728,12 +788,16 @@ function BookingCard({
           },
         ]}
       >
-        {statusLabel(booking.status)}
+        {approved && booking.scheduledAt
+          ? 'Đã xác nhận lịch'
+          : statusLabel(booking.status)}
       </Text>
-      {pending ||
-      canOpen ||
-      canViewHistory ||
-      (isDoctor && booking.status === 'RESTRICTED') ? (
+      {pending && !isDoctor ? (
+        <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+          Bạn sẽ nhận thông báo khi bác sĩ phản hồi.
+        </Text>
+      ) : null}
+      {canCancel || canViewHistory ? (
         <View style={styles.actions}>
           {pending && isDoctor ? (
             <>
@@ -756,23 +820,25 @@ function BookingCard({
                 style={styles.actionButton}
               >
                 <Text style={[styles.link, { color: colors.primary }]}>
-                  Hẹn giờ
+                  {online ? 'Hẹn giờ' : 'Xác nhận lịch khám'}
                 </Text>
               </Pressable>
-              <Pressable
-                accessibilityLabel="Chấp nhận yêu cầu tư vấn"
-                accessibilityRole="button"
-                disabled={actionId !== null}
-                onPress={() => onAction(booking, 'approve')}
-                style={[
-                  styles.actionButton,
-                  { backgroundColor: colors.primary },
-                ]}
-              >
-                <Text style={[styles.link, { color: colors.onPrimary }]}>
-                  Chấp nhận
-                </Text>
-              </Pressable>
+              {online ? (
+                <Pressable
+                  accessibilityLabel="Chấp nhận yêu cầu tư vấn"
+                  accessibilityRole="button"
+                  disabled={actionId !== null}
+                  onPress={() => onAction(booking, 'approve')}
+                  style={[
+                    styles.actionButton,
+                    { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Text style={[styles.link, { color: colors.onPrimary }]}>
+                    Chấp nhận
+                  </Text>
+                </Pressable>
+              ) : null}
             </>
           ) : null}
           {canOpen || canViewHistory ? (
@@ -809,7 +875,7 @@ function BookingCard({
               </Text>
             </Pressable>
           ) : null}
-          {isDoctor && ['APPROVED', 'ACTIVE'].includes(booking.status) ? (
+          {isDoctor && canOpen ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Hạn chế nhắn tin tư vấn"
@@ -821,7 +887,7 @@ function BookingCard({
               </Text>
             </Pressable>
           ) : null}
-          {isDoctor && booking.status === 'RESTRICTED' ? (
+          {isDoctor && online && booking.status === 'RESTRICTED' ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Mở lại nhắn tin tư vấn"
@@ -833,15 +899,16 @@ function BookingCard({
               </Text>
             </Pressable>
           ) : null}
-          {isDoctor &&
-          ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status) ? (
+          {canComplete ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Hoàn tất tư vấn"
               onPress={() =>
                 Alert.alert(
-                  'Hoàn tất tư vấn?',
-                  'Phiên tư vấn sẽ chuyển sang lịch sử.',
+                  online ? 'Hoàn tất tư vấn?' : 'Hoàn tất lịch khám?',
+                  online
+                    ? 'Phiên tư vấn sẽ chuyển sang lịch sử.'
+                    : 'Lịch khám sẽ chuyển sang lịch sử.',
                   [
                     { text: 'Quay lại', style: 'cancel' },
                     {

@@ -42,6 +42,7 @@ type HomeScreenProps = {
   onOpenAppointment: () => void;
   onOpenVaccination: () => void;
   onOpenBooking: () => void;
+  onOpenBookingHistory?: () => void;
   onOpenMedicalProfile?: () => void;
   onOpenAiChat?: () => void;
 };
@@ -67,6 +68,7 @@ function PatientHomeScreen({
   onOpenAppointment,
   onOpenVaccination,
   onOpenBooking,
+  onOpenBookingHistory,
   onOpenMedicalProfile,
   onOpenAiChat,
 }: HomeScreenProps) {
@@ -320,6 +322,42 @@ function PatientHomeScreen({
         </Pressable>
       </View>
 
+      <View style={styles.bookingActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đặt lịch với bác sĩ"
+          onPress={onOpenBooking}
+          style={({ pressed }) => [
+            styles.shortcutRow,
+            { backgroundColor: colors.primary, borderColor: colors.primary },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Glyph name="calendar" color={colors.onPrimary} size={22} />
+          <Text
+            style={[
+              styles.shortcutCopy,
+              styles.shortcutTitle,
+              { color: colors.onPrimary },
+            ]}
+          >
+            Đặt lịch với bác sĩ
+          </Text>
+          <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
+        </Pressable>
+        {onOpenBookingHistory ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenBookingHistory}
+            style={styles.bookingHistory}
+          >
+            <Text style={[styles.retryText, { color: colors.primary }]}>
+              Xem yêu cầu đã gửi
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
       <View style={styles.todaySection}>
         <Text
           accessibilityRole="header"
@@ -485,29 +523,6 @@ function PatientHomeScreen({
           onPress={onOpenVaccination}
         />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Đặt lịch với bác sĩ"
-        onPress={onOpenBooking}
-        style={({ pressed }) => [
-          styles.shortcutRow,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
-          pressed && styles.pressed,
-        ]}
-      >
-        <IconTile domain="communication" icon="calendar" size="sm" />
-        <Text
-          style={[
-            styles.shortcutCopy,
-            styles.shortcutTitle,
-            { color: colors.primary },
-          ]}
-        >
-          Đặt lịch với bác sĩ
-        </Text>
-        <Glyph name="arrowRight" color={colors.primary} size={20} />
-      </Pressable>
-
       {canSeeAiChatEntry(role) ? (
         <Pressable
           accessibilityRole="button"
@@ -1013,6 +1028,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   cardRowCompact: { flexDirection: 'column' },
+  bookingActions: { gap: spacing.xxs },
+  bookingHistory: {
+    minHeight: 48,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
   shortcutRow: {
     minHeight: 68,
     flexDirection: 'row',
