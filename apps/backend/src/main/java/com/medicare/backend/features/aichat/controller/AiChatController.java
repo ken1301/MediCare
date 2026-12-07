@@ -45,10 +45,6 @@ import java.util.List;
 @PreAuthorize("hasRole('USER')")
 public class AiChatController {
 
-    // This build has no BE chat.v2 gateway integration. Configuration alone must
-    // never make the capabilities endpoint advertise a send path that still fails closed.
-    private static final boolean BACKEND_CHAT_V2_INTEGRATED = false;
-
     private final AiChatService aiChatService;
     private final AiChatConsentService consentService;
 
@@ -80,7 +76,7 @@ public class AiChatController {
     public ApiResponse<AiChatCapabilitiesResponse> getCapabilities() {
         boolean enabled = isAiChatReady();
         AiChatCapabilitiesResponse capabilities = enabled
-                ? new AiChatCapabilitiesResponse(true, noticeVersion, List.of(ChatMode.GENERAL),
+                ? new AiChatCapabilitiesResponse(true, noticeVersion, List.of(ChatMode.GENERAL, ChatMode.PROFILE),
                         provider.trim(), region.trim(), retention.trim(), privacyPolicyUrl.trim())
                 : new AiChatCapabilitiesResponse(false, noticeVersion, List.of(), null, null, null, null);
         return ApiResponse.success(capabilities);
@@ -123,7 +119,7 @@ public class AiChatController {
     }
 
     @DeleteMapping("/consents/{consentId}")
-    public ResponseEntity<Void> revokeConsent(@PathVariable @Positive Long consentId) {
+    public ResponseEntity<Void> revokeConsent(@PathVariable("consentId") @Positive Long consentId) {
         consentService.revoke(consentId);
         return ResponseEntity.noContent().build();
     }
@@ -143,8 +139,8 @@ public class AiChatController {
     }
 
     private boolean isAiChatReady() {
+        // Every switch defaults to off; the prod profile pins them off as well.
         return aiChatEnabled
-                && BACKEND_CHAT_V2_INTEGRATED
                 && pythonChatV2Compatible
                 && disclosuresApproved
                 && hasApprovedDisclosureConfiguration();

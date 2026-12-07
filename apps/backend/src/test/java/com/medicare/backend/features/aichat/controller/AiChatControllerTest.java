@@ -71,7 +71,7 @@ class AiChatControllerTest {
     }
 
     @Test
-    void capabilitiesRemainDisabledUntilBackendV2AndApprovedDisclosuresExist() {
+    void capabilitiesStayDisabledUntilEveryApprovalIsConfigured() {
         AiChatCapabilitiesResponse capabilities = aiChatController.getCapabilities().getData();
 
         assertFalse(capabilities.featureEnabled());
@@ -88,11 +88,19 @@ class AiChatControllerTest {
         ReflectionTestUtils.setField(aiChatController, "provider", "approved-provider");
         ReflectionTestUtils.setField(aiChatController, "region", "approved-region");
         ReflectionTestUtils.setField(aiChatController, "retention", "approved-retention");
+        ReflectionTestUtils.setField(aiChatController, "privacyPolicyUrl", "http://example.test/privacy");
+
+        AiChatCapabilitiesResponse insecurePolicyUrl = aiChatController.getCapabilities().getData();
+        assertFalse(insecurePolicyUrl.featureEnabled());
+        assertTrue(insecurePolicyUrl.availableModes().isEmpty());
+
         ReflectionTestUtils.setField(aiChatController, "privacyPolicyUrl", "https://example.test/privacy");
 
-        AiChatCapabilitiesResponse configuredButNotIntegrated = aiChatController.getCapabilities().getData();
-        assertFalse(configuredButNotIntegrated.featureEnabled());
-        assertTrue(configuredButNotIntegrated.availableModes().isEmpty());
+        AiChatCapabilitiesResponse ready = aiChatController.getCapabilities().getData();
+        assertTrue(ready.featureEnabled());
+        assertEquals(java.util.List.of(ChatMode.GENERAL, ChatMode.PROFILE), ready.availableModes());
+        assertEquals("approved-provider", ready.provider());
+        assertEquals("https://example.test/privacy", ready.privacyPolicyUrl());
     }
 
     @Test
@@ -105,7 +113,7 @@ class AiChatControllerTest {
     }
 
     @Test
-    void sendMessage_remainsUnavailableWhenTheFlagIsSetWithoutV2Integration() {
+    void sendMessage_remainsUnavailableWhenOnlyTheFeatureFlagIsSet() {
         ReflectionTestUtils.setField(aiChatController, "aiChatEnabled", true);
 
         ChatRequest request = new ChatRequest();
@@ -132,6 +140,28 @@ class AiChatControllerTest {
         assertThrows(BadRequestException.class,
                 () -> aiChatController.grantConsent("consent-key", new AiChatConsentGrantRequest()));
         verifyNoInteractions(consentService);
+    }
+
+    @Test
+    void everyPathAndQueryParameterIsNamedExplicitly() {
+        // The packaged jar is not compiled with -parameters, so an unnamed
+        // binding fails at runtime (this broke consent revocation).
+        for (java.lang.reflect.Method method : AiChatController.class.getDeclaredMethods()) {
+            for (java.lang.reflect.Parameter parameter : method.getParameters()) {
+                org.springframework.web.bind.annotation.PathVariable path =
+                        parameter.getAnnotation(org.springframework.web.bind.annotation.PathVariable.class);
+                if (path != null) {
+                    assertFalse(path.value().isBlank() && path.name().isBlank(),
+                            method.getName() + " has an unnamed @PathVariable");
+                }
+                org.springframework.web.bind.annotation.RequestParam query =
+                        parameter.getAnnotation(org.springframework.web.bind.annotation.RequestParam.class);
+                if (query != null) {
+                    assertFalse(query.value().isBlank() && query.name().isBlank(),
+                            method.getName() + " has an unnamed @RequestParam");
+                }
+            }
+        }
     }
 
     @Test

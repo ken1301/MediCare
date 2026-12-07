@@ -11,6 +11,7 @@ import com.medicare.backend.features.aichat.repository.AiChatConsentRepository;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
+import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -140,6 +142,58 @@ class AiChatPolicyServiceTest {
     }
 
     @Test
+    void familyManagerCanGrantProfileModeForDependentInThatFamily() {
+        User manager = user(7L, Role.USER);
+        Family family = new Family();
+        family.setId(70L);
+        HealthProfile child = new HealthProfile();
+        child.setId(41L);
+        child.setUser(null);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(41L)).thenReturn(child);
+
+        assertEquals(70L, policyService.authorizeProfileGrant(manager, 41L));
+        verify(familySecurityUtil).checkCanWriteHealthProfile(41L);
+    }
+
+    @Test
+    void readOnlyFamilyMemberCannotSendDependentProfileToAi() {
+        User member = user(8L, Role.USER);
+        Family family = new Family();
+        family.setId(70L);
+        HealthProfile child = new HealthProfile();
+        child.setId(42L);
+        child.setUser(null);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(42L)).thenReturn(child);
+        doThrow(new AccessDeniedException("read only"))
+                .when(familySecurityUtil).checkCanWriteHealthProfile(42L);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeRequest(member, ChatMode.PROFILE, 42L));
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(member, 42L));
+        verifyNoInteractions(consentRepository);
+    }
+
+    @Test
+    void anotherAdultsOwnProfileIsNeverGrantable() {
+        User user = user(9L, Role.USER);
+        User other = user(10L, Role.USER);
+        HealthProfile profile = new HealthProfile();
+        profile.setId(43L);
+        profile.setUser(other);
+        profile.setIsChild(false);
+        when(familySecurityUtil.checkCanReadHealthProfile(43L)).thenReturn(profile);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(user, 43L));
+        verify(familySecurityUtil, never()).checkCanWriteHealthProfile(any(Long.class));
+    }
+
+    @Test
     void nonUserRoleCannotAuthorizeAnyMode() {
         User doctor = user(5L, Role.DOCTOR);
 
@@ -167,6 +221,60 @@ class AiChatPolicyServiceTest {
         assertThrows(AiChatContextMismatchException.class, () -> policyService.authorizeSession(user, revoked));
 
         verifyNoInteractions(consentRepository, familySecurityUtil);
+    }
+
+    @Test
+    void activeGeneralSessionWithoutProfileConsentIsAuthorized() {
+        User user = user(11L, Role.USER);
+        AiChatConsent messageGrant = consent(121L, AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING,
+                Set.of(), "ai-chat-notice.v1");
+        when(consentRepository
+                .findFirstByGrantorIdAndPurposeAndSubjectProfileIdAndFamilyIdAndNoticeVersionAndRevokedAtIsNullAndExpiresAtAfterOrderByGrantedAtDesc(
+                        eq(11L), eq(AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING), isNull(), isNull(), eq("ai-chat-notice.v1"), any(Instant.class)))
+                .thenReturn(Optional.of(messageGrant));
+        AiChatSession session = AiChatSession.builder()
+                .status("ACTIVE")
+                .mode("GENERAL")
+                .messageConsent(messageGrant)
+                .noticeVersion("ai-chat-notice.v1")
+                .build();
+
+        AiChatAuthorization authorization = policyService.authorizeSession(user, session);
+
+        assertEquals(ChatMode.GENERAL, authorization.mode());
+        assertEquals(null, authorization.profileConsent());
+    }
+
+    @Test
+    void profileSessionStillNeedsTheSameProfileConsent() {
+        User user = user(12L, Role.USER);
+        HealthProfile profile = new HealthProfile();
+        profile.setId(31L);
+        profile.setUser(user);
+        profile.setIsChild(false);
+        AiChatConsent messageGrant = consent(131L, AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING,
+                Set.of(), "ai-chat-notice.v1");
+        AiChatConsent profileGrant = consent(132L, AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT,
+                Set.of(AiChatDataCategory.MEDICATION_SCHEDULE), "ai-chat-notice.v1");
+        when(familySecurityUtil.checkCanReadHealthProfile(31L)).thenReturn(profile);
+        when(consentRepository
+                .findFirstByGrantorIdAndPurposeAndSubjectProfileIdAndFamilyIdAndNoticeVersionAndRevokedAtIsNullAndExpiresAtAfterOrderByGrantedAtDesc(
+                        eq(12L), eq(AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT), eq(31L), isNull(), eq("ai-chat-notice.v1"), any(Instant.class)))
+                .thenReturn(Optional.of(profileGrant));
+        when(consentRepository
+                .findFirstByGrantorIdAndPurposeAndSubjectProfileIdAndFamilyIdAndNoticeVersionAndRevokedAtIsNullAndExpiresAtAfterOrderByGrantedAtDesc(
+                        eq(12L), eq(AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING), isNull(), isNull(), eq("ai-chat-notice.v1"), any(Instant.class)))
+                .thenReturn(Optional.of(messageGrant));
+        AiChatSession withoutProfileConsent = AiChatSession.builder()
+                .status("ACTIVE")
+                .mode("PROFILE")
+                .subjectProfile(profile)
+                .messageConsent(messageGrant)
+                .noticeVersion("ai-chat-notice.v1")
+                .build();
+
+        assertThrows(AiChatContextMismatchException.class,
+                () -> policyService.authorizeSession(user, withoutProfileConsent));
     }
 
     private User user(Long id, Role role) {

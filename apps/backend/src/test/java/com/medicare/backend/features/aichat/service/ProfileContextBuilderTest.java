@@ -15,6 +15,8 @@ import com.medicare.backend.features.vaccination.entity.VaccinationRecord;
 import com.medicare.backend.features.vaccination.enums.DoseStatus;
 import com.medicare.backend.features.vaccination.repository.VaccinationDoseRepository;
 import com.medicare.backend.features.vaccination.repository.VaccinationRecordRepository;
+import com.medicare.backend.features.growth.entity.GrowthRecord;
+import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,6 +28,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +53,8 @@ class ProfileContextBuilderTest {
     private VaccinationRecordRepository vaccinationRecordRepository;
     @Mock
     private VaccinationDoseRepository vaccinationDoseRepository;
+    @Mock
+    private GrowthRecordRepository growthRecordRepository;
     @InjectMocks
     private ProfileContextBuilder builder;
 
@@ -60,6 +65,34 @@ class ProfileContextBuilderTest {
 
         assertNull(builder.build(authorization));
 
+        verifyNoInteractions(medicationRepository, vaccinationRecordRepository, vaccinationDoseRepository,
+                growthRecordRepository);
+    }
+
+    @Test
+    void growthCategorySendsLatestMeasurementsButNotNotes() {
+        HealthProfile profile = new HealthProfile();
+        profile.setId(15L);
+        profile.setFullName("Synthetic Child");
+        GrowthRecord record = GrowthRecord.builder()
+                .healthProfile(profile)
+                .recordDate(LocalDate.of(2026, 11, 30))
+                .weightKg(new BigDecimal("16.2"))
+                .heightCm(new BigDecimal("104.0"))
+                .notes("private growth note")
+                .build();
+        when(growthRecordRepository.findByHealthProfileIdOrderByRecordDateDescIdDesc(eq(15L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(record)));
+
+        var context = builder.build(profileAuthorization(profile, Set.of(AiChatDataCategory.GROWTH_RECORD)));
+
+        assertEquals(1, context.facts().size());
+        assertEquals(AiChatDataCategory.GROWTH_RECORD, context.facts().get(0).category());
+        assertTrue(context.facts().get(0).value().contains("weightKg=16.2"));
+        assertTrue(context.facts().get(0).value().contains("heightCm=104.0"));
+        assertTrue(context.facts().get(0).value().contains("recordDate=2026-11-30"));
+        assertTrue(!context.facts().get(0).value().contains("private growth note"));
+        assertTrue(!context.facts().get(0).value().contains("Synthetic Child"));
         verifyNoInteractions(medicationRepository, vaccinationRecordRepository, vaccinationDoseRepository);
     }
 

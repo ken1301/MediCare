@@ -199,7 +199,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
-        log.error("Unexpected error");
+        // Type and throw site only: messages may carry personal data.
+        StackTraceElement origin = ex.getStackTrace().length > 0 ? ex.getStackTrace()[0] : null;
+        log.error("Unexpected error type={} at={}", ex.getClass().getName(), origin);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Đã có lỗi xảy ra. Vui lòng thử lại sau."));

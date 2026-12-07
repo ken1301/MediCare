@@ -65,13 +65,15 @@ type Props = {
   role: UserRole;
   clientFeatureEnabled: boolean;
   onBack: () => void;
+  /** Opens the booking flow; the "Đặt khám" suggestion is hidden without it. */
+  onOpenBooking?: () => void;
 };
 
 const localFaqs = [
   {
-    question: 'Trợ lý có đang hoạt động không?',
+    question: 'Khi nào câu hỏi được gửi đến AI?',
     answer:
-      'Chưa. Khi MediCare hoặc máy chủ chưa bật tính năng, câu hỏi không được gửi đến AI.',
+      'Chỉ khi MediCare đã bật tính năng và bạn đã đồng ý. Nếu chưa, câu hỏi không được gửi đến AI.',
   },
   {
     question: 'Tư vấn chung có đọc hồ sơ sức khỏe không?',
@@ -84,6 +86,74 @@ const localFaqs = [
       'Các mục hỏi đáp về tính năng này vẫn xem được ngoại tuyến. Câu hỏi chỉ được gửi khi quyền và kết nối đã sẵn sàng.',
   },
 ];
+
+/** Shown in every mode, including when no consent was given. */
+const emergencySigns = [
+  'Khó thở, tím môi, thở rít',
+  'Đau hoặc tức ngực',
+  'Co giật, lơ mơ, bất tỉnh',
+  'Méo miệng, yếu hoặc liệt nửa người',
+  'Chảy máu nhiều không cầm',
+  'Sưng môi, lưỡi sau khi dùng thuốc hoặc ăn',
+  'Trẻ dưới 3 tháng bị sốt, hoặc sốt từ 40°C',
+  'Có ý định tự làm hại bản thân',
+];
+
+function callEmergency() {
+  Linking.openURL('tel:115').catch(() => {});
+}
+
+function SafetyActions({
+  actions,
+  colors,
+  onOpenBooking,
+}: {
+  actions: string[];
+  colors: MediCareColors;
+  onOpenBooking?: () => void;
+}) {
+  const showEmergency = actions.includes('go_emergency');
+  const showBooking = actions.includes('book_doctor') && !!onOpenBooking;
+  if (!showEmergency && !showBooking) {
+    return null;
+  }
+  return (
+    <View style={styles.safetyActions}>
+      {showEmergency ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Gọi cấp cứu 115"
+          onPress={callEmergency}
+          style={({ pressed }) => [
+            styles.actionButton,
+            { backgroundColor: colors.error },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.actionText, { color: colors.onPrimary }]}>
+            Gọi 115
+          </Text>
+        </Pressable>
+      ) : null}
+      {showBooking ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Đặt lịch khám với bác sĩ"
+          onPress={onOpenBooking}
+          style={({ pressed }) => [
+            styles.actionButton,
+            { borderColor: colors.primary, borderWidth: 1 },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.actionText, { color: colors.primary }]}>
+            Đặt khám
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
 
 function makeIdempotencyKey() {
   return `rn-chat-send-${Date.now().toString(36)}-${Math.random()
@@ -236,6 +306,7 @@ export function AiChatScreen({
   role,
   clientFeatureEnabled,
   onBack,
+  onOpenBooking,
 }: Props) {
   const [status, setStatus] = useState<ScreenStatus>(
     clientFeatureEnabled ? 'checking' : 'disabled',
@@ -1036,7 +1107,11 @@ export function AiChatScreen({
         data={messages}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
-          <TranscriptBubble item={item} colors={colors} />
+          <TranscriptBubble
+            item={item}
+            colors={colors}
+            onOpenBooking={onOpenBooking}
+          />
         )}
         contentContainerStyle={[
           styles.transcript,
@@ -1050,6 +1125,7 @@ export function AiChatScreen({
               status={status}
               colors={colors}
               onStart={() => openConsent('MESSAGE')}
+              onOpenBooking={onOpenBooking}
             />
           ) : (
             <View style={styles.emptyChat}>
@@ -1189,10 +1265,12 @@ function FaqContent({
   status,
   colors,
   onStart,
+  onOpenBooking,
 }: {
   status: ScreenStatus;
   colors: MediCareColors;
   onStart: () => void;
+  onOpenBooking?: () => void;
 }) {
   const title =
     status === 'offline'
@@ -1201,12 +1279,16 @@ function FaqContent({
       ? 'AI chưa được bật trên máy chủ'
       : status === 'checking'
       ? 'Thông tin hỏi đáp'
+      : status === 'consent-required'
+      ? 'Cần bạn đồng ý trước khi hỏi AI'
       : 'Trợ lý sức khỏe chưa sẵn sàng';
   const description =
     status === 'offline'
       ? 'Các câu hỏi thường gặp này có sẵn ngoại tuyến. Câu hỏi của bạn chưa được gửi.'
       : status === 'server-disabled'
       ? 'Máy chủ chưa cho phép sử dụng AI. Bạn vẫn có thể xem thông tin tĩnh bên dưới.'
+      : status === 'consent-required'
+      ? 'AI chỉ xử lý câu hỏi sau khi bạn đồng ý. Trong lúc chờ, thông tin bên dưới vẫn dùng được.'
       : 'Hiện chỉ có thông tin tĩnh. Không có câu trả lời AI giả lập.';
   return (
     <View style={styles.faqContainer}>
@@ -1215,6 +1297,27 @@ function FaqContent({
         <Text style={[styles.body, { color: colors.textSecondary }]}>
           {description}
         </Text>
+      </View>
+      <View
+        accessibilityRole="summary"
+        style={[
+          styles.emergency,
+          { backgroundColor: domainColors.danger.surface },
+        ]}
+      >
+        <Text style={[styles.emergencyTitle, { color: colors.error }]}>
+          Gọi 115 ngay khi có dấu hiệu
+        </Text>
+        {emergencySigns.map(sign => (
+          <Text key={sign} style={[styles.body, { color: colors.text }]}>
+            • {sign}
+          </Text>
+        ))}
+        <SafetyActions
+          actions={['go_emergency', 'book_doctor']}
+          colors={colors}
+          onOpenBooking={onOpenBooking}
+        />
       </View>
       {localFaqs.map(item => (
         <View
@@ -1251,9 +1354,11 @@ function FaqContent({
 function TranscriptBubble({
   item,
   colors,
+  onOpenBooking,
 }: {
   item: TranscriptMessage;
   colors: MediCareColors;
+  onOpenBooking?: () => void;
 }) {
   const isUser = item.role === 'user';
   const structured = item.structured;
@@ -1325,6 +1430,13 @@ function TranscriptBubble({
           <Text style={[styles.safetyText, { color: colors.textSecondary }]}>
             {structured.safety.disclaimer}
           </Text>
+        ) : null}
+        {structured ? (
+          <SafetyActions
+            actions={structured.recommendedActions}
+            colors={colors}
+            onOpenBooking={onOpenBooking}
+          />
         ) : null}
         {item.sources?.length ? (
           <View
@@ -1570,6 +1682,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   secondaryButtonText: { ...typography.label },
+  safetyActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  actionButton: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+  },
+  actionText: { ...typography.label },
   disabled: { opacity: 0.48 },
   pressed: { opacity: 0.76 },
 });

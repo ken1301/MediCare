@@ -483,6 +483,13 @@ function App() {
                   role={session.user.role}
                   clientFeatureEnabled={AI_CHAT_FEATURE_ENABLED}
                   onBack={() => setActiveOverlay(null)}
+                  onOpenBooking={() =>
+                    setActiveOverlay(
+                      session.user.role === 'DOCTOR'
+                        ? 'booking'
+                        : 'new-booking',
+                    )
+                  }
                 />
               ) : null
             ) : activeOverlay === 'notifications' ? (
@@ -535,10 +542,15 @@ function App() {
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
+                key={`ocr-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
+                aiAvailable={AI_CHAT_FEATURE_ENABLED}
                 onBack={() => setActiveOverlay('medications')}
+                onDone={() => setActiveOverlay('medications')}
                 profileId={medicalCare.profileId}
+                familyId={medicalFamilyId}
+                profileName={medicalCare.fullName}
               />
             ) : activeOverlay === 'vaccinations' ? (
               <VaccinationScreen

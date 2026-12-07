@@ -432,12 +432,8 @@ public class DatabaseSeeder implements CommandLineRunner {
         // ensureMedicationScenario(babyNa);
         // ensureVaccinationScenario(babyNa);
         ensureManualAppointmentScenario(babyNa);
-        
-        // Temporarily clear mock data from DB
-        medicationLogRepository.deleteAll();
-        medicationRepository.deleteAll();
-        vaccinationDoseRepository.deleteAll();
-        vaccinationRecordRepository.deleteAll();
+        // Never clear medications or vaccinations here: the seeder runs on
+        // every start and those rows include what users entered themselves.
 
         log.info("QA family and health-profile seed ensured.");
     }

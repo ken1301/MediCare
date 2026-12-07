@@ -48,6 +48,11 @@ const categories: Array<{
     label: 'Lịch tiêm chủng',
     detail: 'Lịch tiêm chủng đã lưu trong MediCare.',
   },
+  {
+    value: 'GROWTH_RECORD',
+    label: 'Số đo tăng trưởng',
+    detail: 'Chiều cao, cân nặng gần nhất, không kèm ghi chú.',
+  },
 ];
 
 type Props = {

@@ -422,10 +422,10 @@ export function MedicationScreen({
           <ActivityIndicator color={colors.primary} style={styles.loader} />
         ) : isEditorOpen && canEdit ? (
           <>
-            {onOpenOcr ? (
+            {onOpenOcr && !editingMedication ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Phân tích toa thuốc bằng AI"
+                accessibilityLabel="Quét đơn thuốc để thêm nhanh"
                 onPress={onOpenOcr}
                 style={[
                   styles.ocrButton,
@@ -443,7 +443,7 @@ export function MedicationScreen({
                     { color: domainColors.ai.primary },
                   ]}
                 >
-                  Quét toa thuốc bằng AI
+                  Quét đơn thuốc để thêm nhanh
                 </Text>
               </Pressable>
             ) : null}
