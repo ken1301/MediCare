@@ -15,7 +15,13 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
-export type AdminTab = 'dashboard' | 'users' | 'ekyc' | 'moderation' | 'groups';
+export type AdminTab =
+  | 'dashboard'
+  | 'users'
+  | 'ekyc'
+  | 'moderation'
+  | 'groups'
+  | 'articles';
 
 const tabs = [
   { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng', icon: 'chart' },
@@ -23,6 +29,7 @@ const tabs = [
   { id: 'ekyc', label: 'Bác sĩ', shortLabel: 'Bác sĩ', icon: 'shield' },
   { id: 'moderation', label: 'Kiểm duyệt', shortLabel: 'Duyệt', icon: 'flag' },
   { id: 'groups', label: 'Hội nhóm', shortLabel: 'Nhóm', icon: 'community' },
+  { id: 'articles', label: 'Cẩm nang', shortLabel: 'Cẩm nang', icon: 'book' },
 ] as const;
 
 export function AdminTabBar({

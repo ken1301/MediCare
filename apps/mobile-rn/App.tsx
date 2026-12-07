@@ -41,6 +41,7 @@ import { OcrScreen } from './src/screens/OcrScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
 import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
+import { CommunityArticlesScreen } from './src/screens/CommunityArticlesScreen';
 import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
 import { AdminTabBar } from './src/ui/AdminTabBar';
 import { AdminHeader } from './src/ui/AdminHeader';
@@ -82,6 +83,7 @@ const adminOverlayTitles = {
   ekyc: 'Duyệt hồ sơ bác sĩ',
   groups: 'Hội nhóm',
   users: 'Người dùng',
+  articles: 'Cẩm nang',
 } as const;
 
 function App() {
@@ -95,7 +97,7 @@ function App() {
     'login',
   );
   const [adminOverlay, setAdminOverlay] = useState<
-    'moderation' | 'ekyc' | 'groups' | 'users' | null
+    'moderation' | 'ekyc' | 'groups' | 'users' | 'articles' | null
   >(null);
   const [isAdminLoggingOut, setAdminLoggingOut] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
@@ -422,6 +424,13 @@ function App() {
                   colors={colors}
                   currentUserId={session.user.id}
                   onBack={() => setAdminOverlay(null)}
+                />
+              ) : adminOverlay === 'articles' ? (
+                <CommunityArticlesScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  role="ADMIN"
+                  onExploreGroups={() => setAdminOverlay('groups')}
                 />
               ) : adminOverlay === 'users' ? (
                 <AdminUsersScreen

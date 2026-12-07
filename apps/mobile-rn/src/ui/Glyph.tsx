@@ -32,6 +32,7 @@ type GlyphName =
   | 'dot'
   | 'more'
   | 'list'
+  | 'book'
   | 'warning';
 
 type IconProps = {
@@ -623,6 +624,17 @@ function renderGlyph(name: GlyphName, props: IconProps) {
           fill="none"
           stroke={props.color}
           strokeLinecap="round"
+          strokeWidth={props.strokeWidth}
+        />
+      );
+    case 'book':
+      return (
+        <Path
+          d="M12 6.5C10.5 5.3 8.3 4.5 4 4.5v13c4.3 0 6.5.8 8 2 1.5-1.2 3.7-2 8-2v-13c-4.3 0-6.5.8-8 2zM12 6.5v13"
+          fill="none"
+          stroke={props.color}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth={props.strokeWidth}
         />
       );

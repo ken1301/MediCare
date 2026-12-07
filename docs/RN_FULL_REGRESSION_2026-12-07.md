@@ -20,7 +20,7 @@ Dữ liệu: stack rn-local đang chạy, không seed lại (theo yêu cầu c�
 | Bộ | Kết quả |
 | --- | --- |
 | RN tsc, ESLint | Đạt |
-| RN Jest | 70 suite / 306 test đạt (sau các bản sửa ngày 07–08/12) |
+| RN Jest | 70 suite / 307 test đạt (sau các bản sửa ngày 07–08/12) |
 | Backend `mvnw test` | 1093 test, 0 lỗi, 3 bỏ qua (symlink trên Windows) |
 | AI service unittest | 63 test đạt (máy local và trong container) |
 | `Test-RnLocal.ps1` | Đạt: đăng nhập, xoay vòng/thu hồi refresh token cho USER, DOCTOR, ADMIN |
@@ -96,7 +96,7 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 | A06 | Báo cáo chờ xử lý | Đạt | Gỡ bài bị báo cáo (có hộp xác nhận); hai báo cáo cùng bài được xử lý cùng lúc |
 | A07 | Lịch sử kiểm duyệt | Đạt | Khởi động lại app, tab Đã xử lý vẫn còn hai báo cáo, nội dung "không còn hiển thị" |
 | A08 | Phiên quản trị | Đạt | Đăng xuất quản trị, đăng nhập lại các vai trò khác |
-| A09 | Cẩm nang, theo dõi | Bị chặn | ADMIN cũng không có lối vào Cẩm nang (E-25) |
+| A09 | Cẩm nang, theo dõi | Đạt (08/12) | Tab quản trị mới "Cẩm nang": thấy bài của bác sĩ kèm số lượt thích, bình luận; đăng bài "Lich tiem chung mua dong 1208" hiện đầu danh sách. Chữ 200%: thanh quản trị xếp 2 hàng × 3 tab |
 
 ### Gián đoạn và hành trình xuyên vai trò
 
@@ -144,6 +144,6 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 | E-21 | Thấp · điều hướng | Bấm thông báo "lời mời gia đình được chấp nhận" mở tab Sức khỏe, không mở Gia đình của tôi | Chưa xử lý |
 | E-23 | Thấp · nội dung | Xóa tài khoản: chữ xác nhận là "DELETE" tiếng Anh; ô mật khẩu chỉ có placeholder; nút không phản hồi gì khi chữ xác nhận sai | Chưa xử lý |
 | E-24 | Thấp · kết nối | Phòng tư vấn không tự kết nối lại khi có mạng, phải quay ra vào lại; kéo làm mới danh sách khi mất mạng không báo lỗi. Thông báo "tin nhắn tư vấn mới" mở danh sách yêu cầu, không mở thẳng phòng. Phía bác sĩ, phòng trống ghi "Bắt đầu cuộc trò chuyện với bác sĩ" | Chưa xử lý |
-| E-25 | Cao · điều hướng | Từ `f8059981` tab bar DOCTOR bỏ Cộng đồng, ADMIN cũng không có. Server chỉ cho DOCTOR/ADMIN viết cẩm nang, nên trong app hiện không ai viết được cẩm nang; bác sĩ cũng mất lối gửi đề xuất lập nhóm | Đã sửa cho bác sĩ (08/12): trả lại tab Cộng đồng, kiểm trên emulator ở chữ 100% và 200%. ADMIN vẫn chưa có lối vào (A09), chờ Kiệt quyết |
+| E-25 | Cao · điều hướng | Từ `f8059981` tab bar DOCTOR bỏ Cộng đồng, ADMIN cũng không có. Server chỉ cho DOCTOR/ADMIN viết cẩm nang, nên trong app hiện không ai viết được cẩm nang; bác sĩ cũng mất lối gửi đề xuất lập nhóm | Đã sửa (08/12): bác sĩ có lại tab Cộng đồng (`1e894961`), ADMIN có tab Cẩm nang; kiểm trên emulator ở chữ 100% và 200% |
 | E-26 | Trung bình · giao diện | Hội nhóm: nút nổi "Viết bài" đè lên nút "Từ chối" của bài thứ hai trong hàng chờ duyệt | Chưa xử lý |
 | E-27 | Trung bình · quản trị | ADMIN vẫn thấy "Mở khóa" và "Cấp quyền admin" cho tài khoản đã xóa ("Deleted user"); nhật ký hiện mã thô BANNED/ACTIVE/DOCTOR, ROLE_UPDATED | Chưa xử lý |
