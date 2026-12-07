@@ -211,7 +211,7 @@ export function GrowthScreen({
             <GrowthChart colors={colors} points={chartPoints} />
           ) : null}
           {records.length === 0 ? (
-            <Empty colors={colors} />
+            <Empty colors={colors} canEdit={canEdit} />
           ) : (
             records.map(record => (
               <RecordCard key={record.id} colors={colors} record={record} />
@@ -511,14 +511,22 @@ function Field({
   );
 }
 
-function Empty({ colors }: { colors: MediCareColors }) {
+function Empty({
+  colors,
+  canEdit = true,
+}: {
+  colors: MediCareColors;
+  canEdit?: boolean;
+}) {
   return (
     <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có chỉ số
       </Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-        Thêm cân nặng và chiều cao để theo dõi xu hướng tăng trưởng.
+        {canEdit
+          ? 'Thêm cân nặng và chiều cao để theo dõi xu hướng tăng trưởng.'
+          : 'Hồ sơ này chỉ xem. Người quản lý hồ sơ chưa ghi chỉ số nào.'}
       </Text>
     </View>
   );
