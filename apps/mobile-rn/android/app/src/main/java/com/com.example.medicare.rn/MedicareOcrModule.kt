@@ -12,6 +12,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -108,7 +109,8 @@ class MedicareOcrModule(
     if (requestCode != REQUEST_CODE && requestCode != PICK_DOCUMENT_REQUEST_CODE) return
     val promise = pendingPromise ?: return
     val uri = if (resultCode == Activity.RESULT_OK) {
-      if (requestCode == REQUEST_CODE) pendingCameraUri else data?.data
+      // The camera writes to the file we prepared; the gallery returns the picked image.
+      if (requestCode == REQUEST_CODE) pendingCameraUri ?: data?.data else data?.data
     } else {
       null
     }
@@ -146,7 +148,7 @@ class MedicareOcrModule(
       val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
       pendingRecognizer = recognizer
       recognizer.process(image)
-        .addOnSuccessListener { text -> promise.resolve(text.text) }
+        .addOnSuccessListener { text -> promise.resolve(readingOrder(text)) }
         .addOnFailureListener { error -> promise.reject("OCR_RECOGNITION_FAILED", "Không thể nhận dạng chữ trong ảnh.", error) }
         .addOnCompleteListener {
           recognizer.close()
@@ -159,6 +161,33 @@ class MedicareOcrModule(
       clearPending()
       promise.reject("OCR_IMAGE_INVALID", "Không thể đọc ảnh đã chọn.", error)
     }
+  }
+
+  /**
+   * ML Kit groups text into blocks, so a quantity column ("20 viên") or an
+   * instruction can come out far from its medicine. Rebuild the page row by
+   * row: lines whose centres sit at the same height join, left to right.
+   */
+  private fun readingOrder(text: Text): String {
+    val lines = text.textBlocks.flatMap { it.lines }
+    val placed = lines.filter { it.boundingBox != null }
+    if (placed.isEmpty()) return text.text
+    val rows = mutableListOf<MutableList<Text.Line>>()
+    for (line in placed.sortedBy { it.boundingBox!!.centerY() }) {
+      val box = line.boundingBox!!
+      val row = rows.lastOrNull()
+      val rowCentre = row?.map { it.boundingBox!!.centerY() }?.average()
+      if (row != null && rowCentre != null && Math.abs(box.centerY() - rowCentre) < box.height() * 0.5) {
+        row.add(line)
+      } else {
+        rows.add(mutableListOf(line))
+      }
+    }
+    val ordered = rows.map { row ->
+      row.sortedBy { it.boundingBox!!.left }.joinToString("  ") { it.text }
+    }
+    val unplaced = lines.filter { it.boundingBox == null }.map { it.text }
+    return (ordered + unplaced).joinToString("\n")
   }
 
   private fun createCameraUri(): Uri {

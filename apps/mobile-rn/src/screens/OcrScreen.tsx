@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import { ApiError } from '../api/http';
-import { createMedication, type MedicationFrequency } from '../api/medication';
-import { parseOcrText, type ParsedMedication } from '../api/ocr';
+import { createMedication } from '../api/medication';
+import { parseOcrText } from '../api/ocr';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { scanPrescriptionText } from '../native/ocrScanner';
 import { Glyph } from '../ui/Glyph';
 import {
@@ -20,29 +21,79 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { todayLocalIsoDate } from './localCalendarDate';
+import {
+  TIMES_PER_DAY_CHOICES,
+  draftFromAi,
+  draftProblem,
+  emptyDraft,
+  parsePrescriptionText,
+  parseTimeSlots,
+  slotsFor,
+  stripPersonalLines,
+  toMedicationRequest,
+  type OcrDraft,
+} from './ocrParse';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
 
+type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
+type Item = { key: number; draft: OcrDraft; status: SaveStatus };
+
+/**
+ * Prescription scan: read the text on the device, split it into medicines,
+ * let the user check every one against the paper, then create the schedule.
+ * The photo never leaves the phone; the AI option only sends text, and only
+ * after consent.
+ */
 export function OcrScreen({
   colors,
   accessToken,
   profileId,
+  familyId,
+  profileName,
+  aiAvailable = false,
   onBack,
+  onDone,
 }: {
   colors: MediCareColors;
   accessToken: string;
   profileId?: number | null;
+  familyId?: number | null;
+  profileName?: string;
+  /** Show the optional AI parse; only when the AI service is configured. */
+  aiAvailable?: boolean;
   onBack: () => void;
+  /** Opens the medication schedule after saving. */
+  onDone?: () => void;
 }) {
   const [rawText, setRawText] = useState('');
+  const [items, setItems] = useState<Item[]>([]);
+  const [hasSplit, setHasSplit] = useState(false);
   const [consentGiven, setConsentGiven] = useState(false);
-  const [parsed, setParsed] = useState<ParsedMedication[]>([]);
-  const [isParsing, setParsing] = useState(false);
   const [isScanning, setScanning] = useState(false);
+  const [isParsing, setParsing] = useState(false);
   const [isSaving, setSaving] = useState(false);
-  const [saveStatuses, setSaveStatuses] = useState<SaveStatus[]>([]);
+  const [showProblems, setShowProblems] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const nextKey = useRef(1);
+
+  const allSaved =
+    items.length > 0 && items.every(item => item.status === 'saved');
+  const unsaved = items.filter(item => item.status !== 'saved').length;
+
+  function showDrafts(drafts: OcrDraft[]) {
+    setItems(
+      drafts.map(draft => ({
+        key: nextKey.current++,
+        draft,
+        status: 'pending',
+      })),
+    );
+    setHasSplit(true);
+    setShowProblems(false);
+  }
 
   async function scan(source: 'camera' | 'gallery') {
     setScanning(true);
@@ -59,9 +110,14 @@ export function OcrScreen({
         );
         return;
       }
-      setRawText(text.slice(0, MAX_OCR_TEXT_LENGTH));
+      const clipped = text.slice(0, MAX_OCR_TEXT_LENGTH);
+      setRawText(clipped);
+      const drafts = parsePrescriptionText(clipped);
+      showDrafts(drafts);
       setNotice(
-        'Đã nhận dạng văn bản trên thiết bị. Hãy kiểm tra trước khi gửi AI.',
+        drafts.length > 0
+          ? `Đã đọc đơn trên máy và tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
+          : 'Đã đọc chữ trên máy nhưng chưa nhận ra thuốc nào. Hãy sửa nội dung hoặc thêm tay.',
       );
     } catch (scanError) {
       setError(
@@ -74,7 +130,22 @@ export function OcrScreen({
     }
   }
 
-  async function analyze() {
+  function split() {
+    if (!rawText.trim()) {
+      setError('Vui lòng nhập nội dung toa thuốc trước khi tách.');
+      return;
+    }
+    setError(null);
+    const drafts = parsePrescriptionText(rawText);
+    showDrafts(drafts);
+    setNotice(
+      drafts.length > 0
+        ? `Tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
+        : null,
+    );
+  }
+
+  async function analyzeWithAi() {
     if (!rawText.trim()) {
       setError('Vui lòng nhập nội dung toa thuốc trước khi phân tích.');
       return;
@@ -89,350 +160,489 @@ export function OcrScreen({
     try {
       const result = await parseOcrText(
         accessToken,
-        { rawText: rawText.trim(), consentGiven: true },
+        { rawText: stripPersonalLines(rawText), consentGiven: true },
         createBatchId(),
       );
-      setParsed(result);
-      setSaveStatuses(result.map(() => 'pending'));
+      showDrafts(result.map(draftFromAi));
       if (result.length === 0) {
-        setError('Không nhận diện được thuốc từ nội dung đã nhập.');
+        setError('AI không nhận ra thuốc nào từ nội dung đã nhập.');
       }
     } catch (requestError) {
       setError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể phân tích nội dung toa thuốc.',
+          : 'Không thể phân tích bằng AI. Bạn vẫn có thể tách trên máy.',
       );
     } finally {
       setParsing(false);
     }
   }
 
+  function update(key: number, patch: Partial<OcrDraft>) {
+    setItems(current =>
+      current.map(item =>
+        item.key === key
+          ? {
+              ...item,
+              draft: { ...item.draft, ...patch },
+              status: item.status === 'failed' ? 'pending' : item.status,
+            }
+          : item,
+      ),
+    );
+  }
+
+  function remove(key: number) {
+    setItems(current => current.filter(item => item.key !== key));
+  }
+
+  function add() {
+    setItems(current => [
+      ...current,
+      { key: nextKey.current++, draft: emptyDraft(), status: 'pending' },
+    ]);
+    setHasSplit(true);
+  }
+
   async function saveAll() {
-    if (!profileId || parsed.length === 0) {
-      setError('Chưa có thuốc để lưu vào hồ sơ sức khỏe.');
+    if (!profileId) {
+      setError('Chưa chọn hồ sơ để lưu lịch thuốc.');
       return;
     }
-    const invalidIndex = parsed.findIndex(item => !item.medicineName.trim());
-    if (invalidIndex >= 0) {
-      setError(`Vui lòng nhập tên thuốc ở dòng ${invalidIndex + 1}.`);
+    const pending = items.filter(item => item.status !== 'saved');
+    if (pending.length === 0) {
+      setError('Chưa có thuốc để lưu vào lịch.');
+      return;
+    }
+    const problems = pending.filter(item => draftProblem(item.draft));
+    if (problems.length > 0) {
+      setShowProblems(true);
+      setError(
+        `Còn ${problems.length} thuốc cần sửa trước khi lưu. Xem ghi chú đỏ ở từng thuốc.`,
+      );
       return;
     }
     setSaving(true);
     setError(null);
     setNotice(null);
-    const statuses = [...saveStatuses];
-    try {
-      for (let index = 0; index < parsed.length; index += 1) {
-        if (statuses[index] === 'saved') {
-          continue;
-        }
-        statuses[index] = 'saving';
-        setSaveStatuses([...statuses]);
-        const medication = parsed[index];
-        await createMedication(accessToken, profileId, {
-          medicineName: medication.medicineName.trim(),
-          dosage: medication.dosage?.trim() || undefined,
-          frequency: normalizeFrequency(medication.frequency),
-          timesPerDay: medication.timesPerDay || undefined,
-          startDate: todayIsoDate(),
-          endDate: medication.durationDays
-            ? addDays(todayIsoDate(), medication.durationDays)
-            : undefined,
-          notes: mergeNotes(medication.frequencySource, medication.notes),
-        });
-        statuses[index] = 'saved';
-        setSaveStatuses([...statuses]);
-      }
-      setNotice('Đã lưu các thuốc đã phân tích vào lịch thuốc.');
-    } catch (requestError) {
-      const failedIndex = statuses.findIndex(status => status === 'saving');
-      if (failedIndex >= 0) {
-        statuses[failedIndex] = 'failed';
-        setSaveStatuses([...statuses]);
-      }
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể lưu thuốc. Bạn có thể bấm lưu lại để tiếp tục.',
+    const startDate = todayLocalIsoDate();
+    const setStatus = (key: number, status: SaveStatus) =>
+      setItems(current =>
+        current.map(item => (item.key === key ? { ...item, status } : item)),
       );
-    } finally {
-      setSaving(false);
+    let saved = 0;
+    for (const item of pending) {
+      setStatus(item.key, 'saving');
+      try {
+        await createMedication(
+          accessToken,
+          profileId,
+          toMedicationRequest(item.draft, startDate),
+          familyId,
+        );
+        setStatus(item.key, 'saved');
+        saved += 1;
+      } catch (requestError) {
+        setStatus(item.key, 'failed');
+        setError(
+          `Không lưu được "${item.draft.medicineName.trim()}": ${
+            requestError instanceof ApiError
+              ? requestError.message
+              : 'lỗi kết nối'
+          }. Sửa lại rồi bấm lưu tiếp.`,
+        );
+        break;
+      }
+    }
+    setSaving(false);
+    if (saved === pending.length) {
+      setNotice(`Đã thêm ${saved} thuốc vào lịch thuốc.`);
     }
   }
 
-  function updateMedication(index: number, patch: Partial<ParsedMedication>) {
-    setParsed(current =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, ...patch } : item,
-      ),
-    );
-    setSaveStatuses(current =>
-      current.map((status, itemIndex) =>
-        itemIndex === index && status === 'saved' ? 'pending' : status,
-      ),
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <ScreenHeader
+        colors={colors}
+        title="Quét đơn thuốc"
+        subtitle={profileName ? `Lịch thuốc của ${profileName}` : undefined}
+        onBack={onBack}
+      />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.card, cardSurface(colors)]}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.sectionTitle, { color: colors.text }]}
+          >
+            1. Đọc chữ trên đơn
+          </Text>
+          <View style={styles.privacyRow}>
+            <Glyph name="lock" color={colors.textSecondary} size={16} />
+            <Text style={[styles.helper, { color: colors.textSecondary }]}>
+              Ảnh chỉ được đọc trên điện thoại, không tải lên máy chủ.
+            </Text>
+          </View>
+          <View style={styles.scanActions}>
+            <ActionButton
+              colors={colors}
+              label="Chụp ảnh"
+              accessibilityLabel="Chụp ảnh toa thuốc"
+              disabled={isScanning}
+              onPress={() => scan('camera')}
+            />
+            <ActionButton
+              colors={colors}
+              label="Chọn ảnh"
+              accessibilityLabel="Chọn ảnh toa thuốc từ thư viện"
+              disabled={isScanning}
+              onPress={() => scan('gallery')}
+            />
+          </View>
+          {isScanning ? (
+            <ActivityIndicator
+              accessibilityLabel="Đang đọc chữ trên ảnh"
+              color={colors.primary}
+            />
+          ) : null}
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Chữ đọc được (sửa nếu sai)
+          </Text>
+          <TextInput
+            accessibilityLabel="Nội dung toa thuốc"
+            autoCorrect={false}
+            multiline
+            spellCheck={false}
+            onChangeText={value =>
+              setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH))
+            }
+            placeholder={
+              '1. Paracetamol 500mg  10 viên\nNgày uống 2 lần, mỗi lần 1 viên'
+            }
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.outline,
+                color: colors.text,
+              },
+            ]}
+            textAlignVertical="top"
+            value={rawText}
+          />
+          <Text style={[styles.counter, { color: colors.textMuted }]}>
+            {rawText.length}/{MAX_OCR_TEXT_LENGTH}
+          </Text>
+          <PrimaryButton
+            colors={colors}
+            label="Tách thành danh sách thuốc"
+            accessibilityLabel="Tách danh sách thuốc"
+            onPress={split}
+          />
+          {aiAvailable ? (
+            <View style={[styles.aiBox, { borderColor: colors.border }]}>
+              <Text style={[styles.helper, { color: colors.textSecondary }]}>
+                Đơn viết tay hoặc khó đọc? Có thể nhờ AI tách. Chỉ phần chữ được
+                gửi đi, đã bỏ các dòng họ tên, tuổi, địa chỉ.
+              </Text>
+              <Pressable
+                accessibilityLabel="Đồng ý cho phép AI xử lý dữ liệu y tế"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consentGiven }}
+                onPress={() => setConsentGiven(current => !current)}
+                style={({ pressed }) => [
+                  styles.consentRow,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.checkbox,
+                    {
+                      borderColor: consentGiven
+                        ? colors.primary
+                        : colors.outline,
+                      backgroundColor: consentGiven
+                        ? colors.primary
+                        : colors.surface,
+                    },
+                  ]}
+                >
+                  {consentGiven ? (
+                    <Glyph name="check" color={colors.onPrimary} size={16} />
+                  ) : null}
+                </View>
+                <Text style={[styles.consentText, { color: colors.text }]}>
+                  Tôi đồng ý gửi nội dung đơn cho AI để tách thuốc.
+                </Text>
+              </Pressable>
+              <ActionButton
+                colors={colors}
+                label={isParsing ? 'Đang phân tích…' : 'Phân tích bằng AI'}
+                accessibilityLabel="Phân tích toa thuốc"
+                disabled={isParsing}
+                onPress={analyzeWithAi}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {error ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.feedback, { color: colors.error }]}
+          >
+            {error}
+          </Text>
+        ) : null}
+        {notice ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.feedback, { color: colors.success }]}
+          >
+            {notice}
+          </Text>
+        ) : null}
+
+        {hasSplit ? (
+          <View style={[styles.card, cardSurface(colors)]}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.sectionTitle, { color: colors.text }]}
+            >
+              2. Rà lại từng thuốc
+            </Text>
+            <View
+              style={[styles.caution, { backgroundColor: colors.warningSoft }]}
+            >
+              <Glyph name="warning" color={colors.warning} size={18} />
+              <Text style={[styles.cautionText, { color: colors.warning }]}>
+                Đối chiếu với đơn giấy trước khi lưu. MediCare chỉ chép lại đơn,
+                không tự kê liều.
+              </Text>
+            </View>
+            {items.length === 0 ? (
+              <Text style={[styles.helper, { color: colors.textSecondary }]}>
+                Chưa nhận ra thuốc nào. Sửa nội dung ở trên rồi tách lại, hoặc
+                thêm từng thuốc.
+              </Text>
+            ) : null}
+            {items.map((item, index) => (
+              <DraftCard
+                key={item.key}
+                colors={colors}
+                number={index + 1}
+                item={item}
+                showProblem={showProblems}
+                onChange={patch => update(item.key, patch)}
+                onRemove={() => remove(item.key)}
+              />
+            ))}
+            {!allSaved ? (
+              <ActionButton
+                colors={colors}
+                label="Thêm thuốc"
+                accessibilityLabel="Thêm thuốc khác"
+                icon="plus"
+                disabled={isSaving}
+                onPress={add}
+              />
+            ) : null}
+            {allSaved ? (
+              onDone ? (
+                <PrimaryButton
+                  colors={colors}
+                  label="Xem lịch thuốc"
+                  accessibilityLabel="Xem lịch thuốc"
+                  onPress={onDone}
+                />
+              ) : null
+            ) : items.length > 0 ? (
+              <PrimaryButton
+                colors={colors}
+                label={isSaving ? 'Đang lưu…' : `Lưu ${unsaved} thuốc vào lịch`}
+                accessibilityLabel="Lưu các thuốc đã xác nhận"
+                disabled={isSaving || !profileId}
+                busy={isSaving}
+                onPress={saveAll}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+function DraftCard({
+  colors,
+  number,
+  item,
+  showProblem,
+  onChange,
+  onRemove,
+}: {
+  colors: MediCareColors;
+  number: number;
+  item: Item;
+  showProblem: boolean;
+  onChange: (patch: Partial<OcrDraft>) => void;
+  onRemove: () => void;
+}) {
+  const { draft, status } = item;
+  const suffix = ` (thuốc ${number})`;
+  const problem = showProblem ? draftProblem(draft) : null;
+
+  if (status === 'saved') {
+    return (
+      <View
+        style={[
+          styles.draft,
+          styles.savedDraft,
+          { borderColor: colors.border, backgroundColor: colors.successSoft },
+        ]}
+      >
+        <Glyph name="check" color={colors.success} size={18} />
+        <Text style={[styles.savedText, { color: colors.success }]}>
+          {draft.medicineName.trim()} · Đã lưu
+        </Text>
+      </View>
     );
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: colors.background }}
+    <View
+      style={[
+        styles.draft,
+        {
+          borderColor:
+            status === 'failed' || problem ? colors.error : colors.outline,
+        },
+      ]}
     >
-      <Pressable
-        accessibilityLabel="Quay lại"
-        accessibilityRole="button"
-        onPress={onBack}
-        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-      >
-        <Glyph name="arrowLeft" color={colors.text} size={22} />
-      </Pressable>
-      <View style={styles.titleRow}>
-        <View style={styles.titleBody}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            Phân tích toa thuốc
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Kiểm tra lại kết quả AI trước khi lưu vào lịch thuốc
-          </Text>
-        </View>
-        <View
-          style={[styles.iconBadge, { backgroundColor: colors.primarySoft }]}
-        >
-          <Glyph name="medicine" color={colors.primary} size={24} />
-        </View>
-      </View>
-
-      <View style={[styles.card, cardSurface(colors)]}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          Nội dung toa thuốc
-        </Text>
-        <Text style={[styles.helper, { color: colors.textSecondary }]}>
-          Dán văn bản OCR hoặc nhập thủ công nội dung trên toa.
-        </Text>
-        <View style={styles.scanActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Chụp ảnh toa thuốc"
-            disabled={isScanning}
-            onPress={() => scan('camera')}
-            style={({ pressed }) => [
-              styles.scanButton,
-              { borderColor: colors.primary },
-              isScanning && styles.disabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.scanButtonText, { color: colors.primary }]}>
-              Chụp ảnh
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Chọn ảnh toa thuốc từ thư viện"
-            disabled={isScanning}
-            onPress={() => scan('gallery')}
-            style={({ pressed }) => [
-              styles.scanButton,
-              { borderColor: colors.outline },
-              isScanning && styles.disabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text
-              style={[styles.scanButtonText, { color: colors.textSecondary }]}
-            >
-              Thư viện
-            </Text>
-          </Pressable>
-        </View>
-        <TextInput
-          accessibilityLabel="Nội dung toa thuốc"
-          multiline
-          onChangeText={value =>
-            setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH))
-          }
-          placeholder="Ví dụ: Paracetamol 500mg, uống 1 viên ngày 2 lần..."
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.textArea,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.outline,
-              color: colors.text,
-            },
-          ]}
-          textAlignVertical="top"
-          value={rawText}
-        />
-        <Text style={[styles.counter, { color: colors.textMuted }]}>
-          {rawText.length}/{MAX_OCR_TEXT_LENGTH}
+      <View style={styles.draftHeader}>
+        <Text style={[styles.draftTitle, { color: colors.text }]}>
+          Thuốc {number}
+          {status === 'saving' ? ' · Đang lưu' : ''}
+          {status === 'failed' ? ' · Chưa lưu được' : ''}
         </Text>
         <Pressable
-          accessibilityLabel="Đồng ý cho phép AI xử lý dữ liệu y tế"
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: consentGiven }}
-          onPress={() => setConsentGiven(current => !current)}
-          style={({ pressed }) => [
-            styles.consentRow,
-            pressed && styles.pressed,
-          ]}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              {
-                borderColor: consentGiven ? colors.primary : colors.outline,
-                backgroundColor: consentGiven
-                  ? colors.primary
-                  : colors.background,
-              },
-            ]}
-          >
-            {consentGiven ? (
-              <Glyph name="check" color={colors.onPrimary} size={16} />
-            ) : null}
-          </View>
-          <Text style={[styles.consentText, { color: colors.text }]}>
-            Tôi đồng ý cho phép AI xử lý dữ liệu y tế để gợi ý thuốc.
-          </Text>
-        </Pressable>
-        <Pressable
+          accessibilityLabel={`Bỏ thuốc ${number}`}
           accessibilityRole="button"
-          accessibilityLabel="Phân tích toa thuốc"
-          disabled={isParsing}
-          onPress={analyze}
+          hitSlop={8}
+          onPress={onRemove}
           style={({ pressed }) => [
-            styles.primaryButton,
-            { backgroundColor: colors.primary },
-            isParsing && styles.disabled,
+            styles.removeButton,
             pressed && styles.pressed,
           ]}
         >
-          {isParsing ? (
-            <ActivityIndicator color={colors.onPrimary} />
-          ) : (
-            <Text style={[styles.buttonText, { color: colors.onPrimary }]}>
-              Phân tích bằng AI
-            </Text>
-          )}
+          <Text style={[styles.removeText, { color: colors.error }]}>Bỏ</Text>
         </Pressable>
       </View>
-
-      {error ? (
-        <Text style={[styles.feedback, { color: colors.error }]}>{error}</Text>
-      ) : null}
-      {notice ? (
-        <Text style={[styles.feedback, { color: colors.success }]}>
-          {notice}
+      {draft.needsReview ? (
+        <Text style={[styles.helper, { color: colors.warning }]}>
+          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
         </Text>
       ) : null}
-
-      {parsed.length > 0 ? (
-        <View style={[styles.card, cardSurface(colors)]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Kiểm tra kết quả
-          </Text>
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>
-            AI chỉ hỗ trợ nhập liệu. Hãy xác nhận với bác sĩ trước khi sử dụng
-            thuốc.
-          </Text>
-          {parsed.map((item, index) => (
-            <MedicationResult
-              key={`${index}-${item.medicineName}`}
-              colors={colors}
-              item={item}
-              index={index}
-              status={saveStatuses[index] || 'pending'}
-              onChange={patch => updateMedication(index, patch)}
-            />
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Lưu các thuốc đã xác nhận"
-            disabled={isSaving || !profileId}
-            onPress={saveAll}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              { backgroundColor: colors.primary },
-              (isSaving || !profileId) && styles.disabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            {isSaving ? (
-              <ActivityIndicator color={colors.onPrimary} />
-            ) : (
-              <Text style={[styles.buttonText, { color: colors.onPrimary }]}>
-                Lưu vào lịch thuốc
-              </Text>
-            )}
-          </Pressable>
-        </View>
-      ) : null}
-    </ScrollView>
-  );
-}
-
-type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
-
-function MedicationResult({
-  colors,
-  item,
-  index,
-  status,
-  onChange,
-}: {
-  colors: MediCareColors;
-  item: ParsedMedication;
-  index: number;
-  status: SaveStatus;
-  onChange: (patch: Partial<ParsedMedication>) => void;
-}) {
-  return (
-    <View style={[styles.result, { borderColor: colors.outline }]}>
-      <View style={styles.resultHeader}>
-        <Text style={[styles.resultTitle, { color: colors.text }]}>
-          Thuốc {index + 1}
-        </Text>
-        <Text
-          style={[
-            styles.status,
-            {
-              color:
-                status === 'failed'
-                  ? colors.error
-                  : status === 'saved'
-                  ? colors.success
-                  : colors.textMuted,
-            },
-          ]}
-        >
-          {saveStatusLabel(status)}
-        </Text>
-      </View>
       <Field
         colors={colors}
         label="Tên thuốc *"
-        value={item.medicineName}
+        accessibilityLabel={`Tên thuốc${suffix}`}
+        maxLength={200}
+        value={draft.medicineName}
         onChangeText={medicineName => onChange({ medicineName })}
       />
       <Field
         colors={colors}
-        label="Liều dùng"
-        value={item.dosage || ''}
-        onChangeText={dosage => onChange({ dosage })}
+        label="Liều mỗi lần"
+        accessibilityLabel={`Liều mỗi lần${suffix}`}
+        maxLength={100}
+        placeholder="Ví dụ: 1 viên, 5ml"
+        value={draft.dosage}
+        // A typed dose replaces the parsed number and unit.
+        onChangeText={dosage =>
+          onChange({ dosage, doseQuantity: undefined, doseUnit: undefined })
+        }
+      />
+      <Text style={[styles.label, { color: colors.textSecondary }]}>
+        Số lần mỗi ngày
+      </Text>
+      <View style={styles.chips}>
+        {TIMES_PER_DAY_CHOICES.map(times => (
+          <Chip
+            key={times}
+            colors={colors}
+            label={`${times} lần`}
+            accessibilityLabel={`Thuốc ${number}: ${times} lần mỗi ngày`}
+            selected={!draft.asNeeded && draft.timesPerDay === times}
+            onPress={() =>
+              onChange({
+                timesPerDay: times,
+                asNeeded: false,
+                timeSlots: slotsFor(times),
+                needsReview: false,
+              })
+            }
+          />
+        ))}
+        <Chip
+          colors={colors}
+          label="Khi cần"
+          accessibilityLabel={`Thuốc ${number}: dùng khi cần`}
+          selected={draft.asNeeded}
+          onPress={() =>
+            onChange({
+              asNeeded: true,
+              timesPerDay: undefined,
+              timeSlots: [],
+              needsReview: false,
+            })
+          }
+        />
+      </View>
+      {!draft.asNeeded && draft.timesPerDay ? (
+        <Field
+          // Remount when the count changes so the default times show again.
+          key={`slots-${draft.timesPerDay}`}
+          colors={colors}
+          label="Giờ nhắc uống"
+          accessibilityLabel={`Giờ nhắc uống${suffix}`}
+          defaultValue={draft.timeSlots.join(', ')}
+          placeholder="08:00, 20:00"
+          onChangeText={value => onChange({ timeSlots: parseTimeSlots(value) })}
+        />
+      ) : null}
+      <Field
+        colors={colors}
+        label="Số ngày dùng"
+        accessibilityLabel={`Số ngày dùng${suffix}`}
+        keyboardType="number-pad"
+        maxLength={3}
+        placeholder="Để trống nếu chưa rõ"
+        value={draft.durationDays ? String(draft.durationDays) : ''}
+        onChangeText={value => {
+          const days = Number(value.replace(/\D/g, ''));
+          onChange({ durationDays: days > 0 ? days : undefined });
+        }}
       />
       <Field
         colors={colors}
-        label="Ghi chú"
-        value={item.notes || ''}
-        onChangeText={notes => onChange({ notes })}
+        label="Ghi chú theo đơn"
+        accessibilityLabel={`Ghi chú${suffix}`}
+        maxLength={2000}
         multiline
+        value={draft.notes}
+        onChangeText={notes => onChange({ notes })}
       />
-      {item.frequencyRequiresReview ? (
-        <Text style={[styles.review, { color: colors.error }]}>
-          Cần xác nhận lại tần suất: {item.frequencySource || 'chưa xác định'}.
+      {problem ? (
+        <Text
+          accessibilityRole="alert"
+          style={[styles.helper, { color: colors.error }]}
+        >
+          {problem}
         </Text>
       ) : null}
     </View>
@@ -442,15 +652,20 @@ function MedicationResult({
 function Field({
   colors,
   label,
-  value,
-  onChangeText,
+  accessibilityLabel,
   multiline,
+  ...input
 }: {
   colors: MediCareColors;
   label: string;
-  value: string;
-  onChangeText: (value: string) => void;
+  accessibilityLabel: string;
   multiline?: boolean;
+  value?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  maxLength?: number;
+  keyboardType?: 'number-pad';
+  onChangeText: (value: string) => void;
 }) {
   return (
     <View style={styles.field}>
@@ -458,9 +673,9 @@ function Field({
         {label}
       </Text>
       <TextInput
-        accessibilityLabel={label}
+        {...input}
+        accessibilityLabel={accessibilityLabel}
         multiline={multiline}
-        onChangeText={onChangeText}
         placeholderTextColor={colors.textMuted}
         style={[
           styles.input,
@@ -471,104 +686,153 @@ function Field({
           },
           multiline && styles.multiline,
         ]}
-        value={value}
+        textAlignVertical={multiline ? 'top' : 'center'}
       />
     </View>
   );
 }
 
-function normalizeFrequency(value?: string): MedicationFrequency {
-  switch (value) {
-    case 'ONCE_DAILY':
-    case 'TWICE_DAILY':
-    case 'THREE_TIMES_DAILY':
-    case 'WEEKLY':
-    case 'DAILY':
-    case 'EVERY_OTHER_DAY':
-    case 'SPECIFIC_DAYS':
-    case 'AS_NEEDED':
-    case 'CUSTOM':
-      return value;
-    default:
-      return 'CUSTOM';
-  }
-}
-
-function mergeNotes(frequencySource?: string, notes?: string) {
+function Chip({
+  colors,
+  label,
+  accessibilityLabel,
+  selected,
+  onPress,
+}: {
+  colors: MediCareColors;
+  label: string;
+  accessibilityLabel: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
   return (
-    [
-      frequencySource ? `Tần suất OCR: ${frequencySource}` : null,
-      notes?.trim() || null,
-    ]
-      .filter(Boolean)
-      .join('\n') || undefined
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.chip,
+        {
+          borderColor: selected ? colors.primary : colors.outline,
+          backgroundColor: selected ? colors.primarySoft : colors.surface,
+        },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text
+        style={[
+          styles.chipText,
+          { color: selected ? colors.primary : colors.text },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
-function saveStatusLabel(status: SaveStatus) {
-  return status === 'saving'
-    ? 'Đang lưu'
-    : status === 'saved'
-    ? 'Đã lưu'
-    : status === 'failed'
-    ? 'Lỗi, thử lại'
-    : 'Chưa lưu';
+function ActionButton({
+  colors,
+  label,
+  accessibilityLabel,
+  icon,
+  disabled,
+  onPress,
+}: {
+  colors: MediCareColors;
+  label: string;
+  accessibilityLabel: string;
+  icon?: 'plus';
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.actionButton,
+        { borderColor: colors.primary },
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      {icon ? <Glyph name={icon} color={colors.primary} size={18} /> : null}
+      <Text style={[styles.actionText, { color: colors.primary }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function PrimaryButton({
+  colors,
+  label,
+  accessibilityLabel,
+  disabled,
+  busy,
+  onPress,
+}: {
+  colors: MediCareColors;
+  label: string;
+  accessibilityLabel: string;
+  disabled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled), busy }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.primaryButton,
+        { backgroundColor: colors.primary },
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+      ]}
+    >
+      {busy ? <ActivityIndicator color={colors.onPrimary} /> : null}
+      <Text style={[styles.primaryText, { color: colors.onPrimary }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
 function createBatchId() {
   return `rn-ocr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function addDays(start: string, days: number) {
-  const date = new Date(`${start}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  backButton: { width: 48, height: 48, justifyContent: 'center' },
-  backText: { fontSize: 36, lineHeight: 40 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  titleBody: { flex: 1 },
-  title: typography.headline,
-  subtitle: { ...typography.bodySmall, marginTop: spacing.xs },
-  iconBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   sectionTitle: typography.title,
-  helper: typography.bodySmall,
-  scanActions: { flexDirection: 'row', gap: spacing.sm },
-  scanButton: {
-    minHeight: 48,
-    flex: 1,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  scanButtonText: typography.label,
+  helper: { ...typography.bodySmall, flexShrink: 1 },
+  privacyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  scanActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  label: typography.label,
   textArea: {
-    minHeight: 156,
+    ...typography.body,
+    minHeight: 140,
     borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.sm,
-    fontSize: 15,
-    lineHeight: 22,
   },
   counter: { ...typography.bodySmall, textAlign: 'right' },
+  aiBox: {
+    borderTopWidth: 1,
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    gap: spacing.sm,
+  },
   consentRow: {
     minHeight: 48,
     flexDirection: 'row',
@@ -584,43 +848,81 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   consentText: { ...typography.bodySmall, flex: 1 },
-  primaryButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-  },
-  buttonText: typography.label,
   feedback: typography.bodySmall,
-  result: {
+  caution: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+  },
+  cautionText: { ...typography.bodySmall, flex: 1 },
+  draft: {
     borderWidth: 1,
     borderRadius: radius.md,
     padding: spacing.sm,
     gap: spacing.sm,
   },
-  resultHeader: {
+  savedDraft: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
+  savedText: { ...typography.label, flex: 1 },
+  draftHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
-  resultTitle: typography.label,
-  status: typography.bodySmall,
+  draftTitle: { ...typography.label, flex: 1 },
+  removeButton: {
+    minHeight: 48,
+    minWidth: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeText: typography.label,
   field: { gap: spacing.xs },
-  label: typography.label,
   input: {
+    ...typography.body,
     minHeight: 48,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm,
-    fontSize: 15,
   },
-  multiline: {
-    minHeight: 76,
-    paddingTop: spacing.sm,
-    textAlignVertical: 'top',
+  multiline: { minHeight: 76, paddingTop: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  chip: {
+    minHeight: 48,
+    minWidth: 64,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  review: typography.bodySmall,
+  chipText: typography.label,
+  actionButton: {
+    paddingVertical: spacing.xs,
+    minHeight: 48,
+    flexGrow: 1,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  actionText: typography.label,
+  primaryButton: {
+    paddingVertical: spacing.xs,
+    minHeight: 52,
+    flexDirection: 'row',
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  primaryText: typography.label,
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.55 },
 });
