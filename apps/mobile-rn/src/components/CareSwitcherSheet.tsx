@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 type FamilyGroup = { summary: FamilySummary; detail: FamilyDetail | null };
 
@@ -86,6 +88,9 @@ export function CareSwitcherSheet({
   /** Opens family management, optionally straight into create or join. */
   onManageFamilies: (action?: 'create' | 'join') => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  // Side-by-side buttons wrap badly once text is large.
+  const stackActions = fontScale >= 1.3;
   const [groups, setGroups] = useState<FamilyGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -289,6 +294,7 @@ export function CareSwitcherSheet({
                             ]}
                           >
                             <Text
+                              maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
                               style={[
                                 styles.initials,
                                 { color: colors.primary },
@@ -344,7 +350,7 @@ export function CareSwitcherSheet({
             ))}
           </ScrollView>
 
-          <View style={styles.manageRow}>
+          <View style={[styles.manageRow, stackActions && styles.manageColumn]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Tạo gia đình"
@@ -472,6 +478,7 @@ const styles = StyleSheet.create({
   error: { ...typography.bodySmall },
   empty: { ...typography.bodySmall },
   manageRow: { flexDirection: 'row', gap: spacing.sm },
+  manageColumn: { flexDirection: 'column' },
   footnote: {
     ...typography.bodySmall,
     fontSize: 12,

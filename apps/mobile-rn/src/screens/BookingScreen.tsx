@@ -64,6 +64,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { formatRelativeTime } from '../ui/relativeTime';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 // Static button fill for StyleSheet; the app ships one tested light palette.
 const lightColors = getColors('light');
@@ -759,7 +760,10 @@ function BookingForm({
         <View
           style={[styles.forAvatar, { backgroundColor: colors.primarySoft }]}
         >
-          <Text style={[styles.doctorInitials, { color: colors.primary }]}>
+          <Text
+            maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+            style={[styles.doctorInitials, { color: colors.primary }]}
+          >
             {doctorInitials(profileName || '?')}
           </Text>
         </View>
@@ -871,6 +875,7 @@ function BookingForm({
                   ]}
                 >
                   <Text
+                    maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
                     style={[styles.doctorInitials, { color: colors.primary }]}
                   >
                     {doctorInitials(doctor.fullName)}
@@ -1269,6 +1274,9 @@ function BookingCard({
   onOpenAction: (type: BookingActionDraft['type']) => void;
   onOpenConsultation: (booking: Booking) => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  // A fixed label column leaves one word per line once text is large.
+  const stackDetails = fontScale >= 1.3;
   const pending = booking.status === 'PENDING';
   const online = booking.requestType === 'ONLINE_CHAT';
   const approved = booking.status === 'APPROVED';
@@ -1323,8 +1331,17 @@ function BookingCard({
           style={[styles.detailBox, { backgroundColor: colors.surfaceLow }]}
         >
           {details.map(detail => (
-            <View key={detail.label} style={styles.detailRow}>
-              <Text style={[styles.detailLabel, { color: colors.textMuted }]}>
+            <View
+              key={detail.label}
+              style={[styles.detailRow, stackDetails && styles.detailStacked]}
+            >
+              <Text
+                style={[
+                  styles.detailLabel,
+                  stackDetails && styles.detailLabelStacked,
+                  { color: colors.textMuted },
+                ]}
+              >
                 {detail.label}
               </Text>
               <Text
@@ -1988,7 +2005,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   detailRow: { flexDirection: 'row', gap: spacing.sm },
+  detailStacked: { flexDirection: 'column', gap: 0 },
   detailLabel: { ...typography.bodySmall, width: 104 },
+  detailLabelStacked: { width: 'auto' },
   detailValue: { ...typography.bodySmall, flex: 1, minWidth: 0 },
   decision: { gap: spacing.xs, marginTop: spacing.sm },
   eyebrow: typography.bodySmall,

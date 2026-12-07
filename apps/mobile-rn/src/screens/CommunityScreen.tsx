@@ -50,6 +50,7 @@ import { GroupRequestScreen } from './GroupRequestScreen';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { GroupChatScreen } from './GroupChatScreen';
 import { CommunityReportDialog } from '../components/CommunityReportDialog';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 function appendUniqueById<T extends { id: number }>(
   current: T[],
@@ -1681,7 +1682,10 @@ function PostCard({
         <View
           style={[styles.postAvatar, { backgroundColor: colors.primarySoft }]}
         >
-          <Text style={[styles.postAvatarText, { color: colors.primary }]}>
+          <Text
+            maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+            style={[styles.postAvatarText, { color: colors.primary }]}
+          >
             {author.charAt(0).toLocaleUpperCase('vi-VN')}
           </Text>
         </View>

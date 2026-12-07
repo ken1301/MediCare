@@ -124,3 +124,38 @@ it('shows counts, requests needing a reply and today’s visits in the queue', a
   // Handled requests belong on the schedule tab, not in the queue.
   expect(text).not.toContain('Ông Tư');
 });
+
+it('puts labels above values in the request details when text is large', async () => {
+  const dimensions = jest
+    .spyOn(require('react-native'), 'useWindowDimensions')
+    .mockReturnValue({ width: 412, height: 915, scale: 2.6, fontScale: 2 });
+  jest.mocked(getDoctorBookings).mockResolvedValue({
+    content: [booking({ id: 1, healthProfileName: 'Bé Na' })],
+    page: 0,
+    size: 30,
+    totalElements: 1,
+    totalPages: 1,
+    last: true,
+  });
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <BookingScreen
+        accessToken="synthetic"
+        colors={colors}
+        canEdit={false}
+        role="DOCTOR"
+        doctorView="queue"
+        onOpenConsultation={jest.fn()}
+      />,
+    );
+  });
+  const label = renderer.root
+    .findAllByType(Text)
+    .find(node => node.props.children === 'Hình thức');
+  const row = label!.parent!;
+  expect(
+    [row.props.style].flat(2).some(style => style?.flexDirection === 'column'),
+  ).toBe(true);
+  dimensions.mockRestore();
+});

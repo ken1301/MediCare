@@ -115,6 +115,27 @@ describe('CareSwitcherSheet', () => {
     expect(selected.props.accessibilityState.checked).toBe(true);
   });
 
+  it('stacks the create and join buttons when text is large', async () => {
+    const dimensions = jest
+      .spyOn(require('react-native'), 'useWindowDimensions')
+      .mockReturnValue({ width: 412, height: 915, scale: 2.6, fontScale: 2 });
+    const renderer = await render();
+    const create = renderer.root.findByProps({
+      accessibilityLabel: 'Tạo gia đình',
+    });
+    let row = create.parent;
+    while (row && typeof row.type !== 'string') row = row.parent;
+    while (
+      row &&
+      ![row.props.style].flat(2).some(st => st?.gap === 12 || st?.flexDirection)
+    )
+      row = row.parent;
+    expect(
+      [row!.props.style].flat(2).some(st => st?.flexDirection === 'column'),
+    ).toBe(true);
+    dimensions.mockRestore();
+  });
+
   it('opens family management straight into create or join', async () => {
     const onManageFamilies = jest.fn();
     const renderer = await render(jest.fn(), onManageFamilies);

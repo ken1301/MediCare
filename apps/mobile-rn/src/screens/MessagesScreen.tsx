@@ -26,6 +26,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 export function MessagesScreen({
   accessToken,
@@ -425,6 +426,7 @@ function BookingSection({
                 ]}
               >
                 <Text
+                  maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
                   style={[
                     styles.avatarText,
                     { color: domainColors.communication.primary },

@@ -38,6 +38,7 @@ import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
 import { pickImageDocument } from '../native/documentPicker';
 import { FamilyManagementScreen } from './FamilyManagementScreen';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 type FamilySection = 'members' | 'medicine' | 'chat';
 
@@ -854,6 +855,7 @@ function MemberCard({
         ]}
       >
         <Text
+          maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
           style={[
             styles.memberInitials,
             { color: selected ? colors.onPrimary : colors.primary },

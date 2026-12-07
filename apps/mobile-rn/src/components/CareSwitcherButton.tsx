@@ -9,6 +9,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { initialsOf } from './CareSwitcherSheet';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 /** The one place a person sees and changes whose health data is on screen. */
 export function CareSwitcherButton({
@@ -39,7 +40,10 @@ export function CareSwitcherButton({
       ]}
     >
       <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-        <Text style={[styles.initials, { color: colors.primary }]}>
+        <Text
+          maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+          style={[styles.initials, { color: colors.primary }]}
+        >
           {initialsOf(profileName)}
         </Text>
       </View>

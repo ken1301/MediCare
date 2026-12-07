@@ -30,6 +30,7 @@ import { Glyph } from '../ui/Glyph';
 import { radius, spacing, typography } from '../theme/tokens';
 import { canSeeAiChatEntry } from '../navigation/guards';
 import { CareSwitcherButton } from '../components/CareSwitcherButton';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 type HomeScreenProps = {
   colors: MediCareColors;
@@ -223,7 +224,10 @@ function PatientHomeScreen({
             <View
               style={[styles.unreadBadge, { backgroundColor: colors.error }]}
             >
-              <Text style={[styles.unreadText, { color: colors.onPrimary }]}>
+              <Text
+                maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+                style={[styles.unreadText, { color: colors.onPrimary }]}
+              >
                 {unreadCount > 99 ? '99+' : unreadCount}
               </Text>
             </View>

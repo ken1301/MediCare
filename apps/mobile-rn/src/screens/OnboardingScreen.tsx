@@ -20,6 +20,7 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 
 const houseLogo = require('../assets/medicare_logo_house.png');
 
@@ -230,7 +231,10 @@ function SlidePreview({ colors, id }: { colors: MediCareColors; id: SlideId }) {
             { backgroundColor: colors.primarySoft },
           ]}
         >
-          <Text style={[styles.previewInitials, { color: colors.primary }]}>
+          <Text
+            maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+            style={[styles.previewInitials, { color: colors.primary }]}
+          >
             TM
           </Text>
         </View>
@@ -283,7 +287,10 @@ function PreviewRow({
       <View
         style={[styles.previewAvatar, { backgroundColor: colors.primarySoft }]}
       >
-        <Text style={[styles.previewInitials, { color: colors.primary }]}>
+        <Text
+          maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+          style={[styles.previewInitials, { color: colors.primary }]}
+        >
           {initials}
         </Text>
       </View>
