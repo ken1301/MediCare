@@ -105,7 +105,7 @@ public class AiChatPolicyService {
 
         AiChatAuthorization authorization = authorizeRequest(user, mode, profileId);
         if (!sameConsent(session.getMessageConsent(), authorization.messageConsent())
-                || !sameConsent(session.getProfileConsent(), authorization.profileConsent())
+                || !sameOptionalConsent(session.getProfileConsent(), authorization.profileConsent())
                 || !Objects.equals(session.getNoticeVersion(), sessionNoticeVersion(authorization))) {
             throw new AiChatContextMismatchException();
         }
@@ -161,6 +161,14 @@ public class AiChatPolicyService {
     private boolean sameConsent(AiChatConsent sessionConsent, AiChatConsent activeConsent) {
         return sessionConsent != null && activeConsent != null
                 && Objects.equals(sessionConsent.getId(), activeConsent.getId());
+    }
+
+    /** A GENERAL session has no profile consent, and neither does its request. */
+    private boolean sameOptionalConsent(AiChatConsent sessionConsent, AiChatConsent activeConsent) {
+        if (sessionConsent == null || activeConsent == null) {
+            return sessionConsent == null && activeConsent == null;
+        }
+        return sameConsent(sessionConsent, activeConsent);
     }
 
     private String sessionNoticeVersion(AiChatAuthorization authorization) {
