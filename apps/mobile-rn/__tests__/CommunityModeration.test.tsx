@@ -3,6 +3,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import { Alert } from 'react-native';
 import {
   approveCommunityPost,
+  createCommunityPost,
   getCommunityGroupPreview,
   getCommunityPostComments,
   getCommunityPosts,
@@ -14,6 +15,7 @@ import {
   getPendingCommunityPosts,
   joinCommunityGroup,
   rejectCommunityPost,
+  reportCommunityPost,
 } from '../src/api/community';
 import { CommunityScreen } from '../src/screens/CommunityScreen';
 import { getGroupChatMessages } from '../src/api/groupChat';
@@ -141,7 +143,7 @@ describe('community host moderation', () => {
     (getMyCommunityPosts as jest.Mock).mockResolvedValue(emptyPage);
     (getDiscoverCommunityGroups as jest.Mock).mockResolvedValue(emptyPage);
     (joinCommunityGroup as jest.Mock).mockResolvedValue(undefined);
-    (updateCommunityPost as jest.Mock).mockResolvedValue(undefined);
+    (updateCommunityPost as jest.Mock).mockResolvedValue(pendingPost);
     (deleteCommunityPost as jest.Mock).mockResolvedValue(undefined);
     jest.mocked(getGroupChatMessages).mockResolvedValue(emptyPage);
   });
@@ -513,6 +515,70 @@ describe('community host moderation', () => {
       52,
       expect.objectContaining({ content: 'Đã bổ sung nguồn' }),
     );
+  });
+
+  it('opens My Posts with a pending confirmation as soon as the post is sent', async () => {
+    jest.mocked(createCommunityPost).mockResolvedValue(pendingPost);
+    const renderer = await openGroupCommunity();
+    const find = (accessibilityLabel: string) =>
+      renderer.root.findByProps({ accessibilityLabel });
+    await ReactTestRenderer.act(() => find('Tạo bài viết').props.onPress());
+    await ReactTestRenderer.act(() => {
+      find('Tiêu đề').props.onChangeText(pendingPost.title);
+      find('Nội dung').props.onChangeText(pendingPost.content);
+    });
+    await ReactTestRenderer.act(async () => {
+      await find('Gửi bài viết').props.onPress();
+    });
+    expect(find('Bài của tôi').props.accessibilityState.selected).toBe(true);
+    expect(getMyCommunityPosts).toHaveBeenCalledWith('access-token', 9);
+    expect(JSON.stringify(renderer.toJSON())).toContain(
+      'Bài đã gửi và đang chờ duyệt.',
+    );
+  });
+
+  it('keeps every report reason available and submits the confirmed choice', async () => {
+    const post = { ...pendingPost, authorId: 99, status: 'APPROVED' };
+    jest
+      .mocked(getCommunityPosts)
+      .mockResolvedValue({ ...emptyPage, content: [post] });
+    const renderer = await openGroupCommunity();
+    const alert = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_heading, _copy, buttons) => {
+        buttons?.find(button => button.text === 'Báo cáo')?.onPress?.();
+      });
+    try {
+      await ReactTestRenderer.act(() =>
+        renderer.root
+          .findByProps({ accessibilityLabel: `Tùy chọn bài ${post.title}` })
+          .props.onPress(),
+      );
+    } finally {
+      alert.mockRestore();
+    }
+    for (const label of [
+      'Spam',
+      'Thông tin sai lệch',
+      'Nội dung không phù hợp',
+    ]) {
+      const option = renderer.root.findByProps({ accessibilityLabel: label });
+      await ReactTestRenderer.act(() => option.props.onPress());
+      expect(option.props.accessibilityState.checked).toBe(true);
+    }
+    expect(reportCommunityPost).not.toHaveBeenCalled();
+    const submit = renderer.root.findByProps({
+      accessibilityLabel: 'Gửi báo cáo',
+    });
+    await ReactTestRenderer.act(async () => {
+      await submit.props.onPress();
+    });
+    expect(reportCommunityPost).toHaveBeenCalledWith(
+      'access-token',
+      post.id,
+      'Nội dung không phù hợp',
+    );
+    expect(JSON.stringify(renderer.toJSON())).toContain('Đã gửi báo cáo');
   });
 
   it('confirms before deleting an own post', async () => {

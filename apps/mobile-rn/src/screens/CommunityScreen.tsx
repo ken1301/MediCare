@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   BackHandler,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,8 +25,6 @@ import {
   getPendingCommunityPosts,
   joinCommunityGroup,
   rejectCommunityPost,
-  reportCommunityComment,
-  reportCommunityPost,
   toggleCommunityPostLike,
   updateCommunityPost,
   type CommunityComment,
@@ -48,6 +47,7 @@ import { CommunityArticlesScreen } from './CommunityArticlesScreen';
 import { GroupRequestScreen } from './GroupRequestScreen';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { GroupChatScreen } from './GroupChatScreen';
+import { CommunityReportDialog } from '../components/CommunityReportDialog';
 
 function appendUniqueById<T extends { id: number }>(
   current: T[],
@@ -110,6 +110,14 @@ export function CommunityScreen({
   const [isPostsLoading, setPostsLoading] = useState(false);
   const [isFormOpen, setFormOpen] = useState(false);
   const [isSaving, setSaving] = useState(false);
+  const detailScroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const [publicationNotice, setPublicationNotice] = useState<string | null>(
+    null,
+  );
+  const [reportTarget, setReportTarget] = useState<{
+    type: 'post' | 'comment';
+    id: number;
+  } | null>(null);
   const [actionId, setActionId] = useState<number | null>(null);
   const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
   const [comments, setComments] = useState<CommunityComment[]>([]);
@@ -459,12 +467,14 @@ export function CommunityScreen({
   }
 
   async function savePost() {
+    if (isSaving) return;
     if (!selectedGroup || !draft.title.trim() || !draft.content.trim()) {
       setError('Vui lòng nhập tiêu đề và nội dung bài viết.');
       return;
     }
     setSaving(true);
     setError(null);
+    Keyboard.dismiss();
     try {
       const payload = {
         ...draft,
@@ -472,12 +482,22 @@ export function CommunityScreen({
         content: draft.content.trim(),
         tags: draft.tags?.trim() || undefined,
       };
-      if (editingPostId !== null)
-        await updateCommunityPost(accessToken, editingPostId, payload);
-      else await createCommunityPost(accessToken, selectedGroup.id, payload);
+      const saved =
+        editingPostId !== null
+          ? await updateCommunityPost(accessToken, editingPostId, payload)
+          : await createCommunityPost(accessToken, selectedGroup.id, payload);
       setDraft({ title: '', content: '' });
       setEditingPostId(null);
       setFormOpen(false);
+      if (saved.status === 'PENDING_APPROVAL') {
+        setPublicationNotice('Bài đã gửi và đang chờ duyệt.');
+        detailScroll.current?.scrollTo({ y: 0, animated: false });
+        if (postMode !== 'mine') {
+          setSelectedPostId(null);
+          setPostMode('mine');
+          return;
+        }
+      }
       await loadPosts();
     } catch (requestError) {
       setError(
@@ -493,6 +513,7 @@ export function CommunityScreen({
   }
 
   function editPost(post: CommunityPost) {
+    setPublicationNotice(null);
     setEditingPostId(post.id);
     setDraft({
       title: post.title || '',
@@ -661,67 +682,6 @@ export function CommunityScreen({
     }
   }
 
-  function chooseReport(title: string, submit: (reason: string) => void) {
-    Alert.alert(title, 'Chọn lý do báo cáo', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Spam', onPress: () => submit('Spam hoặc quảng cáo') },
-      {
-        text: 'Thông tin sai lệch',
-        onPress: () => submit('Thông tin sức khỏe sai lệch'),
-      },
-      {
-        text: 'Nội dung không phù hợp',
-        onPress: () => submit('Nội dung không phù hợp'),
-      },
-    ]);
-  }
-
-  function reportPost(post: CommunityPost) {
-    chooseReport('Báo cáo bài viết', reason => {
-      submitPostReport(post.id, reason);
-    });
-  }
-
-  async function submitPostReport(postId: number, reason: string) {
-    setActionId(postId);
-    setError(null);
-    try {
-      await reportCommunityPost(accessToken, postId, reason);
-      setError('Đã gửi báo cáo bài viết.');
-    } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể gửi báo cáo bài viết.',
-      );
-    } finally {
-      setActionId(null);
-    }
-  }
-
-  function reportComment(comment: CommunityComment) {
-    chooseReport('Báo cáo bình luận', reason => {
-      submitCommentReport(comment.id, reason);
-    });
-  }
-
-  async function submitCommentReport(commentId: number, reason: string) {
-    setCommentSaving(true);
-    setCommentError(null);
-    try {
-      await reportCommunityComment(accessToken, commentId, reason);
-      setCommentError('Đã gửi báo cáo bình luận.');
-    } catch (requestError) {
-      setCommentError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể gửi báo cáo bình luận.',
-      );
-    } finally {
-      setCommentSaving(false);
-    }
-  }
-
   if (showGroupRequest && role === 'DOCTOR') {
     return (
       <GroupRequestScreen
@@ -807,6 +767,7 @@ export function CommunityScreen({
           onRetry={loadGroups}
           onSelect={group => {
             setSelectedGroup(group);
+            setPublicationNotice(null);
             setPostMode('feed');
           }}
           onJoin={join}
@@ -822,8 +783,10 @@ export function CommunityScreen({
 
   return (
     <ScrollView
+      ref={detailScroll}
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.detailContent}
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       <Pressable
@@ -881,6 +844,7 @@ export function CommunityScreen({
               accessibilityLabel="Tạo bài viết"
               accessibilityRole="button"
               onPress={() => {
+                setPublicationNotice(null);
                 setEditingPostId(null);
                 setDraft({ title: '', content: '' });
                 setFormOpen(true);
@@ -937,7 +901,10 @@ export function CommunityScreen({
                 item === 'feed' ? 'Bảng tin nhóm' : 'Bài của tôi'
               }
               accessibilityState={{ selected: postMode === item }}
-              onPress={() => setPostMode(item)}
+              onPress={() => {
+                setPublicationNotice(null);
+                setPostMode(item);
+              }}
               style={styles.feedTab}
             >
               <Text
@@ -1188,6 +1155,14 @@ export function CommunityScreen({
           ) : null}
         </View>
       ) : null}
+      {publicationNotice && postMode === 'mine' ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.sectionMeta, { color: colors.success }]}
+        >
+          {publicationNotice}
+        </Text>
+      ) : null}
       {!isModerationOpen && isFormOpen ? (
         <PostForm
           colors={colors}
@@ -1214,7 +1189,9 @@ export function CommunityScreen({
                 actionId={actionId}
                 onLike={like}
                 onOpenComments={openComments}
-                onReport={reportPost}
+                onReport={target =>
+                  setReportTarget({ type: 'post', id: target.id })
+                }
                 canManage={
                   currentUserId != null && post.authorId === currentUserId
                 }
@@ -1235,7 +1212,9 @@ export function CommunityScreen({
                   onChangeDraft={setCommentDraft}
                   onSave={saveComment}
                   onLoadMore={loadMoreComments}
-                  onReport={reportComment}
+                  onReport={target =>
+                    setReportTarget({ type: 'comment', id: target.id })
+                  }
                 />
               ) : null}
             </React.Fragment>
@@ -1267,6 +1246,14 @@ export function CommunityScreen({
               ? 'Bắt đầu chia sẻ kiến thức hoặc câu hỏi với thành viên nhóm.'
               : 'Bài viết sẽ hiển thị sau khi bạn tham gia nhóm.'
           }
+        />
+      ) : null}
+      {reportTarget ? (
+        <CommunityReportDialog
+          colors={colors}
+          target={reportTarget}
+          accessToken={accessToken}
+          onClose={() => setReportTarget(null)}
         />
       ) : null}
     </ScrollView>
@@ -1417,7 +1404,9 @@ function GroupLanding({
                     <Glyph name="community" color={colors.primary} size={24} />
                   </View>
                   <View style={styles.groupListBody}>
-                    <Text style={[styles.groupListName, { color: colors.text }]}>
+                    <Text
+                      style={[styles.groupListName, { color: colors.text }]}
+                    >
                       {group.name}
                     </Text>
                     {group.description ? (
