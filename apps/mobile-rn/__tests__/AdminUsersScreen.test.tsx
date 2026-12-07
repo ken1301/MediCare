@@ -1,5 +1,11 @@
 import React from 'react';
-import { Text } from 'react-native';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Text,
+} from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import {
   getAdminUserAuditLogs,
@@ -72,6 +78,7 @@ describe('ADMIN user management screen', () => {
       }
     });
     jest.resetAllMocks();
+    jest.restoreAllMocks();
   });
 
   it('loads paged users and requests the next page on demand', async () => {
@@ -126,6 +133,81 @@ describe('ADMIN user management screen', () => {
     expect(
       renderer.root.findAllByProps({
         children: 'Đã khóa tài khoản Jane Nguyen.',
+      }),
+    ).not.toHaveLength(0);
+  });
+
+  it('keeps Android role revocation available with the keyboard open and preserves the draft on Back', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const keyboardVisible = jest
+      .spyOn(Keyboard, 'isVisible')
+      .mockReturnValue(true);
+    const dismissKeyboard = jest
+      .spyOn(Keyboard, 'dismiss')
+      .mockImplementation(() => {});
+    const adminUser = { ...user, role: 'ADMIN' };
+    (getAdminUsers as jest.Mock).mockResolvedValue(page([adminUser]));
+    (updateAdminUserRole as jest.Mock).mockResolvedValue({
+      id: adminUser.id,
+      role: 'USER',
+    });
+    const renderer = await renderScreen();
+
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({
+          accessibilityLabel: 'Gỡ quyền quản trị cho Jane Nguyen',
+        })
+        .props.onPress();
+    });
+
+    expect(
+      renderer.root.findByType(KeyboardAvoidingView).props.behavior,
+    ).toBe('padding');
+    const heading = renderer.root.findByProps({
+      accessibilityRole: 'header',
+      children: 'Gỡ quyền quản trị',
+    });
+    expect(heading.parent).not.toBe(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Lý do thao tác bắt buộc',
+      }).parent,
+    );
+    const reasonInput = renderer.root.findByProps({
+      accessibilityLabel: 'Lý do thao tác bắt buộc',
+    });
+    await ReactTestRenderer.act(async () => {
+      reasonInput.props.onChangeText('  Kết thúc nhiệm vụ quản trị  ');
+    });
+
+    const modal = renderer.root.findByType(Modal);
+    await ReactTestRenderer.act(async () => modal.props.onRequestClose());
+    expect(dismissKeyboard).toHaveBeenCalled();
+    expect(renderer.root.findByType(Modal).props.visible).toBe(true);
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Lý do thao tác bắt buộc',
+      }).props.value,
+    ).toBe('  Kết thúc nhiệm vụ quản trị  ');
+
+    // Reopen the keyboard, then confirm while it is visible.
+    keyboardVisible.mockReturnValue(true);
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Xác nhận thao tác quản trị' })
+        .props.onPress();
+    });
+
+    expect(updateAdminUserRole).toHaveBeenCalledWith(
+      'admin-token',
+      adminUser.id,
+      'USER',
+      'Kết thúc nhiệm vụ quản trị',
+    );
+    expect(renderer.root.findByType(Modal).props.visible).toBe(false);
+    expect(
+      renderer.root.findAllByProps({
+        children: 'Đã gỡ quyền quản trị của Jane Nguyen.',
       }),
     ).not.toHaveLength(0);
   });

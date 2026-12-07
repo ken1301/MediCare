@@ -6,7 +6,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   getAdminUserAuditLogs,
   getAdminUsers,
@@ -643,122 +643,129 @@ export function AdminUsersScreen({
         transparent
         visible={pendingAction !== null}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalBackdrop}
-        >
-          <View
-            style={[
-              styles.modalCard,
-              compactModal && styles.modalCardCompact,
-              { backgroundColor: colors.surface },
-            ]}
+        <KeyboardAvoidingView behavior="padding" style={styles.modalKeyboard}>
+          <SafeAreaView
+            edges={['top', 'left', 'right']}
+            style={styles.modalBackdrop}
           >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              style={styles.modalBody}
-              contentContainerStyle={styles.modalBodyContent}
+            <View
+              style={[
+                styles.modalCard,
+                compactModal && styles.modalCardCompact,
+                { backgroundColor: colors.surface },
+              ]}
             >
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
+              <Text
+                accessibilityRole="header"
+                style={[styles.modalTitle, { color: colors.text }]}
+              >
                 {pendingAction ? actionTitle(pendingAction) : ''}
               </Text>
-              <Text
-                style={[
-                  styles.modalDescription,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                {pendingAction
-                  ? `${displayName(pendingAction.target)} · ${
-                      pendingAction.target.email
-                    }`
-                  : ''}
-              </Text>
-              <Text style={[styles.reasonLabel, { color: colors.text }]}>
-                Lý do thao tác <Text style={{ color: colors.error }}>*</Text>
-              </Text>
-              <TextInput
-                accessibilityLabel="Lý do thao tác bắt buộc"
-                editable={!submitting}
-                maxLength={500}
-                multiline
-                onChangeText={value => {
-                  setReason(value);
-                  setActionError(null);
-                }}
-                placeholder="Nhập lý do để lưu cùng lịch sử quản trị"
-                placeholderTextColor={colors.textMuted}
-                style={[
-                  styles.reasonInput,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: actionError ? colors.error : colors.outline,
-                    color: colors.text,
-                  },
-                ]}
-                textAlignVertical="top"
-                value={reason}
-              />
-              <Text style={[styles.reasonHint, { color: colors.textMuted }]}>
-                Bắt buộc · tối đa 500 ký tự
-              </Text>
-              {actionError ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.feedback, { color: colors.error }]}
-                >
-                  {actionError}
-                </Text>
-              ) : null}
-            </ScrollView>
-            <View style={styles.modalActions}>
-              <Pressable
-                accessibilityLabel="Hủy thao tác quản trị"
-                accessibilityRole="button"
-                disabled={submitting}
-                onPress={confirmCloseAction}
-                style={({ pressed }) => [
-                  styles.modalSecondary,
-                  { borderColor: colors.outline },
-                  pressed && styles.pressed,
-                  submitting && styles.disabled,
-                ]}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                style={styles.modalBody}
+                contentContainerStyle={styles.modalBodyContent}
               >
                 <Text
-                  style={[styles.buttonText, { color: colors.textSecondary }]}
+                  style={[
+                    styles.modalDescription,
+                    { color: colors.textSecondary },
+                  ]}
                 >
-                  Hủy
+                  {pendingAction
+                    ? `${displayName(pendingAction.target)} · ${
+                        pendingAction.target.email
+                      }`
+                    : ''}
                 </Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="Xác nhận thao tác quản trị"
-                accessibilityRole="button"
-                accessibilityState={{
-                  disabled:
-                    submitting || !reason.trim() || !currentAdminIsKnown,
-                }}
-                disabled={submitting || !reason.trim() || !currentAdminIsKnown}
-                onPress={submitAction}
-                style={({ pressed }) => [
-                  styles.modalPrimary,
-                  { backgroundColor: colors.primary },
-                  pressed && styles.pressed,
-                  (submitting || !reason.trim() || !currentAdminIsKnown) &&
-                    styles.disabled,
-                ]}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={colors.onPrimary} />
-                ) : (
+                <Text style={[styles.reasonLabel, { color: colors.text }]}>
+                  Lý do thao tác <Text style={{ color: colors.error }}>*</Text>
+                </Text>
+                <TextInput
+                  accessibilityLabel="Lý do thao tác bắt buộc"
+                  editable={!submitting}
+                  maxLength={500}
+                  multiline
+                  onChangeText={value => {
+                    setReason(value);
+                    setActionError(null);
+                  }}
+                  placeholder="Nhập lý do để lưu cùng lịch sử quản trị"
+                  placeholderTextColor={colors.textMuted}
+                  style={[
+                    styles.reasonInput,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: actionError ? colors.error : colors.outline,
+                      color: colors.text,
+                    },
+                  ]}
+                  textAlignVertical="top"
+                  value={reason}
+                />
+                <Text style={[styles.reasonHint, { color: colors.textMuted }]}>
+                  Bắt buộc · tối đa 500 ký tự
+                </Text>
+                {actionError ? (
                   <Text
-                    style={[styles.buttonText, { color: colors.onPrimary }]}
+                    accessibilityRole="alert"
+                    style={[styles.feedback, { color: colors.error }]}
                   >
-                    Xác nhận
+                    {actionError}
                   </Text>
-                )}
-              </Pressable>
+                ) : null}
+              </ScrollView>
+              <View style={styles.modalActions}>
+                <Pressable
+                  accessibilityLabel="Hủy thao tác quản trị"
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={confirmCloseAction}
+                  style={({ pressed }) => [
+                    styles.modalSecondary,
+                    { borderColor: colors.outline },
+                    pressed && styles.pressed,
+                    submitting && styles.disabled,
+                  ]}
+                >
+                  <Text
+                    style={[styles.buttonText, { color: colors.textSecondary }]}
+                  >
+                    Hủy
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityLabel="Xác nhận thao tác quản trị"
+                  accessibilityRole="button"
+                  accessibilityState={{
+                    disabled:
+                      submitting || !reason.trim() || !currentAdminIsKnown,
+                  }}
+                  disabled={
+                    submitting || !reason.trim() || !currentAdminIsKnown
+                  }
+                  onPress={submitAction}
+                  style={({ pressed }) => [
+                    styles.modalPrimary,
+                    { backgroundColor: colors.primary },
+                    pressed && styles.pressed,
+                    (submitting || !reason.trim() || !currentAdminIsKnown) &&
+                      styles.disabled,
+                  ]}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color={colors.onPrimary} />
+                  ) : (
+                    <Text
+                      style={[styles.buttonText, { color: colors.onPrimary }]}
+                    >
+                      Xác nhận
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
-          </View>
+          </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -1176,13 +1183,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   loadMoreText: typography.label,
+  modalKeyboard: { flex: 1, backgroundColor: 'rgba(0, 20, 35, 0.48)' },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.md,
-    backgroundColor: 'rgba(0, 20, 35, 0.48)',
   },
   modalCard: {
     width: '100%',
