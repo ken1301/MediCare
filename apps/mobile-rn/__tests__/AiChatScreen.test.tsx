@@ -129,7 +129,7 @@ describe('AI Chat RN foundation', () => {
     const renderer = await renderScreen();
 
     expect(visibleText(renderer)).toContain('Trợ lý sức khỏe chưa sẵn sàng');
-    expect(visibleText(renderer)).toContain('Trợ lý có đang hoạt động không?');
+    expect(visibleText(renderer)).toContain('Khi nào câu hỏi được gửi đến AI?');
     expect(visibleText(renderer)).toContain('câu hỏi không được gửi đến AI');
     expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);
     expect(mockGetCapabilities).not.toHaveBeenCalled();
@@ -313,7 +313,7 @@ describe('AI Chat RN foundation', () => {
     });
 
     expect(consumed).toBe(true);
-    expect(visibleText(renderer)).toContain('Trợ lý có đang hoạt động không?');
+    expect(visibleText(renderer)).toContain('Khi nào câu hỏi được gửi đến AI?');
     expect(visibleText(renderer)).not.toContain('AI sẽ xử lý gì');
   });
 });

@@ -171,6 +171,12 @@ export function revokeChatConsent(
   });
 }
 
+/**
+ * The backend waits up to 16 s for the AI service, so the default 8 s client
+ * timeout would give up on answers that are still coming.
+ */
+export const CHAT_SEND_TIMEOUT_MS = 25000;
+
 export function sendChatMessage(
   accessToken: string,
   body: ChatSendRequest,
@@ -191,5 +197,6 @@ export function sendChatMessage(
     idempotencyKey,
     familyId,
     signal,
+    timeoutMs: CHAT_SEND_TIMEOUT_MS,
   });
 }

@@ -168,6 +168,8 @@ describe('AI chat safety actions', () => {
     const onOpenBooking = jest.fn();
     const renderer = await render({ ...baseProps, onOpenBooking });
 
+    expect(text(renderer)).toContain('Cần bạn đồng ý trước khi hỏi AI');
+    expect(text(renderer)).not.toContain('chưa sẵn sàng');
     expect(text(renderer)).toContain('Gọi 115 ngay khi có dấu hiệu');
     expect(text(renderer)).toContain('Đau hoặc tức ngực');
     expect(renderer.root.findAllByType(TextInput)).toHaveLength(0);

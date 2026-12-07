@@ -9,6 +9,7 @@ module.exports = {
           'RN_API_TIMEOUT_MS',
           'RN_GOOGLE_WEB_CLIENT_ID',
           'RN_FEATURE_OCR_ENABLED',
+          'RN_FEATURE_AI_CHAT_ENABLED',
         ],
       },
     ],

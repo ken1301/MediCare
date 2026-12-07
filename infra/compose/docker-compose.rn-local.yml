@@ -6,6 +6,16 @@ services:
       # Keep this allowlist local-only; application-prod.yml stays closed.
       CORS_ALLOWED_ORIGINS: http://10.0.2.2:8081,http://localhost:8081,http://127.0.0.1:8081,http://localhost:8080,http://127.0.0.1:8080
       APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS: "true"
+      # The release profile "prod" pins AI chat off (application-prod.yml and
+      # ProductionRuntimeSafetyPolicy). This synthetic demo stack runs without
+      # it so AI chat can be switched on from .env.rn-local; every AI switch
+      # still defaults to off. Keep prod's schema rules: no Flyway at startup
+      # (migrations go through Run-RnLocalMigrations.ps1) and validate only.
+      SPRING_PROFILES_ACTIVE: qa
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      # application-prod.yml normally maps this one.
+      APP_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       APP_SEED_QA_DEMO_ADMIN_EMAIL: admin@rn-local.example.test
       APP_SEED_QA_DEMO_PATIENT_PRIMARY_EMAIL: patient@rn-local.example.test
       APP_SEED_QA_DEMO_PATIENT_SECONDARY_EMAIL: family@rn-local.example.test

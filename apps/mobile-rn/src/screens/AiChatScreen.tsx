@@ -71,9 +71,9 @@ type Props = {
 
 const localFaqs = [
   {
-    question: 'Trợ lý có đang hoạt động không?',
+    question: 'Khi nào câu hỏi được gửi đến AI?',
     answer:
-      'Chưa. Khi MediCare hoặc máy chủ chưa bật tính năng, câu hỏi không được gửi đến AI.',
+      'Chỉ khi MediCare đã bật tính năng và bạn đã đồng ý. Nếu chưa, câu hỏi không được gửi đến AI.',
   },
   {
     question: 'Tư vấn chung có đọc hồ sơ sức khỏe không?',
@@ -1279,12 +1279,16 @@ function FaqContent({
       ? 'AI chưa được bật trên máy chủ'
       : status === 'checking'
       ? 'Thông tin hỏi đáp'
+      : status === 'consent-required'
+      ? 'Cần bạn đồng ý trước khi hỏi AI'
       : 'Trợ lý sức khỏe chưa sẵn sàng';
   const description =
     status === 'offline'
       ? 'Các câu hỏi thường gặp này có sẵn ngoại tuyến. Câu hỏi của bạn chưa được gửi.'
       : status === 'server-disabled'
       ? 'Máy chủ chưa cho phép sử dụng AI. Bạn vẫn có thể xem thông tin tĩnh bên dưới.'
+      : status === 'consent-required'
+      ? 'AI chỉ xử lý câu hỏi sau khi bạn đồng ý. Trong lúc chờ, thông tin bên dưới vẫn dùng được.'
       : 'Hiện chỉ có thông tin tĩnh. Không có câu trả lời AI giả lập.';
   return (
     <View style={styles.faqContainer}>
