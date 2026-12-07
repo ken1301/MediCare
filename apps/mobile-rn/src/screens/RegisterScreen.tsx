@@ -165,7 +165,7 @@ export function RegisterScreen({
             isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -305,7 +305,7 @@ export function RegisterScreen({
             onPress={handleGoogleRegister}
             style={({ pressed }) => [
               styles.googleButton,
-              { borderColor: colors.surfaceMuted },
+              { borderColor: colors.border },
               pressed && styles.pressed,
               isLoading && styles.disabled,
             ]}

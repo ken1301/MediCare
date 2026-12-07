@@ -35,7 +35,7 @@ export function CareContextBanner({
         styles.banner,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.surfaceMuted,
+          borderColor: colors.border,
           borderLeftColor: colors.primary,
         },
       ]}

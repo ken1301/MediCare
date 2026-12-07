@@ -130,7 +130,7 @@ export function ForgotPasswordScreen({
             isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >

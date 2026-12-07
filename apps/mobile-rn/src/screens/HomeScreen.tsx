@@ -587,7 +587,7 @@ function DoctorHomeScreen({
         onPress={onOpenBooking}
         style={({ pressed }) => [
           styles.doctorBookingButton,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          { backgroundColor: colors.surface, borderColor: colors.border },
           pressed && styles.pressed,
         ]}
       >

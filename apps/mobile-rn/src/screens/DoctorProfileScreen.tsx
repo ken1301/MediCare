@@ -102,7 +102,7 @@ export function DoctorProfileScreen({
               styles.hero,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
               },
             ]}
           >
@@ -137,7 +137,7 @@ export function DoctorProfileScreen({
               styles.card,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
               },
             ]}
           >

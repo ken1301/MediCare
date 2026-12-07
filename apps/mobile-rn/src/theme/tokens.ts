@@ -122,7 +122,7 @@ export const uiColors = {
   shadow: '#001D34',
   shadowStrong: '#000000',
   divider: '#EEF2F6',
-  inputBackground: '#FFFFFF',
+  inputBackground: '#E3F0FA',
   googleBlue: '#4285F4',
   onboardingTop: '#F1F8FF',
   onboardingBottom: '#F8FAFF',

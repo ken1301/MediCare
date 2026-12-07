@@ -227,7 +227,7 @@ export function ProfileScreen({
           styles.medicalCard,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.surfaceMuted,
+            borderColor: colors.border,
             borderLeftColor: colors.primary,
           },
           pressed && styles.pressed,
@@ -253,7 +253,7 @@ export function ProfileScreen({
           styles.infoCard,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.surfaceMuted,
+            borderColor: colors.border,
           },
         ]}
       >
@@ -636,7 +636,7 @@ function EditField({
         maxLength={maxLength}
         style={[
           styles.editInput,
-          { color: colors.text, borderColor: colors.surfaceMuted },
+          { color: colors.text, borderColor: colors.border },
         ]}
       />
     </View>

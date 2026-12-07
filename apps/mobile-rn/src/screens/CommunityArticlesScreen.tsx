@@ -242,7 +242,7 @@ export function CommunityArticlesScreen({
               styles.articleDetail,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
               },
             ]}
           >
@@ -310,7 +310,7 @@ export function CommunityArticlesScreen({
                 styles.emptyComments,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -329,7 +329,7 @@ export function CommunityArticlesScreen({
                 styles.comment,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -365,7 +365,7 @@ export function CommunityArticlesScreen({
               styles.commentInput,
               {
                 color: colors.text,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
                 backgroundColor: colors.surface,
               },
             ]}
@@ -403,7 +403,7 @@ export function CommunityArticlesScreen({
                 styles.compose,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -416,7 +416,7 @@ export function CommunityArticlesScreen({
                 maxLength={200}
                 style={[
                   styles.input,
-                  { color: colors.text, borderColor: colors.surfaceMuted },
+                  { color: colors.text, borderColor: colors.border },
                 ]}
               />
               <TextInput
@@ -430,7 +430,7 @@ export function CommunityArticlesScreen({
                 style={[
                   styles.input,
                   styles.articleInput,
-                  { color: colors.text, borderColor: colors.surfaceMuted },
+                  { color: colors.text, borderColor: colors.border },
                 ]}
               />
               <TextInput
@@ -442,7 +442,7 @@ export function CommunityArticlesScreen({
                 maxLength={500}
                 style={[
                   styles.input,
-                  { color: colors.text, borderColor: colors.surfaceMuted },
+                  { color: colors.text, borderColor: colors.border },
                 ]}
               />
               <Button
@@ -467,7 +467,7 @@ export function CommunityArticlesScreen({
                 styles.empty,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -512,7 +512,7 @@ export function CommunityArticlesScreen({
                 styles.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >

@@ -784,7 +784,7 @@ function AppointmentCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+        { backgroundColor: colors.surface, borderColor: colors.border },
       ]}
     >
       <View style={styles.cardTop}>

@@ -262,7 +262,7 @@ export function MedicineCabinetScreen({
           styles.scheduleLink,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.surfaceMuted,
+            borderColor: colors.border,
             borderLeftColor: domainColors.medication.primary,
           },
           pressed && styles.disabled,
@@ -352,7 +352,7 @@ export function MedicineCabinetScreen({
                 styles.form,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -430,7 +430,7 @@ export function MedicineCabinetScreen({
                 styles.emptyCard,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -466,7 +466,7 @@ export function MedicineCabinetScreen({
                 styles.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -557,7 +557,7 @@ function Field({
         keyboardType={keyboardType}
         style={[
           styles.input,
-          { color: colors.text, borderColor: colors.surfaceMuted },
+          { color: colors.text, borderColor: colors.border },
         ]}
       />
     </View>

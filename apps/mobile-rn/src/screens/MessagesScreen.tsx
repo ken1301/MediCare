@@ -412,7 +412,7 @@ function BookingSection({
               styles.bookingCard,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
                 borderLeftColor: sectionColor(heading, colors),
               },
               pressed && styles.pressed,

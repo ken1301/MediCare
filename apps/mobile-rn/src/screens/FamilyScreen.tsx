@@ -600,7 +600,7 @@ function MembersSection({
               isSelected ? styles.familyCardSelected : styles.familyCardCompact,
               {
                 backgroundColor: isSelected ? colors.surface : 'transparent',
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
                 borderLeftColor: isSelected
                   ? colors.primary
                   : colors.surfaceMuted,
@@ -773,7 +773,7 @@ function MembersSection({
         accessibilityLabel="Tham gia bằng mã"
         accessibilityRole="button"
         onPress={() => onOpenAction('join')}
-        style={[styles.joinButton, { borderColor: colors.surfaceMuted }]}
+        style={[styles.joinButton, { borderColor: colors.border }]}
       >
         <Text style={[styles.joinButtonText, { color: colors.primary }]}>
           Tham gia bằng mã
@@ -784,7 +784,7 @@ function MembersSection({
         accessibilityLabel="Tham gia gia đình bằng ảnh QR"
         disabled={isSubmitting}
         onPress={onJoinByQr}
-        style={[styles.joinButton, { borderColor: colors.surfaceMuted }]}
+        style={[styles.joinButton, { borderColor: colors.border }]}
       >
         <Text style={[styles.joinButtonText, { color: colors.primary }]}>
           Chọn ảnh QR để tham gia

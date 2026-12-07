@@ -1322,7 +1322,7 @@ function GroupLanding({
           </Pressable>
         ) : null}
       </View>
-      <View style={[styles.groupModeRow, { borderColor: colors.surfaceMuted }]}>
+      <View style={[styles.groupModeRow, { borderColor: colors.border }]}>
         {(['mine', 'discover'] as const).map(item => (
           <Pressable
             key={item}
@@ -1738,7 +1738,7 @@ function PostCard({
           {post.tags}
         </Text>
       ) : null}
-      <View style={[styles.postFooter, { borderColor: colors.surfaceMuted }]}>
+      <View style={[styles.postFooter, { borderColor: colors.border }]}>
         <Pressable
           accessibilityLabel={
             post.likedByMe ? 'Bỏ thích bài viết' : 'Thích bài viết'

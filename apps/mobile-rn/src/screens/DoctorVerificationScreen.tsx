@@ -358,7 +358,7 @@ function StatusCard({
         styles.statusCard,
         {
           backgroundColor: colors.surface,
-          borderColor: colors.surfaceMuted,
+          borderColor: colors.border,
           borderLeftColor: accent,
         },
       ]}

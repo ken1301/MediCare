@@ -1271,7 +1271,7 @@ function TranscriptBubble({
             ? { backgroundColor: colors.primary }
             : {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
               },
         ]}
       >

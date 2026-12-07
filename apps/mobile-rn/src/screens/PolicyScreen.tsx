@@ -63,7 +63,7 @@ export function PolicyScreen({
             styles.section,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >

@@ -370,7 +370,7 @@ function InfoTab({
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
         <Field
@@ -428,7 +428,7 @@ function InfoTab({
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
         <View style={styles.numberRow}>
@@ -463,7 +463,7 @@ function InfoTab({
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
         <Text style={[styles.label, { color: colors.textSecondary }]}>
@@ -747,7 +747,7 @@ function EmergencyTab({
       <View
         style={[
           styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.surfaceMuted },
+          { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
         <InfoValue

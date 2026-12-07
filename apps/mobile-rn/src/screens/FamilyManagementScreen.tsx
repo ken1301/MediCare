@@ -336,7 +336,7 @@ export function FamilyManagementScreen({
                   styles.card,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.surfaceMuted,
+                    borderColor: colors.border,
                   },
                 ]}
               >
@@ -458,7 +458,7 @@ export function FamilyManagementScreen({
                   styles.card,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.surfaceMuted,
+                    borderColor: colors.border,
                   },
                 ]}
               >
@@ -472,7 +472,7 @@ export function FamilyManagementScreen({
                   onChangeText={setEmail}
                   style={[
                     styles.input,
-                    { color: colors.text, borderColor: colors.surfaceMuted },
+                    { color: colors.text, borderColor: colors.border },
                   ]}
                 />
                 <View style={styles.actions}>
@@ -506,7 +506,7 @@ export function FamilyManagementScreen({
                       styles.card,
                       {
                         backgroundColor: colors.surface,
-                        borderColor: colors.surfaceMuted,
+                        borderColor: colors.border,
                       },
                     ]}
                   >
@@ -560,7 +560,7 @@ export function FamilyManagementScreen({
                   styles.card,
                   {
                     backgroundColor: colors.surface,
-                    borderColor: colors.surfaceMuted,
+                    borderColor: colors.border,
                   },
                 ]}
               >
@@ -618,7 +618,7 @@ export function FamilyManagementScreen({
                     styles.card,
                     {
                       backgroundColor: colors.surface,
-                      borderColor: colors.surfaceMuted,
+                      borderColor: colors.border,
                     },
                   ]}
                 >
@@ -631,7 +631,7 @@ export function FamilyManagementScreen({
                     maxLength={100}
                     style={[
                       styles.input,
-                      { color: colors.text, borderColor: colors.surfaceMuted },
+                      { color: colors.text, borderColor: colors.border },
                     ]}
                   />
                   <TextInput
@@ -643,7 +643,7 @@ export function FamilyManagementScreen({
                     maxLength={50}
                     style={[
                       styles.input,
-                      { color: colors.text, borderColor: colors.surfaceMuted },
+                      { color: colors.text, borderColor: colors.border },
                     ]}
                   />
                   <PickerShortcut

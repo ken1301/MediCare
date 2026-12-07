@@ -194,7 +194,7 @@ export function GroupRequestScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -255,7 +255,7 @@ export function GroupRequestScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -397,7 +397,7 @@ function Field({
         style={[
           styles.input,
           multiline && styles.multiline,
-          { borderColor: colors.surfaceMuted, color: colors.text },
+          { borderColor: colors.border, color: colors.text },
         ]}
       />
     </View>

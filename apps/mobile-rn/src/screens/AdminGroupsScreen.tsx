@@ -342,7 +342,7 @@ export function AdminGroupsScreen({
             maxLength={500}
             style={[
               styles.reasonInput,
-              { color: colors.text, borderColor: colors.surfaceMuted },
+              { color: colors.text, borderColor: colors.border },
             ]}
           />
           <View style={styles.actions}>
@@ -375,7 +375,7 @@ export function AdminGroupsScreen({
                 styles.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
@@ -515,7 +515,7 @@ export function AdminGroupsScreen({
                 styles.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >

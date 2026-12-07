@@ -462,7 +462,7 @@ export function MedicationScreen({
               styles.emptySchedule,
               {
                 backgroundColor: colors.surface,
-                borderColor: colors.surfaceMuted,
+                borderColor: colors.border,
                 borderLeftColor: domainColors.medication.primary,
               },
             ]}

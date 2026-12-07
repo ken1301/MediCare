@@ -171,7 +171,7 @@ export function LoginScreen({
             isCompact && styles.compactCard,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -342,7 +342,7 @@ export function LoginScreen({
             onPress={handleGoogleLogin}
             style={({ pressed }) => [
               styles.googleButton,
-              { borderColor: colors.surfaceMuted },
+              { borderColor: colors.border },
               pressed && styles.pressed,
               isLoading && styles.disabled,
             ]}

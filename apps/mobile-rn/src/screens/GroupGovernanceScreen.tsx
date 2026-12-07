@@ -245,7 +245,7 @@ export function GroupGovernanceScreen({
             styles.card,
             {
               backgroundColor: colors.surface,
-              borderColor: colors.surfaceMuted,
+              borderColor: colors.border,
             },
           ]}
         >
@@ -368,7 +368,7 @@ export function GroupGovernanceScreen({
             maxLength={500}
             style={[
               styles.input,
-              { color: colors.text, borderColor: colors.surfaceMuted },
+              { color: colors.text, borderColor: colors.border },
             ]}
           />
           <View style={styles.row}>
@@ -399,7 +399,7 @@ export function GroupGovernanceScreen({
                 styles.card,
                 {
                   backgroundColor: colors.surface,
-                  borderColor: colors.surfaceMuted,
+                  borderColor: colors.border,
                 },
               ]}
             >
