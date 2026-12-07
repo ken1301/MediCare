@@ -53,6 +53,10 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
 
     List<BookingRequest> findAllByHealthProfileId(Long healthProfileId);
 
+    boolean existsByPatientIdAndDoctorIdAndRequestTypeAndNote(
+        Long patientId, Long doctorId, BookingRequestType requestType, String note
+    );
+
     java.util.Optional<BookingRequest> findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
         Long patientId, Long doctorId, Long healthProfileId, BookingRequestType requestType, List<BookingStatus> statuses
     );

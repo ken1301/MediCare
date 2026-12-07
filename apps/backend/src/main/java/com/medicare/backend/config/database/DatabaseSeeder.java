@@ -82,6 +82,9 @@ public class DatabaseSeeder implements CommandLineRunner {
     private static final String FAMILY_A_CODE = "FAMA1234";
     private static final String FAMILY_B_CODE = "FAMB5678";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final List<BookingStatus> OPEN_ONLINE_BOOKING_STATUSES = List.of(
+        BookingStatus.PENDING, BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED
+    );
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -608,6 +611,11 @@ public class DatabaseSeeder implements CommandLineRunner {
     }
 
     private void seedBookingAndConsultations(User patient1, User patient2, User doctor1, User doctor2) {
+        // Serialize fixture insertion with booking creation for the same accounts.
+        userRepository.findAllByIdInOrderByIdAscForUpdate(
+            List.of(patient1.getId(), patient2.getId(), doctor1.getId(), doctor2.getId())
+        );
+
         HealthProfile profileP1 = findPrimaryProfile(patient1);
         HealthProfile profileP2 = findPrimaryProfile(patient2);
 
@@ -678,21 +686,10 @@ public class DatabaseSeeder implements CommandLineRunner {
         User doctor,
         ConsultationThread thread
     ) {
-        boolean hasActiveOnlineBooking = bookingRequestRepository
-            .findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
-                patient.getId(),
-                doctor.getId(),
-                profile.getId(),
-                BookingRequestType.ONLINE_CHAT,
-                List.of(BookingStatus.ACTIVE)
-            )
-            .isPresent();
-        if (!hasActiveOnlineBooking) {
-            ensureBooking(
-                patient, doctor, profile, BookingRequestType.ONLINE_CHAT, BookingStatus.ACTIVE,
-                "RN closure online consultation", null, null, null, null, null, thread, null
-            );
-        }
+        ensureBooking(
+            patient, doctor, profile, BookingRequestType.ONLINE_CHAT, BookingStatus.ACTIVE,
+            "RN closure online consultation", null, null, null, null, null, thread, null
+        );
 
         int notificationCount = Math.max(0, seedProperties.getRnClosureLargeNotificationCount());
         for (long index = 1; index <= notificationCount; index++) {
@@ -803,15 +800,24 @@ public class DatabaseSeeder implements CommandLineRunner {
         Appointment appointment,
         String confirmedLocation
     ) {
-        boolean exists = bookingRequestRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
-            .anyMatch(booking ->
-                booking.getPatient().getId().equals(patient.getId()) &&
-                booking.getDoctor().getId().equals(doctor.getId()) &&
-                booking.getRequestType() == requestType &&
-                booking.getStatus() == status &&
-                Objects.equals(booking.getNote(), note)
-            );
-        if (exists) {
+        // A demo booking keeps its identity after someone changes its status.
+        if (bookingRequestRepository.existsByPatientIdAndDoctorIdAndRequestTypeAndNote(
+            patient.getId(), doctor.getId(), requestType, note
+        )) {
+            return;
+        }
+
+        if (requestType == BookingRequestType.ONLINE_CHAT
+            && OPEN_ONLINE_BOOKING_STATUSES.contains(status)
+            && bookingRequestRepository
+                .findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
+                    patient.getId(),
+                    doctor.getId(),
+                    profile == null ? null : profile.getId(),
+                    requestType,
+                    OPEN_ONLINE_BOOKING_STATUSES
+                )
+                .isPresent()) {
             return;
         }
 

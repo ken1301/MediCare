@@ -613,6 +613,8 @@ class BookingServiceImplTest {
         assertEquals(3, response.getTotalElements());
         assertEquals(3, response.getTotalPages());
         assertEquals(7L, response.getContent().get(0).getId());
+        assertEquals("Patient", response.getContent().get(0).getContactFullName());
+        assertEquals("Bé Na", response.getContent().get(0).getPatientFullName());
         assertEquals("Bé Na", response.getContent().get(0).getHealthProfileName());
         assertEquals("Gia đình An", response.getContent().get(0).getFamilyName());
         verify(doctorVerificationRepository).findAllByUserIdIn(List.of(10L));

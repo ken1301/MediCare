@@ -920,6 +920,7 @@ public class BookingServiceImpl implements BookingService {
                 .id(request.getId())
                 .patientId(request.getPatient().getId())
                 .patientFullName(resolvePatientName(request))
+                .contactFullName(resolveContactName(request))
                 .patientAvatarUrl(request.getPatient().getAvatarUrl())
                 .doctorId(request.getDoctor().getId())
                 .doctorFullName(resolveDoctorName(request.getDoctor()))
@@ -997,6 +998,11 @@ public class BookingServiceImpl implements BookingService {
             return booking.getPatient().getFullName().trim();
         }
         return booking.getPatient().getEmail();
+    }
+
+    private String resolveContactName(BookingRequest booking) {
+        String contactName = booking.getPatient().getFullName();
+        return contactName != null && !contactName.isBlank() ? contactName.trim() : null;
     }
 
     private String trimToNull(String value) {

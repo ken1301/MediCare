@@ -13,6 +13,7 @@ public class BookingResponse {
     private Long id;
     private Long patientId;
     private String patientFullName;
+    private String contactFullName;
     private String patientAvatarUrl;
     private Long doctorId;
     private String doctorFullName;
