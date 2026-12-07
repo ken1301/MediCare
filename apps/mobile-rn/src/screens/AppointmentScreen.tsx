@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -312,6 +313,29 @@ export function AppointmentScreen({
     }
   }
 
+  function handleAction(
+    appointment: Appointment,
+    action: 'cancel' | 'complete',
+  ) {
+    if (action !== 'cancel') {
+      runAction(appointment, action);
+      return;
+    }
+    if (!canEdit || isSaving || actionId !== null) return;
+    Alert.alert(
+      'Hủy lịch hẹn?',
+      `Hủy lịch hẹn tại ${appointment.hospitalName || 'cơ sở y tế'}?`,
+      [
+        { text: 'Giữ lịch', style: 'cancel' },
+        {
+          text: 'Hủy lịch',
+          style: 'destructive',
+          onPress: () => runAction(appointment, 'cancel'),
+        },
+      ],
+    );
+  }
+
   function openEdit(appointment: Appointment) {
     if (
       !canEdit ||
@@ -530,7 +554,7 @@ export function AppointmentScreen({
                 actionId={actionId}
                 isSaving={isSaving}
                 canEdit={canEdit}
-                onAction={runAction}
+                onAction={handleAction}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}
@@ -548,7 +572,7 @@ export function AppointmentScreen({
                 actionId={actionId}
                 isSaving={isSaving}
                 canEdit={canEdit}
-                onAction={runAction}
+                onAction={handleAction}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}

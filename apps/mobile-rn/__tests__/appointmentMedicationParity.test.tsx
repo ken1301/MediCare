@@ -3,6 +3,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import { Alert } from 'react-native';
 import {
   assignAppointmentMember,
+  cancelAppointment,
   completeAppointment,
   getAppointments,
   updateAppointment,
@@ -235,6 +236,37 @@ describe('appointment and medication mutation parity', () => {
       'Ổn định',
       9,
     );
+  });
+
+  it('cancels an appointment only after the user confirms', async () => {
+    (cancelAppointment as jest.Mock).mockResolvedValue(undefined);
+    const renderer = await renderAppointment();
+    const cancelButton = () =>
+      renderer.root.findByProps({
+        accessibilityLabel: 'Hủy lịch hẹn tại City Clinic',
+      });
+    let choice = 'Giữ lịch';
+    const alertSpy = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.find(button => button.text === choice)?.onPress?.();
+      });
+
+    await ReactTestRenderer.act(async () => {
+      cancelButton().props.onPress();
+      await Promise.resolve();
+    });
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(cancelAppointment).not.toHaveBeenCalled();
+
+    choice = 'Hủy lịch';
+    await ReactTestRenderer.act(async () => {
+      cancelButton().props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(cancelAppointment).toHaveBeenCalledWith('token', 17, 9);
+    alertSpy.mockRestore();
   });
 
   it('hides appointment mutations when the selected role is read-only', async () => {
