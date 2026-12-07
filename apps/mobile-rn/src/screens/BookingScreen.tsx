@@ -42,13 +42,17 @@ import {
 import { maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
+  cardSurface,
   domainColors,
+  getColors,
   radius,
   spacing,
   typography,
-  uiColors,
   type MediCareColors,
 } from '../theme/tokens';
+
+// Static button fill for StyleSheet; the app ships one tested light palette.
+const lightColors = getColors('light');
 
 type BookingAction =
   | 'approve'
@@ -553,125 +557,186 @@ function BookingForm({
   onLoadMoreDoctors: () => void;
   onSave: () => void;
 }) {
+  const timeChips = [
+    'Sáng mai',
+    'Chiều mai',
+    'Cuối tuần này',
+    'Càng sớm càng tốt',
+  ];
   return (
-    <View style={[styles.form, { backgroundColor: colors.surface }]}>
-      <Text style={[styles.formTitle, { color: colors.text }]}>
-        {profileName ? `Đặt lịch cho ${profileName}` : 'Đặt lịch với bác sĩ'}
-      </Text>
-      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-        Chọn bác sĩ
-      </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.doctorRow}
+    <View style={styles.formStack}>
+      <View
+        style={[
+          styles.formContext,
+          { backgroundColor: colors.warningSoft, borderColor: colors.border },
+        ]}
       >
-        {doctors.map(doctor => (
-          <View key={doctor.id} style={styles.doctorOption}>
-            <Pressable
-              accessibilityLabel={`Chọn bác sĩ ${doctor.fullName}`}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: draft.doctorId === doctor.id }}
-              onPress={() =>
-                onChange(current => ({ ...current, doctorId: doctor.id }))
-              }
+        <Text style={[styles.formContextText, { color: colors.text }]}>
+          {profileName ? `Khám cho ${profileName}` : 'Đặt khám với bác sĩ'}
+        </Text>
+      </View>
+
+      <View style={styles.formSection}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.formSectionTitle, { color: colors.textSecondary }]}
+        >
+          Chọn bác sĩ
+        </Text>
+        {doctors.map(doctor => {
+          const selected = draft.doctorId === doctor.id;
+          return (
+            <View
+              key={doctor.id}
               style={[
-                styles.doctorChip,
+                styles.doctorCard,
                 {
-                  backgroundColor:
-                    draft.doctorId === doctor.id
-                      ? colors.primary
-                      : colors.surfaceLow,
+                  backgroundColor: selected
+                    ? colors.primarySoft
+                    : colors.surface,
+                  borderColor: selected ? colors.primary : colors.border,
                 },
               ]}
             >
-              <Text
+              <Pressable
+                accessibilityLabel={`Chọn bác sĩ ${doctor.fullName}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                onPress={() =>
+                  onChange(current => ({ ...current, doctorId: doctor.id }))
+                }
+                style={styles.doctorPick}
+              >
+                <View
+                  style={[
+                    styles.doctorAvatar,
+                    { backgroundColor: colors.surface },
+                  ]}
+                >
+                  <Text
+                    style={[styles.doctorInitials, { color: colors.primary }]}
+                  >
+                    {doctorInitials(doctor.fullName)}
+                  </Text>
+                </View>
+                <View style={styles.doctorCopy}>
+                  <Text style={[styles.doctorName, { color: colors.text }]}>
+                    {doctor.fullName}
+                  </Text>
+                  <Text
+                    style={[styles.doctorMeta, { color: colors.textSecondary }]}
+                  >
+                    {[doctor.specialty, doctor.hospitalName]
+                      .filter(Boolean)
+                      .join(' · ') || 'Bác sĩ đã xác minh'}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.radio,
+                    { borderColor: selected ? colors.primary : colors.outline },
+                  ]}
+                >
+                  {selected ? (
+                    <View
+                      style={[
+                        styles.radioDot,
+                        { backgroundColor: colors.primary },
+                      ]}
+                    />
+                  ) : null}
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Xem hồ sơ bác sĩ ${doctor.fullName}`}
+                onPress={() => onOpenDoctorProfile(doctor.id)}
+                style={styles.profileLink}
+              >
+                <Text style={[styles.link, { color: colors.primary }]}>
+                  Xem hồ sơ bác sĩ
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })}
+        {hasMoreDoctors ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tải thêm bác sĩ"
+            disabled={loadingMore}
+            onPress={onLoadMoreDoctors}
+            style={styles.actionButton}
+          >
+            <Text style={[styles.link, { color: colors.primary }]}>
+              {loadingMore ? 'Đang tải...' : 'Xem thêm bác sĩ'}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <View style={styles.formSection}>
+        <Field
+          colors={colors}
+          label="Nội dung cần tư vấn *"
+          multiline
+          value={draft.note}
+          onChangeText={value =>
+            onChange(current => ({ ...current, note: value }))
+          }
+        />
+        <Field
+          colors={colors}
+          label="Thời gian mong muốn"
+          value={draft.preferredTimeNote || ''}
+          onChangeText={value =>
+            onChange(current => ({ ...current, preferredTimeNote: value }))
+          }
+        />
+        <View style={styles.timeChips}>
+          {timeChips.map(chip => {
+            const selected = draft.preferredTimeNote === chip;
+            return (
+              <Pressable
+                key={chip}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Chọn thời gian ${chip}`}
+                onPress={() =>
+                  onChange(current => ({ ...current, preferredTimeNote: chip }))
+                }
                 style={[
-                  styles.doctorName,
+                  styles.timeChip,
                   {
-                    color:
-                      draft.doctorId === doctor.id
-                        ? colors.onPrimary
-                        : colors.text,
+                    backgroundColor: selected
+                      ? colors.primarySoft
+                      : colors.surface,
+                    borderColor: selected ? colors.primary : colors.outline,
                   },
                 ]}
               >
-                {doctor.fullName}
-              </Text>
-              <Text
-                style={[
-                  styles.doctorMeta,
-                  {
-                    color:
-                      draft.doctorId === doctor.id
-                        ? colors.primarySoft
-                        : colors.textSecondary,
-                  },
-                ]}
-              >
-                {doctor.specialty || doctor.hospitalName || 'Bác sĩ'}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Xem hồ sơ bác sĩ ${doctor.fullName}`}
-              onPress={() => onOpenDoctorProfile(doctor.id)}
-              style={styles.profileLink}
-            >
-              <Text style={[styles.doctorMeta, { color: colors.primary }]}>
-                Xem hồ sơ
-              </Text>
-            </Pressable>
-          </View>
-        ))}
-      </ScrollView>
-      {hasMoreDoctors ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tải thêm bác sĩ"
-          disabled={loadingMore}
-          onPress={onLoadMoreDoctors}
-          style={styles.actionButton}
-        >
-          <Text style={[styles.link, { color: colors.primary }]}>
-            {loadingMore ? 'Đang tải...' : 'Xem thêm bác sĩ'}
-          </Text>
-        </Pressable>
-      ) : null}
-      <Field
-        colors={colors}
-        label="Nội dung cần tư vấn *"
-        multiline
-        value={draft.note}
-        onChangeText={value =>
-          onChange(current => ({ ...current, note: value }))
-        }
-      />
-      <Field
-        colors={colors}
-        label="Thời gian mong muốn"
-        value={draft.preferredTimeNote || ''}
-        onChangeText={value =>
-          onChange(current => ({ ...current, preferredTimeNote: value }))
-        }
-      />
-      <View style={styles.formActions}>
-        <Pressable
-          accessibilityLabel="Hủy yêu cầu tư vấn mới"
-          accessibilityRole="button"
-          onPress={onCancel}
-        >
-          <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
-            Hủy
-          </Text>
-        </Pressable>
+                <Text
+                  style={[
+                    styles.timeChipText,
+                    { color: selected ? colors.primary : colors.text },
+                  ]}
+                >
+                  {chip}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.formFooter}>
         <Pressable
           accessibilityLabel="Gửi yêu cầu tư vấn"
           accessibilityRole="button"
           disabled={isSaving}
           onPress={onSave}
           style={[
-            styles.saveButton,
+            styles.submitButton,
             { backgroundColor: colors.primary },
             isSaving && styles.disabled,
           ]}
@@ -684,9 +749,27 @@ function BookingForm({
             </Text>
           )}
         </Pressable>
+        <Pressable
+          accessibilityLabel="Hủy yêu cầu tư vấn mới"
+          accessibilityRole="button"
+          onPress={onCancel}
+          style={[styles.secondaryButton, { borderColor: colors.outline }]}
+        >
+          <Text style={[styles.cancelText, { color: colors.text }]}>Hủy</Text>
+        </Pressable>
       </View>
     </View>
   );
+}
+
+function doctorInitials(name: string) {
+  const words = name
+    .replace(/^(BS\.?|Bác sĩ)\s+/i, '')
+    .trim()
+    .split(/\s+/);
+  const last = words[words.length - 1] ?? '';
+  const first = words.length > 1 ? words[words.length - 2] : '';
+  return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase() || 'BS';
 }
 
 function BookingCard({
@@ -719,7 +802,7 @@ function BookingCard({
     booking.status,
   );
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface }]}>
+    <View style={[styles.card, cardSurface(colors)]}>
       <Text style={[styles.cardTitle, { color: colors.text }]}>
         {isDoctor
           ? `Hồ sơ · ${booking.healthProfileName || booking.patientFullName}`
@@ -1196,6 +1279,66 @@ function statusSurface(colors: MediCareColors, status: string) {
 }
 
 const styles = StyleSheet.create({
+  formStack: { gap: spacing.md },
+  formContext: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  formContextText: { ...typography.label, fontSize: 15 },
+  formSection: { gap: spacing.xs },
+  formSectionTitle: { ...typography.label },
+  doctorCard: { borderWidth: 1, borderRadius: radius.card, overflow: 'hidden' },
+  doctorPick: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  doctorAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  doctorInitials: { ...typography.label, fontSize: 15 },
+  doctorCopy: { flex: 1, gap: 2 },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
+  timeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  timeChip: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  timeChipText: { ...typography.bodySmall },
+  formFooter: { gap: spacing.xs, marginTop: spacing.xs },
+  submitButton: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButton: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   header: {
     minHeight: 56,
@@ -1261,14 +1404,8 @@ const styles = StyleSheet.create({
   saveText: typography.label,
   disabled: { opacity: 0.65 },
   card: {
-    borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.xs,
-    shadowColor: uiColors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
   cardTitle: typography.title,
   cardMeta: typography.bodySmall,
@@ -1293,9 +1430,12 @@ const styles = StyleSheet.create({
   actionButton: {
     minHeight: 48,
     minWidth: 48,
-    borderRadius: radius.sm,
+    flexGrow: 1,
+    borderRadius: radius.md,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    backgroundColor: lightColors.surfaceLow,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
   link: typography.label,
