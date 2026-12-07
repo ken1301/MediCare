@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { KeyboardAvoidingView, Text } from 'react-native';
 import {
   getConsultationMessages,
   provisionConsultationThread,
@@ -125,6 +125,18 @@ describe('consultation history', () => {
         node => node.props.children === 'Lịch sử tư vấn ở chế độ chỉ xem.',
       ),
     ).not.toHaveLength(0);
+  });
+
+  it('wraps the consultation room so the keyboard does not cover it', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(
+      page([message(51)], 0, 1, 1),
+    );
+
+    const renderer = await renderScreen();
+
+    expect(renderer.root.findAllByType(KeyboardAvoidingView)).not.toHaveLength(
+      0,
+    );
   });
 
   it('shows the selected care profile and family in the consultation context', async () => {

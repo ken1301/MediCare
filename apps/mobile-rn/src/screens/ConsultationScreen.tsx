@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -255,7 +257,10 @@ export function ConsultationScreen({
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.container, { backgroundColor: colors.background }]}
+    >
       <View style={styles.header}>
         <Pressable
           accessibilityLabel="Quay lại"
@@ -444,7 +449,7 @@ export function ConsultationScreen({
           ) : null}
         </>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

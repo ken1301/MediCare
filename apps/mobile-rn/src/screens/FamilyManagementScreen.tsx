@@ -282,6 +282,7 @@ export function FamilyManagementScreen({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >

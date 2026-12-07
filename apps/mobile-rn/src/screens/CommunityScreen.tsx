@@ -1321,6 +1321,7 @@ function GroupLanding({
 }) {
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={styles.landingScroll}
       contentContainerStyle={styles.landingContent}
       showsVerticalScrollIndicator={false}

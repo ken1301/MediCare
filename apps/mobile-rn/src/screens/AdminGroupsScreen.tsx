@@ -223,6 +223,7 @@ export function AdminGroupsScreen({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={scrollRef}
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}

@@ -224,6 +224,7 @@ export function CommunityArticlesScreen({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >

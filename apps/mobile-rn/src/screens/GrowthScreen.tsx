@@ -133,6 +133,7 @@ export function GrowthScreen({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={scrollRef}
       contentContainerStyle={styles.content}
       style={{ backgroundColor: colors.background }}

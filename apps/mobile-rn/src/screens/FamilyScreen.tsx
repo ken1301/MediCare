@@ -318,7 +318,10 @@ export function FamilyScreen({
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
         {section === 'members' ? (
           <MembersSection
             compactLayout={compactLayout}

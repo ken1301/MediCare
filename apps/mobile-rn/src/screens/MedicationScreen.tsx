@@ -1076,7 +1076,7 @@ function MedicineUnitPicker({
               </Text>
             </Pressable>
           </View>
-          <ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">
             {units.map(unit => (
               <Pressable
                 accessibilityLabel={medicineUnitLabel(unit)}

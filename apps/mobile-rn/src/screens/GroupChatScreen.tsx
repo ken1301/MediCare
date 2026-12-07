@@ -4,6 +4,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -176,6 +177,7 @@ export function GroupChatScreen({
           {groupPickerOpen && (groups.length > 0 || nextPage !== null) ? (
             <View>
               <ScrollView
+                keyboardShouldPersistTaps="handled"
                 horizontal
                 contentContainerStyle={styles.groupRow}
                 showsHorizontalScrollIndicator={false}
@@ -273,6 +275,8 @@ function GroupChatRoom({
   groupPickerOpen: boolean;
   onToggleGroupPicker: () => void;
 }) {
+  const roomRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -523,200 +527,221 @@ function GroupChatRoom({
   const sendDisabled =
     !ready || Boolean(group.isFrozen) || !draft.trim() || sending;
   return (
-    <View style={styles.container}>
-      <View style={styles.roomHeader}>
-        <View style={styles.roomHeadingRow}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.roomTitle, { color: colors.text }]}
-          >
-            {group.name}
-          </Text>
-          {canChangeGroup ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Đổi nhóm chat"
-              accessibilityState={{ expanded: groupPickerOpen }}
-              onPress={onToggleGroupPicker}
-              style={styles.roomAction}
+    <View
+      ref={roomRef}
+      style={styles.container}
+      onLayout={() =>
+        roomRef.current?.measureInWindow((_x, y) => setKeyboardOffset(y))
+      }
+    >
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={keyboardOffset}
+        style={styles.container}
+      >
+        <View style={styles.roomHeader}>
+          <View style={styles.roomHeadingRow}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.roomTitle, { color: colors.text }]}
             >
-              <Text style={[styles.retryText, { color: colors.primary }]}>
-                Đổi nhóm
-              </Text>
-              <Glyph name="chevronDown" color={colors.primary} size={16} />
-            </Pressable>
-          ) : null}
+              {group.name}
+            </Text>
+            {canChangeGroup ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Đổi nhóm chat"
+                accessibilityState={{ expanded: groupPickerOpen }}
+                onPress={onToggleGroupPicker}
+                style={styles.roomAction}
+              >
+                <Text style={[styles.retryText, { color: colors.primary }]}>
+                  Đổi nhóm
+                </Text>
+                <Glyph name="chevronDown" color={colors.primary} size={16} />
+              </Pressable>
+            ) : null}
+          </View>
+          <View style={styles.roomMetaRow}>
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[
+                styles.connection,
+                {
+                  color:
+                    connection === 'live'
+                      ? colors.success
+                      : colors.textSecondary,
+                },
+              ]}
+            >
+              {connection === 'live'
+                ? 'Đã kết nối'
+                : connection === 'offline'
+                ? 'Mất kết nối trực tiếp'
+                : 'Đang kết nối…'}
+            </Text>
+            {ready ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Làm mới tin nhắn nhóm"
+                onPress={() => refreshLatest(lifetime.current, true)}
+                style={styles.roomAction}
+              >
+                <Text style={[styles.retryText, { color: colors.primary }]}>
+                  Làm mới
+                </Text>
+              </Pressable>
+            ) : null}
+            {connection === 'offline' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Kết nối lại chat nhóm"
+                onPress={() => setReconnectVersion(version => version + 1)}
+                style={styles.roomAction}
+              >
+                <Text style={[styles.retryText, { color: colors.primary }]}>
+                  Kết nối lại
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-        <View style={styles.roomMetaRow}>
+        {syncError ? (
+          <ChatFeedback
+            colors={colors}
+            message={syncError}
+            onRetry={() => refreshLatest(lifetime.current)}
+          />
+        ) : null}
+        {actionError ? (
+          <ChatFeedback colors={colors} message={actionError} />
+        ) : null}
+        {notice ? (
           <Text
             accessibilityLiveRegion="polite"
             style={[
-              styles.connection,
-              {
-                color:
-                  connection === 'live' ? colors.success : colors.textSecondary,
-              },
+              styles.roomMeta,
+              styles.feedback,
+              { color: colors.success },
             ]}
           >
-            {connection === 'live'
-              ? 'Đã kết nối'
-              : connection === 'offline'
-              ? 'Mất kết nối trực tiếp'
-              : 'Đang kết nối…'}
+            {notice}
           </Text>
-          {ready ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Làm mới tin nhắn nhóm"
-              onPress={() => refreshLatest(lifetime.current, true)}
-              style={styles.roomAction}
-            >
-              <Text style={[styles.retryText, { color: colors.primary }]}>
-                Làm mới
-              </Text>
-            </Pressable>
-          ) : null}
-          {connection === 'offline' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Kết nối lại chat nhóm"
-              onPress={() => setReconnectVersion(version => version + 1)}
-              style={styles.roomAction}
-            >
-              <Text style={[styles.retryText, { color: colors.primary }]}>
-                Kết nối lại
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-      {syncError ? (
-        <ChatFeedback
-          colors={colors}
-          message={syncError}
-          onRetry={() => refreshLatest(lifetime.current)}
-        />
-      ) : null}
-      {actionError ? (
-        <ChatFeedback colors={colors} message={actionError} />
-      ) : null}
-      {notice ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[styles.roomMeta, styles.feedback, { color: colors.success }]}
-        >
-          {notice}
-        </Text>
-      ) : null}
-      {loading ? (
-        <ActivityIndicator
-          accessibilityLabel="Đang tải tin nhắn nhóm"
-          color={colors.primary}
-          style={styles.loader}
-        />
-      ) : !ready && messages.length === 0 ? (
-        <View style={styles.container} />
-      ) : (
-        <FlatList
-          inverted={messages.length > 0}
-          data={messages}
-          keyExtractor={message => String(message.id)}
-          style={styles.container}
-          contentContainerStyle={styles.messageList}
-          keyboardShouldPersistTaps="handled"
-          maintainVisibleContentPosition={visibleMessagePosition}
-          ListEmptyComponent={<Empty colors={colors} />}
-          ListFooterComponent={
-            nextPage !== null ? (
-              <View style={styles.history}>
-                {historyError ? (
-                  <Text
-                    accessibilityRole="alert"
-                    style={[styles.roomMeta, { color: colors.error }]}
-                  >
-                    {historyError}
-                  </Text>
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Tải tin nhắn nhóm cũ hơn"
-                  accessibilityState={{ disabled: loadingHistory }}
-                  onPress={loadOlder}
-                  disabled={loadingHistory}
-                  style={styles.retryButton}
-                >
-                  <Text style={[styles.retryText, { color: colors.primary }]}>
-                    {loadingHistory
-                      ? 'Đang tải…'
-                      : historyError
-                      ? 'Thử tải lại tin cũ'
-                      : 'Tải tin cũ hơn'}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : undefined
-          }
-          renderItem={({ item, index }) => (
-            <MessageBubble
-              colors={colors}
-              message={item}
-              own={item.user.id === currentUserId}
-              groupedWithPrevious={sameMessageGroup(messages[index + 1], item)}
-              groupedWithNext={sameMessageGroup(item, messages[index - 1])}
-              reportDisabled={reportingId !== null}
-              onReport={reportMessage}
-            />
-          )}
-        />
-      )}
-      {group.isFrozen ? (
-        <Text
-          style={[
-            styles.roomMeta,
-            styles.feedback,
-            { color: colors.textSecondary },
-          ]}
-        >
-          Nhóm đang tạm khóa. Bạn vẫn có thể xem tin nhắn.
-        </Text>
-      ) : (
-        <View style={[styles.composer, { backgroundColor: colors.surface }]}>
-          <TextInput
-            accessibilityLabel="Nội dung tin nhắn nhóm"
-            maxLength={2000}
-            multiline
-            editable={!sending}
-            onChangeText={setDraft}
-            placeholder="Nhập tin nhắn…"
-            placeholderTextColor={colors.textMuted}
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.background,
-                borderColor: colors.outline,
-                color: colors.text,
-              },
-            ]}
-            value={draft}
+        ) : null}
+        {loading ? (
+          <ActivityIndicator
+            accessibilityLabel="Đang tải tin nhắn nhóm"
+            color={colors.primary}
+            style={styles.loader}
           />
-          <Pressable
-            accessibilityLabel="Gửi tin nhắn nhóm"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: sendDisabled, busy: sending }}
-            disabled={sendDisabled}
-            onPress={send}
+        ) : !ready && messages.length === 0 ? (
+          <View style={styles.container} />
+        ) : (
+          <FlatList
+            inverted={messages.length > 0}
+            data={messages}
+            keyExtractor={message => String(message.id)}
+            style={styles.container}
+            contentContainerStyle={styles.messageList}
+            keyboardShouldPersistTaps="handled"
+            maintainVisibleContentPosition={visibleMessagePosition}
+            ListEmptyComponent={<Empty colors={colors} />}
+            ListFooterComponent={
+              nextPage !== null ? (
+                <View style={styles.history}>
+                  {historyError ? (
+                    <Text
+                      accessibilityRole="alert"
+                      style={[styles.roomMeta, { color: colors.error }]}
+                    >
+                      {historyError}
+                    </Text>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Tải tin nhắn nhóm cũ hơn"
+                    accessibilityState={{ disabled: loadingHistory }}
+                    onPress={loadOlder}
+                    disabled={loadingHistory}
+                    style={styles.retryButton}
+                  >
+                    <Text style={[styles.retryText, { color: colors.primary }]}>
+                      {loadingHistory
+                        ? 'Đang tải…'
+                        : historyError
+                        ? 'Thử tải lại tin cũ'
+                        : 'Tải tin cũ hơn'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : undefined
+            }
+            renderItem={({ item, index }) => (
+              <MessageBubble
+                colors={colors}
+                message={item}
+                own={item.user.id === currentUserId}
+                groupedWithPrevious={sameMessageGroup(
+                  messages[index + 1],
+                  item,
+                )}
+                groupedWithNext={sameMessageGroup(item, messages[index - 1])}
+                reportDisabled={reportingId !== null}
+                onReport={reportMessage}
+              />
+            )}
+          />
+        )}
+        {group.isFrozen ? (
+          <Text
             style={[
-              styles.sendButton,
-              { backgroundColor: colors.primary },
-              sendDisabled && styles.disabled,
+              styles.roomMeta,
+              styles.feedback,
+              { color: colors.textSecondary },
             ]}
           >
-            <Text style={[styles.sendText, { color: colors.onPrimary }]}>
-              {sending ? 'Đang gửi…' : 'Gửi'}
-            </Text>
-          </Pressable>
-        </View>
-      )}
+            Nhóm đang tạm khóa. Bạn vẫn có thể xem tin nhắn.
+          </Text>
+        ) : (
+          <View style={[styles.composer, { backgroundColor: colors.surface }]}>
+            <TextInput
+              accessibilityLabel="Nội dung tin nhắn nhóm"
+              maxLength={2000}
+              multiline
+              editable={!sending}
+              onChangeText={setDraft}
+              placeholder="Nhập tin nhắn…"
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.outline,
+                  color: colors.text,
+                },
+              ]}
+              value={draft}
+            />
+            <Pressable
+              accessibilityLabel="Gửi tin nhắn nhóm"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: sendDisabled, busy: sending }}
+              disabled={sendDisabled}
+              onPress={send}
+              style={[
+                styles.sendButton,
+                { backgroundColor: colors.primary },
+                sendDisabled && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.sendText, { color: colors.onPrimary }]}>
+                {sending ? 'Đang gửi…' : 'Gửi'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </KeyboardAvoidingView>
     </View>
   );
 }

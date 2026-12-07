@@ -877,7 +877,7 @@ export function AiChatScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
       <View style={[styles.header, { borderBottomColor: colors.surfaceMuted }]}>

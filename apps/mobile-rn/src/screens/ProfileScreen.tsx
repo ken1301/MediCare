@@ -167,6 +167,7 @@ export function ProfileScreen({
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       style={{ backgroundColor: colors.background }}

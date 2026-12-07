@@ -125,6 +125,7 @@ export function GroupRequestScreen({
   const pending = requests.some(item => item.status === 'PENDING');
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
     >

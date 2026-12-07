@@ -963,6 +963,7 @@ function BookingForm({
           Ngày mong muốn
         </Text>
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.dayRow}
