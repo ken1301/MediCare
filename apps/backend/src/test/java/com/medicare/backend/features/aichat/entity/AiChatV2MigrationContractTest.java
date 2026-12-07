@@ -24,4 +24,16 @@ class AiChatV2MigrationContractTest {
         assertTrue(migration.contains("message_consent_id"));
         assertTrue(migration.contains("profile_consent_id"));
     }
+
+    @Test
+    void growthCategoryMigrationKeepsTheOtherCategoriesAndMatchesTheEnum() throws Exception {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/V47__allow_ai_chat_growth_category.sql"));
+
+        assertTrue(migration.contains("DROP CONSTRAINT chk_ai_chat_consents_allowed_categories"));
+        for (com.medicare.backend.features.aichat.enums.AiChatDataCategory category
+                : com.medicare.backend.features.aichat.enums.AiChatDataCategory.values()) {
+            assertTrue(migration.contains("\"" + category.name() + "\""), category.name());
+        }
+    }
 }

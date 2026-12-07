@@ -20,6 +20,7 @@ import com.medicare.backend.features.aichat.exception.AiChatContextMismatchExcep
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
+import com.medicare.backend.features.aichat.service.AiChatEmergencyGuard;
 import com.medicare.backend.features.aichat.service.AiChatPolicyService;
 import com.medicare.backend.features.aichat.service.AiChatSendClaim;
 import com.medicare.backend.features.aichat.service.AiChatSendPersistenceService;
@@ -59,6 +60,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
     private final AiChatV2OutputValidator outputValidator;
     private final AiGatewayClient aiGatewayClient;
     private final ObjectMapper objectMapper;
+    private final AiChatEmergencyGuard emergencyGuard;
 
     public ProviderAiChatServiceImpl(
             FamilySecurityUtil familySecurityUtil,
@@ -69,7 +71,8 @@ public class ProviderAiChatServiceImpl implements AiChatService {
             AiChatSendPersistenceService sendPersistenceService,
             AiChatV2OutputValidator outputValidator,
             AiGatewayClient aiGatewayClient,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AiChatEmergencyGuard emergencyGuard) {
         this.familySecurityUtil = familySecurityUtil;
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
@@ -79,6 +82,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         this.outputValidator = outputValidator;
         this.aiGatewayClient = aiGatewayClient;
         this.objectMapper = objectMapper;
+        this.emergencyGuard = emergencyGuard;
     }
 
     @Override
@@ -132,9 +136,19 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
             // This is the last policy check before network I/O. No database transaction is open here.
             outboundCallStarted = true;
-            ChatV2GatewayResponse gatewayResponse = aiGatewayClient.chatV2(gatewayRequest);
-            ValidatedChatV2Output validated = outputValidator.validate(
-                    gatewayResponse, request.getMode(), profileContext);
+            ValidatedChatV2Output validated;
+            try {
+                ChatV2GatewayResponse gatewayResponse = aiGatewayClient.chatV2(gatewayRequest);
+                validated = emergencyGuard.enforce(request.getMessage(), outputValidator.validate(
+                        gatewayResponse, request.getMode(), profileContext));
+            } catch (RuntimeException aiFailure) {
+                // A question with emergency signs still gets the emergency answer
+                // when the AI service is down or answers out of contract.
+                if (!emergencyGuard.isEmergency(request.getMessage())) {
+                    throw aiFailure;
+                }
+                validated = emergencyGuard.fallback();
+            }
 
             ChatV2Response response = ChatV2Response.builder()
                     .conversationId(claim.conversationId())
@@ -202,8 +216,8 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         AiChatAuthorization returnAuthorization = authorizeCurrentSession(
                 user, request, returnSession, session.getContextEpoch());
         requireSameAuthorization(authorization, returnAuthorization);
-        ValidatedChatV2Output validated = outputValidator.validateCached(
-                claim.cachedResponse(), request.getMode(), currentContext);
+        ValidatedChatV2Output validated = emergencyGuard.enforce(request.getMessage(),
+                outputValidator.validateCached(claim.cachedResponse(), request.getMode(), currentContext));
 
         ChatV2Response response = ChatV2Response.builder()
                 .conversationId(claim.conversationId())

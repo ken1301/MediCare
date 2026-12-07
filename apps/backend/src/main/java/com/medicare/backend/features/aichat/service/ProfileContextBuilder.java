@@ -7,6 +7,8 @@ import com.medicare.backend.features.aichat.enums.AiChatConsentPurpose;
 import com.medicare.backend.features.aichat.enums.AiChatDataCategory;
 import com.medicare.backend.features.aichat.enums.ChatMode;
 import com.medicare.backend.features.aichat.exception.AiChatContextLimitException;
+import com.medicare.backend.features.growth.entity.GrowthRecord;
+import com.medicare.backend.features.growth.repository.GrowthRecordRepository;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
@@ -39,18 +41,22 @@ public class ProfileContextBuilder {
     private static final int MAX_VACCINATION_DOSES = 100;
     private static final int MAX_FIELD_LENGTH = 500;
     private static final int MAX_FACTS = 100;
+    private static final int MAX_GROWTH_RECORDS = 5;
 
     private final MedicationRepository medicationRepository;
     private final VaccinationRecordRepository vaccinationRecordRepository;
     private final VaccinationDoseRepository vaccinationDoseRepository;
+    private final GrowthRecordRepository growthRecordRepository;
 
     public ProfileContextBuilder(
             MedicationRepository medicationRepository,
             VaccinationRecordRepository vaccinationRecordRepository,
-            VaccinationDoseRepository vaccinationDoseRepository) {
+            VaccinationDoseRepository vaccinationDoseRepository,
+            GrowthRecordRepository growthRecordRepository) {
         this.medicationRepository = medicationRepository;
         this.vaccinationRecordRepository = vaccinationRecordRepository;
         this.vaccinationDoseRepository = vaccinationDoseRepository;
+        this.growthRecordRepository = growthRecordRepository;
     }
 
     /**
@@ -109,6 +115,9 @@ public class ProfileContextBuilder {
         }
         if (categories.contains(AiChatDataCategory.VACCINATION_SCHEDULE)) {
             addVaccinationFacts(profile.getId(), facts);
+        }
+        if (categories.contains(AiChatDataCategory.GROWTH_RECORD)) {
+            addGrowthFacts(profile.getId(), facts);
         }
         if (facts.size() > MAX_FACTS) {
             throw new AiChatContextLimitException();
@@ -200,6 +209,27 @@ public class ProfileContextBuilder {
             facts.add(fact("profile:vaccination:" + recordIndex + ":dose:" + index,
                     AiChatDataCategory.VACCINATION_SCHEDULE,
                     "Saved vaccination dose", requireBounded(value), dose.getUpdatedAt()));
+        }
+    }
+
+    /** Latest measurements only; notes are free text and stay out of the prompt. */
+    private void addGrowthFacts(Long profileId, List<AiChatContextFact> facts) {
+        List<GrowthRecord> records = growthRecordRepository
+                .findByHealthProfileIdOrderByRecordDateDescIdDesc(profileId, PageRequest.of(0, MAX_GROWTH_RECORDS))
+                .getContent();
+        int sequence = 0;
+        for (GrowthRecord record : records) {
+            if (record.getHealthProfile() == null || !profileId.equals(record.getHealthProfile().getId())) {
+                throw new AccessDeniedException("Growth data escaped the selected profile scope");
+            }
+            String value = "recordDate=" + record.getRecordDate()
+                    + "; weightKg=" + (record.getWeightKg() == null ? "" : record.getWeightKg().toPlainString())
+                    + "; heightCm=" + (record.getHeightCm() == null ? "" : record.getHeightCm().toPlainString())
+                    + "; headCircumferenceCm=" + (record.getHeadCircumferenceCm() == null
+                            ? "" : record.getHeadCircumferenceCm().toPlainString())
+                    + "; bmi=" + (record.getBmi() == null ? "" : record.getBmi().toPlainString());
+            facts.add(fact("profile:growth:" + ++sequence, AiChatDataCategory.GROWTH_RECORD,
+                    "Saved growth measurement", requireBounded(value), record.getUpdatedAt()));
         }
     }
 

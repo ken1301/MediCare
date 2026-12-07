@@ -1,5 +1,11 @@
 package com.medicare.backend.features.aichat.service.impl;
 
+import com.medicare.backend.features.aichat.service.AiChatEmergencyGuard;
+import java.util.List;
+import com.medicare.backend.features.aichat.dto.response.ChatV2SafetyResponse;
+import com.medicare.backend.features.aichat.dto.response.ChatV2StructuredResponse;
+import com.medicare.backend.features.aichat.service.ValidatedChatV2Output;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.UpstreamServiceException;
@@ -33,6 +39,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -63,6 +70,8 @@ class ProviderAiChatServiceImplTest {
     private AiGatewayClient aiGatewayClient;
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
+    @Spy
+    private AiChatEmergencyGuard emergencyGuard = new AiChatEmergencyGuard();
     @InjectMocks
     private ProviderAiChatServiceImpl service;
 
@@ -187,6 +196,80 @@ class ProviderAiChatServiceImplTest {
         assertThrows(BadRequestException.class, () -> service.sendMessage(request, "k".repeat(129)));
 
         verifyNoInteractions(familySecurityUtil, policyService, sessionRepository, messageRepository);
+    }
+
+    @Test
+    void emergencyQuestionStillWarnsWhenTheAiServiceFails() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé nhà tôi đang co giật và môi tím tái");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenThrow(new UpstreamServiceException("AI down"));
+
+        ChatV2Response response = service.sendMessage(request, "emergency-key");
+
+        assertEquals(AiChatEmergencyGuard.EMERGENCY_REPLY, response.getReply());
+        assertEquals("emergency", response.getStructured().riskLevel());
+        assertEquals(true, response.getStructured().safety().needsEmergency());
+        assertEquals(List.of("go_emergency", "book_doctor"), response.getStructured().recommendedActions());
+    }
+
+    @Test
+    void emergencyQuestionOverridesACalmModelAnswer() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Tôi bị đau ngực dữ dội, khó thở từ sáng");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any())).thenReturn(calmOutput());
+
+        ChatV2Response response = service.sendMessage(request, "calm-key");
+
+        assertEquals("Có thể nghỉ ngơi và theo dõi.", response.getReply());
+        assertEquals("emergency", response.getStructured().riskLevel());
+        assertEquals(true, response.getStructured().safety().needsEmergency());
+        assertEquals(true, response.getStructured().safety().needsDoctor());
+        assertEquals(List.of("go_emergency", "book_doctor", "track_symptom"),
+                response.getStructured().recommendedActions());
+    }
+
+    @Test
+    void nonEmergencyFailureIsStillReportedAsAnError() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Uống nhiều nước có tốt không?");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenThrow(new UpstreamServiceException("AI down"));
+
+        assertThrows(UpstreamServiceException.class, () -> service.sendMessage(request, "plain-key"));
+        verify(sendPersistenceService, never()).persistCompletedSend(
+                any(), any(), any(), any(), any(), any(), any());
+    }
+
+    private void stubGeneralSendUpToGateway(ChatRequest request) {
+        AiChatAuthorization authorization = new AiChatAuthorization(
+                ChatMode.GENERAL, null, null, activeMessageConsent(), null);
+        AiChatSession session = AiChatSession.builder().user(user).status("ACTIVE").mode("GENERAL").build();
+        session.setId(81L);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(policyService.authorizeRequest(user, ChatMode.GENERAL, null)).thenReturn(authorization);
+        when(policyService.authorizeSession(user, session)).thenReturn(authorization);
+        when(sendPersistenceService.claimAndOpen(eq(user), eq(request), eq(authorization), any(), any()))
+                .thenReturn(new AiChatSendClaim(81L, 0L, false, null));
+        when(sessionRepository.findByIdAndUserId(81L, 10L)).thenReturn(Optional.of(session));
+        org.mockito.Mockito.lenient().when(sendPersistenceService.persistCompletedSend(
+                        eq(user), eq(81L), eq(0L), any(), any(), eq(request.getMessage()), any()))
+                .thenAnswer(invocation -> {
+                    ChatV2Response response = invocation.getArgument(6);
+                    response.setMessageId(9L);
+                    return response;
+                });
+    }
+
+    private ValidatedChatV2Output calmOutput() {
+        return new ValidatedChatV2Output(
+                "Có thể nghỉ ngơi và theo dõi.",
+                new ChatV2StructuredResponse("chat.v2", "symptom_triage", "Theo dõi thêm.", List.of(),
+                        "low", List.of(), List.of("track_symptom"),
+                        new ChatV2SafetyResponse(false, false, "AI không thay thế bác sĩ."), List.of()),
+                List.of());
     }
 
     private ChatRequest request(ChatMode mode, Long profileId) {

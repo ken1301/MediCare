@@ -11,6 +11,7 @@ import com.medicare.backend.features.aichat.repository.AiChatConsentRepository;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
+import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -137,6 +139,58 @@ class AiChatPolicyServiceTest {
                 () -> policyService.authorizeRequest(user, ChatMode.PROFILE, 40L));
 
         verifyNoInteractions(consentRepository);
+    }
+
+    @Test
+    void familyManagerCanGrantProfileModeForDependentInThatFamily() {
+        User manager = user(7L, Role.USER);
+        Family family = new Family();
+        family.setId(70L);
+        HealthProfile child = new HealthProfile();
+        child.setId(41L);
+        child.setUser(null);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(41L)).thenReturn(child);
+
+        assertEquals(70L, policyService.authorizeProfileGrant(manager, 41L));
+        verify(familySecurityUtil).checkCanWriteHealthProfile(41L);
+    }
+
+    @Test
+    void readOnlyFamilyMemberCannotSendDependentProfileToAi() {
+        User member = user(8L, Role.USER);
+        Family family = new Family();
+        family.setId(70L);
+        HealthProfile child = new HealthProfile();
+        child.setId(42L);
+        child.setUser(null);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(42L)).thenReturn(child);
+        doThrow(new AccessDeniedException("read only"))
+                .when(familySecurityUtil).checkCanWriteHealthProfile(42L);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeRequest(member, ChatMode.PROFILE, 42L));
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(member, 42L));
+        verifyNoInteractions(consentRepository);
+    }
+
+    @Test
+    void anotherAdultsOwnProfileIsNeverGrantable() {
+        User user = user(9L, Role.USER);
+        User other = user(10L, Role.USER);
+        HealthProfile profile = new HealthProfile();
+        profile.setId(43L);
+        profile.setUser(other);
+        profile.setIsChild(false);
+        when(familySecurityUtil.checkCanReadHealthProfile(43L)).thenReturn(profile);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(user, 43L));
+        verify(familySecurityUtil, never()).checkCanWriteHealthProfile(any(Long.class));
     }
 
     @Test

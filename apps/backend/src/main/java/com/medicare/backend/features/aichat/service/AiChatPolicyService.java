@@ -67,7 +67,7 @@ public class AiChatPolicyService {
         return new AiChatAuthorization(mode, familyId, profile, messageConsent, profileConsent);
     }
 
-    /** A user may grant AI access only to their own non-dependent profile. */
+    /** A user may grant AI access to their own profile or to a dependent they manage. */
     public Long authorizeProfileGrant(User user, Long profileId) {
         requireUserRole(user);
         if (profileId == null || profileId <= 0) {
@@ -124,15 +124,21 @@ public class AiChatPolicyService {
 
     private HealthProfile requireGrantableProfile(User user, Long profileId) {
         HealthProfile profile = familySecurityUtil.checkCanReadHealthProfile(profileId);
-        // Read access and AI representation authority are separate. No dependent
-        // representation policy is configured in this local-demo backend.
-        if (profile.getUser() == null
-                || user.getId() == null
-                || !user.getId().equals(profile.getUser().getId())
-                || Boolean.TRUE.equals(profile.getIsChild())) {
-            throw new AccessDeniedException("Profile AI consent is unavailable for this profile");
+        boolean ownAccount = profile.getUser() != null
+                && user.getId() != null
+                && user.getId().equals(profile.getUser().getId());
+        if (ownAccount && !Boolean.TRUE.equals(profile.getIsChild())) {
+            return profile;
         }
-        return profile;
+        if (profile.getUser() == null && profile.getFamily() != null) {
+            // Demo policy for synthetic data (Đồ án 1): whoever may edit a
+            // dependent's record (family OWNER/ADMIN) may also let the AI read
+            // it. Read-only members are refused. A real representation policy
+            // must be approved before real data.
+            familySecurityUtil.checkCanWriteHealthProfile(profileId);
+            return profile;
+        }
+        throw new AccessDeniedException("Profile AI consent is unavailable for this profile");
     }
 
     private AiChatConsent findActiveConsent(
