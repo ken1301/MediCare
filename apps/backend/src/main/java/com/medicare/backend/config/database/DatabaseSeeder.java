@@ -511,15 +511,16 @@ public class DatabaseSeeder implements CommandLineRunner {
             .orElse(null);
 
         if (existingProfile != null) {
-            existingProfile.setFamily(isChild ? family : null);
-            existingProfile.setFullName(fullName);
-            existingProfile.setDateOfBirth(dob);
-            existingProfile.setGender(gender);
-            existingProfile.setRelationship(relationship);
-            existingProfile.setBloodType(isChild ? BloodType.O_POSITIVE : BloodType.A_POSITIVE);
-            existingProfile.setAllergies(isChild ? "Di ung hai san nhe" : "Khong co");
-            existingProfile.setChronicDiseases("Khong");
-            existingProfile.setNotes(isChild ? "Can theo doi lich tiem va thuoc." : "QA seed profile");
+            // Keep what people entered (name, birthday, allergies, notes...); only
+            // put back the family link the demo scenarios rely on.
+            Family expectedFamily = isChild ? family : null;
+            Long currentFamilyId = existingProfile.getFamily() == null ? null : existingProfile.getFamily().getId();
+            Long expectedFamilyId = expectedFamily == null ? null : expectedFamily.getId();
+            if (Objects.equals(currentFamilyId, expectedFamilyId)
+                    && Boolean.valueOf(isChild).equals(existingProfile.getIsChild())) {
+                return existingProfile;
+            }
+            existingProfile.setFamily(expectedFamily);
             existingProfile.setIsChild(isChild);
             return healthProfileRepository.save(existingProfile);
         }

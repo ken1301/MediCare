@@ -2,6 +2,7 @@ package com.medicare.backend.config.database;
 
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
+import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.entity.ProfilePrivacyGrant;
 import com.medicare.backend.features.healthprofile.enums.PrivacyAccessLevel;
 import org.junit.jupiter.api.Test;
@@ -79,12 +80,37 @@ class DatabaseSeederTest {
         assertEquals(List.of(), savedGrants(mocks));
     }
 
-    /** Runs the family and profile step; the later booking step needs a real database. */
+    @Test
+    void profilesPeopleAlreadyEditedKeepTheirDetails() throws Exception {
+        HealthProfile edited = HealthProfile.builder()
+                .user(user(1L, "patient@rn-local.example.test"))
+                .fullName("Ten da sua")
+                .allergies("Di ung penicillin")
+                .chronicDiseases("Hen suyen")
+                .notes("Ghi chu cua nguoi dung")
+                .isChild(false)
+                .build();
+        edited.setId(77L);
+
+        seedFamilies(null, List.of(edited));
+
+        assertEquals("Ten da sua", edited.getFullName());
+        assertEquals("Di ung penicillin", edited.getAllergies());
+        assertEquals("Hen suyen", edited.getChronicDiseases());
+        assertEquals("Ghi chu cua nguoi dung", edited.getNotes());
+    }
+
     private static List<Object> seedFamilies(ProfilePrivacyGrant existingGrant) throws Exception {
+        return seedFamilies(existingGrant, List.of());
+    }
+
+    /** Runs the family and profile step; the later booking step needs a real database. */
+    private static List<Object> seedFamilies(ProfilePrivacyGrant existingGrant,
+                                             List<HealthProfile> existingProfiles) throws Exception {
         Constructor<?> constructor = DatabaseSeeder.class.getDeclaredConstructors()[0];
         Object[] arguments = new Object[constructor.getParameterCount()];
         List<Object> mocks = new ArrayList<>();
-        Answer<Object> answer = new RepositoryLikeAnswer(existingGrant);
+        Answer<Object> answer = new RepositoryLikeAnswer(existingGrant, existingProfiles);
         Class<?>[] types = constructor.getParameterTypes();
         for (int i = 0; i < types.length; i++) {
             if (types[i] == QaDemoSeedProperties.class) {
@@ -125,9 +151,11 @@ class DatabaseSeederTest {
     private static final class RepositoryLikeAnswer implements Answer<Object> {
         private final AtomicLong ids = new AtomicLong(1000);
         private final ProfilePrivacyGrant existingGrant;
+        private final List<HealthProfile> existingProfiles;
 
-        RepositoryLikeAnswer(ProfilePrivacyGrant existingGrant) {
+        RepositoryLikeAnswer(ProfilePrivacyGrant existingGrant, List<HealthProfile> existingProfiles) {
             this.existingGrant = existingGrant;
+            this.existingProfiles = existingProfiles;
         }
 
         @Override
@@ -145,6 +173,10 @@ class DatabaseSeederTest {
             }
             if (existingGrant != null && method.getName().equals("findAllByFamilyIdAndProfileIdIn")) {
                 return new ArrayList<>(List.of(existingGrant));
+            }
+            if (method.getName().equals("findAll") && invocation.getArguments().length == 0
+                    && typeName(invocation.getMock()).equals("HealthProfileRepository")) {
+                return new ArrayList<>(existingProfiles);
             }
             if (type == Optional.class) {
                 return Optional.empty();

@@ -49,11 +49,13 @@ export function ForgotPasswordScreen({
 
   async function sendCode() {
     if (!email.trim()) {
+      setSuccessMessage(null);
       setErrorMessage('Vui lòng nhập email.');
       return;
     }
     setLoading(true);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       await requestPasswordReset(email.trim());
       setCodeSent(true);
@@ -73,11 +75,13 @@ export function ForgotPasswordScreen({
       newPassword.length < 6 ||
       newPassword !== confirmPassword
     ) {
+      setSuccessMessage(null);
       setErrorMessage('Kiểm tra mã OTP và mật khẩu xác nhận.');
       return;
     }
     setLoading(true);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       await resetPassword(email.trim(), otp, newPassword, confirmPassword);
       setSuccessMessage('Đổi mật khẩu thành công. Bạn có thể đăng nhập lại.');
