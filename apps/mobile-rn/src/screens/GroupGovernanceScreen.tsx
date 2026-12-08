@@ -255,7 +255,7 @@ export function GroupGovernanceScreen({
           </Text>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             {member.role === 'HOST'
-              ? 'Host'
+              ? 'Trưởng nhóm'
               : member.role === 'MODERATOR'
               ? 'Điều hành'
               : 'Thành viên'}
@@ -350,7 +350,7 @@ export function GroupGovernanceScreen({
                   >
                     <Text style={[styles.label, { color: colors.text }]}>
                       {next === 'HOST'
-                        ? 'Host'
+                        ? 'Trưởng nhóm'
                         : next === 'MODERATOR'
                         ? 'Điều hành'
                         : 'Thành viên'}

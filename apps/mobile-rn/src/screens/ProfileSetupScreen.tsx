@@ -39,7 +39,10 @@ export function ProfileSetupScreen({
 }: {
   colors: MediCareColors;
   session: AuthSession;
-  onCompleted: (profileId: number) => void | Promise<void>;
+  onCompleted: (
+    profileId: number,
+    details: { fullName: string; dateOfBirth: string; gender: string },
+  ) => void | Promise<void>;
 }) {
   const { height, fontScale } = useWindowDimensions();
   const isCompact = height < 640 || fontScale >= 1.3;
@@ -84,7 +87,7 @@ export function ProfileSetupScreen({
       if (!profileId) throw new Error('Missing health profile ID.');
       savedProfileId.current = profileId;
       profileSaved = true;
-      await onCompleted(profileId);
+      await onCompleted(profileId, payload);
     } catch (requestError) {
       setError(
         profileSaved
@@ -202,7 +205,8 @@ export function ProfileSetupScreen({
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Lưu hồ sơ sức khỏe"
+          accessibilityLabel="Tiếp tục"
+          accessibilityHint="Lưu hồ sơ sức khỏe rồi vào ứng dụng"
           disabled={isSaving}
           onPress={handleSubmit}
           style={({ pressed }) => [
@@ -300,7 +304,7 @@ const styles = StyleSheet.create({
   },
   helper: {
     ...typography.bodySmall,
-    marginTop: -spacing.xs,
+    marginTop: spacing.xxs,
     marginBottom: spacing.lg,
   },
   genderRow: {

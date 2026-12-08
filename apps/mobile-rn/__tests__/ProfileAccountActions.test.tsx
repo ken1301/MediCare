@@ -30,7 +30,7 @@ const session = {
   },
 };
 
-it('requires DELETE and a second confirmation before deleting an account', async () => {
+it('requires XÓA and a second confirmation before deleting an account', async () => {
   (deleteCurrentUser as jest.Mock).mockResolvedValue(undefined);
   (logoutStoredSession as jest.Mock).mockResolvedValue(undefined);
   const onLoggedOut = jest.fn();
@@ -57,15 +57,21 @@ it('requires DELETE and a second confirmation before deleting an account', async
       .findByProps({ accessibilityLabel: 'Yêu cầu xóa tài khoản' })
       .props.onPress(),
   );
-  expect(
-    renderer.root.findByProps({
-      accessibilityLabel: 'Xác nhận xóa tài khoản',
-    }).props.disabled,
-  ).toBe(true);
   await ReactTestRenderer.act(async () => {
     renderer.root
-      .findByProps({ accessibilityLabel: 'Nhập DELETE để xác nhận' })
-      .props.onChangeText('DELETE');
+      .findByProps({ accessibilityLabel: 'Xác nhận xóa tài khoản' })
+      .props.onPress();
+  });
+  expect(alert).not.toHaveBeenCalled();
+  expect(
+    renderer.root.findAllByProps({
+      children: 'Nhập chữ XÓA vào ô xác nhận để tiếp tục.',
+    }),
+  ).not.toHaveLength(0);
+  await ReactTestRenderer.act(async () => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Nhập XÓA để xác nhận' })
+      .props.onChangeText('xoa');
     renderer.root
       .findByProps({ accessibilityLabel: 'Mật khẩu hiện tại để xóa tài khoản' })
       .props.onChangeText('synthetic-password');

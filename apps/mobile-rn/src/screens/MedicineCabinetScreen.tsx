@@ -24,6 +24,7 @@ import { PickerShortcut } from '../components/PickerShortcut';
 import { Glyph } from '../ui/Glyph';
 import {
   displayIsoDate,
+  maskDisplayDate,
   parseDisplayDate,
   todayLocalIsoDate,
 } from './localCalendarDate';
@@ -72,6 +73,8 @@ export function MedicineCabinetScreen({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Form problems stay next to the form; load failures keep the reload button.
+  const [formError, setFormError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | 'new' | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
 
@@ -160,7 +163,7 @@ export function MedicineCabinetScreen({
       (draft.expiryDate.trim() &&
         (!expiryDate || expiryDate < todayLocalIsoDate()))
     ) {
-      setError(
+      setFormError(
         'Kiểm tra tên thuốc, số lượng (tối đa 3 số thập phân) và ngày hết hạn.',
       );
       return;
@@ -170,7 +173,9 @@ export function MedicineCabinetScreen({
       medicines.some(item => item.id === editingId && item.expiryDate) &&
       !expiryDate
     ) {
-      setError('Hiện chưa thể bỏ ngày hết hạn của thuốc. Hãy chọn ngày mới.');
+      setFormError(
+        'Hiện chưa thể bỏ ngày hết hạn của thuốc. Hãy chọn ngày mới.',
+      );
       return;
     }
     const body = {
@@ -181,7 +186,7 @@ export function MedicineCabinetScreen({
       ...(expiryDate ? { expiryDate } : {}),
     };
     setBusy(true);
-    setError(null);
+    setFormError(null);
     try {
       if (editingId === 'new')
         await addCabinetMedicine(accessToken, cabinet.id, body);
@@ -191,7 +196,7 @@ export function MedicineCabinetScreen({
       setDraft(emptyDraft());
       await load();
     } catch (cause) {
-      setError(messageOf(cause, 'Không thể lưu thuốc trong tủ.'));
+      setFormError(messageOf(cause, 'Không thể lưu thuốc trong tủ.'));
     } finally {
       setBusy(false);
     }
@@ -342,6 +347,7 @@ export function MedicineCabinetScreen({
               onPress={() => {
                 setDraft(emptyDraft());
                 setEditingId('new');
+                setFormError(null);
                 setError(null);
               }}
               disabled={busy}
@@ -396,9 +402,14 @@ export function MedicineCabinetScreen({
                   setDraft(current => ({ ...current, expiryDate }))
                 }
                 minimumDate={new Date()}
-                onChangeText={expiryDate =>
-                  setDraft(current => ({ ...current, expiryDate }))
+                onChangeText={value =>
+                  setDraft(current => ({
+                    ...current,
+                    expiryDate: maskDisplayDate(value, current.expiryDate),
+                  }))
                 }
+                keyboardType="numeric"
+                maxLength={10}
                 placeholder="DD/MM/YYYY"
               />
               <Field
@@ -411,9 +422,14 @@ export function MedicineCabinetScreen({
               />
               <View style={styles.row}>
                 <Button
-                  label="Hủy sửa thuốc"
+                  label={
+                    editingId === 'new' ? 'Hủy thêm thuốc' : 'Hủy sửa thuốc'
+                  }
                   colors={colors}
-                  onPress={() => setEditingId(null)}
+                  onPress={() => {
+                    setEditingId(null);
+                    setFormError(null);
+                  }}
                   disabled={busy}
                 />
                 <Button
@@ -424,6 +440,15 @@ export function MedicineCabinetScreen({
                   primary
                 />
               </View>
+              {formError ? (
+                <Text
+                  accessibilityRole="alert"
+                  accessibilityLiveRegion="polite"
+                  style={[styles.body, { color: colors.error }]}
+                >
+                  {formError}
+                </Text>
+              ) : null}
             </View>
           ) : null}
           {!medicines.length && !loading && editingId === null ? (
@@ -454,6 +479,7 @@ export function MedicineCabinetScreen({
                 onPress={() => {
                   setDraft(emptyDraft());
                   setEditingId('new');
+                  setFormError(null);
                   setError(null);
                 }}
                 disabled={busy}
@@ -498,9 +524,11 @@ export function MedicineCabinetScreen({
               <View style={styles.row}>
                 <Button
                   label={`Sửa ${item.medicineName}`}
+                  text="Sửa"
                   colors={colors}
                   onPress={() => {
                     setEditingId(item.id);
+                    setFormError(null);
                     setDraft({
                       name: item.medicineName,
                       quantity: String(item.quantity),
@@ -515,6 +543,7 @@ export function MedicineCabinetScreen({
                 />
                 <Button
                   label={`Xóa ${item.medicineName}`}
+                  text="Xóa"
                   colors={colors}
                   onPress={() => remove(item)}
                   disabled={busy}
@@ -567,12 +596,15 @@ function Field({
 }
 function Button({
   label,
+  text,
   colors,
   onPress,
   disabled = false,
   primary = false,
 }: {
   label: string;
+  /** Shorter visible text when the spoken label repeats long data. */
+  text?: string;
   colors: MediCareColors;
   onPress: () => void;
   disabled?: boolean;
@@ -599,7 +631,7 @@ function Button({
           { color: primary ? colors.onPrimary : colors.primary },
         ]}
       >
-        {label}
+        {text ?? label}
       </Text>
     </Pressable>
   );

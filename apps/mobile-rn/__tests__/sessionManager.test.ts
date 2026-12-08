@@ -82,6 +82,24 @@ describe('session refresh coordinator', () => {
     });
   });
 
+  it('copies the completed profile details onto the stored account', async () => {
+    await saveSession(currentSession);
+
+    const updated = await persistCompletedProfile(currentSession.user, 7, {
+      dateOfBirth: '2000-01-02',
+      gender: 'MALE',
+    });
+
+    expect(updated.user).toMatchObject({
+      email: currentSession.user.email,
+      dateOfBirth: '2000-01-02',
+      gender: 'MALE',
+    });
+    await expect(loadSession()).resolves.toMatchObject({
+      user: { dateOfBirth: '2000-01-02' },
+    });
+  });
+
   it('repairs a stale incomplete session only if the personal profile is complete', async () => {
     const staleSession = {
       ...currentSession,

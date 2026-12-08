@@ -44,9 +44,10 @@ import {
   parseAppointmentDateTime,
   type AppointmentDateTimeInput,
 } from './appointmentDateTime';
-import { maskDisplayDate } from './localCalendarDate';
+import { formatDisplayDate, maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
+  preferredDateTime,
   preferredTimeNote,
   preferredTimes,
   requestTypeText,
@@ -149,6 +150,9 @@ export function BookingScreen({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  // Problems with the form stay beside the send button, where the user is.
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
@@ -241,6 +245,10 @@ export function BookingScreen({
     load();
   }, [load]);
 
+  useEffect(() => {
+    setSubmitError(null);
+  }, [draft.doctorId, draft.note, isFormOpen]);
+
   async function save() {
     if (
       !canCreatePatientBooking ||
@@ -252,12 +260,18 @@ export function BookingScreen({
       setError('Hồ sơ này không có quyền gửi yêu cầu tư vấn.');
       return;
     }
-    if (!draft.doctorId || !draft.healthProfileId || !draft.note.trim()) {
-      setError('Vui lòng chọn bác sĩ, hồ sơ và nhập nội dung tư vấn.');
+    if (!draft.doctorId) {
+      setSubmitError('Chọn một bác sĩ trước khi gửi yêu cầu.');
+      return;
+    }
+    if (!draft.note.trim()) {
+      setSubmitError(
+        'Nhập lý do khám, ví dụ triệu chứng và từ khi nào, để bác sĩ nắm tình hình.',
+      );
       return;
     }
     setSaving(true);
-    setError(null);
+    setSubmitError(null);
     try {
       await createBooking(accessToken, {
         ...draft,
@@ -274,10 +288,10 @@ export function BookingScreen({
       );
       await load();
     } catch (requestError) {
-      setError(
+      setSubmitError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể gửi yêu cầu tư vấn.',
+          : 'Không thể gửi yêu cầu tư vấn. Hãy thử lại.',
       );
     } finally {
       setSaving(false);
@@ -291,7 +305,7 @@ export function BookingScreen({
       action === 'reject' &&
       (!input?.reason.trim() || input.reason.trim().length > 2000)
     ) {
-      setError('Nhập lý do từ chối (tối đa 2000 ký tự).');
+      setActionError('Nhập lý do từ chối (tối đa 2000 ký tự).');
       return;
     }
     if (action === 'confirm' && !input) return;
@@ -304,11 +318,16 @@ export function BookingScreen({
       (!scheduledAt ||
         (item.requestType === 'OFFLINE_CLINIC' && !input?.location.trim()))
     ) {
-      setError('Chọn ngày giờ tương lai và nhập địa điểm nếu khám trực tiếp.');
+      setActionError(
+        item.requestType === 'OFFLINE_CLINIC'
+          ? 'Chọn ngày giờ trong tương lai và nhập địa điểm khám.'
+          : 'Chọn ngày giờ trong tương lai.',
+      );
       return;
     }
     setActionId(item.id);
     setError(null);
+    setActionError(null);
     try {
       if (action === 'approve') await approveBooking(accessToken, item.id);
       else if (action === 'reject')
@@ -329,11 +348,13 @@ export function BookingScreen({
       setActionDraft(null);
       await load();
     } catch (requestError) {
-      setError(
+      const message =
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể cập nhật yêu cầu tư vấn.',
-      );
+          : 'Không thể cập nhật yêu cầu tư vấn.';
+      // Errors from an open form show inside it; others at the top.
+      if (input) setActionError(message);
+      else setError(message);
     } finally {
       setActionId(null);
     }
@@ -594,6 +615,10 @@ export function BookingScreen({
                       const scheduled = item.scheduledAt
                         ? new Date(item.scheduledAt)
                         : null;
+                      const preferred = preferredDateTime(
+                        item.preferredTimeNote,
+                      );
+                      setActionError(null);
                       setActionDraft({
                         bookingId: item.id,
                         type,
@@ -601,6 +626,8 @@ export function BookingScreen({
                         dateTime:
                           scheduled && scheduled.getTime() > Date.now()
                             ? formatAppointmentDateTime(scheduled)
+                            : preferred
+                            ? formatAppointmentDateTime(preferred)
                             : defaultAppointmentDateTime(),
                         location: item.confirmedLocation || '',
                         note: item.confirmedNote || '',
@@ -613,6 +640,7 @@ export function BookingScreen({
                       colors={colors}
                       booking={item}
                       draft={actionDraft}
+                      error={actionError}
                       busy={actionId !== null}
                       onChange={setActionDraft}
                       onCancel={() => setActionDraft(null)}
@@ -695,6 +723,7 @@ export function BookingScreen({
         <BookingSubmitBar
           colors={colors}
           draft={draft}
+          error={submitError}
           isSaving={isSaving}
           onSave={save}
         />
@@ -1067,11 +1096,13 @@ function BookingForm({
 function BookingSubmitBar({
   colors,
   draft,
+  error,
   isSaving,
   onSave,
 }: {
   colors: MediCareColors;
   draft: CreateBookingRequest;
+  error: string | null;
   isSaving: boolean;
   onSave: () => void;
 }) {
@@ -1091,6 +1122,15 @@ function BookingSubmitBar({
       >
         {summary}
       </Text>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.submitError, { color: colors.error }]}
+        >
+          {error}
+        </Text>
+      ) : null}
       <Pressable
         accessibilityLabel="Gửi yêu cầu tư vấn"
         accessibilityRole="button"
@@ -1534,6 +1574,7 @@ function BookingActionForm({
   colors,
   booking,
   draft,
+  error,
   busy,
   onChange,
   onCancel,
@@ -1542,6 +1583,7 @@ function BookingActionForm({
   colors: MediCareColors;
   booking: Booking;
   draft: BookingActionDraft;
+  error: string | null;
   busy: boolean;
   onChange: React.Dispatch<React.SetStateAction<BookingActionDraft | null>>;
   onCancel: () => void;
@@ -1665,6 +1707,15 @@ function BookingActionForm({
           </Text>
         </Pressable>
       </View>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.submitError, { color: colors.error }]}
+        >
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1755,10 +1806,10 @@ function formatBookingDateTime(value: string) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? value
-    : `${parsed.toLocaleDateString('vi-VN')} · ${parsed.toLocaleTimeString(
-        'vi-VN',
-        { hour: '2-digit', minute: '2-digit' },
-      )}`;
+    : `${formatDisplayDate(parsed)} · ${parsed.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
 }
 type BookingDetail = { label: string; value: string; tone?: 'danger' };
 /** Everything about one request in a single label–value box, in reading order. */
@@ -1875,6 +1926,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   submitSummary: { ...typography.bodySmall, textAlign: 'center' },
+  submitError: { ...typography.bodySmall, textAlign: 'center' },
   formStack: { gap: spacing.md },
   formSection: { gap: spacing.xs },
   formSectionTitle: { ...typography.label },

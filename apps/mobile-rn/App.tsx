@@ -463,10 +463,11 @@ function App() {
           <ProfileSetupScreen
             colors={colors}
             session={session}
-            onCompleted={async profileId => {
+            onCompleted={async (profileId, details) => {
               const updated = await persistCompletedProfile(
                 session.user,
                 profileId,
+                details,
               );
               setSession(current =>
                 current?.user.email === updated.user.email &&
@@ -965,7 +966,8 @@ function openNotificationReference(
         | 'consultation'
         | 'growth'
         | 'medical-profile'
-        | 'doctor-verification',
+        | 'doctor-verification'
+        | 'family-manage',
     ) => void;
     onSetGroupId: (groupId: number | undefined) => void;
     onSetConsultationBookingId: (bookingId: number) => void;
@@ -984,6 +986,9 @@ function openNotificationReference(
       return;
     case 'family':
       actions.onSetTab('family');
+      return;
+    case 'family-manage':
+      actions.onSetOverlay('family-manage');
       return;
     case 'profile':
       actions.onSetTab('profile');

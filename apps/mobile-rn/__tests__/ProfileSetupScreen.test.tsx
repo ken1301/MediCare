@@ -52,7 +52,7 @@ describe('ProfileSetupScreen', () => {
     });
     await ReactTestRenderer.act(async () => {
       await renderer!.root
-        .findByProps({ accessibilityLabel: 'Lưu hồ sơ sức khỏe' })
+        .findByProps({ accessibilityLabel: 'Tiếp tục' })
         .props.onPress();
     });
 
@@ -62,7 +62,11 @@ describe('ProfileSetupScreen', () => {
       gender: 'MALE',
     });
     expect(createMyHealthProfile).not.toHaveBeenCalled();
-    expect(onCompleted).toHaveBeenCalledWith(7);
+    expect(onCompleted).toHaveBeenCalledWith(7, {
+      fullName: 'Google User',
+      dateOfBirth: '2000-01-02',
+      gender: 'MALE',
+    });
   });
 
   it('rejects an impossible or future manually entered birthday before API mutation', async () => {
@@ -82,7 +86,7 @@ describe('ProfileSetupScreen', () => {
         .props.onChangeText('31/02/2020');
       renderer!.root.findByProps({ accessibilityLabel: 'Nam' }).props.onPress();
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Lưu hồ sơ sức khỏe' })
+        .findByProps({ accessibilityLabel: 'Tiếp tục' })
         .props.onPress();
     });
     expect(updateHealthProfile).not.toHaveBeenCalled();
@@ -91,7 +95,7 @@ describe('ProfileSetupScreen', () => {
         .findByProps({ accessibilityLabel: 'Ngày sinh' })
         .props.onChangeText('31/12/2099');
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Lưu hồ sơ sức khỏe' })
+        .findByProps({ accessibilityLabel: 'Tiếp tục' })
         .props.onPress();
     });
     expect(updateHealthProfile).not.toHaveBeenCalled();

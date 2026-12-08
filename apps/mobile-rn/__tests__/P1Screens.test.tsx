@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { createAppointment, getAppointments } from '../src/api/appointment';
 import { getGrowthChart, getGrowthRecords } from '../src/api/growth';
@@ -11,7 +12,10 @@ import {
 import { AppointmentScreen } from '../src/screens/AppointmentScreen';
 import { GrowthScreen } from '../src/screens/GrowthScreen';
 import { VaccinationScreen } from '../src/screens/VaccinationScreen';
-import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
+import {
+  displayIsoDate,
+  todayLocalIsoDate,
+} from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/appointment', () => ({
@@ -443,7 +447,7 @@ describe('P1 screen source states', () => {
     expect(
       renderer!.root.findByProps({ accessibilityLabel: 'Ngày ghi nhận *' })
         .props.value,
-    ).toBe(todayLocalIsoDate());
+    ).toBe(displayIsoDate(todayLocalIsoDate()));
   });
 
   it('renders the bounded growth trend from records and chart points', async () => {
@@ -484,6 +488,11 @@ describe('P1 screen source states', () => {
         accessibilityLabel: 'Xu hướng tăng trưởng',
       }),
     ).not.toHaveLength(0);
+    const texts = renderer!.root
+      .findAllByType(Text)
+      .map(node => [node.props.children].flat().join(''));
+    expect(texts).toContain('Lần ghi nhận gần nhất');
+    expect(texts).not.toContain('6 lần ghi nhận gần nhất');
   });
 
   it('filters appointment records to the selected health profile', async () => {

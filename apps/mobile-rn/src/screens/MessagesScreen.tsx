@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,6 +28,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function MessagesScreen({
   accessToken,
@@ -160,7 +162,16 @@ export function MessagesScreen({
           </Pressable>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={load}
+            colors={[colors.primary]}
+          />
+        }
+      >
         {error ? (
           <Pressable
             accessibilityLabel="Thử tải lại danh sách tư vấn"
@@ -510,10 +521,10 @@ function formatBookingDate(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : `${date.toLocaleDateString('vi-VN')} · ${date.toLocaleTimeString(
-        'vi-VN',
-        { hour: '2-digit', minute: '2-digit' },
-      )}`;
+    : `${formatDisplayDate(date)} · ${date.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
 }
 
 function sectionColor(heading: string, colors: MediCareColors) {

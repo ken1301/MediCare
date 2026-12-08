@@ -206,7 +206,28 @@ describe('appointment and medication mutation parity', () => {
     ).toHaveLength(0);
   });
 
+  it('hides the result editor and the done button before the visit day', async () => {
+    const renderer = await renderAppointment();
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Ghi kết quả khám tại City Clinic',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Đánh dấu lịch hẹn đã khám',
+      }),
+    ).toHaveLength(0);
+  });
+
   it('saves examination result and warns that saving completes a scheduled visit', async () => {
+    const today = new Date();
+    today.setHours(8, 0, 0, 0);
+    (getAppointments as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      size: 50,
+      content: [{ ...appointment, appointmentDate: today.toISOString() }],
+    });
     const renderer = await renderAppointment();
     await ReactTestRenderer.act(() =>
       renderer.root

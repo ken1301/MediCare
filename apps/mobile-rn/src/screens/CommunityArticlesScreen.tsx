@@ -26,6 +26,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function CommunityArticlesScreen({
   accessToken,
@@ -642,7 +643,7 @@ function dateLabel(value?: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? 'Không rõ ngày'
-    : date.toLocaleDateString('vi-VN');
+    : formatDisplayDate(date);
 }
 function messageOf(cause: unknown, fallback: string) {
   return cause instanceof ApiError ? cause.message : fallback;

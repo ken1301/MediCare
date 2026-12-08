@@ -90,6 +90,40 @@ describe('resolveNotificationRouting', () => {
     ).toEqual({ destination: 'unhandled' });
   });
 
+  it('opens the consultation room for a new consultation message', () => {
+    expect(
+      resolveNotificationRouting(
+        notification({
+          type: 'CHAT',
+          referenceType: 'BOOKING_REQUEST',
+          referenceId: 31,
+        }),
+        'USER',
+      ),
+    ).toEqual({ destination: 'consultation', bookingId: 31 });
+    expect(
+      resolveNotificationRouting(
+        notification({ type: 'APPOINTMENT', referenceType: 'BOOKING_REQUEST' }),
+        'USER',
+      ),
+    ).toEqual({ destination: 'booking' });
+  });
+
+  it('opens family management for invitations and the family tab for chat', () => {
+    expect(
+      resolveNotificationRouting(
+        notification({ referenceType: 'FAMILY_INVITATION' }),
+        'USER',
+      ),
+    ).toEqual({ destination: 'family-manage' });
+    expect(
+      resolveNotificationRouting(
+        notification({ referenceType: 'FAMILY_CHAT' }),
+        'USER',
+      ),
+    ).toEqual({ destination: 'family' });
+  });
+
   it('does not route main-shell resources to admin or unknown roles', () => {
     expect(
       resolveNotificationRouting(

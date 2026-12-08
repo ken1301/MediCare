@@ -625,7 +625,7 @@ function OverviewTab({
               accessibilityRole="button"
               accessibilityLabel="Sửa thông tin hồ sơ"
               onPress={onEdit}
-              hitSlop={8}
+              style={styles.touchTarget}
             >
               <Text style={[styles.action, { color: colors.primary }]}>
                 Sửa
@@ -683,7 +683,7 @@ function OverviewTab({
             accessibilityRole="button"
             accessibilityLabel="Xem tất cả thuốc"
             onPress={onOpenMedication}
-            hitSlop={8}
+            style={styles.touchTarget}
           >
             <Text style={[styles.sectionLink, { color: colors.primary }]}>
               Tất cả
@@ -1152,6 +1152,13 @@ function numberOrUndefined(value: string) {
 }
 
 const styles = StyleSheet.create({
+  touchTarget: {
+    minWidth: 48,
+    minHeight: 48,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   profileText: { flex: 1, gap: 2 },
   profileName: { ...typography.section },

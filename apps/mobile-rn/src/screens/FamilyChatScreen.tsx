@@ -25,6 +25,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function FamilyChatScreen({
   colors,
@@ -457,7 +458,7 @@ function formatMessageTime(value: string) {
     : `${date.toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
-      })} · ${date.toLocaleDateString('vi-VN')}`;
+      })} · ${formatDisplayDate(date)}`;
 }
 
 const styles = StyleSheet.create({

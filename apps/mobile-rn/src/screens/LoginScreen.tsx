@@ -486,7 +486,11 @@ const styles = StyleSheet.create({
   },
   forgotText: typography.label,
   error: { fontSize: 14, lineHeight: 20, marginBottom: spacing.md },
-  fieldError: { ...typography.bodySmall, marginTop: -spacing.xs },
+  fieldError: {
+    ...typography.bodySmall,
+    marginTop: -spacing.xxs,
+    marginBottom: spacing.sm,
+  },
   sessionNotice: {
     fontSize: 15,
     fontWeight: '600',

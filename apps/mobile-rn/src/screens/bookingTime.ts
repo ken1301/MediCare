@@ -46,6 +46,43 @@ export function preferredTimeNote(day?: DayOption, time?: string) {
   return [day?.label, time].filter(Boolean).join(' · ') || undefined;
 }
 
+/**
+ * Read the day and time the patient picked back out of the preferred-time
+ * text ("Thứ Năm 10/12 · 10:30"), so the doctor's schedule form starts there.
+ * Returns null when the text has no usable future day.
+ */
+export function preferredDateTime(
+  note: string | undefined,
+  now = new Date(),
+): Date | null {
+  const day = note ? /(\d{1,2})\/(\d{1,2})/.exec(note) : null;
+  if (!day) return null;
+  const time = /(\d{1,2}):(\d{2})/.exec(note ?? '');
+  const hours = time ? Number(time[1]) : 9;
+  const minutes = time ? Number(time[2]) : 0;
+  const month = Number(day[2]) - 1;
+  let candidate = new Date(
+    now.getFullYear(),
+    month,
+    Number(day[1]),
+    hours,
+    minutes,
+  );
+  // A December request for "5/1" means January of the next year.
+  if (candidate.getMonth() !== month) return null;
+  if (candidate.getTime() <= now.getTime()) {
+    candidate = new Date(
+      now.getFullYear() + 1,
+      month,
+      Number(day[1]),
+      hours,
+      minutes,
+    );
+  }
+  const limit = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
+  return candidate.getTime() > limit.getTime() ? null : candidate;
+}
+
 export function requestTypeText(type: 'ONLINE_CHAT' | 'OFFLINE_CLINIC') {
   return type === 'OFFLINE_CLINIC' ? 'Khám tại cơ sở' : 'Tư vấn trực tuyến';
 }

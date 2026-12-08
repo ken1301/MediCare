@@ -62,6 +62,7 @@ export function ProfileScreen({
   const [deleteWord, setDeleteWord] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [isDeleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState(session.user);
   const [draftName, setDraftName] = useState(session.user.fullName || '');
@@ -144,15 +145,15 @@ export function ProfileScreen({
   }
 
   async function handleDelete() {
-    if (deleteWord !== 'DELETE' || isDeleting) return;
+    if (!isDeleteWord(deleteWord) || isDeleting) return;
     setDeleting(true);
-    setSaveError(null);
+    setDeleteError(null);
     try {
       await deleteCurrentUser(session.accessToken, deletePassword);
       await logoutStoredSession().catch(() => undefined);
       onLoggedOut();
     } catch (error) {
-      setSaveError(
+      setDeleteError(
         error instanceof ApiError
           ? error.message
           : 'Không thể xóa tài khoản. Hãy thử lại.',
@@ -466,7 +467,13 @@ export function ProfileScreen({
             { backgroundColor: colors.surface, borderColor: colors.error },
           ]}
         >
-          <Text style={[styles.sectionLabel, { color: colors.text }]}>
+          <Text
+            style={[
+              styles.sectionLabel,
+              styles.deleteTitle,
+              { color: colors.text },
+            ]}
+          >
             Xác nhận xóa tài khoản
           </Text>
           <Text
@@ -478,22 +485,22 @@ export function ProfileScreen({
           </Text>
           <EditField
             colors={colors}
-            label="Nhập DELETE để xác nhận"
+            label="Nhập XÓA để xác nhận"
             value={deleteWord}
-            onChangeText={setDeleteWord}
-            maxLength={6}
+            onChangeText={value => {
+              setDeleteWord(value);
+              setDeleteError(null);
+            }}
+            maxLength={5}
           />
-          <TextInput
+          <EditField
+            colors={colors}
+            label="Mật khẩu hiện tại"
             accessibilityLabel="Mật khẩu hiện tại để xóa tài khoản"
             value={deletePassword}
             onChangeText={setDeletePassword}
             secureTextEntry
-            placeholder="Mật khẩu (tài khoản Google có thể bỏ trống)"
-            placeholderTextColor={colors.textMuted}
-            style={[
-              styles.deleteInput,
-              { color: colors.text, borderColor: colors.outline },
-            ]}
+            placeholder="Tài khoản Google có thể bỏ trống"
           />
           <Pressable
             accessibilityRole="button"
@@ -502,6 +509,7 @@ export function ProfileScreen({
               setShowDelete(false);
               setDeleteWord('');
               setDeletePassword('');
+              setDeleteError(null);
             }}
             style={styles.cancelButton}
           >
@@ -512,8 +520,12 @@ export function ProfileScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Xác nhận xóa tài khoản"
-            disabled={isDeleting || deleteWord !== 'DELETE'}
-            onPress={() =>
+            disabled={isDeleting}
+            onPress={() => {
+              if (!isDeleteWord(deleteWord)) {
+                setDeleteError('Nhập chữ XÓA vào ô xác nhận để tiếp tục.');
+                return;
+              }
               Alert.alert(
                 'Xóa tài khoản?',
                 'Bạn sẽ bị đăng xuất và không thể đăng nhập lại tài khoản này.',
@@ -525,14 +537,23 @@ export function ProfileScreen({
                     onPress: handleDelete,
                   },
                 ],
-              )
-            }
+              );
+            }}
             style={styles.cancelButton}
           >
             <Text style={[styles.editLabel, { color: colors.error }]}>
               {isDeleting ? 'Đang xóa...' : 'Xóa tài khoản'}
             </Text>
           </Pressable>
+          {deleteError ? (
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.feedback, { color: colors.error }]}
+            >
+              {deleteError}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </ScrollView>
@@ -609,6 +630,13 @@ function InfoRow({
   );
 }
 
+/** Accepts "XÓA" with or without the accent, in any letter case. */
+function isDeleteWord(value: string) {
+  return (
+    value.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase() === 'XOA'
+  );
+}
+
 function EditField({
   colors,
   label,
@@ -616,6 +644,9 @@ function EditField({
   onChangeText,
   keyboardType,
   maxLength,
+  accessibilityLabel,
+  secureTextEntry,
+  placeholder,
 }: {
   colors: MediCareColors;
   label: string;
@@ -623,6 +654,9 @@ function EditField({
   onChangeText: (value: string) => void;
   keyboardType?: 'phone-pad' | 'numeric';
   maxLength?: number;
+  accessibilityLabel?: string;
+  secureTextEntry?: boolean;
+  placeholder?: string;
 }) {
   return (
     <View style={styles.editField}>
@@ -630,14 +664,21 @@ function EditField({
         {label}
       </Text>
       <TextInput
-        accessibilityLabel={label}
+        accessibilityLabel={accessibilityLabel ?? label}
         value={value}
         onChangeText={onChangeText}
         keyboardType={keyboardType}
         maxLength={maxLength}
+        secureTextEntry={secureTextEntry}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
         style={[
           styles.editInput,
-          { color: colors.text, borderColor: colors.border },
+          {
+            color: colors.text,
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+          },
         ]}
       />
     </View>
@@ -695,14 +736,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
   },
-  deleteInput: {
-    ...typography.body,
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    marginHorizontal: spacing.md,
-  },
+  deleteTitle: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   pickerRow: { paddingHorizontal: spacing.md, marginTop: spacing.sm },
   genderRow: {
     flexDirection: 'row',

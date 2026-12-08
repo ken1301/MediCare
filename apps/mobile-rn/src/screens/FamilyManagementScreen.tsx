@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +36,7 @@ import {
 } from '../api/healthProfile';
 import { PickerShortcut } from '../components/PickerShortcut';
 import {
+  formatDisplayDate,
   maskDisplayDate,
   parseDisplayDate,
   todayLocalIsoDate,
@@ -44,6 +47,13 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+
+type FeedbackSpot = 'top' | 'invite' | 'dependent';
+
+function familyRoleLabel(role?: string) {
+  if (role === 'OWNER') return 'Chủ hộ';
+  return roles.find(item => item.value === role)?.label || 'Thành viên';
+}
 
 const roles: Array<{ value: FamilyRole; label: string }> = [
   { value: 'MEMBER', label: 'Thành viên' },
@@ -77,6 +87,8 @@ export function FamilyManagementScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Feedback shows next to the form that caused it, not only at the top.
+  const [feedbackAt, setFeedbackAt] = useState<FeedbackSpot>('top');
   const [email, setEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<FamilyRole>('MEMBER');
   const [editingMemberId, setEditingMemberId] = useState<number | null>(null);
@@ -146,8 +158,20 @@ export function FamilyManagementScreen({
     load();
   }, [load]);
 
-  async function run(action: () => Promise<unknown>, success: string) {
+  function report(spot: FeedbackSpot, message: string | null) {
+    setFeedbackAt(spot);
+    setNotice(null);
+    setError(message);
+  }
+
+  async function run(
+    action: () => Promise<unknown>,
+    success: string,
+    spot: FeedbackSpot = 'top',
+  ) {
     setBusy(true);
+    setFeedbackAt(spot);
+    setNotice(null);
     setError(null);
     try {
       await action();
@@ -165,12 +189,13 @@ export function FamilyManagementScreen({
   async function submitInvite() {
     const value = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      setError('Email không hợp lệ.');
+      report('invite', 'Email không hợp lệ.');
       return;
     }
     const saved = await run(
       () => inviteFamilyMember(accessToken, familyId, value, inviteRole),
       'Đã gửi lời mời.',
+      'invite',
     );
     if (saved) setEmail('');
   }
@@ -183,7 +208,8 @@ export function FamilyManagementScreen({
       !birthday ||
       birthday > todayLocalIsoDate()
     ) {
-      setError(
+      report(
+        'dependent',
         'Nhập tên, mối quan hệ và ngày sinh hợp lệ cho người phụ thuộc.',
       );
       return;
@@ -197,6 +223,7 @@ export function FamilyManagementScreen({
           gender: dependentGender,
         }),
       'Đã thêm hồ sơ người phụ thuộc.',
+      'dependent',
     );
     if (saved) {
       setDependentOpen(false);
@@ -280,340 +307,195 @@ export function FamilyManagementScreen({
     return isOwner || member.role === 'MEMBER';
   }
 
-  return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Quay lại gia đình"
-        onPress={onBack}
-        style={styles.touch}
-      >
-        <Text style={[styles.link, { color: colors.primary }]}>← Gia đình</Text>
-      </Pressable>
-      <Text style={[styles.title, { color: colors.text }]}>
-        Quản lý {family?.name || 'gia đình'}
-      </Text>
-      {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.feedback, { color: colors.error }]}
-        >
-          {error}
-        </Text>
-      ) : null}
-      {notice ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.feedback, { color: colors.primaryStrong }]}
-        >
-          {notice}
-        </Text>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Làm mới quản lý gia đình"
-        onPress={load}
-        disabled={loading || busy}
-        style={styles.touch}
-      >
-        <Text style={[styles.link, { color: colors.primary }]}>Làm mới</Text>
-      </Pressable>
-      {loading ? <ActivityIndicator color={colors.primary} /> : null}
-      {family ? (
-        <>
-          <Text style={[styles.section, { color: colors.text }]}>
-            Thành viên
+  function feedback(spot: FeedbackSpot) {
+    if (feedbackAt !== spot) return null;
+    return (
+      <>
+        {error ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={[styles.feedback, { color: colors.error }]}
+          >
+            {error}
           </Text>
-          {family.members
-            .filter(item => item.user?.id)
-            .map(member => (
-              <View
-                key={member.id}
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text style={[styles.memberName, { color: colors.text }]}>
-                  {member.fullName}
-                </Text>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  {member.user?.email} ·{' '}
-                  {roles.find(item => item.value === member.role)?.label ||
-                    member.role}
-                </Text>
-                {canEditMember(member) ? (
-                  <View style={styles.actions}>
-                    <Button
-                      label={`Đổi vai trò ${member.fullName}`}
-                      colors={colors}
-                      disabled={busy}
-                      onPress={() => {
-                        setEditingMemberId(member.id!);
-                        setNextRole(member.role as FamilyRole);
-                      }}
-                    />
-                    <Button
-                      label={`Xóa ${member.fullName} khỏi gia đình`}
-                      colors={colors}
-                      disabled={busy}
-                      onPress={() =>
-                        confirm(
-                          `Xóa ${member.fullName}?`,
-                          () =>
-                            removeFamilyMember(
-                              accessToken,
-                              familyId,
-                              member.id!,
-                            ),
-                          'Đã xóa thành viên.',
-                        )
-                      }
-                    />
-                    {isOwner ? (
+        ) : null}
+        {notice ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={[styles.feedback, { color: colors.primaryStrong }]}
+          >
+            {notice}
+          </Text>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={styles.content}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại gia đình"
+          onPress={onBack}
+          style={styles.touch}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>
+            ← Gia đình
+          </Text>
+        </Pressable>
+        <Text style={[styles.title, { color: colors.text }]}>
+          Quản lý {family?.name || 'gia đình'}
+        </Text>
+        {feedback('top')}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới quản lý gia đình"
+          onPress={load}
+          disabled={loading || busy}
+          style={styles.touch}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>Làm mới</Text>
+        </Pressable>
+        {loading ? <ActivityIndicator color={colors.primary} /> : null}
+        {family ? (
+          <>
+            <Text style={[styles.section, { color: colors.text }]}>
+              Thành viên
+            </Text>
+            {family.members
+              .filter(item => item.user?.id)
+              .map(member => (
+                <View
+                  key={member.id}
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.memberName, { color: colors.text }]}>
+                    {member.fullName}
+                  </Text>
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    {member.user?.email} · {familyRoleLabel(member.role)}
+                  </Text>
+                  {canEditMember(member) ? (
+                    <View style={styles.actions}>
                       <Button
-                        label={`Chuyển chủ hộ cho ${member.fullName}`}
+                        label={`Đổi vai trò ${member.fullName}`}
+                        colors={colors}
+                        disabled={busy}
+                        onPress={() => {
+                          setEditingMemberId(member.id!);
+                          setNextRole(member.role as FamilyRole);
+                        }}
+                      />
+                      <Button
+                        label={`Xóa ${member.fullName} khỏi gia đình`}
                         colors={colors}
                         disabled={busy}
                         onPress={() =>
                           confirm(
-                            `Chuyển quyền chủ hộ cho ${member.fullName}?`,
+                            `Xóa ${member.fullName}?`,
                             () =>
-                              transferFamilyOwnership(
+                              removeFamilyMember(
                                 accessToken,
                                 familyId,
                                 member.id!,
                               ),
-                            'Đã chuyển quyền chủ hộ.',
+                            'Đã xóa thành viên.',
                           )
                         }
                       />
-                    ) : null}
-                  </View>
-                ) : null}
-                {editingMemberId === member.id ? (
-                  <View style={styles.form}>
-                    <Text
-                      style={[styles.meta, { color: colors.textSecondary }]}
-                    >
-                      Vai trò mới
-                    </Text>
-                    <View style={styles.actions}>
-                      {roles.map(item => (
-                        <Choice
-                          key={item.value}
-                          label={item.label}
-                          selected={nextRole === item.value}
+                      {isOwner ? (
+                        <Button
+                          label={`Chuyển chủ hộ cho ${member.fullName}`}
                           colors={colors}
-                          onPress={() => setNextRole(item.value)}
+                          disabled={busy}
+                          onPress={() =>
+                            confirm(
+                              `Chuyển quyền chủ hộ cho ${member.fullName}?`,
+                              () =>
+                                transferFamilyOwnership(
+                                  accessToken,
+                                  familyId,
+                                  member.id!,
+                                ),
+                              'Đã chuyển quyền chủ hộ.',
+                            )
+                          }
                         />
-                      ))}
+                      ) : null}
                     </View>
-                    <View style={styles.actions}>
-                      <Button
-                        label="Hủy đổi vai trò"
-                        colors={colors}
-                        disabled={busy}
-                        onPress={() => setEditingMemberId(null)}
-                      />
-                      <Button
-                        label="Lưu vai trò"
-                        colors={colors}
-                        disabled={busy || nextRole === member.role}
-                        onPress={() =>
-                          confirm(
-                            `Đổi vai trò ${member.fullName}?`,
-                            async () => {
-                              await updateFamilyMemberRole(
-                                accessToken,
-                                familyId,
-                                member.id!,
-                                nextRole,
-                              );
-                              setEditingMemberId(null);
-                            },
-                            'Đã đổi vai trò.',
-                          )
-                        }
-                      />
+                  ) : null}
+                  {editingMemberId === member.id ? (
+                    <View style={styles.form}>
+                      <Text
+                        style={[styles.meta, { color: colors.textSecondary }]}
+                      >
+                        Vai trò mới
+                      </Text>
+                      <View style={styles.actions}>
+                        {roles.map(item => (
+                          <Choice
+                            key={item.value}
+                            label={item.label}
+                            selected={nextRole === item.value}
+                            colors={colors}
+                            onPress={() => setNextRole(item.value)}
+                          />
+                        ))}
+                      </View>
+                      <View style={styles.actions}>
+                        <Button
+                          label="Hủy đổi vai trò"
+                          colors={colors}
+                          disabled={busy}
+                          onPress={() => setEditingMemberId(null)}
+                        />
+                        <Button
+                          label="Lưu vai trò"
+                          colors={colors}
+                          disabled={busy || nextRole === member.role}
+                          onPress={() =>
+                            confirm(
+                              `Đổi vai trò ${member.fullName}?`,
+                              async () => {
+                                await updateFamilyMemberRole(
+                                  accessToken,
+                                  familyId,
+                                  member.id!,
+                                  nextRole,
+                                );
+                                setEditingMemberId(null);
+                              },
+                              'Đã đổi vai trò.',
+                            )
+                          }
+                        />
+                      </View>
                     </View>
-                  </View>
-                ) : null}
-              </View>
-            ))}
-
-          {canManage ? (
-            <>
-              <Text style={[styles.section, { color: colors.text }]}>
-                Mời thành viên
-              </Text>
-              <View
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <TextInput
-                  accessibilityLabel="Email người được mời"
-                  placeholder="Email"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
-                  value={email}
-                  onChangeText={setEmail}
-                  style={[
-                    styles.input,
-                    { color: colors.text, borderColor: colors.border },
-                  ]}
-                />
-                <View style={styles.actions}>
-                  {roles
-                    .filter(item => item.value !== 'ADMIN')
-                    .map(item => (
-                      <Choice
-                        key={item.value}
-                        label={item.label}
-                        selected={inviteRole === item.value}
-                        colors={colors}
-                        onPress={() => setInviteRole(item.value)}
-                      />
-                    ))}
+                  ) : null}
                 </View>
-                <Button
-                  label="Gửi lời mời"
-                  colors={colors}
-                  disabled={busy || !email.trim()}
-                  onPress={submitInvite}
-                />
-              </View>
-              <Text style={[styles.section, { color: colors.text }]}>
-                Lời mời đã gửi
-              </Text>
-              {sent.length ? (
-                sent.map(invite => (
-                  <View
-                    key={invite.inviteId}
-                    style={[
-                      styles.card,
-                      {
-                        backgroundColor: colors.surface,
-                        borderColor: colors.border,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.memberName, { color: colors.text }]}>
-                      {invite.receiverEmail || 'Tài khoản được mời'}
-                    </Text>
-                    <Text
-                      style={[styles.meta, { color: colors.textSecondary }]}
-                    >
-                      Đang chờ phản hồi
-                    </Text>
-                    <Button
-                      label={`Hủy lời mời ${
-                        invite.receiverEmail || invite.inviteId
-                      }`}
-                      colors={colors}
-                      disabled={busy}
-                      onPress={() =>
-                        confirm(
-                          'Hủy lời mời?',
-                          () =>
-                            cancelFamilyInvitation(
-                              accessToken,
-                              familyId,
-                              invite.inviteId,
-                            ),
-                          'Đã hủy lời mời.',
-                        )
-                      }
-                    />
-                  </View>
-                ))
-              ) : (
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  Chưa có lời mời đang chờ.
+              ))}
+
+            {canManage ? (
+              <>
+                <Text style={[styles.section, { color: colors.text }]}>
+                  Mời thành viên
                 </Text>
-              )}
-              {hasMoreSent ? (
-                <Button
-                  label="Tải thêm lời mời"
-                  colors={colors}
-                  disabled={busy}
-                  onPress={loadMoreSent}
-                />
-              ) : null}
-              <Text style={[styles.section, { color: colors.text }]}>
-                Mã tham gia
-              </Text>
-              <View
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  selectable
-                  style={[styles.code, { color: colors.primaryStrong }]}
-                >
-                  {joinCode?.joinCode || 'Chưa tải được mã'}
-                </Text>
-                {joinCode?.qrCodeBase64 ? (
-                  <Image
-                    accessibilityLabel="Mã QR tham gia gia đình"
-                    source={{
-                      uri: `data:image/png;base64,${joinCode.qrCodeBase64}`,
-                    }}
-                    style={styles.qrCode}
-                    resizeMode="contain"
-                  />
-                ) : null}
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  Chỉ chia sẻ với người bạn muốn mời vào gia đình. Mã hết hạn:{' '}
-                  {joinCode?.expiresAt
-                    ? new Date(joinCode.expiresAt).toLocaleDateString('vi-VN')
-                    : '—'}
-                </Text>
-                <Button
-                  label="Đổi mã tham gia"
-                  colors={colors}
-                  disabled={busy}
-                  onPress={() =>
-                    confirm(
-                      'Đổi mã tham gia?',
-                      () => rotateFamilyJoinCode(accessToken, familyId),
-                      'Đã đổi mã tham gia.',
-                    )
-                  }
-                />
-              </View>
-              <Text style={[styles.section, { color: colors.text }]}>
-                Người phụ thuộc
-              </Text>
-              <Button
-                label={
-                  dependentOpen
-                    ? 'Ẩn form người phụ thuộc'
-                    : 'Thêm người phụ thuộc'
-                }
-                colors={colors}
-                disabled={busy}
-                onPress={() => setDependentOpen(!dependentOpen)}
-              />
-              {dependentOpen ? (
                 <View
                   style={[
                     styles.card,
@@ -624,86 +506,261 @@ export function FamilyManagementScreen({
                   ]}
                 >
                   <TextInput
-                    accessibilityLabel="Tên người phụ thuộc"
-                    placeholder="Họ và tên"
+                    accessibilityLabel="Email người được mời"
+                    placeholder="Email"
                     placeholderTextColor={colors.textMuted}
-                    value={dependentName}
-                    onChangeText={setDependentName}
-                    maxLength={100}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    value={email}
+                    onChangeText={setEmail}
                     style={[
                       styles.input,
-                      { color: colors.text, borderColor: colors.border },
+                      {
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                      },
                     ]}
-                  />
-                  <TextInput
-                    accessibilityLabel="Mối quan hệ người phụ thuộc"
-                    placeholder="Mối quan hệ"
-                    placeholderTextColor={colors.textMuted}
-                    value={dependentRelationship}
-                    onChangeText={setDependentRelationship}
-                    maxLength={50}
-                    style={[
-                      styles.input,
-                      { color: colors.text, borderColor: colors.border },
-                    ]}
-                  />
-                  <PickerShortcut
-                    colors={colors}
-                    label="Ngày sinh người phụ thuộc"
-                    mode="date"
-                    format="display-date"
-                    value={dependentBirthday}
-                    onChange={setDependentBirthday}
-                    minimumDate={new Date(1900, 0, 1)}
-                    maximumDate={new Date()}
-                    fallbackDate={new Date(2020, 0, 1)}
-                    onChangeText={value =>
-                      setDependentBirthday(
-                        maskDisplayDate(value, dependentBirthday),
-                      )
-                    }
-                    placeholder="DD/MM/YYYY"
-                    keyboardType="numeric"
-                    maxLength={10}
                   />
                   <View style={styles.actions}>
-                    {(
-                      [
-                        ['MALE', 'Nam'],
-                        ['FEMALE', 'Nữ'],
-                        ['OTHER', 'Khác'],
-                      ] as const
-                    ).map(([value, label]) => (
-                      <Choice
-                        key={value}
-                        label={label}
-                        selected={dependentGender === value}
-                        colors={colors}
-                        onPress={() => setDependentGender(value)}
-                      />
-                    ))}
+                    {roles
+                      .filter(item => item.value !== 'ADMIN')
+                      .map(item => (
+                        <Choice
+                          key={item.value}
+                          label={item.label}
+                          selected={inviteRole === item.value}
+                          colors={colors}
+                          onPress={() => setInviteRole(item.value)}
+                        />
+                      ))}
                   </View>
                   <Button
-                    label="Lưu người phụ thuộc"
+                    label="Gửi lời mời"
+                    colors={colors}
+                    disabled={busy || !email.trim()}
+                    onPress={submitInvite}
+                  />
+                  {feedback('invite')}
+                </View>
+                <Text style={[styles.section, { color: colors.text }]}>
+                  Lời mời đã gửi
+                </Text>
+                {sent.length ? (
+                  sent.map(invite => (
+                    <View
+                      key={invite.inviteId}
+                      style={[
+                        styles.card,
+                        {
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.memberName, { color: colors.text }]}>
+                        {invite.receiverEmail || 'Tài khoản được mời'}
+                      </Text>
+                      <Text
+                        style={[styles.meta, { color: colors.textSecondary }]}
+                      >
+                        Đang chờ phản hồi
+                      </Text>
+                      <Button
+                        label={`Hủy lời mời ${
+                          invite.receiverEmail || invite.inviteId
+                        }`}
+                        colors={colors}
+                        disabled={busy}
+                        onPress={() =>
+                          confirm(
+                            'Hủy lời mời?',
+                            () =>
+                              cancelFamilyInvitation(
+                                accessToken,
+                                familyId,
+                                invite.inviteId,
+                              ),
+                            'Đã hủy lời mời.',
+                          )
+                        }
+                      />
+                    </View>
+                  ))
+                ) : (
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Chưa có lời mời đang chờ.
+                  </Text>
+                )}
+                {hasMoreSent ? (
+                  <Button
+                    label="Tải thêm lời mời"
                     colors={colors}
                     disabled={busy}
-                    onPress={submitDependent}
+                    onPress={loadMoreSent}
+                  />
+                ) : null}
+                <Text style={[styles.section, { color: colors.text }]}>
+                  Mã tham gia
+                </Text>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    selectable
+                    style={[styles.code, { color: colors.primaryStrong }]}
+                  >
+                    {joinCode?.joinCode || 'Chưa tải được mã'}
+                  </Text>
+                  {joinCode?.qrCodeBase64 ? (
+                    <Image
+                      accessibilityLabel="Mã QR tham gia gia đình"
+                      source={{
+                        uri: `data:image/png;base64,${joinCode.qrCodeBase64}`,
+                      }}
+                      style={styles.qrCode}
+                      resizeMode="contain"
+                    />
+                  ) : null}
+                  <Text style={[styles.meta, { color: colors.textSecondary }]}>
+                    Chỉ chia sẻ với người bạn muốn mời vào gia đình. Mã hết hạn:{' '}
+                    {joinCode?.expiresAt
+                      ? formatDisplayDate(new Date(joinCode.expiresAt))
+                      : '—'}
+                  </Text>
+                  <Button
+                    label="Đổi mã tham gia"
+                    colors={colors}
+                    disabled={busy}
+                    onPress={() =>
+                      confirm(
+                        'Đổi mã tham gia?',
+                        () => rotateFamilyJoinCode(accessToken, familyId),
+                        'Đã đổi mã tham gia.',
+                      )
+                    }
                   />
                 </View>
-              ) : null}
-            </>
-          ) : null}
-          {myMembership && !isOwner ? (
-            <Button
-              label="Rời gia đình"
-              colors={colors}
-              disabled={busy}
-              onPress={confirmLeave}
-            />
-          ) : null}
-        </>
-      ) : null}
-    </ScrollView>
+                <Text style={[styles.section, { color: colors.text }]}>
+                  Người phụ thuộc
+                </Text>
+                <Button
+                  label={
+                    dependentOpen
+                      ? 'Ẩn form người phụ thuộc'
+                      : 'Thêm người phụ thuộc'
+                  }
+                  colors={colors}
+                  disabled={busy}
+                  onPress={() => setDependentOpen(!dependentOpen)}
+                />
+                {dependentOpen ? (
+                  <View
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    <TextInput
+                      accessibilityLabel="Tên người phụ thuộc"
+                      placeholder="Họ và tên"
+                      placeholderTextColor={colors.textMuted}
+                      value={dependentName}
+                      onChangeText={setDependentName}
+                      maxLength={100}
+                      style={[
+                        styles.input,
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                        },
+                      ]}
+                    />
+                    <TextInput
+                      accessibilityLabel="Mối quan hệ người phụ thuộc"
+                      placeholder="Mối quan hệ"
+                      placeholderTextColor={colors.textMuted}
+                      value={dependentRelationship}
+                      onChangeText={setDependentRelationship}
+                      maxLength={50}
+                      style={[
+                        styles.input,
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                        },
+                      ]}
+                    />
+                    <PickerShortcut
+                      colors={colors}
+                      label="Ngày sinh người phụ thuộc"
+                      mode="date"
+                      format="display-date"
+                      value={dependentBirthday}
+                      onChange={setDependentBirthday}
+                      minimumDate={new Date(1900, 0, 1)}
+                      maximumDate={new Date()}
+                      fallbackDate={new Date(2020, 0, 1)}
+                      onChangeText={value =>
+                        setDependentBirthday(
+                          maskDisplayDate(value, dependentBirthday),
+                        )
+                      }
+                      placeholder="DD/MM/YYYY"
+                      keyboardType="numeric"
+                      maxLength={10}
+                    />
+                    <View style={styles.actions}>
+                      {(
+                        [
+                          ['MALE', 'Nam'],
+                          ['FEMALE', 'Nữ'],
+                          ['OTHER', 'Khác'],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <Choice
+                          key={value}
+                          label={label}
+                          selected={dependentGender === value}
+                          colors={colors}
+                          onPress={() => setDependentGender(value)}
+                        />
+                      ))}
+                    </View>
+                    <Button
+                      label="Lưu người phụ thuộc"
+                      colors={colors}
+                      disabled={busy}
+                      onPress={submitDependent}
+                    />
+                    {feedback('dependent')}
+                  </View>
+                ) : null}
+              </>
+            ) : null}
+            {myMembership && !isOwner ? (
+              <Button
+                label="Rời gia đình"
+                colors={colors}
+                disabled={busy}
+                onPress={confirmLeave}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -810,6 +867,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   link: typography.label,
+  root: { flex: 1 },
   input: {
     ...typography.body,
     minHeight: 48,

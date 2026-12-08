@@ -51,6 +51,7 @@ import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { GroupChatScreen } from './GroupChatScreen';
 import { CommunityReportDialog } from '../components/CommunityReportDialog';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
+import { formatDisplayDate } from './localCalendarDate';
 
 function appendUniqueById<T extends { id: number }>(
   current: T[],
@@ -838,7 +839,11 @@ export function CommunityScreen({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Mở quản trị thành viên nhóm"
+                accessibilityLabel={
+                  role === 'ADMIN' || groupRole === 'HOST'
+                    ? 'Mở quản trị thành viên nhóm'
+                    : 'Xem thành viên nhóm'
+                }
                 onPress={() => setShowGovernance(true)}
                 style={[
                   styles.groupIconButton,
@@ -956,9 +961,9 @@ export function CommunityScreen({
                 style={[styles.moderationHint, { color: colors.textSecondary }]}
               >
                 {groupRole === 'HOST'
-                  ? 'Quyền Host'
+                  ? 'Quyền trưởng nhóm'
                   : groupRole === 'MODERATOR'
-                  ? 'Quyền Moderator'
+                  ? 'Quyền điều hành'
                   : 'Quản trị viên'}
               </Text>
             </View>
@@ -1217,6 +1222,7 @@ export function CommunityScreen({
                     onReport={target =>
                       setReportTarget({ type: 'comment', id: target.id })
                     }
+                    currentUserId={currentUserId}
                   />
                 ) : null}
               </React.Fragment>
@@ -1259,7 +1265,9 @@ export function CommunityScreen({
           />
         ) : null}
       </ScrollView>
-      {selectedGroup.joined && !isFormOpen ? (
+      {/* The review queue has its own buttons near the bottom edge, so the
+          floating button stays away while it is open. */}
+      {selectedGroup.joined && !isFormOpen && !isModerationOpen ? (
         <Pressable
           accessibilityLabel="Tạo bài viết"
           accessibilityRole="button"
@@ -1610,6 +1618,7 @@ function PostForm({
           accessibilityLabel="Hủy soạn bài viết"
           accessibilityRole="button"
           onPress={onCancel}
+          style={styles.cancelButton}
         >
           <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
             Hủy
@@ -1821,8 +1830,10 @@ function CommentsPanel({
   onSave,
   onLoadMore,
   onReport,
+  currentUserId,
 }: {
   colors: MediCareColors;
+  currentUserId?: number;
   comments: CommunityComment[];
   draft: string;
   error: string | null;
@@ -1861,24 +1872,27 @@ function CommentsPanel({
               <Text style={[styles.commentText, { color: colors.text }]}>
                 {comment.content}
               </Text>
-              <Pressable
-                accessibilityLabel={`Báo cáo bình luận của ${
-                  comment.authorName || 'thành viên'
-                }`}
-                accessibilityRole="button"
-                disabled={isSaving}
-                onPress={() => onReport(comment)}
-                style={styles.commentReportButton}
-              >
-                <Text
-                  style={[
-                    styles.commentReportText,
-                    { color: colors.textSecondary },
-                  ]}
+              {currentUserId != null &&
+              comment.authorId === currentUserId ? null : (
+                <Pressable
+                  accessibilityLabel={`Báo cáo bình luận của ${
+                    comment.authorName || 'thành viên'
+                  }`}
+                  accessibilityRole="button"
+                  disabled={isSaving}
+                  onPress={() => onReport(comment)}
+                  style={styles.commentReportButton}
                 >
-                  Báo cáo
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.commentReportText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Báo cáo
+                  </Text>
+                </Pressable>
+              )}
             </View>
           ))}
         </View>
@@ -2060,9 +2074,7 @@ function postStatusChip(status: string | undefined, showPublished: boolean) {
 function formatDate(value?: string) {
   if (!value) return 'vừa xong';
   const parsed = Date.parse(value);
-  return Number.isFinite(parsed)
-    ? new Date(parsed).toLocaleDateString('vi-VN')
-    : value;
+  return Number.isFinite(parsed) ? formatDisplayDate(new Date(parsed)) : value;
 }
 
 const styles = StyleSheet.create({
@@ -2315,6 +2327,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   cancelText: typography.label,
+  cancelButton: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   saveButton: {
     minHeight: 48,
     borderRadius: radius.pill,

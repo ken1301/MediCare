@@ -1,4 +1,5 @@
 import {
+  preferredDateTime,
   preferredTimeNote,
   requestTypeText,
   upcomingDays,
@@ -31,5 +32,26 @@ describe('booking time chips', () => {
     expect(preferredTimeNote(undefined, '08:00')).toBe('08:00');
     expect(preferredTimeNote()).toBeUndefined();
     expect(requestTypeText('OFFLINE_CLINIC')).toBe('Khám tại cơ sở');
+  });
+});
+
+describe('preferred day for the doctor schedule form', () => {
+  const now = new Date(2026, 11, 8, 15, 0);
+
+  it('reads the day and time the patient picked', () => {
+    expect(preferredDateTime('Thứ Năm 10/12 · 10:30', now)).toEqual(
+      new Date(2026, 11, 10, 10, 30),
+    );
+  });
+
+  it('rolls an early-January pick into next year', () => {
+    expect(preferredDateTime('Thứ Hai 4/1 · 08:00', now)).toEqual(
+      new Date(2027, 0, 4, 8, 0),
+    );
+  });
+
+  it('gives up on text without a day', () => {
+    expect(preferredDateTime(undefined, now)).toBeNull();
+    expect(preferredDateTime('Buổi sáng', now)).toBeNull();
   });
 });

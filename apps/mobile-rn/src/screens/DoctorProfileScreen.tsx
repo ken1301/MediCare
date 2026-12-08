@@ -19,6 +19,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function DoctorProfileScreen({
   accessToken,
@@ -158,7 +159,7 @@ export function DoctorProfileScreen({
             {doctor.verifiedAt ? (
               <Row
                 label="Ngày duyệt hồ sơ"
-                value={new Date(doctor.verifiedAt).toLocaleDateString('vi-VN')}
+                value={formatDisplayDate(new Date(doctor.verifiedAt))}
                 colors={colors}
               />
             ) : null}

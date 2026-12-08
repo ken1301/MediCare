@@ -7,6 +7,20 @@ export function todayLocalIsoDate(now = new Date()): string {
   )}`;
 }
 
+/** Every screen shows dates as DD/MM/YYYY on the device's calendar. */
+export function formatDisplayDate(date: Date): string {
+  return `${twoDigits(date.getDate())}/${twoDigits(
+    date.getMonth() + 1,
+  )}/${date.getFullYear()}`;
+}
+
+/** Time first, then the day, as the chat and booking screens show it. */
+export function formatDisplayDateTime(date: Date): string {
+  return `${twoDigits(date.getHours())}:${twoDigits(
+    date.getMinutes(),
+  )} · ${formatDisplayDate(date)}`;
+}
+
 export function displayIsoDate(value: string): string {
   const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   return parts ? `${parts[3]}/${parts[2]}/${parts[1]}` : value;

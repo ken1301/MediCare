@@ -49,6 +49,7 @@ import {
   uiColors,
   type MediCareColors,
 } from '../theme/tokens';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function MedicationScreen({
   colors,
@@ -367,37 +368,16 @@ export function MedicationScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
-      <View style={[styles.header, compactHeader && styles.headerCompact]}>
-        <View style={styles.headerControls}>
-          {onBack ? (
-            <Pressable
-              accessibilityLabel="Quay lại"
-              accessibilityRole="button"
-              onPress={onBack}
-              style={styles.backButton}
-            >
-              <Text style={[styles.backText, { color: colors.primary }]}>
-                ←
-              </Text>
-            </Pressable>
-          ) : null}
-          <IconTile domain="medication" icon="medicine" size="sm" />
-        </View>
-        <View
-          style={[styles.headerBody, compactHeader && styles.headerBodyCompact]}
-        >
-          <Text style={[styles.title, { color: colors.text }]}>
-            {compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
-          </Text>
-          <Text
-            style={[styles.headerSubtitle, { color: colors.textSecondary }]}
-          >
-            {compactHeader
-              ? 'Theo hồ sơ đang xem'
-              : 'Liều dùng và giờ uống theo hồ sơ đang xem'}
-          </Text>
-        </View>
-      </View>
+      <ScreenHeader
+        colors={colors}
+        title={compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
+        subtitle={
+          compactHeader
+            ? 'Theo hồ sơ đang xem'
+            : 'Liều dùng và giờ uống theo hồ sơ đang xem'
+        }
+        onBack={onBack}
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -634,7 +614,9 @@ function LogCard({
       ) : canEdit ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Đánh dấu đã uống ${log.medicineName}`}
+          accessibilityLabel={`Đánh dấu đã uống ${
+            log.medicineName
+          } lúc ${formatTime(log.scheduledTime)}`}
           disabled={isActionPending}
           onPress={onCheckIn}
           style={({ pressed }) => [
@@ -1327,42 +1309,11 @@ function formatTime(value: string) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-  },
-  headerCompact: {
-    minHeight: 0,
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-  },
-  headerControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  headerBody: { flex: 1 },
-  headerBodyCompact: { flex: 0 },
-  headerSubtitle: typography.bodySmall,
   content: {
     paddingHorizontal: spacing.md,
     paddingBottom: 112,
     gap: spacing.md,
   },
-  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
-  backButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: -spacing.sm,
-  },
-  backText: { fontSize: 30, lineHeight: 34 },
   ocrButton: {
     minHeight: 48,
     borderRadius: radius.pill,

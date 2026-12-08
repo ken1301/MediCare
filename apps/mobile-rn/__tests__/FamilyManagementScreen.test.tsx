@@ -146,3 +146,53 @@ it('hides owner controls from ordinary family members', async () => {
       .length,
   ).toBeGreaterThan(0);
 });
+
+it('names the owner in Vietnamese and reports dependent errors beside the form', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <FamilyManagementScreen
+        accessToken="token"
+        colors={getColors('light')}
+        familyId={4}
+        currentUserId={7}
+        onBack={jest.fn()}
+        onLeft={jest.fn()}
+      />,
+    );
+  });
+  const strings = () =>
+    renderer.root
+      .findAll(node => typeof node.type === 'string')
+      .flatMap(node => [node.props.children].flat(Infinity))
+      .filter(value => typeof value === 'string')
+      .join('|');
+  expect(strings()).toContain('Chủ hộ');
+  expect(strings()).not.toContain('OWNER');
+
+  const press = (label: string) =>
+    ReactTestRenderer.act(async () => {
+      await renderer.root
+        .find(
+          node =>
+            node.props.accessibilityLabel === label &&
+            typeof node.props.onPress === 'function',
+        )
+        .props.onPress();
+    });
+  await press('Thêm người phụ thuộc');
+  await press('Lưu người phụ thuộc');
+
+  const message =
+    'Nhập tên, mối quan hệ và ngày sinh hợp lệ cho người phụ thuộc.';
+  const all = renderer.root.findAll(
+    node => typeof node.type === 'string' || node.props.accessibilityLabel,
+  );
+  const saveIndex = all.findIndex(
+    node => node.props.accessibilityLabel === 'Lưu người phụ thuộc',
+  );
+  const errorIndex = all.findIndex(
+    node => node.props.children === message,
+  );
+  expect(errorIndex).toBeGreaterThan(saveIndex);
+});

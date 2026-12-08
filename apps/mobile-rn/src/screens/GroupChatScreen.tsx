@@ -33,6 +33,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { formatDisplayDate } from './localCalendarDate';
 
 type ChatGroup = Pick<CommunityGroup, 'id' | 'name' | 'isFrozen'> &
   Partial<Pick<CommunityGroup, 'memberCount'>>;
@@ -920,7 +921,7 @@ function formatMessageTime(value: string) {
     : `${date.toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
-      })} · ${date.toLocaleDateString('vi-VN')}`;
+      })} · ${formatDisplayDate(date)}`;
 }
 
 const styles = StyleSheet.create({

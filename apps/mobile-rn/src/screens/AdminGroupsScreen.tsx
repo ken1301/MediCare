@@ -30,6 +30,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { formatDisplayDate } from './localCalendarDate';
 
 type Mode = 'requests' | 'history' | 'groups';
 type PendingAction = {
@@ -470,7 +471,7 @@ export function AdminGroupsScreen({
                       style={[styles.meta, { color: colors.textSecondary }]}
                     >
                       Đã xử lý ngày{' '}
-                      {new Date(item.reviewedAt).toLocaleDateString('vi-VN')}
+                      {formatDisplayDate(new Date(item.reviewedAt))}
                       {item.reviewerId
                         ? ` · Quản trị viên #${item.reviewerId}`
                         : ''}

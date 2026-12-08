@@ -103,6 +103,9 @@ export async function restoreStoredSession(
 export async function persistCompletedProfile(
   user: AuthSession['user'],
   profileId: number,
+  details?: Partial<
+    Pick<AuthSession['user'], 'fullName' | 'dateOfBirth' | 'gender'>
+  >,
 ) {
   // A 401 during profile save can rotate credentials. Read the stored session
   // after that refresh so the completion update preserves the newest tokens.
@@ -116,7 +119,14 @@ export async function persistCompletedProfile(
     throw new Error('The profile session is no longer active.');
   }
 
-  const next = { ...current, profileId, isProfileComplete: true };
+  // The server copies the personal profile onto the account; mirror it here
+  // so the account screen shows the same name and birth date right away.
+  const next = {
+    ...current,
+    user: { ...current.user, ...details },
+    profileId,
+    isProfileComplete: true,
+  };
   await saveSession(next);
   return next;
 }

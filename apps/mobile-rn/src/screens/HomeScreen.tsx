@@ -32,6 +32,7 @@ import { radius, spacing, typography } from '../theme/tokens';
 import { canSeeAiChatEntry } from '../navigation/guards';
 import { CareSwitcherButton } from '../components/CareSwitcherButton';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
+import { formatDisplayDate } from './localCalendarDate';
 
 type HomeScreenProps = {
   colors: MediCareColors;
@@ -828,7 +829,7 @@ function formatDayTime(value: string) {
     left.toDateString() === right.toDateString();
   if (sameDay(date, today)) return `${time} hôm nay`;
   if (sameDay(date, yesterday)) return `${time} hôm qua`;
-  return `${time} ${date.toLocaleDateString('vi-VN')}`;
+  return `${time} ${formatDisplayDate(date)}`;
 }
 
 function greetingFor(displayName: string) {
