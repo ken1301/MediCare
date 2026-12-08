@@ -64,6 +64,19 @@ export type CommunityComment = {
   authorRole?: string;
   content: string;
   createdAt?: string;
+  editedAt?: string;
+  likeCount?: number;
+  likedByMe?: boolean;
+  /** Server-decided: the author edits; author, post author, HOST/MODERATOR and ADMIN delete. */
+  canEdit?: boolean;
+  canDelete?: boolean;
+  canReport?: boolean;
+};
+
+export type CommentLikeState = {
+  commentId: number;
+  likedByMe: boolean;
+  likeCount: number;
 };
 
 export type CommunityReportRequest = {
@@ -206,6 +219,38 @@ export function createCommunityPostComment(
     `/communities/posts/${postId}/comments`,
     { method: 'POST', accessToken, body: { content } },
   );
+}
+
+export function updateCommunityPostComment(
+  accessToken: string,
+  commentId: number,
+  content: string,
+) {
+  return requestJson<CommunityComment>(`/posts/comments/${commentId}`, {
+    method: 'PUT',
+    accessToken,
+    body: { content },
+  });
+}
+
+export function deleteCommunityPostComment(
+  accessToken: string,
+  commentId: number,
+) {
+  return requestJson<void>(`/posts/comments/${commentId}`, {
+    method: 'DELETE',
+    accessToken,
+  });
+}
+
+export function toggleCommunityPostCommentLike(
+  accessToken: string,
+  commentId: number,
+) {
+  return requestJson<CommentLikeState>(`/posts/comments/${commentId}/like`, {
+    method: 'POST',
+    accessToken,
+  });
 }
 
 export function reportCommunityPost(

@@ -25,4 +25,13 @@ public class ArticleResponse {
     private long likeCount;
     private long commentCount;
     private boolean likedByMe;
+    private java.util.List<String> imageUrls;
+    private Instant editedAt;
+    private Instant pinnedAt;
+    private boolean pinned;
+    /** What the current user may do; the server re-checks every action. */
+    private boolean canEdit;
+    private boolean canDelete;
+    private boolean canPin;
+    private boolean canReport;
 }

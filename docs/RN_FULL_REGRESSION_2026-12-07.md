@@ -175,3 +175,69 @@ Theo góp ý của Kiệt (`2479914e`):
 - Trang chi tiết hiện bình luận dạng bong bóng, có ô viết bình luận kèm nút gửi.
 - Nút ở hồ sơ bác sĩ đã duyệt đổi thành "Thu hồi bác sĩ" để không bị cắt chữ.
 - Đã kiểm trên emulator: ADMIN ở chữ 100% và 200%, USER ở 100%. Đã bấm thích rồi bỏ thích để giữ nguyên dữ liệu. Ảnh `articles-fb-*`, `revoke-label-100` trong `RN_RUNTIME_EVIDENCE/full-1207/`. DOCTOR chưa xem trên máy.
+
+## Quản lý Cẩm nang (09/12)
+
+Phạm vi Kiệt duyệt ngày 08/12. Migration `V48__manage_health_articles_and_comments.sql` (đã hỏi trước).
+
+**Bài viết**
+
+- Bác sĩ thao tác trên bài của mình: viết, sửa, xóa. ADMIN thao tác trên mọi bài: ghim (tối đa 3), xóa. ADMIN không sửa bài của người khác.
+- Mỗi bài có tối đa 6 ảnh. Khi soạn được đổi thứ tự và gỡ ảnh. Ảnh hiện dạng lưới, bấm vào mở trình xem vuốt được.
+- Xóa là xóa mềm. ADMIN xóa thì báo cáo liên quan chuyển sang đã xử lý và tác giả nhận thông báo. Tác giả tự xóa thì không có thông báo.
+- USER và DOCTOR báo cáo được bài của người khác. Mỗi người chỉ báo cáo một bài một lần.
+
+**Bình luận**
+
+- Sửa và xóa bình luận của mình. Bình luận bị xóa mà còn trả lời thì hiện chỗ giữ.
+- Trả lời một cấp, có tiền tố "@tên".
+- Tim bình luận.
+- Tác giả bài nhận thông báo khi có bình luận mới. Người được trả lời cũng nhận thông báo. Bấm thông báo mở thẳng bài.
+
+**Liên kết với đặt khám**
+
+- Bấm avatar tác giả mở thẻ tác giả. Từ thẻ có thể đặt khám (điền sẵn bác sĩ và ghi chú "Sau khi đọc bài …"), xem hồ sơ bác sĩ, mở nhóm của bác sĩ.
+- Hồ sơ "Chỉ xem" không thấy nút đặt khám.
+- Hồ sơ bác sĩ có danh sách 3 bài cẩm nang mới nhất. Back quay về bài đang đọc.
+
+**Hội nhóm**
+
+- Sửa, xóa và tim bình luận trong nhóm.
+
+**Báo cáo quản trị**
+
+- Báo cáo Cẩm nang hiện nhãn "Bài cẩm nang" hoặc "Bình luận cẩm nang" kèm tên bài. Sau khi gỡ, nhãn vẫn đúng trong lịch sử.
+
+**Sửa thêm trong lúc kiểm**
+
+- Nút Back cứng khi đang xem chi tiết bài đưa về Trang chủ. Đã sửa để quay lại danh sách.
+- Tải bình luận nhóm vượt ngân sách 5 truy vấn. Đã gộp truy vấn tim thành một.
+
+**Kiểm thử**
+
+- Backend: `mvnw test` 1111 test, 0 lỗi, 3 bỏ qua. Có thêm `ArticleServiceImplTest` với 24 test.
+- RN: tsc và lint sạch. Jest 71 suite, 338 test đều đạt.
+
+**Đã kiểm trên emulator**
+
+- DOCTOR:
+  - Đăng bài 4 ảnh, đổi thứ tự ảnh, xem lưới 2×2 và trình xem ảnh.
+  - Sửa bài, có nhãn "Đã chỉnh sửa". Gỡ ảnh còn 3.
+  - Menu chỉ có Sửa và Xóa.
+  - Bấm thông báo mở đúng bài. Trả lời lồng.
+- USER:
+  - Thẻ tác giả. Đặt khám điền sẵn, Back về bài.
+  - Bình luận, tim, sửa bình luận.
+  - Báo cáo bài; lần hai bị chặn.
+  - Hồ sơ bác sĩ có danh sách bài.
+  - Sửa và tim bình luận nhóm.
+- ADMIN:
+  - Báo cáo "Bài cẩm nang", gỡ nội dung.
+  - Ghim bài, bài ghim lên đầu.
+  - Menu không có Sửa.
+- Chữ 200%: feed, thẻ tác giả, hồ sơ bác sĩ, bình luận.
+
+**Chưa kiểm**
+
+- Nút "Tham gia nhóm của bác sĩ": bác sĩ fixture chưa có nhóm.
+- Điện thoại thật và iOS.

@@ -5,9 +5,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { reportArticle, reportArticleComment } from '../api/articles';
 import { reportCommunityComment, reportCommunityPost } from '../api/community';
 import { ApiError } from '../api/http';
 import {
@@ -17,11 +19,25 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
+const OTHER = '__other__';
 const REASONS = [
   { label: 'Spam', value: 'Spam hoặc quảng cáo' },
   { label: 'Thông tin sai lệch', value: 'Thông tin sức khỏe sai lệch' },
   { label: 'Nội dung không phù hợp', value: 'Nội dung không phù hợp' },
+  { label: 'Khác', value: OTHER },
 ];
+
+export type ReportTarget = {
+  type: 'post' | 'comment' | 'article' | 'articleComment';
+  id: number;
+};
+
+const REPORTERS = {
+  post: reportCommunityPost,
+  comment: reportCommunityComment,
+  article: reportArticle,
+  articleComment: reportArticleComment,
+} as const;
 
 export function CommunityReportDialog({
   colors,
@@ -30,7 +46,7 @@ export function CommunityReportDialog({
   onClose,
 }: {
   colors: MediCareColors;
-  target: { type: 'post' | 'comment'; id: number };
+  target: ReportTarget;
   accessToken: string;
   onClose: () => void;
 }) {
@@ -38,16 +54,22 @@ export function CommunityReportDialog({
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const subject = target.type === 'post' ? 'bài viết' : 'bình luận';
-  const report =
-    target.type === 'post' ? reportCommunityPost : reportCommunityComment;
+  const [note, setNote] = useState('');
+  const subject =
+    target.type === 'post' || target.type === 'article'
+      ? 'bài viết'
+      : 'bình luận';
+  const report = REPORTERS[target.type];
+  const finalReason =
+    reason === OTHER ? note.trim() : reason ? reason : '';
+  const canSubmit = Boolean(finalReason) && finalReason.length <= 500;
 
   async function submit() {
-    if (busy || !reason || sent) return;
+    if (busy || !canSubmit || sent) return;
     setBusy(true);
     setError(null);
     try {
-      await report(accessToken, target.id, reason);
+      await report(accessToken, target.id, finalReason);
       setSent(true);
     } catch (cause) {
       setError(
@@ -129,6 +151,25 @@ export function CommunityReportDialog({
                   ) : null}
                 </Pressable>
               ))}
+              {reason === OTHER ? (
+                <TextInput
+                  accessibilityLabel="Mô tả lý do báo cáo"
+                  placeholder="Mô tả ngắn vấn đề bạn thấy"
+                  placeholderTextColor={colors.textMuted}
+                  value={note}
+                  onChangeText={setNote}
+                  maxLength={500}
+                  multiline
+                  style={[
+                    styles.note,
+                    {
+                      color: colors.text,
+                      borderColor: colors.outline,
+                      backgroundColor: colors.surface,
+                    },
+                  ]}
+                />
+              ) : null}
               {error ? (
                 <Text
                   accessibilityRole="alert"
@@ -155,12 +196,13 @@ export function CommunityReportDialog({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={busy ? 'Đang gửi báo cáo' : 'Gửi báo cáo'}
-                disabled={!reason || busy}
+                accessibilityState={{ disabled: !canSubmit || busy }}
+                disabled={!canSubmit || busy}
                 onPress={submit}
                 style={[
                   styles.button,
                   { backgroundColor: colors.primary },
-                  (!reason || busy) && styles.disabled,
+                  (!canSubmit || busy) && styles.disabled,
                 ]}
               >
                 <Text style={[styles.label, { color: colors.onPrimary }]}>
@@ -207,6 +249,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   optionText: { ...typography.body, flex: 1 },
+  note: {
+    ...typography.body,
+    minHeight: 80,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    textAlignVertical: 'top',
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

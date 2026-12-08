@@ -40,4 +40,7 @@ public class GroupPostComment extends BaseEntity {
 
     @Column(name = "deleted_at")
     private java.time.Instant deletedAt;
+
+    @Column(name = "edited_at")
+    private java.time.Instant editedAt;
 }

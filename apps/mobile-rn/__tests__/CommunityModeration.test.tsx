@@ -16,6 +16,9 @@ import {
   joinCommunityGroup,
   rejectCommunityPost,
   reportCommunityPost,
+  deleteCommunityPostComment,
+  toggleCommunityPostCommentLike,
+  updateCommunityPostComment,
 } from '../src/api/community';
 import { CommunityScreen } from '../src/screens/CommunityScreen';
 import { getGroupChatMessages } from '../src/api/groupChat';
@@ -39,6 +42,14 @@ jest.mock('../src/api/community', () => ({
   reportCommunityComment: jest.fn(),
   reportCommunityPost: jest.fn(),
   toggleCommunityPostLike: jest.fn(),
+  updateCommunityPostComment: jest.fn(),
+  deleteCommunityPostComment: jest.fn(),
+  toggleCommunityPostCommentLike: jest.fn(),
+}));
+
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock('../src/api/articles', () => ({
@@ -381,6 +392,88 @@ describe('community host moderation', () => {
     expect(
       renderer.root.findAllByProps({ children: 'Bình luận tiếp' }).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('lets the author edit, heart and delete a group comment', async () => {
+    (getCommunityPosts as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [{ ...pendingPost, status: 'PUBLISHED', commentCount: 1 }],
+    });
+    (getCommunityPostComments as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          id: 3,
+          groupPostId: 41,
+          authorId: 7,
+          authorName: 'Tôi',
+          content: 'Bình luận cũ',
+          canEdit: true,
+          canDelete: true,
+          canReport: false,
+        },
+      ],
+    });
+    jest.mocked(updateCommunityPostComment).mockResolvedValue({
+      id: 3,
+      groupPostId: 41,
+      content: 'Bình luận đã sửa',
+      editedAt: '2026-12-09T00:00:00Z',
+    });
+    jest
+      .mocked(toggleCommunityPostCommentLike)
+      .mockResolvedValue({ commentId: 3, likedByMe: true, likeCount: 1 });
+    jest.mocked(deleteCommunityPostComment).mockResolvedValue(undefined);
+    const alertSpy = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) =>
+        buttons?.find(button => button.text === 'Xóa')?.onPress?.(),
+      );
+    const tap = async (renderer: ReactTestRenderer.ReactTestRenderer, label: string) =>
+      ReactTestRenderer.act(async () => {
+        await renderer.root.findByProps({ accessibilityLabel: label }).props.onPress();
+        await Promise.resolve();
+      });
+    try {
+      const renderer = await openGroupCommunity();
+      await tap(renderer, 'Mở bình luận cho Bài cần duyệt');
+
+      await tap(renderer, 'Thích bình luận của Tôi');
+      expect(toggleCommunityPostCommentLike).toHaveBeenCalledWith('access-token', 3);
+      expect(
+        renderer.root.findAllByProps({ accessibilityLabel: 'Bỏ thích bình luận của Tôi' })
+          .length,
+      ).toBeGreaterThan(0);
+
+      await tap(renderer, 'Tùy chọn bình luận của Tôi');
+      expect(
+        renderer.root.findAllByProps({ accessibilityLabel: 'Báo cáo bình luận' }),
+      ).toHaveLength(0);
+      await tap(renderer, 'Sửa bình luận');
+      await ReactTestRenderer.act(async () => {
+        renderer.root
+          .findByProps({ accessibilityLabel: 'Sửa nội dung bình luận nhóm' })
+          .props.onChangeText('Bình luận đã sửa');
+      });
+      await tap(renderer, 'Lưu bình luận đã sửa');
+      expect(updateCommunityPostComment).toHaveBeenCalledWith(
+        'access-token',
+        3,
+        'Bình luận đã sửa',
+      );
+      expect(
+        renderer.root.findAllByProps({ children: 'Bình luận đã sửa' }).length,
+      ).toBeGreaterThan(0);
+
+      await tap(renderer, 'Tùy chọn bình luận của Tôi');
+      await tap(renderer, 'Xóa bình luận');
+      expect(deleteCommunityPostComment).toHaveBeenCalledWith('access-token', 3);
+      expect(
+        renderer.root.findAllByProps({ children: 'Bình luận đã sửa' }),
+      ).toHaveLength(0);
+    } finally {
+      alertSpy.mockRestore();
+    }
   });
 
   it('keeps moderation items when loading the next page fails and can retry', async () => {

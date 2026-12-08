@@ -19,7 +19,12 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
             "reportedChatMessage", 
             "reportedChatMessage.sender",
             "reportedComment",
-            "reportedComment.author"
+            "reportedComment.author",
+            "reportedArticle",
+            "reportedArticle.author",
+            "reportedArticleComment",
+            "reportedArticleComment.author",
+            "reportedArticleComment.article"
     })
     Page<ReportTicket> findAllByStatusOrderByCreatedAtDescIdDesc(ReportStatus status, Pageable pageable);
     List<ReportTicket> findAllByReportedPostId(Long reportedPostId);
@@ -29,6 +34,10 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
     boolean existsByReporterIdAndReportedPostIdAndStatus(Long reporterId, Long reportedPostId, ReportStatus status);
     boolean existsByReporterIdAndReportedChatMessageIdAndStatus(Long reporterId, Long reportedChatMessageId, ReportStatus status);
     boolean existsByReporterIdAndReportedCommentIdAndStatus(Long reporterId, Long reportedCommentId, ReportStatus status);
+    boolean existsByReporterIdAndReportedArticleIdAndStatus(Long reporterId, Long reportedArticleId, ReportStatus status);
+    boolean existsByReporterIdAndReportedArticleCommentIdAndStatus(Long reporterId, Long reportedArticleCommentId, ReportStatus status);
+    List<ReportTicket> findAllByReportedArticleIdAndStatus(Long reportedArticleId, ReportStatus status);
+    List<ReportTicket> findAllByReportedArticleCommentIdInAndStatus(java.util.Collection<Long> reportedArticleCommentIds, ReportStatus status);
     long countByStatus(ReportStatus status);
     boolean existsByReportedPostIdAndStatus(Long reportedPostId, ReportStatus status);
     void deleteAllByReportedPostId(Long reportedPostId);

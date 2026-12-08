@@ -14,6 +14,7 @@ import {
   rejectBooking,
   restrictBooking,
 } from '../src/api/booking';
+import { getArticles } from '../src/api/articles';
 import { BookingScreen } from '../src/screens/BookingScreen';
 import { getColors } from '../src/theme/tokens';
 
@@ -32,6 +33,10 @@ jest.mock('../src/api/booking', () => ({
   rejectBooking: jest.fn(),
   restrictBooking: jest.fn(),
   unrestrictBooking: jest.fn(),
+}));
+
+jest.mock('../src/api/articles', () => ({
+  getArticles: jest.fn(),
 }));
 
 jest.mock('../src/api/family', () => ({
@@ -271,6 +276,12 @@ describe('booking care-profile context', () => {
       isVerified: true,
     });
     (createBooking as jest.Mock).mockResolvedValue({ id: 101 });
+    (getArticles as jest.Mock).mockResolvedValue({
+      content: [
+        { id: 31, title: 'Sốt ở trẻ nhỏ', content: 'x', createdAt: '2026-12-01T00:00:00Z' },
+      ],
+      last: true,
+    });
     (approveBooking as jest.Mock).mockResolvedValue({});
     (rejectBooking as jest.Mock).mockResolvedValue({});
     (confirmBookingSchedule as jest.Mock).mockResolvedValue({});
@@ -324,6 +335,14 @@ describe('booking care-profile context', () => {
     expect(
       renderer.root.findByProps({ children: 'Đã được MediCare duyệt hồ sơ' }),
     ).toBeTruthy();
+    expect(getArticles).toHaveBeenCalledWith('access-token', 0, 8);
+    expect(
+      renderer.root.findByProps({ children: 'Bài cẩm nang của bác sĩ' }),
+    ).toBeTruthy();
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Đọc bài Sốt ở trẻ nhỏ' })
+        .length,
+    ).toBeGreaterThan(0);
     await press(renderer, 'Chọn bác sĩ Bác sĩ thử để tư vấn');
     expect(
       renderer.root.findByProps({
@@ -333,6 +352,75 @@ describe('booking care-profile context', () => {
     expect(
       renderer.root.findByProps({ accessibilityLabel: noteLabel }).props.value,
     ).toBe('Nội dung đã nhập');
+  });
+
+  it('prefills the doctor and note when booking from an article', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <BookingScreen
+          accessToken="access-token"
+          canEdit
+          colors={colors}
+          onBack={jest.fn()}
+          onOpenConsultation={jest.fn()}
+          profileId={77}
+          role="USER"
+          startWithRequest
+          initialDoctorId={8}
+          initialNote='Tôi đọc bài "Sốt ở trẻ nhỏ" trên MediCare và muốn được bác sĩ tư vấn thêm.'
+        />,
+      );
+      await flush();
+    });
+
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử' })
+        .props.accessibilityState.selected,
+    ).toBe(true);
+    expect(
+      renderer.root.findByProps({ accessibilityLabel: 'Lý do khám *' }).props
+        .value,
+    ).toContain('Sốt ở trẻ nhỏ');
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+    expect(createBooking).toHaveBeenCalledWith(
+      'access-token',
+      expect.objectContaining({ doctorId: 8, healthProfileId: 77 }),
+    );
+  });
+
+  it('opens straight on a doctor profile and Back leaves the screen', async () => {
+    const onBack = jest.fn();
+    const onOpenArticle = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <BookingScreen
+          accessToken="access-token"
+          canEdit={false}
+          colors={colors}
+          onBack={onBack}
+          onOpenConsultation={jest.fn()}
+          profileId={77}
+          role="USER"
+          initialDoctorProfileId={8}
+          onOpenArticle={onOpenArticle}
+        />,
+      );
+      await flush();
+    });
+
+    expect(getDoctorPublicProfile).toHaveBeenCalledWith('access-token', 8);
+    // A read-only profile may read the doctor's page but not pick them.
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử để tư vấn',
+      }),
+    ).toHaveLength(0);
+    await press(renderer, 'Đọc bài Sốt ở trẻ nhỏ');
+    expect(onOpenArticle).toHaveBeenCalledWith(31);
+    await press(renderer, 'Quay lại chọn bác sĩ');
+    expect(onBack).toHaveBeenCalled();
   });
 
   it('does not open the patient booking form for a read-only selected profile', async () => {

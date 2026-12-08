@@ -16,6 +16,7 @@ export type NotificationRoutingDecision =
   | { destination: 'consultation'; bookingId: number }
   | { destination: 'group-chat'; groupId: number }
   | { destination: 'group-post'; groupId: number }
+  | { destination: 'article'; articleId: number }
   | { destination: 'consume'; refreshUser: boolean }
   | { destination: 'unhandled' };
 
@@ -73,6 +74,13 @@ export function resolveNotificationRouting(
     case 'GROUP_POST':
       return canAccessMain(role) && validId(referenceId)
         ? { destination: 'group-post', groupId: referenceId }
+        : canAccessMain(role)
+        ? { destination: 'consume', refreshUser: false }
+        : { destination: 'unhandled' };
+    case 'ARTICLE':
+      // Comments, replies and removals of a Cẩm nang article.
+      return canAccessMain(role) && validId(referenceId)
+        ? { destination: 'article', articleId: referenceId }
         : canAccessMain(role)
         ? { destination: 'consume', refreshUser: false }
         : { destination: 'unhandled' };

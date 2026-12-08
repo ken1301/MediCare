@@ -9,15 +9,10 @@ import com.medicare.backend.core.ratelimit.RedisAtomicCounter;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.auth.repository.UserRepository;
-import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
-import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.community.dto.request.UpdateGroupMemberRoleRequest;
-import com.medicare.backend.features.community.dto.response.ArticleCommentResponse;
-import com.medicare.backend.features.community.dto.response.ArticleLikeResponse;
-import com.medicare.backend.features.community.dto.response.ArticleResponse;
 import com.medicare.backend.features.community.dto.response.ChatGroupPreviewResponse;
 import com.medicare.backend.features.community.dto.response.ChatGroupResponse;
 import com.medicare.backend.features.community.dto.response.GroupCreationRequestResponse;
@@ -27,9 +22,6 @@ import com.medicare.backend.features.community.dto.response.GroupPostResponse;
 import com.medicare.backend.features.community.dto.response.GroupPostInteractionResponse;
 import com.medicare.backend.features.community.dto.response.GroupPostCommentResponse;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostCommentRequest;
-import com.medicare.backend.features.community.entity.Article;
-import com.medicare.backend.features.community.entity.ArticleComment;
-import com.medicare.backend.features.community.entity.ArticleLike;
 import com.medicare.backend.features.community.entity.ChatGroup;
 import com.medicare.backend.features.community.entity.GroupCreationAuditLog;
 import com.medicare.backend.features.community.entity.GroupCreationRequest;
@@ -45,9 +37,6 @@ import com.medicare.backend.features.community.enums.GroupGovernanceAuditAction;
 import com.medicare.backend.features.community.enums.GroupRole;
 import com.medicare.backend.features.community.enums.PostStatus;
 import com.medicare.backend.features.community.enums.ReportStatus;
-import com.medicare.backend.features.community.repository.ArticleCommentRepository;
-import com.medicare.backend.features.community.repository.ArticleLikeRepository;
-import com.medicare.backend.features.community.repository.ArticleRepository;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.GroupCreationAuditLogRepository;
 import com.medicare.backend.features.community.repository.GroupCreationRequestRepository;
@@ -55,7 +44,10 @@ import com.medicare.backend.features.community.repository.GroupGovernanceAuditLo
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.GroupPostCountProjection;
 import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
+import com.medicare.backend.features.community.repository.GroupPostCommentLikeRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
+import com.medicare.backend.features.community.entity.GroupPostCommentLike;
+import com.medicare.backend.features.community.dto.response.CommentLikeResponse;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
 import com.medicare.backend.features.community.repository.UserGroupMembershipRepository;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
@@ -96,18 +88,10 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private static final int MAX_GROUP_POST_TAGS_LENGTH = 500;
     private static final int MAX_GROUP_POST_IMAGE_URL_LENGTH = 1000;
     private static final int MAX_GROUP_POST_COMMENT_LENGTH = 2000;
-    private static final int MAX_ARTICLE_TITLE_LENGTH = 200;
-    private static final int MAX_ARTICLE_CONTENT_LENGTH = 20000;
-    private static final int MAX_ARTICLE_TAGS_LENGTH = 500;
-    private static final int MAX_ARTICLE_IMAGE_URL_LENGTH = 1000;
-    private static final int MAX_ARTICLE_COMMENT_LENGTH = 2000;
 
     private static final Duration SLOW_MODE_WINDOW = Duration.ofSeconds(5);
     private static final int MAX_GOVERNANCE_AUDIT_LOGS = 200;
 
-    private final ArticleRepository articleRepository;
-    private final ArticleLikeRepository articleLikeRepository;
-    private final ArticleCommentRepository articleCommentRepository;
     private final ChatGroupRepository chatGroupRepository;
     private final GroupCreationRequestRepository groupCreationRequestRepository;
     private final GroupCreationAuditLogRepository groupCreationAuditLogRepository;
@@ -115,6 +99,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private final GroupPostRepository groupPostRepository;
     private final GroupPostLikeRepository groupPostLikeRepository;
     private final GroupPostCommentRepository groupPostCommentRepository;
+    private final GroupPostCommentLikeRepository groupPostCommentLikeRepository;
     private final UserGroupMembershipRepository membershipRepository;
     private final ReportTicketRepository reportTicketRepository;
     private final UserRepository userRepository;
@@ -122,209 +107,6 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     private final DoctorCredentialPolicy doctorCredentialPolicy;
     private final RedisAtomicCounter redisAtomicCounter;
     private final NotificationService notificationService;
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ArticleResponse> getArticles() {
-        return mapArticles(articleRepository.findTop100ByOrderByCreatedAtDescIdDesc());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PageResponse<ArticleResponse> getArticlesPage(Pageable pageable) {
-        Page<Article> page = articleRepository.findAllByOrderByCreatedAtDescIdDesc(pageable);
-        List<ArticleResponse> content = mapArticles(page.getContent());
-        return PageResponse.<ArticleResponse>builder()
-                .content(content)
-                .page(page.getNumber())
-                .size(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .last(page.isLast())
-                .build();
-    }
-
-    private List<ArticleResponse> mapArticles(List<Article> articles) {
-        if (articles.isEmpty()) {
-            return List.of();
-        }
-
-        Long currentUserId = getCurrentUserIdOrNull();
-        List<Long> articleIds = articles.stream()
-                .map(Article::getId)
-                .filter(Objects::nonNull)
-                .toList();
-
-        Map<Long, Long> likeCounts = new HashMap<>();
-        Map<Long, Long> commentCounts = new HashMap<>();
-        Set<Long> likedArticleIds = new HashSet<>();
-
-        if (!articleIds.isEmpty()) {
-            articleLikeRepository.countByArticleIdIn(articleIds)
-                    .forEach(summary -> likeCounts.put(summary.getArticleId(), safeCount(summary.getCount())));
-            articleCommentRepository.countByArticleIdIn(articleIds)
-                    .forEach(summary -> commentCounts.put(summary.getArticleId(), safeCount(summary.getCount())));
-            if (currentUserId != null) {
-                likedArticleIds.addAll(articleLikeRepository.findArticleIdsLikedByUser(articleIds, currentUserId));
-            }
-        }
-
-        Set<Long> doctorAuthorIds = new HashSet<>();
-        Set<Long> allAuthorIds = new HashSet<>();
-
-        for (Article article : articles) {
-            User author = article.getAuthor();
-            if (author != null && author.getId() != null) {
-                allAuthorIds.add(author.getId());
-                if (author.getRole() == Role.DOCTOR) {
-                    doctorAuthorIds.add(author.getId());
-                }
-            }
-        }
-
-        Map<Long, DoctorVerification> verificationMap = new HashMap<>();
-        if (!doctorAuthorIds.isEmpty()) {
-            List<DoctorVerification> verifications = doctorVerificationRepository.findAllByUserIdIn(doctorAuthorIds);
-            for (DoctorVerification dv : verifications) {
-                if (dv.getUser() != null && dv.getUser().getId() != null) {
-                    verificationMap.put(dv.getUser().getId(), dv);
-                }
-            }
-        }
-
-        Map<Long, ChatGroup> privateGroupMap = new HashMap<>();
-        if (!allAuthorIds.isEmpty()) {
-            List<ChatGroup> privateGroups = chatGroupRepository.findByLeadDoctorIdInAndIsPrivateTrue(allAuthorIds);
-            for (ChatGroup pg : privateGroups) {
-                if (pg.getLeadDoctor() != null && pg.getLeadDoctor().getId() != null) {
-                    privateGroupMap.put(pg.getLeadDoctor().getId(), pg);
-                }
-            }
-        }
-
-        Set<String> specialtiesToLookup = new HashSet<>();
-        for (DoctorVerification dv : verificationMap.values()) {
-            if (dv.getSpecialty() != null && !dv.getSpecialty().isBlank()) {
-                specialtiesToLookup.add(dv.getSpecialty().trim().toLowerCase(Locale.ROOT));
-            }
-        }
-
-        Map<String, ChatGroup> specialtyGroupMap = new HashMap<>();
-        if (!specialtiesToLookup.isEmpty()) {
-            List<ChatGroup> specialtyGroups = chatGroupRepository.findByIsPrivateFalseAndCategoryInIgnoreCase(specialtiesToLookup);
-            for (ChatGroup sg : specialtyGroups) {
-                if (sg.getCategory() != null && !sg.getCategory().isBlank()) {
-                    specialtyGroupMap.putIfAbsent(sg.getCategory().trim().toLowerCase(Locale.ROOT), sg);
-                }
-            }
-        }
-
-        ArticleBatchMetadata metadata = new ArticleBatchMetadata(verificationMap, privateGroupMap, specialtyGroupMap);
-
-        return articles.stream()
-                .map(article -> {
-                    Long articleId = article.getId();
-                    ArticleInteractionStats stats = new ArticleInteractionStats(
-                            likeCounts.getOrDefault(articleId, 0L),
-                            commentCounts.getOrDefault(articleId, 0L),
-                            articleId != null && likedArticleIds.contains(articleId)
-                    );
-                    return toArticleResponse(article, currentUserId, stats, metadata);
-                })
-                .toList();
-    }
-
-
-    @Override
-    @Transactional
-    public ArticleResponse createArticle(CreateArticleRequest request) {
-        if (request == null) {
-            throw new BadRequestException("Thông tin bài viết không được để trống");
-        }
-        String normalizedTitle = requireBoundedText(request.getTitle(), "Tiêu đề bài viết không được để trống",
-                MAX_ARTICLE_TITLE_LENGTH, "Tiêu đề bài viết");
-        String normalizedContent = requireBoundedText(request.getContent(), "Nội dung bài viết không được để trống",
-                MAX_ARTICLE_CONTENT_LENGTH, "Nội dung bài viết");
-        String normalizedTags = normalizeBoundedOptionalText(request.getTags(), MAX_ARTICLE_TAGS_LENGTH, "Thẻ");
-        String normalizedImageUrl = normalizeBoundedOptionalText(request.getImageUrl(), MAX_ARTICLE_IMAGE_URL_LENGTH,
-                "Đường dẫn ảnh");
-        User currentUser = getCurrentUser();
-        if (currentUser.getRole() == Role.DOCTOR) {
-            ensureDoctorAccess(currentUser);
-        } else if (currentUser.getRole() != Role.ADMIN) {
-            throw new AccessDeniedException("Chỉ bác sĩ đủ điều kiện hoặc quản trị viên mới được đăng bài");
-        }
-        Article article = Article.builder()
-                .title(normalizedTitle)
-                .content(normalizedContent)
-                .tags(normalizedTags)
-                .imageUrl(normalizedImageUrl)
-                .author(currentUser)
-                .build();
-        return toArticleResponse(articleRepository.save(article));
-    }
-
-    @Override
-    @Transactional
-    public ArticleLikeResponse toggleArticleLike(Long articleId) {
-        requirePositiveId(articleId, "articleId");
-        User currentUser = getCurrentUser();
-        Article article = articleRepository.findByIdForUpdate(articleId)
-                .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
-
-        boolean likedByMe;
-        var existing = articleLikeRepository.findByArticleIdAndUserId(articleId, currentUser.getId());
-        if (existing.isPresent()) {
-            articleLikeRepository.delete(existing.get());
-            likedByMe = false;
-        } else {
-            articleLikeRepository.save(ArticleLike.builder()
-                    .article(article)
-                    .user(currentUser)
-                    .build());
-            likedByMe = true;
-        }
-
-        return ArticleLikeResponse.builder()
-                .articleId(articleId)
-                .likedByMe(likedByMe)
-                .likeCount(articleLikeRepository.countByArticleId(articleId))
-                .build();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ArticleCommentResponse> getArticleComments(Long articleId) {
-        requirePositiveId(articleId, "articleId");
-        if (!articleRepository.existsById(articleId)) {
-            throw new ResourceNotFoundException("Article", articleId);
-        }
-        return articleCommentRepository.findTop100ByArticleIdOrderByCreatedAtAscIdAsc(articleId)
-                .stream()
-                .map(this::toArticleCommentResponse)
-                .toList();
-    }
-
-    @Override
-    @Transactional
-    public ArticleCommentResponse createArticleComment(Long articleId, CreateArticleCommentRequest request) {
-        if (request == null) {
-            throw new BadRequestException("Thông tin bình luận không được để trống");
-        }
-        requirePositiveId(articleId, "articleId");
-        String normalizedContent = requireBoundedText(request.getContent(), "Nội dung bình luận không được để trống",
-                MAX_ARTICLE_COMMENT_LENGTH, "Nội dung bình luận");
-        User currentUser = getCurrentUser();
-        Article article = articleRepository.findById(articleId)
-                .orElseThrow(() -> new ResourceNotFoundException("Article", articleId));
-
-        ArticleComment comment = ArticleComment.builder()
-                .article(article)
-                .author(currentUser)
-                .content(normalizedContent)
-                .build();
-        return toArticleCommentResponse(articleCommentRepository.save(comment));
-    }
 
     @Override
     @Transactional(readOnly = true)
@@ -389,19 +171,6 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .filter(group -> !memberGroupIds.contains(group.getId()))
                 .map(group -> toGroupResponse(group, currentUser.getId(), false, memberCounts, latestPosts))
                 .toList();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public PageResponse<ArticleCommentResponse> getArticleCommentsPage(Long articleId, Pageable pageable) {
-        requirePositiveId(articleId, "articleId");
-        if (!articleRepository.existsById(articleId)) {
-            throw new ResourceNotFoundException("Article", articleId);
-        }
-        Page<ArticleCommentResponse> page = articleCommentRepository
-                .findPageByArticleIdOrderByCreatedAtAsc(articleId, pageable)
-                .map(this::toArticleCommentResponse);
-        return PageResponse.of(page);
     }
 
     @Override
@@ -1186,10 +955,144 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
         ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
 
-        Page<GroupPostCommentResponse> page = groupPostCommentRepository
-                .findByGroupPostIdOrderByCreatedAtDesc(postId, pageable)
-                .map(this::toGroupPostCommentResponse);
+        Page<GroupPostComment> comments = groupPostCommentRepository
+                .findByGroupPostIdOrderByCreatedAtDesc(postId, pageable);
+        List<Long> commentIds = comments.getContent().stream().map(GroupPostComment::getId).toList();
+        Map<Long, Long> likeCounts = new HashMap<>();
+        Set<Long> liked = new HashSet<>();
+        if (!commentIds.isEmpty()) {
+            groupPostCommentLikeRepository.summarizeByCommentIdIn(commentIds, currentUser.getId())
+                    .forEach(row -> {
+                        likeCounts.put(row.getCommentId(), safeCount(row.getCount()));
+                        if (safeCount(row.getLikedByViewer()) > 0) {
+                            liked.add(row.getCommentId());
+                        }
+                    });
+        }
+        boolean moderator = isGroupModerator(post.getChatGroup(), currentUser);
+        Page<GroupPostCommentResponse> page = comments.map(comment -> toGroupPostCommentResponse(
+                comment, currentUser, moderator,
+                likeCounts.getOrDefault(comment.getId(), 0L), liked.contains(comment.getId())));
         return PageResponse.of(page);
+    }
+
+    @Override
+    @Transactional
+    public GroupPostCommentResponse updateGroupPostComment(Long commentId, CreateGroupPostCommentRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Thông tin bình luận không được để trống");
+        }
+        requirePositiveId(commentId, "commentId");
+        String content = requireBoundedText(request.getContent(), "Nội dung bình luận không được để trống",
+                MAX_GROUP_POST_COMMENT_LENGTH, "Nội dung bình luận");
+        User currentUser = getCurrentUser();
+        GroupPostComment comment = lockLiveGroupComment(commentId);
+        if (comment.getAuthor() == null || !comment.getAuthor().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Bạn chỉ có thể sửa bình luận của chính mình");
+        }
+        ChatGroup group = comment.getGroupPost().getChatGroup();
+        ensureCanEnterGroup(group.getId(), currentUser);
+        ensureGroupWritable(group, "binh luan");
+        if (!content.equals(comment.getContent())) {
+            comment.setContent(content);
+            comment.setEditedAt(Instant.now());
+        }
+        GroupPostComment saved = groupPostCommentRepository.save(comment);
+        return toGroupPostCommentResponse(saved, currentUser, isGroupModerator(group, currentUser),
+                groupPostCommentLikeRepository.countByCommentId(commentId),
+                groupPostCommentLikeRepository.findByCommentIdAndUserId(commentId, currentUser.getId()).isPresent());
+    }
+
+    @Override
+    @Transactional
+    public void deleteOwnGroupPostComment(Long commentId) {
+        requirePositiveId(commentId, "commentId");
+        User currentUser = getCurrentUser();
+        GroupPostComment comment = groupPostCommentRepository.findByIdForUpdate(commentId)
+                .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
+        if (comment.getDeletedAt() != null) {
+            return;
+        }
+        ChatGroup group = comment.getGroupPost().getChatGroup();
+        if (!canDeleteGroupComment(comment, currentUser, isGroupModerator(group, currentUser))) {
+            throw new AccessDeniedException("Bạn không có quyền xóa bình luận này");
+        }
+        Instant now = Instant.now();
+        comment.setDeletedAt(now);
+        comment.setDeletedBy(currentUser);
+        groupPostCommentRepository.save(comment);
+        reportTicketRepository.findAllByReportedCommentId(commentId).forEach(report -> {
+            if (report.getStatus() == ReportStatus.PENDING) {
+                report.setStatus(ReportStatus.RESOLVED);
+                report.setResolvedBy(currentUser);
+                report.setResolvedAt(now);
+                reportTicketRepository.save(report);
+            }
+        });
+    }
+
+    @Override
+    @Transactional
+    public CommentLikeResponse toggleGroupPostCommentLike(Long commentId) {
+        requirePositiveId(commentId, "commentId");
+        User currentUser = getCurrentUser();
+        GroupPostComment comment = lockLiveGroupComment(commentId);
+        ensureCanEnterGroup(comment.getGroupPost().getChatGroup().getId(), currentUser);
+        boolean likedByMe;
+        var existing = groupPostCommentLikeRepository.findByCommentIdAndUserId(commentId, currentUser.getId());
+        if (existing.isPresent()) {
+            groupPostCommentLikeRepository.delete(existing.get());
+            likedByMe = false;
+        } else {
+            groupPostCommentLikeRepository.save(GroupPostCommentLike.builder()
+                    .comment(comment)
+                    .user(currentUser)
+                    .build());
+            likedByMe = true;
+        }
+        return CommentLikeResponse.builder()
+                .commentId(commentId)
+                .likedByMe(likedByMe)
+                .likeCount(groupPostCommentLikeRepository.countByCommentId(commentId))
+                .build();
+    }
+
+    private GroupPostComment lockLiveGroupComment(Long commentId) {
+        GroupPostComment comment = groupPostCommentRepository.findByIdForUpdate(commentId)
+                .orElseThrow(() -> new ResourceNotFoundException("GroupPostComment", commentId));
+        if (comment.getDeletedAt() != null) {
+            throw new BadRequestException("Bình luận này đã bị gỡ");
+        }
+        if (comment.getGroupPost() == null || comment.getGroupPost().getStatus() != PostStatus.APPROVED) {
+            throw new BadRequestException("Bài viết của bình luận không còn hiển thị");
+        }
+        return comment;
+    }
+
+    private boolean isGroupModerator(ChatGroup group, User user) {
+        if (user.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (group == null) {
+            return false;
+        }
+        return membershipRepository.findByGroupIdAndUserId(group.getId(), user.getId())
+                .map(membership -> membership.getGroupRole() == GroupRole.HOST
+                        || membership.getGroupRole() == GroupRole.MODERATOR)
+                .orElse(false);
+    }
+
+    /** Author, the post's author, group host/moderators and admins may remove a comment. */
+    private boolean canDeleteGroupComment(GroupPostComment comment, User user, boolean moderator) {
+        if (moderator) {
+            return true;
+        }
+        Long userId = user.getId();
+        if (comment.getAuthor() != null && userId.equals(comment.getAuthor().getId())) {
+            return true;
+        }
+        GroupPost post = comment.getGroupPost();
+        return post != null && post.getAuthor() != null && userId.equals(post.getAuthor().getId());
     }
 
     @Override
@@ -1221,11 +1124,14 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .content(trimmedContent)
                 .build();
 
-        return toGroupPostCommentResponse(groupPostCommentRepository.save(comment));
+        return toGroupPostCommentResponse(groupPostCommentRepository.save(comment), currentUser,
+                isGroupModerator(group, currentUser), 0, false);
     }
 
-    private GroupPostCommentResponse toGroupPostCommentResponse(GroupPostComment comment) {
+    private GroupPostCommentResponse toGroupPostCommentResponse(
+            GroupPostComment comment, User viewer, boolean moderator, long likeCount, boolean likedByMe) {
         User author = comment.getAuthor();
+        boolean own = author != null && viewer != null && author.getId().equals(viewer.getId());
         GroupPost post = comment.getGroupPost();
         return GroupPostCommentResponse.builder()
                 .id(comment.getId())
@@ -1236,6 +1142,12 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .authorRole(author != null && author.getRole() != null ? author.getRole().name() : null)
                 .content(comment.getContent())
                 .createdAt(comment.getCreatedAt())
+                .editedAt(comment.getEditedAt())
+                .likeCount(likeCount)
+                .likedByMe(likedByMe)
+                .canEdit(own)
+                .canDelete(viewer != null && canDeleteGroupComment(comment, viewer, moderator))
+                .canReport(!own && viewer != null && viewer.getRole() != Role.ADMIN)
                 .build();
     }
 
@@ -1399,6 +1311,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 report.setReportedComment(null);
                 reportTicketRepository.save(report);
             }
+        }
+        if (!commentIds.isEmpty()) {
+            groupPostCommentLikeRepository.deleteAllByCommentIdIn(commentIds);
         }
         groupPostCommentRepository.deleteAllByGroupPostId(postId);
     }
@@ -1576,128 +1491,6 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         return value.trim();
     }
 
-    private ArticleResponse toArticleResponse(Article article) {
-        Long currentUserId = getCurrentUserIdOrNull();
-        return toArticleResponse(article, currentUserId, loadArticleInteractionStats(article.getId(), currentUserId));
-    }
-
-    private ArticleInteractionStats loadArticleInteractionStats(Long articleId, Long currentUserId) {
-        return new ArticleInteractionStats(
-                articleLikeRepository.countByArticleId(articleId),
-                articleCommentRepository.countByArticleId(articleId),
-                currentUserId != null && articleLikeRepository.existsByArticleIdAndUserId(articleId, currentUserId)
-        );
-    }
-
-    private ArticleResponse toArticleResponse(Article article, Long currentUserId, ArticleInteractionStats stats) {
-        User author = article.getAuthor();
-        DoctorVerification verification = author != null && author.getRole() == Role.DOCTOR
-                ? doctorVerificationRepository.findByUserId(author.getId()).orElse(null)
-                : null;
-        String specialty = verification != null ? verification.getSpecialty() : null;
-        ChatGroup privateGroup = author != null
-                ? chatGroupRepository.findByLeadDoctorIdAndIsPrivateTrue(author.getId()).orElse(null)
-                : null;
-        ChatGroup specialtyGroup = specialty != null
-                ? chatGroupRepository.findFirstByCategoryIgnoreCaseAndIsPrivateFalse(specialty).orElse(null)
-                : null;
-        return ArticleResponse.builder()
-                .id(article.getId())
-                .title(article.getTitle())
-                .content(article.getContent())
-                .tags(article.getTags())
-                .imageUrl(article.getImageUrl())
-                .authorId(author != null ? author.getId() : null)
-                .authorName(author != null ? author.getFullName() : null)
-                .authorAvatarUrl(author != null ? author.getAvatarUrl() : null)
-                .authorRole(author != null && author.getRole() != null ? author.getRole().name() : null)
-                .authorSpecialty(specialty)
-                .authorHospitalName(verification != null ? verification.getHospitalName() : null)
-                .authorPrivateGroupId(privateGroup != null ? privateGroup.getId() : null)
-                .authorSpecialtyGroupId(specialtyGroup != null ? specialtyGroup.getId() : null)
-                .createdAt(article.getCreatedAt())
-                .likeCount(stats.likeCount())
-                .commentCount(stats.commentCount())
-                .likedByMe(stats.likedByMe())
-                .build();
-    }
-
-    private ArticleResponse toArticleResponse(
-            Article article,
-            Long currentUserId,
-            ArticleInteractionStats stats,
-            ArticleBatchMetadata metadata
-    ) {
-        User author = article.getAuthor();
-        DoctorVerification verification = author != null && author.getRole() == Role.DOCTOR && author.getId() != null
-                ? metadata.getVerification(author.getId())
-                : null;
-        String specialty = verification != null ? verification.getSpecialty() : null;
-        ChatGroup privateGroup = author != null && author.getId() != null
-                ? metadata.getPrivateGroup(author.getId())
-                : null;
-        ChatGroup specialtyGroup = metadata.getSpecialtyGroup(specialty);
-
-        return ArticleResponse.builder()
-                .id(article.getId())
-                .title(article.getTitle())
-                .content(article.getContent())
-                .tags(article.getTags())
-                .imageUrl(article.getImageUrl())
-                .authorId(author != null ? author.getId() : null)
-                .authorName(author != null ? author.getFullName() : null)
-                .authorAvatarUrl(author != null ? author.getAvatarUrl() : null)
-                .authorRole(author != null && author.getRole() != null ? author.getRole().name() : null)
-                .authorSpecialty(specialty)
-                .authorHospitalName(verification != null ? verification.getHospitalName() : null)
-                .authorPrivateGroupId(privateGroup != null ? privateGroup.getId() : null)
-                .authorSpecialtyGroupId(specialtyGroup != null ? specialtyGroup.getId() : null)
-                .createdAt(article.getCreatedAt())
-                .likeCount(stats.likeCount())
-                .commentCount(stats.commentCount())
-                .likedByMe(stats.likedByMe())
-                .build();
-    }
-
-    private record ArticleBatchMetadata(
-            Map<Long, DoctorVerification> verificationMap,
-            Map<Long, ChatGroup> privateGroupMap,
-            Map<String, ChatGroup> specialtyGroupMap
-    ) {
-        public DoctorVerification getVerification(Long userId) {
-            return userId != null ? verificationMap.get(userId) : null;
-        }
-
-        public ChatGroup getPrivateGroup(Long userId) {
-            return userId != null ? privateGroupMap.get(userId) : null;
-        }
-
-        public ChatGroup getSpecialtyGroup(String specialty) {
-            if (specialty == null || specialty.isBlank()) {
-                return null;
-            }
-            return specialtyGroupMap.get(specialty.trim().toLowerCase(Locale.ROOT));
-        }
-    }
-
-    private record ArticleInteractionStats(long likeCount, long commentCount, boolean likedByMe) {
-    }
-
-
-    private Long getCurrentUserIdOrNull() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return null;
-        }
-        String email = authentication.getName();
-        if (email == null || "anonymousUser".equals(email)) {
-            return null;
-        }
-        return userRepository.findByEmail(email)
-                .map(User::getId)
-                .orElse(null);
-    }
-
     private User getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
@@ -1713,20 +1506,6 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         }
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Vui lòng đăng nhập"));
-    }
-
-    private ArticleCommentResponse toArticleCommentResponse(ArticleComment comment) {
-        User author = comment.getAuthor();
-        Article article = comment.getArticle();
-        return ArticleCommentResponse.builder()
-                .id(comment.getId())
-                .articleId(article != null ? article.getId() : null)
-                .authorId(author != null ? author.getId() : null)
-                .authorName(author != null ? author.getFullName() : null)
-                .authorRole(author != null && author.getRole() != null ? author.getRole().name() : null)
-                .content(comment.getContent())
-                .createdAt(comment.getCreatedAt())
-                .build();
     }
 
     private boolean matchesGroupSearch(ChatGroup group, String keyword) {

@@ -104,6 +104,10 @@ export function BookingScreen({
   onChangePerson,
   onOpenConsultation,
   onOpenNotifications,
+  initialDoctorId,
+  initialNote,
+  initialDoctorProfileId,
+  onOpenArticle,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -124,6 +128,13 @@ export function BookingScreen({
   onChangePerson?: () => void;
   onOpenConsultation: (booking: Booking) => void;
   onOpenNotifications?: () => void;
+  /** Prefills the request form, e.g. "Đặt khám" from an article's author card. */
+  initialDoctorId?: number;
+  initialNote?: string;
+  /** Opens straight on this doctor's profile; Back then leaves the screen. */
+  initialDoctorProfileId?: number;
+  /** Opens one of the doctor's articles from the profile. */
+  onOpenArticle?: (articleId: number) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 390 || fontScale >= 1.3;
@@ -144,7 +155,9 @@ export function BookingScreen({
   );
   const [selectedDoctorProfileId, setSelectedDoctorProfileId] = useState<
     number | null
-  >(null);
+  >(initialDoctorProfileId ?? null);
+  // The profile was the entry point, so Back goes to where the user came from.
+  const profileIsEntry = useRef(Boolean(initialDoctorProfileId));
   const [actionId, setActionId] = useState<number | null>(null);
   const [actionDraft, setActionDraft] = useState<BookingActionDraft | null>(
     null,
@@ -156,16 +169,29 @@ export function BookingScreen({
   const [created, setCreated] = useState(false);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
-    emptyDraft(profileId),
+    emptyDraft(profileId, initialDoctorId, initialNote),
   );
+  const firstReset = useRef(true);
 
   useEffect(() => {
+    // The first run would only undo the initial state above.
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    profileIsEntry.current = false;
     setFormOpen(startWithRequest && canCreatePatientBooking);
     setSelectedDoctorProfileId(null);
-    setDraft(emptyDraft(profileId));
+    setDraft(emptyDraft(profileId, initialDoctorId, initialNote));
     setError(null);
     setCreated(false);
-  }, [canCreatePatientBooking, profileId, startWithRequest]);
+  }, [
+    canCreatePatientBooking,
+    initialDoctorId,
+    initialNote,
+    profileId,
+    startWithRequest,
+  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -360,20 +386,36 @@ export function BookingScreen({
     }
   }
 
-  if (selectedDoctorProfileId !== null && canCreatePatientBooking) {
+  if (
+    selectedDoctorProfileId !== null &&
+    (canCreatePatientBooking || profileIsEntry.current)
+  ) {
     return (
       <DoctorProfileScreen
         accessToken={accessToken}
         doctorId={selectedDoctorProfileId}
         colors={colors}
-        onBack={() => setSelectedDoctorProfileId(null)}
-        onSelect={() => {
-          setDraft(current => ({
-            ...current,
-            doctorId: selectedDoctorProfileId,
-          }));
+        onBack={() => {
+          if (profileIsEntry.current && onBack) {
+            onBack();
+            return;
+          }
           setSelectedDoctorProfileId(null);
         }}
+        onSelect={
+          canCreatePatientBooking
+            ? () => {
+                profileIsEntry.current = false;
+                setDraft(current => ({
+                  ...current,
+                  doctorId: selectedDoctorProfileId,
+                }));
+                setSelectedDoctorProfileId(null);
+                setFormOpen(true);
+              }
+            : undefined
+        }
+        onOpenArticle={onOpenArticle}
       />
     );
   }
@@ -1772,12 +1814,16 @@ function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
     </View>
   );
 }
-function emptyDraft(profileId?: number | null): CreateBookingRequest {
+function emptyDraft(
+  profileId?: number | null,
+  doctorId?: number,
+  note?: string,
+): CreateBookingRequest {
   return {
-    doctorId: 0,
+    doctorId: doctorId || 0,
     healthProfileId: profileId || 0,
     requestType: 'ONLINE_CHAT',
-    note: '',
+    note: note || '',
   };
 }
 function statusLabel(status: string, isDoctor = false) {

@@ -18,14 +18,12 @@ import com.medicare.backend.features.community.dto.response.ChatGroupResponse;
 import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 import com.medicare.backend.features.community.enums.GroupRole;
 import com.medicare.backend.features.community.enums.PostStatus;
-import com.medicare.backend.features.community.repository.ArticleCommentRepository;
-import com.medicare.backend.features.community.repository.ArticleLikeRepository;
-import com.medicare.backend.features.community.repository.ArticleRepository;
 import com.medicare.backend.features.community.repository.ChatGroupRepository;
 import com.medicare.backend.features.community.repository.GroupCreationAuditLogRepository;
 import com.medicare.backend.features.community.repository.GroupCreationRequestRepository;
 import com.medicare.backend.features.community.repository.GroupGovernanceAuditLogRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
+import com.medicare.backend.features.community.repository.GroupPostCommentLikeRepository;
 import com.medicare.backend.features.community.repository.GroupPostLikeRepository;
 import com.medicare.backend.features.community.repository.GroupPostRepository;
 import com.medicare.backend.features.community.repository.GroupPostCountProjection;
@@ -79,9 +77,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @ExtendWith(MockitoExtension.class)
 class CommunityKnowledgeServiceImplTest {
 
-    @Mock private ArticleRepository articleRepository;
-    @Mock private ArticleLikeRepository articleLikeRepository;
-    @Mock private ArticleCommentRepository articleCommentRepository;
     @Mock private ChatGroupRepository chatGroupRepository;
     @Mock private GroupCreationRequestRepository groupCreationRequestRepository;
     @Mock private GroupCreationAuditLogRepository groupCreationAuditLogRepository;
@@ -89,6 +84,7 @@ class CommunityKnowledgeServiceImplTest {
     @Mock private GroupPostRepository groupPostRepository;
     @Mock private GroupPostLikeRepository groupPostLikeRepository;
     @Mock private GroupPostCommentRepository groupPostCommentRepository;
+    @Mock private GroupPostCommentLikeRepository groupPostCommentLikeRepository;
     @Mock private UserGroupMembershipRepository membershipRepository;
     @Mock private ReportTicketRepository reportTicketRepository;
     @Mock private UserRepository userRepository;
@@ -364,122 +360,6 @@ class CommunityKnowledgeServiceImplTest {
         assertThatThrownBy(() -> service.createGroupRequest(groupRequestPayload()))
                 .isInstanceOf(AccessDeniedException.class);
         verify(groupCreationRequestRepository, never()).save(any());
-    }
-
-    @Test
-    void createArticle_rejectsMissingRequestBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-
-        assertThatThrownBy(() -> service.createArticle(null))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("bài viết");
-
-        verifyNoInteractions(articleRepository, userRepository);
-    }
-
-    @Test
-    void createArticle_rejectsDoctorWhoseCredentialIsNoLongerEligible() {
-        CommunityKnowledgeServiceImpl service = service();
-        User doctor = user(6L, "doctor@example.com", Role.DOCTOR);
-        CreateArticleRequest request = new CreateArticleRequest();
-        request.setTitle("Health article");
-        request.setContent("Article content");
-        SecurityContextHolder.getContext().setAuthentication(authenticated(doctor.getEmail()));
-        when(userRepository.findByEmail(doctor.getEmail())).thenReturn(Optional.of(doctor));
-        when(doctorCredentialPolicy.isEligibleDoctor(doctor)).thenReturn(false);
-
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(AccessDeniedException.class);
-
-        verify(articleRepository, never()).save(any());
-    }
-
-    @Test
-    void createArticle_rejectsMissingTitleOrContentBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-        CreateArticleRequest request = new CreateArticleRequest();
-        request.setTitle(" ");
-        request.setContent(null);
-
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Tiêu đề");
-
-        request.setTitle("Valid title");
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Nội dung");
-
-        verifyNoInteractions(articleRepository, userRepository);
-    }
-
-    @Test
-    void createArticle_rejectsOversizedFieldsBeforeAuthenticationOrPersistence() {
-        CommunityKnowledgeServiceImpl service = service();
-        CreateArticleRequest request = new CreateArticleRequest();
-        request.setTitle("t".repeat(201));
-        request.setContent("valid");
-
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Tiêu đề bài viết");
-
-        request.setTitle("valid");
-        request.setContent("c".repeat(20001));
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Nội dung bài viết");
-
-        request.setContent("valid");
-        request.setTags("x".repeat(501));
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Thẻ");
-
-        request.setTags(null);
-        request.setImageUrl("x".repeat(1001));
-        assertThatThrownBy(() -> service.createArticle(request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Đường dẫn ảnh");
-
-        verifyNoInteractions(articleRepository, userRepository);
-    }
-
-    @Test
-    void createArticleComment_rejectsMissingRequestBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-
-        assertThatThrownBy(() -> service.createArticleComment(10L, null))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("bình luận");
-
-        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
-    }
-
-    @Test
-    void createArticleComment_rejectsMissingContentBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
-        request.setContent(" ");
-
-        assertThatThrownBy(() -> service.createArticleComment(10L, request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Nội dung");
-
-        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
-    }
-
-    @Test
-    void createArticleComment_rejectsOversizedContentBeforeAuthenticationOrPersistence() {
-        CommunityKnowledgeServiceImpl service = service();
-        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
-        request.setContent("c".repeat(2001));
-
-        assertThatThrownBy(() -> service.createArticleComment(10L, request))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Nội dung bình luận");
-
-        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
     }
 
     @Test
@@ -1018,89 +898,6 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
-    void toggleArticleLike_rejectsNonPositiveIdBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-
-        assertThatThrownBy(() -> service.toggleArticleLike(0L))
-                .isInstanceOf(BadRequestException.class);
-
-        verifyNoInteractions(articleRepository, userRepository);
-    }
-
-    @Test
-    void getArticleComments_rejectsNonPositiveIdBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-
-        assertThatThrownBy(() -> service.getArticleComments(-1L))
-                .isInstanceOf(BadRequestException.class);
-
-        verifyNoInteractions(articleRepository, articleCommentRepository);
-    }
-
-    @Test
-    void getArticleComments_usesBoundedLegacyRead() {
-        CommunityKnowledgeServiceImpl service = service();
-        Article article = Article.builder()
-                .title("Article")
-                .content("Content")
-                .author(user(3L, "author@example.com", Role.USER))
-                .build();
-        article.setId(20L);
-        when(articleRepository.existsById(20L)).thenReturn(true);
-        when(articleCommentRepository.findTop100ByArticleIdOrderByCreatedAtAscIdAsc(20L))
-                .thenReturn(List.of());
-
-        assertThat(service.getArticleComments(20L)).isEmpty();
-
-        verify(articleCommentRepository).findTop100ByArticleIdOrderByCreatedAtAscIdAsc(20L);
-        verify(articleCommentRepository, never()).findAllByArticleIdOrderByCreatedAtAsc(20L);
-    }
-
-    @Test
-    void getArticleCommentsPage_preservesArticleBoundaryAndMapsPagedComments() {
-        CommunityKnowledgeServiceImpl service = service();
-        User author = user(3L, "comment-author@example.com", Role.USER);
-        Article article = Article.builder()
-                .title("Article")
-                .content("Content")
-                .author(author)
-                .build();
-        article.setId(20L);
-        ArticleComment comment = ArticleComment.builder()
-                .article(article)
-                .author(author)
-                .content("A comment")
-                .build();
-        comment.setId(30L);
-        PageRequest pageable = PageRequest.of(0, 10);
-
-        when(articleRepository.existsById(20L)).thenReturn(true);
-        when(articleCommentRepository.findPageByArticleIdOrderByCreatedAtAsc(20L, pageable))
-                .thenReturn(new PageImpl<>(List.of(comment), pageable, 1));
-
-        var response = service.getArticleCommentsPage(20L, pageable);
-
-        assertThat(response.getContent()).hasSize(1);
-        assertThat(response.getContent().get(0).getArticleId()).isEqualTo(20L);
-        assertThat(response.getContent().get(0).getAuthorId()).isEqualTo(3L);
-        assertThat(response.getTotalElements()).isEqualTo(1);
-        verify(articleRepository).existsById(20L);
-        verify(articleCommentRepository).findPageByArticleIdOrderByCreatedAtAsc(20L, pageable);
-    }
-
-    @Test
-    void createArticleComment_rejectsNonPositiveIdBeforeRepositoryAccess() {
-        CommunityKnowledgeServiceImpl service = service();
-        CreateArticleCommentRequest request = new CreateArticleCommentRequest();
-        request.setContent("comment");
-
-        assertThatThrownBy(() -> service.createArticleComment(0L, request))
-                .isInstanceOf(BadRequestException.class);
-
-        verifyNoInteractions(articleRepository, articleCommentRepository, userRepository);
-    }
-
-    @Test
     void approveGroupRequest_rejectsNonPositiveIdBeforeRepositoryAccess() {
         CommunityKnowledgeServiceImpl service = service();
 
@@ -1391,33 +1188,6 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
-    void toggleArticleLike_usesArticleRowLockBeforeChangingLike() {
-        CommunityKnowledgeServiceImpl service = service();
-        User member = user(2L, "member@example.com", Role.USER);
-        Article article = Article.builder()
-                .title("Health article")
-                .content("Content")
-                .author(user(3L, "author@example.com", Role.USER))
-                .build();
-        article.setId(99L);
-        SecurityContextHolder.getContext().setAuthentication(authenticated(member.getEmail()));
-
-        when(userRepository.findByEmail(member.getEmail())).thenReturn(Optional.of(member));
-        when(articleRepository.findByIdForUpdate(99L)).thenReturn(Optional.of(article));
-        when(articleLikeRepository.findByArticleIdAndUserId(99L, 2L)).thenReturn(Optional.empty());
-        when(articleLikeRepository.countByArticleId(99L)).thenReturn(1L);
-
-        var response = service.toggleArticleLike(99L);
-
-        assertThat(response.isLikedByMe()).isTrue();
-        assertThat(response.getLikeCount()).isEqualTo(1L);
-        var inOrder = inOrder(articleRepository, articleLikeRepository);
-        inOrder.verify(articleRepository).findByIdForUpdate(99L);
-        inOrder.verify(articleLikeRepository).findByArticleIdAndUserId(99L, 2L);
-        inOrder.verify(articleLikeRepository).save(any());
-        verify(articleRepository, never()).findById(99L);
-    }
-    @Test
     void toggleGroupPostLike_usesPostRowLockBeforeChangingLike() {
         CommunityKnowledgeServiceImpl service = service();
         User member = user(2L, "member@example.com", Role.USER);
@@ -1536,196 +1306,6 @@ class CommunityKnowledgeServiceImplTest {
         verify(membershipRepository).countByGroupIdIn(List.of(10L, 11L));
         verify(groupPostRepository).findLatestByChatGroupIdIn(List.of(10L, 11L), PostStatus.APPROVED);
         verify(membershipRepository, never()).existsByGroupIdAndUserId(anyLong(), anyLong());
-    }
-
-    @Test
-    void getArticles_batchesEngagementQueriesForMultipleArticles() {
-        CommunityKnowledgeServiceImpl service = service();
-        User author = user(3L, "author@example.com", Role.USER);
-        User currentUser = user(2L, "user@example.com", Role.USER);
-
-        Article article1 = Article.builder()
-                .title("Title 1")
-                .content("Content 1")
-                .author(author)
-                .build();
-        article1.setId(101L);
-
-        Article article2 = Article.builder()
-                .title("Title 2")
-                .content("Content 2")
-                .author(author)
-                .build();
-        article2.setId(102L);
-
-        SecurityContextHolder.getContext().setAuthentication(authenticated(currentUser.getEmail()));
-        when(userRepository.findByEmail(currentUser.getEmail())).thenReturn(Optional.of(currentUser));
-        when(articleRepository.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of(article1, article2));
-
-        ArticleLikeRepository.ArticleCountProjection likeSummary = org.mockito.Mockito.mock(ArticleLikeRepository.ArticleCountProjection.class);
-        when(likeSummary.getArticleId()).thenReturn(101L);
-        when(likeSummary.getCount()).thenReturn(5L);
-
-        ArticleCommentRepository.ArticleCountProjection commentSummary = org.mockito.Mockito.mock(ArticleCommentRepository.ArticleCountProjection.class);
-        when(commentSummary.getArticleId()).thenReturn(102L);
-        when(commentSummary.getCount()).thenReturn(3L);
-
-        when(articleLikeRepository.countByArticleIdIn(List.of(101L, 102L)))
-                .thenReturn(List.of(likeSummary));
-        when(articleCommentRepository.countByArticleIdIn(List.of(101L, 102L)))
-                .thenReturn(List.of(commentSummary));
-        when(articleLikeRepository.findArticleIdsLikedByUser(List.of(101L, 102L), 2L))
-                .thenReturn(List.of(101L));
-
-        var response = service.getArticles();
-
-        assertThat(response).hasSize(2);
-        assertThat(response.get(0).getId()).isEqualTo(101L);
-        assertThat(response.get(0).getLikeCount()).isEqualTo(5L);
-        assertThat(response.get(0).getCommentCount()).isEqualTo(0L);
-        assertThat(response.get(0).isLikedByMe()).isTrue();
-        assertThat(response.get(0).getAuthorId()).isEqualTo(3L);
-
-        assertThat(response.get(1).getId()).isEqualTo(102L);
-        assertThat(response.get(1).getLikeCount()).isEqualTo(0L);
-        assertThat(response.get(1).getCommentCount()).isEqualTo(3L);
-        assertThat(response.get(1).isLikedByMe()).isFalse();
-        assertThat(response.get(1).getAuthorId()).isEqualTo(3L);
-
-        verify(articleLikeRepository, never()).countByArticleId(any());
-        verify(articleCommentRepository, never()).countByArticleId(any());
-        verify(articleLikeRepository, never()).existsByArticleIdAndUserId(any(), any());
-    }
-
-    @Test
-    void getArticles_returnsEmptyListWithoutCallingBatchQueriesWhenNoArticles() {
-        CommunityKnowledgeServiceImpl service = service();
-        when(articleRepository.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of());
-
-        var response = service.getArticles();
-
-        assertThat(response).isEmpty();
-        verify(userRepository, never()).findByEmail(any());
-        verify(articleLikeRepository, never()).countByArticleIdIn(any());
-        verify(articleCommentRepository, never()).countByArticleIdIn(any());
-        verify(doctorVerificationRepository, never()).findAllByUserIdIn(any());
-        verify(chatGroupRepository, never()).findByLeadDoctorIdInAndIsPrivateTrue(any());
-        verify(chatGroupRepository, never()).findByIsPrivateFalseAndCategoryInIgnoreCase(any());
-    }
-
-    @Test
-    void getArticles_batchesDoctorVerificationAndChatGroupMetadataForDoctorArticles() {
-        CommunityKnowledgeServiceImpl service = service();
-
-        User doctor1 = user(10L, "doc1@example.com", Role.DOCTOR);
-        User doctor2 = user(11L, "doc2@example.com", Role.DOCTOR);
-        User regularUser = user(12L, "user@example.com", Role.USER);
-
-        Article article1 = Article.builder()
-                .title("Doctor 1 Article")
-                .content("Content 1")
-                .author(doctor1)
-                .build();
-        article1.setId(201L);
-
-        Article article2 = Article.builder()
-                .title("Doctor 2 Article")
-                .content("Content 2")
-                .author(doctor2)
-                .build();
-        article2.setId(202L);
-
-        Article article3 = Article.builder()
-                .title("Regular User Article")
-                .content("Content 3")
-                .author(regularUser)
-                .build();
-        article3.setId(203L);
-
-        DoctorVerification dv1 = DoctorVerification.builder()
-                .user(doctor1)
-                .specialty("Nhi khoa")
-                .hospitalName("Bệnh viện Nhi")
-                .status(VerificationStatus.APPROVED)
-                .build();
-
-        DoctorVerification dv2 = DoctorVerification.builder()
-                .user(doctor2)
-                .specialty("Tim mạch")
-                .hospitalName("Bệnh viện Tim")
-                .status(VerificationStatus.APPROVED)
-                .build();
-
-        ChatGroup privateGroup1 = ChatGroup.builder()
-                .name("Phòng khám Dr 1")
-                .isPrivate(true)
-                .leadDoctor(doctor1)
-                .build();
-        privateGroup1.setId(301L);
-
-        ChatGroup publicGroupNhi = ChatGroup.builder()
-                .name("Cộng đồng Nhi khoa")
-                .category("Nhi khoa")
-                .isPrivate(false)
-                .build();
-        publicGroupNhi.setId(401L);
-
-        ChatGroup publicGroupTim = ChatGroup.builder()
-                .name("Cộng đồng Tim mạch")
-                .category("Tim mạch")
-                .isPrivate(false)
-                .build();
-        publicGroupTim.setId(402L);
-
-        when(articleRepository.findTop100ByOrderByCreatedAtDescIdDesc()).thenReturn(List.of(article1, article2, article3));
-
-        when(articleLikeRepository.countByArticleIdIn(any())).thenReturn(List.of());
-        when(articleCommentRepository.countByArticleIdIn(any())).thenReturn(List.of());
-
-        when(doctorVerificationRepository.findAllByUserIdIn(Set.of(10L, 11L)))
-                .thenReturn(List.of(dv1, dv2));
-        when(chatGroupRepository.findByLeadDoctorIdInAndIsPrivateTrue(Set.of(10L, 11L, 12L)))
-                .thenReturn(List.of(privateGroup1));
-        when(chatGroupRepository.findByIsPrivateFalseAndCategoryInIgnoreCase(Set.of("nhi khoa", "tim mạch")))
-                .thenReturn(List.of(publicGroupNhi, publicGroupTim));
-
-        List<ArticleResponse> responses = service.getArticles();
-
-        assertThat(responses).hasSize(3);
-
-        // Article 1 (Doctor 1)
-        ArticleResponse r1 = responses.get(0);
-        assertThat(r1.getId()).isEqualTo(201L);
-        assertThat(r1.getAuthorSpecialty()).isEqualTo("Nhi khoa");
-        assertThat(r1.getAuthorHospitalName()).isEqualTo("Bệnh viện Nhi");
-        assertThat(r1.getAuthorPrivateGroupId()).isEqualTo(301L);
-        assertThat(r1.getAuthorSpecialtyGroupId()).isEqualTo(401L);
-
-        // Article 2 (Doctor 2)
-        ArticleResponse r2 = responses.get(1);
-        assertThat(r2.getId()).isEqualTo(202L);
-        assertThat(r2.getAuthorSpecialty()).isEqualTo("Tim mạch");
-        assertThat(r2.getAuthorHospitalName()).isEqualTo("Bệnh viện Tim");
-        assertThat(r2.getAuthorPrivateGroupId()).isNull();
-        assertThat(r2.getAuthorSpecialtyGroupId()).isEqualTo(402L);
-
-        // Article 3 (Regular User)
-        ArticleResponse r3 = responses.get(2);
-        assertThat(r3.getId()).isEqualTo(203L);
-        assertThat(r3.getAuthorSpecialty()).isNull();
-        assertThat(r3.getAuthorHospitalName()).isNull();
-        assertThat(r3.getAuthorPrivateGroupId()).isNull();
-        assertThat(r3.getAuthorSpecialtyGroupId()).isNull();
-
-        // Verify batch methods called exactly once
-        verify(doctorVerificationRepository).findAllByUserIdIn(Set.of(10L, 11L));
-        verify(chatGroupRepository).findByLeadDoctorIdInAndIsPrivateTrue(Set.of(10L, 11L, 12L));
-        verify(chatGroupRepository).findByIsPrivateFalseAndCategoryInIgnoreCase(Set.of("nhi khoa", "tim mạch"));
-
-        // Verify per-item methods were NEVER called
-        verify(doctorVerificationRepository, never()).findByUserId(any());
-        verify(chatGroupRepository, never()).findByLeadDoctorIdAndIsPrivateTrue(any());
-        verify(chatGroupRepository, never()).findFirstByCategoryIgnoreCaseAndIsPrivateFalse(any());
     }
 
     @Test
@@ -1868,9 +1448,6 @@ class CommunityKnowledgeServiceImplTest {
 
     private CommunityKnowledgeServiceImpl service() {
         return new CommunityKnowledgeServiceImpl(
-                articleRepository,
-                articleLikeRepository,
-                articleCommentRepository,
                 chatGroupRepository,
                 groupCreationRequestRepository,
                 groupCreationAuditLogRepository,
@@ -1878,6 +1455,7 @@ class CommunityKnowledgeServiceImplTest {
                 groupPostRepository,
                 groupPostLikeRepository,
                 groupPostCommentRepository,
+                groupPostCommentLikeRepository,
                 membershipRepository,
                 reportTicketRepository,
                 userRepository,

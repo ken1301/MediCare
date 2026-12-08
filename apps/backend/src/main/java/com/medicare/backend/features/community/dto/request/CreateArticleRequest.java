@@ -20,4 +20,11 @@ public class CreateArticleRequest {
 
     @Size(max = 1000, message = "Đường dẫn ảnh không được vượt quá 1000 ký tự")
     private String imageUrl;
+
+    /**
+     * Ordered images uploaded through /media/upload?category=articles. When sent,
+     * it replaces imageUrl and the first entry becomes the cover.
+     */
+    @Size(max = 6, message = "Mỗi bài viết có tối đa 6 ảnh")
+    private java.util.List<@Size(max = 1000, message = "Đường dẫn ảnh không được vượt quá 1000 ký tự") String> imageUrls;
 }
