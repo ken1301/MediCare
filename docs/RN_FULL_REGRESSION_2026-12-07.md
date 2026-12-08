@@ -166,3 +166,12 @@ Dữ liệu tạo thêm trong DB local khi kiểm lại:
 ## Thanh tab quản trị (08/12)
 
 Kiệt thấy thanh tab ADMIN 6 mục quá chật. Đã gộp còn 4 tab là Tổng quan · Người dùng · Bác sĩ · Cộng đồng (`05f3e99a`). Tab Cộng đồng có thanh chọn Báo cáo · Hội nhóm · Cẩm nang và mở sẵn ở Báo cáo. Bấm lại tab đang mở thì giữ nguyên mục đang xem. Thẻ "Cần xử lý" ở Tổng quan mở thẳng mục tương ứng. Đã kiểm trên emulator ở chữ 100% và 200%: một hàng, không còn chia hai hàng. Ảnh `admin-community-*` trong `RN_RUNTIME_EVIDENCE/full-1207/`.
+
+## Cẩm nang dạng bài đăng và nút thu hồi (08/12)
+
+Theo góp ý của Kiệt (`2479914e`):
+
+- Màn Cẩm nang hiển thị bài như bài đăng mạng xã hội. Mỗi thẻ có avatar, tác giả, vai trò hoặc chuyên khoa kèm thời gian tương đối, nội dung rút gọn và "Xem thêm". Dưới thẻ là dòng số lượt thích và bình luận, cùng hai nút Thích và Bình luận. Thích được ngay từ danh sách.
+- Trang chi tiết hiện bình luận dạng bong bóng, có ô viết bình luận kèm nút gửi.
+- Nút ở hồ sơ bác sĩ đã duyệt đổi thành "Thu hồi bác sĩ" để không bị cắt chữ.
+- Đã kiểm trên emulator: ADMIN ở chữ 100% và 200%, USER ở 100%. Đã bấm thích rồi bỏ thích để giữ nguyên dữ liệu. Ảnh `articles-fb-*`, `revoke-label-100` trong `RN_RUNTIME_EVIDENCE/full-1207/`. DOCTOR chưa xem trên máy.
