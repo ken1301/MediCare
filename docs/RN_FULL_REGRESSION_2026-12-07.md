@@ -274,4 +274,12 @@ Quét chữ 200% trên emulator. Ảnh nằm trong scratchpad, chưa chép vào 
 - **ADMIN:** Tổng quan, Người dùng, Duyệt hồ sơ bác sĩ, Cộng đồng.
 - Màn Đăng nhập và Hoàn tất hồ sơ.
 
-Không còn chữ bị cắt và không còn nút bị che, ngoài E-32 và E-33. Một số dòng được rút gọn bằng "…" có chủ ý: tên bác sĩ trên thẻ yêu cầu ở Trang chủ, dòng tác giả trong Cẩm nang. Nhãn "Cân nặng" và "Chiều cao" ở biểu đồ tăng trưởng, và nhãn tab "Lịch làm việc" của bác sĩ, ngắt thành nhiều dòng nhưng vẫn đọc được. Chưa xem ở 200%: Onboarding, các form thêm mới (thuốc, tiêm chủng, tăng trưởng), AI chat sau khi đồng ý.
+Không còn chữ bị cắt và không còn nút bị che, ngoài E-32 và E-33. Một số dòng được rút gọn bằng "…" có chủ ý: tên bác sĩ trên thẻ yêu cầu ở Trang chủ, dòng tác giả trong Cẩm nang. Nhãn "Cân nặng" và "Chiều cao" ở biểu đồ tăng trưởng, và nhãn tab "Lịch làm việc" của bác sĩ, ngắt thành nhiều dòng nhưng vẫn đọc được. Lượt hai (09/12) đã xem nốt ở 200%: Onboarding, form thêm thuốc, form thêm tiêm chủng, form thêm chỉ số tăng trưởng, màn Quyền riêng tư của AI và màn chat sau khi đồng ý. Tìm thêm và đã sửa:
+
+| Mã | Mức · nhóm | Mô tả | Trạng thái |
+| --- | --- | --- | --- |
+| E-35 | Thấp · giao diện | Onboarding trang 3 ở chữ 200%: chip "Khám tại cơ sở" tràn ra ngoài thẻ minh họa | Đã sửa: cho hàng chip xuống dòng. Kiểm trên emulator ở chữ 100% và 200% |
+| E-36 | Thấp · giao diện | Biểu đồ tăng trưởng ở chữ 200%: nhãn "Cân nặng" và "Chiều cao" bị ngắt từng chữ | Đã sửa: cột nhãn rộng theo cỡ chữ. Kiểm trên emulator ở chữ 200% |
+| E-37 | Thấp · nội dung | Màn Quyền riêng tư của AI ghi "nội dung PROFILE". Nhãn nguồn của câu trả lời dùng hồ sơ hiện tiếng Anh (ví dụ "Saved medication schedule") kèm ngày dạng ISO | Đã sửa: viết lại câu bằng tiếng Việt; app dịch nhãn nguồn sang tiếng Việt và hiện ngày DD/MM/YYYY, không đổi nhãn backend gửi cho LLM. Câu mới đã kiểm trên emulator. Nhãn nguồn mới qua test, vì cần gửi câu hỏi thật tới OpenAI mới xem được |
+
+Còn một chỗ: dòng "Thời hạn lưu trữ" hiện "(store=false)". Chữ này lấy từ biến `AI_CHAT_RETENTION` trong `.env.rn-local`, là cấu hình local nên chưa sửa.

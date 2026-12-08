@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -238,6 +239,8 @@ function GrowthChart({
   const heights = visiblePoints.map(point => point.heightCm);
   const weightRange = range(weights);
   const heightRange = range(heights);
+  const { fontScale } = useWindowDimensions();
+  const labelWidth = { width: 78 * Math.max(1, fontScale) };
 
   return (
     <View
@@ -262,7 +265,13 @@ function GrowthChart({
             {point.weightKg} kg · {point.heightCm} cm
           </Text>
           <View style={styles.chartMeasure}>
-            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.trackLabel,
+                labelWidth,
+                { color: colors.textSecondary },
+              ]}
+            >
               Cân nặng
             </Text>
             <View
@@ -280,7 +289,13 @@ function GrowthChart({
             </View>
           </View>
           <View style={styles.chartMeasure}>
-            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.trackLabel,
+                labelWidth,
+                { color: colors.textSecondary },
+              ]}
+            >
               Chiều cao
             </Text>
             <View
