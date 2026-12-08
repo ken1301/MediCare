@@ -162,3 +162,7 @@ Dữ liệu tạo thêm trong DB local khi kiểm lại:
 - Tài khoản `reg1208a@…` (ngày sinh 15/03/1999), mật khẩu sinh ngẫu nhiên, chỉ lưu trong scratchpad.
 - patient@: một chỉ số tăng trưởng 08/12 (60 kg, 170 cm); lịch hẹn "Phong kham E17" đã hủy; bình luận "Cam on bac si" trong nhóm Me va Be MediCare.
 - Gia dinh A: tủ thuốc gia đình (đang rỗng). Lời mời và thuốc thử đã xóa.
+
+## Thanh tab quản trị (08/12)
+
+Kiệt thấy thanh tab ADMIN 6 mục quá chật. Đã gộp còn 4 tab là Tổng quan · Người dùng · Bác sĩ · Cộng đồng (`05f3e99a`). Tab Cộng đồng có thanh chọn Báo cáo · Hội nhóm · Cẩm nang và mở sẵn ở Báo cáo. Bấm lại tab đang mở thì giữ nguyên mục đang xem. Thẻ "Cần xử lý" ở Tổng quan mở thẳng mục tương ứng. Đã kiểm trên emulator ở chữ 100% và 200%: một hàng, không còn chia hai hàng. Ảnh `admin-community-*` trong `RN_RUNTIME_EVIDENCE/full-1207/`.
