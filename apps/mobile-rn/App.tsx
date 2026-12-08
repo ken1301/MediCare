@@ -44,6 +44,10 @@ import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
 import { CommunityArticlesScreen } from './src/screens/CommunityArticlesScreen';
 import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
 import { AdminTabBar } from './src/ui/AdminTabBar';
+import {
+  AdminCommunityTabs,
+  isAdminCommunitySection,
+} from './src/ui/AdminCommunityTabs';
 import { AdminHeader } from './src/ui/AdminHeader';
 import { NotificationScreen } from './src/screens/NotificationScreen';
 import { MedicalProfileScreen } from './src/screens/MedicalProfileScreen';
@@ -79,11 +83,11 @@ import {
 } from './src/navigation/backNavigation';
 
 const adminOverlayTitles = {
-  moderation: 'Kiểm duyệt nội dung',
+  moderation: 'Cộng đồng',
   ekyc: 'Duyệt hồ sơ bác sĩ',
-  groups: 'Hội nhóm',
+  groups: 'Cộng đồng',
   users: 'Người dùng',
-  articles: 'Cẩm nang',
+  articles: 'Cộng đồng',
 } as const;
 
 function App() {
@@ -405,6 +409,13 @@ function App() {
                 isLoggingOut={isAdminLoggingOut}
               />
             ) : null}
+            {isAdminCommunitySection(adminOverlay) ? (
+              <AdminCommunityTabs
+                colors={colors}
+                selected={adminOverlay}
+                onSelect={setAdminOverlay}
+              />
+            ) : null}
             <View style={styles.content}>
               {adminOverlay === 'moderation' ? (
                 <AdminModerationScreen
@@ -453,10 +464,21 @@ function App() {
             </View>
             <AdminTabBar
               colors={colors}
-              selected={adminOverlay ?? 'dashboard'}
-              onSelect={tab =>
-                setAdminOverlay(tab === 'dashboard' ? null : tab)
+              selected={
+                isAdminCommunitySection(adminOverlay)
+                  ? 'community'
+                  : adminOverlay ?? 'dashboard'
               }
+              onSelect={tab => {
+                if (tab === 'community') {
+                  // Reports need action first; stay put if already in the tab.
+                  setAdminOverlay(current =>
+                    isAdminCommunitySection(current) ? current : 'moderation',
+                  );
+                } else {
+                  setAdminOverlay(tab === 'dashboard' ? null : tab);
+                }
+              }}
             />
           </View>
         ) : rootRoute === 'profile-setup' && session ? (
