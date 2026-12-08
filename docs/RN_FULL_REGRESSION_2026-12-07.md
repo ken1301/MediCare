@@ -20,8 +20,8 @@ Dữ liệu: stack rn-local đang chạy, không seed lại (theo yêu cầu c�
 | Bộ | Kết quả |
 | --- | --- |
 | RN tsc, ESLint | Đạt |
-| RN Jest | 70 suite / 307 test đạt (sau các bản sửa ngày 07–08/12) |
-| Backend `mvnw test` | 1093 test, 0 lỗi, 3 bỏ qua (symlink trên Windows) |
+| RN Jest | 70 suite / 321 test đạt (sau các bản sửa ngày 07–08/12) |
+| Backend `mvnw test` | 1103 test, 0 lỗi, 3 bỏ qua (symlink trên Windows), chạy lại sau bản sửa ngày 08/12 |
 | AI service unittest | 63 test đạt (máy local và trong container) |
 | `Test-RnLocal.ps1` | Đạt: đăng nhập, xoay vòng/thu hồi refresh token cho USER, DOCTOR, ADMIN |
 | `Test-RnLocalFeatures.ps1` | Đạt: smoke đọc cho ba vai trò |
@@ -76,9 +76,9 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 | Ca | Phạm vi | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
 | D01 | Hàng đợi, lịch làm việc | Đạt | pediatric@: 3 số (cần phản hồi, hôm nay, đang tư vấn); thẻ gom người liên hệ, gia đình, hình thức, giờ, lý do |
-| D02 | Hẹn giờ, từ chối | Đạt | Hẹn 10/12 09:00 cho Be Test; từ chối Be Na: thiếu lý do bị chặn, có lý do → Đã từ chối. Lỗi thiếu lý do hiện ngoài tầm nhìn (như E-18). Form hẹn giờ mặc định 09/12 chứ không lấy ngày người bệnh chọn |
+| D02 | Hẹn giờ, từ chối | Đạt | Hẹn 10/12 09:00 cho Be Test; từ chối Be Na: thiếu lý do bị chặn, có lý do → Đã từ chối. Lỗi thiếu lý do hiện ngoài tầm nhìn (như E-18). Form hẹn giờ mặc định 09/12 chứ không lấy ngày người bệnh chọn. **08/12:** lỗi thiếu lý do hiện ngay dưới nút (kiểm trên emulator); form hẹn giờ lấy ngày giờ người bệnh ghi kiểu "9/12 · 10:30" (mới qua test, yêu cầu trên máy chỉ ghi "Buoi toi" nên form giữ mặc định là đúng) |
 | D03 | Tư vấn, hạn chế, hoàn tất | Đạt | Bác sĩ gửi tin; hạn chế → phía người dùng chỉ xem, không có ô nhập; mở lại chat; hoàn tất có hộp xác nhận → Đã hoàn tất |
-| D04 | Mất mạng, quay lại | Đạt, có ghi chú | Gỡ `adb reverse` 8080: phòng tư vấn báo "Mất kết nối", tin không gửi và giữ nguyên chữ; có mạng lại không tự kết nối, phải quay ra vào lại (E-24) |
+| D04 | Mất mạng, quay lại | Đạt, có ghi chú | Gỡ `adb reverse` 8080: phòng tư vấn báo "Mất kết nối", tin không gửi và giữ nguyên chữ; có mạng lại không tự kết nối, phải quay ra vào lại (E-24). **08/12:** dừng hẳn backend → "Mất kết nối. Đang thử lại...", sau 5 lần "Ứng dụng vẫn tự thử lại", có nút "Kết nối lại"; bật backend → tự về "Đã kết nối" không cần thao tác |
 | D05 | Nộp eKYC từ USER | Đạt | reg1207a nộp số chứng chỉ, chuyên khoa, nơi công tác, ảnh → "Đang chờ duyệt" |
 | D06 | Yêu cầu lập nhóm | Đạt (08/12) | Cộng đồng → "Đề xuất" → điền form → "Yêu cầu đã gửi; ADMIN sẽ xem xét.", thẻ "Đang chờ duyệt", chặn gửi thêm khi còn yêu cầu chờ |
 | D07 | Cẩm nang | Đạt (08/12) | "Viết bài cẩm nang" → tiêu đề, nội dung, thẻ → bài hiện đầu danh sách với tên bác sĩ, ngày và thẻ |
@@ -91,7 +91,7 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 | A01 | Tổng quan | Đạt | Số người dùng, bác sĩ; hàng việc (1 hồ sơ bác sĩ, 2 báo cáo); xu hướng 7 ngày |
 | A02 | Người dùng, tìm kiếm | Đạt | Tìm theo email; reg1207a hiện vai trò Bác sĩ sau khi duyệt. Lỗi E-27 |
 | A03 | Khóa/mở khóa, lịch sử | Đạt | Khóa và mở khóa reg1207a có lý do; tab Lịch sử ghi người làm, trạng thái, quyền, lý do. Chưa thử đổi quyền admin |
-| A04 | Duyệt hồ sơ bác sĩ | Đạt | Xem ảnh phóng to; phê duyệt bắt buộc phạm vi, ghi chú, thời hạn và căn cứ; duyệt xong tự tạo "Phòng tư vấn - BS. Test Dang Ky". Bấm Back khi bàn phím mở làm đóng hộp duyệt và mất chữ (UX-05 cũ còn) |
+| A04 | Duyệt hồ sơ bác sĩ | Đạt | Xem ảnh phóng to; phê duyệt bắt buộc phạm vi, ghi chú, thời hạn và căn cứ; duyệt xong tự tạo "Phòng tư vấn - BS. Test Dang Ky". Bấm Back khi bàn phím mở làm đóng hộp duyệt và mất chữ (UX-05 cũ còn). **08/12:** đã sửa (E-04), mới qua test vì lúc kiểm lại không còn hồ sơ chờ duyệt |
 | A05 | Hội nhóm | Đạt một phần | Xem chờ duyệt (rỗng), danh sách nhóm. Chưa thử tạm khóa |
 | A06 | Báo cáo chờ xử lý | Đạt | Gỡ bài bị báo cáo (có hộp xác nhận); hai báo cáo cùng bài được xử lý cùng lúc |
 | A07 | Lịch sử kiểm duyệt | Đạt | Khởi động lại app, tab Đã xử lý vẫn còn hai báo cáo, nội dung "không còn hiển thị" |
@@ -102,11 +102,11 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 
 | Ca | Phạm vi | Trạng thái | Ghi chú |
 | --- | --- | --- | --- |
-| X01 | Bấm Lưu hai lần | Chưa chạy | |
+| X01 | Bấm Lưu hai lần | Đạt (08/12) | Tăng trưởng: ba lần chạm "Lưu" gần như cùng lúc → chỉ một bản ghi (đếm qua API). Ảnh x01-* |
 | X02 | Mất mạng | Đạt một phần | Xem D04 |
-| X03 | Đổi nhanh tab/vai trò | Chưa chạy | |
+| X03 | Đổi nhanh tab/vai trò | Đạt (08/12) | ADMIN 30 lần chạm qua 6 tab, USER 20 lần qua 5 tab xen mở màn con, DOCTOR 20 lần; đổi ADMIN → USER → DOCTOR → USER liên tục. Không lỗi JS/native trong logcat, dừng đúng màn cuối |
 | X04 | Picker, bàn phím, modal | Đạt sau sửa | Picker ngày (tiêm chủng), giờ (lịch hẹn), ảnh (eKYC) chạy. Bàn phím che ô chat (E-19) và nuốt lần chạm đầu (E-04), đã sửa và kiểm lại trên emulator |
-| X05 | Nội dung dài, danh sách lớn | Chưa chạy | |
+| X05 | Nội dung dài, danh sách lớn | Đạt sau sửa (08/12) | Cuộn hết 125 thông báo tới mục cuối, không lỗi. Thuốc tên ~150 ký tự trong tủ thuốc: tên xuống dòng đúng, nhưng nút Sửa/Xóa in cả tên và tràn viền (E-28, đã sửa) |
 | X06 | Quyền đổi khi đang mở | Đạt một phần | Bác sĩ hạn chế chat → người dùng mở lại phòng thì chỉ xem |
 | X07 | Hai actor | Đạt | Tư vấn hai chiều reg1207a ↔ pediatric@; thông báo lịch xác nhận và tin nhắn mới |
 | H1 | Chăm sóc gia đình | Đạt | U03–U12 trên người phụ thuộc Be Test |
@@ -122,28 +122,43 @@ Tài khoản `reg1207a@…` (tạo ở AUTH-03) và patient@. Người được 
 | T-01 | Trợ năng | Nút "Xem yêu cầu đã gửi" (Trang chủ) và nút Hủy của hộp báo cáo thiếu `accessibilityLabel` | Đã sửa, `267fa892` |
 | T-02 | Công cụ | 4 file lệch Prettier làm `Test-RnSource.ps1` dừng | Đã sửa, `267fa892` |
 | T-03 | Công cụ | `Test-RnSource.ps1` dừng ở bước Jest trên Windows PowerShell 5.1 vì Jest ghi ra stderr | Ghi nhận; chạy bằng PowerShell 7 hoặc chạy tay |
-| E-01 | Thấp · giao diện | Đăng nhập: dòng lỗi email nằm sát nhãn "Mật khẩu" bên dưới | Chưa xử lý |
-| E-02 | Thấp · giao diện | Hoàn tất hồ sơ: gợi ý "Ngày sinh hợp lệ…" dính sát đáy ô ngày sinh | Chưa xử lý |
-| E-03 | Thấp · trợ năng | Hoàn tất hồ sơ: nút hiện "Tiếp tục" nhưng nhãn đọc là "Lưu hồ sơ sức khỏe" (tên hiển thị và tên đọc lệch nhau) | Chưa xử lý |
-| E-04 | Trung bình · thao tác | Lần chạm đầu vào nút hoặc ô khác khi bàn phím đang mở chỉ ẩn bàn phím (thiếu `keyboardShouldPersistTaps`). Gặp ở tạo gia đình, tăng trưởng, hộp duyệt eKYC | Đã sửa cho 13 màn có form, `6bdcd7ff`. Hộp duyệt eKYC (Modal) vẫn còn |
-| E-05 | Thấp · nội dung | Quản lý gia đình hiện "OWNER" thay vì "Chủ hộ" | Chưa xử lý |
-| E-06 | Thấp · thao tác | Bàn phím che nút "Gửi lời mời", màn không cuộn tới | Chưa xử lý |
-| E-07 | Thấp · trợ năng | Nút "Sửa thông tin hồ sơ" (~27×20 dp) và "Xem tất cả thuốc" (~45×28 dp) nhỏ hơn 48 dp | Chưa xử lý |
-| E-08 | Trung bình · phản hồi | Quản lý gia đình: lỗi và thông báo hiện ở đầu màn, lưu người phụ thuộc trống không thấy phản hồi | Chưa xử lý |
-| E-09 | Thấp · giao diện | Ô nhập người phụ thuộc không có nền, Android vẽ gạch chân mặc định | Chưa xử lý |
+| E-01 | Thấp · giao diện | Đăng nhập: dòng lỗi email nằm sát nhãn "Mật khẩu" bên dưới | Đã sửa, `1b029649`; kiểm trên emulator |
+| E-02 | Thấp · giao diện | Hoàn tất hồ sơ: gợi ý "Ngày sinh hợp lệ…" dính sát đáy ô ngày sinh | Đã sửa, `1b029649`; mới qua test (cần tài khoản mới chưa hoàn tất hồ sơ) |
+| E-03 | Thấp · trợ năng | Hoàn tất hồ sơ: nút hiện "Tiếp tục" nhưng nhãn đọc là "Lưu hồ sơ sức khỏe" (tên hiển thị và tên đọc lệch nhau) | Đã sửa, `1b029649`; mới qua test |
+| E-04 | Trung bình · thao tác | Lần chạm đầu vào nút hoặc ô khác khi bàn phím đang mở chỉ ẩn bàn phím (thiếu `keyboardShouldPersistTaps`). Gặp ở tạo gia đình, tăng trưởng, hộp duyệt eKYC | Đã sửa cho 13 màn có form, `6bdcd7ff`. Hộp duyệt eKYC: Back giờ ẩn bàn phím trước, không đóng hộp, `1b029649`; mới qua test |
+| E-05 | Thấp · nội dung | Quản lý gia đình hiện "OWNER" thay vì "Chủ hộ" | Đã sửa, `1b029649`; kiểm trên emulator |
+| E-06 | Thấp · thao tác | Bàn phím che nút "Gửi lời mời", màn không cuộn tới | Đã sửa, `1b029649`; kiểm trên emulator: bàn phím mở vẫn cuộn tới nút, "Đã gửi lời mời." hiện ngay dưới nút |
+| E-07 | Thấp · trợ năng | Nút "Sửa thông tin hồ sơ" (~27×20 dp) và "Xem tất cả thuốc" (~45×28 dp) nhỏ hơn 48 dp | Đã sửa, `1b029649`; kiểm trên emulator (48×48 dp và 61×48 dp) |
+| E-08 | Trung bình · phản hồi | Quản lý gia đình: lỗi và thông báo hiện ở đầu màn, lưu người phụ thuộc trống không thấy phản hồi | Đã sửa, `1b029649`; kiểm trên emulator: lỗi người phụ thuộc trống hiện dưới nút Lưu |
+| E-09 | Thấp · giao diện | Ô nhập người phụ thuộc không có nền, Android vẽ gạch chân mặc định | Đã sửa, `1b029649`; kiểm trên emulator |
 | E-10 | Cao · chức năng | Lịch thuốc: luôn gửi `timesPerDay: 1`, nên 2 hoặc 3 lần/ngày bị server từ chối với thông báo lộ mã `TWICE_DAILY`; ô giờ uống nuốt dấu phẩy khi gõ | Đã sửa, `c415288a` |
-| E-11 | Thấp · trợ năng | Hai liều cùng thuốc trong ngày có cùng nhãn "Đánh dấu đã uống …", không nêu giờ | Chưa xử lý |
-| E-12 | Thấp · dữ liệu | Tài khoản: "Ngày sinh: Chưa cập nhật" dù đã nhập ngày sinh lúc hoàn tất hồ sơ | Chưa xử lý |
-| E-13 | Thấp · form | Tủ thuốc: ô hạn dùng không tự chèn "/" như các form khác; lỗi kiểm tra kèm nút "Tải lại tủ thuốc" không liên quan; nút hủy ở form thêm đọc là "Hủy sửa thuốc" | Chưa xử lý |
-| E-14 | Thấp · nhất quán | Ngày hiện theo nhiều kiểu: tăng trưởng 2026-12-08, lịch hẹn 9/12/2026, các màn khác 08/12/2026. Ba màn Tăng trưởng, Lịch thuốc, Tiêm chủng dùng ba kiểu header khác nhau | Chưa xử lý |
+| E-11 | Thấp · trợ năng | Hai liều cùng thuốc trong ngày có cùng nhãn "Đánh dấu đã uống …", không nêu giờ | Đã sửa, `1b029649`; kiểm trên emulator ("… lúc 08:00", "… lúc 20:00") |
+| E-12 | Thấp · dữ liệu | Tài khoản: "Ngày sinh: Chưa cập nhật" dù đã nhập ngày sinh lúc hoàn tất hồ sơ | Đã sửa, `edeae613` + `1b029649`; kiểm qua API và trên emulator với tài khoản mới reg1208a (Ngày sinh 15/03/1999). Hồ sơ đã nằm trong gia đình (dữ liệu seed) không chép ngược sang tài khoản |
+| E-13 | Thấp · form | Tủ thuốc: ô hạn dùng không tự chèn "/" như các form khác; lỗi kiểm tra kèm nút "Tải lại tủ thuốc" không liên quan; nút hủy ở form thêm đọc là "Hủy sửa thuốc" | Đã sửa, `1b029649`; kiểm trên emulator ở chữ 100% và 200% |
+| E-14 | Thấp · nhất quán | Ngày hiện theo nhiều kiểu: tăng trưởng 2026-12-08, lịch hẹn 9/12/2026, các màn khác 08/12/2026. Ba màn Tăng trưởng, Lịch thuốc, Tiêm chủng dùng ba kiểu header khác nhau | Đã sửa, `1b029649`; kiểm trên emulator: ngày DD/MM/YYYY, ba màn cùng `ScreenHeader` |
 | E-16 | Trung bình · an toàn thao tác | Lịch hẹn: bấm Hủy hủy ngay, không hỏi xác nhận | Đã sửa, `0cc83a8c` |
-| E-17 | Thấp · nghiệp vụ | Ghi kết quả khám được cho lịch hẹn chưa tới ngày (ngày mai), lịch chuyển sang Đã hoàn tất | Chưa xử lý |
-| E-18 | Trung bình · phản hồi | Đặt khám: bấm "Gửi yêu cầu" ở thanh dưới khi thiếu lý do, lỗi hiện ở đầu màn (ngoài tầm nhìn), kèm nút "Thử lại" không liên quan, nội dung nói chung chung "chọn bác sĩ, hồ sơ và nhập nội dung" | Chưa xử lý |
-| E-19 | Cao · thao tác | Android 16 (edge-to-edge) bỏ qua `adjustResize`: bàn phím che ô nhập và nút Gửi ở chat gia đình, chat AI (và nhiều khả năng chat nhóm, tư vấn); phải ẩn bàn phím mới bấm Gửi được. Có thể cùng gốc với E-06 | Đã sửa, `6bdcd7ff`; kiểm trên emulator: chat gia đình, chat nhóm, AI chat. Phòng tư vấn mới qua test |
-| E-20 | Thấp · nội dung | Hội nhóm: vai trò hiện "Host" (tiếng Anh); thành viên thường cũng thấy nút đọc là "Mở quản trị thành viên nhóm"; có nút "Báo cáo" trên bình luận của chính mình; nút "Hủy" soạn bài ~27×20 dp | Chưa xử lý |
-| E-21 | Thấp · điều hướng | Bấm thông báo "lời mời gia đình được chấp nhận" mở tab Sức khỏe, không mở Gia đình của tôi | Chưa xử lý |
-| E-23 | Thấp · nội dung | Xóa tài khoản: chữ xác nhận là "DELETE" tiếng Anh; ô mật khẩu chỉ có placeholder; nút không phản hồi gì khi chữ xác nhận sai | Chưa xử lý |
-| E-24 | Thấp · kết nối | Phòng tư vấn không tự kết nối lại khi có mạng, phải quay ra vào lại; kéo làm mới danh sách khi mất mạng không báo lỗi. Thông báo "tin nhắn tư vấn mới" mở danh sách yêu cầu, không mở thẳng phòng. Phía bác sĩ, phòng trống ghi "Bắt đầu cuộc trò chuyện với bác sĩ" | Chưa xử lý |
+| E-17 | Thấp · nghiệp vụ | Ghi kết quả khám được cho lịch hẹn chưa tới ngày (ngày mai), lịch chuyển sang Đã hoàn tất | Đã sửa, `edeae613` + `1b029649`: server từ chối, app ẩn ô kết quả và nút "Đã khám" trước ngày hẹn; kiểm trên emulator với lịch ngày mai |
+| E-18 | Trung bình · phản hồi | Đặt khám: bấm "Gửi yêu cầu" ở thanh dưới khi thiếu lý do, lỗi hiện ở đầu màn (ngoài tầm nhìn), kèm nút "Thử lại" không liên quan, nội dung nói chung chung "chọn bác sĩ, hồ sơ và nhập nội dung" | Đã sửa, `1b029649`; kiểm trên emulator ở chữ 100% và 200%: lỗi hiện trong thanh gửi, nói rõ thiếu bác sĩ hay thiếu lý do |
+| E-19 | Cao · thao tác | Android 16 (edge-to-edge) bỏ qua `adjustResize`: bàn phím che ô nhập và nút Gửi ở chat gia đình, chat AI (và nhiều khả năng chat nhóm, tư vấn); phải ẩn bàn phím mới bấm Gửi được. Có thể cùng gốc với E-06 | Đã sửa, `6bdcd7ff`; kiểm trên emulator: chat gia đình, chat nhóm, AI chat. Phòng tư vấn mới qua test. Gia đình (E-06) kiểm ngày 08/12 |
+| E-20 | Thấp · nội dung | Hội nhóm: vai trò hiện "Host" (tiếng Anh); thành viên thường cũng thấy nút đọc là "Mở quản trị thành viên nhóm"; có nút "Báo cáo" trên bình luận của chính mình; nút "Hủy" soạn bài ~27×20 dp | Đã sửa, `1b029649`; kiểm trên emulator (Trưởng nhóm/Điều hành, "Xem thành viên nhóm", không có Báo cáo trên bình luận của mình, nút Hủy 51×48 dp) |
+| E-21 | Thấp · điều hướng | Bấm thông báo "lời mời gia đình được chấp nhận" mở tab Sức khỏe, không mở Gia đình của tôi | Đã sửa, `1b029649`; mới qua test |
+| E-23 | Thấp · nội dung | Xóa tài khoản: chữ xác nhận là "DELETE" tiếng Anh; ô mật khẩu chỉ có placeholder; nút không phản hồi gì khi chữ xác nhận sai | Đã sửa, `1b029649`; kiểm trên emulator với tài khoản thử (không xóa thật): chữ XÓA, nhãn mật khẩu, báo lỗi khi sai chữ, nhập "xoa" vẫn nhận |
+| E-24 | Thấp · kết nối | Phòng tư vấn không tự kết nối lại khi có mạng, phải quay ra vào lại; kéo làm mới danh sách khi mất mạng không báo lỗi. Thông báo "tin nhắn tư vấn mới" mở danh sách yêu cầu, không mở thẳng phòng. Phía bác sĩ, phòng trống ghi "Bắt đầu cuộc trò chuyện với bác sĩ" | Đã sửa, `1b029649`; kiểm trên emulator: tự kết nối lại, thông báo mở thẳng phòng. Kéo làm mới khi mất mạng và chữ phòng trống phía bác sĩ mới qua test |
 | E-25 | Cao · điều hướng | Từ `f8059981` tab bar DOCTOR bỏ Cộng đồng, ADMIN cũng không có. Server chỉ cho DOCTOR/ADMIN viết cẩm nang, nên trong app hiện không ai viết được cẩm nang; bác sĩ cũng mất lối gửi đề xuất lập nhóm | Đã sửa (08/12): bác sĩ có lại tab Cộng đồng (`1e894961`), ADMIN có tab Cẩm nang; kiểm trên emulator ở chữ 100% và 200% |
-| E-26 | Trung bình · giao diện | Hội nhóm: nút nổi "Viết bài" đè lên nút "Từ chối" của bài thứ hai trong hàng chờ duyệt | Chưa xử lý |
-| E-27 | Trung bình · quản trị | ADMIN vẫn thấy "Mở khóa" và "Cấp quyền admin" cho tài khoản đã xóa ("Deleted user"); nhật ký hiện mã thô BANNED/ACTIVE/DOCTOR, ROLE_UPDATED | Chưa xử lý |
+| E-26 | Trung bình · giao diện | Hội nhóm: nút nổi "Viết bài" đè lên nút "Từ chối" của bài thứ hai trong hàng chờ duyệt | Đã sửa, `1b029649`; kiểm trên emulator |
+| E-27 | Trung bình · quản trị | ADMIN vẫn thấy "Mở khóa" và "Cấp quyền admin" cho tài khoản đã xóa ("Deleted user"); nhật ký hiện mã thô BANNED/ACTIVE/DOCTOR, ROLE_UPDATED | Đã sửa, `edeae613` + `1b029649`; kiểm trên emulator |
+| E-28 | Thấp · giao diện | Tủ thuốc: nút Sửa/Xóa in cả tên thuốc, tên dài làm chữ tràn khỏi viền nút (tìm ở X05) | Đã sửa, `1b029649`: chữ hiện "Sửa"/"Xóa", tên thuốc giữ trong nhãn đọc; kiểm trên emulator |
+| E-29 | Thấp · nội dung | Tăng trưởng: biểu đồ luôn ghi "6 lần ghi nhận gần nhất" dù chỉ có 1 lần | Đã sửa, `1b029649`; kiểm trên emulator |
+| E-30 | Thấp · giao diện | Xóa tài khoản: tiêu đề thẻ lệch lề, ô mật khẩu không có nền nên Android vẽ gạch chân | Đã sửa, `1b029649`; kiểm trên emulator |
+
+## Kiểm lại ngày 08/12
+
+Sửa trong `edeae613` (backend) và `1b029649` (RN). Toàn bộ lỗi E-xx đã xử lý; X01, X03, X05 đã chạy. Ảnh `fix-*`, `x0*-*` trong `RN_RUNTIME_EVIDENCE/full-1207/`.
+
+Chữ 200% đã xem lại: form tủ thuốc có lỗi, thanh gửi đặt khám có lỗi. Các màn còn lại chỉ kiểm ở 100%.
+
+Dữ liệu tạo thêm trong DB local khi kiểm lại:
+
+- Tài khoản `reg1208a@…` (ngày sinh 15/03/1999), mật khẩu sinh ngẫu nhiên, chỉ lưu trong scratchpad.
+- patient@: một chỉ số tăng trưởng 08/12 (60 kg, 170 cm); lịch hẹn "Phong kham E17" đã hủy; bình luận "Cam on bac si" trong nhóm Me va Be MediCare.
+- Gia dinh A: tủ thuốc gia đình (đang rỗng). Lời mời và thuốc thử đã xóa.
