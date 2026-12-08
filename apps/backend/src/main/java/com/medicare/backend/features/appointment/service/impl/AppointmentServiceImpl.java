@@ -256,6 +256,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
             throw new BadRequestException("Không thể hoàn tất lịch khám đã hủy");
         }
+        assertVisitDayReached(appointment);
 
         appointment.setStatus(AppointmentStatus.COMPLETED);
         Appointment saved = appointmentRepository.save(appointment);
@@ -332,6 +333,9 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id.toString()));
         Optional<BookingRequest> bookingOpt = bookingRequestRepository.findByAppointment(appointment);
         assertCanWriteNotes(appointment, bookingOpt);
+        if (appointment.getStatus() == AppointmentStatus.SCHEDULED) {
+            assertVisitDayReached(appointment);
+        }
 
         appointment.setResultNotes(resultNotes);
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -476,6 +480,15 @@ public class AppointmentServiceImpl implements AppointmentService {
                 || request.getAppointmentDate() != null && !Objects.equals(request.getAppointmentDate(), appointment.getAppointmentDate())
                 || request.getNotes() != null && !Objects.equals(request.getNotes(), appointment.getNotes())) {
             throw new BadRequestException("Không thể thay đổi thông tin lịch khám đã hoàn tất hoặc đã hủy");
+        }
+    }
+
+    /** A visit can only be closed with a result from its own day onwards. */
+    private void assertVisitDayReached(Appointment appointment) {
+        java.time.ZoneId zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        Instant visit = appointment.getAppointmentDate();
+        if (visit != null && visit.atZone(zone).toLocalDate().isAfter(java.time.LocalDate.now(zone))) {
+            throw new BadRequestException("Chưa tới ngày khám nên chưa thể ghi kết quả hoặc hoàn tất lịch này");
         }
     }
 }

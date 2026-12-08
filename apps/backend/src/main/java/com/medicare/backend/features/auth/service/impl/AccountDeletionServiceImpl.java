@@ -48,6 +48,13 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
 
     private static final String CONFIRMATION = "DELETE";
     private static final String ANONYMOUS_NAME = "Deleted user";
+    private static final String DELETED_EMAIL_DOMAIN = "@invalid.medicare.local";
+
+    /** Deleted accounts keep their row but get an address in a reserved domain. */
+    public static boolean isDeletedAccount(com.medicare.backend.features.auth.entity.User user) {
+        String email = user == null ? null : user.getEmail();
+        return email != null && email.startsWith("deleted+") && email.endsWith(DELETED_EMAIL_DOMAIN);
+    }
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -111,7 +118,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         userGroupMembershipRepository.deleteAllByUserId(user.getId());
         refreshTokenSessionService.revokeAll(user);
 
-        user.setEmail("deleted+" + user.getId() + "@invalid.medicare.local");
+        user.setEmail("deleted+" + user.getId() + DELETED_EMAIL_DOMAIN);
         user.setPasswordHash(passwordEncoder.encode("deleted-account-" + UUID.randomUUID()));
         user.setFullName(ANONYMOUS_NAME);
         user.setPhone(null);

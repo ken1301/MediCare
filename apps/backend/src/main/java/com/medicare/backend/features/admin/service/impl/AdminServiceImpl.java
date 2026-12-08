@@ -1,5 +1,6 @@
 package com.medicare.backend.features.admin.service.impl;
 
+import com.medicare.backend.features.auth.service.impl.AccountDeletionServiceImpl;
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
@@ -96,7 +97,9 @@ public class AdminServiceImpl implements AdminService {
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .role(user.getRole().name())
-                .status(user.getIsActive() ? "ACTIVE" : "BANNED")
+                .status(AccountDeletionServiceImpl.isDeletedAccount(user)
+                        ? "DELETED"
+                        : user.getIsActive() ? "ACTIVE" : "BANNED")
                 .build());
 
         return PageResponse.of(responsePage);
@@ -145,6 +148,7 @@ public class AdminServiceImpl implements AdminService {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + userId));
+        rejectDeletedAccount(user);
         String normalizedReason = requireNormalizedReason(request.getReason());
         boolean isActive = !"BANNED".equalsIgnoreCase(request.getStatus());
         String previousStatus = user.getIsActive() ? "ACTIVE" : "BANNED";
@@ -200,6 +204,7 @@ public class AdminServiceImpl implements AdminService {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + userId));
+        rejectDeletedAccount(user);
         String normalizedReason = requireNormalizedReason(request.getReason());
         Role targetRole = parseManageableRole(request.getRole());
         String previousRole = user.getRole().name();
@@ -290,5 +295,11 @@ public class AdminServiceImpl implements AdminService {
             throw new BadRequestException("Lý do thao tác không được để trống");
         }
         return reason.trim();
+    }
+
+    private void rejectDeletedAccount(User user) {
+        if (AccountDeletionServiceImpl.isDeletedAccount(user)) {
+            throw new BadRequestException("Tài khoản này đã bị xóa nên không thể đổi trạng thái hoặc quyền");
+        }
     }
 }
