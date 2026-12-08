@@ -83,31 +83,57 @@ export type CommunityReportRequest = {
   reason: string;
 };
 
+type GroupFlagsWire = {
+  isFrozen?: boolean;
+  frozen?: boolean;
+  isPrivate?: boolean;
+  private?: boolean;
+};
+
+// The server serialises the Java booleans isFrozen/isPrivate as frozen/private.
+export function normalizeGroupFlags<T extends GroupFlagsWire>(
+  group: T,
+): Omit<T, 'frozen' | 'private'> {
+  if (!group) return group;
+  const { frozen, private: isPrivateWire, ...rest } = group;
+  return {
+    ...rest,
+    isFrozen: group.isFrozen ?? frozen,
+    isPrivate: group.isPrivate ?? isPrivateWire,
+  } as Omit<T, 'frozen' | 'private'>;
+}
+
+export function normalizeGroupPage(
+  page: PageResponse<CommunityGroup>,
+): PageResponse<CommunityGroup> {
+  return { ...page, content: page.content.map(normalizeGroupFlags) };
+}
+
 export function getMyCommunityGroups(accessToken: string, page = 0) {
   return requestJson<PageResponse<CommunityGroup>>(
     `/communities/v2/my?page=${page}&size=30`,
     { accessToken },
-  );
+  ).then(normalizeGroupPage);
 }
 
 export function getCommunityGroupPreview(accessToken: string, groupId: number) {
   return requestJson<CommunityGroupPreview>(`/communities/${groupId}/preview`, {
     accessToken,
-  });
+  }).then(normalizeGroupFlags);
 }
 
 export function getDiscoverCommunityGroups(accessToken: string, page = 0) {
   return requestJson<PageResponse<CommunityGroup>>(
     `/communities/v2/discover?page=${page}&size=30`,
     { accessToken },
-  );
+  ).then(normalizeGroupPage);
 }
 
 export function joinCommunityGroup(accessToken: string, groupId: number) {
   return requestJson<CommunityGroup>(`/communities/${groupId}/join`, {
     method: 'POST',
     accessToken,
-  });
+  }).then(normalizeGroupFlags);
 }
 
 export function getCommunityPosts(

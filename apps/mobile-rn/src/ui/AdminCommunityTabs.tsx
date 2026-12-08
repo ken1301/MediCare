@@ -63,19 +63,21 @@ export function AdminCommunityTabs({
             onPress={() => onSelect(section.id)}
             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
           >
-            <Text
-              numberOfLines={2}
-              style={[
-                styles.label,
-                active && styles.labelActive,
-                {
-                  color: active ? colors.primary : colors.textSecondary,
-                  lineHeight: 20 * fontScale,
-                },
-              ]}
-            >
-              {section.label}
-            </Text>
+            <View style={styles.labelArea}>
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.label,
+                  active && styles.labelActive,
+                  {
+                    color: active ? colors.primary : colors.textSecondary,
+                    lineHeight: 20 * fontScale,
+                  },
+                ]}
+              >
+                {section.label}
+              </Text>
+            </View>
             <View
               style={[
                 styles.indicator,
@@ -99,10 +101,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
+    alignItems: 'stretch',
     paddingHorizontal: spacing.xxs,
   },
+  labelArea: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   label: {
     ...typography.label,
     textAlign: 'center',

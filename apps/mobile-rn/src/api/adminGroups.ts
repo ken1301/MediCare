@@ -1,6 +1,6 @@
 import { requestJson } from './http';
 import type { PageResponse } from './notifications';
-import type { CommunityGroup } from './community';
+import { normalizeGroupPage, type CommunityGroup } from './community';
 
 export type GroupCreationRequest = {
   id: number;
@@ -53,7 +53,7 @@ export function getGroupsForAdmin(accessToken: string, page = 0) {
   return requestJson<PageResponse<CommunityGroup>>(
     `/communities/v2?page=${page}&size=30`,
     { accessToken },
-  );
+  ).then(normalizeGroupPage);
 }
 
 export function setAdminGroupFrozen(

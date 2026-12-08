@@ -241,3 +241,37 @@ Phạm vi Kiệt duyệt ngày 08/12. Migration `V48__manage_health_articles_and
 
 - Nút "Tham gia nhóm của bác sĩ": bác sĩ fixture chưa có nhóm.
 - Điện thoại thật và iOS.
+
+## Kiểm lại trên máy các mục mới qua test (09/12)
+
+Kiểm trên emulator, dữ liệu thử dựng qua API: tài khoản `reg1209a@…` (USER) và `reg1209b@…` (hồ sơ bác sĩ chờ duyệt), một lời mời vào Gia dinh A, một yêu cầu tư vấn mới với doctor@. Mật khẩu sinh ngẫu nhiên, chỉ lưu trong scratchpad.
+
+| Mục | Kết quả |
+| --- | --- |
+| E-02, E-03 hoàn tất hồ sơ | Đạt ở chữ 100% và 200%. Gợi ý ngày sinh tách khỏi ô nhập. Nhãn đọc của nút là "Tiếp tục" |
+| E-04 hộp duyệt eKYC | Đạt. Bấm Back khi bàn phím mở chỉ ẩn bàn phím, chữ còn nguyên. Bấm Back lần hai thì đóng hộp |
+| E-21 thông báo gia đình | Đạt. "Lời mời gia đình đã được chấp nhận" mở đúng Gia đình của tôi |
+| E-19 phòng tư vấn | Đạt. Ô nhập và nút Gửi nằm trên bàn phím |
+| E-24 kéo làm mới khi mất mạng | Đạt: hiện "Không thể tải danh sách tư vấn." và nút Thử lại. Phải dừng container backend mới thử được, vì app giữ kết nối keep-alive qua `adb reverse` |
+| E-24 phòng trống phía bác sĩ | Đạt. Hiện "Gửi lời chào và hỏi thêm về tình trạng của người bệnh." |
+| A03 đổi quyền admin | Đạt. Cấp rồi gỡ quyền cho reg1209a. Lịch sử ghi người làm, quyền trước và sau, lý do |
+| A05 tạm khóa nhóm | **Lỗi, đã sửa** (xem E-31). Tạm khóa rồi mở khóa nhóm "Dinh duong tre nho 1208" đều có lý do |
+| Thẻ tác giả, nhóm của bác sĩ | Đạt. Sau khi duyệt nhóm của pediatric@, thẻ tác giả hiện "Tham gia nhóm của bác sĩ" và mở nhóm chuyên khoa Nhi khoa |
+
+Lỗi mới tìm thấy:
+
+| Mã | Mức · nhóm | Mô tả | Trạng thái |
+| --- | --- | --- | --- |
+| E-31 | Trung bình · dữ liệu | Server gửi `isFrozen` và `isPrivate` dưới tên `frozen` và `private` (cách Jackson đặt tên boolean). App đọc `isFrozen` và `isPrivate` nên luôn hiểu là nhóm đang hoạt động. Hậu quả: admin tạm khóa xong, nhóm vẫn ghi "Đang hoạt động" và vẫn còn nút "Tạm khóa"; nhãn "Riêng tư" không bao giờ hiện; chat nhóm đã khóa vẫn cho gõ | Đã sửa: chuẩn hóa tên trường ở tầng API của RN, không đổi contract. Có test `communityGroupFlags`. Kiểm trên emulator: Đang khóa ↔ Mở khóa |
+| E-32 | Thấp · giao diện | Nút "Đặt lịch với bác sĩ" ở Tin nhắn tư vấn bị cắt thành "Đặt lịch với bác" ở cả chữ 100% và 200%. Nguyên nhân: Android đo nhãn vừa một dòng, nhưng khi vẽ với chiến lược ngắt dòng `highQuality` lại đẩy chữ cuối sang dòng sau, và dòng đó bị khuất | Đã sửa: đặt `textBreakStrategy="simple"` cho nhãn và dùng margin thay cho `gap`. Kiểm trên emulator ở chữ 100% và 200% |
+| E-33 | Thấp · giao diện | Thanh chọn Báo cáo · Hội nhóm · Cẩm nang của admin ở chữ 200%: "Cẩm nang" ngắt hai dòng, lệch hàng với hai mục kia | Đã sửa: căn giữa nhãn theo chiều dọc. Kiểm trên emulator ở chữ 100% và 200% |
+| E-34 | Thấp · API | Gọi sai phương thức HTTP (ví dụ GET vào endpoint chỉ nhận POST) thì server trả 500 thay vì 405 | Đã sửa: trả 405 kèm header `Allow`. Có test |
+
+Quét chữ 200% trên emulator. Ảnh nằm trong scratchpad, chưa chép vào `RN_RUNTIME_EVIDENCE/`.
+
+- **USER:** Trang chủ, Sức khỏe, form Đặt khám, Tin nhắn tư vấn, phòng tư vấn, Cộng đồng (nhóm, Cẩm nang, chi tiết bài, bình luận), Tài khoản, Thông báo, Gia đình, Lịch thuốc, Tiêm chủng, Tăng trưởng, Trợ lý sức khỏe.
+- **DOCTOR:** Hàng đợi, Lịch làm việc, Tư vấn, Cộng đồng, Tài khoản.
+- **ADMIN:** Tổng quan, Người dùng, Duyệt hồ sơ bác sĩ, Cộng đồng.
+- Màn Đăng nhập và Hoàn tất hồ sơ.
+
+Không còn chữ bị cắt và không còn nút bị che, ngoài E-32 và E-33. Một số dòng được rút gọn bằng "…" có chủ ý: tên bác sĩ trên thẻ yêu cầu ở Trang chủ, dòng tác giả trong Cẩm nang. Nhãn "Cân nặng" và "Chiều cao" ở biểu đồ tăng trưởng, và nhãn tab "Lịch làm việc" của bác sĩ, ngắt thành nhiều dòng nhưng vẫn đọc được. Chưa xem ở 200%: Onboarding, các form thêm mới (thuốc, tiêm chủng, tăng trưởng), AI chat sau khi đồng ý.

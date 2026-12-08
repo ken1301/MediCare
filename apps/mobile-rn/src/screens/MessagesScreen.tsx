@@ -155,6 +155,7 @@ export function MessagesScreen({
           >
             <Glyph name="calendar" size={20} color={colors.primary} />
             <Text
+              textBreakStrategy="simple"
               style={[styles.requestLabel, { color: colors.primaryStrong }]}
             >
               Đặt lịch với bác sĩ
@@ -590,12 +591,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
   },
-  requestLabel: { ...typography.label, flexShrink: 1 },
+  requestLabel: { ...typography.label, flexShrink: 1, marginLeft: spacing.xs },
   content: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   section: { gap: spacing.xs },
   sectionHeading: {

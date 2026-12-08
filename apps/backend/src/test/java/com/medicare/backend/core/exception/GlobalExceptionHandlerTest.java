@@ -4,6 +4,7 @@ import com.medicare.backend.core.api.ApiResponse;
 import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
@@ -24,6 +25,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class GlobalExceptionHandlerTest {
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+
+    @Test
+    void handleMethodNotSupported_returnsMethodNotAllowedWithAllowHeader() {
+        HttpRequestMethodNotSupportedException ex =
+                new HttpRequestMethodNotSupportedException("GET", java.util.List.of("POST"));
+        ResponseEntity<ApiResponse<Void>> response = handler.handleMethodNotSupported(ex);
+
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.getStatusCode());
+        assertEquals(java.util.Set.of(HttpMethod.POST), response.getHeaders().getAllow());
+        assertNotNull(response.getBody());
+        assertFalse(response.getBody().isSuccess());
+        assertEquals("Phương thức yêu cầu không được hỗ trợ.", response.getBody().getMessage());
+    }
 
     @Test
     void handleOptimisticLockingFailure_returnsConflictStatus() {
