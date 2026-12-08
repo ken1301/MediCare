@@ -50,6 +50,14 @@ public class ReportTicket extends BaseEntity {
     private GroupPostComment reportedComment;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_article_id")
+    private Article reportedArticle;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_article_comment_id")
+    private ArticleComment reportedArticleComment;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reporter_id", nullable = false)
     private User reporter;
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -43,7 +44,7 @@ import {
   parseAppointmentDateTime,
   type AppointmentDateTimeInput,
 } from './appointmentDateTime';
-import { maskDisplayDate } from './localCalendarDate';
+import { formatDisplayDate, maskDisplayDate } from './localCalendarDate';
 
 export function AppointmentScreen({
   colors,
@@ -312,6 +313,29 @@ export function AppointmentScreen({
     }
   }
 
+  function handleAction(
+    appointment: Appointment,
+    action: 'cancel' | 'complete',
+  ) {
+    if (action !== 'cancel') {
+      runAction(appointment, action);
+      return;
+    }
+    if (!canEdit || isSaving || actionId !== null) return;
+    Alert.alert(
+      'Hủy lịch hẹn?',
+      `Hủy lịch hẹn tại ${appointment.hospitalName || 'cơ sở y tế'}?`,
+      [
+        { text: 'Giữ lịch', style: 'cancel' },
+        {
+          text: 'Hủy lịch',
+          style: 'destructive',
+          onPress: () => runAction(appointment, 'cancel'),
+        },
+      ],
+    );
+  }
+
   function openEdit(appointment: Appointment) {
     if (
       !canEdit ||
@@ -530,7 +554,7 @@ export function AppointmentScreen({
                 actionId={actionId}
                 isSaving={isSaving}
                 canEdit={canEdit}
-                onAction={runAction}
+                onAction={handleAction}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}
@@ -548,7 +572,7 @@ export function AppointmentScreen({
                 actionId={actionId}
                 isSaving={isSaving}
                 canEdit={canEdit}
-                onAction={runAction}
+                onAction={handleAction}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}
@@ -851,7 +875,8 @@ function AppointmentCard({
         </View>
       ) : null}
       {canEdit &&
-      (appointment.status === 'SCHEDULED' ||
+      ((appointment.status === 'SCHEDULED' &&
+        !isAfterToday(appointment.appointmentDate)) ||
         appointment.status === 'COMPLETED') ? (
         <View style={styles.notesSection}>
           <Pressable
@@ -967,21 +992,23 @@ function AppointmentCard({
               </Text>
             </Pressable>
           ) : null}
-          <Pressable
-            accessibilityLabel="Đánh dấu lịch hẹn đã khám"
-            accessibilityRole="button"
-            disabled={isActionPending}
-            onPress={() => onAction(appointment, 'complete')}
-            style={({ pressed }) => [
-              styles.actionButton,
-              isActionPending && styles.disabled,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.link, { color: colors.primary }]}>
-              Đã khám
-            </Text>
-          </Pressable>
+          {isAfterToday(appointment.appointmentDate) ? null : (
+            <Pressable
+              accessibilityLabel="Đánh dấu lịch hẹn đã khám"
+              accessibilityRole="button"
+              disabled={isActionPending}
+              onPress={() => onAction(appointment, 'complete')}
+              style={({ pressed }) => [
+                styles.actionButton,
+                isActionPending && styles.disabled,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Đã khám
+              </Text>
+            </Pressable>
+          )}
         </View>
       ) : null}
       {active && canEdit && isProfilePickerOpen ? (
@@ -1174,10 +1201,10 @@ function formatDate(value: string) {
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return value;
   const date = new Date(time);
-  return `${date.toLocaleDateString('vi-VN')} · ${date.toLocaleTimeString(
-    'vi-VN',
-    { hour: '2-digit', minute: '2-digit' },
-  )}`;
+  return `${formatDisplayDate(date)} · ${date.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })}`;
 }
 function statusLabel(status: string) {
   return status === 'SCHEDULED'
@@ -1363,3 +1390,12 @@ const styles = StyleSheet.create({
   emptyTitle: typography.title,
   emptyText: { ...typography.body, marginTop: spacing.xs },
 });
+
+/** Results belong to a visit that has happened, so hide the editor before its day. */
+function isAfterToday(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+  return date.getTime() > endOfToday.getTime();
+}

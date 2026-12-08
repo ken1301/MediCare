@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -22,7 +23,12 @@ import { IconTile } from '../ui/IconTile';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
-import { todayLocalIsoDate } from './localCalendarDate';
+import {
+  displayIsoDate,
+  maskDisplayDate,
+  parseDisplayDate,
+  todayLocalIsoDate,
+} from './localCalendarDate';
 import {
   cardSurface,
   radius,
@@ -30,7 +36,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
-import { Glyph } from '../ui/Glyph';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function GrowthScreen({
   colors,
@@ -96,7 +102,8 @@ export function GrowthScreen({
     if (!canEdit) return;
     if (
       !profileId ||
-      !draft.recordDate ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(draft.recordDate) ||
+      draft.recordDate > todayLocalIsoDate() ||
       draft.weightKg <= 0 ||
       draft.heightCm <= 0
     ) {
@@ -132,94 +139,89 @@ export function GrowthScreen({
   }
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={styles.content}
-      style={{ backgroundColor: colors.background }}
-    >
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Quay lại"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={styles.backButton}
-        >
-          <Glyph name="arrowLeft" color={colors.text} size={22} />
-        </Pressable>
-        <View style={styles.headerBody}>
-          <Text style={[styles.title, { color: colors.text }]}>
-            Tăng trưởng
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Cân nặng và chiều cao theo hồ sơ đang xem
-          </Text>
-        </View>
-        {profileId && canEdit ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thêm chỉ số"
-            onPress={() => {
-              setDraft(emptyDraft());
-              setFormOpen(true);
-              setFormError(null);
-              setError(null);
-            }}
-            style={({ pressed }) => [
-              styles.addButton,
-              { backgroundColor: colors.primary },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.addText, { color: colors.onPrimary }]}>+</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <CareContextBanner
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <ScreenHeader
         colors={colors}
-        familyName={familyName}
-        profileName={profileName}
-        canEdit={canEdit}
-      />
-      {error ? (
-        <RetryBanner colors={colors} message={error} onRetry={load} />
-      ) : null}
-      {!profileId ? (
-        <Empty colors={colors} />
-      ) : isLoading ? (
-        <ActivityIndicator
-          accessibilityLabel="Đang tải chỉ số tăng trưởng"
-          color={colors.primary}
-          style={styles.loader}
-        />
-      ) : (
-        <>
-          {isFormOpen && canEdit ? (
-            <GrowthForm
-              colors={colors}
-              draft={draft}
-              error={formError}
-              isSaving={isSaving}
-              onCancel={() => {
-                setFormOpen(false);
+        title="Tăng trưởng"
+        subtitle="Cân nặng và chiều cao theo hồ sơ đang xem"
+        onBack={onBack}
+        right={
+          profileId && canEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thêm chỉ số"
+              onPress={() => {
+                setDraft(emptyDraft());
+                setFormOpen(true);
                 setFormError(null);
+                setError(null);
               }}
-              onChange={setDraft}
-              onSave={save}
-            />
-          ) : null}
-          {chartPoints.length > 0 ? (
-            <GrowthChart colors={colors} points={chartPoints} />
-          ) : null}
-          {records.length === 0 ? (
-            <Empty colors={colors} canEdit={canEdit} />
-          ) : (
-            records.map(record => (
-              <RecordCard key={record.id} colors={colors} record={record} />
-            ))
-          )}
-        </>
-      )}
-    </ScrollView>
+              style={({ pressed }) => [
+                styles.addButton,
+                { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.addText, { color: colors.onPrimary }]}>
+                +
+              </Text>
+            </Pressable>
+          ) : null
+        }
+      />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+        style={{ backgroundColor: colors.background }}
+      >
+        <CareContextBanner
+          colors={colors}
+          familyName={familyName}
+          profileName={profileName}
+          canEdit={canEdit}
+        />
+        {error ? (
+          <RetryBanner colors={colors} message={error} onRetry={load} />
+        ) : null}
+        {!profileId ? (
+          <Empty colors={colors} />
+        ) : isLoading ? (
+          <ActivityIndicator
+            accessibilityLabel="Đang tải chỉ số tăng trưởng"
+            color={colors.primary}
+            style={styles.loader}
+          />
+        ) : (
+          <>
+            {isFormOpen && canEdit ? (
+              <GrowthForm
+                colors={colors}
+                draft={draft}
+                error={formError}
+                isSaving={isSaving}
+                onCancel={() => {
+                  setFormOpen(false);
+                  setFormError(null);
+                }}
+                onChange={setDraft}
+                onSave={save}
+              />
+            ) : null}
+            {chartPoints.length > 0 ? (
+              <GrowthChart colors={colors} points={chartPoints} />
+            ) : null}
+            {records.length === 0 ? (
+              <Empty colors={colors} canEdit={canEdit} />
+            ) : (
+              records.map(record => (
+                <RecordCard key={record.id} colors={colors} record={record} />
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -237,6 +239,8 @@ function GrowthChart({
   const heights = visiblePoints.map(point => point.heightCm);
   const weightRange = range(weights);
   const heightRange = range(heights);
+  const { fontScale } = useWindowDimensions();
+  const labelWidth = { width: 78 * Math.max(1, fontScale) };
 
   return (
     <View
@@ -245,7 +249,9 @@ function GrowthChart({
     >
       <Text style={[styles.chartTitle, { color: colors.text }]}>Xu hướng</Text>
       <Text style={[styles.chartSubtitle, { color: colors.textSecondary }]}>
-        6 lần ghi nhận gần nhất
+        {visiblePoints.length === 1
+          ? 'Lần ghi nhận gần nhất'
+          : `${visiblePoints.length} lần ghi nhận gần nhất`}
       </Text>
       {visiblePoints.map(point => (
         <View
@@ -253,13 +259,19 @@ function GrowthChart({
           style={[styles.chartRow, { borderTopColor: colors.outline }]}
         >
           <Text style={[styles.chartDate, { color: colors.text }]}>
-            {point.recordDate}
+            {displayIsoDate(point.recordDate)}
           </Text>
           <Text style={[styles.chartValue, { color: colors.textSecondary }]}>
             {point.weightKg} kg · {point.heightCm} cm
           </Text>
           <View style={styles.chartMeasure}>
-            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.trackLabel,
+                labelWidth,
+                { color: colors.textSecondary },
+              ]}
+            >
               Cân nặng
             </Text>
             <View
@@ -277,7 +289,13 @@ function GrowthChart({
             </View>
           </View>
           <View style={styles.chartMeasure}>
-            <Text style={[styles.trackLabel, { color: colors.textSecondary }]}>
+            <Text
+              style={[
+                styles.trackLabel,
+                labelWidth,
+                { color: colors.textSecondary },
+              ]}
+            >
               Chiều cao
             </Text>
             <View
@@ -336,16 +354,28 @@ function GrowthForm({
         colors={colors}
         label="Ngày ghi nhận *"
         mode="date"
-        format="iso-date"
-        value={draft.recordDate}
+        format="display-date"
+        value={displayIsoDate(draft.recordDate)}
         maximumDate={new Date()}
-        onChange={recordDate =>
-          onChange(current => ({ ...current, recordDate }))
+        onChange={value =>
+          onChange(current => ({
+            ...current,
+            recordDate: parseDisplayDate(value) ?? value,
+          }))
         }
-        onChangeText={recordDate =>
-          onChange(current => ({ ...current, recordDate }))
+        onChangeText={value =>
+          onChange(current => {
+            // Keep the ISO date once the text is a full day; until then the
+            // half-typed text stays in the field.
+            const text = maskDisplayDate(
+              value,
+              displayIsoDate(current.recordDate),
+            );
+            return { ...current, recordDate: parseDisplayDate(text) ?? text };
+          })
         }
-        placeholder="YYYY-MM-DD"
+        keyboardType="numeric"
+        placeholder="DD/MM/YYYY"
         maxLength={10}
       />
       <View style={styles.formRow}>
@@ -454,7 +484,7 @@ function RecordCard({
       <View style={styles.cardHeader}>
         <IconTile domain="growth" icon="growth" />
         <Text style={[styles.recordDate, { color: colors.text }]}>
-          {record.recordDate}
+          {displayIsoDate(record.recordDate)}
         </Text>
       </View>
       <Text style={[styles.recordText, { color: colors.textSecondary }]}>
@@ -558,18 +588,8 @@ function barPercent(value: number, bounds: { min: number; max: number }) {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  header: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  backButton: { width: 48, height: 48, justifyContent: 'center' },
-  backText: { fontSize: 36, lineHeight: 40 },
-  headerBody: { flex: 1 },
-  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
-  subtitle: typography.bodySmall,
   addButton: {
     width: 48,
     height: 48,

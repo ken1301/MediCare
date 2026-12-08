@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +25,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function FamilyChatScreen({
   colors,
@@ -197,7 +200,10 @@ export function FamilyChatScreen({
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.container, { backgroundColor: colors.background }]}
+    >
       <View style={styles.header}>
         <Pressable
           accessibilityLabel="Quay lại"
@@ -363,7 +369,7 @@ export function FamilyChatScreen({
           </View>
         </>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -452,7 +458,7 @@ function formatMessageTime(value: string) {
     : `${date.toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
-      })} · ${date.toLocaleDateString('vi-VN')}`;
+      })} · ${formatDisplayDate(date)}`;
 }
 
 const styles = StyleSheet.create({

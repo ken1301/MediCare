@@ -52,7 +52,7 @@ function booking(overrides: Partial<Booking>): Booking {
   };
 }
 
-it('gives doctors their own four tabs', () => {
+it('gives doctors their own five tabs, community included', () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   ReactTestRenderer.act(() => {
     renderer = ReactTestRenderer.create(
@@ -71,6 +71,7 @@ it('gives doctors their own four tabs', () => {
     'Hàng đợi',
     'Lịch làm việc',
     'Tư vấn',
+    'Cộng đồng',
     'Tài khoản',
   ]);
 });

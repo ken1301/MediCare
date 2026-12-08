@@ -33,6 +33,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { displayIsoDate, formatDisplayDate } from './localCalendarDate';
 import {
   AiChatConsentScreen,
   type AiChatConsentKind,
@@ -877,7 +878,7 @@ export function AiChatScreen({
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
       <View style={[styles.header, { borderBottomColor: colors.surfaceMuted }]}>
@@ -1457,6 +1458,28 @@ function TranscriptBubble({
   );
 }
 
+// The backend labels profile facts in English for the model prompt.
+const profileSourceTitles: Record<string, string> = {
+  'Age group': 'Nhóm tuổi',
+  'Reported allergies': 'Dị ứng đã khai báo',
+  'Reported chronic conditions': 'Bệnh nền đã khai báo',
+  'Saved medication schedule': 'Lịch thuốc đã lưu',
+  'Saved vaccination plan': 'Kế hoạch tiêm chủng đã lưu',
+  'Saved vaccination dose': 'Mũi tiêm đã lưu',
+  'Saved growth measurement': 'Chỉ số tăng trưởng đã lưu',
+};
+
+export function profileSourceTitle(title: string): string {
+  return profileSourceTitles[title] ?? title;
+}
+
+export function sourceDate(value?: string | null): string {
+  if (!value) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return displayIsoDate(value);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : formatDisplayDate(date);
+}
+
 function SourceItem({
   source,
   colors,
@@ -1464,10 +1487,14 @@ function SourceItem({
   source: ChatSource;
   colors: MediCareColors;
 }) {
-  const date = source.kind === 'PROFILE' ? source.updatedAt : source.reviewedAt;
-  const label = `${source.kind === 'PROFILE' ? 'Hồ sơ' : 'Kiến thức'}: ${
-    source.title
-  }${date ? `, cập nhật ${date}` : ''}`;
+  const date = sourceDate(
+    source.kind === 'PROFILE' ? source.updatedAt : source.reviewedAt,
+  );
+  const title =
+    source.kind === 'PROFILE' ? profileSourceTitle(source.title) : source.title;
+  const label = `${
+    source.kind === 'PROFILE' ? 'Hồ sơ' : 'Kiến thức'
+  }: ${title}${date ? `, cập nhật ${date}` : ''}`;
   const canOpen = isSecurePolicyUrl(source.url);
   const content = (
     <>

@@ -37,4 +37,19 @@ public class ArticleComment extends BaseEntity {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
+
+    /** Top-level comment this one answers; replies stay one level deep. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_comment_id")
+    private ArticleComment parent;
+
+    @Column(name = "edited_at")
+    private java.time.Instant editedAt;
+
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "deleted_by_user_id")
+    private User deletedBy;
 }

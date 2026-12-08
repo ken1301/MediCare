@@ -8,7 +8,12 @@ import {
   sendChatMessage,
   type ChatSendResponse,
 } from '../src/api/aiChat';
-import { AiChatScreen, isSafeResponse } from '../src/screens/AiChatScreen';
+import {
+  AiChatScreen,
+  isSafeResponse,
+  profileSourceTitle,
+  sourceDate,
+} from '../src/screens/AiChatScreen';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/aiChat', () => ({
@@ -315,5 +320,21 @@ describe('AI Chat RN foundation', () => {
     expect(consumed).toBe(true);
     expect(visibleText(renderer)).toContain('Khi nào câu hỏi được gửi đến AI?');
     expect(visibleText(renderer)).not.toContain('AI sẽ xử lý gì');
+  });
+});
+
+describe('profile source labels', () => {
+  it('shows the backend fact labels in Vietnamese', () => {
+    expect(profileSourceTitle('Saved medication schedule')).toBe(
+      'Lịch thuốc đã lưu',
+    );
+    expect(profileSourceTitle('Reported allergies')).toBe('Dị ứng đã khai báo');
+    expect(profileSourceTitle('Something new')).toBe('Something new');
+  });
+
+  it('formats source dates as DD/MM/YYYY', () => {
+    expect(sourceDate('2026-12-07')).toBe('07/12/2026');
+    expect(sourceDate('2026-12-07T05:00:00Z')).toMatch(/^\d{2}\/12\/2026$/);
+    expect(sourceDate(undefined)).toBe('');
   });
 });

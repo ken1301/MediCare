@@ -124,8 +124,8 @@ describe('Group chat interaction flow', () => {
       }),
     ).toHaveLength(0);
     expect(
-      renderer.root.findByProps({ accessibilityLabel: 'Đổi nhóm chat' })
-        .props.accessibilityState,
+      renderer.root.findByProps({ accessibilityLabel: 'Đổi nhóm chat' }).props
+        .accessibilityState,
     ).toEqual(expect.objectContaining({ expanded: false }));
 
     await ReactTestRenderer.act(async () => press('Đổi nhóm chat'));

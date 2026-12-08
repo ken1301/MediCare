@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import {
   addCabinetMedicine,
@@ -96,6 +97,18 @@ it('edits an existing medicine without creating a second item', async () => {
   expect(addCabinetMedicine).not.toHaveBeenCalled();
 });
 
+it('keeps item buttons short and names the medicine only for screen readers', async () => {
+  const renderer = await render();
+  const edit = renderer.root.findByProps({
+    accessibilityLabel: 'Sửa Vitamin C',
+  });
+  expect(edit.findByType(Text).props.children).toBe('Sửa');
+  const remove = renderer.root.findByProps({
+    accessibilityLabel: 'Xóa Vitamin C',
+  });
+  expect(remove.findByType(Text).props.children).toBe('Xóa');
+});
+
 it('offers cabinet creation only after a missing cabinet response', async () => {
   (getFamilyCabinet as jest.Mock).mockRejectedValue(
     new ApiError('Không có tủ thuốc', 404, '/families/4/cabinets'),
@@ -111,4 +124,34 @@ it('offers cabinet creation only after a missing cabinet response', async () => 
   });
   await press(renderer, 'Tạo tủ thuốc gia đình');
   expect(createCabinet).toHaveBeenCalledWith('test-token', 4);
+});
+
+it('masks the expiry date and keeps form errors inside the form', async () => {
+  const renderer = await render();
+  await press(renderer, 'Thêm thuốc vào tủ');
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Hủy thêm thuốc' }),
+  ).not.toHaveLength(0);
+  const expiry = () =>
+    renderer.root.find(
+      node =>
+        node.props.accessibilityLabel === 'Ngày hết hạn' &&
+        typeof node.props.onChangeText === 'function',
+    );
+  await ReactTestRenderer.act(async () =>
+    expiry().props.onChangeText('31122030'),
+  );
+  expect(expiry().props.value).toBe('31/12/2030');
+
+  await press(renderer, 'Lưu thuốc trong tủ');
+  expect(addCabinetMedicine).not.toHaveBeenCalled();
+  expect(
+    renderer.root.findAllByProps({
+      children:
+        'Kiểm tra tên thuốc, số lượng (tối đa 3 số thập phân) và ngày hết hạn.',
+    }),
+  ).not.toHaveLength(0);
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Tải lại tủ thuốc' }),
+  ).toHaveLength(0);
 });

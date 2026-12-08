@@ -40,6 +40,7 @@ import {
   parseDisplayDate,
   todayLocalIsoDate,
 } from './localCalendarDate';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function VaccinationScreen({
   colors,
@@ -290,44 +291,13 @@ export function VaccinationScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.screen, { backgroundColor: colors.background }]}
     >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        style={styles.scroll}
-      >
-        {onBack ? (
-          <Pressable
-            accessibilityLabel="Quay lại"
-            accessibilityRole="button"
-            onPress={onBack}
-            style={styles.backButton}
-          >
-            <Text
-              accessibilityElementsHidden
-              allowFontScaling={false}
-              importantForAccessibility="no"
-              style={[styles.backText, { color: colors.text }]}
-            >
-              ‹
-            </Text>
-          </Pressable>
-        ) : null}
-        <View style={styles.titleRow}>
-          <View style={styles.titleBody}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.title, { color: colors.text }]}
-            >
-              Tiêm chủng
-            </Text>
-            {!compact ? (
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                Các mũi tiêm theo hồ sơ đang xem
-              </Text>
-            ) : null}
-          </View>
-          {profileId && canEdit && records.length > 0 && !isFormOpen ? (
+      <ScreenHeader
+        colors={colors}
+        title="Tiêm chủng"
+        subtitle={compact ? undefined : 'Các mũi tiêm theo hồ sơ đang xem'}
+        onBack={onBack}
+        right={
+          profileId && canEdit && records.length > 0 && !isFormOpen ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Thêm lịch tiêm chủng"
@@ -353,8 +323,15 @@ export function VaccinationScreen({
                 +
               </Text>
             </Pressable>
-          ) : null}
-        </View>
+          ) : null
+        }
+      />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        style={styles.scroll}
+      >
         <CareContextBanner
           colors={colors}
           profileName={profileName}
@@ -945,16 +922,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  backButton: { width: 48, height: 48, justifyContent: 'center' },
-  backText: { fontSize: 36, lineHeight: 40 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  titleBody: { flex: 1, minWidth: 0, paddingTop: spacing.xs },
-  title: { ...typography.title, fontSize: 20, lineHeight: 27 },
-  subtitle: typography.bodySmall,
   addButton: {
     width: 48,
     height: 48,

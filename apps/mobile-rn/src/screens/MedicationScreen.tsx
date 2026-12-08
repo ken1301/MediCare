@@ -49,6 +49,7 @@ import {
   uiColors,
   type MediCareColors,
 } from '../theme/tokens';
+import { ScreenHeader } from '../components/ScreenHeader';
 
 export function MedicationScreen({
   colors,
@@ -312,6 +313,13 @@ export function MedicationScreen({
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
+    const timeSlots = (draft.timeSlots || []).filter(Boolean);
+    const timeSlotError = validateTimeSlots(draft.frequency, timeSlots);
+    if (timeSlotError) {
+      setError(timeSlotError);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -324,7 +332,8 @@ export function MedicationScreen({
         medicineName: draft.medicineName.trim(),
         dosage: draft.dosage?.trim() || undefined,
         notes: draft.notes?.trim() || undefined,
-        timeSlots: draft.timeSlots?.filter(Boolean),
+        timesPerDay: timeSlots.length || undefined,
+        timeSlots,
       };
       if (editingMedication) {
         await updateMedication(
@@ -359,37 +368,16 @@ export function MedicationScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={[styles.root, { backgroundColor: colors.background }]}
     >
-      <View style={[styles.header, compactHeader && styles.headerCompact]}>
-        <View style={styles.headerControls}>
-          {onBack ? (
-            <Pressable
-              accessibilityLabel="Quay lại"
-              accessibilityRole="button"
-              onPress={onBack}
-              style={styles.backButton}
-            >
-              <Text style={[styles.backText, { color: colors.primary }]}>
-                ←
-              </Text>
-            </Pressable>
-          ) : null}
-          <IconTile domain="medication" icon="medicine" size="sm" />
-        </View>
-        <View
-          style={[styles.headerBody, compactHeader && styles.headerBodyCompact]}
-        >
-          <Text style={[styles.title, { color: colors.text }]}>
-            {compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
-          </Text>
-          <Text
-            style={[styles.headerSubtitle, { color: colors.textSecondary }]}
-          >
-            {compactHeader
-              ? 'Theo hồ sơ đang xem'
-              : 'Liều dùng và giờ uống theo hồ sơ đang xem'}
-          </Text>
-        </View>
-      </View>
+      <ScreenHeader
+        colors={colors}
+        title={compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
+        subtitle={
+          compactHeader
+            ? 'Theo hồ sơ đang xem'
+            : 'Liều dùng và giờ uống theo hồ sơ đang xem'
+        }
+        onBack={onBack}
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -448,6 +436,7 @@ export function MedicationScreen({
               </Pressable>
             ) : null}
             <MedicationEditor
+              key={editingMedication?.id ?? 'new'}
               colors={colors}
               draft={draft}
               isSaving={isSaving}
@@ -625,7 +614,9 @@ function LogCard({
       ) : canEdit ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Đánh dấu đã uống ${log.medicineName}`}
+          accessibilityLabel={`Đánh dấu đã uống ${
+            log.medicineName
+          } lúc ${formatTime(log.scheduledTime)}`}
           disabled={isActionPending}
           onPress={onCheckIn}
           style={({ pressed }) => [
@@ -774,6 +765,19 @@ function MedicationEditor({
 }) {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [isUnitPickerOpen, setUnitPickerOpen] = useState(false);
+  const [timeSlotText, setTimeSlotText] = useState(() =>
+    (draft.timeSlots || []).join(', '),
+  );
+  function selectFrequency(frequency: MedicationFrequency) {
+    const expected = fixedTimeSlotCount(frequency);
+    const current = parseTimeSlots(timeSlotText);
+    const timeSlots =
+      expected != null && current.length !== expected
+        ? defaultTimeSlots(frequency)
+        : current;
+    setTimeSlotText(timeSlots.join(', '));
+    onChange(previous => ({ ...previous, frequency, timeSlots }));
+  }
   useEffect(() => {
     const showSubscription = Keyboard.addListener('keyboardDidShow', () =>
       setKeyboardVisible(true),
@@ -896,7 +900,7 @@ function MedicationEditor({
             accessibilityLabel={`Tần suất ${frequencyLabel(frequency)}`}
             accessibilityRole="radio"
             accessibilityState={{ selected: draft.frequency === frequency }}
-            onPress={() => onChange(current => ({ ...current, frequency }))}
+            onPress={() => selectFrequency(frequency)}
             style={[
               styles.frequency,
               {
@@ -930,16 +934,14 @@ function MedicationEditor({
       <EditorField
         colors={colors}
         label="Giờ uống (cách nhau bằng dấu phẩy)"
-        value={(draft.timeSlots || []).join(', ')}
-        onChangeText={value =>
+        value={timeSlotText}
+        onChangeText={value => {
+          setTimeSlotText(value);
           onChange(current => ({
             ...current,
-            timeSlots: value
-              .split(',')
-              .map(item => item.trim())
-              .filter(Boolean),
-          }))
-        }
+            timeSlots: parseTimeSlots(value),
+          }));
+        }}
       />
       <EditorField
         colors={colors}
@@ -1056,7 +1058,7 @@ function MedicineUnitPicker({
               </Text>
             </Pressable>
           </View>
-          <ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled">
             {units.map(unit => (
               <Pressable
                 accessibilityLabel={medicineUnitLabel(unit)}
@@ -1206,6 +1208,55 @@ function parseNumber(value: string) {
   return Number.isFinite(number) ? number : undefined;
 }
 
+function parseTimeSlots(value: string) {
+  return value
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
+function fixedTimeSlotCount(frequency?: MedicationFrequency) {
+  switch (frequency) {
+    case 'ONCE_DAILY':
+      return 1;
+    case 'TWICE_DAILY':
+      return 2;
+    case 'THREE_TIMES_DAILY':
+      return 3;
+    default:
+      return null;
+  }
+}
+
+function defaultTimeSlots(frequency: MedicationFrequency) {
+  switch (frequency) {
+    case 'TWICE_DAILY':
+      return ['08:00', '20:00'];
+    case 'THREE_TIMES_DAILY':
+      return ['08:00', '13:00', '20:00'];
+    case 'AS_NEEDED':
+      return [];
+    default:
+      return ['08:00'];
+  }
+}
+
+function validateTimeSlots(
+  frequency: MedicationFrequency | undefined,
+  timeSlots: string[],
+) {
+  if (timeSlots.some(slot => !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot))) {
+    return 'Nhập giờ uống theo dạng HH:mm, ví dụ 08:00, 20:00.';
+  }
+  const expected = fixedTimeSlotCount(frequency);
+  if (expected != null && timeSlots.length !== expected) {
+    return `Tần suất ${frequencyLabel(
+      frequency || 'ONCE_DAILY',
+    )} cần đúng ${expected} giờ uống.`;
+  }
+  return null;
+}
+
 function frequencyLabel(frequency: MedicationFrequency) {
   switch (frequency) {
     case 'TWICE_DAILY':
@@ -1258,42 +1309,11 @@ function formatTime(value: string) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-  },
-  headerCompact: {
-    minHeight: 0,
-    flexDirection: 'column',
-    alignItems: 'stretch',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-  },
-  headerControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  headerBody: { flex: 1 },
-  headerBodyCompact: { flex: 0 },
-  headerSubtitle: typography.bodySmall,
   content: {
     paddingHorizontal: spacing.md,
     paddingBottom: 112,
     gap: spacing.md,
   },
-  title: { ...typography.title, fontSize: 22, lineHeight: 30 },
-  backButton: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: -spacing.sm,
-  },
-  backText: { fontSize: 30, lineHeight: 34 },
   ocrButton: {
     minHeight: 48,
     borderRadius: radius.pill,

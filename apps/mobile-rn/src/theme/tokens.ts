@@ -45,8 +45,7 @@ const beVietnam = {
 } as const;
 
 export const fonts = {
-  regular:
-    Platform.select({ default: beVietnam.regular }) ?? beVietnam.regular,
+  regular: Platform.select({ default: beVietnam.regular }) ?? beVietnam.regular,
   medium: Platform.select({ default: beVietnam.medium }) ?? beVietnam.medium,
   semibold:
     Platform.select({ default: beVietnam.semibold }) ?? beVietnam.semibold,

@@ -20,4 +20,10 @@ public class GroupPostCommentResponse {
     private String authorRole;
     private String content;
     private Instant createdAt;
+    private Instant editedAt;
+    private long likeCount;
+    private boolean likedByMe;
+    private boolean canEdit;
+    private boolean canDelete;
+    private boolean canReport;
 }

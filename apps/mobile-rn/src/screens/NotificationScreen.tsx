@@ -21,6 +21,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { formatDisplayDateTime } from './localCalendarDate';
 
 export function NotificationScreen({
   colors,
@@ -308,7 +309,7 @@ export function NotificationScreen({
 
 function formatTime(value: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('vi-VN');
+  return Number.isNaN(date.getTime()) ? value : formatDisplayDateTime(date);
 }
 
 const styles = StyleSheet.create({

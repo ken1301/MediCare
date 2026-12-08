@@ -6,6 +6,7 @@ export type NotificationRoutingDecision =
       destination:
         | 'home'
         | 'family'
+        | 'family-manage'
         | 'profile'
         | 'medications'
         | 'medical-profile'
@@ -15,6 +16,7 @@ export type NotificationRoutingDecision =
   | { destination: 'consultation'; bookingId: number }
   | { destination: 'group-chat'; groupId: number }
   | { destination: 'group-post'; groupId: number }
+  | { destination: 'article'; articleId: number }
   | { destination: 'consume'; refreshUser: boolean }
   | { destination: 'unhandled' };
 
@@ -29,6 +31,14 @@ export function resolveNotificationRouting(
 
   switch (referenceType) {
     case 'BOOKING_REQUEST':
+      // A new consultation message points at its booking: open that room.
+      if (
+        (role === 'DOCTOR' || role === 'USER') &&
+        notificationType === 'CHAT' &&
+        validId(referenceId)
+      ) {
+        return { destination: 'consultation', bookingId: referenceId };
+      }
       return role === 'DOCTOR' || role === 'USER'
         ? { destination: 'booking' }
         : { destination: 'unhandled' };
@@ -67,8 +77,19 @@ export function resolveNotificationRouting(
         : canAccessMain(role)
         ? { destination: 'consume', refreshUser: false }
         : { destination: 'unhandled' };
+    case 'ARTICLE':
+      // Comments, replies and removals of a Cẩm nang article.
+      return canAccessMain(role) && validId(referenceId)
+        ? { destination: 'article', articleId: referenceId }
+        : canAccessMain(role)
+        ? { destination: 'consume', refreshUser: false }
+        : { destination: 'unhandled' };
     case 'FAMILY':
     case 'FAMILY_INVITATION':
+      // Invitations and membership changes are handled in "Gia đình của tôi".
+      return canAccessMain(role)
+        ? { destination: 'family-manage' }
+        : { destination: 'unhandled' };
     case 'FAMILY_CHAT':
       return canAccessMain(role)
         ? { destination: 'family' }

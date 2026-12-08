@@ -380,10 +380,18 @@ function ReportCard({
   onDismiss: () => void;
   onDelete: () => void;
 }) {
-  const hasTarget = Boolean(
-    report.postId || report.messageId || report.commentId,
-  );
-  const kind = hasTarget ? report.contentType.toUpperCase() : '';
+  const hasTarget =
+    !report.contentRemoved &&
+    Boolean(
+      report.postId ||
+        report.messageId ||
+        report.commentId ||
+        report.articleId ||
+        report.articleCommentId,
+    );
+  // Removed Cẩm nang content still says what it was in the history.
+  const kind =
+    hasTarget || report.contentRemoved ? report.contentType.toUpperCase() : '';
   const kindLabel =
     kind === 'POST'
       ? 'Bài viết'
@@ -391,6 +399,10 @@ function ReportCard({
       ? 'Bình luận'
       : kind === 'MESSAGE'
       ? 'Tin nhắn'
+      : kind === 'ARTICLE'
+      ? 'Bài cẩm nang'
+      : kind === 'ARTICLE_COMMENT'
+      ? 'Bình luận cẩm nang'
       : 'Nội dung';
   const reportedAt = formatRelativeTime(report.createdAt);
   return (
@@ -424,6 +436,14 @@ function ReportCard({
                 : 'Không có nội dung xem trước.'
             }
           />
+          {report.articleTitle ? (
+            <Text
+              numberOfLines={2}
+              style={[styles.meta, { color: colors.textSecondary }]}
+            >
+              Bài: {report.articleTitle}
+            </Text>
+          ) : null}
           {report.contentAuthorName ? (
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
               Tác giả: {report.contentAuthorName}

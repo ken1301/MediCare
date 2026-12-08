@@ -196,6 +196,50 @@ class HealthProfileServiceImplTest {
     }
 
     @Test
+    void updateHealthProfile_copiesPersonalDetailsToTheAccount() {
+        user.setDateOfBirth(null);
+        HealthProfile profile = HealthProfile.builder().user(user).fullName("Parent").isChild(false).build();
+        profile.setId(120L);
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Parent New")
+                .dateOfBirth(LocalDate.of(1990, 5, 6))
+                .gender(Gender.FEMALE)
+                .build();
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(120L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(120L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(new HealthProfileResponse());
+
+        healthProfileService.updateHealthProfile(120L, request);
+
+        assertEquals("Parent New", user.getFullName());
+        assertEquals(LocalDate.of(1990, 5, 6), user.getDateOfBirth());
+        assertEquals(Gender.FEMALE, user.getGender());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void updateHealthProfile_leavesTheAccountAloneForFamilyProfiles() {
+        HealthProfile profile = HealthProfile.builder().user(user).family(family).fullName("Parent").isChild(false).build();
+        profile.setId(121L);
+        HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
+                .fullName("Parent In Family")
+                .dateOfBirth(LocalDate.of(1990, 5, 6))
+                .gender(Gender.FEMALE)
+                .build();
+        doNothing().when(familySecurityUtil).checkCanWriteHealthProfile(121L);
+        when(healthProfileRepository.findByIdForUpdateAndDeletedAtIsNull(121L)).thenReturn(Optional.of(profile));
+        when(healthProfileRepository.save(profile)).thenReturn(profile);
+        when(healthProfileMapper.toResponse(profile)).thenReturn(new HealthProfileResponse());
+
+        healthProfileService.updateHealthProfile(121L, request);
+
+        assertEquals("Parent", user.getFullName());
+        assertEquals(LocalDate.of(1995, 1, 1), user.getDateOfBirth());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void updateHealthProfile_rejectsFutureDateOfBirthBeforeProfileLookup() {
         HealthProfileUpdateRequest request = HealthProfileUpdateRequest.builder()
                 .fullName("Future")

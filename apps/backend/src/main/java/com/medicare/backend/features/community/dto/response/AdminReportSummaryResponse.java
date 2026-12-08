@@ -12,6 +12,11 @@ public class AdminReportSummaryResponse {
     private Long postId;
     private Long messageId;
     private Long commentId;
+    private Long articleId;
+    private Long articleCommentId;
+    private String articleTitle;
+    /** True once the reported article or article comment has been removed. */
+    private boolean contentRemoved;
     private String contentType;
     private Long reporterId;
     private String reporterName;

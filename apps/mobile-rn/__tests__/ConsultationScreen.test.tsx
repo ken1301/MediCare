@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { KeyboardAvoidingView, Text } from 'react-native';
 import {
   getConsultationMessages,
   provisionConsultationThread,
@@ -125,6 +125,18 @@ describe('consultation history', () => {
         node => node.props.children === 'Lịch sử tư vấn ở chế độ chỉ xem.',
       ),
     ).not.toHaveLength(0);
+  });
+
+  it('wraps the consultation room so the keyboard does not cover it', async () => {
+    (getConsultationMessages as jest.Mock).mockResolvedValue(
+      page([message(51)], 0, 1, 1),
+    );
+
+    const renderer = await renderScreen();
+
+    expect(renderer.root.findAllByType(KeyboardAvoidingView)).not.toHaveLength(
+      0,
+    );
   });
 
   it('shows the selected care profile and family in the consultation context', async () => {
@@ -313,5 +325,71 @@ describe('consultation history', () => {
       ),
     );
     expect(displayedMessages).toEqual(['Tin 48', 'Tin 49', 'Tin 50', 'Tin 51']);
+  });
+});
+
+describe('consultation connection', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    (provisionConsultationThread as jest.Mock).mockResolvedValue({
+      id: 12,
+      bookingRequestId: 203,
+      patientId: 1,
+      doctorId: 2,
+      status: 'ACTIVE',
+      readOnly: false,
+    });
+    (getConsultationMessages as jest.Mock).mockResolvedValue(
+      page([], 0, 0, 0),
+    );
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('keeps retrying after a drop and offers to reconnect now', async () => {
+    const renderer = await renderScreen();
+    const sockets = () => (ConsultationSocket as jest.Mock).mock.results;
+    const handlers = () =>
+      sockets()[sockets().length - 1].value.connect.mock.calls[0][2];
+
+    for (let attempt = 0; attempt < 7; attempt += 1) {
+      await ReactTestRenderer.act(async () => {
+        handlers().onDisconnected();
+        jest.advanceTimersByTime(30000);
+      });
+    }
+    expect(sockets().length).toBeGreaterThan(7);
+    expect(
+      renderer.root.findAll(
+        node =>
+          node.props.children ===
+          'Chưa kết nối được phòng tư vấn. Ứng dụng vẫn tự thử lại.',
+      ),
+    ).not.toHaveLength(0);
+
+    const before = sockets().length;
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Kết nối lại phòng tư vấn' })
+        .props.onPress();
+    });
+    expect(sockets().length).toBe(before + 1);
+    await ReactTestRenderer.act(async () => handlers().onConnected());
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Kết nối lại phòng tư vấn',
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('greets the doctor with a doctor-side hint in an empty room', async () => {
+    const renderer = await renderDoctorScreen({ id: 203 } as Booking);
+    expect(
+      renderer.root.findAll(
+        node =>
+          node.props.children ===
+          'Gửi lời chào và hỏi thêm về tình trạng của người bệnh.',
+      ),
+    ).not.toHaveLength(0);
   });
 });

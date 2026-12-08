@@ -35,6 +35,7 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { formatDisplayDateTime } from './localCalendarDate';
 
 type AdminUsersTab = 'users' | 'audit';
 type AdminAction =
@@ -53,11 +54,16 @@ const USER_PAGE_SIZE = 20;
 const AUDIT_PAGE_SIZE = 30;
 
 function displayName(user: AdminUserSummary) {
+  if (isDeleted(user.status)) return 'Tài khoản đã xóa';
   return user.fullName?.trim() || user.email;
 }
 
 function isBanned(status: string) {
   return status.toUpperCase() === 'BANNED';
+}
+
+function isDeleted(status: string) {
+  return status.toUpperCase() === 'DELETED';
 }
 
 function roleLabel(role: string) {
@@ -72,7 +78,26 @@ function roleLabel(role: string) {
 }
 
 function statusLabel(status: string) {
+  if (isDeleted(status)) return 'Đã xóa';
   return isBanned(status) ? 'Đã khóa' : 'Đang hoạt động';
+}
+
+/** The audit trail stores raw codes; show them as the rest of the screen does. */
+function auditValueLabel(value?: string | null) {
+  if (!value) return '—';
+  switch (value.toUpperCase()) {
+    case 'ACTIVE':
+    case 'BANNED':
+    case 'DELETED':
+      return statusLabel(value);
+    case 'USER':
+      return 'Người dùng';
+    case 'DOCTOR':
+    case 'ADMIN':
+      return roleLabel(value);
+    default:
+      return value;
+  }
 }
 
 function auditActionLabel(action: string) {
@@ -85,6 +110,8 @@ function auditActionLabel(action: string) {
       return 'Cấp quyền quản trị';
     case 'ADMIN_ROLE_REVOKED':
       return 'Gỡ quyền quản trị';
+    case 'ROLE_UPDATED':
+      return 'Đổi quyền';
     default:
       return 'Thay đổi người dùng';
   }
@@ -94,10 +121,7 @@ function formatDate(value?: string | null) {
   if (!value) return 'Không rõ thời gian';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('vi-VN', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  return formatDisplayDateTime(date);
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -595,7 +619,11 @@ export function AdminUsersScreen({
             const isCurrentAdmin = item.id === currentAdminId;
             const locked = isBanned(item.status);
             const busy = busyUserId === item.id;
-            const canChange = currentAdminIsKnown && !isCurrentAdmin && !busy;
+            const canChange =
+              currentAdminIsKnown &&
+              !isCurrentAdmin &&
+              !busy &&
+              !isDeleted(item.status);
             const canChangeRole =
               canChange && !locked && item.role.toUpperCase() !== 'DOCTOR';
             return (
@@ -817,6 +845,7 @@ function UserCard({
   onChangeRole: () => void;
 }) {
   const locked = isBanned(user.status);
+  const deleted = isDeleted(user.status);
   const doctor = user.role.toUpperCase() === 'DOCTOR';
   return (
     <View style={[styles.card, cardSurface(colors)]}>
@@ -868,8 +897,8 @@ function UserCard({
         <Badge
           colors={colors}
           label={statusLabel(user.status)}
-          background={locked ? '#FCEDEA' : '#E9F5EC'}
-          foreground={locked ? colors.error : colors.success}
+          background={locked || deleted ? colors.errorSoft : colors.successSoft}
+          foreground={locked || deleted ? colors.error : colors.success}
         />
         {isCurrentAdmin ? (
           <Badge
@@ -880,70 +909,76 @@ function UserCard({
           />
         ) : null}
       </View>
-      <View style={styles.userActions}>
-        <Pressable
-          accessibilityLabel={`${
-            locked ? 'Mở khóa' : 'Khóa'
-          } tài khoản của ${displayName(user)}`}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canChangeStatus }}
-          disabled={!canChangeStatus}
-          onPress={onChangeStatus}
-          style={({ pressed }) => [
-            styles.actionButton,
-            {
-              backgroundColor: locked ? colors.primary : '#FCEDEA',
-              borderColor: locked ? colors.primary : colors.error,
-            },
-            pressed && styles.pressed,
-            !canChangeStatus && styles.disabled,
-          ]}
-        >
-          <Text
-            style={[
-              styles.actionText,
-              { color: locked ? colors.onPrimary : colors.error },
-            ]}
-          >
-            {locked ? 'Mở khóa' : 'Khóa tài khoản'}
-          </Text>
-        </Pressable>
-        {doctor ? (
-          <View
-            style={[
-              styles.actionButton,
-              styles.actionDisabled,
-              { borderColor: colors.outline },
-            ]}
-          >
-            <Text style={[styles.actionText, { color: colors.textMuted }]}>
-              Quyền bác sĩ qua eKYC
-            </Text>
-          </View>
-        ) : (
+      {deleted ? (
+        <Text style={[styles.guardHint, { color: colors.textMuted }]}>
+          Tài khoản đã xóa, không thể khóa, mở khóa hay đổi quyền.
+        </Text>
+      ) : (
+        <View style={styles.userActions}>
           <Pressable
             accessibilityLabel={`${
-              user.role.toUpperCase() === 'ADMIN' ? 'Gỡ' : 'Cấp'
-            } quyền quản trị cho ${displayName(user)}`}
+              locked ? 'Mở khóa' : 'Khóa'
+            } tài khoản của ${displayName(user)}`}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !canChangeRole }}
-            disabled={!canChangeRole}
-            onPress={onChangeRole}
+            accessibilityState={{ disabled: !canChangeStatus }}
+            disabled={!canChangeStatus}
+            onPress={onChangeStatus}
             style={({ pressed }) => [
               styles.actionButton,
-              { borderColor: colors.primary },
+              {
+                backgroundColor: locked ? colors.primary : colors.errorSoft,
+                borderColor: locked ? colors.primary : colors.error,
+              },
               pressed && styles.pressed,
-              !canChangeRole && styles.disabled,
+              !canChangeStatus && styles.disabled,
             ]}
           >
-            <Text style={[styles.actionText, { color: colors.primary }]}>
-              {user.role.toUpperCase() === 'ADMIN'
-                ? 'Gỡ quyền admin'
-                : 'Cấp quyền admin'}
+            <Text
+              style={[
+                styles.actionText,
+                { color: locked ? colors.onPrimary : colors.error },
+              ]}
+            >
+              {locked ? 'Mở khóa' : 'Khóa tài khoản'}
             </Text>
           </Pressable>
-        )}
-      </View>
+          {doctor ? (
+            <View
+              style={[
+                styles.actionButton,
+                styles.actionDisabled,
+                { borderColor: colors.outline },
+              ]}
+            >
+              <Text style={[styles.actionText, { color: colors.textMuted }]}>
+                Quyền bác sĩ qua eKYC
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityLabel={`${
+                user.role.toUpperCase() === 'ADMIN' ? 'Gỡ' : 'Cấp'
+              } quyền quản trị cho ${displayName(user)}`}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canChangeRole }}
+              disabled={!canChangeRole}
+              onPress={onChangeRole}
+              style={({ pressed }) => [
+                styles.actionButton,
+                { borderColor: colors.primary },
+                pressed && styles.pressed,
+                !canChangeRole && styles.disabled,
+              ]}
+            >
+              <Text style={[styles.actionText, { color: colors.primary }]}>
+                {user.role.toUpperCase() === 'ADMIN'
+                  ? 'Gỡ quyền admin'
+                  : 'Cấp quyền admin'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {isCurrentAdmin ? (
         <Text style={[styles.guardHint, { color: colors.textMuted }]}>
           Không thể khóa hoặc hạ quyền tài khoản quản trị đang đăng nhập.
@@ -1005,14 +1040,18 @@ function AuditCard({
       <Text style={[styles.auditMeta, { color: colors.textSecondary }]}>
         Thực hiện bởi {item.actorName?.trim() || 'quản trị viên'}
       </Text>
-      {item.previousStatus || item.newStatus ? (
+      {(item.previousStatus || item.newStatus) &&
+      item.previousStatus !== item.newStatus ? (
         <Text style={[styles.auditMeta, { color: colors.textSecondary }]}>
-          Trạng thái: {item.previousStatus || '—'} → {item.newStatus || '—'}
+          Trạng thái: {auditValueLabel(item.previousStatus)} →{' '}
+          {auditValueLabel(item.newStatus)}
         </Text>
       ) : null}
-      {item.previousRole || item.newRole ? (
+      {(item.previousRole || item.newRole) &&
+      item.previousRole !== item.newRole ? (
         <Text style={[styles.auditMeta, { color: colors.textSecondary }]}>
-          Quyền: {item.previousRole || '—'} → {item.newRole || '—'}
+          Quyền: {auditValueLabel(item.previousRole)} →{' '}
+          {auditValueLabel(item.newRole)}
         </Text>
       ) : null}
       <Text style={[styles.auditReason, { color: colors.textSecondary }]}>

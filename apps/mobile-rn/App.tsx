@@ -7,7 +7,7 @@
 
 import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import type { Booking } from './src/api/booking';
 import { getMyFamilies } from './src/api/family';
@@ -41,8 +41,13 @@ import { OcrScreen } from './src/screens/OcrScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
 import { AdminEkycScreen } from './src/screens/AdminEkycScreen';
 import { AdminGroupsScreen } from './src/screens/AdminGroupsScreen';
+import { CommunityArticlesScreen } from './src/screens/CommunityArticlesScreen';
 import { AdminUsersScreen } from './src/screens/AdminUsersScreen';
 import { AdminTabBar } from './src/ui/AdminTabBar';
+import {
+  AdminCommunityTabs,
+  isAdminCommunitySection,
+} from './src/ui/AdminCommunityTabs';
 import { AdminHeader } from './src/ui/AdminHeader';
 import { NotificationScreen } from './src/screens/NotificationScreen';
 import { MedicalProfileScreen } from './src/screens/MedicalProfileScreen';
@@ -78,10 +83,11 @@ import {
 } from './src/navigation/backNavigation';
 
 const adminOverlayTitles = {
-  moderation: 'Kiểm duyệt nội dung',
+  moderation: 'Cộng đồng',
   ekyc: 'Duyệt hồ sơ bác sĩ',
-  groups: 'Hội nhóm',
+  groups: 'Cộng đồng',
   users: 'Người dùng',
+  articles: 'Cộng đồng',
 } as const;
 
 function App() {
@@ -95,7 +101,7 @@ function App() {
     'login',
   );
   const [adminOverlay, setAdminOverlay] = useState<
-    'moderation' | 'ekyc' | 'groups' | 'users' | null
+    'moderation' | 'ekyc' | 'groups' | 'users' | 'articles' | null
   >(null);
   const [isAdminLoggingOut, setAdminLoggingOut] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>('home');
@@ -122,6 +128,16 @@ function App() {
     name: string;
   } | null>(null);
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
+  // Cẩm nang → booking/doctor profile, and the article to come back to.
+  const [articleBooking, setArticleBooking] = useState<{
+    doctorId?: number;
+    note?: string;
+    profileDoctorId?: number;
+    articleId?: number;
+  } | null>(null);
+  const [pendingArticleId, setPendingArticleId] = useState<number | null>(
+    null,
+  );
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
   const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
   const [familyManageAction, setFamilyManageAction] = useState<
@@ -152,6 +168,19 @@ function App() {
   const medicalFamilyName = personalMedicalScope
     ? undefined
     : activeCareFamilyName;
+
+  const clearPendingArticle = useCallback(() => setPendingArticleId(null), []);
+
+  /** Leaves a booking or doctor profile opened from Cẩm nang, back to the article. */
+  const returnFromArticleBooking = useCallback(() => {
+    const articleId = articleBooking?.articleId;
+    setArticleBooking(null);
+    setActiveOverlay(null);
+    if (articleId) {
+      setPendingArticleId(articleId);
+      setActiveTab('community');
+    }
+  }, [articleBooking]);
 
   function closeMedicalSection() {
     setActiveOverlay(medicalReturn);
@@ -247,6 +276,14 @@ function App() {
           setNotificationGroupId(undefined);
           return true;
         }
+        if (
+          rootRoute === 'main' &&
+          articleBooking &&
+          (activeOverlay === 'booking' || activeOverlay === 'new-booking')
+        ) {
+          returnFromArticleBooking();
+          return true;
+        }
         if (rootRoute === 'main' && medicalReturn && activeOverlay !== 'ocr') {
           setActiveOverlay(medicalReturn);
           setMedicalReturn(null);
@@ -277,7 +314,9 @@ function App() {
     activeOverlay,
     activeTab,
     adminOverlay,
+    articleBooking,
     consultationReturnOverlay,
+    returnFromArticleBooking,
     medicalReturn,
     notificationGroupId,
     rootRoute,
@@ -403,6 +442,13 @@ function App() {
                 isLoggingOut={isAdminLoggingOut}
               />
             ) : null}
+            {isAdminCommunitySection(adminOverlay) ? (
+              <AdminCommunityTabs
+                colors={colors}
+                selected={adminOverlay}
+                onSelect={setAdminOverlay}
+              />
+            ) : null}
             <View style={styles.content}>
               {adminOverlay === 'moderation' ? (
                 <AdminModerationScreen
@@ -422,6 +468,13 @@ function App() {
                   colors={colors}
                   currentUserId={session.user.id}
                   onBack={() => setAdminOverlay(null)}
+                />
+              ) : adminOverlay === 'articles' ? (
+                <CommunityArticlesScreen
+                  accessToken={session.accessToken}
+                  colors={colors}
+                  role="ADMIN"
+                  onExploreGroups={() => setAdminOverlay('groups')}
                 />
               ) : adminOverlay === 'users' ? (
                 <AdminUsersScreen
@@ -444,20 +497,32 @@ function App() {
             </View>
             <AdminTabBar
               colors={colors}
-              selected={adminOverlay ?? 'dashboard'}
-              onSelect={tab =>
-                setAdminOverlay(tab === 'dashboard' ? null : tab)
+              selected={
+                isAdminCommunitySection(adminOverlay)
+                  ? 'community'
+                  : adminOverlay ?? 'dashboard'
               }
+              onSelect={tab => {
+                if (tab === 'community') {
+                  // Reports need action first; stay put if already in the tab.
+                  setAdminOverlay(current =>
+                    isAdminCommunitySection(current) ? current : 'moderation',
+                  );
+                } else {
+                  setAdminOverlay(tab === 'dashboard' ? null : tab);
+                }
+              }}
             />
           </View>
         ) : rootRoute === 'profile-setup' && session ? (
           <ProfileSetupScreen
             colors={colors}
             session={session}
-            onCompleted={async profileId => {
+            onCompleted={async (profileId, details) => {
               const updated = await persistCompletedProfile(
                 session.user,
                 profileId,
+                details,
               );
               setSession(current =>
                 current?.user.email === updated.user.email &&
@@ -505,6 +570,11 @@ function App() {
                     },
                     onSetOverlay: overlay => setActiveOverlay(overlay),
                     onSetGroupId: groupId => setNotificationGroupId(groupId),
+                    onSetArticleId: articleId => {
+                      setPendingArticleId(articleId);
+                      setActiveOverlay(null);
+                      setActiveTab('community');
+                    },
                     onSetConsultationBookingId: bookingId => {
                       setSelectedBookingId(bookingId);
                       setSelectedBookingContext(null);
@@ -591,10 +661,23 @@ function App() {
             ) : activeOverlay === 'booking' ||
               activeOverlay === 'new-booking' ? (
               <BookingScreen
-                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}`}
+                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}-${articleBooking?.doctorId ?? 0}-${articleBooking?.profileDoctorId ?? 0}`}
                 accessToken={session.accessToken}
                 colors={colors}
-                onBack={() => setActiveOverlay(null)}
+                onBack={
+                  articleBooking
+                    ? returnFromArticleBooking
+                    : () => setActiveOverlay(null)
+                }
+                initialDoctorId={articleBooking?.doctorId}
+                initialNote={articleBooking?.note}
+                initialDoctorProfileId={articleBooking?.profileDoctorId}
+                onOpenArticle={articleId => {
+                  setArticleBooking(null);
+                  setPendingArticleId(articleId);
+                  setActiveOverlay(null);
+                  setActiveTab('community');
+                }}
                 profileId={careProfile.profileId}
                 profileName={careProfile.fullName}
                 familyName={activeCareFamilyName}
@@ -859,6 +942,23 @@ function App() {
                     initialGroupId={notificationGroupId}
                     currentUserId={session.user.id}
                     role={session.user.role}
+                    initialArticleId={pendingArticleId}
+                    onInitialArticleHandled={clearPendingArticle}
+                    booking={{
+                      profileName: careProfile.fullName,
+                      canEdit: careProfile.canEdit,
+                    }}
+                    onBookDoctor={(doctorId, note, articleId) => {
+                      setArticleBooking({ doctorId, note, articleId });
+                      setActiveOverlay('new-booking');
+                    }}
+                    onOpenDoctorProfile={(doctorId, articleId) => {
+                      setArticleBooking({
+                        profileDoctorId: doctorId,
+                        articleId,
+                      });
+                      setActiveOverlay('booking');
+                    }}
                   />
                 )}
               </View>
@@ -956,9 +1056,11 @@ function openNotificationReference(
         | 'consultation'
         | 'growth'
         | 'medical-profile'
-        | 'doctor-verification',
+        | 'doctor-verification'
+        | 'family-manage',
     ) => void;
     onSetGroupId: (groupId: number | undefined) => void;
+    onSetArticleId: (articleId: number) => void;
     onSetConsultationBookingId: (bookingId: number) => void;
   },
 ) {
@@ -975,6 +1077,9 @@ function openNotificationReference(
       return;
     case 'family':
       actions.onSetTab('family');
+      return;
+    case 'family-manage':
+      actions.onSetOverlay('family-manage');
       return;
     case 'profile':
       actions.onSetTab('profile');
@@ -999,6 +1104,9 @@ function openNotificationReference(
       return;
     case 'group-post':
       actions.onSetTab('community');
+      return;
+    case 'article':
+      actions.onSetArticleId(decision.articleId);
       return;
     case 'consume':
     case 'unhandled':

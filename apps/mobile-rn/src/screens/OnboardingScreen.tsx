@@ -424,7 +424,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 3,
   },
-  previewChips: { flexDirection: 'row', gap: spacing.xs },
+  previewChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   previewChip: {
     ...typography.label,
     fontSize: 13,

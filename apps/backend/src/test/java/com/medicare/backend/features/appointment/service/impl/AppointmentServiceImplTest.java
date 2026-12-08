@@ -31,6 +31,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.never;
@@ -362,6 +363,32 @@ class AppointmentServiceImplTest {
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         verify(appointmentRepository, never()).save(appointment);
         verifyNoInteractions(bookingRequestRepository);
+    }
+
+    @Test
+    void completeAppointment_beforeTheVisitDay_isRejected() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        appointment.setAppointmentDate(Instant.now().plus(java.time.Duration.ofDays(2)));
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.completeAppointment(11L));
+
+        assertEquals(AppointmentStatus.SCHEDULED, appointment.getStatus());
+        verify(appointmentRepository, never()).save(appointment);
+    }
+
+    @Test
+    void updateNotes_beforeTheVisitDay_doesNotCompleteTheAppointment() {
+        Appointment appointment = appointment(AppointmentStatus.SCHEDULED);
+        appointment.setAppointmentDate(Instant.now().plus(java.time.Duration.ofDays(2)));
+        AppointmentNotesRequest request = AppointmentNotesRequest.builder().resultNotes("Kết quả").build();
+        when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
+
+        assertThrows(BadRequestException.class, () -> appointmentService.updateNotes(11L, request));
+
+        assertEquals(AppointmentStatus.SCHEDULED, appointment.getStatus());
+        assertNull(appointment.getResultNotes());
+        verify(appointmentRepository, never()).save(appointment);
     }
 
     @Test
@@ -758,7 +785,7 @@ class AppointmentServiceImplTest {
         profile.setId(7L);
         Appointment appointment = Appointment.builder()
                 .healthProfile(profile)
-                .appointmentDate(Instant.now().plusSeconds(3600))
+                .appointmentDate(Instant.now())
                 .status(status)
                 .build();
         appointment.setId(11L);

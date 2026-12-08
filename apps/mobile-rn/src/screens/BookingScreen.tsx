@@ -44,9 +44,10 @@ import {
   parseAppointmentDateTime,
   type AppointmentDateTimeInput,
 } from './appointmentDateTime';
-import { maskDisplayDate } from './localCalendarDate';
+import { formatDisplayDate, maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
+  preferredDateTime,
   preferredTimeNote,
   preferredTimes,
   requestTypeText,
@@ -103,6 +104,10 @@ export function BookingScreen({
   onChangePerson,
   onOpenConsultation,
   onOpenNotifications,
+  initialDoctorId,
+  initialNote,
+  initialDoctorProfileId,
+  onOpenArticle,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -123,6 +128,13 @@ export function BookingScreen({
   onChangePerson?: () => void;
   onOpenConsultation: (booking: Booking) => void;
   onOpenNotifications?: () => void;
+  /** Prefills the request form, e.g. "Đặt khám" from an article's author card. */
+  initialDoctorId?: number;
+  initialNote?: string;
+  /** Opens straight on this doctor's profile; Back then leaves the screen. */
+  initialDoctorProfileId?: number;
+  /** Opens one of the doctor's articles from the profile. */
+  onOpenArticle?: (articleId: number) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compact = width < 390 || fontScale >= 1.3;
@@ -143,25 +155,43 @@ export function BookingScreen({
   );
   const [selectedDoctorProfileId, setSelectedDoctorProfileId] = useState<
     number | null
-  >(null);
+  >(initialDoctorProfileId ?? null);
+  // The profile was the entry point, so Back goes to where the user came from.
+  const profileIsEntry = useRef(Boolean(initialDoctorProfileId));
   const [actionId, setActionId] = useState<number | null>(null);
   const [actionDraft, setActionDraft] = useState<BookingActionDraft | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  // Problems with the form stay beside the send button, where the user is.
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
-    emptyDraft(profileId),
+    emptyDraft(profileId, initialDoctorId, initialNote),
   );
+  const firstReset = useRef(true);
 
   useEffect(() => {
+    // The first run would only undo the initial state above.
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    profileIsEntry.current = false;
     setFormOpen(startWithRequest && canCreatePatientBooking);
     setSelectedDoctorProfileId(null);
-    setDraft(emptyDraft(profileId));
+    setDraft(emptyDraft(profileId, initialDoctorId, initialNote));
     setError(null);
     setCreated(false);
-  }, [canCreatePatientBooking, profileId, startWithRequest]);
+  }, [
+    canCreatePatientBooking,
+    initialDoctorId,
+    initialNote,
+    profileId,
+    startWithRequest,
+  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -241,6 +271,10 @@ export function BookingScreen({
     load();
   }, [load]);
 
+  useEffect(() => {
+    setSubmitError(null);
+  }, [draft.doctorId, draft.note, isFormOpen]);
+
   async function save() {
     if (
       !canCreatePatientBooking ||
@@ -252,12 +286,18 @@ export function BookingScreen({
       setError('Hồ sơ này không có quyền gửi yêu cầu tư vấn.');
       return;
     }
-    if (!draft.doctorId || !draft.healthProfileId || !draft.note.trim()) {
-      setError('Vui lòng chọn bác sĩ, hồ sơ và nhập nội dung tư vấn.');
+    if (!draft.doctorId) {
+      setSubmitError('Chọn một bác sĩ trước khi gửi yêu cầu.');
+      return;
+    }
+    if (!draft.note.trim()) {
+      setSubmitError(
+        'Nhập lý do khám, ví dụ triệu chứng và từ khi nào, để bác sĩ nắm tình hình.',
+      );
       return;
     }
     setSaving(true);
-    setError(null);
+    setSubmitError(null);
     try {
       await createBooking(accessToken, {
         ...draft,
@@ -274,10 +314,10 @@ export function BookingScreen({
       );
       await load();
     } catch (requestError) {
-      setError(
+      setSubmitError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể gửi yêu cầu tư vấn.',
+          : 'Không thể gửi yêu cầu tư vấn. Hãy thử lại.',
       );
     } finally {
       setSaving(false);
@@ -291,7 +331,7 @@ export function BookingScreen({
       action === 'reject' &&
       (!input?.reason.trim() || input.reason.trim().length > 2000)
     ) {
-      setError('Nhập lý do từ chối (tối đa 2000 ký tự).');
+      setActionError('Nhập lý do từ chối (tối đa 2000 ký tự).');
       return;
     }
     if (action === 'confirm' && !input) return;
@@ -304,11 +344,16 @@ export function BookingScreen({
       (!scheduledAt ||
         (item.requestType === 'OFFLINE_CLINIC' && !input?.location.trim()))
     ) {
-      setError('Chọn ngày giờ tương lai và nhập địa điểm nếu khám trực tiếp.');
+      setActionError(
+        item.requestType === 'OFFLINE_CLINIC'
+          ? 'Chọn ngày giờ trong tương lai và nhập địa điểm khám.'
+          : 'Chọn ngày giờ trong tương lai.',
+      );
       return;
     }
     setActionId(item.id);
     setError(null);
+    setActionError(null);
     try {
       if (action === 'approve') await approveBooking(accessToken, item.id);
       else if (action === 'reject')
@@ -329,30 +374,48 @@ export function BookingScreen({
       setActionDraft(null);
       await load();
     } catch (requestError) {
-      setError(
+      const message =
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể cập nhật yêu cầu tư vấn.',
-      );
+          : 'Không thể cập nhật yêu cầu tư vấn.';
+      // Errors from an open form show inside it; others at the top.
+      if (input) setActionError(message);
+      else setError(message);
     } finally {
       setActionId(null);
     }
   }
 
-  if (selectedDoctorProfileId !== null && canCreatePatientBooking) {
+  if (
+    selectedDoctorProfileId !== null &&
+    (canCreatePatientBooking || profileIsEntry.current)
+  ) {
     return (
       <DoctorProfileScreen
         accessToken={accessToken}
         doctorId={selectedDoctorProfileId}
         colors={colors}
-        onBack={() => setSelectedDoctorProfileId(null)}
-        onSelect={() => {
-          setDraft(current => ({
-            ...current,
-            doctorId: selectedDoctorProfileId,
-          }));
+        onBack={() => {
+          if (profileIsEntry.current && onBack) {
+            onBack();
+            return;
+          }
           setSelectedDoctorProfileId(null);
         }}
+        onSelect={
+          canCreatePatientBooking
+            ? () => {
+                profileIsEntry.current = false;
+                setDraft(current => ({
+                  ...current,
+                  doctorId: selectedDoctorProfileId,
+                }));
+                setSelectedDoctorProfileId(null);
+                setFormOpen(true);
+              }
+            : undefined
+        }
+        onOpenArticle={onOpenArticle}
       />
     );
   }
@@ -594,6 +657,10 @@ export function BookingScreen({
                       const scheduled = item.scheduledAt
                         ? new Date(item.scheduledAt)
                         : null;
+                      const preferred = preferredDateTime(
+                        item.preferredTimeNote,
+                      );
+                      setActionError(null);
                       setActionDraft({
                         bookingId: item.id,
                         type,
@@ -601,6 +668,8 @@ export function BookingScreen({
                         dateTime:
                           scheduled && scheduled.getTime() > Date.now()
                             ? formatAppointmentDateTime(scheduled)
+                            : preferred
+                            ? formatAppointmentDateTime(preferred)
                             : defaultAppointmentDateTime(),
                         location: item.confirmedLocation || '',
                         note: item.confirmedNote || '',
@@ -613,6 +682,7 @@ export function BookingScreen({
                       colors={colors}
                       booking={item}
                       draft={actionDraft}
+                      error={actionError}
                       busy={actionId !== null}
                       onChange={setActionDraft}
                       onCancel={() => setActionDraft(null)}
@@ -695,6 +765,7 @@ export function BookingScreen({
         <BookingSubmitBar
           colors={colors}
           draft={draft}
+          error={submitError}
           isSaving={isSaving}
           onSave={save}
         />
@@ -963,6 +1034,7 @@ function BookingForm({
           Ngày mong muốn
         </Text>
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.dayRow}
@@ -1066,11 +1138,13 @@ function BookingForm({
 function BookingSubmitBar({
   colors,
   draft,
+  error,
   isSaving,
   onSave,
 }: {
   colors: MediCareColors;
   draft: CreateBookingRequest;
+  error: string | null;
   isSaving: boolean;
   onSave: () => void;
 }) {
@@ -1090,6 +1164,15 @@ function BookingSubmitBar({
       >
         {summary}
       </Text>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.submitError, { color: colors.error }]}
+        >
+          {error}
+        </Text>
+      ) : null}
       <Pressable
         accessibilityLabel="Gửi yêu cầu tư vấn"
         accessibilityRole="button"
@@ -1533,6 +1616,7 @@ function BookingActionForm({
   colors,
   booking,
   draft,
+  error,
   busy,
   onChange,
   onCancel,
@@ -1541,6 +1625,7 @@ function BookingActionForm({
   colors: MediCareColors;
   booking: Booking;
   draft: BookingActionDraft;
+  error: string | null;
   busy: boolean;
   onChange: React.Dispatch<React.SetStateAction<BookingActionDraft | null>>;
   onCancel: () => void;
@@ -1664,6 +1749,15 @@ function BookingActionForm({
           </Text>
         </Pressable>
       </View>
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.submitError, { color: colors.error }]}
+        >
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -1720,12 +1814,16 @@ function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
     </View>
   );
 }
-function emptyDraft(profileId?: number | null): CreateBookingRequest {
+function emptyDraft(
+  profileId?: number | null,
+  doctorId?: number,
+  note?: string,
+): CreateBookingRequest {
   return {
-    doctorId: 0,
+    doctorId: doctorId || 0,
     healthProfileId: profileId || 0,
     requestType: 'ONLINE_CHAT',
-    note: '',
+    note: note || '',
   };
 }
 function statusLabel(status: string, isDoctor = false) {
@@ -1754,10 +1852,10 @@ function formatBookingDateTime(value: string) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? value
-    : `${parsed.toLocaleDateString('vi-VN')} · ${parsed.toLocaleTimeString(
-        'vi-VN',
-        { hour: '2-digit', minute: '2-digit' },
-      )}`;
+    : `${formatDisplayDate(parsed)} · ${parsed.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`;
 }
 type BookingDetail = { label: string; value: string; tone?: 'danger' };
 /** Everything about one request in a single label–value box, in reading order. */
@@ -1874,6 +1972,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   submitSummary: { ...typography.bodySmall, textAlign: 'center' },
+  submitError: { ...typography.bodySmall, textAlign: 'center' },
   formStack: { gap: spacing.md },
   formSection: { gap: spacing.xs },
   formSectionTitle: { ...typography.label },

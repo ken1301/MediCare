@@ -8,7 +8,19 @@ export type AdminReport = {
   postId?: number;
   messageId?: number;
   commentId?: number;
-  contentType: 'POST' | 'COMMENT' | 'MESSAGE' | string;
+  /** Cẩm nang targets: the article, and the comment when one was reported. */
+  articleId?: number;
+  articleCommentId?: number;
+  articleTitle?: string;
+  /** The article or comment was already removed (soft delete). */
+  contentRemoved?: boolean;
+  contentType:
+    | 'POST'
+    | 'COMMENT'
+    | 'MESSAGE'
+    | 'ARTICLE'
+    | 'ARTICLE_COMMENT'
+    | string;
   reporterId?: number;
   reporterName?: string;
   reporterEmail?: string;
@@ -43,7 +55,12 @@ export function deleteReportedContent(
   accessToken: string,
   report: Pick<
     AdminReport,
-    'contentType' | 'postId' | 'commentId' | 'messageId'
+    | 'contentType'
+    | 'postId'
+    | 'commentId'
+    | 'messageId'
+    | 'articleId'
+    | 'articleCommentId'
   >,
 ) {
   const path =
@@ -53,6 +70,10 @@ export function deleteReportedContent(
       ? `/admin/group-post-comments/${report.commentId}`
       : report.contentType === 'MESSAGE' && report.messageId
       ? `/admin/messages/${report.messageId}`
+      : report.contentType === 'ARTICLE_COMMENT' && report.articleCommentId
+      ? `/admin/comments/${report.articleCommentId}`
+      : report.contentType === 'ARTICLE' && report.articleId
+      ? `/admin/articles/${report.articleId}`
       : null;
   if (!path) {
     throw new Error('Báo cáo không có nội dung đích hợp lệ.');

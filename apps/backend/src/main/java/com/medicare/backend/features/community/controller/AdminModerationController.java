@@ -12,10 +12,12 @@ import com.medicare.backend.features.community.entity.GroupPost;
 import com.medicare.backend.features.community.entity.GroupPostComment;
 import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.enums.ReportStatus;
-import com.medicare.backend.features.community.repository.ArticleCommentRepository;
 import com.medicare.backend.features.community.repository.GroupPostCommentRepository;
 import com.medicare.backend.features.community.repository.ReportTicketRepository;
+import com.medicare.backend.features.community.service.ArticleService;
 import com.medicare.backend.features.community.service.CommunityKnowledgeService;
+import com.medicare.backend.features.community.service.impl.ArticleServiceImpl;
+import com.medicare.backend.features.community.entity.Article;
 import com.medicare.backend.features.auth.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -46,10 +48,10 @@ public class AdminModerationController {
     private static final int MAX_REPORT_PAGE_SIZE = 100;
 
     private final ReportTicketRepository reportTicketRepository;
-    private final ArticleCommentRepository articleCommentRepository;
     private final GroupChatMessageRepository groupChatMessageRepository;
     private final CommunityKnowledgeService communityKnowledgeService;
     private final GroupPostCommentRepository groupPostCommentRepository;
+    private final ArticleService articleService;
 
     @GetMapping("/reports")
     @Transactional(readOnly = true)
@@ -97,15 +99,17 @@ public class AdminModerationController {
         return ApiResponse.success("Đã xóa bài viết vi phạm", null);
     }
 
+    /** Article comment: soft delete so the report history keeps its target. */
     @DeleteMapping("/comments/{commentId}")
-    @Transactional
-    public ApiResponse<Void> deleteComment(
-            @PathVariable("commentId") Long commentId,
-            @AuthenticationPrincipal User currentAdmin) {
-        ArticleComment comment = articleCommentRepository.findById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("ArticleComment", commentId));
-        articleCommentRepository.delete(comment);
-        return ApiResponse.success("Đã xóa bình luận vi phạm", null);
+    public ApiResponse<Void> deleteComment(@PathVariable("commentId") Long commentId) {
+        articleService.deleteComment(commentId);
+        return ApiResponse.success("Đã gỡ bình luận vi phạm", null);
+    }
+
+    @DeleteMapping("/articles/{articleId}")
+    public ApiResponse<Void> deleteArticle(@PathVariable("articleId") Long articleId) {
+        articleService.deleteArticle(articleId);
+        return ApiResponse.success("Đã gỡ bài cẩm nang vi phạm", null);
     }
 
     @DeleteMapping("/group-post-comments/{commentId}")
@@ -192,6 +196,11 @@ public class AdminModerationController {
         GroupPost post = ticket.getReportedPost();
         GroupChatMessage message = ticket.getReportedChatMessage();
         GroupPostComment comment = ticket.getReportedComment();
+        Article article = ticket.getReportedArticle();
+        ArticleComment articleComment = ticket.getReportedArticleComment();
+        if (article != null || articleComment != null) {
+            return toArticleReportResponse(ticket, article, articleComment);
+        }
         return AdminReportSummaryResponse.builder()
                 .id(ticket.getId())
                 .postId(post != null ? post.getId() : null)
@@ -205,6 +214,32 @@ public class AdminModerationController {
                 .previewText(comment != null ? comment.getContent() : (message != null ? message.getContent() : (post != null ? post.getContent() : null)))
                 .previewImageUrl(post != null ? post.getImageUrl() : null)
                 .contentAuthorName(resolveContentAuthorName(post, message, comment))
+                .status(ticket.getStatus() != null ? ticket.getStatus().name() : ReportStatus.PENDING.name())
+                .createdAt(ticket.getCreatedAt())
+                .build();
+    }
+
+    private AdminReportSummaryResponse toArticleReportResponse(
+            ReportTicket ticket, Article article, ArticleComment articleComment) {
+        boolean isComment = articleComment != null;
+        User author = isComment ? articleComment.getAuthor() : article.getAuthor();
+        Article owner = isComment ? articleComment.getArticle() : article;
+        return AdminReportSummaryResponse.builder()
+                .id(ticket.getId())
+                .articleId(owner != null ? owner.getId() : null)
+                .articleCommentId(isComment ? articleComment.getId() : null)
+                .articleTitle(owner != null ? owner.getTitle() : null)
+                .contentType(isComment ? "ARTICLE_COMMENT" : "ARTICLE")
+                .reporterId(ticket.getReporter() != null ? ticket.getReporter().getId() : null)
+                .reporterName(ticket.getReporter() != null ? ticket.getReporter().getFullName() : null)
+                .reporterEmail(ticket.getReporter() != null ? ticket.getReporter().getEmail() : null)
+                .reason(ticket.getReason())
+                .previewText(isComment ? articleComment.getContent() : article.getContent())
+                .previewImageUrl(!isComment && article.getImageUrl() != null
+                        ? ArticleServiceImpl.publicImageUrl(article.getImageUrl()) : null)
+                .contentAuthorName(author != null ? author.getFullName() : null)
+                .contentRemoved(isComment ? articleComment.getDeletedAt() != null
+                        : article.getDeletedAt() != null)
                 .status(ticket.getStatus() != null ? ticket.getStatus().name() : ReportStatus.PENDING.name())
                 .createdAt(ticket.getCreatedAt())
                 .build();

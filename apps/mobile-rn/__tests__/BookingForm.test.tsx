@@ -37,6 +37,8 @@ const page = <T,>(content: T[]) => ({
   last: true,
 });
 
+afterEach(() => jest.clearAllMocks());
+
 async function press(
   renderer: ReactTestRenderer.ReactTestRenderer,
   accessibilityLabel: string,
@@ -116,4 +118,45 @@ it('sends the chosen format and preferred day and time with the request', async 
     note: 'Bé sốt nhẹ 2 ngày.',
     preferredTimeNote: `${day.label} · 10:30`,
   });
+});
+
+it('explains a missing reason beside the send button', async () => {
+  jest
+    .mocked(getDoctors)
+    .mockResolvedValue(
+      page([
+        { id: 4, email: 'a@x.test', fullName: 'BS. Trần Minh', specialty: '' },
+      ]),
+    );
+  jest.mocked(getPatientBookings).mockResolvedValue(page([]));
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <BookingScreen
+        accessToken="t"
+        colors={getColors('light')}
+        canEdit
+        role="USER"
+        profileId={7}
+        familyId={1}
+        profileName="Bé Na"
+        startWithRequest
+        onBack={jest.fn()}
+        onOpenConsultation={jest.fn()}
+      />,
+    );
+  });
+  await press(renderer, 'Chọn bác sĩ BS. Trần Minh');
+  await press(renderer, 'Gửi yêu cầu tư vấn');
+
+  expect(createBooking).not.toHaveBeenCalled();
+  const alert = renderer.root.find(
+    node =>
+      node.props.accessibilityRole === 'alert' &&
+      typeof node.props.children === 'string',
+  );
+  expect(alert.props.children).toContain('Nhập lý do khám');
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Thử lại' }),
+  ).toHaveLength(0);
 });

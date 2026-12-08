@@ -15,14 +15,13 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 
-export type AdminTab = 'dashboard' | 'users' | 'ekyc' | 'moderation' | 'groups';
+export type AdminTab = 'dashboard' | 'users' | 'ekyc' | 'community';
 
 const tabs = [
-  { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng', icon: 'chart' },
-  { id: 'users', label: 'Người dùng', shortLabel: 'Người', icon: 'family' },
-  { id: 'ekyc', label: 'Bác sĩ', shortLabel: 'Bác sĩ', icon: 'shield' },
-  { id: 'moderation', label: 'Kiểm duyệt', shortLabel: 'Duyệt', icon: 'flag' },
-  { id: 'groups', label: 'Hội nhóm', shortLabel: 'Nhóm', icon: 'community' },
+  { id: 'dashboard', label: 'Tổng quan', icon: 'chart' },
+  { id: 'users', label: 'Người dùng', icon: 'family' },
+  { id: 'ekyc', label: 'Bác sĩ', icon: 'shield' },
+  { id: 'community', label: 'Cộng đồng', icon: 'community' },
 ] as const;
 
 export function AdminTabBar({
@@ -35,8 +34,9 @@ export function AdminTabBar({
   onSelect: (tab: AdminTab) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const compact = width < 350 || fontScale >= 1.3;
-  const largeText = fontScale >= 1.8;
+  // Four tabs stay on one row even at 200% text; large text only shrinks the
+  // icon so the bar does not eat the screen.
+  const largeText = fontScale >= 1.8 || width < 320;
   return (
     <View
       style={[
@@ -86,7 +86,7 @@ export function AdminTabBar({
                 },
               ]}
             >
-              {compact ? tab.shortLabel : tab.label}
+              {tab.label}
             </Text>
           </Pressable>
         );
@@ -104,7 +104,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   largeTextBar: {
-    flexWrap: 'wrap',
     paddingTop: spacing.xxs,
     paddingBottom: spacing.xxs,
   },
@@ -117,13 +116,11 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
   },
   largeTextTab: {
-    flexBasis: '30%',
-    minHeight: 48,
-    flexDirection: 'row',
-    gap: spacing.xxs,
+    minHeight: 56,
+    gap: 0,
     paddingHorizontal: spacing.xxs,
   },
-  largeTextLabel: { flex: 1, minWidth: 0, maxWidth: '100%' },
+  largeTextLabel: { fontSize: 11 },
   iconWell: {
     width: 52,
     height: 28,
@@ -134,7 +131,7 @@ const styles = StyleSheet.create({
   largeTextIconWell: { width: 24, height: 24 },
   label: {
     ...typography.overline,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
     maxWidth: '100%',
     flexShrink: 1,

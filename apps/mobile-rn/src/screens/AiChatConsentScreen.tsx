@@ -396,8 +396,8 @@ export function AiChatConsentScreen({
         <Section title="Quyền của bạn" colors={colors}>
           <Text style={[styles.body, { color: colors.textSecondary }]}>
             Bạn có thể rút lại quyền bất cứ lúc nào. Khi rút quyền hồ sơ, ứng
-            dụng xóa ngữ cảnh và nội dung PROFILE khỏi màn hình ngay; yêu cầu
-            thu hồi máy chủ sẽ được xác nhận riêng.
+            dụng xóa ngay khỏi màn hình các câu trả lời có dùng hồ sơ; máy chủ
+            sẽ xác nhận việc thu hồi sau.
           </Text>
         </Section>
 

@@ -3,16 +3,11 @@ package com.medicare.backend.features.community.service;
 import com.medicare.backend.features.community.enums.GroupCreationRequestStatus;
 
 import com.medicare.backend.core.api.PageResponse;
-import com.medicare.backend.features.community.dto.request.CreateArticleCommentRequest;
-import com.medicare.backend.features.community.dto.request.CreateArticleRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupCreationRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostCommentRequest;
 import com.medicare.backend.features.community.dto.request.CreateGroupPostRequest;
 import com.medicare.backend.features.community.dto.request.ReportPostRequest;
 import com.medicare.backend.features.community.dto.request.UpdateGroupMemberRoleRequest;
-import com.medicare.backend.features.community.dto.response.ArticleCommentResponse;
-import com.medicare.backend.features.community.dto.response.ArticleLikeResponse;
-import com.medicare.backend.features.community.dto.response.ArticleResponse;
 import com.medicare.backend.features.community.dto.response.ChatGroupPreviewResponse;
 import com.medicare.backend.features.community.dto.response.ChatGroupResponse;
 import com.medicare.backend.features.community.dto.response.GroupCreationRequestResponse;
@@ -26,20 +21,6 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface CommunityKnowledgeService {
-    List<ArticleResponse> getArticles();
-
-    PageResponse<ArticleResponse> getArticlesPage(Pageable pageable);
-
-    ArticleResponse createArticle(CreateArticleRequest request);
-
-    ArticleLikeResponse toggleArticleLike(Long articleId);
-
-    List<ArticleCommentResponse> getArticleComments(Long articleId);
-
-    PageResponse<ArticleCommentResponse> getArticleCommentsPage(Long articleId, Pageable pageable);
-
-    ArticleCommentResponse createArticleComment(Long articleId, CreateArticleCommentRequest request);
-
     List<ChatGroupResponse> getChatGroups(String search, String category);
 
     List<ChatGroupResponse> getMyChatGroups(String search);
@@ -98,6 +79,12 @@ public interface CommunityKnowledgeService {
     PageResponse<GroupPostCommentResponse> getGroupPostComments(Long postId, org.springframework.data.domain.Pageable pageable);
 
     GroupPostCommentResponse createGroupPostComment(Long postId, CreateGroupPostCommentRequest request);
+
+    GroupPostCommentResponse updateGroupPostComment(Long commentId, CreateGroupPostCommentRequest request);
+
+    void deleteOwnGroupPostComment(Long commentId);
+
+    com.medicare.backend.features.community.dto.response.CommentLikeResponse toggleGroupPostCommentLike(Long commentId);
 
     List<GroupMemberResponse> getGroupMembers(Long groupId);
 

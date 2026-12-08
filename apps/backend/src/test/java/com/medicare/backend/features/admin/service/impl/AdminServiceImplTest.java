@@ -104,6 +104,25 @@ class AdminServiceImplTest {
     }
 
     @Test
+    void deletedAccounts_cannotBeUnlockedOrPromoted() {
+        User deleted = user(5L);
+        deleted.setEmail("deleted+5@invalid.medicare.local");
+        deleted.setIsActive(false);
+        when(userRepository.findById(5L)).thenReturn(Optional.of(deleted));
+        AdminUserStatusUpdateRequest unlock = new AdminUserStatusUpdateRequest();
+        unlock.setStatus("ACTIVE");
+        unlock.setReason("Thử mở lại");
+        AdminUserRoleUpdateRequest promote = new AdminUserRoleUpdateRequest();
+        promote.setRole("ADMIN");
+        promote.setReason("Thử cấp quyền");
+
+        assertThrows(BadRequestException.class, () -> adminService.updateUserStatus(5L, unlock, admin(1L)));
+        assertThrows(BadRequestException.class, () -> adminService.updateUserRole(5L, promote, admin(1L)));
+
+        verify(userRepository, never()).save(deleted);
+    }
+
+    @Test
     void updateUserStatus_rejectsSelfBan() {
         User admin = admin(1L);
         AdminUserStatusUpdateRequest request = new AdminUserStatusUpdateRequest();

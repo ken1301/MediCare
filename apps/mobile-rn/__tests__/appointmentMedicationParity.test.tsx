@@ -3,6 +3,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import { Alert } from 'react-native';
 import {
   assignAppointmentMember,
+  cancelAppointment,
   completeAppointment,
   getAppointments,
   updateAppointment,
@@ -205,7 +206,28 @@ describe('appointment and medication mutation parity', () => {
     ).toHaveLength(0);
   });
 
+  it('hides the result editor and the done button before the visit day', async () => {
+    const renderer = await renderAppointment();
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Ghi kết quả khám tại City Clinic',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Đánh dấu lịch hẹn đã khám',
+      }),
+    ).toHaveLength(0);
+  });
+
   it('saves examination result and warns that saving completes a scheduled visit', async () => {
+    const today = new Date();
+    today.setHours(8, 0, 0, 0);
+    (getAppointments as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      size: 50,
+      content: [{ ...appointment, appointmentDate: today.toISOString() }],
+    });
     const renderer = await renderAppointment();
     await ReactTestRenderer.act(() =>
       renderer.root
@@ -235,6 +257,37 @@ describe('appointment and medication mutation parity', () => {
       'Ổn định',
       9,
     );
+  });
+
+  it('cancels an appointment only after the user confirms', async () => {
+    (cancelAppointment as jest.Mock).mockResolvedValue(undefined);
+    const renderer = await renderAppointment();
+    const cancelButton = () =>
+      renderer.root.findByProps({
+        accessibilityLabel: 'Hủy lịch hẹn tại City Clinic',
+      });
+    let choice = 'Giữ lịch';
+    const alertSpy = jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.find(button => button.text === choice)?.onPress?.();
+      });
+
+    await ReactTestRenderer.act(async () => {
+      cancelButton().props.onPress();
+      await Promise.resolve();
+    });
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(cancelAppointment).not.toHaveBeenCalled();
+
+    choice = 'Hủy lịch';
+    await ReactTestRenderer.act(async () => {
+      cancelButton().props.onPress();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(cancelAppointment).toHaveBeenCalledWith('token', 17, 9);
+    alertSpy.mockRestore();
   });
 
   it('hides appointment mutations when the selected role is read-only', async () => {

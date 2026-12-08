@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { KeyboardAvoidingView, Text } from 'react-native';
 import { getFamilyChatMessages } from '../src/api/familyChat';
 import { FamilyChatScreen } from '../src/screens/FamilyChatScreen';
 import { getColors } from '../src/theme/tokens';
@@ -65,4 +65,30 @@ it('loads older family messages without losing the latest page', async () => {
       accessibilityLabel: 'Tải thêm tin nhắn cũ',
     }),
   ).toHaveLength(0);
+});
+
+it('keeps the message box above the keyboard', async () => {
+  (getFamilyChatMessages as jest.Mock).mockResolvedValue({
+    content: [],
+    last: true,
+  });
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <FamilyChatScreen
+        accessToken="test-token"
+        colors={colors}
+        currentUserId={1}
+        familyId={7}
+        familyName="Gia đình thử nghiệm"
+        onBack={jest.fn()}
+      />,
+    );
+  });
+
+  const [avoider] = renderer!.root.findAllByType(KeyboardAvoidingView);
+  expect(avoider).toBeDefined();
+  expect(
+    avoider.findAllByProps({ accessibilityLabel: 'Gửi tin nhắn gia đình' }),
+  ).not.toHaveLength(0);
 });

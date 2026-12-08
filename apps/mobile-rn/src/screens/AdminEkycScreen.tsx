@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -453,7 +454,7 @@ export function AdminEkycScreen({
 
       <Modal
         animationType="fade"
-        onRequestClose={() => setApproveTarget(null)}
+        onRequestClose={() => closeUnlessTyping(() => setApproveTarget(null))}
         transparent
         visible={approveTarget !== null}
       >
@@ -722,7 +723,7 @@ export function AdminEkycScreen({
 
       <Modal
         animationType="fade"
-        onRequestClose={() => setRejectTarget(null)}
+        onRequestClose={() => closeUnlessTyping(() => setRejectTarget(null))}
         transparent
         visible={rejectTarget !== null}
       >
@@ -1067,7 +1068,7 @@ function VerifiedDoctorCard({
       <View style={styles.revokeButton}>
         <ActionButton
           colors={colors}
-          label={busy ? 'Đang xử lý...' : 'Thu hồi quyền bác sĩ'}
+          label={busy ? 'Đang xử lý...' : 'Thu hồi bác sĩ'}
           variant="danger"
           disabled={busy}
           onPress={onRevoke}
@@ -1270,3 +1271,15 @@ const styles = StyleSheet.create({
   },
   previewImage: { width: '100%', height: 380, borderRadius: radius.sm },
 });
+
+/**
+ * Android's Back first hides the keyboard, as everywhere else in the app;
+ * only a second Back closes the review dialog and drops what was typed.
+ */
+function closeUnlessTyping(close: () => void) {
+  if (Keyboard.isVisible()) {
+    Keyboard.dismiss();
+    return;
+  }
+  close();
+}

@@ -13,6 +13,9 @@ import {
 } from 'react-native';
 import {
   createCommunityPostComment,
+  deleteCommunityPostComment,
+  toggleCommunityPostCommentLike,
+  updateCommunityPostComment,
   createCommunityPost,
   deleteCommunityPost,
   approveCommunityPost,
@@ -34,6 +37,7 @@ import {
   type CreateCommunityPostRequest,
 } from '../api/community';
 import type { AuthSession } from '../api/auth';
+import type { BookingContext } from '../components/articles/AuthorCardSheet';
 import { ApiError } from '../api/http';
 import {
   cardSurface,
@@ -50,7 +54,9 @@ import { GroupRequestScreen } from './GroupRequestScreen';
 import { GroupGovernanceScreen } from './GroupGovernanceScreen';
 import { GroupChatScreen } from './GroupChatScreen';
 import { CommunityReportDialog } from '../components/CommunityReportDialog';
+import { ActionSheet, type ActionSheetItem } from '../components/ActionSheet';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
+import { formatDisplayDate } from './localCalendarDate';
 
 function appendUniqueById<T extends { id: number }>(
   current: T[],
@@ -66,14 +72,27 @@ export function CommunityScreen({
   initialGroupId,
   currentUserId,
   role,
+  initialArticleId,
+  onInitialArticleHandled,
+  booking,
+  onBookDoctor,
+  onOpenDoctorProfile,
 }: {
   colors: MediCareColors;
   accessToken: string;
   initialGroupId?: number;
   currentUserId?: number;
   role: AuthSession['user']['role'];
+  /** Opens Cẩm nang on this article (from a notification or a return trip). */
+  initialArticleId?: number | null;
+  onInitialArticleHandled?: () => void;
+  booking?: BookingContext;
+  onBookDoctor?: (doctorId: number, note: string, articleId?: number) => void;
+  onOpenDoctorProfile?: (doctorId: number, articleId?: number) => void;
 }) {
-  const [section, setSection] = useState<'wiki' | 'groups'>('groups');
+  const [section, setSection] = useState<'wiki' | 'groups'>(
+    initialArticleId ? 'wiki' : 'groups',
+  );
   const [showGroupRequest, setShowGroupRequest] = useState(false);
   const [showGovernance, setShowGovernance] = useState(false);
   const [showGroupChat, setShowGroupChat] = useState(false);
@@ -338,6 +357,10 @@ export function CommunityScreen({
   useEffect(() => {
     loadGroups();
   }, [loadGroups]);
+
+  useEffect(() => {
+    if (initialArticleId) setSection('wiki');
+  }, [initialArticleId]);
   useEffect(() => {
     loadPosts();
   }, [loadPosts]);
@@ -685,6 +708,92 @@ export function CommunityScreen({
     }
   }
 
+  function patchGroupComment(
+    commentId: number,
+    patch: Partial<CommunityComment>,
+  ) {
+    setComments(current =>
+      current.map(item => (item.id === commentId ? { ...item, ...patch } : item)),
+    );
+  }
+
+  async function editComment(comment: CommunityComment, content: string) {
+    setCommentError(null);
+    try {
+      const updated = await updateCommunityPostComment(
+        accessToken,
+        comment.id,
+        content,
+      );
+      patchGroupComment(comment.id, {
+        content: updated.content,
+        editedAt: updated.editedAt,
+      });
+      return true;
+    } catch (requestError) {
+      setCommentError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể sửa bình luận.',
+      );
+      return false;
+    }
+  }
+
+  function confirmDeleteComment(comment: CommunityComment) {
+    Alert.alert('Xóa bình luận?', 'Bình luận sẽ không còn hiển thị.', [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          setCommentError(null);
+          try {
+            await deleteCommunityPostComment(accessToken, comment.id);
+            setComments(current =>
+              current.filter(item => item.id !== comment.id),
+            );
+            setPosts(current =>
+              current.map(post =>
+                post.id === comment.groupPostId
+                  ? {
+                      ...post,
+                      commentCount: Math.max(0, post.commentCount - 1),
+                    }
+                  : post,
+              ),
+            );
+          } catch (requestError) {
+            setCommentError(
+              requestError instanceof ApiError
+                ? requestError.message
+                : 'Không thể xóa bình luận.',
+            );
+          }
+        },
+      },
+    ]);
+  }
+
+  async function likeComment(comment: CommunityComment) {
+    try {
+      const result = await toggleCommunityPostCommentLike(
+        accessToken,
+        comment.id,
+      );
+      patchGroupComment(comment.id, {
+        likedByMe: result.likedByMe,
+        likeCount: result.likeCount,
+      });
+    } catch (requestError) {
+      setCommentError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Không thể cập nhật lượt thích.',
+      );
+    }
+  }
+
   if (showGroupRequest && role === 'DOCTOR') {
     return (
       <GroupRequestScreen
@@ -696,6 +805,20 @@ export function CommunityScreen({
         }}
       />
     );
+  }
+
+  /** Opens a doctor's group from the author card, joined or not. */
+  async function openGroupById(groupId: number) {
+    pendingInitialGroupId.current = groupId;
+    setSection('groups');
+    try {
+      const preview = await getCommunityGroupPreview(accessToken, groupId);
+      const nextMode = preview.joined ? 'mine' : 'discover';
+      if (nextMode === mode) loadGroups();
+      else setMode(nextMode);
+    } catch {
+      setMode('discover');
+    }
   }
 
   if (showGovernance && selectedGroup?.joined) {
@@ -746,6 +869,12 @@ export function CommunityScreen({
             setSection('groups');
             setMode('discover');
           }}
+          booking={booking}
+          onBookDoctor={onBookDoctor}
+          onOpenDoctorProfile={onOpenDoctorProfile}
+          onOpenGroup={openGroupById}
+          initialArticleId={initialArticleId}
+          onInitialArticleHandled={onInitialArticleHandled}
         />
       </View>
     );
@@ -838,7 +967,11 @@ export function CommunityScreen({
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Mở quản trị thành viên nhóm"
+                accessibilityLabel={
+                  role === 'ADMIN' || groupRole === 'HOST'
+                    ? 'Mở quản trị thành viên nhóm'
+                    : 'Xem thành viên nhóm'
+                }
                 onPress={() => setShowGovernance(true)}
                 style={[
                   styles.groupIconButton,
@@ -956,9 +1089,9 @@ export function CommunityScreen({
                 style={[styles.moderationHint, { color: colors.textSecondary }]}
               >
                 {groupRole === 'HOST'
-                  ? 'Quyền Host'
+                  ? 'Quyền trưởng nhóm'
                   : groupRole === 'MODERATOR'
-                  ? 'Quyền Moderator'
+                  ? 'Quyền điều hành'
                   : 'Quản trị viên'}
               </Text>
             </View>
@@ -1217,6 +1350,10 @@ export function CommunityScreen({
                     onReport={target =>
                       setReportTarget({ type: 'comment', id: target.id })
                     }
+                    onEdit={editComment}
+                    onDelete={confirmDeleteComment}
+                    onLike={likeComment}
+                    currentUserId={currentUserId}
                   />
                 ) : null}
               </React.Fragment>
@@ -1259,7 +1396,9 @@ export function CommunityScreen({
           />
         ) : null}
       </ScrollView>
-      {selectedGroup.joined && !isFormOpen ? (
+      {/* The review queue has its own buttons near the bottom edge, so the
+          floating button stays away while it is open. */}
+      {selectedGroup.joined && !isFormOpen && !isModerationOpen ? (
         <Pressable
           accessibilityLabel="Tạo bài viết"
           accessibilityRole="button"
@@ -1321,6 +1460,7 @@ function GroupLanding({
 }) {
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={styles.landingScroll}
       contentContainerStyle={styles.landingContent}
       showsVerticalScrollIndicator={false}
@@ -1609,6 +1749,7 @@ function PostForm({
           accessibilityLabel="Hủy soạn bài viết"
           accessibilityRole="button"
           onPress={onCancel}
+          style={styles.cancelButton}
         >
           <Text style={[styles.cancelText, { color: colors.textSecondary }]}>
             Hủy
@@ -1820,8 +1961,13 @@ function CommentsPanel({
   onSave,
   onLoadMore,
   onReport,
+  onEdit,
+  onDelete,
+  onLike,
+  currentUserId,
 }: {
   colors: MediCareColors;
+  currentUserId?: number;
   comments: CommunityComment[];
   draft: string;
   error: string | null;
@@ -1834,7 +1980,58 @@ function CommentsPanel({
   onSave: () => void;
   onLoadMore: () => void;
   onReport: (comment: CommunityComment) => void;
+  onEdit: (comment: CommunityComment, content: string) => Promise<boolean>;
+  onDelete: (comment: CommunityComment) => void;
+  onLike: (comment: CommunityComment) => void;
 }) {
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [isEditSaving, setEditSaving] = useState(false);
+  const [menu, setMenu] = useState<{
+    title: string;
+    items: ActionSheetItem[];
+  } | null>(null);
+
+  function openMenu(comment: CommunityComment, name: string) {
+    // Older servers send no flags: fall back to "report anyone but yourself".
+    const canReport =
+      comment.canReport ??
+      !(currentUserId != null && comment.authorId === currentUserId);
+    const items: ActionSheetItem[] = [];
+    if (comment.canEdit) {
+      items.push({
+        label: 'Sửa bình luận',
+        onPress: () => {
+          setEditingId(comment.id);
+          setEditDraft(comment.content);
+        },
+      });
+    }
+    if (comment.canDelete) {
+      items.push({
+        label: 'Xóa bình luận',
+        destructive: true,
+        onPress: () => onDelete(comment),
+      });
+    }
+    if (canReport) {
+      items.push({
+        label: 'Báo cáo bình luận',
+        onPress: () => onReport(comment),
+      });
+    }
+    setMenu({ title: `Bình luận của ${name}`, items });
+  }
+
+  async function saveEdit(comment: CommunityComment) {
+    const content = editDraft.trim();
+    if (!content || isEditSaving) return;
+    setEditSaving(true);
+    const saved = await onEdit(comment, content);
+    setEditSaving(false);
+    if (saved) setEditingId(null);
+  }
+
   return (
     <View
       style={[styles.commentsPanel, { backgroundColor: colors.surfaceLow }]}
@@ -1849,37 +2046,134 @@ function CommentsPanel({
         />
       ) : comments.length ? (
         <View style={styles.commentList}>
-          {comments.map(comment => (
-            <View key={comment.id} style={styles.commentItem}>
-              <Text
-                style={[styles.commentMeta, { color: colors.textSecondary }]}
-              >
-                {comment.authorName || 'Thành viên'} ·{' '}
-                {formatDate(comment.createdAt)}
-              </Text>
-              <Text style={[styles.commentText, { color: colors.text }]}>
-                {comment.content}
-              </Text>
-              <Pressable
-                accessibilityLabel={`Báo cáo bình luận của ${
-                  comment.authorName || 'thành viên'
-                }`}
-                accessibilityRole="button"
-                disabled={isSaving}
-                onPress={() => onReport(comment)}
-                style={styles.commentReportButton}
-              >
+          {comments.map(comment => {
+            const name = comment.authorName || 'Thành viên';
+            const liked = Boolean(comment.likedByMe);
+            const canReport =
+              comment.canReport ??
+              !(currentUserId != null && comment.authorId === currentUserId);
+            const hasMenu = Boolean(
+              comment.canEdit || comment.canDelete || canReport,
+            );
+            return (
+              <View key={comment.id} style={styles.commentItem}>
                 <Text
-                  style={[
-                    styles.commentReportText,
-                    { color: colors.textSecondary },
-                  ]}
+                  style={[styles.commentMeta, { color: colors.textSecondary }]}
                 >
-                  Báo cáo
+                  {name} · {formatDate(comment.createdAt)}
+                  {comment.editedAt ? ' · Đã chỉnh sửa' : ''}
                 </Text>
-              </Pressable>
-            </View>
-          ))}
+                {editingId === comment.id ? (
+                  <View style={styles.commentEdit}>
+                    <TextInput
+                      accessibilityLabel="Sửa nội dung bình luận nhóm"
+                      autoFocus
+                      multiline
+                      maxLength={2000}
+                      onChangeText={setEditDraft}
+                      style={[
+                        styles.commentInput,
+                        {
+                          backgroundColor: colors.background,
+                          borderColor: colors.outline,
+                          color: colors.text,
+                        },
+                      ]}
+                      value={editDraft}
+                    />
+                    <View style={styles.commentActions}>
+                      <Pressable
+                        accessibilityLabel="Hủy sửa bình luận"
+                        accessibilityRole="button"
+                        onPress={() => setEditingId(null)}
+                        style={styles.commentReportButton}
+                      >
+                        <Text
+                          style={[
+                            styles.commentReportText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          Hủy
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="Lưu bình luận đã sửa"
+                        accessibilityRole="button"
+                        accessibilityState={{
+                          disabled: isEditSaving || !editDraft.trim(),
+                        }}
+                        disabled={isEditSaving || !editDraft.trim()}
+                        onPress={() => saveEdit(comment)}
+                        style={styles.commentReportButton}
+                      >
+                        <Text
+                          style={[
+                            styles.commentReportText,
+                            { color: colors.primary },
+                          ]}
+                        >
+                          {isEditSaving ? 'Đang lưu…' : 'Lưu'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <Text style={[styles.commentText, { color: colors.text }]}>
+                    {comment.content}
+                  </Text>
+                )}
+                {editingId !== comment.id ? (
+                  <View style={styles.commentActions}>
+                    <Pressable
+                      accessibilityLabel={`${
+                        liked ? 'Bỏ thích' : 'Thích'
+                      } bình luận của ${name}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: liked }}
+                      onPress={() => onLike(comment)}
+                      style={styles.commentLikeButton}
+                    >
+                      <Glyph
+                        name={liked ? 'heart' : 'heartOutline'}
+                        color={liked ? colors.primary : colors.textSecondary}
+                        size={16}
+                      />
+                      {comment.likeCount ? (
+                        <Text
+                          style={[
+                            styles.commentReportText,
+                            {
+                              color: liked
+                                ? colors.primary
+                                : colors.textSecondary,
+                            },
+                          ]}
+                        >
+                          {comment.likeCount}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                    {hasMenu ? (
+                      <Pressable
+                        accessibilityLabel={`Tùy chọn bình luận của ${name}`}
+                        accessibilityRole="button"
+                        disabled={isSaving}
+                        onPress={() => openMenu(comment, name)}
+                        style={styles.commentLikeButton}
+                      >
+                        <Glyph
+                          name="more"
+                          color={colors.textSecondary}
+                          size={18}
+                        />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       ) : !error ? (
         <Text
@@ -1939,6 +2233,14 @@ function CommentsPanel({
           {isSaving ? 'Đang gửi...' : 'Gửi bình luận'}
         </Text>
       </Pressable>
+      {menu ? (
+        <ActionSheet
+          colors={colors}
+          title={menu.title}
+          items={menu.items}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -2059,9 +2361,7 @@ function postStatusChip(status: string | undefined, showPublished: boolean) {
 function formatDate(value?: string) {
   if (!value) return 'vừa xong';
   const parsed = Date.parse(value);
-  return Number.isFinite(parsed)
-    ? new Date(parsed).toLocaleDateString('vi-VN')
-    : value;
+  return Number.isFinite(parsed) ? formatDisplayDate(new Date(parsed)) : value;
 }
 
 const styles = StyleSheet.create({
@@ -2314,6 +2614,13 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   cancelText: typography.label,
+  cancelButton: {
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   saveButton: {
     minHeight: 48,
     borderRadius: radius.pill,
@@ -2454,6 +2761,21 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   commentReportText: typography.bodySmall,
+  commentActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  commentLikeButton: {
+    minWidth: 48,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xxs,
+  },
+  commentEdit: { gap: spacing.xs },
   commentSaveButton: {
     minHeight: 48,
     borderRadius: radius.pill,

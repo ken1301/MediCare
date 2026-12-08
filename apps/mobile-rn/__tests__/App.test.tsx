@@ -51,6 +51,20 @@ jest.mock('../src/screens/AdminLandingScreen', () => ({
     return ReactRuntime.createElement(NativeText, null, 'RN admin root');
   },
 }));
+jest.mock('../src/screens/CommunityArticlesScreen', () => ({
+  CommunityArticlesScreen: ({ role }: { role: string }) => {
+    const ReactRuntime = require('react');
+    const { Text: NativeText } = require('react-native');
+    return ReactRuntime.createElement(NativeText, null, `RN articles ${role}`);
+  },
+}));
+jest.mock('../src/screens/AdminModerationScreen', () => ({
+  AdminModerationScreen: () => {
+    const ReactRuntime = require('react');
+    const { Text: NativeText } = require('react-native');
+    return ReactRuntime.createElement(NativeText, null, 'RN admin moderation');
+  },
+}));
 jest.mock('../src/screens/ProfileSetupScreen', () => ({
   ProfileSetupScreen: () => {
     const ReactRuntime = require('react');
@@ -134,6 +148,58 @@ describe('App root routing', () => {
     const renderer = await renderSettledApp();
     expect(hasRootText(renderer, 'RN admin root')).toBe(true);
     expect(hasRootText(renderer, 'RN main root')).toBe(false);
+  });
+
+  it('groups reports, groups and articles under one admin Cộng đồng tab', async () => {
+    mockHasCompletedOnboarding = true;
+    mockStoredSession = {
+      ...userSession,
+      user: { ...userSession.user, role: 'ADMIN' },
+    };
+    const renderer = await renderSettledApp();
+    const findTab = (label: string) =>
+      renderer.root.find(
+        node =>
+          node.props.accessibilityLabel === label &&
+          node.props.accessibilityRole === 'tab' &&
+          typeof node.props.onPress === 'function',
+      );
+    const press = async (label: string) => {
+      await ReactTestRenderer.act(async () => {
+        findTab(label).props.onPress();
+      });
+    };
+    const adminTabLabels = renderer.root
+      .findAll(
+        node =>
+          node.props.accessibilityRole === 'tab' &&
+          typeof node.props.onPress === 'function' &&
+          String(node.props.accessibilityLabel).startsWith('Quản trị: '),
+      )
+      .map(node => node.props.accessibilityLabel);
+    expect(adminTabLabels).toEqual([
+      'Quản trị: Tổng quan',
+      'Quản trị: Người dùng',
+      'Quản trị: Bác sĩ',
+      'Quản trị: Cộng đồng',
+    ]);
+
+    await press('Quản trị: Cộng đồng');
+    expect(hasRootText(renderer, 'RN admin moderation')).toBe(true);
+    expect(findTab('Cộng đồng: Báo cáo').props.accessibilityState).toEqual({
+      selected: true,
+    });
+
+    await press('Cộng đồng: Cẩm nang');
+    expect(hasRootText(renderer, 'RN articles ADMIN')).toBe(true);
+
+    // Tapping the active bottom tab again keeps the chosen section.
+    await press('Quản trị: Cộng đồng');
+    expect(hasRootText(renderer, 'RN articles ADMIN')).toBe(true);
+
+    await press('Quản trị: Tổng quan');
+    expect(hasRootText(renderer, 'RN admin root')).toBe(true);
+    expect(() => findTab('Cộng đồng: Báo cáo')).toThrow();
   });
 
   it('routes a complete USER session to the main shell', async () => {

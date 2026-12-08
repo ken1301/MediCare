@@ -171,6 +171,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
         if (family == null && !Boolean.TRUE.equals(savedProfile.getIsChild())) {
             provisionViewGrants(savedProfile, user);
         }
+        syncAccountFromPersonalProfile(savedProfile);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(savedProfile));
     }
 
@@ -281,6 +282,7 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());
+        syncAccountFromPersonalProfile(updatedProfile);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(updatedProfile));
     }
 
@@ -314,7 +316,27 @@ public class HealthProfileServiceImpl implements HealthProfileService {
 
         HealthProfile updatedProfile = healthProfileRepository.save(healthProfile);
         saveHeightAndWeight(updatedProfile, request.getHeight(), request.getWeight());
+        syncAccountFromPersonalProfile(updatedProfile);
         return enrichWithHeightAndWeight(healthProfileMapper.toResponse(updatedProfile));
+    }
+
+    /**
+     * The personal profile and the account describe the same person, so the
+     * account keeps the name, birth date and gender entered on the profile.
+     */
+    private void syncAccountFromPersonalProfile(HealthProfile profile) {
+        User owner = profile.getUser();
+        if (owner == null || profile.getFamily() != null || Boolean.TRUE.equals(profile.getIsChild())) {
+            return;
+        }
+        owner.setFullName(profile.getFullName());
+        if (profile.getDateOfBirth() != null) {
+            owner.setDateOfBirth(profile.getDateOfBirth());
+        }
+        if (profile.getGender() != null) {
+            owner.setGender(profile.getGender());
+        }
+        userRepository.save(owner);
     }
 
     @Override

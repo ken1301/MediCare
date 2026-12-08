@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +33,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 function getConsultationContactName(booking: Booking) {
   const contactName = booking.contactFullName?.trim();
@@ -82,6 +86,9 @@ export function ConsultationScreen({
   const reconnectAttempt = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionGeneration = useRef(0);
+  const liveThread = useRef<ConsultationThread | null>(null);
+  const isConnectedRef = useRef(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -128,20 +135,22 @@ export function ConsultationScreen({
         onConnected: () => {
           if (generation !== connectionGeneration.current) return;
           reconnectAttempt.current = 0;
+          isConnectedRef.current = true;
           setConnected(true);
           setError(null);
         },
         onDisconnected: () => {
           if (generation !== connectionGeneration.current) return;
+          isConnectedRef.current = false;
           setConnected(false);
-          if (reconnectAttempt.current >= 5) {
-            setError(
-              'Không thể kết nối phòng tư vấn. Hãy quay lại và thử lại.',
-            );
-            return;
-          }
-          setError(current => current || 'Mất kết nối. Đang thử lại...');
-          const delay = 1000 * 2 ** reconnectAttempt.current;
+          // Keep trying while the room is open: quick retries first, then
+          // every 30 seconds, so the room comes back once the network does.
+          setError(
+            reconnectAttempt.current >= 5
+              ? 'Chưa kết nối được phòng tư vấn. Ứng dụng vẫn tự thử lại.'
+              : 'Mất kết nối. Đang thử lại...',
+          );
+          const delay = Math.min(30000, 1000 * 2 ** reconnectAttempt.current);
           reconnectAttempt.current += 1;
           reconnectTimer.current = setTimeout(
             () => connect(nextThread, generation),
@@ -168,6 +177,9 @@ export function ConsultationScreen({
     let active = true;
     const generation = ++connectionGeneration.current;
     reconnectAttempt.current = 0;
+    isConnectedRef.current = false;
+    liveThread.current = null;
+    setLoading(true);
     setConnected(false);
     setReadOnly(false);
     setError(null);
@@ -190,7 +202,10 @@ export function ConsultationScreen({
         setHasOlderMessages(page.page + 1 < page.totalPages);
         setNextOlderPage(page.page + 1);
         setLoading(false);
-        if (nextThread.readOnly !== true) connect(nextThread, generation);
+        if (nextThread.readOnly !== true) {
+          liveThread.current = nextThread;
+          connect(nextThread, generation);
+        }
       } catch (requestError) {
         if (!active || generation !== connectionGeneration.current) return;
         setError(
@@ -210,7 +225,27 @@ export function ConsultationScreen({
       socketRef.current?.disconnect();
       socketRef.current = null;
     };
-  }, [accessToken, bookingId, connect]);
+  }, [accessToken, bookingId, connect, reloadKey]);
+
+  const reconnectNow = useCallback(() => {
+    const current = liveThread.current;
+    if (!current) {
+      setReloadKey(key => key + 1);
+      return;
+    }
+    if (isConnectedRef.current) return;
+    reconnectAttempt.current = 0;
+    setError('Đang kết nối lại...');
+    connect(current, connectionGeneration.current);
+  }, [connect]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' && liveThread.current && !isConnectedRef.current)
+        reconnectNow();
+    });
+    return () => subscription.remove();
+  }, [reconnectNow]);
 
   async function loadOlderMessages() {
     if (!thread || isLoadingOlder || !hasOlderMessages) return;
@@ -255,7 +290,10 @@ export function ConsultationScreen({
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.container, { backgroundColor: colors.background }]}
+    >
       <View style={styles.header}>
         <Pressable
           accessibilityLabel="Quay lại"
@@ -287,12 +325,26 @@ export function ConsultationScreen({
         </View>
       </View>
       {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.error, { color: colors.error }]}
-        >
-          {error}
-        </Text>
+        <View style={styles.errorRow}>
+          <Text
+            accessibilityRole="alert"
+            style={[styles.error, { color: colors.error }]}
+          >
+            {error}
+          </Text>
+          {!isConnected && !isReadOnly ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kết nối lại phòng tư vấn"
+              onPress={reconnectNow}
+              style={styles.retryButton}
+            >
+              <Text style={[styles.loadOlderText, { color: colors.primary }]}>
+                Kết nối lại
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       {bookingContext ? (
         <View
@@ -340,7 +392,7 @@ export function ConsultationScreen({
       {isLoading ? (
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : !thread ? (
-        <Empty colors={colors} />
+        <Empty colors={colors} role={role} />
       ) : (
         <>
           {isReadOnly ? (
@@ -368,7 +420,7 @@ export function ConsultationScreen({
               </Pressable>
             ) : null}
             {messages.length === 0 ? (
-              <Empty colors={colors} />
+              <Empty colors={colors} role={role} />
             ) : (
               messages.map((message, index) => {
                 const previous = messages[index - 1];
@@ -444,7 +496,7 @@ export function ConsultationScreen({
           ) : null}
         </>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -520,17 +572,25 @@ function formatMessageTime(value: string) {
     : `${date.toLocaleTimeString('vi-VN', {
         hour: '2-digit',
         minute: '2-digit',
-      })} · ${date.toLocaleDateString('vi-VN')}`;
+      })} · ${formatDisplayDate(date)}`;
 }
 
-function Empty({ colors }: { colors: MediCareColors }) {
+function Empty({
+  colors,
+  role,
+}: {
+  colors: MediCareColors;
+  role: AuthSession['user']['role'];
+}) {
   return (
     <View style={[styles.empty, cardSurface(colors)]}>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>
         Chưa có tin nhắn
       </Text>
       <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-        Bắt đầu cuộc trò chuyện với bác sĩ.
+        {role === 'DOCTOR'
+          ? 'Gửi lời chào và hỏi thêm về tình trạng của người bệnh.'
+          : 'Bắt đầu cuộc trò chuyện với bác sĩ.'}
       </Text>
     </View>
   );
@@ -566,7 +626,19 @@ const styles = StyleSheet.create({
   contextLabel: typography.overline,
   contextName: typography.label,
   contextDetail: typography.bodySmall,
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    paddingRight: spacing.lg,
+  },
+  retryButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
   error: {
+    flex: 1,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
     ...typography.bodySmall,

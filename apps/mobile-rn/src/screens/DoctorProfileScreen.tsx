@@ -11,6 +11,7 @@ import {
   getDoctorPublicProfile,
   type DoctorPublicProfile,
 } from '../api/booking';
+import { getArticles, type Article } from '../api/articles';
 import { ApiError } from '../api/http';
 import {
   radius,
@@ -19,6 +20,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDate } from './localCalendarDate';
 
 export function DoctorProfileScreen({
   accessToken,
@@ -26,14 +28,18 @@ export function DoctorProfileScreen({
   colors,
   onBack,
   onSelect,
+  onOpenArticle,
 }: {
   accessToken: string;
   doctorId: number;
   colors: MediCareColors;
   onBack: () => void;
   onSelect?: () => void;
+  /** Shows the doctor's latest articles; tapping one opens it in Cẩm nang. */
+  onOpenArticle?: (articleId: number) => void;
 }) {
   const [doctor, setDoctor] = useState<DoctorPublicProfile | null>(null);
+  const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(async () => {
@@ -55,6 +61,20 @@ export function DoctorProfileScreen({
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    let active = true;
+    // The articles are extra context: the profile still works without them.
+    getArticles(accessToken, 0, doctorId)
+      .then(page => {
+        if (active) setArticles(page.content.slice(0, 3));
+      })
+      .catch(() => {
+        if (active) setArticles([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [accessToken, doctorId]);
 
   return (
     <ScrollView
@@ -158,11 +178,63 @@ export function DoctorProfileScreen({
             {doctor.verifiedAt ? (
               <Row
                 label="Ngày duyệt hồ sơ"
-                value={new Date(doctor.verifiedAt).toLocaleDateString('vi-VN')}
+                value={formatDisplayDate(new Date(doctor.verifiedAt))}
                 colors={colors}
               />
             ) : null}
           </View>
+          {articles.length ? (
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text
+                accessibilityRole="header"
+                style={[styles.section, { color: colors.text }]}
+              >
+                Bài cẩm nang của bác sĩ
+              </Text>
+              {articles.map(article => (
+                <Pressable
+                  key={article.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Đọc bài ${article.title}`}
+                  disabled={!onOpenArticle}
+                  onPress={() => onOpenArticle?.(article.id)}
+                  style={({ pressed }) => [
+                    styles.articleRow,
+                    { borderTopColor: colors.divider },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Glyph name="book" color={colors.primary} size={20} />
+                  <View style={styles.heroCopy}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.articleTitle, { color: colors.text }]}
+                    >
+                      {article.title}
+                    </Text>
+                    {article.createdAt ? (
+                      <Text
+                        style={[
+                          styles.status,
+                          { color: colors.textSecondary },
+                        ]}
+                      >
+                        {formatDisplayDate(new Date(article.createdAt))}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {onSelect && doctor.isVerified ? (
             <Pressable
               accessibilityRole="button"
@@ -255,4 +327,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   selectText: typography.label,
+  articleRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: spacing.xs,
+  },
+  articleTitle: { ...typography.label, flexShrink: 1 },
+  pressed: { opacity: 0.7 },
 });

@@ -161,9 +161,9 @@ describe('ADMIN user management screen', () => {
         .props.onPress();
     });
 
-    expect(
-      renderer.root.findByType(KeyboardAvoidingView).props.behavior,
-    ).toBe('padding');
+    expect(renderer.root.findByType(KeyboardAvoidingView).props.behavior).toBe(
+      'padding',
+    );
     const heading = renderer.root.findByProps({
       accessibilityRole: 'header',
       children: 'Gỡ quyền quản trị',
@@ -279,6 +279,39 @@ describe('ADMIN user management screen', () => {
             : node.props.children === 'Tài khoản vi phạm quy định'),
       ),
     ).not.toHaveLength(0);
+    const textOf = (node: ReactTestRenderer.ReactTestInstance) =>
+      [node.props.children].flat(Infinity).join('');
+    const statusLine = renderer.root
+      .findAll(node => node.type === Text)
+      .map(textOf)
+      .find(text => text.startsWith('Trạng thái:'));
+    expect(statusLine).toBe('Trạng thái: Đang hoạt động → Đã khóa');
+  });
+
+  it('shows a deleted account without lock or role actions', async () => {
+    (getAdminUsers as jest.Mock).mockResolvedValue(
+      page([
+        {
+          id: 30,
+          email: 'deleted+30@invalid.medicare.local',
+          fullName: 'Deleted user',
+          role: 'USER',
+          status: 'DELETED',
+        },
+      ]),
+    );
+    const renderer = await renderScreen();
+
+    expect(
+      renderer.root.findAllByProps({ children: 'Tài khoản đã xóa' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAll(
+        node =>
+          typeof node.props.accessibilityLabel === 'string' &&
+          /^(Mở khóa|Khóa|Cấp|Gỡ) /.test(node.props.accessibilityLabel),
+      ),
+    ).toHaveLength(0);
   });
 
   it('applies a name or email search submitted from the keyboard', async () => {
