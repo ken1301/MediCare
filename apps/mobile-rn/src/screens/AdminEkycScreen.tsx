@@ -1068,7 +1068,7 @@ function VerifiedDoctorCard({
       <View style={styles.revokeButton}>
         <ActionButton
           colors={colors}
-          label={busy ? 'Đang xử lý...' : 'Thu hồi quyền bác sĩ'}
+          label={busy ? 'Đang xử lý...' : 'Thu hồi bác sĩ'}
           variant="danger"
           disabled={busy}
           onPress={onRevoke}

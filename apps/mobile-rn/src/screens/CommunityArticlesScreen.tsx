@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -20,12 +20,15 @@ import {
 import type { UserRole } from '../api/auth';
 import { ApiError } from '../api/http';
 import {
+  cardSurface,
   radius,
   spacing,
   typography,
   type MediCareColors,
 } from '../theme/tokens';
+import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 import { Glyph } from '../ui/Glyph';
+import { formatRelativeTime } from '../ui/relativeTime';
 import { formatDisplayDate } from './localCalendarDate';
 
 export function CommunityArticlesScreen({
@@ -57,6 +60,7 @@ export function CommunityArticlesScreen({
   const [draftContent, setDraftContent] = useState('');
   const [draftTags, setDraftTags] = useState('');
   const [saving, setSaving] = useState(false);
+  const commentInput = useRef<React.ElementRef<typeof TextInput> | null>(null);
   const canPublish = role === 'DOCTOR' || role === 'ADMIN';
   const selectedId = selected?.id;
 
@@ -223,6 +227,11 @@ export function CommunityArticlesScreen({
     }
   }
 
+  function openArticle(article: Article) {
+    setSelected(article);
+    setError(null);
+  }
+
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -231,228 +240,265 @@ export function CommunityArticlesScreen({
     >
       {selected ? (
         <>
-          <Button
-            label="Quay lại cẩm nang"
-            colors={colors}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại cẩm nang"
             onPress={() => {
               setSelected(null);
               setError(null);
             }}
-          />
-          <View
-            style={[
-              styles.articleDetail,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
+            style={({ pressed }) => [styles.backRow, pressed && styles.pressed]}
           >
-            <Text style={[styles.detailTitle, { color: colors.text }]}>
-              {selected.title}
+            <Glyph name="arrowLeft" color={colors.primary} size={20} />
+            <Text style={[styles.backText, { color: colors.primary }]}>
+              Cẩm nang
             </Text>
-            <View style={styles.detailByline}>
-              <Text style={[styles.detailAuthor, { color: colors.text }]}>
-                {selected.authorName || 'MediCare'}
-              </Text>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                {dateLabel(selected.createdAt)}
-              </Text>
-              {selected.authorSpecialty ? (
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  {selected.authorSpecialty}
-                </Text>
-              ) : null}
-            </View>
-            {tagsOf(selected.tags).length ? (
-              <View style={styles.tagList}>
-                {tagsOf(selected.tags).map(tag => (
-                  <Text
-                    key={tag}
-                    numberOfLines={1}
-                    style={[
-                      styles.tag,
-                      {
-                        backgroundColor: colors.primarySoft,
-                        color: colors.primary,
-                      },
-                    ]}
-                  >
-                    #{tag}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-            <Text style={[styles.detailBody, { color: colors.text }]}>
-              {selected.content}
-            </Text>
-          </View>
-          <Button
-            label={`${selected.likedByMe ? 'Bỏ thích' : 'Thích'} · ${
-              selected.likeCount
-            }`}
+          </Pressable>
+          <ArticlePost
+            article={selected}
             colors={colors}
-            disabled={busyId === selected.id}
-            onPress={() => like(selected)}
+            expanded
+            likeBusy={busyId === selected.id}
+            onLike={() => like(selected)}
+            onComment={() => commentInput.current?.focus()}
           />
-          <View style={styles.commentsHeading}>
-            <Text style={[styles.section, { color: colors.text }]}>
+          <View style={[styles.commentsPanel, cardSurface(colors)]}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.section, { color: colors.text }]}
+            >
               Bình luận
+              {selected.commentCount ? ` (${selected.commentCount})` : ''}
             </Text>
-            <Text style={[styles.meta, { color: colors.textSecondary }]}>
-              {selected.commentCount}
-            </Text>
-          </View>
-          {commentsLoading && !comments.length ? (
-            <ActivityIndicator color={colors.primary} />
-          ) : null}
-          {!commentsLoading && !comments.length && !error ? (
-            <View
-              style={[
-                styles.emptyComments,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.commentAuthor, { color: colors.text }]}>
-                Chưa có bình luận
-              </Text>
+            {commentsLoading && !comments.length ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : null}
+            {!commentsLoading && !comments.length && !error ? (
               <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                Hãy là người đầu tiên chia sẻ thêm.
+                Chưa có bình luận. Hãy là người đầu tiên chia sẻ thêm.
               </Text>
+            ) : null}
+            {comments.map(comment => {
+              const name = comment.authorName?.trim() || 'Thành viên';
+              return (
+                <View key={comment.id} style={styles.commentRow}>
+                  <Avatar name={name} colors={colors} size={32} />
+                  <View style={styles.commentBody}>
+                    <View
+                      style={[
+                        styles.commentBubble,
+                        { backgroundColor: colors.surfaceMuted },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={[styles.commentAuthor, { color: colors.text }]}
+                      >
+                        {name}
+                      </Text>
+                      <Text
+                        style={[styles.commentText, { color: colors.text }]}
+                      >
+                        {comment.content}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[styles.commentTime, { color: colors.textMuted }]}
+                    >
+                      {timeLabel(comment.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            })}
+            {moreComments ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tải thêm bình luận"
+                accessibilityState={{ disabled: commentsLoading }}
+                disabled={commentsLoading}
+                onPress={loadMoreComments}
+                style={[styles.linkButton, commentsLoading && styles.disabled]}
+              >
+                <Text style={[styles.linkText, { color: colors.primary }]}>
+                  Xem thêm bình luận
+                </Text>
+              </Pressable>
+            ) : null}
+            <View style={styles.composerRow}>
+              <TextInput
+                ref={commentInput}
+                accessibilityLabel="Nội dung bình luận cẩm nang"
+                placeholder="Viết bình luận…"
+                placeholderTextColor={colors.textMuted}
+                value={commentDraft}
+                onChangeText={setCommentDraft}
+                multiline
+                maxLength={2000}
+                style={[
+                  styles.commentInput,
+                  {
+                    color: colors.text,
+                    backgroundColor: colors.surfaceMuted,
+                  },
+                ]}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Gửi bình luận cẩm nang"
+                accessibilityState={{
+                  disabled: saving || !commentDraft.trim(),
+                }}
+                disabled={saving || !commentDraft.trim()}
+                onPress={sendComment}
+                style={[
+                  styles.sendButton,
+                  { backgroundColor: colors.primary },
+                  (saving || !commentDraft.trim()) && styles.disabled,
+                ]}
+              >
+                {saving ? (
+                  <ActivityIndicator color={colors.onPrimary} size="small" />
+                ) : (
+                  <Glyph name="arrowRight" color={colors.onPrimary} size={20} />
+                )}
+              </Pressable>
             </View>
-          ) : null}
-          {comments.map(comment => (
-            <View
-              key={comment.id}
-              style={[
-                styles.comment,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text style={[styles.commentAuthor, { color: colors.text }]}>
-                {comment.authorName || 'Thành viên'}
-              </Text>
-              <Text style={[styles.body, { color: colors.text }]}>
-                {comment.content}
-              </Text>
-              <Text style={[styles.meta, { color: colors.textMuted }]}>
-                {dateLabel(comment.createdAt)}
-              </Text>
-            </View>
-          ))}
-          {moreComments ? (
-            <Button
-              label="Tải thêm bình luận"
-              colors={colors}
-              disabled={commentsLoading}
-              onPress={loadMoreComments}
-            />
-          ) : null}
-          <TextInput
-            accessibilityLabel="Nội dung bình luận cẩm nang"
-            placeholder="Viết bình luận"
-            placeholderTextColor={colors.textMuted}
-            value={commentDraft}
-            onChangeText={setCommentDraft}
-            multiline
-            maxLength={2000}
-            style={[
-              styles.input,
-              styles.commentInput,
-              {
-                color: colors.text,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-              },
-            ]}
-          />
-          <Button
-            label="Gửi bình luận cẩm nang"
-            colors={colors}
-            disabled={saving || !commentDraft.trim()}
-            onPress={sendComment}
-          />
+          </View>
         </>
       ) : (
         <>
           <View style={styles.header}>
-            <View style={styles.flex}>
-              <Text style={[styles.title, { color: colors.text }]}>
-                Cẩm nang sức khỏe
-              </Text>
-              <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                Bài viết từ cộng đồng MediCare
-              </Text>
-            </View>
-            <Glyph name="community" color={colors.primary} size={28} />
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, { color: colors.text }]}
+            >
+              Cẩm nang sức khỏe
+            </Text>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Bài viết từ bác sĩ và đội ngũ MediCare
+            </Text>
           </View>
           {canPublish ? (
-            <Button
-              label={compose ? 'Đóng form bài viết' : 'Viết bài cẩm nang'}
-              colors={colors}
-              onPress={() => setCompose(!compose)}
-            />
-          ) : null}
-          {compose && canPublish ? (
-            <View
-              style={[
-                styles.compose,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <TextInput
-                accessibilityLabel="Tiêu đề bài cẩm nang"
-                placeholder="Tiêu đề"
-                placeholderTextColor={colors.textMuted}
-                value={draftTitle}
-                onChangeText={setDraftTitle}
-                maxLength={200}
-                style={[
-                  styles.input,
-                  { color: colors.text, borderColor: colors.border },
-                ]}
-              />
-              <TextInput
-                accessibilityLabel="Nội dung bài cẩm nang"
-                placeholder="Nội dung"
-                placeholderTextColor={colors.textMuted}
-                value={draftContent}
-                onChangeText={setDraftContent}
-                multiline
-                maxLength={20000}
-                style={[
-                  styles.input,
-                  styles.articleInput,
-                  { color: colors.text, borderColor: colors.border },
-                ]}
-              />
-              <TextInput
-                accessibilityLabel="Thẻ bài cẩm nang"
-                placeholder="Thẻ (không bắt buộc)"
-                placeholderTextColor={colors.textMuted}
-                value={draftTags}
-                onChangeText={setDraftTags}
-                maxLength={500}
-                style={[
-                  styles.input,
-                  { color: colors.text, borderColor: colors.border },
-                ]}
-              />
-              <Button
-                label="Đăng bài cẩm nang"
-                colors={colors}
-                disabled={saving || !draftTitle.trim() || !draftContent.trim()}
-                onPress={publish}
-              />
+            <View style={[styles.composeCard, cardSurface(colors)]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  compose ? 'Đóng form bài viết' : 'Viết bài cẩm nang'
+                }
+                accessibilityState={{ expanded: compose }}
+                onPress={() => setCompose(!compose)}
+                style={styles.composeTrigger}
+              >
+                <View
+                  style={[
+                    styles.composeIcon,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Glyph
+                    name={compose ? 'check' : 'plus'}
+                    color={colors.primary}
+                    size={20}
+                  />
+                </View>
+                <View
+                  style={[
+                    styles.composePrompt,
+                    { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.meta, { color: colors.textSecondary }]}
+                  >
+                    {compose
+                      ? 'Đóng khung soạn bài'
+                      : 'Chia sẻ kiến thức sức khỏe…'}
+                  </Text>
+                </View>
+              </Pressable>
+              {compose ? (
+                <View style={styles.composeForm}>
+                  <TextInput
+                    accessibilityLabel="Tiêu đề bài cẩm nang"
+                    placeholder="Tiêu đề"
+                    placeholderTextColor={colors.textMuted}
+                    value={draftTitle}
+                    onChangeText={setDraftTitle}
+                    maxLength={200}
+                    style={[
+                      styles.input,
+                      {
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                      },
+                    ]}
+                  />
+                  <TextInput
+                    accessibilityLabel="Nội dung bài cẩm nang"
+                    placeholder="Nội dung"
+                    placeholderTextColor={colors.textMuted}
+                    value={draftContent}
+                    onChangeText={setDraftContent}
+                    multiline
+                    maxLength={20000}
+                    style={[
+                      styles.input,
+                      styles.articleInput,
+                      {
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                      },
+                    ]}
+                  />
+                  <TextInput
+                    accessibilityLabel="Thẻ bài cẩm nang"
+                    placeholder="Thẻ, cách nhau bằng dấu phẩy (không bắt buộc)"
+                    placeholderTextColor={colors.textMuted}
+                    value={draftTags}
+                    onChangeText={setDraftTags}
+                    maxLength={500}
+                    style={[
+                      styles.input,
+                      {
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                      },
+                    ]}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Đăng bài cẩm nang"
+                    accessibilityState={{
+                      disabled:
+                        saving || !draftTitle.trim() || !draftContent.trim(),
+                    }}
+                    disabled={
+                      saving || !draftTitle.trim() || !draftContent.trim()
+                    }
+                    onPress={publish}
+                    style={[
+                      styles.primaryButton,
+                      { backgroundColor: colors.primary },
+                      (saving || !draftTitle.trim() || !draftContent.trim()) &&
+                        styles.disabled,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.primaryButtonText,
+                        { color: colors.onPrimary },
+                      ]}
+                    >
+                      {saving ? 'Đang đăng…' : 'Đăng bài'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           ) : null}
           {loading && !articles.length ? (
@@ -464,24 +510,16 @@ export function CommunityArticlesScreen({
             </View>
           ) : null}
           {!loading && !error && !articles.length ? (
-            <View
-              style={[
-                styles.empty,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
+            <View style={[styles.empty, cardSurface(colors)]}>
               <View
                 style={[
                   styles.emptyIcon,
                   { backgroundColor: colors.primarySoft },
                 ]}
               >
-                <Glyph name="community" color={colors.primary} size={26} />
+                <Glyph name="book" color={colors.primary} size={26} />
               </View>
-              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+              <Text style={[styles.section, { color: colors.text }]}>
                 Chưa có bài viết
               </Text>
               <Text
@@ -501,75 +539,21 @@ export function CommunityArticlesScreen({
             </View>
           ) : null}
           {articles.map(article => (
-            <Pressable
+            <ArticlePost
               key={article.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Đọc bài ${article.title}`}
-              accessibilityHint="Mở nội dung đầy đủ và phần bình luận."
-              onPress={() => {
-                setSelected(article);
-                setError(null);
-              }}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                },
-              ]}
-            >
-              <Text
-                numberOfLines={2}
-                style={[styles.cardTitle, { color: colors.text }]}
-              >
-                {article.title}
-              </Text>
-              <Text
-                numberOfLines={2}
-                style={[styles.meta, { color: colors.textSecondary }]}
-              >
-                {article.authorName || 'MediCare'} ·{' '}
-                {dateLabel(article.createdAt)}
-              </Text>
-              <Text
-                numberOfLines={3}
-                style={[styles.preview, { color: colors.textSecondary }]}
-              >
-                {article.content}
-              </Text>
-              {tagsOf(article.tags).length ? (
-                <View style={styles.tagList}>
-                  {tagsOf(article.tags).map(tag => (
-                    <Text
-                      key={tag}
-                      numberOfLines={1}
-                      style={[
-                        styles.tag,
-                        {
-                          backgroundColor: colors.primarySoft,
-                          color: colors.primary,
-                        },
-                      ]}
-                    >
-                      #{tag}
-                    </Text>
-                  ))}
-                </View>
-              ) : null}
-              <View style={styles.articleStats}>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  {article.likeCount} lượt thích
-                </Text>
-                <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                  {article.commentCount} bình luận
-                </Text>
-              </View>
-            </Pressable>
+              article={article}
+              colors={colors}
+              likeBusy={busyId === article.id}
+              onOpen={() => openArticle(article)}
+              onLike={() => like(article)}
+              onComment={() => openArticle(article)}
+            />
           ))}
           {hasMore ? (
             <Button
               label="Tải thêm bài viết"
               colors={colors}
+              align="center"
               disabled={loading}
               onPress={() => load(page + 1)}
             />
@@ -595,6 +579,204 @@ export function CommunityArticlesScreen({
         </View>
       ) : null}
     </ScrollView>
+  );
+}
+
+/**
+ * One article laid out like a social feed post: author row, title and text,
+ * tags, a counts line, then Thích / Bình luận actions under a divider.
+ * In the feed the text is clamped and tapping it opens the full article.
+ */
+function ArticlePost({
+  article,
+  colors,
+  expanded = false,
+  likeBusy,
+  onOpen,
+  onLike,
+  onComment,
+}: {
+  article: Article;
+  colors: MediCareColors;
+  expanded?: boolean;
+  likeBusy: boolean;
+  onOpen?: () => void;
+  onLike: () => void;
+  onComment: () => void;
+}) {
+  const author = article.authorName?.trim() || 'MediCare';
+  const byline = [roleLabel(article), timeLabel(article.createdAt)]
+    .filter(Boolean)
+    .join(' · ');
+  const tags = tagsOf(article.tags);
+  const clamped = !expanded && article.content.length > 180;
+  const liked = article.likedByMe;
+  const likeTone = liked ? colors.primary : colors.textSecondary;
+
+  const text = (
+    <>
+      <Text
+        style={[
+          expanded ? styles.detailTitle : styles.postTitle,
+          { color: colors.text },
+        ]}
+      >
+        {article.title}
+      </Text>
+      <Text
+        numberOfLines={expanded ? undefined : 4}
+        style={[styles.postText, { color: colors.text }]}
+      >
+        {article.content}
+      </Text>
+      {clamped ? (
+        <Text style={[styles.linkText, { color: colors.textSecondary }]}>
+          Xem thêm
+        </Text>
+      ) : null}
+    </>
+  );
+
+  return (
+    <View style={[styles.post, cardSurface(colors)]}>
+      <View style={styles.postHeader}>
+        <Avatar name={author} colors={colors} size={40} />
+        <View style={styles.flex}>
+          <View style={styles.authorLine}>
+            <Text
+              numberOfLines={1}
+              style={[styles.authorName, { color: colors.text }]}
+            >
+              {author}
+            </Text>
+            {article.authorRole === 'DOCTOR' ? (
+              <Glyph name="shield" color={colors.primary} size={16} />
+            ) : null}
+          </View>
+          <Text
+            numberOfLines={2}
+            style={[styles.byline, { color: colors.textMuted }]}
+          >
+            {byline}
+          </Text>
+        </View>
+      </View>
+      {onOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Đọc bài ${article.title}`}
+          accessibilityHint="Mở nội dung đầy đủ và phần bình luận."
+          onPress={onOpen}
+          style={({ pressed }) => [styles.postBody, pressed && styles.pressed]}
+        >
+          {text}
+        </Pressable>
+      ) : (
+        <View style={styles.postBody}>{text}</View>
+      )}
+      {tags.length ? (
+        <View style={styles.tagList}>
+          {tags.map(tag => (
+            <Text
+              key={tag}
+              numberOfLines={1}
+              style={[
+                styles.tag,
+                { backgroundColor: colors.primarySoft, color: colors.primary },
+              ]}
+            >
+              #{tag}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {article.likeCount || article.commentCount ? (
+        <View style={styles.statsRow}>
+          {article.likeCount ? (
+            <View style={styles.likeStat}>
+              <View
+                style={[styles.likeBadge, { backgroundColor: colors.primary }]}
+              >
+                <Glyph name="heart" color={colors.onPrimary} size={11} />
+              </View>
+              <Text style={[styles.byline, { color: colors.textSecondary }]}>
+                {article.likeCount}
+              </Text>
+            </View>
+          ) : (
+            <View />
+          )}
+          {article.commentCount ? (
+            <Text style={[styles.byline, { color: colors.textSecondary }]}>
+              {article.commentCount} bình luận
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={[styles.actionRow, { borderTopColor: colors.border }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${liked ? 'Bỏ thích' : 'Thích'} bài ${
+            article.title
+          }`}
+          accessibilityState={{ selected: liked, disabled: likeBusy }}
+          disabled={likeBusy}
+          onPress={onLike}
+          style={({ pressed }) => [
+            styles.action,
+            (pressed || likeBusy) && styles.pressed,
+          ]}
+        >
+          <Glyph
+            name={liked ? 'heart' : 'heartOutline'}
+            color={likeTone}
+            size={20}
+          />
+          <Text style={[styles.actionText, { color: likeTone }]}>Thích</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Bình luận bài ${article.title}`}
+          onPress={onComment}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+        >
+          <Glyph name="messages" color={colors.textSecondary} size={19} />
+          <Text style={[styles.actionText, { color: colors.textSecondary }]}>
+            Bình luận
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function Avatar({
+  name,
+  colors,
+  size,
+}: {
+  name: string;
+  colors: MediCareColors;
+  size: number;
+}) {
+  return (
+    <View
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          backgroundColor: colors.primarySoft,
+        },
+      ]}
+    >
+      <Text
+        maxFontSizeMultiplier={AVATAR_TEXT_MAX_SCALE}
+        style={[styles.avatarText, { color: colors.primary }]}
+      >
+        {name.charAt(0).toLocaleUpperCase('vi-VN')}
+      </Text>
+    </View>
   );
 }
 
@@ -631,6 +813,13 @@ function Button({
     </Pressable>
   );
 }
+function roleLabel(article: Article) {
+  if (article.authorRole === 'ADMIN') return 'Quản trị viên';
+  if (article.authorRole === 'DOCTOR') {
+    return article.authorSpecialty?.trim() || 'Bác sĩ';
+  }
+  return article.authorSpecialty?.trim() || '';
+}
 function tagsOf(value?: string) {
   const tags = (value || '')
     .split(',')
@@ -638,12 +827,12 @@ function tagsOf(value?: string) {
     .filter(Boolean);
   return [...new Set(tags)].slice(0, 4);
 }
-function dateLabel(value?: string) {
-  if (!value) return 'Không rõ ngày';
+function timeLabel(value?: string) {
+  const relative = formatRelativeTime(value);
+  if (relative) return relative;
+  if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? 'Không rõ ngày'
-    : formatDisplayDate(date);
+  return Number.isNaN(date.getTime()) ? '' : formatDisplayDate(date);
 }
 function messageOf(cause: unknown, fallback: string) {
   return cause instanceof ApiError ? cause.message : fallback;
@@ -652,67 +841,170 @@ function messageOf(cause: unknown, fallback: string) {
 const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
-    padding: spacing.lg,
+    padding: spacing.md,
     paddingBottom: spacing.xl,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  header: { gap: spacing.xxs, paddingHorizontal: spacing.xxs },
   flex: { flex: 1, minWidth: 0 },
   title: typography.title,
   section: typography.section,
-  cardTitle: { ...typography.section, flexShrink: 1 },
   meta: { ...typography.bodySmall, flexShrink: 1 },
-  body: { ...typography.body, lineHeight: 24 },
-  preview: { ...typography.bodySmall, lineHeight: 21 },
-  detailTitle: { ...typography.headline, flexShrink: 1 },
-  detailByline: { gap: spacing.xxs },
-  detailAuthor: { ...typography.label, flexShrink: 1 },
-  detailBody: { ...typography.body, lineHeight: 25, flexShrink: 1 },
-  articleDetail: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.5 },
+  backRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'flex-start',
+    paddingRight: spacing.sm,
+  },
+  backText: typography.label,
+  composeCard: { padding: spacing.sm, gap: spacing.sm },
+  composeTrigger: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
   },
-  tagList: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  composeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  composePrompt: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    justifyContent: 'center',
+  },
+  composeForm: { gap: spacing.sm },
+  post: { overflow: 'hidden' },
+  postHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+  },
+  authorLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  authorName: { ...typography.label, fontSize: 15, flexShrink: 1 },
+  byline: { ...typography.bodySmall, fontSize: 13, lineHeight: 18 },
+  avatar: {
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: typography.label,
+  postBody: {
+    gap: spacing.xxs,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
+  postTitle: { ...typography.section, flexShrink: 1 },
+  detailTitle: { ...typography.headline, flexShrink: 1 },
+  postText: { ...typography.body, flexShrink: 1 },
+  linkText: typography.label,
+  tagList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+  },
   tag: {
-    ...typography.overline,
-    borderRadius: radius.sm,
+    ...typography.bodySmall,
+    fontSize: 12,
+    lineHeight: 16,
+    borderRadius: radius.pill,
     overflow: 'hidden',
-    paddingHorizontal: spacing.xs,
-    paddingVertical: spacing.xxs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
     flexShrink: 1,
     maxWidth: '100%',
   },
-  articleStats: {
+  statsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
-  commentsHeading: {
+  likeStat: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxs },
+  likeBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    borderTopWidth: 1,
+    marginTop: spacing.sm,
+    marginHorizontal: spacing.md,
+  },
+  action: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.xs,
   },
-  emptyComments: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    gap: spacing.xxs,
+  actionText: typography.label,
+  commentsPanel: { padding: spacing.md, gap: spacing.sm },
+  commentRow: { flexDirection: 'row', gap: spacing.xs },
+  commentBody: { flex: 1, minWidth: 0, gap: 2 },
+  commentBubble: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  card: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
+  commentAuthor: { ...typography.label, fontSize: 13, lineHeight: 18 },
+  commentText: { ...typography.bodySmall, fontSize: 15, lineHeight: 21 },
+  commentTime: {
+    ...typography.bodySmall,
+    fontSize: 12,
+    lineHeight: 16,
+    paddingHorizontal: spacing.sm,
+  },
+  linkButton: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     gap: spacing.xs,
+    paddingTop: spacing.xs,
   },
-  comment: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    padding: spacing.sm,
-    gap: spacing.xs,
+  commentInput: {
+    ...typography.body,
+    flex: 1,
+    minHeight: 48,
+    maxHeight: 140,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'center',
   },
-  commentAuthor: typography.label,
+  sendButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   button: {
     minHeight: 48,
     borderWidth: 1,
@@ -723,7 +1015,15 @@ const styles = StyleSheet.create({
   },
   buttonCentered: { alignSelf: 'center' },
   buttonText: typography.label,
-  disabled: { opacity: 0.5 },
+  primaryButton: {
+    minHeight: 48,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  primaryButtonText: typography.label,
   input: {
     ...typography.body,
     minHeight: 48,
@@ -732,14 +1032,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     textAlignVertical: 'top',
   },
-  commentInput: { minHeight: 80 },
   articleInput: { minHeight: 160 },
-  compose: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
   loadingState: {
     alignItems: 'center',
     gap: spacing.xs,
@@ -747,10 +1040,7 @@ const styles = StyleSheet.create({
   },
   empty: {
     alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: radius.md,
     gap: spacing.sm,
-    marginTop: spacing.xs,
     padding: spacing.md,
   },
   emptyIcon: {
@@ -760,7 +1050,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptyTitle: typography.section,
   emptyDescription: {
     ...typography.bodySmall,
     maxWidth: 280,
