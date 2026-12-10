@@ -57,9 +57,8 @@ from the repository root:
 ```
 
 It installs the local debug APK, configures reverse ports `8080` and `8081`,
-and launches `com.example.medicare.rn`. Follow
-`RN_DEVICE_UAT_CHECKLIST.md` for auth, role routing, P0 visual parity,
-WebSocket, Google Sign-In and hardware Back evidence. OCR remains source-only
+and launches `com.example.medicare.rn`. The latest device test record is
+`../../docs/RN_FULL_REGRESSION_2026-12-07.md`. OCR remains source-only
 and disabled during the separate AI/OCR development phase. Use
 `Capture-RnDeviceEvidence.ps1` only after manually preparing a named UI state;
 the captured directory is ignored and contains no logcat or API bodies.
@@ -75,6 +74,4 @@ from the local backend tests.
 ## Project references
 
 - Repository-level local procedure: `../../RN_LOCAL_RUNBOOK.md`
-- Device acceptance matrix: `../../RN_DEVICE_UAT_CHECKLIST.md`
-- Baseline and parity contract: `../../RN_V2_PARITY_BASELINE.md`
-- Current execution status: `../../PROJECT_EXECUTION_CHECKLIST.md`
+- Latest device regression record: `../../docs/RN_FULL_REGRESSION_2026-12-07.md`

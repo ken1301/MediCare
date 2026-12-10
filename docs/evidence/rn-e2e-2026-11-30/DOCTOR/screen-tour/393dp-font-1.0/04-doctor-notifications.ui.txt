@@ -1,6 +1,0 @@
-android.widget.Button | (33, 169, 165, 301) | Quay lại |
-android.view.View | (187, 197, 893, 272) |  | Trung tâm thông báo
-android.widget.Button | (915, 169, 1047, 301) | Làm mới thông báo |
-android.widget.TextView | (945, 191, 1017, 279) |  | ↻
-android.widget.TextView | (268, 1330, 813, 1405) |  | Không có thông báo nào
-android.widget.TextView | (128, 1427, 953, 1543) |  | MediCare sẽ cập nhật tại đây khi có lịch hẹn, lời mời gia đình hoặc nhắc nhở mới.

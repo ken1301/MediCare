@@ -4,6 +4,7 @@
 [![Spring Boot 3.5.16](https://img.shields.io/badge/Spring_Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Kotlin 2.3.20](https://img.shields.io/badge/Kotlin-2.3.20-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![FastAPI 0.141.1](https://img.shields.io/badge/FastAPI-0.141.1-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 MediCare là ứng dụng quản lý sức khỏe gia đình đa người dùng. Hệ thống gồm ứng dụng Android, REST API Spring Boot và dịch vụ AI/OCR độc lập; dữ liệu giữa các gia đình được kiểm soát theo quyền thành viên và quyền chia sẻ hồ sơ.
 
@@ -265,3 +266,7 @@ Lệnh trên giữ nguyên named volumes PostgreSQL và Redis. Chỉ xóa volume
 - Đóng góp mới phải giữ nguyên các contract API, phân quyền, kiểm soát dữ liệu và cảnh báo y tế đã mô tả trong README.
 
 Hướng dẫn chạy backend trực tiếp từ source nằm tại [apps/backend/README.md](apps/backend/README.md).
+
+## Giấy phép
+
+Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MediCare là đồ án học tập, chỉ dùng với dữ liệu giả lập; ứng dụng không thay thế chẩn đoán hay tư vấn của nhân viên y tế.

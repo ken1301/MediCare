@@ -79,4 +79,4 @@ if ($LASTEXITCODE -ne 0) { throw 'APK prepared but launch failed.' }
 
 Write-Output "PASS RN final-device preparation complete on $($selected.Serial)."
 Write-Output 'Synthetic picker fixture is available in device Downloads as MediCare-RN-eKYC-fixture.png.'
-Write-Output 'Run the ordered closure rows in RN_DEVICE_UAT_CHECKLIST.md; do not repeat the baseline matrix.'
+Write-Output 'Run the device checks listed in docs/RN_FULL_REGRESSION_2026-12-07.md.'
