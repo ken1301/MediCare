@@ -19,7 +19,7 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 - Consent được BE lưu và thực thi; `profileId`, family context, `consentGiven` hoặc nhãn mode từ client không phải bằng chứng quyền. Dùng `X-Family-Id` theo convention RN hiện tại, nhưng BE kiểm tra giá trị đó và hồ sơ thuộc scope.
 - AI là công cụ thông tin và giải thích hồ sơ do người dùng nhập, **không đưa ra quyết định lâm sàng**, không kê đơn, không tự sửa lịch thuốc hay hồ sơ. Chat với bác sĩ là luồng sản phẩm riêng.
 - V1 chỉ mở UI AI Chat cho role `USER`; endpoint BE cũng phải chặn role khác ở policy, không dựa vào ẩn nút. ADMIN/DOCTOR giữ luồng hiện tại.
-- Tài liệu OCR có scope riêng trong `docs/ocr/`; đồng ý AI Chat **không** đồng nghĩa đồng ý OCR hoặc ngược lại.
+- OCR có phạm vi riêng; đồng ý AI Chat **không** đồng nghĩa đồng ý OCR hoặc ngược lại.
 
 ## Hiện trạng source đã xác minh
 

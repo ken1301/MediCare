@@ -1,9 +1,0 @@
-android.widget.TextView | (88, 716, 992, 791) |  | Cấp quyền quản trị
-android.widget.TextView | (88, 824, 992, 940) |  | RN Demo Moderator · moderator@rn-local.example.test
-android.widget.TextView | (88, 973, 992, 1028) |  | Lý do thao tác *
-android.widget.EditText | (88, 1061, 992, 1369) | Lý do thao tác bắt buộc | Nhập lý do để lưu cùng lịch sử quản trị
-android.widget.TextView | (88, 1402, 992, 1460) |  | Bắt buộc · tối đa 500 ký tự
-android.widget.Button | (266, 1504, 574, 1636) | Hủy thao tác quản trị |
-android.widget.TextView | (383, 1542, 457, 1597) |  | Hủy
-android.widget.Button | (607, 1504, 992, 1636) | Xác nhận thao tác quản trị |
-android.widget.TextView | (714, 1542, 885, 1597) |  | Xác nhận

@@ -7,8 +7,7 @@
 > restored it to a second database, matched all 42 Flyway history/checksum
 > entries, and validated all 44 migration files with no pending migration.
 > This is local synthetic evidence only; it does not validate a hosted target,
-> off-site recovery, or production RPO/RTO. See `PROJECT_HANDOFF.md` for the
-> detailed record.
+> off-site recovery, or production RPO/RTO.
 
 This is a separate, opt-in Azure deployment path. It does not replace Docker Compose for local work, and no Azure resources are created merely by adding these files.
 
@@ -90,8 +89,7 @@ and exclude storage disks, IP/network, egress, database, Redis, Blob, backup,
 observability, tax, and other subscription usage. Azure for Students credit is
 not a spending cap; the current balance and expiry were not available through
 MCP. Project resource-group state was last checked on 2026-10-16 and was not
-rechecked in this read-only pass. See `PRODUCTION_DECISION_REGISTER.md` for
-proposals pending owner/legal/clinical approval.
+rechecked in this read-only pass.
 
 Read-only Azure Bicep schema checks on 2026-10-16 confirmed that the declared
 API versions for Container Apps, managed environments, Storage Accounts,

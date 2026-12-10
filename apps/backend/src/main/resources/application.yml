@@ -136,7 +136,7 @@ app:
       reset-synthetic-passwords: ${APP_SEED_QA_DEMO_RESET_SYNTHETIC_PASSWORDS:false}
       admin-email: ${APP_SEED_QA_DEMO_ADMIN_EMAIL:admin@medicare.com}
       patient-primary-email: ${APP_SEED_QA_DEMO_PATIENT_PRIMARY_EMAIL:anhkhoa.vv@gmail.com}
-      patient-secondary-email: ${APP_SEED_QA_DEMO_PATIENT_SECONDARY_EMAIL:doletuankiet06@gmail.com}
+      patient-secondary-email: ${APP_SEED_QA_DEMO_PATIENT_SECONDARY_EMAIL:family@rn-local.example.test}
       doctor-pediatric-email: ${APP_SEED_QA_DEMO_DOCTOR_PEDIATRIC_EMAIL:bacsinhikhoa@gmail.com}
       doctor-general-email: ${APP_SEED_QA_DEMO_DOCTOR_GENERAL_EMAIL:bacsidakhoa@gmail.com}
       moderator-email: ${APP_SEED_QA_DEMO_MODERATOR_EMAIL:qa.moderator@gmail.com}

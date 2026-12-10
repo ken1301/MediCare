@@ -39,4 +39,4 @@ To inspect one batch before training:
 python scripts/ocr/diagnose_wide_ctc.py --paddleocr-src "D:\path\to\PaddleOCR" --config "ocr-spike\recognizer_wide.local.yml" --device gpu
 ```
 
-Validation remains offline only. Android latency, memory, delegate behavior, preprocessing parity, licensing review, and app integration remain to be tested. Keep ML Kit as the app fallback until the gates in `docs/ocr/OCR_SPIKE_NO_GO_REPORT.md` pass.
+Validation remains offline only. Android latency, memory, delegate behavior, preprocessing parity, licensing review, and app integration remain to be tested. Keep ML Kit as the app's OCR engine until those checks pass.

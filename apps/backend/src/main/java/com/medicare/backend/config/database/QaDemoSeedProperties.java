@@ -18,7 +18,7 @@ public class QaDemoSeedProperties {
     private String defaultPassword = "";
     private String adminEmail = "admin@medicare.com";
     private String patientPrimaryEmail = "anhkhoa.vv@gmail.com";
-    private String patientSecondaryEmail = "doletuankiet06@gmail.com";
+    private String patientSecondaryEmail = "family@rn-local.example.test";
     private String doctorPediatricEmail = "bacsinhikhoa@gmail.com";
     private String doctorGeneralEmail = "bacsidakhoa@gmail.com";
     private String moderatorEmail = "qa.moderator@gmail.com";

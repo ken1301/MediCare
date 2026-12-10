@@ -141,11 +141,8 @@ device session rather than repeated reconnects.
 Unlock and authorize the physical device. With this reverse tunnel the existing
 debug `HOST_IP=127.0.0.1` is correct; no legacy source change is needed. The
 complete patient/community reference archive is now under `RN_V2_BASELINE/`.
-Compare RN renders with that archive and record dimensions, SDK level,
-orientation and measurements in `RN_V2_PARITY_BASELINE.md`.
-Use `RN_DEVICE_UAT_CHECKLIST.md` for the ordered one-session auth, P0, role,
-Google, realtime and back-navigation evidence matrix. OCR rows are retained
-only as deferred historical context while the separate AI/OCR track is closed.
+Compare RN renders with that archive. The latest device test record is
+`docs/RN_FULL_REGRESSION_2026-12-07.md`.
 
 For the remaining cold-start measurement, run this after the APK is installed;
 it force-stops/reopens only the RN package and records timing metadata without
