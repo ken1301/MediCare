@@ -283,3 +283,26 @@ Không còn chữ bị cắt và không còn nút bị che, ngoài E-32 và E-33
 | E-37 | Thấp · nội dung | Màn Quyền riêng tư của AI ghi "nội dung PROFILE". Nhãn nguồn của câu trả lời dùng hồ sơ hiện tiếng Anh (ví dụ "Saved medication schedule") kèm ngày dạng ISO | Đã sửa: viết lại câu bằng tiếng Việt; app dịch nhãn nguồn sang tiếng Việt và hiện ngày DD/MM/YYYY, không đổi nhãn backend gửi cho LLM. Câu mới đã kiểm trên emulator. Nhãn nguồn mới qua test, vì cần gửi câu hỏi thật tới OpenAI mới xem được |
 
 Còn một chỗ: dòng "Thời hạn lưu trữ" hiện "(store=false)". Chữ này lấy từ biến `AI_CHAT_RETENTION` trong `.env.rn-local`, là cấu hình local nên chưa sửa.
+
+## Nhắc uống thuốc trên điện thoại (13/12)
+
+Trước đây backend chỉ tạo nhắc thuốc trong mục Thông báo của app. Khi app đóng, điện thoại không hiện gì. Nay app tự đặt báo thức Android cho các liều của 7 ngày tới và hiện thông báo hệ thống khi đến giờ. Không đổi backend.
+
+- **Nhắc cho ai:** mặc định là hồ sơ có quyền sửa; hồ sơ "Chỉ xem" tắt sẵn. Tài khoản → Nhắc uống thuốc có công tắc chung và công tắc từng hồ sơ.
+- **Đồng bộ lịch:** khi đăng nhập, khi mở lại app và sau mỗi lần thêm, sửa, xóa thuốc hoặc đánh dấu đã uống. Liều đã đánh dấu uống hoặc bỏ thì không nhắc nữa. Các thuốc cùng giờ của một người gộp vào một thông báo.
+- **Đăng xuất:** xóa mọi báo thức và thông báo trên máy.
+- **Màn hình khóa:** chỉ hiện "Đến giờ uống thuốc".
+
+| Mục | Kết quả trên emulator (API 36) |
+| --- | --- |
+| Xin quyền thông báo lần đầu | Đạt: hộp thoại hệ thống hiện khi đã có lịch để nhắc |
+| Báo thức chính xác | Mặc định Android 14+ không cho, nên báo thức có thể trễ tới 10 phút. Nút "Cho phép báo đúng giờ" mở trang hệ thống; quay lại thì app đặt lại lịch với báo thức chính xác. Đạt |
+| Thông báo đến giờ | Đạt: hiện đúng 04:25:00 với "Đến giờ uống thuốc · Be Na / Siro ho (5ml)" |
+| Chạm thông báo khi app chạy nền | Đạt: mở Lịch uống thuốc của Be Na trong Gia dinh A |
+| Chạm thông báo khi app đã bị hệ thống tắt | Lần đầu lỗi (app chỉ mở Trang chủ). Đã sửa: `MainActivity` giữ intent mới nhất cho JS đọc khi khởi động. Kiểm lại: đạt |
+| Đăng xuất | Đạt: 0 báo thức đang chờ, thông báo bị gỡ |
+| Công tắc chung / từng hồ sơ | Đạt: tắt chung còn 0 báo thức, bật lại có lại 4 |
+| Chữ 200% | Đạt: không cắt chữ, công tắc vẫn bấm được |
+| Khởi động lại máy | Đạt: 4 báo thức được đặt lại mà không cần mở app |
+
+Chưa kiểm: màn hình khóa có mã PIN (emulator không đặt khóa), điện thoại thật. Lưu ý: "Buộc dừng" app trong Cài đặt sẽ xóa báo thức theo cách Android vận hành; mở lại app thì lịch được đặt lại.

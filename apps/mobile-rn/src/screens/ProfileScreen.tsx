@@ -42,6 +42,7 @@ export function ProfileScreen({
   onOpenMedicalProfile,
   onOpenBooking,
   onOpenFamily,
+  onOpenMedicationReminders,
   onOpenDoctorVerification,
   onUserUpdated,
 }: {
@@ -51,6 +52,7 @@ export function ProfileScreen({
   onOpenMedicalProfile: () => void;
   onOpenBooking: () => void;
   onOpenFamily?: () => void;
+  onOpenMedicationReminders?: () => void;
   onOpenDoctorVerification: () => void;
   onUserUpdated?: (user: UserInfo) => void;
 }) {
@@ -392,6 +394,15 @@ export function ProfileScreen({
             icon="family"
             label="Gia đình của tôi"
             onPress={onOpenFamily}
+          />
+        ) : null}
+        {onOpenMedicationReminders ? (
+          <ActionRow
+            accessibilityLabel="Mở cài đặt nhắc uống thuốc"
+            colors={colors}
+            icon="bell"
+            label="Nhắc uống thuốc"
+            onPress={onOpenMedicationReminders}
           />
         ) : null}
         <ActionRow

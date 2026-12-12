@@ -10,7 +10,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import type { Booking } from './src/api/booking';
-import { getMyFamilies } from './src/api/family';
+import { getFamilyDetail, getMyFamilies } from './src/api/family';
+import { getHealthProfileById } from './src/api/healthProfile';
 import { configureAuthRecovery } from './src/api/http';
 import {
   hasCompletedOnboarding,
@@ -36,6 +37,12 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
 import { FamilyScreen } from './src/screens/FamilyScreen';
 import { MedicationScreen } from './src/screens/MedicationScreen';
+import { MedicationReminderSettingsScreen } from './src/screens/MedicationReminderSettingsScreen';
+import { useMedicationReminders } from './src/notifications/useMedicationReminders';
+import {
+  remindersSupported,
+  type OpenedReminder,
+} from './src/native/medicationReminders';
 import { MedicineCabinetScreen } from './src/screens/MedicineCabinetScreen';
 import { OcrScreen } from './src/screens/OcrScreen';
 import { AdminModerationScreen } from './src/screens/AdminModerationScreen';
@@ -73,6 +80,7 @@ import {
 import { resolveRootRoute } from './src/navigation/guards';
 import {
   resolveCareProfile,
+  selectionFromFamilyMember,
   type SelectedCareProfile,
 } from './src/navigation/careProfile';
 import { restoreCareContext } from './src/navigation/restoreCareContext';
@@ -135,9 +143,7 @@ function App() {
     profileDoctorId?: number;
     articleId?: number;
   } | null>(null);
-  const [pendingArticleId, setPendingArticleId] = useState<number | null>(
-    null,
-  );
+  const [pendingArticleId, setPendingArticleId] = useState<number | null>(null);
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
   const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
   const [familyManageAction, setFamilyManageAction] = useState<
@@ -224,6 +230,50 @@ function App() {
     session?.user.id,
     session?.user.role,
   ]);
+
+  /** A tapped reminder opens that person's medicines, once the server confirms access. */
+  async function openMedicationReminder({
+    profileId,
+    familyId,
+  }: OpenedReminder) {
+    const current = sessionRef.current;
+    const userId = current?.user.id;
+    if (!current || !userId || current.user.role === 'ADMIN') return;
+    const generation = ++careContextGeneration.current;
+    try {
+      if (familyId) {
+        const [profile, family] = await Promise.all([
+          getHealthProfileById(current.accessToken, profileId, familyId),
+          getFamilyDetail(current.accessToken, familyId),
+        ]);
+        const member = family.members.find(
+          item => item.profileId === profileId,
+        );
+        const selection = member
+          ? selectionFromFamilyMember(member, familyId, userId, family.name)
+          : null;
+        if (!selection || profile.id !== profileId) return;
+        if (generation !== careContextGeneration.current) return;
+        applyCareSelection({
+          ...selection,
+          fullName: profile.fullName || selection.fullName,
+        });
+      } else if (profileId === current.profileId) {
+        if (generation !== careContextGeneration.current) return;
+        setSelectedCareProfile(null);
+      } else {
+        return;
+      }
+      setMedicalReturn(null);
+      setActiveOverlay('medications');
+    } catch {
+      // No access any more (left the family, profile removed): stay where we are.
+    }
+  }
+
+  useMedicationReminders(session, isSessionLoading, reminder => {
+    openMedicationReminder(reminder);
+  });
 
   function finishAdminLogout() {
     setSession(null);
@@ -661,7 +711,11 @@ function App() {
             ) : activeOverlay === 'booking' ||
               activeOverlay === 'new-booking' ? (
               <BookingScreen
-                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${careProfile.profileId}-${careProfile.canEdit}-${articleBooking?.doctorId ?? 0}-${articleBooking?.profileDoctorId ?? 0}`}
+                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${
+                  careProfile.profileId
+                }-${careProfile.canEdit}-${articleBooking?.doctorId ?? 0}-${
+                  articleBooking?.profileDoctorId ?? 0
+                }`}
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={
@@ -781,6 +835,12 @@ function App() {
                   }}
                 />
               </View>
+            ) : activeOverlay === 'medication-reminders' ? (
+              <MedicationReminderSettingsScreen
+                session={session}
+                colors={colors}
+                onBack={() => setActiveOverlay(null)}
+              />
             ) : activeOverlay === 'doctor-verification' ? (
               <DoctorVerificationScreen
                 accessToken={session.accessToken}
@@ -895,6 +955,11 @@ function App() {
                     onOpenBooking={() => setActiveOverlay('booking')}
                     onOpenDoctorVerification={() =>
                       setActiveOverlay('doctor-verification')
+                    }
+                    onOpenMedicationReminders={
+                      remindersSupported()
+                        ? () => setActiveOverlay('medication-reminders')
+                        : undefined
                     }
                     onOpenFamily={() => {
                       setFamilyManageAction(null);
