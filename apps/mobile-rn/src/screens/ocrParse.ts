@@ -64,7 +64,7 @@ const FORM_LINE =
 
 /** Words that only ever start an instruction line. */
 const INSTRUCTION_START =
-  /^(ngay|moi|uong|dung|sang|trua|chieu|toi|ngam|nho|boi|xit|tiem|khi|truoc|sau|luc|cach|lan)\b/;
+  /^(ngay|moi|uong|dung|sang|trua|chieu|toi|ngam|nho|boi|xit|tiem|pha|khi|truoc|sau|luc|cach|lan)\b/;
 
 const STRENGTH = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|ui|%)\b/;
 
@@ -76,6 +76,9 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
   const lines = toLines(rawText);
   const blocks: { name: string; instructions: string[] }[] = [];
   let sharedDuration: number | undefined;
+  // "Dùng 5 ngày." right after the last medicine usually covers the whole
+  // prescription. Remember it in case nothing else follows.
+  let trailingDuration: number | undefined;
   // Lines after a footer ("Lời dặn", "Bác sĩ") no longer belong to a medicine.
   let open = false;
   const numbered = lines.some(line => itemNumber(line.folded) !== null);
@@ -91,6 +94,7 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
     if (startsItem) {
       blocks.push({ name: line.text, instructions: [] });
       open = true;
+      trailingDuration = undefined;
       continue;
     }
     const standalone = standaloneDuration(line.folded);
@@ -102,8 +106,16 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
       continue;
     }
     if (open) {
-      blocks[blocks.length - 1].instructions.push(line.text);
+      const current = blocks[blocks.length - 1];
+      trailingDuration =
+        standalone !== undefined && current.instructions.length > 0
+          ? standalone
+          : undefined;
+      current.instructions.push(line.text);
     }
+  }
+  if (sharedDuration === undefined && blocks.length > 1) {
+    sharedDuration = trailingDuration;
   }
 
   return blocks
@@ -116,8 +128,12 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
     );
 }
 
+/**
+ * Lines the AI does not need: who the patient is, what they were diagnosed
+ * with, and who wrote the prescription.
+ */
 const PERSONAL_LINE =
-  /^(ho (va )?ten|ten benh nhan|tuoi|nam sinh|ngay sinh|gioi tinh|dia chi|dien thoai|sdt|so dien thoai|ma (so|bn|the|benh)|bhyt|so the|can nang)\b/;
+  /^(ho (va )?ten|ten benh nhan|tuoi|nam sinh|ngay sinh|gioi tinh|dia chi|dien thoai|sdt|so dien thoai|ma (so|bn|the|benh)|bhyt|so the|can nang|chan doan|bac si|bs\.?|y si|nguoi ke don|ky ten)\b/;
 
 /**
  * Drops the lines that say who the patient is before the text goes to the AI
@@ -348,7 +364,7 @@ function timesFromText(folded: string): number | undefined {
 function doseFromText(original: string, folded: string) {
   const patterns = [
     /moi lan\s*(?:uong|dung)?\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
-    /(?:uong|dung|ngam|nho|xit)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
+    /(?:uong|dung|ngam|nho|xit|pha)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
     /(?:sang|trua|chieu|toi)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
   ];
   for (const pattern of patterns) {

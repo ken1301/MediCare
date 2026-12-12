@@ -5,6 +5,7 @@ import {
   parsePrescriptionText,
   parseTimeSlots,
   slotsFor,
+  stripPersonalLines,
   toMedicationRequest,
 } from '../src/screens/ocrParse';
 
@@ -108,6 +109,44 @@ describe('on-device prescription parser', () => {
     const text = 'Ngày uống ĐƯỢC';
     expect(fold(text)).toBe('ngay uong duoc');
     expect(fold(text)).toHaveLength(text.length);
+  });
+
+  it('applies a duration written after the last medicine to the whole prescription', () => {
+    const drafts = parsePrescriptionText(`1. Smecta 3g
+Ngày 3 lần, mỗi lần 1 gói
+2. Enterogermina 5ml
+Ngày 2 lần, mỗi lần 1 ống
+Dùng 3 ngày`);
+    expect(drafts.map(draft => draft.durationDays)).toEqual([3, 3]);
+  });
+
+  it('keeps a duration that belongs to one medicine on that medicine only', () => {
+    const drafts = parsePrescriptionText(`1. Amoxicillin 500mg
+Ngày uống 2 lần, mỗi lần 1 viên
+Dùng 7 ngày
+2. Vitamin C 100mg
+Ngày uống 1 lần, mỗi lần 1 viên`);
+    expect(drafts.map(draft => draft.durationDays)).toEqual([7, undefined]);
+  });
+
+  it('reads the dose of a sachet that is mixed with water first', () => {
+    const [draft] = parsePrescriptionText(`1. Oresol 245 10 gói
+Pha 1 gói với 200ml nước, uống khi tiêu chảy`);
+    expect(draft).toMatchObject({
+      dosage: '1 gói',
+      doseQuantity: 1,
+      doseUnit: 'SACHET',
+      asNeeded: true,
+    });
+  });
+
+  it('removes the patient, the diagnosis and the doctor before AI parsing', () => {
+    const sent = stripPersonalLines(PRESCRIPTION);
+    expect(sent).not.toContain('Nguyễn Bé Na');
+    expect(sent).not.toContain('Viêm họng');
+    expect(sent).not.toContain('Trần Minh');
+    expect(sent).toContain('Amoxicillin 250mg');
+    expect(sent).toContain('Sáng 5ml, chiều 5ml, tối 5ml');
   });
 });
 
