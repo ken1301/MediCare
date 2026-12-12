@@ -18,6 +18,7 @@ export type OverlayRoute =
   | 'family-chat'
   | 'doctor-verification'
   | 'family-manage'
+  | 'medication-reminders'
   | null;
 
 export type BackAction =

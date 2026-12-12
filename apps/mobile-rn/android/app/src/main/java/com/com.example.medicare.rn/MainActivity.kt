@@ -1,6 +1,7 @@
 package com.example.medicare.rn
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -16,6 +17,16 @@ class MainActivity : ReactActivity() {
     val configuration = Configuration(newBase.resources.configuration)
     configuration.setLocale(vietnamese)
     super.attachBaseContext(newBase.createConfigurationContext(configuration))
+  }
+
+  /**
+   * A tapped medication reminder can arrive here before JavaScript is running (the app was
+   * killed in the background). Keep it as the current intent so JavaScript can read it once
+   * it starts.
+   */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
   }
 
   /**

@@ -1,3 +1,4 @@
+import { requestReminderSync } from '../notifications/reminderSyncSignal';
 import { requestJson } from './http';
 import type { PageResponse } from './notifications';
 
@@ -107,7 +108,7 @@ export function createMedication(
     accessToken,
     body,
     familyId,
-  });
+  }).then(afterScheduleChange);
 }
 
 export function updateMedication(
@@ -121,7 +122,7 @@ export function updateMedication(
     accessToken,
     body,
     familyId,
-  });
+  }).then(afterScheduleChange);
 }
 
 export function checkInMedication(
@@ -135,7 +136,7 @@ export function checkInMedication(
     accessToken,
     body: { status },
     familyId,
-  });
+  }).then(afterScheduleChange);
 }
 
 export function completeMedication(
@@ -147,7 +148,7 @@ export function completeMedication(
     method: 'PUT',
     accessToken,
     familyId,
-  });
+  }).then(afterScheduleChange);
 }
 
 export function deleteMedication(
@@ -159,5 +160,11 @@ export function deleteMedication(
     method: 'DELETE',
     accessToken,
     familyId,
-  });
+  }).then(afterScheduleChange);
+}
+
+/** A saved change to a schedule or a dose moves the local reminders too. */
+function afterScheduleChange<T>(result: T): T {
+  requestReminderSync();
+  return result;
 }
