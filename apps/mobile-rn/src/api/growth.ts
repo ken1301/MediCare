@@ -38,9 +38,11 @@ export function getGrowthRecords(
   accessToken: string,
   profileId: number,
   familyId?: number | null,
+  page = 0,
+  size = 50,
 ) {
   return requestJson<PageResponse<GrowthRecord>>(
-    `/health-profiles/${profileId}/growth-records?page=0&size=50`,
+    `/health-profiles/${profileId}/growth-records?page=${page}&size=${size}`,
     { accessToken, familyId },
   );
 }

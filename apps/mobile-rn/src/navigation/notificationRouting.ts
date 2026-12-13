@@ -12,7 +12,12 @@ export type NotificationRoutingDecision =
         | 'medical-profile'
         | 'doctor-verification';
     }
-  | { destination: 'booking' }
+  | { destination: 'booking'; bookingId?: number }
+  | {
+      destination: 'care';
+      screen: 'medications' | 'growth' | 'appointments';
+      recordId?: number;
+    }
   | { destination: 'consultation'; bookingId: number }
   | { destination: 'group-chat'; groupId: number }
   | { destination: 'group-post'; groupId: number }
@@ -38,6 +43,9 @@ export function resolveNotificationRouting(
         validId(referenceId)
       ) {
         return { destination: 'consultation', bookingId: referenceId };
+      }
+      if ((role === 'DOCTOR' || role === 'USER') && validId(referenceId)) {
+        return { destination: 'booking', bookingId: referenceId };
       }
       return role === 'DOCTOR' || role === 'USER'
         ? { destination: 'booking' }
@@ -95,16 +103,18 @@ export function resolveNotificationRouting(
         ? { destination: 'family' }
         : { destination: 'unhandled' };
     case 'MEDICATION_LOG':
-      return canAccessMain(role)
-        ? { destination: 'medications' }
-        : { destination: 'unhandled' };
+    case 'GROWTH_RECORD':
+      if (!canAccessMain(role)) return { destination: 'unhandled' };
+      if (!validId(referenceId))
+        return { destination: 'consume', refreshUser: false };
+      return {
+        destination: 'care',
+        screen: referenceType === 'MEDICATION_LOG' ? 'medications' : 'growth',
+        recordId: referenceId,
+      };
     case 'APPOINTMENT':
       return canAccessMain(role)
-        ? { destination: 'home' }
-        : { destination: 'unhandled' };
-    case 'GROWTH_RECORD':
-      return canAccessMain(role)
-        ? { destination: 'profile' }
+        ? { destination: 'care', screen: 'appointments' }
         : { destination: 'unhandled' };
     case 'HEALTH_PROFILE':
     case 'MEDICAL_PROFILE':

@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   Modal,
   Pressable,
   Platform,
@@ -22,6 +23,7 @@ import {
   deleteMedication,
   getMedications,
   getTodayMedicationLogs,
+  getMedicationLog,
   updateMedication,
   type MedicationCreateRequest,
   type MedicationFrequency,
@@ -46,7 +48,6 @@ import {
   radius,
   spacing,
   typography,
-  uiColors,
   type MediCareColors,
 } from '../theme/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -61,6 +62,7 @@ export function MedicationScreen({
   canEdit = true,
   onBack,
   onOpenOcr,
+  notificationLogId,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -71,8 +73,10 @@ export function MedicationScreen({
   canEdit?: boolean;
   onBack?: () => void;
   onOpenOcr?: () => void;
+  notificationLogId?: number;
 }) {
   const [medications, setMedications] = useState<Medication[]>([]);
+  const [linkedLog, setLinkedLog] = useState<MedicationLog | null>(null);
   const [logs, setLogs] = useState<MedicationLog[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,14 +93,20 @@ export function MedicationScreen({
   const [loadingMoreMedications, setLoadingMoreMedications] = useState(false);
   const medicationPageRef = useRef(0);
   const loadGeneration = useRef(0);
+  const notificationTargetScroll = useRef<number | null>(null);
   const context = useRef({ accessToken, profileId, familyId, canEdit });
   context.current = { accessToken, profileId, familyId, canEdit };
   const scrollRef = useRef<ScrollViewInstance>(null);
   const { width, fontScale } = useWindowDimensions();
   const compactHeader = width <= 380 || fontScale >= 1.5;
 
+  useEffect(() => {
+    notificationTargetScroll.current = null;
+  }, [notificationLogId]);
+
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
+    setLinkedLog(null);
     if (!profileId) {
       setMedications([]);
       setHasMoreMedications(false);
@@ -113,6 +123,34 @@ export function MedicationScreen({
         getTodayMedicationLogs(accessToken, profileId, familyId),
       ]);
       if (loadGeneration.current !== generation) return;
+      if (
+        notificationLogId &&
+        !today.some(item => item.id === notificationLogId)
+      ) {
+        try {
+          const linked = await getMedicationLog(
+            accessToken,
+            profileId,
+            notificationLogId,
+            familyId,
+          );
+          if (generation !== loadGeneration.current) return;
+          if (
+            linked?.id === notificationLogId &&
+            linked.healthProfileId === profileId
+          ) {
+            setLinkedLog(linked);
+          }
+        } catch (cause) {
+          if (generation !== loadGeneration.current) return;
+          if (
+            cause instanceof ApiError &&
+            (cause.status === 401 || cause.status === 403)
+          )
+            throw cause;
+          // The linked dose can be gone while today's list remains usable.
+        }
+      }
       medicationPageRef.current = 0;
       setHasMoreMedications(medicationPage.last === false);
       setMedications(
@@ -124,6 +162,8 @@ export function MedicationScreen({
     } catch (requestError) {
       if (loadGeneration.current !== generation) return;
       setHasMoreMedications(false);
+      setLogs([]);
+      setMedications([]);
       setError(
         requestError instanceof ApiError
           ? requestError.message
@@ -132,7 +172,7 @@ export function MedicationScreen({
     } finally {
       if (loadGeneration.current === generation) setLoading(false);
     }
-  }, [accessToken, profileId, familyId]);
+  }, [accessToken, profileId, familyId, notificationLogId]);
 
   async function loadMoreMedications() {
     if (!profileId || !hasMoreMedications || loadingMoreMedications) return;
@@ -272,6 +312,7 @@ export function MedicationScreen({
     setDraft(emptyDraft());
     setError(null);
     setEditorOpen(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   }
 
   function openEdit(medication: Medication) {
@@ -291,6 +332,7 @@ export function MedicationScreen({
     });
     setError(null);
     setEditorOpen(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   }
 
   async function saveMedication() {
@@ -371,12 +413,37 @@ export function MedicationScreen({
       <ScreenHeader
         colors={colors}
         title={compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
+        subtitleLines={notificationLogId ? 2 : undefined}
         subtitle={
-          compactHeader
+          notificationLogId && profileName
+            ? [profileName, familyName, !canEdit && 'Chỉ xem']
+                .filter(Boolean)
+                .join(' · ')
+            : compactHeader
             ? 'Theo hồ sơ đang xem'
             : 'Liều dùng và giờ uống theo hồ sơ đang xem'
         }
         onBack={onBack}
+        right={
+          profileId &&
+          canEdit &&
+          !isLoading &&
+          !isEditorOpen &&
+          !isScheduleEmpty ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tạo lịch uống thuốc"
+              onPress={openCreate}
+              style={({ pressed }) => [
+                styles.headerAdd,
+                { backgroundColor: colors.primary },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Glyph name="plus" size={24} color={colors.onPrimary} />
+            </Pressable>
+          ) : null
+        }
       />
 
       <ScrollView
@@ -399,6 +466,88 @@ export function MedicationScreen({
           >
             {error}
           </Text>
+        ) : null}
+        {!isEditorOpen &&
+        linkedLog &&
+        linkedLog.id === notificationLogId &&
+        !isLoading &&
+        !error ? (
+          <View
+            style={[
+              styles.card,
+              styles.notificationTargetCard,
+              { backgroundColor: colors.surface, borderColor: colors.primary },
+            ]}
+          >
+            <Text
+              accessibilityRole="header"
+              style={[
+                styles.notificationTargetBadge,
+                { color: colors.primary },
+              ]}
+            >
+              Từ thông báo · Chỉ xem
+            </Text>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              {linkedLog.medicineName}
+            </Text>
+            <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+              {new Date(linkedLog.scheduledTime).toLocaleDateString('vi-VN')} ·{' '}
+              {formatTime(linkedLog.scheduledTime)}
+            </Text>
+            <Text style={[styles.cardText, { color: colors.textSecondary }]}>
+              {linkedLog.status === 'TAKEN'
+                ? 'Đã uống'
+                : linkedLog.status === 'SKIPPED'
+                ? 'Đã bỏ qua'
+                : 'Chưa ghi nhận đã uống'}
+            </Text>
+          </View>
+        ) : null}
+        {!isEditorOpen &&
+        notificationLogId &&
+        !linkedLog &&
+        profileId &&
+        !isLoading &&
+        !error &&
+        !logs.some(log => log.id === notificationLogId) ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.notificationTargetNotice,
+              { borderColor: colors.warning, backgroundColor: colors.surface },
+            ]}
+          >
+            <Text
+              style={[styles.notificationTargetTitle, { color: colors.text }]}
+            >
+              Không tìm thấy liều thuốc này trong lịch hôm nay
+            </Text>
+            <Text
+              style={[
+                styles.notificationTargetText,
+                { color: colors.textSecondary },
+              ]}
+            >
+              Lịch có thể đã thay đổi kể từ khi gửi thông báo. Tải lại để kiểm
+              tra.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tải lại liều thuốc từ thông báo"
+              onPress={load}
+              style={styles.notificationTargetRetry}
+            >
+              <Text
+                style={[
+                  styles.notificationTargetRetryText,
+                  { color: colors.primary },
+                ]}
+              >
+                Tải lại
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
         {!profileId ? (
           <Empty
@@ -497,6 +646,22 @@ export function MedicationScreen({
                     key={log.id}
                     colors={colors}
                     log={log}
+                    isNotificationTarget={log.id === notificationLogId}
+                    onTargetLayout={event => {
+                      if (
+                        log.id !== notificationLogId ||
+                        notificationTargetScroll.current === log.id
+                      )
+                        return;
+                      notificationTargetScroll.current = log.id;
+                      const targetY = event.nativeEvent.layout.y;
+                      requestAnimationFrame(() =>
+                        scrollRef.current?.scrollTo({
+                          y: Math.max(0, targetY - spacing.md),
+                          animated: true,
+                        }),
+                      );
+                    }}
                     canEdit={canEdit}
                     isBusy={actionKey === `log:${log.id}`}
                     isActionPending={actionKey !== null}
@@ -544,25 +709,6 @@ export function MedicationScreen({
           </>
         )}
       </ScrollView>
-
-      {profileId &&
-      canEdit &&
-      !isLoading &&
-      !isEditorOpen &&
-      !isScheduleEmpty ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tạo lịch uống thuốc"
-          onPress={openCreate}
-          style={({ pressed }) => [
-            styles.fab,
-            { backgroundColor: colors.primary },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.fabText, { color: colors.onPrimary }]}>+</Text>
-        </Pressable>
-      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -570,6 +716,8 @@ export function MedicationScreen({
 function LogCard({
   colors,
   log,
+  isNotificationTarget,
+  onTargetLayout,
   canEdit,
   isBusy,
   isActionPending,
@@ -577,6 +725,8 @@ function LogCard({
 }: {
   colors: MediCareColors;
   log: MedicationLog;
+  isNotificationTarget: boolean;
+  onTargetLayout: (event: LayoutChangeEvent) => void;
   canEdit: boolean;
   isBusy: boolean;
   isActionPending: boolean;
@@ -587,9 +737,21 @@ function LogCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        isNotificationTarget && styles.notificationTargetCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: isNotificationTarget ? colors.primary : colors.outline,
+        },
       ]}
+      onLayout={isNotificationTarget ? onTargetLayout : undefined}
     >
+      {isNotificationTarget ? (
+        <Text
+          style={[styles.notificationTargetBadge, { color: colors.primary }]}
+        >
+          Từ thông báo
+        </Text>
+      ) : null}
       <View style={styles.cardHeader}>
         <IconTile domain="medication" icon="medicine" />
         <Text style={[styles.cardTitle, { color: colors.text }]}>
@@ -1311,7 +1473,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: {
     paddingHorizontal: spacing.md,
-    paddingBottom: 112,
+    paddingBottom: spacing.xxl,
     gap: spacing.md,
   },
   ocrButton: {
@@ -1326,6 +1488,23 @@ const styles = StyleSheet.create({
   },
   ocrButtonText: typography.label,
   error: typography.bodySmall,
+  notificationTargetNotice: {
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  notificationTargetTitle: typography.label,
+  notificationTargetText: typography.bodySmall,
+  notificationTargetRetry: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  notificationTargetRetryText: typography.label,
+  notificationTargetBadge: { ...typography.label, alignSelf: 'flex-start' },
   loader: { marginVertical: spacing.xxl },
   sectionTitle: { ...typography.section, marginTop: spacing.sm },
   emptySchedule: {
@@ -1347,22 +1526,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   createFirstText: typography.label,
-  fab: {
-    position: 'absolute',
-    right: spacing.lg,
-    bottom: spacing.lg,
-    width: 64,
-    height: 64,
-    borderRadius: 22,
+  headerAdd: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: uiColors.shadowStrong,
-    shadowOpacity: 0.22,
-    shadowRadius: 7,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 7,
   },
-  fabText: { fontSize: 38, lineHeight: 42, fontWeight: '400' },
   card: {
     minHeight: 88,
     borderRadius: radius.md,
@@ -1370,6 +1540,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  notificationTargetCard: { borderWidth: 2 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardTitle: { ...typography.section, flex: 1 },
   cardText: typography.body,

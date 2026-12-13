@@ -86,6 +86,18 @@ export function getMedications(
   );
 }
 
+export function getMedicationLog(
+  accessToken: string,
+  profileId: number,
+  logId: number,
+  familyId?: number | null,
+) {
+  return requestJson<MedicationLog & { healthProfileId: number }>(
+    `/health-profiles/${profileId}/medication-logs/${logId}`,
+    { accessToken, familyId },
+  );
+}
+
 export function getTodayMedicationLogs(
   accessToken: string,
   profileId: number,
@@ -102,11 +114,13 @@ export function createMedication(
   profileId: number,
   body: MedicationCreateRequest,
   familyId?: number | null,
+  idempotencyKey?: string,
 ) {
   return requestJson<Medication>(`/health-profiles/${profileId}/medications`, {
     method: 'POST',
     accessToken,
     body,
+    idempotencyKey,
     familyId,
   }).then(afterScheduleChange);
 }

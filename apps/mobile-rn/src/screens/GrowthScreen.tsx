@@ -8,6 +8,7 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  type LayoutChangeEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import {
@@ -47,6 +48,7 @@ export function GrowthScreen({
   profileName,
   canEdit = true,
   onBack,
+  notificationRecordId,
 }: {
   colors: MediCareColors;
   accessToken: string;
@@ -56,6 +58,7 @@ export function GrowthScreen({
   profileName?: string;
   canEdit?: boolean;
   onBack: () => void;
+  notificationRecordId?: number;
 }) {
   const [records, setRecords] = useState<GrowthRecord[]>([]);
   const [chartPoints, setChartPoints] = useState<GrowthChartPoint[]>([]);
@@ -65,34 +68,65 @@ export function GrowthScreen({
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const loadGeneration = useRef(0);
+  const notificationTargetScroll = useRef<number | null>(null);
   const [draft, setDraft] = useState<GrowthRecordCreateRequest>(() =>
     emptyDraft(),
   );
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     if (!profileId) {
+      setRecords([]);
+      setChartPoints([]);
+      setError(null);
       setLoading(false);
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const [recordsPage, chartPage] = await Promise.all([
+      const [firstRecordsPage, chartPage] = await Promise.all([
         getGrowthRecords(accessToken, profileId, familyId),
         getGrowthChart(accessToken, profileId, familyId),
       ]);
-      setRecords(recordsPage.content);
+      let nextRecords = firstRecordsPage.content;
+      for (
+        let page = 1;
+        notificationRecordId != null &&
+        !nextRecords.some(record => record.id === notificationRecordId) &&
+        !firstRecordsPage.last &&
+        page < firstRecordsPage.totalPages;
+        page += 1
+      ) {
+        const nextPage = await getGrowthRecords(
+          accessToken,
+          profileId,
+          familyId,
+          page,
+        );
+        if (generation !== loadGeneration.current) return;
+        nextRecords = [...nextRecords, ...nextPage.content];
+        if (nextPage.last) break;
+      }
+      if (generation !== loadGeneration.current) return;
+      setRecords(nextRecords);
       setChartPoints(chartPage.content);
     } catch (requestError) {
+      if (generation !== loadGeneration.current) return;
       setError(
         requestError instanceof ApiError
           ? requestError.message
           : 'Không thể tải chỉ số tăng trưởng.',
       );
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [accessToken, profileId, familyId]);
+  }, [accessToken, profileId, familyId, notificationRecordId]);
+
+  useEffect(() => {
+    notificationTargetScroll.current = null;
+  }, [notificationRecordId]);
 
   useEffect(() => {
     load();
@@ -143,7 +177,14 @@ export function GrowthScreen({
       <ScreenHeader
         colors={colors}
         title="Tăng trưởng"
-        subtitle="Cân nặng và chiều cao theo hồ sơ đang xem"
+        subtitleLines={notificationRecordId ? 2 : undefined}
+        subtitle={
+          notificationRecordId && profileName
+            ? [profileName, familyName, !canEdit && 'Chỉ xem']
+                .filter(Boolean)
+                .join(' · ')
+            : 'Cân nặng và chiều cao theo hồ sơ đang xem'
+        }
         onBack={onBack}
         right={
           profileId && canEdit ? (
@@ -184,6 +225,49 @@ export function GrowthScreen({
         {error ? (
           <RetryBanner colors={colors} message={error} onRetry={load} />
         ) : null}
+        {notificationRecordId &&
+        profileId &&
+        !isLoading &&
+        !error &&
+        !records.some(record => record.id === notificationRecordId) ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.notificationTargetNotice,
+              { borderColor: colors.warning, backgroundColor: colors.surface },
+            ]}
+          >
+            <Text
+              style={[styles.notificationTargetTitle, { color: colors.text }]}
+            >
+              Không tìm thấy chỉ số tăng trưởng này
+            </Text>
+            <Text
+              style={[
+                styles.notificationTargetText,
+                { color: colors.textSecondary },
+              ]}
+            >
+              Bản ghi có thể đã thay đổi kể từ khi gửi thông báo. Tải lại để
+              kiểm tra.
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tải lại chỉ số từ thông báo"
+              onPress={load}
+              style={styles.notificationTargetRetry}
+            >
+              <Text
+                style={[
+                  styles.notificationTargetRetryText,
+                  { color: colors.primary },
+                ]}
+              >
+                Tải lại
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {!profileId ? (
           <Empty colors={colors} />
         ) : isLoading ? (
@@ -215,7 +299,27 @@ export function GrowthScreen({
               <Empty colors={colors} canEdit={canEdit} />
             ) : (
               records.map(record => (
-                <RecordCard key={record.id} colors={colors} record={record} />
+                <RecordCard
+                  key={record.id}
+                  colors={colors}
+                  record={record}
+                  isNotificationTarget={record.id === notificationRecordId}
+                  onTargetLayout={event => {
+                    if (
+                      record.id !== notificationRecordId ||
+                      notificationTargetScroll.current === record.id
+                    )
+                      return;
+                    notificationTargetScroll.current = record.id;
+                    const targetY = event.nativeEvent.layout.y;
+                    requestAnimationFrame(() =>
+                      scrollRef.current?.scrollTo({
+                        y: Math.max(0, targetY - spacing.md),
+                        animated: true,
+                      }),
+                    );
+                  }}
+                />
               ))
             )}
           </>
@@ -470,17 +574,33 @@ function GrowthForm({
 function RecordCard({
   colors,
   record,
+  isNotificationTarget,
+  onTargetLayout,
 }: {
   colors: MediCareColors;
   record: GrowthRecord;
+  isNotificationTarget: boolean;
+  onTargetLayout: (event: LayoutChangeEvent) => void;
 }) {
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        isNotificationTarget && styles.notificationTargetCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: isNotificationTarget ? colors.primary : colors.outline,
+        },
       ]}
+      onLayout={isNotificationTarget ? onTargetLayout : undefined}
     >
+      {isNotificationTarget ? (
+        <Text
+          style={[styles.notificationTargetBadge, { color: colors.primary }]}
+        >
+          Từ thông báo
+        </Text>
+      ) : null}
       <View style={styles.cardHeader}>
         <IconTile domain="growth" icon="growth" />
         <Text style={[styles.recordDate, { color: colors.text }]}>
@@ -599,6 +719,23 @@ const styles = StyleSheet.create({
   },
   addText: { fontSize: 28, lineHeight: 30 },
   loader: { marginVertical: spacing.xl },
+  notificationTargetNotice: {
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: radius.sm,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  notificationTargetTitle: typography.label,
+  notificationTargetText: typography.bodySmall,
+  notificationTargetRetry: {
+    minHeight: 44,
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  notificationTargetRetryText: typography.label,
+  notificationTargetBadge: { ...typography.label, alignSelf: 'flex-start' },
   form: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   formTitle: typography.section,
   formError: {
@@ -654,6 +791,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
+  notificationTargetCard: { borderWidth: 2 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   recordDate: { ...typography.section, flex: 1 },
   recordText: typography.body,
