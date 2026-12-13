@@ -59,6 +59,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -104,7 +105,7 @@ class CommunityKnowledgeServiceImplTest {
     }
 
     @Test
-    void deleteGroupPost_allowsModeratorToRemoveApprovedPostFromGroup() {
+    void deleteGroupPost_softDeletesPostAndRetainsItsModerationAudit() {
         CommunityKnowledgeServiceImpl service = service();
         User moderator = user(2L, "moderator@example.com", Role.USER);
         User author = user(3L, "author@example.com", Role.USER);
@@ -126,15 +127,17 @@ class CommunityKnowledgeServiceImplTest {
 
         service.deleteGroupPost(99L);
 
+        assertThat(post.getDeletedAt()).isNotNull();
+        assertThat(post.getDeletedBy()).isSameAs(moderator);
+        verify(groupPostRepository).save(post);
         verify(groupPostRepository).clearRepliesByPostId(99L);
-        verify(groupPostLikeRepository).deleteAllByGroupPostId(99L);
-        verify(groupPostCommentRepository).deleteAllByGroupPostId(99L);
-        verify(groupPostRepository).delete(post);
+        verify(groupPostCommentRepository).findAllByGroupPostId(99L);
+        verify(groupPostRepository, never()).delete(post);
     }
 
 
     @Test
-    void deleteGroupPost_resolvesAndDetachesCommentReportsBeforeDeletingComments() {
+    void deleteGroupPostHidesCommentsAndRetainsResolvedAndDismissedReportHistory() {
         CommunityKnowledgeServiceImpl service = service();
         User moderator = user(2L, "moderator@example.com", Role.USER);
         User author = user(3L, "author@example.com", Role.USER);
@@ -150,6 +153,23 @@ class CommunityKnowledgeServiceImplTest {
                 .reportedComment(comment)
                 .reporter(moderator)
                 .reason("Vi pham")
+                .status(com.medicare.backend.features.community.enums.ReportStatus.PENDING)
+                .build();
+        User priorReviewer = user(5L, "prior-reviewer@example.com", Role.ADMIN);
+        Instant priorResolution = Instant.parse("2026-01-01T00:00:00Z");
+        ReportTicket pendingPostReport = ReportTicket.builder()
+                .reportedPost(post)
+                .reporter(moderator)
+                .reason("Bài vi phạm")
+                .status(com.medicare.backend.features.community.enums.ReportStatus.PENDING)
+                .build();
+        ReportTicket dismissedReport = ReportTicket.builder()
+                .reportedPost(post)
+                .reporter(moderator)
+                .reason("Đã xem xét")
+                .status(com.medicare.backend.features.community.enums.ReportStatus.DISMISSED)
+                .resolvedBy(priorReviewer)
+                .resolvedAt(priorResolution)
                 .build();
         SecurityContextHolder.getContext().setAuthentication(authenticated(moderator.getEmail()));
 
@@ -161,18 +181,36 @@ class CommunityKnowledgeServiceImplTest {
                         .user(moderator)
                         .groupRole(GroupRole.MODERATOR)
                         .build()));
-        when(reportTicketRepository.findAllByReportedPostId(99L)).thenReturn(List.of());
+        when(reportTicketRepository.findAllByReportedPostId(99L))
+                .thenReturn(List.of(pendingPostReport, dismissedReport));
         when(groupPostCommentRepository.findAllByGroupPostId(99L)).thenReturn(List.of(comment));
         when(reportTicketRepository.findAllByReportedCommentIdIn(List.of(50L))).thenReturn(List.of(report));
 
         service.deleteGroupPost(99L);
 
         assertThat(report.getStatus()).isEqualTo(com.medicare.backend.features.community.enums.ReportStatus.RESOLVED);
-        assertThat(report.getReportedComment()).isNull();
+        assertThat(post.getDeletedAt()).isNotNull();
+        assertThat(post.getDeletedBy()).isSameAs(moderator);
+        assertThat(comment.getDeletedAt()).isEqualTo(post.getDeletedAt());
+        assertThat(comment.getDeletedBy()).isSameAs(moderator);
+        assertThat(pendingPostReport.getStatus()).isEqualTo(com.medicare.backend.features.community.enums.ReportStatus.RESOLVED);
+        assertThat(pendingPostReport.getResolvedBy()).isSameAs(moderator);
+        assertThat(pendingPostReport.getResolvedAt()).isEqualTo(post.getDeletedAt());
+        assertThat(pendingPostReport.getReportedPost()).isSameAs(post);
+        assertThat(report.getResolvedBy()).isSameAs(moderator);
+        assertThat(report.getResolvedAt()).isEqualTo(post.getDeletedAt());
+        assertThat(report.getReportedComment()).isSameAs(comment);
+        assertThat(dismissedReport.getStatus()).isEqualTo(com.medicare.backend.features.community.enums.ReportStatus.DISMISSED);
+        assertThat(dismissedReport.getResolvedBy()).isSameAs(priorReviewer);
+        assertThat(dismissedReport.getResolvedAt()).isEqualTo(priorResolution);
+        assertThat(dismissedReport.getReportedPost()).isSameAs(post);
         verify(reportTicketRepository).save(report);
+        verify(reportTicketRepository).save(pendingPostReport);
+        verify(reportTicketRepository, never()).save(dismissedReport);
         verify(reportTicketRepository).findAllByReportedCommentIdIn(List.of(50L));
         verify(reportTicketRepository, never()).findAllByReportedCommentId(anyLong());
-        verify(groupPostCommentRepository).deleteAllByGroupPostId(99L);
+        verify(groupPostCommentRepository).save(comment);
+        verify(groupPostRepository, never()).delete(post);
     }
 
     @Test
@@ -217,6 +255,23 @@ class CommunityKnowledgeServiceImplTest {
         assertThatThrownBy(() -> service.deleteGroupPost(99L))
                 .isInstanceOf(AccessDeniedException.class);
         verify(groupPostRepository, never()).delete(post);
+    }
+
+    @Test
+    void getGroupPostComments_rejectsRemovedPostForReaders() {
+        CommunityKnowledgeServiceImpl service = service();
+        User reader = user(4L, "reader@example.com", Role.USER);
+        GroupPost removedPost = post(99L, group(10L), user(3L, "author@example.com", Role.USER));
+        removedPost.setDeletedAt(Instant.parse("2026-01-01T00:00:00Z"));
+        SecurityContextHolder.getContext().setAuthentication(authenticated(reader.getEmail()));
+
+        when(userRepository.findByEmail(reader.getEmail())).thenReturn(Optional.of(reader));
+        when(groupPostRepository.findById(99L)).thenReturn(Optional.of(removedPost));
+
+        assertThatThrownBy(() -> service.getGroupPostComments(99L, PageRequest.of(0, 20)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Bài viết đã bị gỡ");
+        verifyNoInteractions(groupPostCommentRepository);
     }
 
     @Test

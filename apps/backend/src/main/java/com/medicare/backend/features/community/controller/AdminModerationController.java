@@ -214,7 +214,12 @@ public class AdminModerationController {
                 .previewText(comment != null ? comment.getContent() : (message != null ? message.getContent() : (post != null ? post.getContent() : null)))
                 .previewImageUrl(post != null ? post.getImageUrl() : null)
                 .contentAuthorName(resolveContentAuthorName(post, message, comment))
+                .contentRemoved(comment != null ? comment.getDeletedAt() != null
+                        : post != null && post.getDeletedAt() != null)
                 .status(ticket.getStatus() != null ? ticket.getStatus().name() : ReportStatus.PENDING.name())
+                .resolvedById(ticket.getResolvedBy() != null ? ticket.getResolvedBy().getId() : null)
+                .resolvedByName(ticket.getResolvedBy() != null ? ticket.getResolvedBy().getFullName() : null)
+                .resolvedAt(ticket.getResolvedAt())
                 .createdAt(ticket.getCreatedAt())
                 .build();
     }
@@ -241,6 +246,9 @@ public class AdminModerationController {
                 .contentRemoved(isComment ? articleComment.getDeletedAt() != null
                         : article.getDeletedAt() != null)
                 .status(ticket.getStatus() != null ? ticket.getStatus().name() : ReportStatus.PENDING.name())
+                .resolvedById(ticket.getResolvedBy() != null ? ticket.getResolvedBy().getId() : null)
+                .resolvedByName(ticket.getResolvedBy() != null ? ticket.getResolvedBy().getFullName() : null)
+                .resolvedAt(ticket.getResolvedAt())
                 .createdAt(ticket.getCreatedAt())
                 .build();
     }

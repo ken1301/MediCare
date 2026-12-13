@@ -496,7 +496,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
-        
+        ensureGroupPostLive(post);
         ensureCanModerate(post.getChatGroup(), currentUser);
         ensurePendingGroupPost(post);
         
@@ -525,7 +525,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
-        
+        ensureGroupPostLive(post);
         ensureCanModerate(post.getChatGroup(), currentUser);
         ensurePendingGroupPost(post);
         
@@ -596,6 +596,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
+        ensureGroupPostLive(post);
         ensureAuthorOwnsPost(post, currentUser);
         ensureCanEnterGroup(post.getChatGroup().getId(), currentUser);
         ensureGroupWritable(post.getChatGroup(), "cap nhat bai viet");
@@ -625,13 +626,37 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         ensureCanDeletePost(post, currentUser);
+        if (post.getDeletedAt() != null) {
+            return;
+        }
         if (post.getAuthor() != null
                 && post.getAuthor().getId().equals(currentUser.getId())
                 && reportTicketRepository.existsByReportedPostIdAndStatus(postId, ReportStatus.PENDING)) {
             throw new BadRequestException("Bài viết đang có báo cáo chờ xử lý và chưa thể tự xóa");
         }
-        cleanupPostDependencies(postId, currentUser);
-        groupPostRepository.delete(post);
+
+        Instant now = Instant.now();
+        post.setDeletedAt(now);
+        post.setDeletedBy(currentUser);
+        groupPostRepository.save(post);
+        groupPostRepository.clearRepliesByPostId(postId);
+        resolvePendingReports(reportTicketRepository.findAllByReportedPostId(postId), currentUser, now);
+
+        List<GroupPostComment> comments = groupPostCommentRepository.findAllByGroupPostId(postId);
+        List<Long> commentIds = comments.stream()
+                .map(GroupPostComment::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        for (GroupPostComment comment : comments) {
+            if (comment.getDeletedAt() == null) {
+                comment.setDeletedAt(now);
+                comment.setDeletedBy(currentUser);
+                groupPostCommentRepository.save(comment);
+            }
+        }
+        if (!commentIds.isEmpty()) {
+            resolvePendingReports(reportTicketRepository.findAllByReportedCommentIdIn(commentIds), currentUser, now);
+        }
     }
 
     @Override
@@ -648,6 +673,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
+        ensureGroupPostLive(post);
         ChatGroup group = post.getChatGroup();
         if (group == null) {
             throw new ResourceNotFoundException("ChatGroup", "postId", postId.toString());
@@ -916,7 +942,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findByIdForUpdate(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
-        
+        ensureGroupPostLive(post);
         if (post.getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Chỉ có thể tương tác với bài viết đã được duyệt");
         }
@@ -949,7 +975,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         User currentUser = getCurrentUser();
         GroupPost post = groupPostRepository.findById(postId)
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
-        
+        ensureGroupPostLive(post);
         if (post.getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Chỉ có thể xem bình luận của bài viết đã được duyệt");
         }
@@ -1063,7 +1089,8 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (comment.getDeletedAt() != null) {
             throw new BadRequestException("Bình luận này đã bị gỡ");
         }
-        if (comment.getGroupPost() == null || comment.getGroupPost().getStatus() != PostStatus.APPROVED) {
+        if (comment.getGroupPost() == null || comment.getGroupPost().getDeletedAt() != null
+                || comment.getGroupPost().getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Bài viết của bình luận không còn hiển thị");
         }
         return comment;
@@ -1112,6 +1139,7 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
                 .orElseThrow(() -> new ResourceNotFoundException("GroupPost", postId));
 
         ChatGroup group = getChatGroupForUpdate(post.getChatGroup().getId());
+        ensureGroupPostLive(post);
         if (post.getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Chỉ có thể bình luận trên bài viết đã được duyệt");
         }
@@ -1214,8 +1242,15 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
     }
 
     private void ensurePendingGroupPost(GroupPost post) {
+        ensureGroupPostLive(post);
         if (post.getStatus() != PostStatus.PENDING_APPROVAL) {
             throw new BadRequestException("Bài viết không ở trạng thái chờ duyệt");
+        }
+    }
+
+    private void ensureGroupPostLive(GroupPost post) {
+        if (post.getDeletedAt() != null) {
+            throw new BadRequestException("Bài viết đã bị gỡ");
         }
     }
 
@@ -1274,48 +1309,22 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
         if (replyToPost.getChatGroup() == null || !replyToPost.getChatGroup().getId().equals(groupId)) {
             throw new BadRequestException("Bài viết trả lời không thuộc nhóm này");
         }
+        ensureGroupPostLive(replyToPost);
         if (replyToPost.getStatus() != PostStatus.APPROVED) {
             throw new BadRequestException("Chỉ có thể trả lời bài viết đã được duyệt");
         }
         return replyToPost;
     }
 
-    private void cleanupPostDependencies(Long postId, User resolvedBy) {
-        reportTicketRepository.findAllByReportedPostId(postId).forEach(report -> {
-            report.setStatus(ReportStatus.RESOLVED);
-            report.setResolvedBy(resolvedBy);
-            report.setResolvedAt(Instant.now());
-            report.setReportedPost(null);
-            reportTicketRepository.save(report);
-        });
-        groupPostRepository.clearRepliesByPostId(postId);
-        groupPostLikeRepository.deleteAllByGroupPostId(postId);
-        List<GroupPostComment> comments = groupPostCommentRepository.findAllByGroupPostId(postId);
-        List<Long> commentIds = comments.stream()
-                .map(GroupPostComment::getId)
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        Map<Long, List<ReportTicket>> reportsByCommentId = commentIds.isEmpty()
-                ? Map.of()
-                : reportTicketRepository.findAllByReportedCommentIdIn(commentIds).stream()
-                .filter(report -> report.getReportedComment() != null
-                        && report.getReportedComment().getId() != null)
-                .collect(java.util.stream.Collectors.groupingBy(report -> report.getReportedComment().getId()));
-        for (GroupPostComment comment : comments) {
-            for (ReportTicket report : reportsByCommentId.getOrDefault(comment.getId(), List.of())) {
-                if (report.getStatus() == ReportStatus.PENDING) {
-                    report.setStatus(ReportStatus.RESOLVED);
-                    report.setResolvedBy(resolvedBy);
-                    report.setResolvedAt(Instant.now());
-                }
-                report.setReportedComment(null);
+    private void resolvePendingReports(List<ReportTicket> reports, User resolvedBy, Instant resolvedAt) {
+        for (ReportTicket report : reports) {
+            if (report.getStatus() == ReportStatus.PENDING) {
+                report.setStatus(ReportStatus.RESOLVED);
+                report.setResolvedBy(resolvedBy);
+                report.setResolvedAt(resolvedAt);
                 reportTicketRepository.save(report);
             }
         }
-        if (!commentIds.isEmpty()) {
-            groupPostCommentLikeRepository.deleteAllByCommentIdIn(commentIds);
-        }
-        groupPostCommentRepository.deleteAllByGroupPostId(postId);
     }
 
     private void ensureCanModerate(ChatGroup group, User currentUser) {
@@ -1558,7 +1567,9 @@ public class CommunityKnowledgeServiceImpl implements CommunityKnowledgeService 
 
     private ChatGroupResponse toGroupResponse(ChatGroup group, Long currentUserId, Boolean joinedOverride) {
         User leadDoctor = group.getLeadDoctor();
-        GroupPost latestPost = groupPostRepository.findFirstByChatGroupIdAndStatusOrderByCreatedAtDescIdDesc(group.getId(), PostStatus.APPROVED).orElse(null);
+        GroupPost latestPost = groupPostRepository
+                .findFirstByChatGroupIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
+                        group.getId(), PostStatus.APPROVED).orElse(null);
         return ChatGroupResponse.builder()
                 .id(group.getId())
                 .name(group.getName())
