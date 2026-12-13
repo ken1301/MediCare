@@ -779,6 +779,26 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void completeConsultation_rejectsEarlyOfflineBookingBeforeAppointmentMutation() {
+        User doctor = doctor();
+        BookingRequest booking = pendingBooking(doctor, BookingRequestType.OFFLINE_CLINIC);
+        booking.setStatus(BookingStatus.APPROVED);
+        booking.setScheduledAt(Instant.now().plusSeconds(3600));
+
+        when(userRepository.findByEmail("doctor@example.com")).thenReturn(Optional.of(doctor));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        when(bookingRequestRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(booking));
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(doctor.getEmail(), null, List.of())
+        );
+
+        assertThrows(BadRequestException.class, () -> bookingService.completeConsultation(1L));
+
+        verify(bookingRequestRepository, never()).save(any());
+        verifyNoInteractions(appointmentRepository, notificationService);
+    }
+
+    @Test
     void completeConsultation_rejectsCancelledBookingBeforeAppointmentMutation() {
         User doctor = doctor();
         BookingRequest booking = pendingBooking(doctor, BookingRequestType.ONLINE_CHAT);
@@ -893,6 +913,38 @@ class BookingServiceImplTest {
     }
 
     @Test
+    void lostResponseReplaysOnlyTheSameAuthorizedRequestWithoutWritingTwice() {
+        User doctor = doctor();
+        doctor.setIsActive(true);
+        User patient = User.builder().email("qa@example.test").role(Role.USER).build();
+        patient.setId(20L);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
+        HealthProfile profile = HealthProfile.builder().user(patient).fullName("QA").build();
+        profile.setId(50L);
+        when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(50L)).thenReturn(Optional.of(profile));
+        when(userRepository.findAllByIdInOrderByIdAscForUpdate(List.of(10L, 20L))).thenReturn(List.of(doctor, patient));
+        when(doctorVerificationRepository.existsByUserIdAndStatus(10L, VerificationStatus.APPROVED)).thenReturn(true);
+        CreateBookingRequest request = new CreateBookingRequest();
+        request.setDoctorId(10L);
+        request.setHealthProfileId(50L);
+        request.setRequestType(BookingRequestType.OFFLINE_CLINIC);
+        request.setNote("QA");
+        request.setClientRequestId("retry-1214");
+        BookingRequest prior = BookingRequest.builder().doctor(doctor).patient(patient).healthProfile(profile)
+                .requestType(BookingRequestType.OFFLINE_CLINIC).note("QA").status(BookingStatus.APPROVED).build();
+        prior.setId(44L);
+        when(bookingRequestRepository.findByPatientIdAndClientRequestId(20L, "retry-1214"))
+                .thenReturn(Optional.of(prior));
+        assertEquals(44L, bookingService.createBookingRequest(request).getId());
+        request.setNote("Changed");
+        assertThrows(BadRequestException.class, () -> bookingService.createBookingRequest(request));
+        verify(bookingRequestRepository, never()).saveAndFlush(any(BookingRequest.class));
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
     void createBookingRequest_acquiresLocksAndScopesThreadAndActiveLookupToHealthProfile() {
         User doctor = doctor();
         doctor.setIsActive(true);
@@ -974,7 +1026,7 @@ class BookingServiceImplTest {
         inOrder.verify(notificationService).createNotificationForUser(
                 eq(doctor),
                 anyString(),
-                contains("Child Profile"),
+                eq("Mở yêu cầu để xem hồ sơ và người liên hệ."),
                 eq(NotificationType.APPOINTMENT),
                 eq("BOOKING_REQUEST"),
                 eq(100L)

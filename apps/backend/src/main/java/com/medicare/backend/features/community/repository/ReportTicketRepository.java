@@ -24,7 +24,8 @@ public interface ReportTicketRepository extends JpaRepository<ReportTicket, Long
             "reportedArticle.author",
             "reportedArticleComment",
             "reportedArticleComment.author",
-            "reportedArticleComment.article"
+            "reportedArticleComment.article",
+            "resolvedBy"
     })
     Page<ReportTicket> findAllByStatusOrderByCreatedAtDescIdDesc(ReportStatus status, Pageable pageable);
     List<ReportTicket> findAllByReportedPostId(Long reportedPostId);

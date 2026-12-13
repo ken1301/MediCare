@@ -26,11 +26,18 @@ jest.mock('../src/api/booking', () => ({
   completeBooking: jest.fn(),
   cancelBooking: jest.fn(),
   createBooking: jest.fn(),
+  getBookingCapacity: jest.fn(async () => ({
+    morningRemaining: 10,
+    afternoonRemaining: 10,
+    capacityPerShift: 10,
+  })),
   getDoctorBookings: jest.fn(),
   getDoctorPublicProfile: jest.fn(),
   getDoctors: jest.fn(),
   getPatientBookings: jest.fn(),
   rejectBooking: jest.fn(),
+  requestBookingReschedule: jest.fn(),
+  declineBookingReschedule: jest.fn(),
   restrictBooking: jest.fn(),
   unrestrictBooking: jest.fn(),
 }));
@@ -209,10 +216,12 @@ async function press(
   });
 }
 
+const mountedApps: ReactTestRenderer.ReactTestRenderer[] = [];
 async function renderApp() {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
+    mountedApps.push(renderer);
     await flush();
   });
   return renderer;
@@ -234,6 +243,7 @@ async function renderBookingScreen(
   profileId: number | null,
   canEdit: boolean,
   role: AuthSession['user']['role'] = 'USER',
+  focusBookingId?: number,
 ) {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -246,6 +256,7 @@ async function renderBookingScreen(
         onOpenConsultation={jest.fn()}
         profileId={profileId}
         role={role}
+        focusBookingId={focusBookingId}
       />,
     );
     await flush();
@@ -278,7 +289,12 @@ describe('booking care-profile context', () => {
     (createBooking as jest.Mock).mockResolvedValue({ id: 101 });
     (getArticles as jest.Mock).mockResolvedValue({
       content: [
-        { id: 31, title: 'Sốt ở trẻ nhỏ', content: 'x', createdAt: '2026-12-01T00:00:00Z' },
+        {
+          id: 31,
+          title: 'Sốt ở trẻ nhỏ',
+          content: 'x',
+          createdAt: '2026-12-01T00:00:00Z',
+        },
       ],
       last: true,
     });
@@ -288,8 +304,250 @@ describe('booking care-profile context', () => {
     (restrictBooking as jest.Mock).mockResolvedValue({});
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      for (const app of mountedApps.splice(0)) app.unmount();
+    });
     mockStoredSession = null;
+  });
+
+  it('limits linked appointment actions to the selected booking', async () => {
+    const visit = {
+      id: 42,
+      doctorFullName: 'QA Target',
+      status: 'APPROVED',
+      requestType: 'OFFLINE_CLINIC',
+      healthProfileId: 77,
+    };
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      content: [{ ...visit, id: 41, doctorFullName: 'QA Other' }, visit],
+    });
+    const view = await renderBookingScreen(77, true, 'USER', 42);
+    const visible = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+      renderer.root
+        .findAllByType(Text)
+        .map(node => node.props.children)
+        .flat()
+        .join(' ');
+    expect(visible(view)).toContain('QA Target');
+    expect(visible(view)).not.toContain('QA Other');
+    expect(
+      view.root.findByProps({ accessibilityLabel: 'Hủy lịch khám' }),
+    ).toBeTruthy();
+    const missing = await renderBookingScreen(77, true, 'USER', 43);
+    expect(visible(missing)).toContain('Không tìm thấy lịch hẹn này.');
+    expect(
+      missing.root.findAllByProps({ accessibilityLabel: 'Hủy lịch khám' }),
+    ).toHaveLength(0);
+  });
+
+  it.each(['DOCTOR', 'USER'] as const)(
+    'isolates a linked booking on a later page for %s',
+    async role => {
+      const fetchPage = (
+        role === 'DOCTOR' ? getDoctorBookings : getPatientBookings
+      ) as jest.Mock;
+      const item = {
+        patientFullName: 'QA wrong',
+        doctorFullName: 'QA wrong',
+        status: 'APPROVED',
+        requestType: 'OFFLINE_CLINIC',
+        healthProfileId: 77,
+      };
+      fetchPage
+        .mockResolvedValueOnce({ content: [{ ...item, id: 1 }], last: false })
+        .mockResolvedValueOnce({
+          content: [
+            { ...item, id: 2 },
+            {
+              ...item,
+              id: 3,
+              doctorFullName: 'QA wanted',
+              patientFullName: 'QA wanted',
+            },
+          ],
+          last: true,
+        });
+      const view = await renderBookingScreen(77, true, role, 3);
+      const text = view.root
+        .findAllByType(Text)
+        .map(node => node.props.children)
+        .flat()
+        .join(' ');
+      expect(text).toContain('QA wanted');
+      expect(text).not.toContain('QA wrong');
+      expect(fetchPage).toHaveBeenCalledWith('access-token', 1);
+    },
+  );
+
+  it('retries the requested booking after a timeout without showing unrelated actions', async () => {
+    (getPatientBookings as jest.Mock)
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce({
+        content: [
+          {
+            id: 15,
+            doctorFullName: 'QA recovered',
+            status: 'CANCELLED',
+            requestType: 'OFFLINE_CLINIC',
+          },
+        ],
+        last: true,
+      });
+    const view = await renderBookingScreen(77, true, 'USER', 15);
+    expect(
+      view.root.findAllByProps({ accessibilityLabel: 'Hủy lịch khám' }),
+    ).toHaveLength(0);
+    const visible = () =>
+      view.root
+        .findAllByType(Text)
+        .map(node => node.props.children)
+        .flat()
+        .join(' ');
+    expect(visible()).toContain('Không tải được lịch hẹn.');
+    await press(view, 'Thử tải lại');
+    expect(visible()).toContain('QA recovered');
+  });
+
+  it('offers retry when the notification request never settles', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    try {
+      (getPatientBookings as jest.Mock)
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValueOnce({ content: [], last: true });
+      const view = await renderBookingScreen(77, true, 'USER', 15);
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(15000);
+        await flush();
+      });
+      expect(
+        view.root.findAllByProps({
+          accessibilityLabel: 'Đang tải yêu cầu tư vấn',
+        }),
+      ).toHaveLength(0);
+      await press(view, 'Thử tải lại');
+      expect(
+        view.root.findAllByProps({ accessibilityLabel: 'Thử tải lại' }),
+      ).toHaveLength(0);
+      await ReactTestRenderer.act(() => view.unmount());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the latest notification booking when an older retry resolves late', async () => {
+    let resolveRetry!: (
+      value: Awaited<ReturnType<typeof getPatientBookings>>,
+    ) => void;
+    (getPatientBookings as jest.Mock)
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveRetry = resolve;
+          }),
+      )
+      .mockResolvedValueOnce({
+        content: [
+          {
+            id: 18,
+            doctorFullName: 'QA latest notification',
+            status: 'CANCELLED',
+            requestType: 'OFFLINE_CLINIC',
+          },
+        ],
+        last: true,
+      });
+
+    const view = await renderBookingScreen(77, true, 'USER', 15);
+    await press(view, 'Thử tải lại');
+
+    await ReactTestRenderer.act(async () => {
+      view.update(
+        <BookingScreen
+          accessToken="access-token"
+          canEdit
+          colors={colors}
+          onBack={jest.fn()}
+          onOpenConsultation={jest.fn()}
+          profileId={77}
+          role="USER"
+          focusBookingId={18}
+        />,
+      );
+      await flush();
+    });
+
+    const visible = () =>
+      view.root
+        .findAllByType(Text)
+        .map(node => node.props.children)
+        .flat()
+        .join(' ');
+    expect(visible()).toContain('QA latest notification');
+    expect(
+      view.root.findAllByProps({
+        accessibilityLabel: 'Đang tải yêu cầu tư vấn',
+      }),
+    ).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      resolveRetry({
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+        content: [
+          {
+            id: 15,
+            doctorId: 5,
+            patientId: 2,
+            patientFullName: 'QA patient',
+            note: 'QA retry',
+            doctorFullName: 'QA stale retry',
+            status: 'CANCELLED',
+            requestType: 'OFFLINE_CLINIC',
+          },
+        ],
+        last: true,
+      });
+      await flush();
+    });
+
+    expect(visible()).toContain('QA latest notification');
+    expect(visible()).not.toContain('QA stale retry');
+    expect(
+      view.root.findAllByProps({
+        accessibilityLabel: 'Đang tải yêu cầu tư vấn',
+      }),
+    ).toHaveLength(0);
+  });
+
+  it('does not label another profile read-only when opening a linked booking', async () => {
+    (getPatientBookings as jest.Mock).mockResolvedValueOnce({
+      content: [
+        {
+          id: 37,
+          doctorFullName: 'QA',
+          healthProfileId: 7,
+          healthProfileName: 'QA Child',
+          status: 'APPROVED',
+          requestType: 'OFFLINE_CLINIC',
+        },
+      ],
+      last: true,
+    });
+    const view = await renderBookingScreen(15, false, 'USER', 37);
+    const visible = view.root
+      .findAllByType(Text)
+      .map(node => node.props.children)
+      .flat()
+      .join(' ');
+    expect(visible).toContain('QA Child');
+    expect(visible).not.toContain('chỉ có quyền xem');
+    expect(
+      view.root.findAllByProps({ accessibilityLabel: 'Đề xuất đổi lịch' }),
+    ).toHaveLength(0);
   });
 
   it('submits the selected care profile through App to the booking request', async () => {
@@ -340,8 +598,9 @@ describe('booking care-profile context', () => {
       renderer.root.findByProps({ children: 'Bài cẩm nang của bác sĩ' }),
     ).toBeTruthy();
     expect(
-      renderer.root.findAllByProps({ accessibilityLabel: 'Đọc bài Sốt ở trẻ nhỏ' })
-        .length,
+      renderer.root.findAllByProps({
+        accessibilityLabel: 'Đọc bài Sốt ở trẻ nhỏ',
+      }).length,
     ).toBeGreaterThan(0);
     await press(renderer, 'Chọn bác sĩ Bác sĩ thử để tư vấn');
     expect(
@@ -375,8 +634,9 @@ describe('booking care-profile context', () => {
     });
 
     expect(
-      renderer.root.findByProps({ accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử' })
-        .props.accessibilityState.selected,
+      renderer.root.findByProps({
+        accessibilityLabel: 'Chọn bác sĩ Bác sĩ thử',
+      }).props.accessibilityState.selected,
     ).toBe(true);
     expect(
       renderer.root.findByProps({ accessibilityLabel: 'Lý do khám *' }).props
@@ -621,14 +881,14 @@ describe('booking care-profile context', () => {
     });
     const renderer = await renderBookingScreen(null, false, 'DOCTOR');
     await press(renderer, 'Từ chối yêu cầu tư vấn');
-    await press(renderer, 'Lưu thao tác tư vấn');
+    await press(renderer, 'Xác nhận từ chối yêu cầu');
     expect(rejectBooking).not.toHaveBeenCalled();
     await ReactTestRenderer.act(async () =>
       renderer.root
         .findByProps({ accessibilityLabel: 'Lý do từ chối *' })
         .props.onChangeText('Không có lịch trống'),
     );
-    await press(renderer, 'Lưu thao tác tư vấn');
+    await press(renderer, 'Xác nhận từ chối yêu cầu');
     expect(rejectBooking).toHaveBeenCalledWith(
       'access-token',
       205,
@@ -652,7 +912,7 @@ describe('booking care-profile context', () => {
     });
     const renderer = await renderBookingScreen(null, false, 'DOCTOR');
     await press(renderer, 'Xác nhận lịch tư vấn');
-    await press(renderer, 'Lưu thao tác tư vấn');
+    await press(renderer, 'Lưu giờ hẹn');
     expect(confirmBookingSchedule).toHaveBeenCalledWith(
       'access-token',
       206,
@@ -719,7 +979,7 @@ describe('booking care-profile context', () => {
     expect(
       renderer.root.findAllByProps({ accessibilityLabel: 'Mở phòng tư vấn' }),
     ).toHaveLength(0);
-    await press(renderer, 'Xác nhận giờ tư vấn');
+    await press(renderer, 'Đổi giờ khám');
     expect(
       renderer.root.findByProps({ accessibilityLabel: 'Địa điểm khám *' }).props
         .value,

@@ -38,9 +38,26 @@ class MedicareReminderModule(
   }
 
   @ReactMethod
+  fun replaceReminderProfiles(planJson: String, scopeJson: String, promise: Promise) {
+    try {
+      val result = MedicationReminderScheduler.replaceProfiles(context, planJson, scopeJson)
+      val payload = Arguments.createMap()
+      payload.putInt("scheduled", result.scheduled)
+      payload.putInt("omitted", result.omitted)
+      promise.resolve(payload)
+    } catch (error: Exception) {
+      promise.reject("REMINDER_SCHEDULE_FAILED", "Không thể cập nhật lịch nhắc uống thuốc.", error)
+    }
+  }
+
+  @ReactMethod
   fun cancelAll(promise: Promise) {
-    MedicationReminderScheduler.cancelAll(context)
-    promise.resolve(null)
+    try {
+      MedicationReminderScheduler.cancelAll(context)
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("REMINDER_CANCEL_FAILED", "Không thể xóa lịch nhắc uống thuốc.", error)
+    }
   }
 
   @ReactMethod

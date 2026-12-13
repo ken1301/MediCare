@@ -31,24 +31,103 @@ object MedicationReminderScheduler {
   private const val KEY_PLAN = "plan"
   private const val REQUEST_BASE = 41_000
   private const val INEXACT_WINDOW_MS = 10 * 60 * 1000L
+  private const val MAX_SCHEDULED_REMINDERS = 120
 
   private fun prefs(context: Context) =
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   /** Cancels the stored plan, then stores and schedules [planJson]. Returns how many were set. */
+  @Synchronized
   fun replaceAll(context: Context, planJson: String): Int {
-    cancelAll(context)
     val plan = JSONArray(planJson)
-    prefs(context).edit().putString(KEY_PLAN, plan.toString()).apply()
-    return scheduleAll(context, plan)
+    val previous = prefs(context).getString(KEY_PLAN, null)
+    try {
+      cancelAll(context)
+      prefs(context).edit().putString(KEY_PLAN, plan.toString()).apply()
+      return scheduleAll(context, plan)
+    } catch (error: Exception) {
+      runCatching {
+        cancelAll(context)
+        if (previous != null) {
+          val oldPlan = JSONArray(previous)
+          prefs(context).edit().putString(KEY_PLAN, oldPlan.toString()).apply()
+          scheduleAll(context, oldPlan)
+        }
+      }
+      throw error
+    }
   }
 
+  /**
+   * Replaces profiles fetched successfully while retaining alarms for unavailable profiles.
+   * The owner and family scope prevent another account from inheriting stale local alarms.
+   */
+  @Synchronized
+  fun replaceProfiles(context: Context, planJson: String, scopeJson: String): ReminderScheduleResult {
+    val scope = JSONObject(scopeJson)
+    val ownerUserId = scope.getLong("ownerUserId")
+    val currentProfiles = jsonLongSet(scope.getJSONArray("currentProfileIds"))
+    val reconciledProfiles = jsonLongSet(scope.getJSONArray("reconciledProfileIds"))
+    val activeFamilies = jsonLongSet(scope.getJSONArray("activeFamilyIds"))
+    val completeFamilies = jsonLongSet(scope.getJSONArray("completeFamilyIds"))
+    val revokedFamilies = jsonLongSet(scope.getJSONArray("revokedFamilyIds"))
+
+    val merged = mutableListOf<JSONObject>()
+    val stored = prefs(context).getString(KEY_PLAN, null)
+    if (stored != null) {
+      val oldPlan = JSONArray(stored)
+      for (index in 0 until oldPlan.length()) {
+        val item = oldPlan.getJSONObject(index)
+        if (item.optLong("ownerUserId", -1L) != ownerUserId) continue
+        val profileId = item.optLong("profileId", -1L)
+        val familyId = if (item.isNull("familyId")) null else item.optLong("familyId", -1L)
+        val keep = if (familyId == null) {
+          profileId in currentProfiles && profileId !in reconciledProfiles
+        } else {
+          familyId !in revokedFamilies &&
+            familyId in activeFamilies &&
+            !(familyId in completeFamilies && profileId !in currentProfiles) &&
+            profileId !in reconciledProfiles
+        }
+        if (keep) merged.add(JSONObject(item.toString()))
+      }
+    }
+
+    val freshPlan = JSONArray(planJson)
+    for (index in 0 until freshPlan.length()) {
+      val item = JSONObject(freshPlan.getJSONObject(index).toString())
+      if (item.optLong("profileId", -1L) !in reconciledProfiles) continue
+      item.put("ownerUserId", ownerUserId)
+      merged.add(item)
+    }
+
+    val now = System.currentTimeMillis()
+    val future = merged
+      .filter { it.optLong("triggerAt", 0L) > now }
+      .sortedBy { it.optLong("triggerAt", 0L) }
+    val selected = future.take(MAX_SCHEDULED_REMINDERS)
+    val finalPlan = JSONArray()
+    selected.forEachIndexed { index, item ->
+      item.put("id", index + 1)
+      finalPlan.put(item)
+    }
+    val scheduled = replaceAll(context, finalPlan.toString())
+    return ReminderScheduleResult(scheduled, (future.size - selected.size).coerceAtLeast(0))
+  }
+
+  private fun jsonLongSet(array: JSONArray): Set<Long> =
+    (0 until array.length()).mapNotNull { index ->
+      if (array.isNull(index)) null else array.optLong(index, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+    }.toSet()
+
   /** Re-arms the stored plan after a reboot or an app update. */
+  @Synchronized
   fun restore(context: Context): Int {
     val stored = prefs(context).getString(KEY_PLAN, null) ?: return 0
     return scheduleAll(context, JSONArray(stored))
   }
 
+  @Synchronized
   fun cancelAll(context: Context) {
     val stored = prefs(context).getString(KEY_PLAN, null)
     if (stored != null) {
@@ -165,6 +244,8 @@ object MedicationReminderScheduler {
     NotificationManagerCompat.from(context).notify(REQUEST_BASE + id, notification)
   }
 }
+
+data class ReminderScheduleResult(val scheduled: Int, val omitted: Int)
 
 class MedicationReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {

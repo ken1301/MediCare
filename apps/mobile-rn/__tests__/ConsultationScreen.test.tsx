@@ -121,6 +121,12 @@ describe('consultation history', () => {
     ).toHaveLength(0);
     expect(ConsultationSocket).not.toHaveBeenCalled();
     expect(
+      renderer.root.findAllByProps({ children: 'Chỉ xem' }),
+    ).not.toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({ children: 'Đang kết nối...' }),
+    ).toHaveLength(0);
+    expect(
       renderer.root.findAll(
         node => node.props.children === 'Lịch sử tư vấn ở chế độ chỉ xem.',
       ),
@@ -340,11 +346,52 @@ describe('consultation connection', () => {
       status: 'ACTIVE',
       readOnly: false,
     });
-    (getConsultationMessages as jest.Mock).mockResolvedValue(
-      page([], 0, 0, 0),
-    );
+    (getConsultationMessages as jest.Mock).mockResolvedValue(page([], 0, 0, 0));
   });
   afterEach(() => jest.useRealTimers());
+
+  it('only offers completion to the doctor on a writable room', async () => {
+    const patient = await renderScreen();
+    const button = { accessibilityLabel: 'Hoàn tất tư vấn' };
+    expect(patient.root.findAllByProps(button)).toHaveLength(0);
+    const doctor = await renderDoctorScreen({ id: 203 } as Booking);
+    expect(doctor.root.findByProps(button).props.disabled).toBe(false);
+    (provisionConsultationThread as jest.Mock).mockResolvedValueOnce({
+      id: 12,
+      bookingRequestId: 203,
+      doctorId: 2,
+      status: 'COMPLETED',
+      readOnly: true,
+    });
+    const history = await renderDoctorScreen({ id: 203 } as Booking);
+    expect(history.root.findAllByProps(button)).toHaveLength(0);
+  });
+
+  it('preserves the draft on rejection and clears it only on a matching echo', async () => {
+    const renderer = await renderScreen();
+    const handlers = (ConsultationSocket as jest.Mock).mock.results[0].value
+      .connect.mock.calls[0][2];
+    const input = () =>
+      renderer.root.findByProps({ accessibilityLabel: 'Nội dung tin nhắn' })
+        .props;
+    const send = () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Gửi tin nhắn' })
+        .props.onPress();
+    await ReactTestRenderer.act(async () => handlers.onConnected());
+    await ReactTestRenderer.act(async () => input().onChangeText('Tin 5'));
+    await ReactTestRenderer.act(async () => send());
+    await ReactTestRenderer.act(async () => handlers.onError('Thử lại'));
+    expect(input().value).toBe('Tin 5');
+    await ReactTestRenderer.act(async () => send());
+    await ReactTestRenderer.act(async () =>
+      handlers.onMessage({ ...message(4), content: 'Tin 5', senderId: 2 }),
+    );
+    expect(input().value).toBe('Tin 5');
+    await ReactTestRenderer.act(async () => handlers.onMessage(message(5)));
+    expect(input().value).toBe('');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 
   it('keeps retrying after a drop and offers to reconnect now', async () => {
     const renderer = await renderScreen();

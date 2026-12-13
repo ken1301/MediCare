@@ -145,3 +145,49 @@ describe('resolveNotificationRouting', () => {
     ).toEqual({ destination: 'unhandled' });
   });
 });
+
+it.each([
+  ['MEDICATION_LOG', 'medications'],
+  ['APPOINTMENT', 'appointments'],
+  ['GROWTH_RECORD', 'growth'],
+])('resolves the owner before opening %s', (referenceType, screen) => {
+  const item = notification({ referenceType, referenceId: 11 });
+  expect(resolveNotificationRouting(item, 'USER')).toEqual({
+    destination: 'care',
+    screen,
+    ...(referenceType === 'APPOINTMENT' ? {} : { recordId: 11 }),
+  });
+  expect(resolveNotificationRouting(item, 'ADMIN')).toEqual({
+    destination: 'unhandled',
+  });
+});
+
+it.each(['MEDICATION_LOG', 'GROWTH_RECORD'])(
+  'does not open a generic screen when %s has no valid record ID',
+  referenceType => {
+    for (const referenceId of [undefined, 0, -1, 1.5]) {
+      expect(
+        resolveNotificationRouting(
+          notification({ referenceType, referenceId }),
+          'USER',
+        ),
+      ).toEqual({ destination: 'consume', refreshUser: false });
+    }
+  },
+);
+
+it.each(['USER', 'DOCTOR'] as const)(
+  'opens the referenced appointment for %s',
+  role => {
+    expect(
+      resolveNotificationRouting(
+        notification({
+          type: 'APPOINTMENT',
+          referenceType: 'BOOKING_REQUEST',
+          referenceId: 42,
+        }),
+        role,
+      ),
+    ).toEqual({ destination: 'booking', bookingId: 42 });
+  },
+);

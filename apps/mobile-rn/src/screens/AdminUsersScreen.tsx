@@ -160,6 +160,7 @@ export function AdminUsersScreen({
   const requestId = useRef(0);
   const loadingRef = useRef(false);
   const searchInputRef = useRef('');
+  const submittingRef = useRef(false);
   const keyboardVisibleRef = useRef(false);
   const currentAdminIsKnown =
     Number.isSafeInteger(currentAdminId) && (currentAdminId ?? 0) > 0;
@@ -332,7 +333,7 @@ export function AdminUsersScreen({
   }
 
   async function submitAction() {
-    if (!pendingAction) return;
+    if (!pendingAction || submittingRef.current) return;
     if (!currentAdminIsKnown) {
       setActionError('Không thể xác minh tài khoản quản trị hiện tại.');
       return;
@@ -347,6 +348,7 @@ export function AdminUsersScreen({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setBusyUserId(pendingAction.target.id);
     setActionError(null);
@@ -395,6 +397,7 @@ export function AdminUsersScreen({
         errorMessage(requestError, 'Không thể hoàn tất thao tác quản trị.'),
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
       setBusyUserId(null);
     }
@@ -700,6 +703,7 @@ export function AdminUsersScreen({
                 </Text>
                 <TextInput
                   accessibilityLabel="Lý do thao tác bắt buộc"
+                  accessibilityHint="Tối đa 500 ký tự. Lý do sẽ được lưu trong lịch sử quản trị."
                   editable={!submitting}
                   maxLength={500}
                   multiline
@@ -753,6 +757,11 @@ export function AdminUsersScreen({
                 </Pressable>
                 <Pressable
                   accessibilityLabel="Xác nhận thao tác quản trị"
+                  accessibilityHint={
+                    pendingAction
+                      ? `${actionTitle(pendingAction)} · ${displayName(pendingAction.target)}`
+                      : undefined
+                  }
                   accessibilityRole="button"
                   accessibilityState={{
                     disabled:

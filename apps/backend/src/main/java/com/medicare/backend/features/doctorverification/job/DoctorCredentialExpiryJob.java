@@ -58,7 +58,9 @@ public class DoctorCredentialExpiryJob {
         this.notificationService = notificationService;
     }
 
-    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    // Daily at 00:05 Vietnam time. The property lets a local QA run fire it more
+    // often against a real database; production keeps the default.
+    @Scheduled(cron = "${app.doctor-verification.expiry-cron:0 5 0 * * *}", zone = "Asia/Ho_Chi_Minh")
     @Transactional
     public void expirePastCredentials() {
         LocalDate today = LocalDate.now(DoctorCredentialPolicy.BUSINESS_ZONE);
@@ -163,7 +165,9 @@ public class DoctorCredentialExpiryJob {
                     && appointment.getAppointmentDate() != null
                     && appointment.getAppointmentDate().isAfter(now);
             boolean futureBooking = booking.getScheduledAt() == null || booking.getScheduledAt().isAfter(now);
-            if (!futureBooking && !futureAppointment) {
+            boolean futureReschedule = booking.getRescheduleRequestedAt() != null
+                    && booking.getRescheduleRequestedAt().isAfter(now);
+            if (!futureBooking && !futureAppointment && !futureReschedule) {
                 continue;
             }
 

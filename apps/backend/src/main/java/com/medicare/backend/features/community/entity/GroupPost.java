@@ -67,4 +67,12 @@ public class GroupPost extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id")
     private User reviewer;
+
+    /** Soft delete keeps the reported post available to moderation history. */
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "deleted_by_user_id")
+    private User deletedBy;
 }

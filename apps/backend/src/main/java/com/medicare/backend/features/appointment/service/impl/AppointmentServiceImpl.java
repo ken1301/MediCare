@@ -145,10 +145,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         validateAppointmentDateChange(appointment.getAppointmentDate(), request.getAppointmentDate());
-        Optional<BookingRequest> linkedBooking = bookingRequestRepository.findByAppointment(appointment);
-        if (isAppointmentDateChanged(appointment, request) && linkedBooking.isPresent()) {
-            validateLinkedBookingDateChange(linkedBooking.get(), request.getAppointmentDate());
-        }
+        requirePersonalAppointment(appointment);
 
         if (request.getDoctorName() != null) appointment.setDoctorName(normalizeOptionalText(request.getDoctorName()));
         if (request.getHospitalName() != null) appointment.setHospitalName(normalizeOptionalText(request.getHospitalName()));
@@ -163,49 +160,12 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         Appointment saved = appointmentRepository.save(appointment);
 
-        linkedBooking.ifPresent(booking -> {
-            if (booking.getStatus() != BookingStatus.COMPLETED
-                    && booking.getStatus() != BookingStatus.REJECTED
-                    && booking.getStatus() != BookingStatus.CANCELLED) {
-                if (request.getAppointmentDate() != null) {
-                    booking.setScheduledAt(request.getAppointmentDate());
-                }
-                if (request.getAddress() != null) {
-                    booking.setConfirmedLocation(appointment.getAddress());
-                }
-                if (request.getNotes() != null) {
-                    booking.setConfirmedNote(appointment.getNotes());
-                }
-                bookingRequestRepository.save(booking);
-            }
-        });
-
         return appointmentMapper.toResponse(saved);
     }
 
-    private boolean isAppointmentDateChanged(Appointment appointment, AppointmentUpdateRequest request) {
-        return request.getAppointmentDate() != null
-                && !Objects.equals(request.getAppointmentDate(), appointment.getAppointmentDate());
-    }
-
-    private void validateLinkedBookingDateChange(BookingRequest booking, Instant requestedDate) {
-        if (booking.getDoctor() == null || booking.getDoctor().getId() == null || booking.getId() == null) {
-            return;
-        }
-        if (booking.getStatus() != BookingStatus.APPROVED
-                && booking.getStatus() != BookingStatus.ACTIVE
-                && booking.getStatus() != BookingStatus.RESTRICTED) {
-            return;
-        }
-
-        boolean hasConflict = bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
-                booking.getDoctor().getId(),
-                requestedDate,
-                List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
-                booking.getId()
-        );
-        if (hasConflict) {
-            throw new BadRequestException("Bác sĩ đã có lịch hẹn khác vào thời gian này.");
+    private void requirePersonalAppointment(Appointment appointment) {
+        if (bookingRequestRepository.findByAppointment(appointment).isPresent()) {
+            throw new BadRequestException("Lịch do bác sĩ xác nhận. Vui lòng quản lý trong mục Đặt khám.");
         }
     }
 
@@ -225,19 +185,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             throw new BadRequestException("Không thể hủy lịch khám đã hoàn tất");
         }
 
+        requirePersonalAppointment(appointment);
         appointment.setStatus(AppointmentStatus.CANCELLED);
         Appointment saved = appointmentRepository.save(appointment);
-
-        bookingRequestRepository.findByAppointment(saved).ifPresent(booking -> {
-            if (booking.getStatus() != BookingStatus.COMPLETED
-                    && booking.getStatus() != BookingStatus.REJECTED
-                    && booking.getStatus() != BookingStatus.CANCELLED) {
-                booking.setStatus(BookingStatus.CANCELLED);
-                booking.setCancellationReason("Hủy thông qua lịch hẹn");
-                bookingRequestRepository.save(booking);
-            }
-        });
-
         return appointmentMapper.toResponse(saved);
     }
 
@@ -258,17 +208,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
         assertVisitDayReached(appointment);
 
+        requirePersonalAppointment(appointment);
         appointment.setStatus(AppointmentStatus.COMPLETED);
         Appointment saved = appointmentRepository.save(appointment);
-
-        bookingRequestRepository.findByAppointment(saved).ifPresent(booking -> {
-            if (booking.getStatus() != BookingStatus.REJECTED
-                    && booking.getStatus() != BookingStatus.CANCELLED) {
-                booking.setStatus(BookingStatus.COMPLETED);
-                bookingRequestRepository.save(booking);
-            }
-        });
-
         return appointmentMapper.toResponse(saved);
     }
 
@@ -287,6 +229,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         if (isTerminal(appointment.getStatus())) {
             throw new BadRequestException("Không thể đổi hồ sơ cho lịch khám đã kết thúc");
         }
+        requirePersonalAppointment(appointment);
         familySecurityUtil.checkCanWriteHealthProfile(request.getHealthProfileId());
 
         HealthProfile healthProfile = healthProfileRepository.findByIdAndDeletedAtIsNull(request.getHealthProfileId())

@@ -96,7 +96,22 @@ export class ConsultationSocket {
       } else if (parsed.command === 'MESSAGE' && parsed.body) {
         try {
           const payload = JSON.parse(parsed.body) as ConsultationMessage;
-          if (payload.threadId === threadId) handlers.onMessage(payload);
+          if (payload.threadId !== threadId) return;
+          if ('code' in payload && 'message' in payload) {
+            handlers.onError(
+              typeof payload.message === 'string'
+                ? payload.message
+                : 'Không thể gửi tin nhắn.',
+            );
+          } else if (
+            Number.isInteger(payload.id) &&
+            typeof payload.content === 'string' &&
+            Number.isInteger(payload.senderId)
+          ) {
+            handlers.onMessage(payload);
+          } else {
+            handlers.onError('Dữ liệu tin nhắn không hợp lệ.');
+          }
         } catch {
           handlers.onError('Dữ liệu tin nhắn không hợp lệ.');
         }

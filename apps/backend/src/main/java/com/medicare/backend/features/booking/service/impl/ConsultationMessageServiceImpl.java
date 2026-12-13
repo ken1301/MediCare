@@ -88,7 +88,7 @@ public class ConsultationMessageServiceImpl implements ConsultationMessageServic
         ensureDoctorCanMessage(thread, currentUser);
 
         // Ignore newer pending/rejected follow-ups when evaluating the thread's message gate.
-        BookingRequest booking = bookingRequestRepository.findLatestThreadBookingForMessageGate(
+        BookingRequest booking = bookingRequestRepository.findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
             thread.getId(), 
             BookingRequestType.ONLINE_CHAT,
             List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED, BookingStatus.COMPLETED)

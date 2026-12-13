@@ -1,6 +1,8 @@
 package com.medicare.backend.features.medication.controller;
 
 import com.medicare.backend.core.exception.GlobalExceptionHandler;
+import com.medicare.backend.features.medication.dto.request.CreateMedicationRequest;
+import com.medicare.backend.features.medication.dto.response.MedicationResponse;
 import com.medicare.backend.features.medication.service.MedicationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -63,5 +70,38 @@ class MedicationControllerValidationTest {
                 .andExpect(jsonPath("$.message").value(containsString("Dữ liệu không hợp lệ")));
 
         verifyNoInteractions(medicationService);
+    }
+
+    @Test
+    void createMedicationForwardsOptionalIdempotencyHeader() throws Exception {
+        when(medicationService.createMedication(eq(7L), any(CreateMedicationRequest.class), eq("ocr-line-uuid")))
+                .thenReturn(MedicationResponse.builder().id(44L).build());
+
+        mockMvc.perform(post("/health-profiles/7/medications")
+                        .header("X-Idempotency-Key", "ocr-line-uuid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"medicineName":"Fixture medication","frequency":"AS_NEEDED","startDate":"2026-12-13"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.id").value(44));
+
+        verify(medicationService).createMedication(eq(7L), any(CreateMedicationRequest.class), eq("ocr-line-uuid"));
+    }
+
+    @Test
+    void createMedicationStillAcceptsRequestsWithoutIdempotencyHeader() throws Exception {
+        when(medicationService.createMedication(eq(7L), any(CreateMedicationRequest.class), isNull()))
+                .thenReturn(MedicationResponse.builder().id(45L).build());
+
+        mockMvc.perform(post("/health-profiles/7/medications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"medicineName":"Fixture medication","frequency":"AS_NEEDED","startDate":"2026-12-13"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.id").value(45));
+
+        verify(medicationService).createMedication(eq(7L), any(CreateMedicationRequest.class), isNull());
     }
 }

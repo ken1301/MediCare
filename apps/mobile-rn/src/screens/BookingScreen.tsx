@@ -8,6 +8,7 @@ import React, {
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -23,13 +24,17 @@ import {
   completeBooking,
   confirmBookingSchedule,
   createBooking,
+  declineBookingReschedule,
+  getBookingCapacity,
   getDoctorBookings,
   getDoctors,
   getPatientBookings,
+  requestBookingReschedule,
   rejectBooking,
   restrictBooking,
   unrestrictBooking,
   type Booking,
+  type BookingCapacity,
   type CreateBookingRequest,
   type DoctorSummary,
 } from '../api/booking';
@@ -38,20 +43,24 @@ import { ApiError } from '../api/http';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
 import {
-  defaultAppointmentDateTime,
-  formatAppointmentDateTime,
   maskAppointmentTime,
-  parseAppointmentDateTime,
   type AppointmentDateTimeInput,
 } from './appointmentDateTime';
-import { formatDisplayDate, maskDisplayDate } from './localCalendarDate';
+import { maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
 import {
-  preferredDateTime,
+  defaultVietnamAppointmentDateTime,
+  parseVietnamAppointmentDateTime,
+  preferredAtFromDayAndTime,
   preferredTimeNote,
   preferredTimes,
   requestTypeText,
   upcomingDays,
+  vietnamDateQuery,
+  vietnamDateQueryFromInstant,
+  vietnamDateTimeInput,
+  vietnamDateTimeInputFromNote,
+  vietnamShiftForInstant,
   type DayOption,
 } from './bookingTime';
 import {
@@ -77,10 +86,13 @@ type BookingAction =
   | 'confirm'
   | 'complete'
   | 'restrict'
-  | 'unrestrict';
+  | 'unrestrict'
+  | 'reschedule'
+  | 'acceptReschedule'
+  | 'declineReschedule';
 type BookingActionDraft = {
   bookingId: number;
-  type: 'reject' | 'cancel' | 'confirm';
+  type: 'reject' | 'cancel' | 'confirm' | 'reschedule' | 'declineReschedule';
   reason: string;
   dateTime: AppointmentDateTimeInput;
   location: string;
@@ -105,6 +117,7 @@ export function BookingScreen({
   onOpenConsultation,
   onOpenNotifications,
   initialDoctorId,
+  focusBookingId,
   initialNote,
   initialDoctorProfileId,
   onOpenArticle,
@@ -130,6 +143,7 @@ export function BookingScreen({
   onOpenNotifications?: () => void;
   /** Prefills the request form, e.g. "Đặt khám" from an article's author card. */
   initialDoctorId?: number;
+  focusBookingId?: number;
   initialNote?: string;
   /** Opens straight on this doctor's profile; Back then leaves the screen. */
   initialDoctorProfileId?: number;
@@ -163,11 +177,67 @@ export function BookingScreen({
     null,
   );
   const [error, setError] = useState<string | null>(null);
+  const bookingLoadGeneration = useRef(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const detailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearDetailTimer = useCallback(() => {
+    if (detailTimer.current !== null) clearTimeout(detailTimer.current);
+    detailTimer.current = null;
+  }, []);
   // Problems with the form stay beside the send button, where the user is.
+  const sendingRequest = useRef(false);
+  const pendingSubmission = useRef<{ payload: string; key: string } | null>(
+    null,
+  );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
   const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const viewport = useRef<React.ElementRef<typeof View>>(null);
+  const actionForm = useRef<React.ElementRef<typeof View>>(null);
+  const [keyboardTop, setKeyboardTop] = useState<number>();
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const scrollOffset = useRef(0);
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      'keyboardDidShow',
+      ({ endCoordinates }) => {
+        setKeyboardTop(endCoordinates.screenY);
+        setKeyboardInset(endCoordinates.height);
+      },
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardTop(undefined);
+      setKeyboardInset(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  useEffect(() => {
+    if (!actionDraft?.bookingId || !actionForm.current) return;
+    const frame = requestAnimationFrame(() => {
+      viewport.current?.measureInWindow((_left, top, _width, visibleHeight) => {
+        actionForm.current?.measureInWindow((_x, y, _w, height) => {
+          const bottom = Math.min(top + visibleHeight, keyboardTop ?? Infinity);
+          const overlap = y + height + spacing.md - bottom;
+          // If the entire form cannot fit, reveal its first field on opening.
+          const delta = keyboardTop
+            ? overlap
+            : Math.min(overlap, y - top - spacing.md);
+          if (delta > 0) {
+            scroll.current?.scrollTo({
+              y: scrollOffset.current + delta,
+              animated: true,
+            });
+          }
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [keyboardTop, actionDraft?.bookingId, actionDraft?.type]);
+
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
     emptyDraft(profileId, initialDoctorId, initialNote),
   );
@@ -194,11 +264,48 @@ export function BookingScreen({
   ]);
 
   const load = useCallback(async () => {
+    const generation = ++bookingLoadGeneration.current;
+    clearDetailTimer();
+    // Bound the entire notification lookup, including pagination and reading
+    // the response body, even if the native network promise never settles.
+    if (focusBookingId) {
+      detailTimer.current = setTimeout(() => {
+        if (bookingLoadGeneration.current !== generation) return;
+        bookingLoadGeneration.current += 1;
+        detailTimer.current = null;
+        setBookings([]);
+        setMoreBookings(false);
+        setActionDraft(null);
+        setError('Tải lịch hẹn quá lâu. Kiểm tra kết nối rồi thử lại.');
+        setLoading(false);
+        setRefreshing(false);
+      }, 15000);
+    }
+    const isCurrentRequest = () =>
+      bookingLoadGeneration.current === generation;
     setLoading(true);
     setError(null);
     try {
-      if (isDoctor) {
+      if (focusBookingId) {
+        // Only search the caller's authorized pages. Bound automatic work on slow links.
+        const fetchPage = isDoctor ? getDoctorBookings : getPatientBookings;
+        let page = 0;
+        let result = await fetchPage(accessToken, page);
+        while (
+          result.last === false &&
+          page < 4 &&
+          !result.content.some(item => item.id === focusBookingId)
+        ) {
+          if (!isCurrentRequest()) return;
+          result = await fetchPage(accessToken, ++page);
+        }
+        if (!isCurrentRequest()) return;
+        setBookings(result.content.filter(item => item.id === focusBookingId));
+        setBookingsPage(page);
+        setMoreBookings(result.last === false);
+      } else if (isDoctor) {
         const result = await getDoctorBookings(accessToken);
+        if (!isCurrentRequest()) return;
         setBookings(result.content);
         setBookingsPage(0);
         setMoreBookings(result.last === false);
@@ -207,6 +314,7 @@ export function BookingScreen({
           getDoctors(accessToken),
           getPatientBookings(accessToken),
         ]);
+        if (!isCurrentRequest()) return;
         setDoctors(doctorPage.content);
         setDoctorsPage(0);
         setMoreDoctors(doctorPage.last === false);
@@ -215,15 +323,27 @@ export function BookingScreen({
         setMoreBookings(bookingPage.last === false);
       }
     } catch (requestError) {
+      if (!isCurrentRequest()) return;
+      if (focusBookingId) {
+        setBookings([]);
+        setMoreBookings(false);
+        setActionDraft(null);
+      }
       setError(
         requestError instanceof ApiError
           ? requestError.message
+          : focusBookingId
+          ? 'Không tải được lịch hẹn. Kiểm tra kết nối rồi thử lại.'
           : 'Không thể tải dữ liệu tư vấn.',
       );
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) {
+        clearDetailTimer();
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [accessToken, isDoctor]);
+  }, [accessToken, isDoctor, focusBookingId, clearDetailTimer]);
 
   async function loadMoreBookings() {
     if (!moreBookings || loadingMore) return;
@@ -269,13 +389,20 @@ export function BookingScreen({
 
   useEffect(() => {
     load();
-  }, [load]);
+    return () => {
+      // A notification target or session changed, or this screen was closed.
+      // Ignore any response still in flight for the previous request.
+      bookingLoadGeneration.current += 1;
+      clearDetailTimer();
+    };
+  }, [load, clearDetailTimer]);
 
   useEffect(() => {
     setSubmitError(null);
-  }, [draft.doctorId, draft.note, isFormOpen]);
+  }, [draft.doctorId, draft.note, draft.preferredAt, isFormOpen]);
 
   async function save() {
+    if (sendingRequest.current) return;
     if (
       !canCreatePatientBooking ||
       !profileId ||
@@ -296,16 +423,63 @@ export function BookingScreen({
       );
       return;
     }
+    sendingRequest.current = true;
     setSaving(true);
     setSubmitError(null);
     try {
-      await createBooking(accessToken, {
+      const preferredAt =
+        draft.requestType === 'OFFLINE_CLINIC' ? draft.preferredAt : undefined;
+      const body = {
         ...draft,
         healthProfileId: profileId,
         familyId: familyId ?? undefined,
         note: draft.note.trim(),
         preferredTimeNote: draft.preferredTimeNote?.trim() || undefined,
+        preferredAt,
+      };
+      const payload = JSON.stringify(body);
+      const replay = pendingSubmission.current?.payload === payload;
+      // An acknowledged booking may already occupy the last slot. Replay the
+      // same key on the server before applying new-request availability checks.
+      if (preferredAt && !replay) {
+        const date = vietnamDateQueryFromInstant(preferredAt);
+        const shift = vietnamShiftForInstant(preferredAt);
+        if (!date || !shift) {
+          setSubmitError('Chọn lại ngày và giờ khám hợp lệ.');
+          return;
+        }
+        try {
+          const capacity = await getBookingCapacity(
+            accessToken,
+            draft.doctorId,
+            date,
+          );
+          if (remainingForShift(capacity, shift) <= 0) {
+            setSubmitError(
+              `Buổi ${
+                shift === 'morning' ? 'sáng' : 'chiều'
+              } đã đủ chỗ. Chọn giờ hoặc ngày khác.`,
+            );
+            return;
+          }
+        } catch {
+          setSubmitError(
+            'Chưa kiểm tra được sức chứa. Hãy thử lại trước khi gửi lịch khám.',
+          );
+          return;
+        }
+      }
+      if (!replay) {
+        pendingSubmission.current = {
+          payload,
+          key: `rn-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`,
+        };
+      }
+      await createBooking(accessToken, {
+        ...body,
+        clientRequestId: pendingSubmission.current!.key,
       });
+      pendingSubmission.current = null;
       setFormOpen(false);
       setCreated(true);
       scroll.current?.scrollTo({ y: 0, animated: false });
@@ -317,9 +491,10 @@ export function BookingScreen({
       setSubmitError(
         requestError instanceof ApiError
           ? requestError.message
-          : 'Không thể gửi yêu cầu tư vấn. Hãy thử lại.',
+          : 'Chưa nhận được xác nhận. Giữ nguyên thông tin và bấm Gửi yêu cầu để kiểm tra lại.',
       );
     } finally {
+      sendingRequest.current = false;
       setSaving(false);
     }
   }
@@ -328,24 +503,30 @@ export function BookingScreen({
     if (actionId !== null) return;
     const input = actionDraft?.bookingId === item.id ? actionDraft : null;
     if (
-      action === 'reject' &&
+      (action === 'reject' || action === 'declineReschedule') &&
       (!input?.reason.trim() || input.reason.trim().length > 2000)
     ) {
-      setActionError('Nhập lý do từ chối (tối đa 2000 ký tự).');
+      setActionError('Nhập lý do (tối đa 2000 ký tự).');
       return;
     }
-    if (action === 'confirm' && !input) return;
+    if ((action === 'confirm' || action === 'reschedule') && !input) return;
     const scheduledAt =
-      action === 'confirm' && input
-        ? parseAppointmentDateTime(input.dateTime)
+      (action === 'confirm' || action === 'reschedule') && input
+        ? parseVietnamAppointmentDateTime(input.dateTime)
+        : action === 'acceptReschedule'
+        ? item.rescheduleRequestedAt ?? null
         : null;
     if (
-      action === 'confirm' &&
+      (action === 'confirm' ||
+        action === 'reschedule' ||
+        action === 'acceptReschedule') &&
       (!scheduledAt ||
-        (item.requestType === 'OFFLINE_CLINIC' && !input?.location.trim()))
+        (action === 'confirm' &&
+          item.requestType === 'OFFLINE_CLINIC' &&
+          !input?.location.trim()))
     ) {
       setActionError(
-        item.requestType === 'OFFLINE_CLINIC'
+        action === 'confirm' && item.requestType === 'OFFLINE_CLINIC'
           ? 'Chọn ngày giờ trong tương lai và nhập địa điểm khám.'
           : 'Chọn ngày giờ trong tương lai.',
       );
@@ -360,17 +541,69 @@ export function BookingScreen({
         await rejectBooking(accessToken, item.id, input!.reason.trim());
       else if (action === 'cancel')
         await cancelBooking(accessToken, item.id, input?.reason.trim());
-      else if (action === 'confirm')
-        await confirmBookingSchedule(accessToken, item.id, {
-          scheduledAt: scheduledAt!,
-          confirmedLocation: input?.location.trim() || undefined,
-          confirmedNote: input?.note.trim() || undefined,
-        });
-      else if (action === 'complete')
+      else if (
+        action === 'confirm' ||
+        action === 'reschedule' ||
+        action === 'acceptReschedule'
+      ) {
+        if (item.requestType === 'OFFLINE_CLINIC') {
+          const date = vietnamDateQueryFromInstant(scheduledAt!);
+          const shift = vietnamShiftForInstant(scheduledAt!);
+          if (!date || !shift) {
+            setActionError('Chọn lại ngày và giờ khám hợp lệ.');
+            return;
+          }
+          try {
+            const capacity = await getBookingCapacity(
+              accessToken,
+              item.doctorId,
+              date,
+            );
+            if (
+              remainingForShift(capacity, shift) <= 0 &&
+              !occupiesShift(item, date, shift)
+            ) {
+              setActionError(
+                `Buổi ${
+                  shift === 'morning' ? 'sáng' : 'chiều'
+                } đã đủ chỗ. Chọn giờ khác hoặc từ chối đề xuất này.`,
+              );
+              return;
+            }
+          } catch {
+            setActionError(
+              'Chưa kiểm tra được sức chứa. Hãy thử lại trước khi xác nhận lịch.',
+            );
+            return;
+          }
+        }
+        if (action === 'reschedule') {
+          await requestBookingReschedule(accessToken, item.id, scheduledAt!);
+        } else {
+          await confirmBookingSchedule(accessToken, item.id, {
+            scheduledAt: scheduledAt!,
+            confirmedLocation:
+              action === 'acceptReschedule'
+                ? item.confirmedLocation
+                : input?.location.trim() || undefined,
+            confirmedNote:
+              action === 'acceptReschedule'
+                ? item.confirmedNote
+                : input?.note.trim() || undefined,
+          });
+        }
+      } else if (action === 'declineReschedule') {
+        await declineBookingReschedule(
+          accessToken,
+          item.id,
+          input!.reason.trim(),
+        );
+      } else if (action === 'complete')
         await completeBooking(accessToken, item.id);
       else if (action === 'restrict')
         await restrictBooking(accessToken, item.id);
       else await unrestrictBooking(accessToken, item.id);
+      Keyboard.dismiss();
       setActionDraft(null);
       await load();
     } catch (requestError) {
@@ -422,28 +655,44 @@ export function BookingScreen({
 
   const tabView = isDoctor ? doctorView : undefined;
   const pendingBookings = bookings.filter(item => item.status === 'PENDING');
+  const rescheduleBookings = bookings
+    .filter(
+      item => item.status === 'APPROVED' && Boolean(item.rescheduleRequestedAt),
+    )
+    .sort((left, right) =>
+      (left.rescheduleRequestedAt ?? '').localeCompare(
+        right.rescheduleRequestedAt ?? '',
+      ),
+    );
+  const queueBookings = [...rescheduleBookings, ...pendingBookings];
   const todayBookings = bookings
     .filter(item => isTodayVisit(item))
     .sort(byScheduledAt);
   const upcomingBookings = bookings
     .filter(item => isUpcomingVisit(item))
     .sort(byScheduledAt);
-  const visibleBookings =
-    tabView === 'queue'
-      ? pendingBookings
-      : tabView === 'schedule'
-      ? [
-          ...upcomingBookings,
-          ...bookings.filter(
-            item => item.status !== 'PENDING' && !isUpcomingVisit(item),
-          ),
-        ]
-      : isDoctor
-      ? [
-          ...pendingBookings,
-          ...bookings.filter(item => item.status !== 'PENDING'),
-        ]
-      : bookings;
+  const focused = focusBookingId
+    ? bookings.find(item => item.id === focusBookingId)
+    : undefined;
+  const visibleBookings = focusBookingId
+    ? focused
+      ? [focused]
+      : []
+    : tabView === 'queue'
+    ? queueBookings
+    : tabView === 'schedule'
+    ? [
+        ...upcomingBookings,
+        ...bookings.filter(
+          item => item.status !== 'PENDING' && !isUpcomingVisit(item),
+        ),
+      ]
+    : isDoctor
+    ? [
+        ...pendingBookings,
+        ...bookings.filter(item => item.status !== 'PENDING'),
+      ]
+    : bookings;
   const sectionOf = (item: Booking) =>
     tabView === 'schedule'
       ? isUpcomingVisit(item)
@@ -451,6 +700,8 @@ export function BookingScreen({
         : 'Đã xử lý'
       : item.status === 'PENDING'
       ? 'Cần phản hồi'
+      : item.rescheduleRequestedAt
+      ? 'Đề xuất đổi lịch'
       : 'Lịch và yêu cầu đã xử lý';
 
   const formVisible =
@@ -459,16 +710,30 @@ export function BookingScreen({
     startWithRequest && onBack ? onBack() : setFormOpen(false);
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+    <View
+      ref={viewport}
+      collapsable={false}
+      style={[styles.screen, { backgroundColor: colors.background }]}
+    >
       <ScrollView
         ref={scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          keyboardInset > 0 && { paddingBottom: keyboardInset + spacing.xxl },
+        ]}
+        onScroll={event => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
         style={styles.screen}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={isLoading}
-            onRefresh={load}
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
             colors={[colors.primary]}
           />
         }
@@ -521,13 +786,17 @@ export function BookingScreen({
             </Pressable>
             <View style={styles.headerBody}>
               <Text style={[styles.title, { color: colors.text }]}>
-                {formVisible
+                {focusBookingId
+                  ? focused?.requestType === 'ONLINE_CHAT'
+                    ? 'Chi tiết tư vấn'
+                    : 'Chi tiết lịch khám'
+                  : formVisible
                   ? 'Đặt khám'
                   : isDoctor
                   ? 'Yêu cầu tư vấn'
-                  : 'Tư vấn bác sĩ'}
+                  : 'Đặt khám và tư vấn'}
               </Text>
-              {!compact ? (
+              {!compact && !focusBookingId ? (
                 <Text
                   style={[styles.subtitle, { color: colors.textSecondary }]}
                 >
@@ -535,11 +804,11 @@ export function BookingScreen({
                     ? 'Chọn bác sĩ và thời gian'
                     : isDoctor
                     ? 'Quản lý yêu cầu khám'
-                    : 'Yêu cầu và lịch tư vấn'}
+                    : 'Quản lý yêu cầu và lịch hẹn'}
                 </Text>
               ) : null}
             </View>
-            {canCreatePatientBooking && !isFormOpen ? (
+            {canCreatePatientBooking && !focusBookingId && !isFormOpen ? (
               <Pressable
                 accessibilityLabel="Tạo yêu cầu tư vấn"
                 accessibilityRole="button"
@@ -562,7 +831,7 @@ export function BookingScreen({
           <View style={styles.statRow}>
             <StatTile
               colors={colors}
-              value={pendingBookings.length}
+              value={queueBookings.length}
               label="Cần phản hồi"
               tone={domainColors.appointment.primary}
             />
@@ -580,9 +849,12 @@ export function BookingScreen({
             />
           </View>
         ) : null}
-        {!isDoctor && profileId && !canEdit ? (
+        {!isDoctor &&
+        profileId &&
+        !canEdit &&
+        (!focusBookingId || focused?.healthProfileId === profileId) ? (
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Hồ sơ này chỉ có quyền xem; không thể gửi yêu cầu tư vấn.
+            Bạn chỉ có quyền xem hồ sơ đang chọn.
           </Text>
         ) : null}
         {error ? (
@@ -612,6 +884,7 @@ export function BookingScreen({
             {isFormOpen && canCreatePatientBooking ? (
               <BookingForm
                 colors={colors}
+                accessToken={accessToken}
                 profileName={profileName}
                 familyName={familyName}
                 contactName={contactName}
@@ -625,18 +898,43 @@ export function BookingScreen({
                 onLoadMoreDoctors={loadMoreDoctors}
               />
             ) : null}
-            {!isFormOpen && !isDoctor && bookings.length > 0 ? (
+            {!isFormOpen &&
+            !error &&
+            (focusBookingId ? !focused : !isDoctor && bookings.length > 0) ? (
               <Text
                 accessibilityRole="header"
                 style={[styles.formTitle, { color: colors.text }]}
               >
-                Yêu cầu của tất cả hồ sơ
+                {focusBookingId
+                  ? moreBookings
+                    ? 'Chưa thấy lịch này. Tải thêm yêu cầu bên dưới.'
+                    : 'Không tìm thấy lịch hẹn này.'
+                  : 'Yêu cầu của tất cả hồ sơ'}
               </Text>
+            ) : null}
+            {focused &&
+            !isDoctor &&
+            focused.status === 'APPROVED' &&
+            focused.healthProfileId &&
+            focused.healthProfileId !== profileId &&
+            onChangePerson ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onChangePerson}
+                style={styles.actionButton}
+              >
+                <Text style={[styles.link, { color: colors.primary }]}>
+                  {focused.healthProfileName?.trim()
+                    ? `Chọn hồ sơ ${focused.healthProfileName.trim()} để đổi giờ hẹn`
+                    : 'Chọn đúng hồ sơ để đổi giờ hẹn'}
+                </Text>
+              </Pressable>
             ) : null}
             {!isFormOpen &&
               visibleBookings.map((item, index) => (
                 <React.Fragment key={item.id}>
                   {isDoctor &&
+                  !focusBookingId &&
                   (index === 0 ||
                     sectionOf(item) !==
                       sectionOf(visibleBookings[index - 1])) ? (
@@ -651,13 +949,20 @@ export function BookingScreen({
                     booking={item}
                     colors={colors}
                     isDoctor={isDoctor}
+                    canReschedule={
+                      !isDoctor && canEdit && item.healthProfileId === profileId
+                    }
                     actionId={actionId}
+                    actionError={actionError}
                     onAction={runAction}
                     onOpenAction={type => {
                       const scheduled = item.scheduledAt
-                        ? new Date(item.scheduledAt)
+                        ? vietnamDateTimeInput(item.scheduledAt)
                         : null;
-                      const preferred = preferredDateTime(
+                      const proposed = item.rescheduleRequestedAt
+                        ? vietnamDateTimeInput(item.rescheduleRequestedAt)
+                        : null;
+                      const preferred = vietnamDateTimeInputFromNote(
                         item.preferredTimeNote,
                       );
                       setActionError(null);
@@ -666,11 +971,12 @@ export function BookingScreen({
                         type,
                         reason: '',
                         dateTime:
-                          scheduled && scheduled.getTime() > Date.now()
-                            ? formatAppointmentDateTime(scheduled)
-                            : preferred
-                            ? formatAppointmentDateTime(preferred)
-                            : defaultAppointmentDateTime(),
+                          type === 'reschedule'
+                            ? defaultVietnamAppointmentDateTime()
+                            : proposed ||
+                              scheduled ||
+                              preferred ||
+                              defaultVietnamAppointmentDateTime(),
                         location: item.confirmedLocation || '',
                         note: item.confirmedNote || '',
                       });
@@ -678,20 +984,23 @@ export function BookingScreen({
                     onOpenConsultation={onOpenConsultation}
                   />
                   {actionDraft?.bookingId === item.id ? (
-                    <BookingActionForm
-                      colors={colors}
-                      booking={item}
-                      draft={actionDraft}
-                      error={actionError}
-                      busy={actionId !== null}
-                      onChange={setActionDraft}
-                      onCancel={() => setActionDraft(null)}
-                      onSubmit={() => runAction(item, actionDraft.type)}
-                    />
+                    <View ref={actionForm} collapsable={false}>
+                      <BookingActionForm
+                        colors={colors}
+                        accessToken={accessToken}
+                        booking={item}
+                        draft={actionDraft}
+                        error={actionError}
+                        busy={actionId !== null}
+                        onChange={setActionDraft}
+                        onCancel={() => setActionDraft(null)}
+                        onSubmit={() => runAction(item, actionDraft.type)}
+                      />
+                    </View>
                   ) : null}
                 </React.Fragment>
               ))}
-            {tabView === 'queue' && pendingBookings.length === 0 && !error ? (
+            {tabView === 'queue' && queueBookings.length === 0 && !error ? (
               <>
                 <Text
                   accessibilityRole="header"
@@ -727,7 +1036,11 @@ export function BookingScreen({
                 )}
               </>
             ) : null}
-            {!isFormOpen && bookings.length === 0 && !error && !tabView ? (
+            {!isFormOpen &&
+            !focusBookingId &&
+            bookings.length === 0 &&
+            !error &&
+            !tabView ? (
               <Empty
                 colors={colors}
                 text={
@@ -745,7 +1058,7 @@ export function BookingScreen({
                 text="Chưa có lịch hẹn hay yêu cầu đã xử lý."
               />
             ) : null}
-            {!isFormOpen && moreBookings ? (
+            {!isFormOpen && moreBookings && !focused ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Tải thêm yêu cầu tư vấn"
@@ -776,6 +1089,7 @@ export function BookingScreen({
 
 function BookingForm({
   colors,
+  accessToken,
   profileName,
   familyName,
   contactName,
@@ -789,6 +1103,7 @@ function BookingForm({
   onLoadMoreDoctors,
 }: {
   colors: MediCareColors;
+  accessToken: string;
   profileName?: string;
   familyName?: string;
   contactName?: string;
@@ -808,6 +1123,12 @@ function BookingForm({
     days,
   );
   const pickedDay = days.find(day => day.label === pickedDayLabel);
+  const capacity = useBookingCapacity(
+    accessToken,
+    draft.doctorId,
+    pickedDay?.key,
+    draft.requestType === 'OFFLINE_CLINIC',
+  );
   const selectedDoctor = doctors.find(doctor => doctor.id === draft.doctorId);
   const shownDoctors =
     selectedDoctor && !pickingDoctor ? [selectedDoctor] : doctors;
@@ -822,6 +1143,10 @@ function BookingForm({
     onChange(current => ({
       ...current,
       preferredTimeNote: preferredTimeNote(day, time),
+      preferredAt:
+        current.requestType === 'OFFLINE_CLINIC'
+          ? preferredAtFromDayAndTime(day, time)
+          : undefined,
     }));
   }
 
@@ -883,7 +1208,14 @@ function BookingForm({
                 accessibilityState={{ selected }}
                 accessibilityLabel={requestTypeText(type)}
                 onPress={() =>
-                  onChange(current => ({ ...current, requestType: type }))
+                  onChange(current => ({
+                    ...current,
+                    requestType: type,
+                    preferredAt:
+                      type === 'OFFLINE_CLINIC'
+                        ? preferredAtFromDayAndTime(pickedDay, pickedTime)
+                        : undefined,
+                  }))
                 }
                 style={[
                   styles.segmentItem,
@@ -1033,6 +1365,13 @@ function BookingForm({
         >
           Ngày mong muốn
         </Text>
+        {draft.requestType === 'OFFLINE_CLINIC' ? (
+          <BookingCapacitySummary
+            colors={colors}
+            capacity={capacity}
+            hasSelectedDay={Boolean(pickedDay)}
+          />
+        ) : null}
         <ScrollView
           keyboardShouldPersistTaps="handled"
           horizontal
@@ -1087,12 +1426,25 @@ function BookingForm({
         <View style={styles.timeChips}>
           {preferredTimes.map(time => {
             const selected = pickedTime === time;
+            const shift = time < '12:00' ? 'morning' : 'afternoon';
+            const remaining = capacity.capacity
+              ? remainingForShift(capacity.capacity, shift)
+              : null;
+            const full =
+              draft.requestType === 'OFFLINE_CLINIC' && remaining === 0;
             return (
               <Pressable
                 key={time}
                 accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Chọn giờ ${time}`}
+                accessibilityState={{ selected, disabled: full && !selected }}
+                accessibilityLabel={
+                  full
+                    ? `Chọn giờ ${time}, buổi ${
+                        shift === 'morning' ? 'sáng' : 'chiều'
+                      } đã hết chỗ`
+                    : `Chọn giờ ${time}`
+                }
+                disabled={full && !selected}
                 onPress={() => pickTime(pickedDay, selected ? undefined : time)}
                 style={[
                   styles.timeChip,
@@ -1102,6 +1454,7 @@ function BookingForm({
                       : colors.surface,
                     borderColor: selected ? colors.primary : colors.outline,
                   },
+                  full && !selected && styles.disabled,
                 ]}
               >
                 <Text
@@ -1194,6 +1547,169 @@ function BookingSubmitBar({
       </Pressable>
     </View>
   );
+}
+
+function BookingCapacitySummary({
+  colors,
+  capacity,
+  hasSelectedDay,
+  holdsSlot = false,
+}: {
+  colors: MediCareColors;
+  capacity: BookingCapacityState;
+  hasSelectedDay: boolean;
+  holdsSlot?: boolean;
+}) {
+  if (!hasSelectedDay)
+    return (
+      <Text style={[styles.fieldHint, { color: colors.textMuted }]}>
+        Chọn ngày để xem số chỗ còn lại theo buổi.
+      </Text>
+    );
+  if (capacity.status === 'loading')
+    return (
+      <View style={styles.capacityMessage}>
+        <ActivityIndicator color={colors.primary} size="small" />
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.fieldHint, { color: colors.textSecondary }]}
+        >
+          Đang kiểm tra số chỗ còn lại…
+        </Text>
+      </View>
+    );
+  if (capacity.status === 'error')
+    return (
+      <View>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.capacityWarning, { color: colors.error }]}
+        >
+          {capacity.error}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Thử tải lại sức chứa"
+          onPress={capacity.retry}
+          style={styles.capacityRetry}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>Thử lại</Text>
+        </Pressable>
+      </View>
+    );
+  if (!capacity.capacity) return null;
+  const full =
+    capacity.capacity.morningRemaining <= 0 ||
+    capacity.capacity.afternoonRemaining <= 0;
+  return (
+    <View>
+      <View
+        accessible
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={`Buổi sáng còn ${capacity.capacity.morningRemaining} trên ${capacity.capacity.capacityPerShift} chỗ. Buổi chiều còn ${capacity.capacity.afternoonRemaining} trên ${capacity.capacity.capacityPerShift} chỗ.`}
+      >
+        <Text style={[styles.capacityLine, { color: colors.textSecondary }]}>
+          Buổi sáng còn {capacity.capacity.morningRemaining}/
+          {capacity.capacity.capacityPerShift} chỗ
+        </Text>
+        <Text style={[styles.capacityLine, { color: colors.textSecondary }]}>
+          Buổi chiều còn {capacity.capacity.afternoonRemaining}/
+          {capacity.capacity.capacityPerShift} chỗ
+        </Text>
+      </View>
+      {full && holdsSlot ? (
+        <Text style={[styles.fieldHint, { color: colors.textSecondary }]}>
+          Bạn đã có chỗ trong buổi này. Có thể đổi sang giờ còn trống cùng buổi.
+        </Text>
+      ) : full ? (
+        <Text style={[styles.capacityWarning, { color: colors.error }]}>
+          Buổi đã đủ chỗ sẽ không chọn được. Hãy chọn buổi khác hoặc ngày khác.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+type BookingCapacityState = {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  capacity: BookingCapacity | null;
+  error: string | null;
+  retry: () => void;
+};
+
+function useBookingCapacity(
+  accessToken: string,
+  doctorId: number | undefined,
+  dateInput: string | undefined,
+  enabled: boolean,
+): BookingCapacityState {
+  const [capacity, setCapacity] = useState<BookingCapacity | null>(null);
+  const [status, setStatus] = useState<BookingCapacityState['status']>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const date = dateInput
+    ? /^\d{4}-\d{2}-\d{2}$/.test(dateInput)
+      ? dateInput
+      : vietnamDateQuery(dateInput)
+    : null;
+
+  useEffect(() => {
+    if (!enabled || !doctorId || !date) {
+      setCapacity(null);
+      setError(null);
+      setStatus('idle');
+      return;
+    }
+    let current = true;
+    setCapacity(null);
+    setError(null);
+    setStatus('loading');
+    getBookingCapacity(accessToken, doctorId, date)
+      .then(result => {
+        if (!current) return;
+        setCapacity(result);
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!current) return;
+        setError('Không tải được số chỗ. Thử lại để xem sức chứa mới nhất.');
+        setStatus('error');
+      });
+    return () => {
+      current = false;
+    };
+  }, [accessToken, attempt, date, doctorId, enabled]);
+
+  return {
+    status,
+    capacity,
+    error,
+    retry: () => setAttempt(value => value + 1),
+  };
+}
+
+function occupiesShift(
+  booking: Booking,
+  date: string | null,
+  shift: 'morning' | 'afternoon',
+) {
+  return Boolean(
+    date &&
+      booking.requestType === 'OFFLINE_CLINIC' &&
+      booking.status === 'APPROVED' &&
+      booking.scheduledAt &&
+      vietnamDateQueryFromInstant(booking.scheduledAt) === date &&
+      vietnamShiftForInstant(booking.scheduledAt) === shift,
+  );
+}
+
+function remainingForShift(
+  capacity: BookingCapacity,
+  shift: 'morning' | 'afternoon',
+) {
+  return shift === 'morning'
+    ? capacity.morningRemaining
+    : capacity.afternoonRemaining;
 }
 
 /** Reads the chips back out of the composed preferred-time text. */
@@ -1344,7 +1860,9 @@ function BookingCard({
   booking,
   colors,
   isDoctor,
+  canReschedule,
   actionId,
+  actionError,
   onAction,
   onOpenAction,
   onOpenConsultation,
@@ -1352,7 +1870,9 @@ function BookingCard({
   booking: Booking;
   colors: MediCareColors;
   isDoctor: boolean;
+  canReschedule: boolean;
   actionId: number | null;
+  actionError: string | null;
   onAction: (booking: Booking, action: BookingAction) => void;
   onOpenAction: (type: BookingActionDraft['type']) => void;
   onOpenConsultation: (booking: Booking) => void;
@@ -1367,10 +1887,16 @@ function BookingCard({
   const canViewHistory =
     online && ['RESTRICTED', 'COMPLETED', 'CANCELLED'].includes(booking.status);
   const canComplete =
-    isDoctor && ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
+    isDoctor &&
+    (online ||
+      Boolean(
+        booking.scheduledAt && Date.parse(booking.scheduledAt) <= Date.now(),
+      )) &&
+    ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status);
   const canCancel = ['PENDING', 'APPROVED', 'ACTIVE', 'RESTRICTED'].includes(
     booking.status,
   );
+  const hasRescheduleProposal = Boolean(booking.rescheduleRequestedAt);
   const title = isDoctor
     ? booking.healthProfileName || booking.patientFullName
     : booking.doctorFullName || 'Bác sĩ MediCare';
@@ -1404,7 +1930,15 @@ function BookingCard({
             },
           ]}
         >
-          {approved && booking.scheduledAt
+          {hasRescheduleProposal
+            ? isDoctor
+              ? 'Có đề xuất đổi lịch'
+              : 'Chờ xác nhận đổi lịch'
+            : booking.status === 'APPROVED' &&
+              booking.rescheduleDeclineReason &&
+              !isDoctor
+            ? 'Đề xuất bị từ chối'
+            : approved && booking.scheduledAt
             ? 'Đã xác nhận lịch'
             : statusLabel(booking.status, isDoctor)}
         </Text>
@@ -1442,6 +1976,31 @@ function BookingCard({
           ))}
         </View>
       ) : null}
+      {hasRescheduleProposal ? (
+        <Text
+          accessibilityLiveRegion={isDoctor ? undefined : 'polite'}
+          style={[styles.cardMeta, { color: colors.textSecondary }]}
+        >
+          {isDoctor
+            ? `Giờ mới người bệnh đề xuất: ${formatBookingDateTime(
+                booking.rescheduleRequestedAt!,
+              )}`
+            : `Đang chờ bác sĩ xác nhận ${formatBookingDateTime(
+                booking.rescheduleRequestedAt!,
+              )}. Lịch đã xác nhận vẫn giữ nguyên đến khi bác sĩ đồng ý.`}
+        </Text>
+      ) : null}
+      {!isDoctor &&
+      !hasRescheduleProposal &&
+      booking.status === 'APPROVED' &&
+      booking.rescheduleDeclineReason ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.cardMeta, { color: colors.textSecondary }]}
+        >
+          Lịch cũ vẫn giữ nguyên. Bạn có thể đề xuất giờ khác.
+        </Text>
+      ) : null}
       {pending && !isDoctor ? (
         <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
           Bạn sẽ nhận thông báo khi bác sĩ phản hồi.
@@ -1451,7 +2010,7 @@ function BookingCard({
         <View style={styles.decision}>
           <Pressable
             accessibilityLabel={
-              online ? 'Chấp nhận yêu cầu tư vấn' : 'Xác nhận lịch tư vấn'
+              online ? 'Chấp nhận yêu cầu tư vấn' : 'Xác nhận lịch khám'
             }
             accessibilityRole="button"
             accessibilityState={{ disabled: decisionBusy }}
@@ -1488,7 +2047,9 @@ function BookingCard({
               </Pressable>
             ) : null}
             <Pressable
-              accessibilityLabel="Từ chối yêu cầu tư vấn"
+              accessibilityLabel={
+                online ? 'Từ chối yêu cầu tư vấn' : 'Từ chối lịch khám'
+              }
               accessibilityRole="button"
               disabled={decisionBusy}
               onPress={() => onOpenAction('reject')}
@@ -1504,6 +2065,46 @@ function BookingCard({
             </Pressable>
           </View>
         </View>
+      ) : null}
+      {isDoctor && approved && hasRescheduleProposal ? (
+        <View style={styles.decision}>
+          <Pressable
+            accessibilityLabel="Chấp nhận giờ đổi lịch"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: decisionBusy }}
+            disabled={decisionBusy}
+            onPress={() => onAction(booking, 'acceptReschedule')}
+            style={({ pressed }) => [
+              styles.primaryDecision,
+              { backgroundColor: colors.primary },
+              (pressed || decisionBusy) && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.link, { color: colors.onPrimary }]}>
+              Chấp nhận giờ mới
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityLabel="Từ chối đề xuất đổi lịch"
+            accessibilityRole="button"
+            disabled={decisionBusy}
+            onPress={() => onOpenAction('declineReschedule')}
+            style={[styles.secondaryDecision, { borderColor: dangerOutline }]}
+          >
+            <Text style={[styles.link, { color: colors.error }]}>
+              Từ chối đề xuất
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {isDoctor && hasRescheduleProposal && actionError ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.submitError, { color: colors.error }]}
+        >
+          {actionError}
+        </Text>
       ) : null}
       {(canCancel && !(pending && isDoctor)) || canViewHistory ? (
         <View style={styles.actions}>
@@ -1532,10 +2133,24 @@ function BookingCard({
               </Text>
             </Pressable>
           ) : null}
-          {isDoctor && booking.status === 'APPROVED' ? (
+          {canReschedule && approved && !hasRescheduleProposal ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Xác nhận giờ tư vấn"
+              accessibilityLabel="Đề xuất đổi lịch"
+              onPress={() => onOpenAction('reschedule')}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Đề xuất đổi lịch
+              </Text>
+            </Pressable>
+          ) : null}
+          {isDoctor && approved && !hasRescheduleProposal ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                online ? 'Xác nhận giờ tư vấn' : 'Đổi giờ khám'
+              }
               onPress={() => onOpenAction('confirm')}
               style={styles.actionButton}
             >
@@ -1597,12 +2212,14 @@ function BookingCard({
           {canCancel && !(pending && isDoctor) ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Hủy yêu cầu tư vấn"
+              accessibilityLabel={
+                online ? 'Hủy yêu cầu tư vấn' : 'Hủy lịch khám'
+              }
               onPress={() => onOpenAction('cancel')}
               style={styles.actionButton}
             >
               <Text style={[styles.link, { color: colors.error }]}>
-                Hủy yêu cầu
+                {online ? 'Hủy yêu cầu' : 'Hủy lịch khám'}
               </Text>
             </Pressable>
           ) : null}
@@ -1614,6 +2231,7 @@ function BookingCard({
 
 function BookingActionForm({
   colors,
+  accessToken,
   booking,
   draft,
   error,
@@ -1623,6 +2241,7 @@ function BookingActionForm({
   onSubmit,
 }: {
   colors: MediCareColors;
+  accessToken: string;
   booking: Booking;
   draft: BookingActionDraft;
   error: string | null;
@@ -1633,25 +2252,63 @@ function BookingActionForm({
 }) {
   const update = (patch: Partial<BookingActionDraft>) =>
     onChange(current => (current ? { ...current, ...patch } : current));
+  const choosingTime = draft.type === 'confirm' || draft.type === 'reschedule';
+  const capacity = useBookingCapacity(
+    accessToken,
+    booking.doctorId,
+    draft.dateTime.date,
+    choosingTime && booking.requestType === 'OFFLINE_CLINIC',
+  );
+  const date = vietnamDateQuery(draft.dateTime.date);
+  const selectedShift = draft.dateTime.time < '12:00' ? 'morning' : 'afternoon';
+  const cancelLabel =
+    booking.requestType === 'OFFLINE_CLINIC' ? 'Hủy lịch khám' : 'Hủy yêu cầu';
+  const holdsSlot = occupiesShift(booking, date, selectedShift);
+  const selectedSlotFull =
+    choosingTime &&
+    !holdsSlot &&
+    booking.requestType === 'OFFLINE_CLINIC' &&
+    Boolean(date) &&
+    capacity.status === 'ready' &&
+    Boolean(capacity.capacity) &&
+    remainingForShift(capacity.capacity!, selectedShift) <= 0;
   return (
     <View style={[styles.form, cardSurface(colors)]}>
       <Text style={[styles.formTitle, { color: colors.text }]}>
         {draft.type === 'confirm'
-          ? 'Xác nhận lịch tư vấn'
+          ? booking.requestType === 'OFFLINE_CLINIC'
+            ? 'Xác nhận lịch khám'
+            : 'Xác nhận lịch tư vấn'
+          : draft.type === 'reschedule'
+          ? 'Đề xuất đổi lịch'
+          : draft.type === 'declineReschedule'
+          ? 'Từ chối đề xuất đổi lịch'
           : draft.type === 'reject'
           ? 'Từ chối yêu cầu'
-          : 'Hủy yêu cầu'}
+          : cancelLabel}
       </Text>
-      {draft.type === 'confirm' ? (
+      {choosingTime ? (
         <>
+          {booking.requestType === 'OFFLINE_CLINIC' ? (
+            <BookingCapacitySummary
+              colors={colors}
+              capacity={capacity}
+              holdsSlot={holdsSlot}
+              hasSelectedDay={Boolean(date)}
+            />
+          ) : null}
           <PickerShortcut
             colors={colors}
-            label="Ngày xác nhận *"
+            label={
+              draft.type === 'reschedule' ? 'Ngày đề xuất *' : 'Ngày xác nhận *'
+            }
             mode="date"
             format="display-date"
             value={draft.dateTime.date}
             minimumDate={new Date(new Date().setHours(0, 0, 0, 0))}
-            onChange={date => update({ dateTime: { ...draft.dateTime, date } })}
+            onChange={pickedDate =>
+              update({ dateTime: { ...draft.dateTime, date: pickedDate } })
+            }
             onChangeText={value =>
               update({
                 dateTime: {
@@ -1666,7 +2323,9 @@ function BookingActionForm({
           />
           <PickerShortcut
             colors={colors}
-            label="Giờ xác nhận *"
+            label={
+              draft.type === 'reschedule' ? 'Giờ đề xuất *' : 'Giờ xác nhận *'
+            }
             mode="time"
             format="time"
             value={draft.dateTime.time}
@@ -1683,7 +2342,17 @@ function BookingActionForm({
             keyboardType="numeric"
             maxLength={5}
           />
-          {booking.requestType === 'OFFLINE_CLINIC' ? (
+          {selectedSlotFull ? (
+            <Text
+              accessibilityRole="alert"
+              style={[styles.capacityWarning, { color: colors.error }]}
+            >
+              Buổi {selectedShift === 'morning' ? 'sáng' : 'chiều'} đã đủ chỗ.
+              Chọn giờ khác để tiếp tục.
+            </Text>
+          ) : null}
+          {booking.requestType === 'OFFLINE_CLINIC' &&
+          draft.type === 'confirm' ? (
             <Field
               colors={colors}
               label="Địa điểm khám *"
@@ -1692,20 +2361,22 @@ function BookingActionForm({
               maxLength={300}
             />
           ) : null}
-          <Field
-            colors={colors}
-            label="Ghi chú xác nhận"
-            value={draft.note}
-            onChangeText={note => update({ note })}
-            multiline
-            maxLength={2000}
-          />
+          {draft.type === 'confirm' ? (
+            <Field
+              colors={colors}
+              label="Ghi chú xác nhận"
+              value={draft.note}
+              onChangeText={note => update({ note })}
+              multiline
+              maxLength={2000}
+            />
+          ) : null}
         </>
       ) : (
         <Field
           colors={colors}
           label={
-            draft.type === 'reject'
+            draft.type === 'reject' || draft.type === 'declineReschedule'
               ? 'Lý do từ chối *'
               : 'Lý do hủy (không bắt buộc)'
           }
@@ -1718,7 +2389,7 @@ function BookingActionForm({
       <View style={styles.formActions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Đóng thao tác tư vấn"
+          accessibilityLabel="Quay lại, bỏ thay đổi"
           onPress={onCancel}
           disabled={busy}
           style={styles.actionButton}
@@ -1729,13 +2400,26 @@ function BookingActionForm({
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Lưu thao tác tư vấn"
+          accessibilityLabel={
+            draft.type === 'reschedule'
+              ? 'Gửi đề xuất đổi lịch'
+              : draft.type === 'declineReschedule'
+              ? 'Xác nhận từ chối đề xuất đổi lịch'
+              : draft.type === 'reject'
+              ? 'Xác nhận từ chối yêu cầu'
+              : draft.type === 'confirm'
+              ? 'Lưu giờ hẹn'
+              : `Xác nhận ${cancelLabel.toLowerCase()}`
+          }
           onPress={onSubmit}
-          disabled={busy}
+          disabled={busy || selectedSlotFull}
           style={[
             styles.saveButton,
-            { backgroundColor: colors.primary },
-            busy && styles.disabled,
+            {
+              backgroundColor:
+                draft.type === 'cancel' ? colors.error : colors.primary,
+            },
+            (busy || selectedSlotFull) && styles.disabled,
           ]}
         >
           <Text style={[styles.saveText, { color: colors.onPrimary }]}>
@@ -1743,9 +2427,13 @@ function BookingActionForm({
               ? 'Đang lưu...'
               : draft.type === 'confirm'
               ? 'Xác nhận'
+              : draft.type === 'reschedule'
+              ? 'Gửi đề xuất đổi lịch'
+              : draft.type === 'declineReschedule'
+              ? 'Từ chối đề xuất'
               : draft.type === 'reject'
               ? 'Từ chối'
-              : 'Hủy yêu cầu'}
+              : cancelLabel}
           </Text>
         </Pressable>
       </View>
@@ -1849,13 +2537,8 @@ function requestTypeLabel(type: Booking['requestType']) {
   return type === 'ONLINE_CHAT' ? 'Tư vấn trực tuyến' : 'Khám tại cơ sở';
 }
 function formatBookingDateTime(value: string) {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : `${formatDisplayDate(parsed)} · ${parsed.toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })}`;
+  const formatted = vietnamDateTimeInput(value);
+  return formatted ? `${formatted.date} · ${formatted.time}` : value;
 }
 type BookingDetail = { label: string; value: string; tone?: 'danger' };
 /** Everything about one request in a single label–value box, in reading order. */
@@ -1879,6 +2562,22 @@ export function bookingDetails(
       ? { label: 'Lịch hẹn', value: formatBookingDateTime(booking.scheduledAt) }
       : booking.preferredTimeNote?.trim()
       ? { label: 'Mong muốn', value: booking.preferredTimeNote.trim() }
+      : null,
+    booking.queueNumber && booking.queueNumber > 0
+      ? { label: 'Số thứ tự', value: String(booking.queueNumber) }
+      : null,
+    booking.rescheduleRequestedAt
+      ? {
+          label: 'Giờ đề xuất mới',
+          value: formatBookingDateTime(booking.rescheduleRequestedAt),
+        }
+      : null,
+    booking.rescheduleDeclineReason && !booking.rescheduleRequestedAt
+      ? {
+          label: 'Lý do từ chối đổi lịch',
+          value: booking.rescheduleDeclineReason,
+          tone: 'danger',
+        }
       : null,
     booking.confirmedLocation
       ? { label: 'Địa điểm', value: booking.confirmedLocation }
@@ -1964,6 +2663,19 @@ const styles = StyleSheet.create({
   dayShort: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
   dayNumber: { ...typography.section },
   fieldHint: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
+  capacityMessage: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  capacityLine: { ...typography.bodySmall, lineHeight: 20 },
+  capacityWarning: { ...typography.bodySmall, lineHeight: 20 },
+  capacityRetry: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
   submitBar: {
     borderTopWidth: 1,
     paddingHorizontal: spacing.lg,
@@ -2005,7 +2717,7 @@ const styles = StyleSheet.create({
   radioDot: { width: 12, height: 12, borderRadius: 6 },
   timeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   timeChip: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,

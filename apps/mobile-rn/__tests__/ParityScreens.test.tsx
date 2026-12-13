@@ -394,6 +394,8 @@ describe('legacy visual hierarchy contracts', () => {
           requestType: 'ONLINE_CHAT',
           status: 'PENDING',
           note: 'Synthetic pending consultation',
+          healthProfileName: 'Bé Na',
+          contactFullName: 'RN Demo Patient',
         },
       ],
       totalElements: 2,
@@ -543,6 +545,8 @@ describe('legacy visual hierarchy contracts', () => {
           requestType: 'ONLINE_CHAT',
           status: 'PENDING',
           note: 'Synthetic pending consultation',
+          healthProfileName: 'Bé Na',
+          contactFullName: 'RN Demo Patient',
         },
       ],
       totalElements: 1,
@@ -569,7 +573,7 @@ describe('legacy visual hierarchy contracts', () => {
       renderer!.root.find(
         node =>
           String(node.props.accessibilityLabel ?? '').startsWith(
-            'RN Demo Patient.',
+            'Bé Na. Người liên hệ · RN Demo Patient',
           ) && node.props.disabled === true,
       ).props.accessibilityLabel,
     ).toContain('Chờ xác nhận');

@@ -1,6 +1,7 @@
 import * as Keychain from 'react-native-keychain';
 import { AuthSession } from '../src/api/auth';
 import {
+  prescriptionStore,
   clearCareContext,
   clearSession,
   hasCompletedOnboarding,
@@ -104,4 +105,16 @@ describe('secure session store', () => {
       saveCareContext(42, { familyId: null, profileId: 99 }),
     ).rejects.toThrow('Cannot persist an invalid care context.');
   });
+});
+
+it('isolates prescription drafts by account, family, profile and logout generation', async () => {
+  const draft = prescriptionStore(1, 3, 7);
+  await draft.save('fixture');
+  expect(await prescriptionStore(1, 3, 7).load()).toBe('fixture');
+  expect(await prescriptionStore(2, 3, 7).load()).toBeUndefined();
+  expect(await prescriptionStore(1, 4, 7).load()).toBeUndefined();
+  expect(await prescriptionStore(1, 3, 8).load()).toBeUndefined();
+  await clearSession();
+  await expect(draft.save('late')).rejects.toThrow();
+  expect(await prescriptionStore(1, 3, 7).load()).toBeUndefined();
 });

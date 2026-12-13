@@ -39,6 +39,15 @@ class NotificationServiceImplTest {
     private NotificationServiceImpl notificationService;
 
     @Test
+    void medicationReminderDoesNotExposeLegacyDetailsAfterAccessChanges() {
+        Notification item = notification(10L, user(1L), true);
+        item.setReferenceType("MEDICATION_LOG");
+        item.setMessage("QA patient, medicine (null)");
+        when(notificationRepository.findById(10L)).thenReturn(Optional.of(item));
+        assertEquals("Mở lịch uống thuốc để xem chi tiết.", notificationService.markAsRead(10L, 1L).getMessage());
+    }
+
+    @Test
     void markAsReadRejectsNotificationOwnedByAnotherUser() {
         Notification notification = notification(10L, user(2L), false);
         when(notificationRepository.findById(10L)).thenReturn(Optional.of(notification));

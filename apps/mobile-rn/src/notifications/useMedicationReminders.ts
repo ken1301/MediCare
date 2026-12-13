@@ -2,12 +2,16 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { AuthSession } from '../api/auth';
 import {
-  cancelAllReminders,
   consumeLaunchReminder,
+  remindersSupported,
   onReminderOpened,
   type OpenedReminder,
 } from '../native/medicationReminders';
-import { syncMedicationReminders } from './medicationReminderSync';
+import {
+  clearMedicationReminderPlan,
+  invalidateReminderSyncs,
+  syncMedicationReminders,
+} from './medicationReminderSync';
 import { subscribeReminderSync } from './reminderSyncSignal';
 
 const SYNC_DELAY_MS = 800;
@@ -33,12 +37,13 @@ export function useMedicationReminders(
   const userId = remindsFor(session) ? session.user.id ?? null : null;
 
   useEffect(() => {
-    if (isSessionLoading) return;
+    if (isSessionLoading || !remindersSupported()) return;
     if (userId === null) {
       // Signed out (or an admin): no one's medicines stay on this phone.
-      cancelAllReminders().catch(() => {});
+      clearMedicationReminderPlan().catch(() => {});
       return;
     }
+    let active = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let running = false;
     let again = false;
@@ -53,7 +58,13 @@ export function useMedicationReminders(
       }
       running = true;
       try {
-        await syncMedicationReminders(current, { askPermission });
+        await syncMedicationReminders(current, {
+          askPermission,
+          isCurrent: () => {
+            const latest = sessionRef.current;
+            return active && remindsFor(latest) && latest.user.id === userId;
+          },
+        });
         askPermission = false;
       } catch {
         // Offline or expired: keep the alarms already set and retry next time.
@@ -76,9 +87,15 @@ export function useMedicationReminders(
       if (state === 'active') schedule();
     });
     return () => {
+      active = false;
       if (timer) clearTimeout(timer);
       unsubscribe();
       appState.remove();
+      invalidateReminderSyncs(userId);
+      const nextSession = sessionRef.current;
+      if (!remindsFor(nextSession) || nextSession.user.id !== userId) {
+        clearMedicationReminderPlan().catch(() => {});
+      }
     };
   }, [isSessionLoading, userId]);
 

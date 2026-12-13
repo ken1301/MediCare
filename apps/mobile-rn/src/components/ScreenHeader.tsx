@@ -8,12 +8,14 @@ export function ScreenHeader({
   colors,
   title,
   subtitle,
+  subtitleLines,
   onBack,
   right,
 }: {
   colors: MediCareColors;
   title: string;
   subtitle?: string;
+  subtitleLines?: number;
   onBack?: () => void;
   right?: React.ReactNode;
 }) {
@@ -43,7 +45,10 @@ export function ScreenHeader({
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          <Text
+            numberOfLines={subtitleLines}
+            style={[styles.subtitle, { color: colors.textSecondary }]}
+          >
             {subtitle}
           </Text>
         ) : null}

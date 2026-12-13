@@ -113,8 +113,63 @@ export async function loadSession(): Promise<AuthSession | null> {
   }
 }
 
+const DRAFT_SERVICE = 'com.example.medicare.rn.pending-ocr';
+let draftQueue: Promise<void> = Promise.resolve();
+let generation = 0;
+type DraftVault = Record<string, { expires: number; value: string }>;
+async function readVault(userId: number): Promise<DraftVault> {
+  const stored = await Keychain.getGenericPassword({ service: DRAFT_SERVICE });
+  if (!stored || stored.username !== String(userId)) return {};
+  const contents: DraftVault = JSON.parse(stored.password);
+  return Object.fromEntries(
+    Object.entries(contents).filter(([, entry]) => entry.expires > Date.now()),
+  );
+}
+
+// One encrypted vault per signed-in account. Pending writes cannot outlive logout.
+export function prescriptionStore(
+  userId: number,
+  profileId: number,
+  familyId?: number | null,
+) {
+  const scope = [familyId ?? 0, profileId].join('/');
+  const sessionGeneration = generation;
+  return {
+    async load() {
+      await draftQueue;
+      const vault = await readVault(userId);
+      return sessionGeneration === generation ? vault[scope]?.value : undefined;
+    },
+    save(value: string | null) {
+      const work = draftQueue.then(async () => {
+        if (sessionGeneration !== generation) throw new SecureStorageError();
+        const vault = await readVault(userId);
+        if (value) vault[scope] = { expires: Date.now() + 86400000, value };
+        else delete vault[scope];
+        if (Object.keys(vault).length)
+          await setEncryptedCredential(
+            DRAFT_SERVICE,
+            String(userId),
+            JSON.stringify(vault),
+          );
+        else await Keychain.resetGenericPassword({ service: DRAFT_SERVICE });
+      });
+      draftQueue = work.catch(() => {});
+      return work;
+    },
+  };
+}
+
 export async function clearSession(): Promise<void> {
-  await Keychain.resetGenericPassword({ service: SESSION_SERVICE });
+  generation++;
+  const clear = draftQueue.then(async () => {
+    await Keychain.resetGenericPassword({ service: DRAFT_SERVICE });
+  });
+  draftQueue = clear.catch(() => {});
+  await Promise.all([
+    Keychain.resetGenericPassword({ service: SESSION_SERVICE }),
+    clear,
+  ]);
 }
 
 export async function saveCareContext(

@@ -85,10 +85,8 @@ if ($envValues.POSTGRES_DB -ne 'medicare_db' -or $envValues.POSTGRES_USER -ne 'm
     $envValues.POSTGRES_VOLUME_NAME -ne 'medicare_rn_local_postgres_demo' -or
     $envValues.REDIS_VOLUME_NAME -ne 'medicare_rn_local_redis' -or
     $envValues.MEDIA_VOLUME_NAME -ne 'medicare_rn_local_media' -or
-    $envValues.APP_SEED_QA_DEMO_ENABLED -ne 'true' -or
-    $envValues.AI_ENABLED -ne 'false' -or $envValues.OCR_ENABLED -ne 'false' -or
-    $envValues.APP_FEATURE_AI_CHAT_ENABLED -ne 'false' -or $envValues.APP_FEATURE_OCR_ENABLED -ne 'false') {
-    throw 'RN-local database/feature guards do not match; no migration attempted.'
+    $envValues.APP_SEED_QA_DEMO_ENABLED -ne 'true') {
+    throw 'RN-local database/fixture guards do not match; no migration attempted.'
 }
 # No double quotes in the Go template: Windows PowerShell 5.1 strips them from native arguments.
 $mounts = & $docker inspect medicare-db --format '{{range .Mounts}}{{.Destination}}={{.Name}}{{println}}{{end}}' 2>$null
@@ -114,6 +112,7 @@ if ($LASTEXITCODE -ne 0 -or $roleCount -ne '0') { throw 'Migration role exists o
 $id = [Guid]::NewGuid().ToString('N')
 $containerDump = '/tmp/rn-local-' + $id + '.dump'
 $backup = Join-Path ([IO.Path]::GetTempPath()) ('medicare-rn-local-' + $id + '.dump')
+$migrationEnv = $null
 $roleCreated = $false
 $backendStopped = $false
 $healthy = $false
@@ -133,7 +132,14 @@ try {
     finally { $rng.Dispose(); [Array]::Clear($bytes, 0, $bytes.Length) }
     Invoke-LocalSql ("CREATE ROLE medicare_migration WITH LOGIN SUPERUSER PASSWORD '$password';")
     $roleCreated = $true
-    Set-EnvValues $envPath -Values @{
+    # The migration container must never inherit application secrets or feature providers.
+    $migrationEnv = Join-Path ([IO.Path]::GetTempPath()) ('medicare-migrate-' + $id + '.env')
+    [IO.File]::WriteAllText($migrationEnv, '')
+    Set-EnvValues $migrationEnv -Values @{
+        AI_ENABLED = 'false'
+        OCR_ENABLED = 'false'
+        APP_FEATURE_AI_CHAT_ENABLED = 'false'
+        APP_FEATURE_OCR_ENABLED = 'false'
         SPRING_DATASOURCE_USERNAME = 'medicare_user'
         MIGRATION_DATASOURCE_URL = 'jdbc:postgresql://medicare-db:5432/medicare_db'
         MIGRATION_DATASOURCE_USERNAME = 'medicare_migration'
@@ -145,7 +151,7 @@ try {
 
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $migrationOutput = (& $docker run --rm --network $network --env-file $envPath --entrypoint java medicare-medicare-backend -jar /app/app.jar --spring.profiles.active=prod --run-database-migrations --confirm-migration-run 2>&1 | Out-String)
+    $migrationOutput = (& $docker run --rm --network $network --env-file $migrationEnv --entrypoint java medicare-medicare-backend -jar /app/app.jar --spring.profiles.active=prod --run-database-migrations --confirm-migration-run 2>&1 | Out-String)
     $migrationExitCode = $LASTEXITCODE
     $ErrorActionPreference = $previousPreference
     if ($migrationExitCode -ne 0) {
@@ -170,7 +176,7 @@ try {
 
     Invoke-LocalSql 'REASSIGN OWNED BY medicare_migration TO medicare_user; DROP OWNED BY medicare_migration; DROP ROLE medicare_migration;'
     $roleCreated = $false
-    Set-EnvValues $envPath -Remove @('MIGRATION_DATASOURCE_URL','MIGRATION_DATASOURCE_USERNAME','MIGRATION_DATASOURCE_PASSWORD')
+    Remove-Item -LiteralPath $migrationEnv -Force
     Invoke-DockerQuiet @($compose + @('up','-d','--no-deps','medicare-backend'))
     if ($LASTEXITCODE -ne 0) { throw 'Migrations passed, but the backend container could not be restarted.' }
     $backendStopped = $false
@@ -191,8 +197,8 @@ try {
         try { Invoke-LocalSql 'REASSIGN OWNED BY medicare_migration TO medicare_user; DROP OWNED BY medicare_migration; DROP ROLE medicare_migration;' }
         catch { Write-Warning 'Temporary migration role cleanup failed; inspect the RN-local database.' }
     }
-    try { Set-EnvValues $envPath -Remove @('MIGRATION_DATASOURCE_URL','MIGRATION_DATASOURCE_USERNAME','MIGRATION_DATASOURCE_PASSWORD') }
-    catch { Write-Warning 'Could not remove temporary migration settings from the ignored environment file.' }
+    try { if ($migrationEnv -and (Test-Path -LiteralPath $migrationEnv)) { Remove-Item -LiteralPath $migrationEnv -Force } }
+    catch { Write-Warning 'Could not remove temporary migration settings from the temporary environment file.' }
     if ($backendStopped) {
         Invoke-DockerQuiet @($compose + @('up','-d','--no-deps','medicare-backend'))
         if ($LASTEXITCODE -ne 0) { Write-Warning 'Could not restart the backend container.' }

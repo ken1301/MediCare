@@ -54,6 +54,7 @@ export function AppointmentScreen({
   profileName,
   familyName,
   canEdit = true,
+  onOpenBooking,
   onBack,
 }: {
   colors: MediCareColors;
@@ -63,6 +64,7 @@ export function AppointmentScreen({
   profileName?: string;
   familyName?: string;
   canEdit?: boolean;
+  onOpenBooking?: (id: number) => void;
   onBack: () => void;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -555,6 +557,7 @@ export function AppointmentScreen({
                 isSaving={isSaving}
                 canEdit={canEdit}
                 onAction={handleAction}
+                onOpenBooking={onOpenBooking}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}
@@ -573,6 +576,7 @@ export function AppointmentScreen({
                 isSaving={isSaving}
                 canEdit={canEdit}
                 onAction={handleAction}
+                onOpenBooking={onOpenBooking}
                 onEdit={openEdit}
                 familyProfiles={familyProfiles}
                 onAssignProfile={assignProfile}
@@ -768,6 +772,7 @@ function AppointmentCard({
   actionId,
   isSaving,
   canEdit,
+  onOpenBooking,
   onAction,
   onEdit,
   familyProfiles,
@@ -779,6 +784,7 @@ function AppointmentCard({
   actionId: number | null;
   isSaving: boolean;
   canEdit: boolean;
+  onOpenBooking?: (id: number) => void;
   onAction: (appointment: Appointment, action: 'cancel' | 'complete') => void;
   onEdit: (appointment: Appointment) => void;
   familyProfiles: FamilyMember[];
@@ -874,7 +880,29 @@ function AppointmentCard({
           </Text>
         </View>
       ) : null}
-      {canEdit &&
+      {appointment.bookingId && active ? (
+        <View>
+          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+            Lịch do bác sĩ xác nhận.
+            {onOpenBooking && canEdit
+              ? ' Mở Đặt khám để xem số thứ tự, đề xuất đổi giờ hoặc hủy lịch.'
+              : ' Người đặt lịch có thể đề xuất đổi giờ trong mục Đặt khám.'}
+          </Text>
+          {onOpenBooking && canEdit ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onOpenBooking(appointment.bookingId!)}
+              style={styles.actionButton}
+            >
+              <Text style={[styles.link, { color: colors.primary }]}>
+                Quản lý trong Đặt khám
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {!appointment.bookingId &&
+      canEdit &&
       ((appointment.status === 'SCHEDULED' &&
         !isAfterToday(appointment.appointmentDate)) ||
         appointment.status === 'COMPLETED') ? (
@@ -940,7 +968,7 @@ function AppointmentCard({
           ) : null}
         </View>
       ) : null}
-      {active && canEdit ? (
+      {active && !appointment.bookingId && canEdit ? (
         <View style={styles.actions}>
           <Pressable
             accessibilityLabel={`Chỉnh sửa lịch hẹn tại ${
@@ -1011,7 +1039,7 @@ function AppointmentCard({
           )}
         </View>
       ) : null}
-      {active && canEdit && isProfilePickerOpen ? (
+      {active && !appointment.bookingId && canEdit && isProfilePickerOpen ? (
         <View style={[styles.profilePicker, { borderColor: colors.outline }]}>
           <Text style={[styles.cardText, { color: colors.textSecondary }]}>
             Chọn hồ sơ sức khỏe

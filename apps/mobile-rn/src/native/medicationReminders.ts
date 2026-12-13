@@ -15,12 +15,27 @@ export type ReminderStatus = {
 
 type ReminderModule = {
   replaceReminders: (planJson: string) => Promise<number>;
+  replaceReminderProfiles: (
+    planJson: string,
+    scopeJson: string,
+  ) => Promise<ReminderScheduleResult>;
   cancelAll: () => Promise<void>;
   getStatus: () => Promise<ReminderStatus>;
   getPreferences: (userId: number) => Promise<string | null>;
   setPreferences: (userId: number, json: string) => Promise<void>;
   consumeLaunchReminder: () => Promise<OpenedReminder | null>;
   openExactAlarmSettings: () => Promise<boolean>;
+};
+
+export type ReminderScheduleResult = { scheduled: number; omitted: number };
+
+export type ReminderPlanScope = {
+  ownerUserId: number;
+  currentProfileIds: number[];
+  reconciledProfileIds: number[];
+  activeFamilyIds: number[];
+  completeFamilyIds: number[];
+  revokedFamilyIds: number[];
 };
 
 const OPENED_EVENT = 'MedicareReminderOpened';
@@ -40,6 +55,19 @@ export async function scheduleReminders(plan: PlannedReminder[]) {
   const module = nativeModule();
   if (!module) return 0;
   return module.replaceReminders(JSON.stringify(plan));
+}
+
+/** Replace only known profiles and preserve reminders for temporarily unavailable profiles. */
+export async function replaceReminderProfiles(
+  plan: PlannedReminder[],
+  scope: ReminderPlanScope,
+): Promise<ReminderScheduleResult> {
+  const module = nativeModule();
+  if (!module) return { scheduled: 0, omitted: 0 };
+  return module.replaceReminderProfiles(
+    JSON.stringify(plan),
+    JSON.stringify(scope),
+  );
 }
 
 export async function cancelAllReminders() {

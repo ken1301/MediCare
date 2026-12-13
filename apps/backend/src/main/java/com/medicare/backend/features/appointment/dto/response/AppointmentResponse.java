@@ -16,6 +16,7 @@ public class AppointmentResponse {
 
     private Long id;
     private Long healthProfileId;
+    private Long bookingId;
     private String doctorName;
     private String hospitalName;
     private String address;

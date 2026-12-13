@@ -7,6 +7,7 @@ import com.medicare.backend.features.medication.dto.request.UpdateMedicationRequ
 import com.medicare.backend.features.medication.dto.response.MedicationLogResponse;
 import com.medicare.backend.features.medication.dto.response.MedicationResponse;
 import com.medicare.backend.features.medication.service.MedicationService;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,12 +47,15 @@ public class MedicationController {
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "Tạo đơn thuốc thành công"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Dữ liệu không hợp lệ (thời gian, v.v.)"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "Khóa idempotency đã được dùng cho payload khác"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Không tìm thấy hồ sơ sức khỏe")
     })
     public ApiResponse<MedicationResponse> createMedication(
             @PathVariable("profileId") Long profileId,
+            @Parameter(description = "Khóa ổn định cho một dòng tạo thuốc; có thể gửi lại cùng payload khi retry", example = "ocr-import-line-uuid")
+            @RequestHeader(name = "X-Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateMedicationRequest request) {
-        MedicationResponse response = medicationService.createMedication(profileId, request);
+        MedicationResponse response = medicationService.createMedication(profileId, request, idempotencyKey);
         return ApiResponse.success("Tạo đơn thuốc thành công", response);
     }
 
@@ -64,6 +69,13 @@ public class MedicationController {
             @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         PageResponse<MedicationResponse> response = medicationService.getMedicationsByProfile(profileId, pageable);
         return ApiResponse.success(response);
+    }
+
+    @GetMapping("/health-profiles/{profileId}/medication-logs/{logId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('USER', 'DOCTOR')")
+    public ApiResponse<MedicationLogResponse> getMedicationLog(
+            @PathVariable("profileId") Long profileId, @PathVariable("logId") Long logId) {
+        return ApiResponse.success(medicationService.getMedicationLog(profileId, logId));
     }
 
     @GetMapping("/medications/today")

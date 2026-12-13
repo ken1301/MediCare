@@ -5,14 +5,14 @@
  * @format
  */
 
-import { BackHandler, StatusBar, StyleSheet, View } from 'react-native';
+import { Alert, BackHandler, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import type { Booking } from './src/api/booking';
 import { getFamilyDetail, getMyFamilies } from './src/api/family';
 import { getHealthProfileById } from './src/api/healthProfile';
-import { configureAuthRecovery } from './src/api/http';
+import { ApiError, configureAuthRecovery } from './src/api/http';
 import {
   hasCompletedOnboarding,
   loadCareContext,
@@ -70,7 +70,10 @@ import { FamilyChatScreen } from './src/screens/FamilyChatScreen';
 import { DoctorVerificationScreen } from './src/screens/DoctorVerificationScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AiChatScreen } from './src/screens/AiChatScreen';
-import type { NotificationItem } from './src/api/notifications';
+import {
+  getNotificationCareTarget,
+  type NotificationItem,
+} from './src/api/notifications';
 import { getColors } from './src/theme/tokens';
 import { resolveNotificationRouting } from './src/navigation/notificationRouting';
 import {
@@ -135,6 +138,8 @@ function App() {
     id: number;
     name: string;
   } | null>(null);
+  const [linkedBookingId, setLinkedBookingId] = useState<number>();
+  const bookingOrigin = useRef<'appointments' | 'notifications'>('appointments');
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   // Cẩm nang → booking/doctor profile, and the article to come back to.
   const [articleBooking, setArticleBooking] = useState<{
@@ -150,8 +155,23 @@ function App() {
     'create' | 'join' | null
   >(null);
   const [medicalReturn, setMedicalReturn] = useState<
-    'medical-profile' | 'personal-medical-profile' | null
+    'medical-profile' | 'personal-medical-profile' | 'notifications' | null
   >(null);
+  const [notificationCareTarget, setNotificationCareTarget] = useState<{
+    screen: 'medications' | 'growth';
+    recordId: number;
+  } | null>(null);
+  useEffect(() => {
+    if (activeOverlay !== 'booking' && activeOverlay !== 'consultation')
+      setLinkedBookingId(undefined);
+  }, [activeOverlay, session?.user.id]);
+  useEffect(() => {
+    if (activeOverlay !== 'notifications') return;
+    // Ignore late care-target responses after Back or another destination.
+    return () => {
+      careContextGeneration.current += 1;
+    };
+  }, [activeOverlay]);
   const rootRoute = resolveRootRoute(session, hasOnboarded);
   const careProfile = session
     ? resolveCareProfile(session, activeFamilyId, selectedCareProfile)
@@ -188,7 +208,13 @@ function App() {
     }
   }, [articleBooking]);
 
+  const returnFromLinkedBooking = useCallback(() => {
+    setLinkedBookingId(undefined);
+    setActiveOverlay(bookingOrigin.current);
+  }, []);
+
   function closeMedicalSection() {
+    setNotificationCareTarget(null);
     setActiveOverlay(medicalReturn);
     setMedicalReturn(null);
   }
@@ -232,15 +258,73 @@ function App() {
   ]);
 
   /** A tapped reminder opens that person's medicines, once the server confirms access. */
-  async function openMedicationReminder({
-    profileId,
-    familyId,
-  }: OpenedReminder) {
+  async function openMedicationReminder(
+    source: OpenedReminder | NotificationItem,
+    screen: 'medications' | 'appointments' | 'growth' = 'medications',
+    recordId?: number,
+  ) {
     const current = sessionRef.current;
     const userId = current?.user.id;
     if (!current || !userId || current.user.role === 'ADMIN') return;
+    setNotificationCareTarget(null);
     const generation = ++careContextGeneration.current;
+    const fromNotification = !('profileId' in source);
+    const expectedReferenceType =
+      screen === 'medications'
+        ? 'MEDICATION_LOG'
+        : screen === 'growth'
+        ? 'GROWTH_RECORD'
+        : null;
+    if (
+      fromNotification &&
+      expectedReferenceType &&
+      (typeof recordId !== 'number' ||
+        !Number.isInteger(recordId) ||
+        recordId <= 0 ||
+        source.referenceId !== recordId ||
+        source.referenceType?.trim().toUpperCase() !== expectedReferenceType)
+    ) {
+      Alert.alert(
+        'Thông báo không còn chính xác',
+        'Không thể xác định bản ghi được thông báo nhắc tới. Hãy làm mới danh sách thông báo.',
+      );
+      return;
+    }
+    const careRecordTarget: {
+      screen: 'medications' | 'growth';
+      recordId: number;
+    } | null =
+      fromNotification &&
+      expectedReferenceType &&
+      typeof recordId === 'number'
+        ? {
+            screen: screen === 'medications' ? 'medications' : 'growth',
+            recordId,
+          }
+        : null;
+    let staleRecordTarget = false;
     try {
+      let target:
+        | OpenedReminder
+        | Awaited<ReturnType<typeof getNotificationCareTarget>>;
+      if ('profileId' in source) {
+        target = source;
+      } else {
+        const notificationTarget = await getNotificationCareTarget(
+          current.accessToken,
+          source.id,
+        );
+        if (
+          notificationTarget.referenceType.trim().toUpperCase() !==
+            source.referenceType?.trim().toUpperCase() ||
+          notificationTarget.referenceId !== source.referenceId
+        ) {
+          staleRecordTarget = true;
+          throw new Error('stale');
+        }
+        target = notificationTarget;
+      }
+      const { familyId, profileId } = target;
       if (familyId) {
         const [profile, family] = await Promise.all([
           getHealthProfileById(current.accessToken, profileId, familyId),
@@ -252,22 +336,50 @@ function App() {
         const selection = member
           ? selectionFromFamilyMember(member, familyId, userId, family.name)
           : null;
-        if (!selection || profile.id !== profileId) return;
-        if (generation !== careContextGeneration.current) return;
+        if (!selection || profile.id !== profileId || family.id !== familyId)
+          throw new Error('unavailable');
+        if (
+          generation !== careContextGeneration.current ||
+          sessionRef.current?.user.id !== userId
+        )
+          return;
         applyCareSelection({
           ...selection,
           fullName: profile.fullName || selection.fullName,
         });
       } else if (profileId === current.profileId) {
-        if (generation !== careContextGeneration.current) return;
+        if (
+          generation !== careContextGeneration.current ||
+          sessionRef.current?.user.id !== userId
+        )
+          return;
+        setActiveFamilyId(null);
         setSelectedCareProfile(null);
+        persistCareContext(null, null);
       } else {
-        return;
+        throw new Error('unavailable');
       }
-      setMedicalReturn(null);
-      setActiveOverlay('medications');
-    } catch {
-      // No access any more (left the family, profile removed): stay where we are.
+      setNotificationCareTarget(careRecordTarget);
+      setMedicalReturn(fromNotification ? 'notifications' : null);
+      setActiveOverlay(screen);
+    } catch (requestError) {
+      if (
+        generation === careContextGeneration.current &&
+        sessionRef.current?.user.id === userId
+      ) {
+        Alert.alert(
+          staleRecordTarget ||
+            (requestError instanceof ApiError &&
+              [403, 404, 410].includes(requestError.status))
+            ? 'Bản ghi không còn khả dụng'
+            : 'Không mở được thông báo',
+          staleRecordTarget ||
+            (requestError instanceof ApiError &&
+              [403, 404, 410].includes(requestError.status))
+            ? 'Bản ghi có thể đã bị xóa hoặc quyền xem đã thay đổi. Hãy làm mới danh sách thông báo.'
+            : 'Kiểm tra kết nối hoặc quyền xem hồ sơ rồi thử lại.',
+        );
+      }
     }
   }
 
@@ -334,6 +446,14 @@ function App() {
           returnFromArticleBooking();
           return true;
         }
+        if (
+          rootRoute === 'main' &&
+          linkedBookingId &&
+          activeOverlay === 'booking'
+        ) {
+          returnFromLinkedBooking();
+          return true;
+        }
         if (rootRoute === 'main' && medicalReturn && activeOverlay !== 'ocr') {
           setActiveOverlay(medicalReturn);
           setMedicalReturn(null);
@@ -367,6 +487,8 @@ function App() {
     articleBooking,
     consultationReturnOverlay,
     returnFromArticleBooking,
+    linkedBookingId,
+    returnFromLinkedBooking,
     medicalReturn,
     notificationGroupId,
     rootRoute,
@@ -614,6 +736,13 @@ function App() {
                 onBack={() => setActiveOverlay(null)}
                 onOpenReference={item =>
                   openNotificationReference(item, session.user.role, {
+                    onBooking: id => {
+                      bookingOrigin.current = 'notifications';
+                      setLinkedBookingId(id);
+                      setActiveOverlay('booking');
+                    },
+                    onCare: (screen, recordId) =>
+                      openMedicationReminder(item, screen, recordId),
                     onSetTab: tab => {
                       setActiveOverlay(null);
                       setActiveTab(tab);
@@ -659,9 +788,15 @@ function App() {
                 familyName={medicalFamilyName}
                 profileName={medicalCare.fullName}
                 canEdit={medicalCare.canEdit}
+                notificationLogId={
+                  notificationCareTarget?.screen === 'medications'
+                    ? notificationCareTarget.recordId
+                    : undefined
+                }
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
+                userId={session.user.id}
                 key={`ocr-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
@@ -695,9 +830,19 @@ function App() {
                 familyName={medicalFamilyName}
                 profileName={medicalCare.fullName}
                 canEdit={medicalCare.canEdit}
+                notificationRecordId={
+                  notificationCareTarget?.screen === 'growth'
+                    ? notificationCareTarget.recordId
+                    : undefined
+                }
               />
             ) : activeOverlay === 'appointments' ? (
               <AppointmentScreen
+                onOpenBooking={id => {
+                  bookingOrigin.current = 'appointments';
+                  setLinkedBookingId(id);
+                  setActiveOverlay('booking');
+                }}
                 key={`appointments-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}
@@ -719,10 +864,13 @@ function App() {
                 accessToken={session.accessToken}
                 colors={colors}
                 onBack={
-                  articleBooking
+                  linkedBookingId
+                    ? returnFromLinkedBooking
+                    : articleBooking
                     ? returnFromArticleBooking
                     : () => setActiveOverlay(null)
                 }
+                focusBookingId={linkedBookingId}
                 initialDoctorId={articleBooking?.doctorId}
                 initialNote={articleBooking?.note}
                 initialDoctorProfileId={articleBooking?.profileDoctorId}
@@ -1110,6 +1258,11 @@ function openNotificationReference(
   item: NotificationItem,
   role: AuthSession['user']['role'],
   actions: {
+    onBooking: (id: number) => void;
+    onCare: (
+      screen: 'medications' | 'appointments' | 'growth',
+      recordId?: number,
+    ) => void;
     onSetTab: (tab: MainTab) => void;
     onSetOverlay: (
       overlay:
@@ -1137,6 +1290,9 @@ function openNotificationReference(
       : undefined,
   );
   switch (decision.destination) {
+    case 'care':
+      actions.onCare(decision.screen, decision.recordId);
+      return;
     case 'home':
       actions.onSetTab('home');
       return;
@@ -1159,7 +1315,8 @@ function openNotificationReference(
       actions.onSetOverlay('doctor-verification');
       return;
     case 'booking':
-      actions.onSetOverlay('booking');
+      if (decision.bookingId) actions.onBooking(decision.bookingId);
+      else actions.onSetOverlay('booking');
       return;
     case 'consultation':
       actions.onSetConsultationBookingId(decision.bookingId);

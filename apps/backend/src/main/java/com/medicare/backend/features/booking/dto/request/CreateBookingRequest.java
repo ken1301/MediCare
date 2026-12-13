@@ -4,11 +4,18 @@ import com.medicare.backend.features.booking.enums.BookingRequestType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Future;
 import lombok.Data;
+
+import java.time.Instant;
 
 @Data
 public class CreateBookingRequest {
+
+    @Pattern(regexp = "[a-zA-Z0-9_-]{8,80}")
+    private String clientRequestId;
 
     @NotNull(message = "Doctor ID is required")
     @Positive(message = "Doctor ID must be positive")
@@ -30,4 +37,7 @@ public class CreateBookingRequest {
 
     @Size(max = 300, message = "Preferred schedule must be at most 300 characters")
     private String preferredTimeNote;
+
+    @Future(message = "preferredAt must be in the future")
+    private Instant preferredAt;
 }

@@ -48,3 +48,12 @@ export function getUnreadNotificationCount(accessToken: string) {
     accessToken,
   });
 }
+
+export function getNotificationCareTarget(accessToken: string, id: number) {
+  return requestJson<{
+    referenceType: string;
+    referenceId: number;
+    profileId: number;
+    familyId: number | null;
+  }>(`/notifications/${id}/care-target`, { accessToken });
+}

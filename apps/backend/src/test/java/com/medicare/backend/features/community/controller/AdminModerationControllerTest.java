@@ -6,6 +6,7 @@ import com.medicare.backend.core.exception.BadRequestException;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.chat.repository.GroupChatMessageRepository;
 import com.medicare.backend.features.community.entity.GroupPostComment;
+import com.medicare.backend.features.community.entity.GroupPost;
 import com.medicare.backend.features.community.entity.ReportTicket;
 import com.medicare.backend.features.community.dto.response.AdminReportSummaryResponse;
 import com.medicare.backend.features.community.enums.ReportStatus;
@@ -90,6 +91,62 @@ class AdminModerationControllerTest {
         assertThat(response.getData().getTotalElements()).isEqualTo(5);
         assertThat(response.getData().getTotalPages()).isEqualTo(3);
         assertThat(response.getData().getContent()).hasSize(1);
+    }
+
+    @Test
+    void reportHistoryRetainsTargetAndMarksRemovedGroupPostsAndComments() {
+        User author = User.builder().fullName("Synthetic Author").build();
+        User moderator = User.builder().fullName("Synthetic Moderator").build();
+        moderator.setId(9L);
+        Instant removedAt = Instant.parse("2026-01-02T03:04:05Z");
+        GroupPost post = GroupPost.builder()
+                .author(author)
+                .title("Synthetic post")
+                .content("Synthetic post preview")
+                .deletedAt(removedAt)
+                .build();
+        post.setId(81L);
+        GroupPostComment comment = GroupPostComment.builder()
+                .groupPost(post)
+                .author(author)
+                .content("Synthetic comment preview")
+                .deletedAt(removedAt)
+                .build();
+        comment.setId(82L);
+        ReportTicket postReport = ReportTicket.builder()
+                .reportedPost(post)
+                .reason("Synthetic report")
+                .status(ReportStatus.RESOLVED)
+                .resolvedBy(moderator)
+                .resolvedAt(removedAt)
+                .build();
+        ReportTicket commentReport = ReportTicket.builder()
+                .reportedComment(comment)
+                .reason("Synthetic report")
+                .status(ReportStatus.RESOLVED)
+                .resolvedBy(moderator)
+                .resolvedAt(removedAt)
+                .build();
+        when(reportTicketRepository.findAllByStatusOrderByCreatedAtDescIdDesc(
+                org.mockito.ArgumentMatchers.eq(ReportStatus.RESOLVED),
+                org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(postReport, commentReport)));
+
+        ApiResponse<java.util.List<AdminReportSummaryResponse>> response =
+                controller.getReports("RESOLVED", 0, 20);
+
+        assertThat(response.getData()).hasSize(2);
+        assertThat(response.getData().get(0).getPostId()).isEqualTo(81L);
+        assertThat(response.getData().get(0).getPreviewText()).isEqualTo("Synthetic post preview");
+        assertThat(response.getData().get(0).isContentRemoved()).isTrue();
+        assertThat(response.getData().get(0).getResolvedById()).isEqualTo(9L);
+        assertThat(response.getData().get(0).getResolvedByName()).isEqualTo("Synthetic Moderator");
+        assertThat(response.getData().get(0).getResolvedAt()).isEqualTo(removedAt);
+        assertThat(response.getData().get(1).getCommentId()).isEqualTo(82L);
+        assertThat(response.getData().get(1).getPreviewText()).isEqualTo("Synthetic comment preview");
+        assertThat(response.getData().get(1).isContentRemoved()).isTrue();
+        assertThat(response.getData().get(1).getResolvedById()).isEqualTo(9L);
+        assertThat(response.getData().get(1).getResolvedAt()).isEqualTo(removedAt);
     }
 
     @Test

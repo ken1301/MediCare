@@ -15,7 +15,7 @@ public class AdminReportSummaryResponse {
     private Long articleId;
     private Long articleCommentId;
     private String articleTitle;
-    /** True once the reported article or article comment has been removed. */
+    /** True once the reported post or comment has been removed from reader views. */
     private boolean contentRemoved;
     private String contentType;
     private Long reporterId;
@@ -26,5 +26,8 @@ public class AdminReportSummaryResponse {
     private String previewImageUrl;
     private String contentAuthorName;
     private String status;
+    private Long resolvedById;
+    private String resolvedByName;
+    private Instant resolvedAt;
     private Instant createdAt;
 }

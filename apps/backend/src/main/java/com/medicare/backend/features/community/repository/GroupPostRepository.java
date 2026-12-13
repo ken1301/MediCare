@@ -16,7 +16,7 @@ import java.util.List;
 
 @Repository
 public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
-    Page<GroupPost> findAllByChatGroupIdOrderByCreatedAtDescIdDesc(Long chatGroupId, Pageable pageable);
+    Page<GroupPost> findAllByChatGroupIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(Long chatGroupId, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select post from GroupPost post join fetch post.chatGroup where post.id = :postId")
@@ -28,12 +28,12 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
                     JOIN FETCH post.author
                     JOIN FETCH post.chatGroup
                     LEFT JOIN FETCH post.replyToPost
-                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status
+                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status AND post.deletedAt IS NULL
                     ORDER BY post.createdAt DESC, post.id DESC
                     """,
             countQuery = """
                     SELECT COUNT(post) FROM GroupPost post
-                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status
+                    WHERE post.chatGroup.id = :chatGroupId AND post.status = :status AND post.deletedAt IS NULL
                     """
     )
     Page<GroupPost> findAllByChatGroupIdAndStatusOrderByCreatedAtDesc(
@@ -48,12 +48,12 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
                     JOIN FETCH post.author
                     JOIN FETCH post.chatGroup
                     LEFT JOIN FETCH post.replyToPost
-                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId
+                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId AND post.deletedAt IS NULL
                     ORDER BY post.createdAt DESC, post.id DESC
                     """,
             countQuery = """
                     SELECT COUNT(post) FROM GroupPost post
-                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId
+                    WHERE post.chatGroup.id = :chatGroupId AND post.author.id = :authorId AND post.deletedAt IS NULL
                     """
     )
     Page<GroupPost> findAllByChatGroupIdAndAuthorIdOrderByCreatedAtDesc(
@@ -62,16 +62,17 @@ public interface GroupPostRepository extends JpaRepository<GroupPost, Long> {
             Pageable pageable
     );
 
-    Optional<GroupPost> findFirstByChatGroupIdAndStatusOrderByCreatedAtDescIdDesc(Long chatGroupId, PostStatus status);
+    Optional<GroupPost> findFirstByChatGroupIdAndStatusAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
+            Long chatGroupId, PostStatus status);
 
     @Query("""
             select post from GroupPost post
             join fetch post.chatGroup
-            where post.chatGroup.id in :groupIds and post.status = :status
+            where post.chatGroup.id in :groupIds and post.status = :status and post.deletedAt is null
               and not exists (
                   select newer.id from GroupPost newer
                   where newer.chatGroup.id = post.chatGroup.id
-                    and newer.status = :status
+                    and newer.status = :status and newer.deletedAt is null
                     and (newer.createdAt > post.createdAt
                          or (newer.createdAt = post.createdAt and newer.id > post.id))
               )

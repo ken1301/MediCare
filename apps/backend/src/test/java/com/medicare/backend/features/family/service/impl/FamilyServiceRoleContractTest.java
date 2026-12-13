@@ -599,6 +599,77 @@ class FamilyServiceRoleContractTest {
     }
 
     @Test
+    void transferOwnership_notifiesOnlyTheNewOwner() {
+        FamilyMember currentOwner = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember nextOwner = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
+        TransferOwnershipRequest request = new TransferOwnershipRequest();
+        request.setTargetMemberId(TARGET_MEMBER_ID);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(currentOwner));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(nextOwner));
+
+        familyService.transferOwnership(FAMILY_ID, request);
+
+        ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notificationService, times(1)).createNotificationForUser(
+                eq(targetUser),
+                title.capture(),
+                body.capture(),
+                eq(com.medicare.backend.features.notification.enums.NotificationType.FAMILY),
+                eq("FAMILY"),
+                eq(FAMILY_ID));
+        verify(notificationService, never()).createNotificationForUser(
+                eq(requester), anyString(), anyString(), any(), anyString(), any());
+        assertEquals("Bạn đã trở thành chủ hộ", title.getValue());
+        assertEquals("Test User đã chuyển quyền chủ hộ gia đình Nguyen family cho bạn.", body.getValue());
+    }
+
+    @Test
+    void removeMember_notifiesTheRemovedMemberWithoutFamilyDetails() {
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.OWNER);
+        FamilyMember targetMembership = member(TARGET_MEMBER_ID, targetUser, FamilyRole.MEMBER);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMembership));
+
+        familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID);
+
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(notificationService, times(1)).createNotificationForUser(
+                eq(targetUser),
+                eq("Bạn đã được đưa ra khỏi gia đình"),
+                body.capture(),
+                eq(com.medicare.backend.features.notification.enums.NotificationType.FAMILY),
+                eq("FAMILY"),
+                eq(FAMILY_ID));
+        verify(notificationService, never()).createNotificationForUser(
+                eq(requester), anyString(), anyString(), any(), anyString(), any());
+        assertEquals(
+                "Test User đã xóa bạn khỏi gia đình Nguyen family. Bạn không còn xem được hồ sơ trong gia đình này.",
+                body.getValue());
+    }
+
+    @Test
+    void removeMember_rejectedRequestSendsNoNotification() {
+        family.setOwner(user(3L, "actual-owner@example.com"));
+        FamilyMember requesterMembership = member(1L, requester, FamilyRole.ADMIN);
+        FamilyMember targetMembership = member(TARGET_MEMBER_ID, targetUser, FamilyRole.ADMIN);
+        when(familyRepository.findByIdForUpdate(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMemberRepository.findByFamilyIdAndUserId(FAMILY_ID, requester.getId()))
+                .thenReturn(Optional.of(requesterMembership));
+        when(familyMemberRepository.findById(TARGET_MEMBER_ID)).thenReturn(Optional.of(targetMembership));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> familyService.removeMember(FAMILY_ID, TARGET_MEMBER_ID));
+
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
     void transferOwnership_rejectsNonOwner() {
         family.setOwner(user(3L, "actual-owner@example.com"));
         FamilyMember requesterMembership = member(1L, requester, FamilyRole.ADMIN);

@@ -18,9 +18,13 @@ import com.medicare.backend.features.booking.enums.BookingStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
+import java.time.LocalDate;
 
 @Repository
 public interface BookingRequestRepository extends JpaRepository<BookingRequest, Long> {
+
+    Optional<BookingRequest> findByPatientIdAndClientRequestId(Long patientId, String clientRequestId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM BookingRequest b WHERE b.doctor.id = :doctorId AND b.status IN :statuses ORDER BY b.id ASC")
     List<BookingRequest> findAllByDoctorIdAndStatusInOrderByIdAsc(
@@ -70,13 +74,6 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
         Collection<Long> threadIds, BookingRequestType requestType, Collection<BookingStatus> statuses
     );
 
-    @Query("SELECT b FROM BookingRequest b WHERE b.thread.id = :threadId AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.createdAt DESC, b.id DESC")
-    java.util.Optional<BookingRequest> findLatestThreadBookingForMessageGate(
-        @Param("threadId") Long threadId,
-        @Param("requestType") BookingRequestType requestType,
-        @Param("statuses") List<BookingStatus> statuses
-    );
-
     @Query("SELECT b FROM BookingRequest b WHERE (b.patient.id = :userId OR b.doctor.id = :userId) AND b.requestType = :requestType AND b.status IN :statuses ORDER BY b.updatedAt DESC, b.id DESC")
     List<BookingRequest> findConsultationInboxForUser(
         @Param("userId") Long userId,
@@ -108,6 +105,41 @@ public interface BookingRequestRepository extends JpaRepository<BookingRequest, 
         java.time.Instant scheduledAt,
         Collection<BookingStatus> statuses,
         Long id
+    );
+
+    boolean existsByDoctorIdAndScheduledAtAndStatusIn(
+        Long doctorId,
+        java.time.Instant scheduledAt,
+        Collection<BookingStatus> statuses
+    );
+
+    long countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThan(
+        Long doctorId,
+        BookingRequestType requestType,
+        Collection<BookingStatus> statuses,
+        Instant startInclusive,
+        Instant endExclusive
+    );
+
+    long countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThanAndIdNot(
+        Long doctorId,
+        BookingRequestType requestType,
+        Collection<BookingStatus> statuses,
+        Instant startInclusive,
+        Instant endExclusive,
+        Long excludedBookingId
+    );
+
+    @Query("SELECT b.queueNumber FROM BookingRequest b "
+            + "WHERE b.doctor.id = :doctorId AND b.queueDate = :queueDate "
+            + "AND b.queueShift = :queueShift AND b.queueNumber IS NOT NULL "
+            + "AND b.status IN :statuses AND b.id <> :excludedBookingId")
+    List<Integer> findAssignedQueueNumbers(
+        @Param("doctorId") Long doctorId,
+        @Param("queueDate") LocalDate queueDate,
+        @Param("queueShift") String queueShift,
+        @Param("statuses") Collection<BookingStatus> statuses,
+        @Param("excludedBookingId") Long excludedBookingId
     );
 
     Optional<BookingRequest> findByAppointment(Appointment appointment);

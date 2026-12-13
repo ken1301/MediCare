@@ -10,6 +10,7 @@ export type AppointmentStatus =
 
 export type Appointment = {
   id: number;
+  bookingId?: number | null;
   healthProfileId: number;
   doctorName?: string;
   hospitalName?: string;
