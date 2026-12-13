@@ -231,3 +231,101 @@ describe('reviewed card to medication schedule', () => {
     ).toBe(true);
   });
 });
+
+describe('other ways a prescription is written', () => {
+  it('reads "1 viên x 2 lần/ngày x 5 ngày" without a verb', () => {
+    const [draft] = parsePrescriptionText(`1. Cefuroxim 250mg
+1 viên x 2 lần/ngày x 5 ngày, sau ăn`);
+    expect(draft).toMatchObject({
+      dosage: '1 viên',
+      doseQuantity: 1,
+      doseUnit: 'TABLET',
+      timesPerDay: 2,
+      durationDays: 5,
+      needsReview: false,
+    });
+  });
+
+  it('reads "x 3 lần" when the day is left out', () => {
+    const [draft] = parsePrescriptionText(`1. Alpha Choay 4,2mg
+Uống 2 viên x 3 lần, ngậm dưới lưỡi`);
+    expect(draft).toMatchObject({ doseQuantity: 2, timesPerDay: 3 });
+  });
+
+  it('turns a gap in hours into a number of doses a day', () => {
+    const [draft] = parsePrescriptionText(`1. Ibuprofen 200mg
+Uống 1 viên, cách 8 giờ một lần`);
+    expect(draft).toMatchObject({
+      timesPerDay: 3,
+      timeSlots: ['08:00', '13:00', '20:00'],
+    });
+  });
+
+  it('reads a weekly dose and schedules it weekly', () => {
+    const [draft] = parsePrescriptionText(`1. Alendronat 70mg
+Uống 1 viên mỗi tuần, sáng chủ nhật, trước ăn 30 phút`);
+    expect(draft).toMatchObject({
+      weekly: true,
+      timesPerDay: 1,
+      timeSlots: ['08:00'],
+      needsReview: false,
+    });
+    expect(draftProblem(draft)).toContain('Chọn ngày');
+    draft.firstDate = '2026-12-14';
+    expect(draftProblem(draft)).toContain('Chủ nhật');
+    draft.firstDate = '2026-12-20';
+    expect(draftProblem(draft)).toBeNull();
+    expect(toMedicationRequest(draft, '2026-12-14').startDate).toBe(
+      '2026-12-20',
+    );
+    expect(toMedicationRequest(draft, '2026-12-13').frequency).toBe('WEEKLY');
+
+    const [short] = parsePrescriptionText(`1. Methotrexat 2,5mg
+1 viên x 1 lần/tuần`);
+    expect(short).toMatchObject({ weekly: true, timesPerDay: 1 });
+  });
+
+  it('reads drops and sprays when the body part is named', () => {
+    const [eye, nose] = parsePrescriptionText(`1. Natri clorid 0,9% 10ml
+Nhỏ mắt 1 giọt, ngày 4 lần
+2. Avamys 27,5mcg
+Xịt mũi 2 nhát mỗi bên, ngày 1 lần`);
+    expect(eye).toMatchObject({
+      dosage: '1 giọt',
+      doseUnit: 'DROP',
+      timesPerDay: 4,
+    });
+    expect(nose).toMatchObject({
+      dosage: '2 nhát',
+      doseQuantity: 2,
+      doseUnit: 'SPRAY',
+      timesPerDay: 1,
+    });
+  });
+
+  it('splits medicines that OCR merged onto one line', () => {
+    const drafts = parsePrescriptionText(
+      '1. Paracetamol 500mg - Uống 1 viên khi sốt 2. Loratadin 10mg - Uống 1 viên buổi tối',
+    );
+    expect(drafts.map(draft => draft.medicineName)).toEqual([
+      'Paracetamol 500mg',
+      'Loratadin 10mg',
+    ]);
+    expect(drafts[0].asNeeded).toBe(true);
+    expect(drafts[1]).toMatchObject({ timesPerDay: 1, timeSlots: ['20:00'] });
+  });
+
+  it('does not split a line on a number inside the instruction', () => {
+    const drafts = parsePrescriptionText(`1. Vitamin C 500mg
+Uống 1 viên mỗi ngày, uống 2. lần nếu mệt`);
+    expect(drafts).toHaveLength(1);
+  });
+
+  it('does not send the clinic name to AI either', () => {
+    const sent = stripPersonalLines(PRESCRIPTION);
+    expect(sent).not.toContain('PHÒNG KHÁM');
+    expect(
+      stripPersonalLines('Bệnh viện Nhi Đồng 1\n1. Amoxicillin 250mg'),
+    ).toBe('1. Amoxicillin 250mg');
+  });
+});

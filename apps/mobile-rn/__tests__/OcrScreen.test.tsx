@@ -1,3 +1,5 @@
+import { prescriptionStore } from '../src/auth/session';
+import { getHealthProfileById } from '../src/api/healthProfile';
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { createMedication } from '../src/api/medication';
@@ -7,6 +9,10 @@ import { OcrScreen } from '../src/screens/OcrScreen';
 import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
 
+jest.mock('../src/auth/session', () => ({ prescriptionStore: jest.fn() }));
+jest.mock('../src/api/healthProfile', () => ({
+  getHealthProfileById: jest.fn(),
+}));
 jest.mock('../src/api/medication', () => ({ createMedication: jest.fn() }));
 jest.mock('../src/api/ocr', () => ({ parseOcrText: jest.fn() }));
 jest.mock('../src/native/ocrScanner', () => ({
@@ -123,6 +129,7 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
       startDate: today,
     }),
     3,
+    expect.stringMatching(/^rn-ocr-/),
   );
   expect(createMedication).toHaveBeenNthCalledWith(
     2,
@@ -136,6 +143,7 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
       timeSlots: ['09:00'],
     }),
     3,
+    expect.stringMatching(/^rn-ocr-/),
   );
   expect(hasText(renderer, 'Đã thêm 2 thuốc vào lịch thuốc.')).toBe(true);
   await press(renderer, 'Xem lịch thuốc');
@@ -183,6 +191,10 @@ it('keeps saved cards and retries only the one that failed', async () => {
 
   await press(renderer, 'Lưu các thuốc đã xác nhận');
   expect(createMedication).toHaveBeenCalledTimes(3);
+  const keys = jest.mocked(createMedication).mock.calls.map(call => call[4]);
+  expect(keys[1]).toBeTruthy();
+  expect(keys[1]).toBe(keys[2]);
+  expect(keys[0]).not.toBe(keys[1]);
   expect(jest.mocked(createMedication).mock.calls[2][2].medicineName).toBe(
     'Vitamin D3 400IU',
   );
@@ -216,4 +228,82 @@ it('hides AI unless it is available, and sends no name when it is used', async (
   expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
     'Amoxicillin',
   );
+});
+
+it('offers the right spelling and warns about a shared ingredient', async () => {
+  const renderer = await render({});
+  await change(
+    renderer,
+    'Nội dung toa thuốc',
+    `1. Amoxicllin 250mg
+Ngày uống 2 lần, mỗi lần 1 viên
+2. Panadol 500mg
+Uống 1 viên khi sốt
+3. Hapacol 250
+Uống 1 gói khi sốt`,
+  );
+  await press(renderer, 'Tách danh sách thuốc');
+
+  expect(hasText(renderer, 'Có phải Amoxicillin 250mg?')).toBe(true);
+  await press(renderer, 'Đổi tên thuốc 1 thành Amoxicillin 250mg');
+  expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+    'Amoxicillin 250mg',
+  );
+  expect(hasText(renderer, 'Có phải Amoxicillin 250mg?')).toBe(false);
+
+  expect(hasText(renderer, 'Cùng hoạt chất paracetamol với thuốc 3.')).toBe(
+    true,
+  );
+  expect(hasText(renderer, 'Cùng hoạt chất paracetamol với thuốc 2.')).toBe(
+    true,
+  );
+});
+
+it('lets the user mark a medicine as taken once a week', async () => {
+  const renderer = await render({});
+  await change(renderer, 'Nội dung toa thuốc', SCAN);
+  await press(renderer, 'Tách danh sách thuốc');
+  await press(renderer, 'Thuốc 1: mỗi tuần một lần');
+  const selected = (accessibilityLabel: string) =>
+    renderer.root.find(
+      node =>
+        node.props.accessibilityLabel === accessibilityLabel &&
+        node.props.accessibilityState !== undefined,
+    ).props.accessibilityState.selected;
+  expect(selected('Thuốc 1: mỗi tuần một lần')).toBe(true);
+  expect(selected('Thuốc 1: 2 lần mỗi ngày')).toBe(false);
+});
+
+it('rechecks access after restart and reuses only the interrupted line key', async () => {
+  let vault: string | null = null;
+  jest.mocked(prescriptionStore).mockReturnValue({
+    load: async () => vault ?? undefined,
+    save: async value => {
+      vault = value;
+    },
+  });
+  jest.mocked(getHealthProfileById).mockResolvedValue({ id: 7 } as never);
+  jest
+    .mocked(createMedication)
+    .mockResolvedValueOnce({} as never)
+    .mockRejectedValueOnce(new Error('response lost'))
+    .mockResolvedValueOnce({} as never);
+  const first = await render({ userId: 12 });
+  await change(first, 'Nội dung toa thuốc', SCAN);
+  await press(first, 'Tách danh sách thuốc');
+  await press(first, 'Thuốc 2: 2 lần mỗi ngày');
+  await press(first, 'Lưu các thuốc đã xác nhận');
+  await ReactTestRenderer.act(async () => first.unmount());
+  expect(vault).toBeTruthy();
+  expect(vault).not.toContain('Nguyễn Bé Na');
+  const next = await render({ userId: 12 });
+  expect(getHealthProfileById).toHaveBeenCalledWith('t', 7, 3);
+  expect(hasText(next, 'Amoxicillin 250mg · Đã lưu')).toBe(true);
+  await press(next, 'Lưu các thuốc đã xác nhận');
+  const calls = jest.mocked(createMedication).mock.calls;
+  expect(calls).toHaveLength(3);
+  expect(calls[2]).toEqual(calls[1]);
+  expect(calls[2][4]).toBeTruthy();
+  expect(vault).toBeNull();
+  await ReactTestRenderer.act(async () => next.unmount());
 });

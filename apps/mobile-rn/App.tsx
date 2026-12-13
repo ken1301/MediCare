@@ -796,6 +796,7 @@ function App() {
               />
             ) : OCR_FEATURE_ENABLED && activeOverlay === 'ocr' ? (
               <OcrScreen
+                userId={session.user.id}
                 key={`ocr-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                 accessToken={session.accessToken}
                 colors={colors}

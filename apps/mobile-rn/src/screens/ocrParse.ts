@@ -19,6 +19,10 @@ export type OcrDraft = {
   /** undefined = the parser could not tell; the user must pick one. */
   timesPerDay?: number;
   asNeeded: boolean;
+  /** Once a week ("mỗi tuần"); timesPerDay is then 1. */
+  weekly?: boolean;
+  firstDate?: string;
+  weekday?: number;
   timeSlots: string[];
   durationDays?: number;
   notes: string;
@@ -73,7 +77,7 @@ const STRENGTH = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|ui|%)\b/;
  * device. Nothing is sent anywhere; the user reviews every card before saving.
  */
 export function parsePrescriptionText(rawText: string): OcrDraft[] {
-  const lines = toLines(rawText);
+  const lines = splitMergedItems(toLines(rawText));
   const blocks: { name: string; instructions: string[] }[] = [];
   let sharedDuration: number | undefined;
   // "Dùng 5 ngày." right after the last medicine usually covers the whole
@@ -130,10 +134,10 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
 
 /**
  * Lines the AI does not need: who the patient is, what they were diagnosed
- * with, and who wrote the prescription.
+ * with, who wrote the prescription and where.
  */
 const PERSONAL_LINE =
-  /^(ho (va )?ten|ten benh nhan|tuoi|nam sinh|ngay sinh|gioi tinh|dia chi|dien thoai|sdt|so dien thoai|ma (so|bn|the|benh)|bhyt|so the|can nang|chan doan|bac si|bs\.?|y si|nguoi ke don|ky ten)\b/;
+  /^(ho (va )?ten|ten benh nhan|tuoi|nam sinh|ngay sinh|gioi tinh|dia chi|dien thoai|sdt|so dien thoai|ma (so|bn|the|benh)|bhyt|so the|can nang|chan doan|bac si|bs\.?|y si|nguoi ke don|ky ten|phong kham|benh vien|trung tam y te|tram y te|so y te|khoa)\b/;
 
 /**
  * Drops the lines that say who the patient is before the text goes to the AI
@@ -165,6 +169,7 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
       ? item.timesPerDay
       : timesFromFrequency(item.frequency);
   const asNeeded = item.frequency === 'AS_NEEDED';
+  const weekly = item.frequency === 'WEEKLY';
   const notes = [
     item.frequencySource ? `Theo toa: ${item.frequencySource}` : null,
     item.notes?.trim() || null,
@@ -174,13 +179,15 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
   return {
     medicineName: item.medicineName.trim(),
     dosage: item.dosage?.trim() || '',
-    timesPerDay: asNeeded ? undefined : timesPerDay,
+    timesPerDay: asNeeded ? undefined : weekly ? 1 : timesPerDay,
     asNeeded,
-    timeSlots: asNeeded ? [] : slotsFor(timesPerDay),
+    weekly,
+    timeSlots: asNeeded ? [] : slotsFor(weekly ? 1 : timesPerDay),
     durationDays: item.durationDays || undefined,
     notes,
     needsReview:
-      item.frequencyRequiresReview || (!asNeeded && timesPerDay === undefined),
+      item.frequencyRequiresReview ||
+      (!asNeeded && !weekly && timesPerDay === undefined),
   };
 }
 
@@ -212,6 +219,33 @@ export function parseTimeSlots(value: string): string[] {
     .filter((slot): slot is string => slot !== null);
 }
 
+function prescribedWeekday(text: string) {
+  const day = /\b(chu nhat|thu (?:hai|ba|tu|nam|sau|bay|[2-7]))\b/.exec(
+    text,
+  )?.[1];
+  if (!day) return undefined;
+  const index = [
+    'chu nhat',
+    'thu hai',
+    'thu ba',
+    'thu tu',
+    'thu nam',
+    'thu sau',
+    'thu bay',
+  ].indexOf(day);
+  return index >= 0 ? index : Number(day.slice(-1)) - 1;
+}
+
+export const weekdays = [
+  'Chủ nhật',
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+];
+
 /** What is still missing before a card can be saved, or null when ready. */
 export function draftProblem(draft: OcrDraft): string | null {
   if (!draft.medicineName.trim()) {
@@ -219,6 +253,19 @@ export function draftProblem(draft: OcrDraft): string | null {
   }
   if (draft.asNeeded) {
     return null;
+  }
+  if (draft.weekly) {
+    if (!draft.firstDate) return 'Chọn ngày uống đầu tiên theo đơn.';
+    if (
+      draft.weekday != null &&
+      new Date(draft.firstDate).getUTCDay() !== draft.weekday
+    ) {
+      return (
+        'Ngày đã chọn khác ' +
+        weekdays[draft.weekday] +
+        ' ghi trong đơn. Kiểm tra lại.'
+      );
+    }
   }
   if (!draft.timesPerDay) {
     return 'Chọn số lần dùng mỗi ngày.';
@@ -234,8 +281,11 @@ export function toMedicationRequest(
   draft: OcrDraft,
   startDate: string,
 ): MedicationCreateRequest {
+  startDate = draft.firstDate ?? startDate;
   const frequency: MedicationFrequency = draft.asNeeded
     ? 'AS_NEEDED'
+    : draft.weekly
+    ? 'WEEKLY'
     : draft.timesPerDay === 1
     ? 'ONCE_DAILY'
     : draft.timesPerDay === 2
@@ -281,12 +331,19 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
   if (timesPerDay === undefined && periods.length > 0) {
     timesPerDay = periods.length;
   }
+  const weekly =
+    !asNeeded && /\b(?:moi|mot|1|hang)\s*tuan\b|lan\s*\/\s*tuan\b/.test(folded);
+  if (weekly) {
+    timesPerDay = 1;
+  }
   if (asNeeded) {
     timesPerDay = undefined;
   }
   const timeSlots =
     asNeeded || !timesPerDay
       ? []
+      : weekly && periods.length > 0
+      ? [periods[0][1]]
       : periods.length === timesPerDay
       ? periods.map(([, slot]) => slot)
       : slotsFor(timesPerDay);
@@ -299,6 +356,8 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
     doseUnit: dose?.unit,
     timesPerDay,
     asNeeded,
+    weekly,
+    weekday: weekly ? prescribedWeekday(folded) : undefined,
     timeSlots,
     durationDays: durationFromText(folded),
     notes: instructionText,
@@ -343,12 +402,23 @@ function timesFromText(folded: string): number | undefined {
     /(\d{1,2})\s*lan\s*(?:\/|moi|mot|1)\s*ngay/,
     /(\d{1,2})\s*lan\s*trong\s*ngay/,
     /(\d{1,2})\s*l\s*\/\s*ng/,
+    // "1 viên x 3 lần" leaves out the day.
+    /[x×]\s*(\d{1,2})\s*lan\b(?!\s*(?:\/|moi|mot|1)?\s*tuan)/,
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(folded);
     if (match) {
       const count = Number(match[1]);
       return count >= 1 && count <= 24 ? count : undefined;
+    }
+  }
+  // "cách 8 giờ một lần" = 3 doses a day. Gaps that do not fit a day evenly
+  // are left for the user.
+  const gap = /\b(?:cach|moi)\s*(\d{1,2})\s*(?:gio|tieng|h)\b/.exec(folded);
+  if (gap) {
+    const hours = Number(gap[1]);
+    if (hours > 0 && 24 % hours === 0 && 24 / hours <= 4) {
+      return 24 / hours;
     }
   }
   if (
@@ -364,8 +434,11 @@ function timesFromText(folded: string): number | undefined {
 function doseFromText(original: string, folded: string) {
   const patterns = [
     /moi lan\s*(?:uong|dung)?\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
-    /(?:uong|dung|ngam|nho|xit|pha)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
+    // "Nhỏ mắt 1 giọt", "Xịt mũi 2 nhát" name the body part first.
+    /(?:uong|dung|ngam|nho|xit|pha|boi)\s*(?:(?:mat|mui|tai|hong|mieng)\s*)?(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
     /(?:sang|trua|chieu|toi)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
+    // "1 viên x 2 lần/ngày" has no verb at all.
+    /(?:^|[\s,;:])(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)(?=\s*[x×]\s*\d)/,
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(folded);
@@ -427,6 +500,50 @@ function standaloneDuration(folded: string): number | undefined {
   return days >= 1 && days <= 365 ? days : undefined;
 }
 
+type Line = { text: string; folded: string };
+
+/**
+ * OCR sometimes reads two table rows as one line:
+ * "1. Paracetamol 500mg ... 2. Loratadin 10mg ...". Split it where the next
+ * item number is followed by something that looks like a medicine.
+ */
+function splitMergedItems(lines: Line[]): Line[] {
+  const out: Line[] = [];
+  for (const line of lines) {
+    let current = line;
+    let number = itemNumber(current.folded);
+    while (number !== null) {
+      const next = new RegExp(`\\s(${number + 1})\\s*[.)]\\s+`, 'g');
+      let cut = -1;
+      for (
+        let match = next.exec(current.folded);
+        match;
+        match = next.exec(current.folded)
+      ) {
+        const rest = current.folded.slice(match.index + match[0].length);
+        if (looksLikeMedicineName(rest)) {
+          cut = match.index + 1;
+          break;
+        }
+      }
+      if (cut < 0) {
+        break;
+      }
+      out.push({
+        text: current.text.slice(0, cut).trimEnd(),
+        folded: current.folded.slice(0, cut).trimEnd(),
+      });
+      current = {
+        text: current.text.slice(cut),
+        folded: current.folded.slice(cut),
+      };
+      number += 1;
+    }
+    out.push(current);
+  }
+  return out;
+}
+
 function itemNumber(folded: string) {
   const match = /^(\d{1,2})\s*[.)/:-]\s*[a-z]/.exec(folded);
   return match ? Number(match[1]) : null;
@@ -452,7 +569,7 @@ function timesFromFrequency(frequency?: string) {
   }
 }
 
-function toLines(rawText: string) {
+function toLines(rawText: string): Line[] {
   const text = nfc(rawText);
   return text
     .split(/\r?\n/)
