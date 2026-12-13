@@ -192,12 +192,17 @@ describe('ADMIN user management screen', () => {
 
     // Reopen the keyboard, then confirm while it is visible.
     keyboardVisible.mockReturnValue(true);
-    await ReactTestRenderer.act(async () => {
-      renderer.root
-        .findByProps({ accessibilityLabel: 'Xác nhận thao tác quản trị' })
-        .props.onPress();
+    const confirm = renderer.root.findByProps({
+      accessibilityLabel: 'Xác nhận thao tác quản trị',
     });
-
+    expect(confirm.props.accessibilityHint).toBe(
+      'Gỡ quyền quản trị · Jane Nguyen',
+    );
+    await ReactTestRenderer.act(async () => {
+      const press = confirm.props.onPress;
+      await Promise.all([press(), press()]);
+    });
+    expect(updateAdminUserRole).toHaveBeenCalledTimes(1);
     expect(updateAdminUserRole).toHaveBeenCalledWith(
       'admin-token',
       adminUser.id,
