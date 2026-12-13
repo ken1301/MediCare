@@ -20,6 +20,7 @@ import {
 } from '../api/adminModeration';
 import { ApiError } from '../api/http';
 import { Glyph } from '../ui/Glyph';
+import { formatDisplayDateTime } from './localCalendarDate';
 import { formatRelativeTime } from '../ui/relativeTime';
 import { cardSurface, domainColors } from '../theme/tokens';
 import {
@@ -405,6 +406,16 @@ function ReportCard({
       ? 'Bình luận cẩm nang'
       : 'Nội dung';
   const reportedAt = formatRelativeTime(report.createdAt);
+  const resolved = report.resolvedAt ? new Date(report.resolvedAt) : null;
+  const resolution = [
+    report.resolvedByName ||
+      (report.resolvedById ? 'ADMIN #' + report.resolvedById : ''),
+    resolved && Number.isFinite(resolved.getTime())
+      ? formatDisplayDateTime(resolved)
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <View style={[styles.card, cardSurface(colors)]}>
       <View style={styles.cardHeader}>
@@ -470,6 +481,12 @@ function ReportCard({
       <Text style={[styles.meta, { color: colors.textMuted }]}>
         Người báo cáo: {report.reporterName || 'Người dùng MediCare'}
       </Text>
+      {!canReview && resolution ? (
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>
+          {report.status === 'DISMISSED' ? 'Đã bỏ qua' : 'Đã xử lý'} ·{' '}
+          {resolution}
+        </Text>
+      ) : null}
       {canReview ? (
         <View style={styles.actions}>
           <Pressable

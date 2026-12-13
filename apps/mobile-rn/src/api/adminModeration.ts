@@ -14,6 +14,9 @@ export type AdminReport = {
   articleTitle?: string;
   /** The article or comment was already removed (soft delete). */
   contentRemoved?: boolean;
+  resolvedById?: number;
+  resolvedByName?: string;
+  resolvedAt?: string;
   contentType:
     | 'POST'
     | 'COMMENT'

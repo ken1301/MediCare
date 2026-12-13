@@ -713,7 +713,9 @@ export function CommunityScreen({
     patch: Partial<CommunityComment>,
   ) {
     setComments(current =>
-      current.map(item => (item.id === commentId ? { ...item, ...patch } : item)),
+      current.map(item =>
+        item.id === commentId ? { ...item, ...patch } : item,
+      ),
     );
   }
 
@@ -1297,6 +1299,29 @@ export function CommunityScreen({
             {publicationNotice}
           </Text>
         ) : null}
+        {selectedGroup.joined && !isFormOpen && !isModerationOpen ? (
+          <Pressable
+            accessibilityLabel="Tạo bài viết"
+            accessibilityRole="button"
+            onPress={() => {
+              setPublicationNotice(null);
+              setEditingPostId(null);
+              setDraft({ title: '', content: '' });
+              setFormOpen(true);
+              detailScroll.current?.scrollTo({ y: 0, animated: true });
+            }}
+            style={({ pressed }) => [
+              styles.writeButton,
+              { backgroundColor: colors.primary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Glyph name="plus" color={colors.onPrimary} size={20} />
+            <Text style={[styles.joinText, { color: colors.onPrimary }]}>
+              Viết bài
+            </Text>
+          </Pressable>
+        ) : null}
         {!isModerationOpen && isFormOpen ? (
           <PostForm
             colors={colors}
@@ -1396,31 +1421,6 @@ export function CommunityScreen({
           />
         ) : null}
       </ScrollView>
-      {/* The review queue has its own buttons near the bottom edge, so the
-          floating button stays away while it is open. */}
-      {selectedGroup.joined && !isFormOpen && !isModerationOpen ? (
-        <Pressable
-          accessibilityLabel="Tạo bài viết"
-          accessibilityRole="button"
-          onPress={() => {
-            setPublicationNotice(null);
-            setEditingPostId(null);
-            setDraft({ title: '', content: '' });
-            setFormOpen(true);
-            detailScroll.current?.scrollTo({ y: 0, animated: true });
-          }}
-          style={({ pressed }) => [
-            styles.writeFab,
-            { backgroundColor: colors.primary },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Glyph name="plus" color={colors.onPrimary} size={20} />
-          <Text style={[styles.joinText, { color: colors.onPrimary }]}>
-            Viết bài
-          </Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -2445,8 +2445,7 @@ const styles = StyleSheet.create({
   detailContent: {
     flexGrow: 1,
     padding: spacing.lg,
-    // Room for the floating "Viết bài" button.
-    paddingBottom: 96,
+    paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
   detailPrimaryAction: {
@@ -2686,21 +2685,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   groupIconBordered: { borderWidth: 1 },
-  writeFab: {
-    position: 'absolute',
-    right: spacing.lg,
-    bottom: spacing.lg,
-    minHeight: 52,
+  writeButton: {
+    minHeight: 48,
     flexDirection: 'row',
+    alignSelf: 'flex-start',
     alignItems: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
     borderRadius: radius.pill,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
   },
   postTitle: typography.title,
   postMeta: typography.bodySmall,

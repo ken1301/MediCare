@@ -21,6 +21,8 @@ it('shows the same resolved report in read-only history after its content disapp
     content: [
       {
         id: 32,
+        resolvedByName: status === 'RESOLVED' ? 'QA Admin' : undefined,
+        resolvedAt: status === 'RESOLVED' ? '2026-12-14T12:30:00' : undefined,
         status: status ?? 'PENDING',
         contentType: 'MESSAGE',
         messageId: status === 'PENDING' ? 5 : undefined,
@@ -67,6 +69,9 @@ it('shows the same resolved report in read-only history after its content disapp
       accessibilityLabel: 'Lý do báo cáo: Nội dung kiểm thử',
     }),
   ).not.toHaveLength(0);
+  expect(JSON.stringify(renderer.toJSON())).toContain(
+    'QA Admin · 12:30 · 14/12/2026',
+  );
   await ReactTestRenderer.act(() => renderer.unmount());
 });
 
