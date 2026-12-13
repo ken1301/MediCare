@@ -31,8 +31,10 @@ const session = {
 
 function result(profiles: Record<string, boolean> = {}, enabled = true) {
   return {
+    applied: true,
     scheduled: 3,
     preferences: { enabled, profiles },
+    warnings: [],
     targets: [
       {
         profileId: 10,
@@ -89,7 +91,9 @@ it('marks view-only profiles and leaves them off by default', async () => {
   expect(switchFor(tree, 'Nhắc thuốc cho Mẹ').props.value).toBe(true);
   expect(switchFor(tree, 'Nhắc thuốc cho Ông').props.value).toBe(false);
   expect(texts(tree)).toContain('Nhà An · Chỉ xem');
-  expect(texts(tree)).toContain('Đã đặt 3 lần nhắc trong 7 ngày tới.');
+  expect(texts(tree)).toContain(
+    'Đã đặt 3 lần nhắc. Lịch được lập trước 7 ngày.',
+  );
   // Without the exact-alarm grant the screen offers the system page.
   expect(texts(tree)).toContain('Cho phép báo đúng giờ');
 });
@@ -127,4 +131,18 @@ it('turns every reminder off with the main switch', async () => {
   );
   expect(switchFor(tree, 'Nhắc thuốc cho Mẹ').props.disabled).toBe(true);
   expect(texts(tree)).toContain('Đã tắt nhắc uống thuốc trên điện thoại này.');
+});
+
+it('shows reminder coverage warnings and the seven-day refresh window', async () => {
+  reminderSync.syncMedicationReminders.mockResolvedValue({
+    ...result(),
+    warnings: ['Thiết bị chưa lập được 4 lần nhắc do giới hạn.'],
+  });
+
+  const tree = await render();
+
+  expect(texts(tree)).toContain(
+    'Thiết bị chưa lập được 4 lần nhắc do giới hạn.',
+  );
+  expect(texts(tree).join(' ')).toContain('lập trước 7 ngày');
 });

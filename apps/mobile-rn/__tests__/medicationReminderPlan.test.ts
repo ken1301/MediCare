@@ -4,6 +4,7 @@ import {
   medicationDoseTimes,
   parseReminderPreferences,
   planMedicationReminders,
+  planMedicationRemindersWithCoverage,
 } from '../src/notifications/medicationReminderPlan';
 
 // 10:00 on 13/12/2026 in Vietnam (UTC+7).
@@ -151,6 +152,17 @@ describe('planMedicationReminders', () => {
     );
     expect(plan.map(item => item.id)).toEqual([1, 2, 3]);
     expect(plan[0].triggerAt).toBe(vn('2026-12-13T20:00:00'));
+  });
+
+  it('reports how many reminders fell beyond the device limit', () => {
+    const coverage = planMedicationRemindersWithCoverage(
+      [{ profile, medications: [med({ endDate: undefined })] }],
+      NOW,
+      { limit: 3 },
+    );
+
+    expect(coverage.reminders).toHaveLength(3);
+    expect(coverage.total).toBeGreaterThan(coverage.reminders.length);
   });
 });
 

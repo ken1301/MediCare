@@ -57,6 +57,7 @@ export function MedicationReminderSettingsScreen({
   const [status, setStatus] = useState<ReminderStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const generation = useRef(0);
   const supported = remindersSupported();
 
@@ -65,16 +66,18 @@ export function MedicationReminderSettingsScreen({
       const current = ++generation.current;
       setLoading(true);
       setError(null);
+      setWarnings([]);
       try {
         const result = await syncMedicationReminders(session, {
           askPermission,
         });
         const nextStatus = await getReminderStatus();
-        if (current !== generation.current) return;
+        if (current !== generation.current || !result.applied) return;
         setPreferences(result.preferences);
         setTargets(result.targets);
         setScheduled(result.scheduled);
         setStatus(nextStatus);
+        setWarnings(result.warnings);
       } catch {
         if (current !== generation.current) return;
         setError('Không thể tải lịch thuốc. Kiểm tra kết nối rồi thử lại.');
@@ -254,13 +257,34 @@ export function MedicationReminderSettingsScreen({
             {loading
               ? 'Đang cập nhật lịch nhắc…'
               : enabled
-              ? `Đã đặt ${scheduled} lần nhắc trong 7 ngày tới.`
+              ? `Đã đặt ${scheduled} lần nhắc. Lịch được lập trước 7 ngày.`
               : 'Đã tắt nhắc uống thuốc trên điện thoại này.'}
           </Text>
         )}
+        {supported && !loading && (error || warnings.length > 0) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thử đồng bộ lại lịch nhắc"
+            onPress={() => sync(false)}
+            style={[styles.button, { backgroundColor: colors.primary }]}
+          >
+            <Text style={[styles.buttonText, { color: colors.onPrimary }]}>
+              Thử đồng bộ lại
+            </Text>
+          </Pressable>
+        ) : null}
+        {warnings.map((warning, index) => (
+          <Text
+            key={`${index}-${warning}`}
+            accessibilityRole="alert"
+            style={[styles.coverageWarning, { color: colors.warning }]}
+          >
+            {warning}
+          </Text>
+        ))}
         <Text style={[styles.note, { color: colors.textSecondary }]}>
-          Màn hình khóa chỉ hiện "Đến giờ uống thuốc"; tên thuốc và tên người
-          chỉ hiện khi đã mở khóa. Đăng xuất sẽ xóa mọi lịch nhắc trên máy.
+          Lời nhắc chỉ được lập trước 7 ngày; mở MediCare để làm mới lịch. Màn
+          hình khóa chỉ hiện "Đến giờ uống thuốc". Đăng xuất sẽ xóa lịch nhắc.
         </Text>
       </ScrollView>
     </View>
@@ -332,6 +356,7 @@ const styles = StyleSheet.create({
   rowLabel: { ...typography.body },
   rowHint: { ...typography.bodySmall },
   note: { ...typography.bodySmall },
+  coverageWarning: { ...typography.bodySmall },
   warning: { ...typography.body, marginVertical: spacing.xs },
   loader: { marginVertical: spacing.md },
   button: {

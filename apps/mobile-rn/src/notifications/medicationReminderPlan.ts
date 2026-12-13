@@ -33,6 +33,11 @@ export type PlannedReminder = {
   publicBody: string;
 };
 
+export type ReminderPlanCoverage = {
+  reminders: PlannedReminder[];
+  total: number;
+};
+
 function stepDays(frequency?: string): number {
   switch (frequency) {
     case 'AS_NEEDED':
@@ -130,11 +135,11 @@ function settledTimes(logs: MedicationLog[] | undefined) {
   return settled;
 }
 
-export function planMedicationReminders(
+export function planMedicationRemindersWithCoverage(
   profiles: ProfileMedications[],
   now: number,
   options: { horizonDays?: number; limit?: number } = {},
-): PlannedReminder[] {
+): ReminderPlanCoverage {
   const grouped = new Map<
     string,
     { profile: ReminderProfile; at: number; medicines: string[] }
@@ -155,10 +160,13 @@ export function planMedicationReminders(
       }
     }
   }
-  return [...grouped.values()]
-    .sort((a, b) => a.at - b.at || a.profile.profileId - b.profile.profileId)
-    .slice(0, options.limit ?? MAX_SCHEDULED_REMINDERS)
-    .map((entry, index) => ({
+  const entries = [...grouped.values()].sort(
+    (a, b) => a.at - b.at || a.profile.profileId - b.profile.profileId,
+  );
+  const limit = options.limit ?? MAX_SCHEDULED_REMINDERS;
+  return {
+    total: entries.length,
+    reminders: entries.slice(0, limit).map((entry, index) => ({
       id: index + 1,
       triggerAt: entry.at,
       profileId: entry.profile.profileId,
@@ -166,7 +174,16 @@ export function planMedicationReminders(
       title: `Đến giờ uống thuốc · ${entry.profile.fullName}`,
       body: entry.medicines.join(', '),
       publicBody: 'Mở khóa máy để xem chi tiết.',
-    }));
+    })),
+  };
+}
+
+export function planMedicationReminders(
+  profiles: ProfileMedications[],
+  now: number,
+  options: { horizonDays?: number; limit?: number } = {},
+): PlannedReminder[] {
+  return planMedicationRemindersWithCoverage(profiles, now, options).reminders;
 }
 
 export type ReminderPreferences = {
