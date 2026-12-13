@@ -69,6 +69,9 @@ export type Booking = {
   status: BookingStatus;
   note: string;
   preferredTimeNote?: string;
+  queueNumber?: number;
+  rescheduleRequestedAt?: string;
+  rescheduleDeclineReason?: string;
   rejectReason?: string;
   scheduledAt?: string;
   confirmedLocation?: string;
@@ -98,13 +101,32 @@ export function getConsultationInbox(accessToken: string, page = 0) {
 }
 
 export type CreateBookingRequest = {
+  clientRequestId?: string;
   doctorId: number;
   healthProfileId: number;
   familyId?: number;
   requestType: BookingRequestType;
   note: string;
   preferredTimeNote?: string;
+  preferredAt?: string;
 };
+
+export type BookingCapacity = {
+  morningRemaining: number;
+  afternoonRemaining: number;
+  capacityPerShift: number;
+};
+
+export function getBookingCapacity(
+  accessToken: string,
+  doctorId: number,
+  date: string,
+) {
+  return requestJson<BookingCapacity>(
+    `/bookings/doctors/${doctorId}/capacity?date=${encodeURIComponent(date)}`,
+    { accessToken },
+  );
+}
 
 export function getDoctors(accessToken: string, page = 0) {
   return requestJson<PageResponse<DoctorSummary>>(
@@ -180,6 +202,30 @@ export function confirmBookingSchedule(
     method: 'POST',
     accessToken,
     body,
+  });
+}
+
+export function requestBookingReschedule(
+  accessToken: string,
+  bookingId: number,
+  scheduledAt: string,
+) {
+  return requestJson<Booking>(`/bookings/${bookingId}/reschedule-request`, {
+    method: 'POST',
+    accessToken,
+    body: { scheduledAt },
+  });
+}
+
+export function declineBookingReschedule(
+  accessToken: string,
+  bookingId: number,
+  reason: string,
+) {
+  return requestJson<Booking>(`/bookings/${bookingId}/reschedule-decline`, {
+    method: 'POST',
+    accessToken,
+    body: { reason },
   });
 }
 

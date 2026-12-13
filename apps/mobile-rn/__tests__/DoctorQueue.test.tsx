@@ -12,11 +12,18 @@ jest.mock('../src/api/booking', () => ({
   completeBooking: jest.fn(),
   cancelBooking: jest.fn(),
   createBooking: jest.fn(),
+  getBookingCapacity: jest.fn(async () => ({
+    morningRemaining: 10,
+    afternoonRemaining: 10,
+    capacityPerShift: 10,
+  })),
   getDoctorBookings: jest.fn(),
   getDoctorPublicProfile: jest.fn(),
   getDoctors: jest.fn(),
   getPatientBookings: jest.fn(),
   rejectBooking: jest.fn(),
+  requestBookingReschedule: jest.fn(),
+  declineBookingReschedule: jest.fn(),
   restrictBooking: jest.fn(),
   unrestrictBooking: jest.fn(),
 }));

@@ -38,11 +38,14 @@ import {
 import {
   approveBooking,
   cancelBooking,
+  declineBookingReschedule,
   createBooking,
+  getBookingCapacity,
   getDoctorBookings,
   getDoctors,
   getPatientBookings,
   rejectBooking,
+  requestBookingReschedule,
 } from '../src/api/booking';
 import {
   getConsultationMessages,
@@ -106,6 +109,67 @@ describe('RN API client', () => {
     await expect(requestJson('/auth/me')).rejects.toEqual(
       new ApiError('Unauthorized', 401, '/auth/me'),
     );
+  });
+
+  it('uses the booking capacity and reschedule API contract', async () => {
+    const responses = [
+      {
+        morningRemaining: 4,
+        afternoonRemaining: 0,
+        capacityPerShift: 10,
+      },
+      { id: 18, rescheduleRequestedAt: '2026-12-14T03:30:00Z' },
+      { id: 18, rescheduleDeclineReason: 'Không còn chỗ buổi sáng' },
+      { id: 19 },
+    ];
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      calls.push({ url: String(input), init });
+      const data = responses[calls.length - 1];
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ success: true, data }),
+      } as Response;
+    });
+
+    await expect(
+      getBookingCapacity('token', 9, '2026-12-14'),
+    ).resolves.toEqual({
+      morningRemaining: 4,
+      afternoonRemaining: 0,
+      capacityPerShift: 10,
+    });
+    await requestBookingReschedule(
+      'token',
+      18,
+      '2026-12-14T03:30:00.000Z',
+    );
+    await declineBookingReschedule('token', 18, 'Không còn chỗ buổi sáng');
+    await createBooking('token', {
+      doctorId: 9,
+      healthProfileId: 77,
+      requestType: 'OFFLINE_CLINIC',
+      note: 'Dữ liệu synthetic',
+      preferredAt: '2026-12-14T03:30:00.000Z',
+    });
+
+    expect(calls[0].url).toContain(
+      '/bookings/doctors/9/capacity?date=2026-12-14',
+    );
+    expect(calls[1].url).toContain('/bookings/18/reschedule-request');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({
+      scheduledAt: '2026-12-14T03:30:00.000Z',
+    });
+    expect(calls[2].url).toContain('/bookings/18/reschedule-decline');
+    expect(JSON.parse(String(calls[2].init?.body))).toEqual({
+      reason: 'Không còn chỗ buổi sáng',
+    });
+    expect(JSON.parse(String(calls[3].init?.body))).toMatchObject({
+      doctorId: 9,
+      healthProfileId: 77,
+      preferredAt: '2026-12-14T03:30:00.000Z',
+    });
   });
 
   it('leaves session-restore 401 recovery to the refresh coordinator', async () => {

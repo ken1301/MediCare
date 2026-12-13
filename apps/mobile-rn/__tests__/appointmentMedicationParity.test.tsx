@@ -142,6 +142,22 @@ describe('appointment and medication mutation parity', () => {
     (completeAppointment as jest.Mock).mockResolvedValue(appointment);
   });
 
+  it('does not offer personal mutations on a confirmed doctor booking', async () => {
+    (getAppointments as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [{ ...appointment, bookingId: 35 }],
+    });
+    const view = await renderAppointment();
+    const labels = view.root
+      .findAll(node => Boolean(node.props.accessibilityLabel))
+      .map(node => node.props.accessibilityLabel)
+      .join(' ');
+    expect(labels).not.toMatch(
+      /Chỉnh sửa lịch hẹn|Chuyển lịch hẹn|Hủy lịch hẹn|Đánh dấu lịch hẹn đã khám|Ghi kết quả khám/,
+    );
+    expect(JSON.stringify(view.toJSON())).toContain('Lịch do bác sĩ xác nhận');
+  });
+
   it('edits an appointment note and keeps the platform date picker available', async () => {
     const renderer = await renderAppointment();
     await ReactTestRenderer.act(() => {
