@@ -177,6 +177,15 @@ class MedicationCheckInConcurrencyIntegrationTest {
         assertEquals(new BigDecimal("1.000"), savedStock.getQuantity());
         assertEquals(stock.getId(), savedLog.getStockCabinetMedicineId());
         assertTrue(savedLog.getStockDeductedQuantity().compareTo(BigDecimal.ONE) == 0);
+
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(owner.getEmail(), "integration-test", List.of()));
+        for (int retry = 0; retry < 2; retry++) {
+            medicationService.checkInMedicationLog(log.getId(),
+                    CheckInMedicationRequest.builder().status(MedicationLogStatus.SKIPPED).build());
+        }
+        assertEquals(new BigDecimal("2.000"), cabinetMedicineRepository.findById(stock.getId()).orElseThrow().getQuantity());
+        assertEquals(MedicationLogStatus.SKIPPED, medicationLogRepository.findById(log.getId()).orElseThrow().getStatus());
     }
 
     private void checkInInTransaction(

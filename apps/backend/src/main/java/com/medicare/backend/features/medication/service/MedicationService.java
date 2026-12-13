@@ -13,6 +13,8 @@ public interface MedicationService {
 
     MedicationResponse createMedication(Long profileId, CreateMedicationRequest request);
 
+    MedicationResponse createMedication(Long profileId, CreateMedicationRequest request, String idempotencyKey);
+
     MedicationResponse updateMedication(Long medicationId, UpdateMedicationRequest request);
 
     void completeMedication(Long medicationId);
@@ -20,6 +22,8 @@ public interface MedicationService {
     void maintainOpenEndedMedicationSchedules();
 
     PageResponse<MedicationResponse> getMedicationsByProfile(Long profileId, org.springframework.data.domain.Pageable pageable);
+
+    MedicationLogResponse getMedicationLog(Long profileId, Long logId);
 
     List<MedicationLogResponse> getMedicationsForToday(Long profileId);
 

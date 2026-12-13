@@ -365,6 +365,25 @@ public class MedicationServiceImplTest {
     }
 
     @Test
+    void notificationLogLookupChecksPermissionBeforeQueryingTheScopedLog() {
+        when(familySecurityUtil.checkCanReadHealthProfile(1L))
+                .thenThrow(new org.springframework.security.access.AccessDeniedException("denied"));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> medicationService.getMedicationLog(1L, 99L));
+        verifyNoInteractions(medicationLogRepository);
+    }
+
+    @Test
+    void notificationLogLookupNeverFallsBackToAnotherProfile() {
+        when(medicationLogRepository.findByIdAndMedicationHealthProfileId(99L, 1L))
+                .thenReturn(Optional.empty());
+        assertThrows(com.medicare.backend.core.exception.ResourceNotFoundException.class,
+                () -> medicationService.getMedicationLog(1L, 99L));
+        verify(familySecurityUtil).checkCanReadHealthProfile(1L);
+        verify(medicationLogRepository, never()).findById(any());
+    }
+
+    @Test
     void getMedicationsForToday_usesBusinessTimezoneWhenJvmIsUtc() {
         TimeZone originalDefault = TimeZone.getDefault();
         try {

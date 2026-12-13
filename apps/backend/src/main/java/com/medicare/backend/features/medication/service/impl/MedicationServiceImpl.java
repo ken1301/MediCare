@@ -2,7 +2,9 @@ package com.medicare.backend.features.medication.service.impl;
 
 import com.medicare.backend.core.api.PageResponse;
 import com.medicare.backend.core.exception.BadRequestException;
+import com.medicare.backend.core.exception.DuplicateResourceException;
 import com.medicare.backend.core.exception.ResourceNotFoundException;
+import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.cabinet.repository.CabinetMedicineRepository;
 import com.medicare.backend.features.cabinet.repository.MedicineCabinetRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
@@ -14,12 +16,14 @@ import com.medicare.backend.features.medication.dto.request.UpdateMedicationRequ
 import com.medicare.backend.features.medication.dto.response.MedicationLogResponse;
 import com.medicare.backend.features.medication.dto.response.MedicationResponse;
 import com.medicare.backend.features.medication.entity.Medication;
+import com.medicare.backend.features.medication.entity.MedicationCreateIdempotencyRecord;
 import com.medicare.backend.features.medication.entity.MedicationLog;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
 import com.medicare.backend.features.medication.enums.MedicationLogStatus;
 import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.mapper.MedicationMapper;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
+import com.medicare.backend.features.medication.repository.MedicationCreateIdempotencyRecordRepository;
 import com.medicare.backend.features.medication.repository.MedicationRepository;
 import com.medicare.backend.features.medication.service.MedicationService;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +39,9 @@ import com.medicare.backend.features.cabinet.entity.MedicineCabinet;
 import com.medicare.backend.features.medication.enums.MedicineUnit;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -42,6 +49,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -59,6 +67,9 @@ public class MedicationServiceImpl implements MedicationService {
     private static final int MAX_MEDICINE_NAME_LENGTH = 200;
     private static final int MAX_DOSAGE_LENGTH = 100;
     private static final int MAX_MEDICATION_NOTE_LENGTH = 2000;
+    private static final String IDEMPOTENCY_NAMESPACE = "medication-create:";
+    private static final String IDEMPOTENCY_COMPLETED = "COMPLETED";
+    private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 
     private final MedicationRepository medicationRepository;
     private final MedicationLogRepository medicationLogRepository;
@@ -68,6 +79,7 @@ public class MedicationServiceImpl implements MedicationService {
     private final MedicationMapper medicationMapper;
     private final FamilySecurityUtil familySecurityUtil;
     private final CacheManager cacheManager;
+    private final MedicationCreateIdempotencyRecordRepository medicationCreateIdempotencyRecordRepository;
 
     private void evictDashboardCache(HealthProfile profile) {
         if (profile != null && cacheManager.getCache("dashboard") != null) {
@@ -86,6 +98,16 @@ public class MedicationServiceImpl implements MedicationService {
     @Override
     @Transactional
     public MedicationResponse createMedication(Long profileId, CreateMedicationRequest request) {
+        return createMedication(profileId, request, null);
+    }
+
+    @Override
+    @Transactional
+    public MedicationResponse createMedication(
+            Long profileId,
+            CreateMedicationRequest request,
+            String idempotencyKey
+    ) {
         if (request == null) {
             throw new BadRequestException("Medication request is required");
         }
@@ -102,6 +124,44 @@ public class MedicationServiceImpl implements MedicationService {
         validateScheduleFields(request.getFrequency(), request.getTimesPerDay(), request.getTimeSlots());
         validateDose(request.getDoseQuantity(), request.getDoseUnit());
 
+        if (idempotencyKey == null) {
+            return createMedicationForProfile(profile, request, null);
+        }
+
+        String normalizedKey = idempotencyKey.trim();
+        if (normalizedKey.isEmpty() || normalizedKey.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new BadRequestException("X-Idempotency-Key must be non-blank and at most 128 characters");
+        }
+        if (medicationCreateIdempotencyRecordRepository == null) {
+            throw new IllegalStateException("Medication create idempotency repository is not configured");
+        }
+
+        User currentUser = familySecurityUtil.getCurrentUser();
+        String keyHash = sha256Hex(IDEMPOTENCY_NAMESPACE + normalizedKey);
+        String requestHash = hashMedicationCreateRequest(request);
+        int claimed = medicationCreateIdempotencyRecordRepository.tryClaim(
+                currentUser.getId(), profileId, keyHash, requestHash);
+
+        if (claimed == 0) {
+            MedicationCreateIdempotencyRecord existing = medicationCreateIdempotencyRecordRepository
+                    .findByUserIdAndHealthProfileIdAndKeyHash(currentUser.getId(), profileId, keyHash)
+                    .orElseThrow(() -> new DuplicateResourceException(
+                            "Yêu cầu tạo thuốc với khóa này đang được xử lý, vui lòng thử lại."));
+            return replayMedicationCreate(existing, profileId, requestHash);
+        }
+
+        MedicationCreateIdempotencyRecord claim = medicationCreateIdempotencyRecordRepository
+                .findByUserIdAndHealthProfileIdAndKeyHash(currentUser.getId(), profileId, keyHash)
+                .orElseThrow(() -> new IllegalStateException("Medication idempotency claim was not persisted"));
+
+        return createMedicationForProfile(profile, request, claim);
+    }
+
+    private MedicationResponse createMedicationForProfile(
+            HealthProfile profile,
+            CreateMedicationRequest request,
+            MedicationCreateIdempotencyRecord idempotencyRecord
+    ) {
         Medication medication = medicationMapper.toEntity(request);
         medication.setHealthProfile(profile);
         medication.setStatus(MedicationStatus.ACTIVE);
@@ -113,7 +173,83 @@ public class MedicationServiceImpl implements MedicationService {
 
         evictDashboardCache(profile);
 
+        MedicationResponse response = medicationMapper.toMedicationResponse(medication);
+        if (idempotencyRecord != null) {
+            idempotencyRecord.setStatus(IDEMPOTENCY_COMPLETED);
+            idempotencyRecord.setMedicationId(medication.getId());
+            medicationCreateIdempotencyRecordRepository.save(idempotencyRecord);
+        }
+        return response;
+    }
+
+    private MedicationResponse replayMedicationCreate(
+            MedicationCreateIdempotencyRecord record,
+            Long profileId,
+            String requestHash
+    ) {
+        if (!requestHash.equals(record.getRequestHash())) {
+            throw new DuplicateResourceException(
+                    "X-Idempotency-Key đã được dùng cho nội dung tạo thuốc khác.");
+        }
+        if (!IDEMPOTENCY_COMPLETED.equals(record.getStatus()) || record.getMedicationId() == null) {
+            throw new DuplicateResourceException(
+                    "Yêu cầu tạo thuốc với khóa này đang được xử lý hoặc tài nguyên đã bị xóa.");
+        }
+
+        Medication medication = medicationRepository.findById(record.getMedicationId())
+                .orElseThrow(() -> new DuplicateResourceException(
+                        "Khóa tạo thuốc này đã được dùng; hãy tạo khóa mới cho lần nhập khác."));
+        if (medication.getHealthProfile() == null
+                || !profileId.equals(medication.getHealthProfile().getId())) {
+            throw new DuplicateResourceException("Khóa tạo thuốc không khớp hồ sơ yêu cầu.");
+        }
         return medicationMapper.toMedicationResponse(medication);
+    }
+
+    private String hashMedicationCreateRequest(CreateMedicationRequest request) {
+        StringBuilder canonicalPayload = new StringBuilder();
+        appendHashField(canonicalPayload, request.getMedicineName());
+        appendHashField(canonicalPayload, request.getDosage());
+        appendHashField(canonicalPayload, request.getDoseQuantity() == null
+                ? null : request.getDoseQuantity().stripTrailingZeros().toPlainString());
+        appendHashField(canonicalPayload, request.getDoseUnit() == null
+                ? null : request.getDoseUnit().name());
+        appendHashField(canonicalPayload, request.getFrequency() == null
+                ? null : request.getFrequency().name());
+        appendHashField(canonicalPayload, request.getTimesPerDay() == null
+                ? null : request.getTimesPerDay().toString());
+        if (request.getTimeSlots() == null) {
+            appendHashField(canonicalPayload, null);
+        } else {
+            appendHashField(canonicalPayload, Integer.toString(request.getTimeSlots().size()));
+            request.getTimeSlots().forEach(timeSlot -> appendHashField(canonicalPayload, timeSlot));
+        }
+        appendHashField(canonicalPayload, request.getStartDate() == null
+                ? null : request.getStartDate().toString());
+        appendHashField(canonicalPayload, request.getEndDate() == null
+                ? null : request.getEndDate().toString());
+        appendHashField(canonicalPayload, request.getNotes());
+        return sha256Hex(canonicalPayload.toString());
+    }
+
+    private void appendHashField(StringBuilder payload, String value) {
+        if (value == null) {
+            payload.append("-1:");
+            return;
+        }
+        payload.append(value.length()).append(':').append(value);
+    }
+
+    private String sha256Hex(String value) {
+        return sha256Hex(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String sha256Hex(byte[] value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     @Override
@@ -273,6 +409,15 @@ public class MedicationServiceImpl implements MedicationService {
         Page<MedicationResponse> page = medicationRepository.findAllByHealthProfileId(profileId, pageable)
                 .map(medicationMapper::toMedicationResponse);
         return PageResponse.of(page);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MedicationLogResponse getMedicationLog(Long profileId, Long logId) {
+        familySecurityUtil.checkCanReadHealthProfile(profileId);
+        return medicationLogRepository.findByIdAndMedicationHealthProfileId(logId, profileId)
+                .map(medicationMapper::toMedicationLogResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("MedicationLog", logId));
     }
 
     @Override

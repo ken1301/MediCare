@@ -46,10 +46,7 @@ public class MedicationReminderProcessor {
         notificationService.createMedicationReminderIfAbsent(
                 getNotificationTargets(profile),
                 "Đến giờ uống thuốc!",
-                String.format("Nhắc nhở: Sắp đến giờ uống %s cho %s (%s).",
-                        logItem.getMedication().getMedicineName(),
-                        profile.getFullName(),
-                        logItem.getMedication().getDosage()),
+                "Mở lịch uống thuốc để xem chi tiết.",
                 logItem.getId());
     }
 

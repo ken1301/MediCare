@@ -15,6 +15,8 @@ import java.util.Optional;
 
 @Repository
 public interface MedicationLogRepository extends JpaRepository<MedicationLog, Long> {
+
+    Optional<MedicationLog> findByIdAndMedicationHealthProfileId(Long id, Long profileId);
     List<MedicationLog> findAllByMedicationId(Long medicationId);
     List<MedicationLog> findAllByMedicationIdAndScheduledTimeBetween(Long medicationId, Instant start, Instant end);
     @Query("""
