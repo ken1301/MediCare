@@ -6,6 +6,8 @@ import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
 import com.medicare.backend.features.booking.dto.request.RejectBookingRequest;
+import com.medicare.backend.features.booking.dto.request.RescheduleBookingRequest;
+import com.medicare.backend.features.booking.dto.request.DeclineRescheduleRequest;
 import com.medicare.backend.features.booking.dto.response.BookingResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadInboxResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadResponse;
@@ -19,8 +21,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/bookings")
@@ -48,6 +52,14 @@ public class BookingController {
             Pageable pageable) {
         return ApiResponse.success("Danh sách bác sĩ khả dụng",
                 bookingService.getAvailableDoctorsPage(pageable));
+    }
+
+    @GetMapping("/doctors/{doctorId}/capacity")
+    public ApiResponse<com.medicare.backend.features.booking.dto.response.DoctorBookingCapacityResponse> getDoctorCapacity(
+            @PathVariable("doctorId") Long doctorId,
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ApiResponse.success("Sức chứa lịch khám theo ca",
+                bookingService.getDoctorCapacity(doctorId, date));
     }
 
     @GetMapping("/doctor")
@@ -107,6 +119,22 @@ public class BookingController {
             @PathVariable("id") Long bookingId,
             @Valid @RequestBody ConfirmBookingScheduleRequest request) {
         return ApiResponse.success("Đã xác nhận lịch hẹn", bookingService.confirmSchedule(bookingId, request));
+    }
+
+    @PostMapping("/{id}/reschedule-request")
+    @PreAuthorize("hasAnyRole('USER', 'DOCTOR')")
+    public ApiResponse<BookingResponse> requestReschedule(
+            @PathVariable("id") Long bookingId,
+            @Valid @RequestBody RescheduleBookingRequest request) {
+        return ApiResponse.success("Đã gửi đề nghị đổi lịch", bookingService.requestReschedule(bookingId, request));
+    }
+
+    @PostMapping("/{id}/reschedule-decline")
+    @PreAuthorize("hasRole('DOCTOR')")
+    public ApiResponse<BookingResponse> declineReschedule(
+            @PathVariable("id") Long bookingId,
+            @Valid @RequestBody DeclineRescheduleRequest request) {
+        return ApiResponse.success("Đã từ chối đề nghị đổi lịch", bookingService.declineReschedule(bookingId, request));
     }
 
     @PostMapping("/{id}/reject")

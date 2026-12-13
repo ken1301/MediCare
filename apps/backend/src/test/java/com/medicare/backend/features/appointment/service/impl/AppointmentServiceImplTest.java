@@ -251,7 +251,7 @@ class AppointmentServiceImplTest {
     }
 
     @Test
-    void updateAppointment_rejectsLinkedBookingDateConflictBeforePersistence() {
+    void linkedAppointment_rejectsPersonalMutationsEvenWithoutSlotConflict() {
         HealthProfile profile = HealthProfile.builder().build();
         profile.setId(7L);
         Appointment appointment = Appointment.builder()
@@ -276,13 +276,13 @@ class AppointmentServiceImplTest {
 
         when(appointmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(appointment));
         when(bookingRequestRepository.findByAppointment(appointment)).thenReturn(Optional.of(booking));
-        when(bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
-                100L,
-                requestedDate,
-                java.util.List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
-                21L
-        )).thenReturn(true);
-
+        appointment.setAppointmentDate(Instant.now().minusSeconds(60));
+        assertThrows(BadRequestException.class, () -> appointmentService.completeAppointment(11L));
+        assertThrows(BadRequestException.class, () -> appointmentService.cancelAppointment(11L));
+        AppointmentMemberRequest change = new AppointmentMemberRequest();
+        change.setHealthProfileId(8L);
+        assertThrows(BadRequestException.class, () -> appointmentService.assignMember(11L, change));
+        assertEquals(AppointmentStatus.SCHEDULED, appointment.getStatus());
         assertThrows(BadRequestException.class, () -> appointmentService.updateAppointment(11L, request));
 
         verify(appointmentRepository, never()).save(appointment);

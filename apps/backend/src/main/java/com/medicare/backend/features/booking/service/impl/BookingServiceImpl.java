@@ -13,8 +13,11 @@ import com.medicare.backend.features.auth.repository.UserRepository;
 import com.medicare.backend.features.booking.dto.request.CancelBookingRequest;
 import com.medicare.backend.features.booking.dto.request.ConfirmBookingScheduleRequest;
 import com.medicare.backend.features.booking.dto.request.CreateBookingRequest;
+import com.medicare.backend.features.booking.dto.request.RescheduleBookingRequest;
+import com.medicare.backend.features.booking.dto.request.DeclineRescheduleRequest;
 import com.medicare.backend.features.booking.dto.request.RejectBookingRequest;
 import com.medicare.backend.features.booking.dto.response.BookingResponse;
+import com.medicare.backend.features.booking.dto.response.DoctorBookingCapacityResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadInboxResponse;
 import com.medicare.backend.features.booking.dto.response.ConsultationThreadResponse;
 import com.medicare.backend.features.booking.entity.BookingRequest;
@@ -36,15 +39,23 @@ import com.medicare.backend.features.healthprofile.repository.HealthProfileRepos
 import com.medicare.backend.features.notification.enums.NotificationType;
 import com.medicare.backend.features.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.HashMap;
+import java.util.Objects;
 import java.util.Map;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 
 @Service
@@ -57,6 +68,15 @@ public class BookingServiceImpl implements BookingService {
     private static final int MAX_CONFIRMED_NOTE_LENGTH = 2000;
     private static final int MAX_PATIENT_NOTE_LENGTH = 2000;
     private static final int MAX_PREFERRED_TIME_NOTE_LENGTH = 300;
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final LocalTime AFTERNOON_START = LocalTime.NOON;
+    private static final List<BookingStatus> CAPACITY_BOOKING_STATUSES = List.of(
+            BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED, BookingStatus.COMPLETED);
+    private static final List<BookingStatus> EXACT_SLOT_BOOKING_STATUSES = List.of(
+            BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED);
+
+    @Value("${medicare.booking.capacity-per-shift:10}")
+    private int capacityPerShift = 10;
 
     private final BookingRequestRepository bookingRequestRepository;
     private final ConsultationThreadRepository consultationThreadRepository;
@@ -88,6 +108,36 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public DoctorBookingCapacityResponse getDoctorCapacity(Long doctorId, LocalDate date) {
+        if (doctorId == null || doctorId <= 0) {
+            throw new BadRequestException("Doctor ID must be positive");
+        }
+        if (date == null) {
+            throw new BadRequestException("date is required");
+        }
+        validateCapacityConfiguration();
+        User doctor = userRepository.findById(doctorId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", doctorId.toString()));
+        ensureDoctorIsApproved(doctor);
+
+        Instant start = date.atStartOfDay(BUSINESS_ZONE).toInstant();
+        Instant noon = date.atTime(AFTERNOON_START).atZone(BUSINESS_ZONE).toInstant();
+        Instant nextDay = date.plusDays(1).atStartOfDay(BUSINESS_ZONE).toInstant();
+        int morningUsed = Math.toIntExact(bookingRequestRepository
+                .countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThan(
+                        doctorId, BookingRequestType.OFFLINE_CLINIC, CAPACITY_BOOKING_STATUSES, start, noon));
+        int afternoonUsed = Math.toIntExact(bookingRequestRepository
+                .countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThan(
+                        doctorId, BookingRequestType.OFFLINE_CLINIC, CAPACITY_BOOKING_STATUSES, noon, nextDay));
+        return DoctorBookingCapacityResponse.builder()
+                .morningRemaining(Math.max(0, capacityPerShift - morningUsed))
+                .afternoonRemaining(Math.max(0, capacityPerShift - afternoonUsed))
+                .capacityPerShift(capacityPerShift)
+                .build();
+    }
+
+    @Override
     @Transactional
     public BookingResponse createBookingRequest(CreateBookingRequest request) {
         if (request == null) {
@@ -107,6 +157,13 @@ public class BookingServiceImpl implements BookingService {
         }
         if (request.getRequestType() == null) {
             throw new BadRequestException("Request type is required");
+        }
+        if (request.getPreferredAt() != null
+                && request.getRequestType() != BookingRequestType.OFFLINE_CLINIC) {
+            throw new BadRequestException("preferredAt chỉ áp dụng cho lịch khám trực tiếp.");
+        }
+        if (request.getPreferredAt() != null && request.getPreferredAt().isBefore(Instant.now())) {
+            throw new BadRequestException("preferredAt must be in the future");
         }
         String patientNote = trimToNull(request.getNote());
         if (patientNote == null) {
@@ -179,6 +236,33 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Hồ sơ bác sĩ chưa được duyệt hoặc không còn hiệu lực.");
         }
 
+        // The ordered patient/doctor locks serialize concurrent retries. Recheck access
+        // above, then replay before capacity or active-chat rules can reject our own write.
+        if (request.getClientRequestId() != null) {
+            BookingRequest prior = bookingRequestRepository
+                    .findByPatientIdAndClientRequestId(patient.getId(), request.getClientRequestId())
+                    .orElse(null);
+            if (prior != null) {
+                if (!Objects.equals(prior.getDoctor().getId(), doctor.getId())
+                        || prior.getHealthProfile() == null
+                        || !Objects.equals(prior.getHealthProfile().getId(), healthProfile.getId())
+                        || !Objects.equals(prior.getRequestedFamilyId(), request.getFamilyId())
+                        || prior.getRequestType() != request.getRequestType()
+                        || !Objects.equals(prior.getNote(), patientNote)
+                        || !Objects.equals(prior.getPreferredTimeNote(), preferredTimeNote)
+                        || !Objects.equals(prior.getPreferredAt(), request.getPreferredAt())) {
+                    throw new BadRequestException("Mã yêu cầu đã được dùng cho nội dung đặt khám khác.");
+                }
+                return mapToResponse(prior);
+            }
+        }
+
+        if (request.getPreferredAt() != null) {
+            validateCapacityConfiguration();
+            ensureShiftHasCapacity(doctor.getId(), request.getPreferredAt(), null);
+            ensureNoExactScheduleConflict(doctor.getId(), request.getPreferredAt(), null);
+        }
+
         // Check for active consultations if ONLINE_CHAT while locks are held
         if (request.getRequestType() == BookingRequestType.ONLINE_CHAT) {
             bookingRequestRepository.findFirstByPatientIdAndDoctorIdAndHealthProfileIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
@@ -211,6 +295,8 @@ public class BookingServiceImpl implements BookingService {
         }
 
         BookingRequest bookingRequest = BookingRequest.builder()
+                .clientRequestId(request.getClientRequestId())
+                .requestedFamilyId(request.getFamilyId())
                 .patient(patient)
                 .doctor(doctor)
                 .healthProfile(healthProfile)
@@ -219,6 +305,7 @@ public class BookingServiceImpl implements BookingService {
                 .status(BookingStatus.PENDING)
                 .note(patientNote)
                 .preferredTimeNote(preferredTimeNote)
+                .preferredAt(request.getPreferredAt())
                 .thread(thread)
                 .build();
 
@@ -449,6 +536,10 @@ public class BookingServiceImpl implements BookingService {
         if (requestPayload.getScheduledAt().isBefore(Instant.now())) {
             throw new BadRequestException("Thời gian hẹn không được ở quá khứ");
         }
+        if (booking.getRescheduleRequestedAt() != null
+                && !booking.getRescheduleRequestedAt().equals(requestPayload.getScheduledAt())) {
+            throw new BadRequestException("Bác sĩ cần xác nhận đúng thời gian bệnh nhân đã đề nghị.");
+        }
         if (booking.getRequestType() == BookingRequestType.OFFLINE_CLINIC && confirmedLocation == null) {
             throw new BadRequestException("Khám trực tiếp cần có địa điểm hoặc phòng khám");
         }
@@ -460,14 +551,12 @@ public class BookingServiceImpl implements BookingService {
                 .toList();
         userRepository.findAllByIdInOrderByIdAscForUpdate(orderedUserIds);
 
-        boolean hasConflict = bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
-                booking.getDoctor().getId(),
-                requestPayload.getScheduledAt(),
-                List.of(BookingStatus.APPROVED, BookingStatus.ACTIVE, BookingStatus.RESTRICTED),
-                booking.getId()
-        );
-        if (hasConflict) {
-            throw new BadRequestException("Bác sĩ đã có lịch hẹn khác vào thời gian này.");
+        ensureNoExactScheduleConflict(
+                booking.getDoctor().getId(), requestPayload.getScheduledAt(), booking.getId());
+        if (booking.getRequestType() == BookingRequestType.OFFLINE_CLINIC) {
+            validateCapacityConfiguration();
+            ensureShiftHasCapacity(booking.getDoctor().getId(), requestPayload.getScheduledAt(), booking.getId());
+            assignQueueNumber(booking, requestPayload.getScheduledAt());
         }
 
         // Apply same guard as approveBooking for ONLINE_CHAT
@@ -489,6 +578,8 @@ public class BookingServiceImpl implements BookingService {
 
         booking.setStatus(BookingStatus.APPROVED);
         booking.setScheduledAt(requestPayload.getScheduledAt());
+        booking.setRescheduleRequestedAt(null);
+        booking.setRescheduleDeclineReason(null);
         booking.setConfirmedLocation(confirmedLocation);
         booking.setConfirmedNote(confirmedNote);
         booking.setRejectReason(null);
@@ -517,6 +608,86 @@ public class BookingServiceImpl implements BookingService {
                 "Lịch khám đã được xác nhận",
                 "Bác sĩ " + resolveDoctorName(saved.getDoctor()) + " đã xác nhận lịch hẹn của bạn."
         );
+        return mapToResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse requestReschedule(Long bookingId, RescheduleBookingRequest payload) {
+        requirePositiveBookingId(bookingId);
+        if (payload == null || payload.getScheduledAt() == null) {
+            throw new BadRequestException("scheduledAt is required");
+        }
+        Instant proposedAt = payload.getScheduledAt();
+        if (!proposedAt.isAfter(Instant.now())) {
+            throw new BadRequestException("scheduledAt must be in the future");
+        }
+
+        String email = AuthenticationContext.requireName();
+        User currentUser = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+        BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
+        if (!booking.getPatient().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Chỉ người đặt lịch mới có thể đề nghị đổi lịch.");
+        }
+        if (booking.getStatus() != BookingStatus.APPROVED) {
+            throw new BadRequestException("Chỉ có thể đề nghị đổi lịch đã được xác nhận.");
+        }
+
+        List<Long> orderedUserIds = java.util.stream.Stream.of(booking.getPatient().getId(), booking.getDoctor().getId())
+                .distinct().sorted().toList();
+        userRepository.findAllByIdInOrderByIdAscForUpdate(orderedUserIds);
+        if (booking.getRequestType() == BookingRequestType.OFFLINE_CLINIC) {
+            validateCapacityConfiguration();
+            ensureShiftHasCapacity(booking.getDoctor().getId(), proposedAt, booking.getId());
+        }
+        ensureNoExactScheduleConflict(booking.getDoctor().getId(), proposedAt, booking.getId());
+
+        booking.setRescheduleRequestedAt(proposedAt);
+        booking.setRescheduleDeclineReason(null);
+        BookingRequest saved = bookingRequestRepository.save(booking);
+        notifyDoctor(saved,
+                "Có đề nghị đổi lịch",
+                "Bệnh nhân đã đề nghị đổi thời gian lịch hẹn. Vui lòng xem và phản hồi.");
+        return mapToResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse declineReschedule(Long bookingId, DeclineRescheduleRequest payload) {
+        requirePositiveBookingId(bookingId);
+        if (payload == null) {
+            throw new BadRequestException("Decline request is required");
+        }
+        String reason = trimToNull(payload.getReason());
+        if (reason == null) {
+            throw new BadRequestException("reason is required");
+        }
+        if (reason.length() > MAX_REJECTION_REASON_LENGTH) {
+            throw new BadRequestException("reason must be at most 2000 characters");
+        }
+
+        User currentUser = familySecurityUtil.getCurrentUser();
+        if (currentUser.getRole() != Role.DOCTOR) {
+            throw new AccessDeniedException("Chỉ bác sĩ phụ trách mới có thể từ chối đề nghị đổi lịch.");
+        }
+        ensureDoctorIsApproved(currentUser);
+        BookingRequest booking = bookingRequestRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("BookingRequest", "id", bookingId.toString()));
+        if (!booking.getDoctor().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Bạn không phụ trách yêu cầu đặt lịch này");
+        }
+        if (booking.getStatus() != BookingStatus.APPROVED || booking.getRescheduleRequestedAt() == null) {
+            throw new BadRequestException("Không có đề nghị đổi lịch đang chờ xử lý.");
+        }
+
+        booking.setRescheduleRequestedAt(null);
+        booking.setRescheduleDeclineReason(reason);
+        BookingRequest saved = bookingRequestRepository.save(booking);
+        notifyPatient(saved,
+                "Đề nghị đổi lịch đã bị từ chối",
+                "Bác sĩ đã từ chối đề nghị đổi lịch: " + reason);
         return mapToResponse(saved);
     }
 
@@ -589,6 +760,8 @@ public class BookingServiceImpl implements BookingService {
 
         booking.setStatus(BookingStatus.CANCELLED);
         booking.setCancellationReason(cancellationReason);
+        booking.setRescheduleRequestedAt(null);
+        clearQueueAssignment(booking);
 
         if (booking.getAppointment() != null) {
             Appointment appointment = booking.getAppointment();
@@ -623,7 +796,12 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Chỉ có thể hoàn tất phiên tư vấn đã được xác nhận hoặc đang hoạt động.");
         }
 
+        if (request.getRequestType() == BookingRequestType.OFFLINE_CLINIC
+                && (request.getScheduledAt() == null || request.getScheduledAt().isAfter(Instant.now()))) {
+            throw new BadRequestException("Chưa tới giờ khám trực tiếp.");
+        }
         request.setStatus(BookingStatus.COMPLETED);
+        request.setRescheduleRequestedAt(null);
         
         if (request.getAppointment() != null) {
             Appointment appointment = request.getAppointment();
@@ -805,14 +983,13 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private void notifyBookingCreated(BookingRequest booking) {
-        String patientName = resolvePatientName(booking);
         String requestLabel = booking.getRequestType() == BookingRequestType.ONLINE_CHAT
                 ? "tư vấn trực tuyến"
                 : "khám trực tiếp";
         notificationService.createNotificationForUser(
                 booking.getDoctor(),
                 "Có yêu cầu " + requestLabel + " mới",
-                patientName + " vừa gửi yêu cầu " + requestLabel + ".",
+                "Mở yêu cầu để xem hồ sơ và người liên hệ.",
                 NotificationType.APPOINTMENT,
                 "BOOKING_REQUEST",
                 booking.getId()
@@ -847,7 +1024,7 @@ public class BookingServiceImpl implements BookingService {
             notifyDoctor(
                     booking,
                     "Bệnh nhân đã hủy lịch",
-                    resolvePatientName(booking) + " đã hủy yêu cầu đặt lịch."
+                    "Người đặt đã hủy lịch. Mở yêu cầu để xem chi tiết."
             );
             return;
         }
@@ -938,8 +1115,12 @@ public class BookingServiceImpl implements BookingService {
                 .status(request.getStatus())
                 .note(request.getNote())
                 .preferredTimeNote(request.getPreferredTimeNote())
+                .preferredAt(request.getPreferredAt())
                 .rejectReason(request.getRejectReason())
                 .scheduledAt(request.getScheduledAt())
+                .rescheduleRequestedAt(request.getRescheduleRequestedAt())
+                .rescheduleDeclineReason(request.getRescheduleDeclineReason())
+                .queueNumber(request.getQueueNumber())
                 .confirmedLocation(request.getConfirmedLocation())
                 .confirmedNote(request.getConfirmedNote())
                 .cancellationReason(request.getCancellationReason())
@@ -949,6 +1130,82 @@ public class BookingServiceImpl implements BookingService {
                 .updatedAt(request.getUpdatedAt())
                 .build();
     }
+
+    private void validateCapacityConfiguration() {
+        if (capacityPerShift <= 0) {
+            throw new IllegalStateException("medicare.booking.capacity-per-shift must be positive");
+        }
+    }
+
+    private void ensureShiftHasCapacity(Long doctorId, Instant scheduledAt, Long excludedBookingId) {
+        ShiftWindow window = shiftWindow(scheduledAt);
+        long confirmedCount = excludedBookingId == null
+                ? bookingRequestRepository
+                        .countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThan(
+                                doctorId, BookingRequestType.OFFLINE_CLINIC, CAPACITY_BOOKING_STATUSES,
+                                window.startInclusive(), window.endExclusive())
+                : bookingRequestRepository
+                        .countByDoctorIdAndRequestTypeAndStatusInAndScheduledAtGreaterThanEqualAndScheduledAtLessThanAndIdNot(
+                                doctorId, BookingRequestType.OFFLINE_CLINIC, CAPACITY_BOOKING_STATUSES,
+                                window.startInclusive(), window.endExclusive(), excludedBookingId);
+        if (confirmedCount >= capacityPerShift) {
+            throw new BadRequestException("Ca khám đã đủ sức chứa. Vui lòng chọn ngày hoặc ca khác.");
+        }
+    }
+
+    private void ensureNoExactScheduleConflict(Long doctorId, Instant scheduledAt, Long excludedBookingId) {
+        boolean hasConflict = excludedBookingId == null
+                ? bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusIn(
+                        doctorId, scheduledAt, EXACT_SLOT_BOOKING_STATUSES)
+                : bookingRequestRepository.existsByDoctorIdAndScheduledAtAndStatusInAndIdNot(
+                        doctorId, scheduledAt, EXACT_SLOT_BOOKING_STATUSES, excludedBookingId);
+        if (hasConflict) {
+            throw new BadRequestException("Bác sĩ đã có lịch hẹn khác vào thời gian này.");
+        }
+    }
+
+    private void assignQueueNumber(BookingRequest booking, Instant scheduledAt) {
+        ShiftWindow target = shiftWindow(scheduledAt);
+        if (booking.getQueueNumber() != null
+                && booking.getQueueDate() != null
+                && booking.getQueueDate().equals(target.date())
+                && target.shift().equals(booking.getQueueShift())) {
+            return;
+        }
+
+        Long bookingId = booking.getId() == null ? -1L : booking.getId();
+        Set<Integer> assigned = new HashSet<>(bookingRequestRepository.findAssignedQueueNumbers(
+                booking.getDoctor().getId(), target.date(), target.shift(), CAPACITY_BOOKING_STATUSES, bookingId));
+        int nextNumber = 1;
+        while (nextNumber <= capacityPerShift && assigned.contains(nextNumber)) {
+            nextNumber++;
+        }
+        if (nextNumber > capacityPerShift) {
+            throw new BadRequestException("Ca khám đã đủ số thứ tự. Vui lòng chọn ca khác.");
+        }
+        booking.setQueueNumber(nextNumber);
+        booking.setQueueDate(target.date());
+        booking.setQueueShift(target.shift());
+    }
+
+    private ShiftWindow shiftWindow(Instant scheduledAt) {
+        LocalDateTime localDateTime = LocalDateTime.ofInstant(scheduledAt, BUSINESS_ZONE);
+        LocalDate date = localDateTime.toLocalDate();
+        boolean morning = localDateTime.toLocalTime().isBefore(AFTERNOON_START);
+        Instant start = (morning ? date.atStartOfDay() : date.atTime(AFTERNOON_START))
+                .atZone(BUSINESS_ZONE).toInstant();
+        Instant end = (morning ? date.atTime(AFTERNOON_START) : date.plusDays(1).atStartOfDay())
+                .atZone(BUSINESS_ZONE).toInstant();
+        return new ShiftWindow(date, morning ? "MORNING" : "AFTERNOON", start, end);
+    }
+
+    private void clearQueueAssignment(BookingRequest booking) {
+        booking.setQueueNumber(null);
+        booking.setQueueDate(null);
+        booking.setQueueShift(null);
+    }
+
+    private record ShiftWindow(LocalDate date, String shift, Instant startInclusive, Instant endExclusive) {}
 
     private String buildAppointmentNotes(BookingRequest booking, ConfirmBookingScheduleRequest request) {
         StringBuilder builder = new StringBuilder();

@@ -27,8 +27,12 @@ public class BookingResponse {
     private BookingStatus status;
     private String note;
     private String preferredTimeNote;
+    private Instant preferredAt;
     private String rejectReason;
     private Instant scheduledAt;
+    private Instant rescheduleRequestedAt;
+    private String rescheduleDeclineReason;
+    private Integer queueNumber;
     private String confirmedLocation;
     private String confirmedNote;
     private String cancellationReason;

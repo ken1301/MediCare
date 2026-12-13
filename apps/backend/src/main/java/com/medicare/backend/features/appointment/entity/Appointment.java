@@ -24,6 +24,9 @@ public class Appointment extends BaseEntity {
     @JoinColumn(name = "health_profile_id", nullable = false)
     private HealthProfile healthProfile;
 
+    @org.hibernate.annotations.Formula("(select br.id from booking_requests br where br.appointment_id = id)")
+    private Long bookingId;
+
     @Column(name = "doctor_name", length = 200)
     private String doctorName;
 

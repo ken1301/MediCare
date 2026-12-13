@@ -272,7 +272,7 @@ class ConsultationMessageServiceImplTest {
         );
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
-        when(bookingRequestRepository.findLatestThreadBookingForMessageGate(
+        when(bookingRequestRepository.findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(99L),
                 eq(BookingRequestType.ONLINE_CHAT),
                 any()
@@ -287,7 +287,7 @@ class ConsultationMessageServiceImplTest {
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<BookingStatus>> statusCaptor = ArgumentCaptor.forClass((Class<List<BookingStatus>>) (Class<?>) List.class);
-        verify(bookingRequestRepository).findLatestThreadBookingForMessageGate(
+        verify(bookingRequestRepository).findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(99L),
                 eq(BookingRequestType.ONLINE_CHAT),
                 statusCaptor.capture()
@@ -383,7 +383,7 @@ class ConsultationMessageServiceImplTest {
                 UsernamePasswordAuthenticationToken.authenticated(patient.getEmail(), null, List.of()));
         when(userRepository.findByEmail(patient.getEmail())).thenReturn(Optional.of(patient));
         when(consultationThreadRepository.findById(99L)).thenReturn(Optional.of(thread));
-        when(bookingRequestRepository.findLatestThreadBookingForMessageGate(
+        when(bookingRequestRepository.findFirstByThreadIdAndRequestTypeAndStatusInOrderByCreatedAtDescIdDesc(
                 eq(99L), eq(BookingRequestType.ONLINE_CHAT), any()))
                 .thenReturn(Optional.of(booking));
 

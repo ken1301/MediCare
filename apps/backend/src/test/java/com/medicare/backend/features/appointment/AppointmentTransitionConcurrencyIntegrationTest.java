@@ -76,11 +76,20 @@ class AppointmentTransitionConcurrencyIntegrationTest {
     }
 
     @Test
-    void concurrentCompletionAndCancellationProduceOneTerminalState() throws Exception {
+    void personalAppointmentHasOneTerminalState() throws Exception {
+        raceTransitions(false);
+    }
+
+    @Test
+    void linkedAppointmentRejectsBothPersonalTransitions() throws Exception {
+        raceTransitions(true);
+    }
+
+    private void raceTransitions(boolean linked) throws Exception {
         User owner = userRepository.saveAndFlush(user(
-                "appointment-race-owner@example.com", "Appointment race owner"));
+                "appointment-race-owner-" + linked + "@example.com", "Appointment race owner"));
         User doctor = userRepository.saveAndFlush(user(
-                "appointment-race-doctor@example.com", "Appointment race doctor"));
+                "appointment-race-doctor-" + linked + "@example.com", "Appointment race doctor"));
         HealthProfile profile = healthProfileRepository.saveAndFlush(HealthProfile.builder()
                 .user(owner)
                 .fullName("Appointment race profile")
@@ -93,11 +102,11 @@ class AppointmentTransitionConcurrencyIntegrationTest {
                 .doctorName(doctor.getFullName())
                 .hospitalName("Race clinic")
                 .address("Race clinic room")
-                .appointmentDate(Instant.now().plusSeconds(7200))
+                .appointmentDate(Instant.now().minusSeconds(7200))
                 .status(AppointmentStatus.SCHEDULED)
                 .notes("Concurrent transition test")
                 .build());
-        BookingRequest booking = bookingRequestRepository.saveAndFlush(BookingRequest.builder()
+        BookingRequest booking = linked ? bookingRequestRepository.saveAndFlush(BookingRequest.builder()
                 .patient(owner)
                 .doctor(doctor)
                 .healthProfile(profile)
@@ -106,7 +115,7 @@ class AppointmentTransitionConcurrencyIntegrationTest {
                 .note("Concurrent transition booking")
                 .scheduledAt(appointment.getAppointmentDate())
                 .appointment(appointment)
-                .build());
+                .build()) : null;
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -123,9 +132,9 @@ class AppointmentTransitionConcurrencyIntegrationTest {
             List<String> outcomes = List.of(
                     complete.get(20, TimeUnit.SECONDS),
                     cancel.get(20, TimeUnit.SECONDS));
-            assertEquals(1, outcomes.stream().filter("COMPLETED"::equals).count()
+            assertEquals(linked ? 0 : 1, outcomes.stream().filter("COMPLETED"::equals).count()
                     + outcomes.stream().filter("CANCELLED"::equals).count());
-            assertEquals(1, outcomes.stream().filter("REJECTED"::equals).count());
+            assertEquals(linked ? 2 : 1, outcomes.stream().filter("REJECTED"::equals).count());
         } finally {
             start.countDown();
             executor.shutdownNow();
@@ -134,13 +143,13 @@ class AppointmentTransitionConcurrencyIntegrationTest {
         }
 
         Appointment savedAppointment = appointmentRepository.findById(appointment.getId()).orElseThrow();
-        BookingRequest savedBooking = bookingRequestRepository.findById(booking.getId()).orElseThrow();
-        assertTrue(savedAppointment.getStatus() == AppointmentStatus.COMPLETED
-                || savedAppointment.getStatus() == AppointmentStatus.CANCELLED);
-        if (savedAppointment.getStatus() == AppointmentStatus.COMPLETED) {
-            assertEquals(BookingStatus.COMPLETED, savedBooking.getStatus());
+        if (linked) {
+            assertEquals(AppointmentStatus.SCHEDULED, savedAppointment.getStatus());
+            assertEquals(BookingStatus.APPROVED,
+                    bookingRequestRepository.findById(booking.getId()).orElseThrow().getStatus());
         } else {
-            assertEquals(BookingStatus.CANCELLED, savedBooking.getStatus());
+            assertTrue(savedAppointment.getStatus() == AppointmentStatus.COMPLETED
+                    || savedAppointment.getStatus() == AppointmentStatus.CANCELLED);
         }
     }
 
