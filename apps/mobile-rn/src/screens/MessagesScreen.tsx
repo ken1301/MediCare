@@ -1,3 +1,4 @@
+import { getConsultationContactName } from './consultationContact';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -385,12 +386,15 @@ function BookingSection({
       {bookings.map(booking => {
         const name =
           role === 'DOCTOR'
-            ? booking.patientFullName
+            ? booking.healthProfileName?.trim() || booking.patientFullName
             : booking.doctorFullName || 'Bác sĩ MediCare';
         const status = statusLabel(booking.status);
         const canOpen = canOpenConsultation(booking);
+        const contact =
+          role === 'DOCTOR' ? getConsultationContactName(booking) : null;
         const context = [
-          booking.healthProfileName
+          contact && contact !== name ? `Người liên hệ · ${contact}` : null,
+          role !== 'DOCTOR' && booking.healthProfileName
             ? `Hồ sơ · ${booking.healthProfileName}`
             : null,
           booking.familyName ? `Gia đình · ${booking.familyName}` : null,

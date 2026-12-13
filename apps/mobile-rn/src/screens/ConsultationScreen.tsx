@@ -1,6 +1,8 @@
+import { getConsultationContactName } from './consultationContact';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +21,7 @@ import {
   type ConsultationThread,
 } from '../api/consultation';
 import {
+  completeBooking,
   getDoctorBookings,
   getPatientBookings,
   type Booking,
@@ -34,18 +37,6 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { formatDisplayDate } from './localCalendarDate';
-
-function getConsultationContactName(booking: Booking) {
-  const contactName = booking.contactFullName?.trim();
-  if (contactName) return contactName;
-
-  const hasCareProfile =
-    booking.healthProfileId != null ||
-    Boolean(booking.healthProfileName?.trim());
-  if (hasCareProfile) return 'Chưa ghi nhận người liên hệ';
-
-  return booking.patientFullName?.trim() || 'Chưa ghi nhận người liên hệ';
-}
 
 export function ConsultationScreen({
   colors,
@@ -80,9 +71,29 @@ export function ConsultationScreen({
   const [isLoading, setLoading] = useState(true);
   const [isConnected, setConnected] = useState(false);
   const [isSending, setSending] = useState(false);
+  const pending = useRef<string | null>(null);
+  const finishSend = useCallback(() => {
+    pending.current = null;
+    setSending(false);
+  }, []);
+  useEffect(() => {
+    if (!isSending) return;
+    const timer = setTimeout(() => {
+      finishSend();
+      setError(
+        'Chưa xác nhận được tin nhắn. Kiểm tra lịch sử trước khi gửi lại.',
+      );
+    }, 15000);
+    return () => clearTimeout(timer);
+  }, [isSending, finishSend]);
+  useEffect(() => {
+    setDraft('');
+    finishSend();
+  }, [bookingId, finishSend]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<ConsultationSocket | null>(null);
+  const needsSync = useRef(false);
   const reconnectAttempt = useRef(0);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const connectionGeneration = useRef(0);
@@ -134,6 +145,26 @@ export function ConsultationScreen({
       socket.connect(accessToken, nextThread.id, {
         onConnected: () => {
           if (generation !== connectionGeneration.current) return;
+          const reconnecting =
+            liveThread.current === nextThread && needsSync.current;
+          needsSync.current = false;
+          if (reconnecting) {
+            getConsultationMessages(accessToken, nextThread.id)
+              .then(page => {
+                if (socketRef.current !== socket) return;
+                setMessages(current => {
+                  const byId = new Map(current.map(item => [item.id, item]));
+                  page.content.forEach(item => byId.set(item.id, item));
+                  return [...byId.values()].sort((a, b) => a.id - b.id);
+                });
+              })
+              .catch(() => {
+                if (socketRef.current === socket)
+                  setError(
+                    'Không thể đồng bộ tin mới. Mở lại phòng để tải lịch sử.',
+                  );
+              });
+          }
           reconnectAttempt.current = 0;
           isConnectedRef.current = true;
           setConnected(true);
@@ -141,6 +172,8 @@ export function ConsultationScreen({
         },
         onDisconnected: () => {
           if (generation !== connectionGeneration.current) return;
+          needsSync.current = true;
+          finishSend();
           isConnectedRef.current = false;
           setConnected(false);
           // Keep trying while the room is open: quick retries first, then
@@ -159,6 +192,15 @@ export function ConsultationScreen({
         },
         onMessage: message => {
           if (generation !== connectionGeneration.current) return;
+          if (
+            pending.current === message.content &&
+            message.senderId === currentUserId
+          ) {
+            setDraft(current =>
+              current.trim() === message.content ? '' : current,
+            );
+            finishSend();
+          }
           setMessages(current =>
             current.some(item => item.id === message.id)
               ? current
@@ -166,11 +208,13 @@ export function ConsultationScreen({
           );
         },
         onError: message => {
-          if (generation === connectionGeneration.current) setError(message);
+          if (generation !== connectionGeneration.current) return;
+          finishSend();
+          setError(message);
         },
       });
     },
-    [accessToken],
+    [accessToken, currentUserId, finishSend],
   );
 
   useEffect(() => {
@@ -276,17 +320,65 @@ export function ConsultationScreen({
     }
   }
 
+  const [closing, setClosing] = useState(false);
+  const canFinish =
+    role === 'DOCTOR' &&
+    !isLoading &&
+    !isReadOnly &&
+    thread?.doctorId === currentUserId &&
+    thread?.bookingRequestId === bookingId &&
+    (thread.status === 'ACTIVE' || thread.status === 'APPROVED');
+  function confirmFinish() {
+    if (!canFinish || closing || isSending) return;
+    const generation = connectionGeneration.current;
+    Alert.alert(
+      'Hoàn tất tư vấn?',
+      draft.trim()
+        ? 'Tin nhắn đang soạn chưa được gửi. Hoàn tất và chuyển sang lịch sử?'
+        : 'Hai bên sẽ chỉ có thể xem lại lịch sử.',
+      [
+        { text: 'Quay lại', style: 'cancel' },
+        {
+          text: 'Hoàn tất',
+          onPress: async () => {
+            if (generation !== connectionGeneration.current) return;
+            setClosing(true);
+            try {
+              await completeBooking(accessToken, bookingId);
+              if (generation !== connectionGeneration.current) return;
+              setReadOnly(true);
+              setDraft('');
+              setReloadKey(key => key + 1);
+            } catch (cause) {
+              if (generation === connectionGeneration.current)
+                setError(
+                  cause instanceof ApiError
+                    ? cause.message
+                    : 'Chưa thể hoàn tất. Hãy kiểm tra kết nối và thử lại.',
+                );
+            } finally {
+              setClosing(false);
+            }
+          },
+        },
+      ],
+    );
+  }
+
   function send() {
     const content = draft.trim();
-    if (!thread || !content || !isConnected || isSending) return;
+    if (closing || !thread || !content || !isConnected || isSending) return;
+    if (pending.current !== null) return;
+    pending.current = content;
     setSending(true);
-    const queued = socketRef.current?.send(thread.id, content) ?? false;
-    if (!queued) {
-      setError('Phòng tư vấn chưa sẵn sàng để gửi tin nhắn.');
-    } else {
-      setDraft('');
+    setError(null);
+    try {
+      if (socketRef.current?.send(thread.id, content)) return;
+    } catch {
+      // Socket may close between checking readyState and sending.
     }
-    setSending(false);
+    finishSend();
+    setError('Phòng tư vấn chưa sẵn sàng để gửi tin nhắn.');
   }
 
   return (
@@ -316,13 +408,28 @@ export function ConsultationScreen({
               { color: isConnected ? colors.success : colors.textSecondary },
             ]}
           >
-            {isConnected
+            {isReadOnly
+              ? 'Chỉ xem'
+              : isConnected
               ? 'Đã kết nối'
               : error
               ? 'Chưa kết nối'
               : 'Đang kết nối...'}
           </Text>
         </View>
+        {canFinish ? (
+          <Pressable
+            accessibilityLabel="Hoàn tất tư vấn"
+            accessibilityRole="button"
+            disabled={closing || isSending}
+            onPress={confirmFinish}
+            style={styles.finishButton}
+          >
+            <Text style={[styles.loadOlderText, { color: colors.primary }]}>
+              {closing ? 'Đang lưu…' : 'Hoàn tất'}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
       {error ? (
         <View style={styles.errorRow}>
@@ -612,6 +719,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   backText: { fontSize: 36, lineHeight: 40 },
+  finishButton: { minHeight: 48, justifyContent: 'center', maxWidth: '40%' },
   headerBody: { flex: 1, minWidth: 0 },
   title: typography.headline,
   subtitle: typography.bodySmall,

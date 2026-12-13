@@ -65,6 +65,10 @@ describe('ConsultationSocket', () => {
         message,
       )}\0`,
     });
+    webSocket.onmessage?.({
+      data: 'MESSAGE\ndestination:/user/queue/consultation-errors\n\n{"threadId":41,"code":"CONSULTATION_INTERNAL_ERROR","message":"Thử lại"}\0',
+    });
+    expect(handlers.onError).toHaveBeenCalledWith('Thử lại');
     expect(received).toEqual([message]);
     expect(socket.send(41, 'Cảm ơn bác sĩ')).toBe(true);
     expect(sentStompFrames(webSocket.send).at(-1)).toContain(
