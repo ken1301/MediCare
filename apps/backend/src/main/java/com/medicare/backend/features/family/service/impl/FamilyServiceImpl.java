@@ -652,6 +652,7 @@ public class FamilyServiceImpl implements FamilyService {
                 null,
                 null
         );
+        notifyMemberRemoved(family, currentUser, target.getUser());
     }
 
     @Override
@@ -696,6 +697,7 @@ public class FamilyServiceImpl implements FamilyService {
                 FamilyRole.OWNER,
                 null
         );
+        notifyOwnershipReceived(family, currentUser, nextOwner.getUser());
     }
 
     @Override
@@ -1092,6 +1094,31 @@ public class FamilyServiceImpl implements FamilyService {
                 managers,
                 "Có thành viên mới trong gia đình",
                 displayName(newMember) + " vừa tham gia gia đình " + family.getName() + ".",
+                NotificationType.FAMILY,
+                "FAMILY",
+                family.getId()
+        );
+    }
+
+    private void notifyOwnershipReceived(Family family, User actor, User newOwner) {
+        notificationService.createNotificationForUser(
+                newOwner,
+                "Bạn đã trở thành chủ hộ",
+                displayName(actor) + " đã chuyển quyền chủ hộ gia đình " + family.getName() + " cho bạn.",
+                NotificationType.FAMILY,
+                "FAMILY",
+                family.getId()
+        );
+    }
+
+    // The removed user can no longer open the family; the app routes FAMILY
+    // notices to "Gia đình của tôi", which lists only families they still belong to.
+    private void notifyMemberRemoved(Family family, User actor, User removedUser) {
+        notificationService.createNotificationForUser(
+                removedUser,
+                "Bạn đã được đưa ra khỏi gia đình",
+                displayName(actor) + " đã xóa bạn khỏi gia đình " + family.getName()
+                        + ". Bạn không còn xem được hồ sơ trong gia đình này.",
                 NotificationType.FAMILY,
                 "FAMILY",
                 family.getId()
