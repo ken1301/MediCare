@@ -30,7 +30,7 @@ Write-Host "Thư mục: $root"
 Write-Host "Nhánh:   $branch @ $head (giữ nguyên, không reset/clean)"
 
 Step 'Docker'
-& docker info *> $null
+& cmd /c "docker info >nul 2>&1"
 if ($LASTEXITCODE -ne 0) {
   $dockerDesktop = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
   if (-not (Test-Path -LiteralPath $dockerDesktop)) { throw "Không tìm thấy Docker Desktop tại $dockerDesktop." }
@@ -38,7 +38,7 @@ if ($LASTEXITCODE -ne 0) {
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   do {
     Start-Sleep -Seconds 5
-    & docker info *> $null
+    & cmd /c "docker info >nul 2>&1"
   } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $deadline)
   if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop chưa sẵn sàng sau thời gian chờ.' }
 }
@@ -82,7 +82,7 @@ function Get-ReadyDevices {
     ForEach-Object { ($_ -split '\s+')[0] })
 }
 
-$devices = Get-ReadyDevices
+$devices = @(Get-ReadyDevices)
 if ($devices.Count -eq 0) {
   Start-Process -FilePath $emulator -ArgumentList @('-avd', $Avd) | Out-Null
   Write-Host "Đang mở AVD $Avd..."
@@ -90,10 +90,10 @@ if ($devices.Count -eq 0) {
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   do {
     Start-Sleep -Seconds 3
-    $booted = (& $adb shell getprop sys.boot_completed 2>$null | Out-String).Trim()
+    $booted = (& cmd /c "`"$adb`" shell getprop sys.boot_completed 2>nul" | Out-String).Trim()
   } while ($booted -ne '1' -and (Get-Date) -lt $deadline)
   if ($booted -ne '1') { throw 'Emulator chưa khởi động xong.' }
-  $devices = Get-ReadyDevices
+  $devices = @(Get-ReadyDevices)
 }
 if ($devices.Count -gt 1) { throw "Có nhiều thiết bị: $($devices -join ', '). Tắt bớt rồi chạy lại." }
 $serial = $devices[0]
@@ -132,7 +132,7 @@ $installed = (& $adb -s $serial shell pm list packages $package | Out-String) -m
 if (-not $installed) {
   Write-Warning "Chưa cài $package trên $serial. Chạy: cd apps\mobile-rn; npm run android"
 } else {
-  & $adb -s $serial shell monkey -p $package 1 *> $null
+  & cmd /c "`"$adb`" -s $serial shell monkey -p $package 1 >nul 2>&1"
   Write-Host 'Đã mở MediCare trên emulator.'
 }
 
