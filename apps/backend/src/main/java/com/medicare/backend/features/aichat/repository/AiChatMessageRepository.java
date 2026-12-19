@@ -17,6 +17,9 @@ public interface AiChatMessageRepository extends JpaRepository<AiChatMessage, Lo
     List<AiChatMessage> findBySessionIdOrderByCreatedAtAsc(Long sessionId);
     Page<AiChatMessage> findBySessionIdOrderByCreatedAtDescIdDesc(Long sessionId, Pageable pageable);
 
+    /** The latest six turns of one session, newest first. */
+    List<AiChatMessage> findTop12BySessionIdOrderByCreatedAtDescIdDesc(Long sessionId);
+
     boolean existsBySessionIdAndCreatedAtGreaterThanEqual(Long sessionId, Instant cutoff);
 
     @Modifying

@@ -95,3 +95,6 @@ crash*.txt
 *.dumpstream
 /resources/scripts/dump.sql
 /resources/legacy/
+
+# Raw model answers from live evaluations
+evals/reports/raw/

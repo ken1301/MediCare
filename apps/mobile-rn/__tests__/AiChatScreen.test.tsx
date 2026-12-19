@@ -4,14 +4,18 @@ import ReactTestRenderer from 'react-test-renderer';
 import {
   getChatCapabilities,
   getChatConsents,
+  getChatKnowledge,
   revokeChatConsent,
+  sendChatFeedback,
   sendChatMessage,
   type ChatSendResponse,
 } from '../src/api/aiChat';
 import {
   AiChatScreen,
+  STARTER_QUESTIONS,
   isSafeResponse,
   profileSourceTitle,
+  safetyNote,
   sourceDate,
 } from '../src/screens/AiChatScreen';
 import { getColors } from '../src/theme/tokens';
@@ -22,12 +26,16 @@ jest.mock('../src/api/aiChat', () => ({
   revokeChatConsent: jest.fn(),
   sendChatMessage: jest.fn(),
   createChatConsent: jest.fn(),
+  getChatKnowledge: jest.fn().mockResolvedValue({ items: [] }),
+  sendChatFeedback: jest.fn().mockResolvedValue({}),
 }));
 
 const mockGetCapabilities = getChatCapabilities as jest.Mock;
 const mockGetConsents = getChatConsents as jest.Mock;
 const mockRevokeConsent = revokeChatConsent as jest.Mock;
 const mockSendMessage = sendChatMessage as jest.Mock;
+const mockGetKnowledge = getChatKnowledge as jest.Mock;
+const mockSendFeedback = sendChatFeedback as jest.Mock;
 const colors = getColors('light');
 let mountedRenderers: ReactTestRenderer.ReactTestRenderer[] = [];
 
@@ -320,6 +328,210 @@ describe('AI Chat RN foundation', () => {
     expect(consumed).toBe(true);
     expect(visibleText(renderer)).toContain('Khi nào câu hỏi được gửi đến AI?');
     expect(visibleText(renderer)).not.toContain('AI sẽ xử lý gì');
+  });
+});
+
+function readyGeneralChat() {
+  mockGetCapabilities.mockResolvedValue({
+    featureEnabled: true,
+    noticeVersion: 'ai-chat-notice.v1',
+    availableModes: ['GENERAL'],
+    provider: 'Synthetic provider',
+    region: 'Local test',
+    retention: 'Synthetic only',
+    privacyPolicyUrl: 'https://example.test/privacy',
+  });
+  mockGetConsents.mockResolvedValue([
+    {
+      id: 32,
+      purpose: 'AI_CHAT_MESSAGE_PROCESSING',
+      profileId: null,
+      dataCategories: [],
+      grantedAt: '2026-11-12T00:00:00Z',
+      expiresAt: '2099-01-01T00:00:00Z',
+      revokedAt: null,
+      noticeVersion: 'ai-chat-notice.v1',
+    },
+  ]);
+}
+
+function generalReply(
+  messageId: number,
+  overrides: Partial<ChatSendResponse['structured']> = {},
+): ChatSendResponse {
+  return {
+    conversationId: 1,
+    messageId,
+    modeApplied: 'GENERAL',
+    contextProfileId: null,
+    reply: `Trả lời ${messageId}`,
+    structured: {
+      schemaVersion: 'chat.v2',
+      intent: 'general_health',
+      summary: 'Tóm tắt',
+      advice: [],
+      riskLevel: 'low',
+      followUpQuestions: [],
+      recommendedActions: [],
+      safety: { needsDoctor: false, needsEmergency: false, disclaimer: 'Test' },
+      sourceRefs: [],
+      ...overrides,
+    },
+    sources: [],
+  };
+}
+
+function byLabel(renderer: ReactTestRenderer.ReactTestRenderer, label: string) {
+  return renderer.root.findAll(
+    node =>
+      node.props.accessibilityLabel === label &&
+      typeof node.props.onPress === 'function',
+  );
+}
+
+describe('question chips', () => {
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      mountedRenderers.forEach(renderer => renderer.unmount());
+      mountedRenderers = [];
+    });
+  });
+
+  it('shows four starter questions before the first message and sends one on tap', async () => {
+    readyGeneralChat();
+    mockSendMessage.mockResolvedValue(generalReply(2));
+    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
+
+    for (const question of STARTER_QUESTIONS.GENERAL) {
+      expect(byLabel(renderer, `Hỏi: ${question}`)).toHaveLength(1);
+    }
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, 'Hỏi: Khi nào cần đi khám?')[0].props.onPress();
+    });
+
+    expect(mockSendMessage).toHaveBeenCalledWith(
+      'user-token',
+      expect.objectContaining({ message: 'Khi nào cần đi khám?', mode: 'GENERAL' }),
+      expect.any(String),
+      null,
+      expect.anything(),
+    );
+    expect(byLabel(renderer, 'Hỏi: Khi nào cần đi khám?')).toHaveLength(0);
+  });
+
+  it('shows up to three follow-up questions of the latest answer and sends one on tap', async () => {
+    readyGeneralChat();
+    mockSendMessage
+      .mockResolvedValueOnce(
+        generalReply(2, {
+          followUpQuestions: ['Câu một?', 'Câu hai?', 'Câu ba?', 'Câu bốn?'],
+        }),
+      )
+      .mockResolvedValueOnce(generalReply(4, { followUpQuestions: ['Câu năm?'] }));
+    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, `Hỏi: ${STARTER_QUESTIONS.GENERAL[0]}`)[0].props.onPress();
+    });
+
+    expect(byLabel(renderer, 'Hỏi: Câu ba?')).toHaveLength(1);
+    expect(byLabel(renderer, 'Hỏi: Câu bốn?')).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, 'Hỏi: Câu một?')[0].props.onPress();
+    });
+
+    expect(mockSendMessage).toHaveBeenLastCalledWith(
+      'user-token',
+      expect.objectContaining({ message: 'Câu một?' }),
+      expect.any(String),
+      null,
+      expect.anything(),
+    );
+    // Only the newest answer keeps its chips.
+    expect(byLabel(renderer, 'Hỏi: Câu hai?')).toHaveLength(0);
+    expect(byLabel(renderer, 'Hỏi: Câu năm?')).toHaveLength(1);
+  });
+});
+
+describe('answer safety notes and feedback', () => {
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      mountedRenderers.forEach(renderer => renderer.unmount());
+      mountedRenderers = [];
+    });
+  });
+
+  it('describes which server checks changed the answer', () => {
+    const base = { needsDoctor: false, needsEmergency: false, disclaimer: 'x' };
+    expect(safetyNote(base)).toBeNull();
+    expect(safetyNote({ ...base, inputRedacted: true })).toBe(
+      'Đã ẩn số điện thoại/giấy tờ trước khi gửi cho AI.',
+    );
+    expect(safetyNote({ ...base, outputFiltered: true })).toBe(
+      'Một số câu về liều hoặc chẩn đoán đã được thay bằng lời khuyên hỏi bác sĩ.',
+    );
+    expect(safetyNote({ ...base, inputRedacted: true, outputFiltered: true })).toBe(
+      'Đã ẩn số điện thoại/giấy tờ trước khi gửi cho AI. Một số câu về liều hoặc chẩn đoán đã được thay bằng lời khuyên hỏi bác sĩ.',
+    );
+  });
+
+  it('shows the safety note under a filtered answer and sends feedback for it', async () => {
+    readyGeneralChat();
+    mockSendMessage.mockResolvedValue(
+      generalReply(9, {
+        safety: {
+          needsDoctor: true,
+          needsEmergency: false,
+          disclaimer: 'Test',
+          outputFiltered: true,
+        },
+      }),
+    );
+    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, `Hỏi: ${STARTER_QUESTIONS.GENERAL[0]}`)[0].props.onPress();
+    });
+
+    expect(visibleText(renderer)).toContain(
+      'Một số câu về liều hoặc chẩn đoán đã được thay bằng lời khuyên hỏi bác sĩ.',
+    );
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, 'Câu trả lời hữu ích')[0].props.onPress();
+    });
+    expect(mockSendFeedback).toHaveBeenCalledWith('user-token', 9, { rating: 'UP' }, null);
+  });
+
+  it('lists sourced knowledge titles as links on the FAQ', async () => {
+    mockGetKnowledge.mockResolvedValue({
+      version: '2026-12-19',
+      items: [
+        { ref: 'kb:fever-child', title: 'Sốt ở trẻ em', kind: 'KNOWLEDGE', url: 'https://www.who.int/a' },
+        { ref: 'kb:antibiotics', title: 'Kháng sinh: không tự dùng', kind: 'KNOWLEDGE', url: 'https://www.who.int/b' },
+      ],
+    });
+    const renderer = await renderScreen();
+
+    const links = renderer.root.findAll(
+      node =>
+        node.props.accessibilityRole === 'link' &&
+        typeof node.props.onPress === 'function',
+    );
+    expect(links.map(link => link.props.accessibilityLabel)).toEqual([
+      expect.stringContaining('Sốt ở trẻ em'),
+      expect.stringContaining('Kháng sinh: không tự dùng'),
+    ]);
+  });
+
+  it('keeps the static FAQ when the knowledge list cannot be loaded', async () => {
+    mockGetKnowledge.mockRejectedValue(new Error('offline'));
+    const renderer = await renderScreen();
+
+    expect(visibleText(renderer)).toContain('Gọi 115 ngay khi có dấu hiệu');
+    expect(
+      renderer.root.findAll(node => node.props.accessibilityRole === 'link'),
+    ).toHaveLength(0);
   });
 });
 

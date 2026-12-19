@@ -37,7 +37,7 @@ public class AiChatEmergencyGuard {
     private static final List<String> SIGNS = List.of(
             "kho tho", "tho gap", "tho rit", "khong tho duoc", "ngung tho", "ngat tho",
             "tim tai", "moi tim", "tai xanh",
-            "dau nguc", "tuc nguc", "nhoi nguc",
+            "dau nguc", "tuc nguc", "nhoi nguc", "that nguc", "rut lom",
             "co giat", "dong kinh",
             "ngat xiu", "bat tinh", "hon me", "lu lan", "li bi", "kho danh thuc",
             "chay mau nhieu", "chay mau khong cam", "mat mau nhieu",
@@ -119,7 +119,7 @@ public class AiChatEmergencyGuard {
                 emergency ? "emergency" : structured.riskLevel(),
                 structured.followUpQuestions(),
                 List.copyOf(boundedActions),
-                new ChatV2SafetyResponse(needsDoctor, emergency, structured.safety().disclaimer()),
+                structured.safety().withDecision(needsDoctor, emergency),
                 structured.sourceRefs());
         return new ValidatedChatV2Output(output.reply(), enforced, output.sources());
     }

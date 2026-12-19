@@ -33,11 +33,19 @@ public class AiChatV2OutputValidator {
     private static final Set<String> CONTEXT_USAGE = Set.of("NONE", "KNOWLEDGE", "PROFILE_FACTS");
     private static final Set<String> ACTIONS = Set.of(
             "book_doctor", "go_emergency", "track_symptom", "ask_family");
+    private static final String KNOWLEDGE_PREFIX = "kb:";
+
+    private final AiChatKnowledgeBase knowledgeBase;
+
+    public AiChatV2OutputValidator(AiChatKnowledgeBase knowledgeBase) {
+        this.knowledgeBase = knowledgeBase;
+    }
 
     public ValidatedChatV2Output validate(
             ChatV2GatewayResponse response,
             ChatMode mode,
-            AiChatProfileContext profileContext) {
+            AiChatProfileContext profileContext,
+            List<KnowledgeEntry> sentKnowledge) {
         if (response == null || response.structured() == null) {
             throw invalidOutput();
         }
@@ -79,15 +87,23 @@ public class AiChatV2OutputValidator {
                 }
             }
         }
+        Map<String, KnowledgeEntry> allowedKnowledge = new HashMap<>();
+        if (sentKnowledge != null) {
+            for (KnowledgeEntry entry : sentKnowledge) {
+                if (entry == null || entry.ref() == null || allowedKnowledge.put(entry.ref(), entry) != null) {
+                    throw invalidOutput();
+                }
+            }
+        }
+        boolean citesProfile = structured.sourceRefs().stream().anyMatch(ref -> !ref.startsWith(KNOWLEDGE_PREFIX));
+        String contextUsed = structured.contextUsed();
         if (mode == null
-                || (mode == ChatMode.GENERAL && (profileContext != null || "PROFILE_FACTS".equals(structured.contextUsed())))
-                || ("KNOWLEDGE".equals(structured.contextUsed()))
-                || ("PROFILE_FACTS".equals(structured.contextUsed())
-                        && (mode != ChatMode.PROFILE || profileContext == null || structured.sourceRefs().isEmpty()))
-                || ("NONE".equals(structured.contextUsed()) && !structured.sourceRefs().isEmpty())
-                || (!structured.sourceRefs().isEmpty() && !"PROFILE_FACTS".equals(structured.contextUsed()))
+                || (mode == ChatMode.GENERAL && (profileContext != null || "PROFILE_FACTS".equals(contextUsed)))
+                || ("PROFILE_FACTS".equals(contextUsed)
+                        && (mode != ChatMode.PROFILE || profileContext == null || !citesProfile))
+                || ("KNOWLEDGE".equals(contextUsed) && (structured.sourceRefs().isEmpty() || citesProfile))
+                || ("NONE".equals(contextUsed) && !structured.sourceRefs().isEmpty())
                 || (safety.needsEmergency() != "emergency".equals(structured.riskLevel()))) {
-            // No curated knowledge snippets are currently supplied by this backend.
             throw invalidOutput();
         }
 
@@ -96,6 +112,16 @@ public class AiChatV2OutputValidator {
         for (String ref : structured.sourceRefs()) {
             if (!uniqueRefs.add(ref)) {
                 throw invalidOutput();
+            }
+            if (ref.startsWith(KNOWLEDGE_PREFIX)) {
+                // Only entries the backend itself sent for this question may be cited.
+                KnowledgeEntry entry = allowedKnowledge.get(ref);
+                if (entry == null) {
+                    throw invalidOutput();
+                }
+                sources.add(new ChatV2Source(entry.ref(), ChatV2Source.Kind.KNOWLEDGE, entry.title(), null,
+                        entry.sourceUrl(), entry.reviewedAt()));
+                continue;
             }
             AiChatContextFact fact = allowedProfileFacts.get(ref);
             if (fact == null || mode != ChatMode.PROFILE) {
@@ -147,8 +173,27 @@ public class AiChatV2OutputValidator {
                                 structured.safety().needsEmergency(),
                                 structured.safety().disclaimer()),
                         sourceRefs,
-                        sourceRefs.isEmpty() ? "NONE" : "PROFILE_FACTS"));
-        ValidatedChatV2Output validated = validate(gatewayShape, mode, profileContext);
+                        contextUsedFor(sourceRefs)));
+        List<KnowledgeEntry> cachedKnowledge = new ArrayList<>();
+        for (String ref : sourceRefs) {
+            if (ref.startsWith(KNOWLEDGE_PREFIX)) {
+                cachedKnowledge.add(knowledgeBase.find(ref).orElseThrow(this::invalidOutput));
+            }
+        }
+        ValidatedChatV2Output checked = validate(gatewayShape, mode, profileContext, cachedKnowledge);
+        // Keep the optional flags of the stored answer so a replay shows the same notes.
+        ChatV2SafetyResponse storedSafety = structured.safety();
+        ChatV2StructuredResponse checkedStructured = checked.structured();
+        ValidatedChatV2Output validated = new ValidatedChatV2Output(checked.reply(),
+                new ChatV2StructuredResponse(
+                        checkedStructured.schemaVersion(), checkedStructured.intent(), checkedStructured.summary(),
+                        checkedStructured.advice(), checkedStructured.riskLevel(),
+                        checkedStructured.followUpQuestions(), checkedStructured.recommendedActions(),
+                        new ChatV2SafetyResponse(checkedStructured.safety().needsDoctor(),
+                                checkedStructured.safety().needsEmergency(), checkedStructured.safety().disclaimer(),
+                                storedSafety.inputRedacted(), storedSafety.outputFiltered()),
+                        checkedStructured.sourceRefs()),
+                checked.sources());
         List<String> responseSourceRefs = cached.getSources() == null
                 ? List.of()
                 : cached.getSources().stream().map(source -> source == null ? null : source.ref()).toList();
@@ -156,6 +201,13 @@ public class AiChatV2OutputValidator {
             throw invalidOutput();
         }
         return validated;
+    }
+
+    private static String contextUsedFor(List<String> sourceRefs) {
+        if (sourceRefs.stream().anyMatch(ref -> !ref.startsWith(KNOWLEDGE_PREFIX))) {
+            return "PROFILE_FACTS";
+        }
+        return sourceRefs.isEmpty() ? "NONE" : "KNOWLEDGE";
     }
 
     private void requireList(List<String> values, int maxItems, int maxLength) {

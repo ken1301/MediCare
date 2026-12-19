@@ -18,6 +18,8 @@ jest.mock('../src/api/aiChat', () => ({
   revokeChatConsent: jest.fn(),
   sendChatMessage: jest.fn(),
   createChatConsent: jest.fn(),
+  getChatKnowledge: jest.fn().mockResolvedValue({ items: [] }),
+  sendChatFeedback: jest.fn().mockResolvedValue({}),
 }));
 
 const mockGetCapabilities = getChatCapabilities as jest.Mock;

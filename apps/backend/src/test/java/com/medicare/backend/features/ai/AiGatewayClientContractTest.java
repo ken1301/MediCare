@@ -111,7 +111,7 @@ class AiGatewayClientContractTest {
                 """);
 
         ChatV2GatewayResponse response = client("service-secret").chatV2(
-                new ChatV2GatewayRequest("chat.v2", "GENERAL", "Câu hỏi synthetic", "vi-VN", List.of(), null));
+                new ChatV2GatewayRequest("chat.v2", "GENERAL", "Câu hỏi synthetic", "vi-VN", List.of(), null, List.of()));
 
         JsonNode body = objectMapper.readTree(capturedRequest.get().body());
         assertThat(body.get("schemaVersion").asText()).isEqualTo("chat.v2");
@@ -127,7 +127,7 @@ class AiGatewayClientContractTest {
         respond("/ai/chat", 200, "{\"reply\":\"private data\",\"id\":1}");
 
         assertThatThrownBy(() -> client("service-secret").chatV2(
-                new ChatV2GatewayRequest("chat.v2", "GENERAL", "synthetic", "vi-VN", List.of(), null)))
+                new ChatV2GatewayRequest("chat.v2", "GENERAL", "synthetic", "vi-VN", List.of(), null, List.of())))
                 .isInstanceOf(UpstreamServiceException.class)
                 .hasMessageNotContaining("private data");
         assertMetric("chat_v2", "error");

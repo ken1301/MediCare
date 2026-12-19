@@ -1,0 +1,489 @@
+{
+  "version": "2026-12-19",
+  "items": [
+    {
+      "ref": "kb:fever-child",
+      "title": "Sốt ở trẻ em",
+      "text": "Sốt là phản ứng thường gặp khi cơ thể chống lại nhiễm trùng. Khi trẻ sốt: cho trẻ mặc quần áo thoáng, uống đủ nước hoặc bú mẹ nhiều hơn, nghỉ ngơi và đo nhiệt độ định kỳ để theo dõi. Lau người bằng nước ấm có thể giúp trẻ dễ chịu hơn; không dùng nước lạnh hay cồn. Thuốc hạ sốt và liều dùng phải theo hướng dẫn của bác sĩ hoặc dược sĩ, tính theo cân nặng của trẻ. Đưa trẻ đi khám ngay nếu trẻ dưới 3 tháng tuổi bị sốt, sốt cao kéo dài trên hai ngày, co giật, li bì khó đánh thức, thở nhanh hoặc khó thở, nôn liên tục, bỏ bú, hoặc có ban xuất huyết trên da.",
+      "keywords": [
+        "sot",
+        "be",
+        "tre",
+        "tre em",
+        "tre nho",
+        "em be",
+        "con",
+        "tre so sinh",
+        "nhiet do",
+        "ha sot"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/pneumonia",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:fever-adult",
+      "title": "Sốt ở người lớn",
+      "text": "Người lớn bị sốt nên nghỉ ngơi, uống nhiều nước, ăn nhẹ dễ tiêu và theo dõi nhiệt độ. Mặc quần áo thoáng, giữ phòng thông gió. Không tự dùng kháng sinh khi sốt. Dùng thuốc hạ sốt cần đọc kỹ nhãn và hỏi dược sĩ, đặc biệt khi có bệnh gan, thận, dạ dày hoặc đang dùng thuốc khác. Cần đi khám khi sốt cao kéo dài quá ba ngày, kèm đau đầu dữ dội, cứng cổ, khó thở, đau ngực, lú lẫn, phát ban, chảy máu chân răng hoặc chảy máu bất thường. Trong mùa sốt xuất huyết, sốt cao đột ngột kèm đau người cần được khám sớm.",
+      "keywords": [
+        "sot",
+        "nguoi lon",
+        "sot cao",
+        "nhiet do",
+        "ha sot",
+        "on lanh"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/dengue-and-severe-dengue",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:cough-cold",
+      "title": "Ho và cảm lạnh",
+      "text": "Cảm lạnh thường do virus và tự khỏi sau khoảng một tuần. Nghỉ ngơi, uống đủ nước, súc họng bằng nước muối ấm, giữ ấm cổ và rửa mũi bằng nước muối sinh lý giúp dễ chịu hơn. Kháng sinh không có tác dụng với cảm lạnh do virus. Không dùng thuốc ho cho trẻ nhỏ khi chưa hỏi bác sĩ. Cần đi khám khi ho kéo dài quá ba tuần, ho ra máu, thở nhanh, khó thở, thở rít, sốt cao, đau ngực, hoặc trẻ nhỏ bỏ bú, rút lõm lồng ngực khi thở.",
+      "keywords": [
+        "ho",
+        "cam lanh",
+        "cam cum",
+        "so mui",
+        "nghet mui",
+        "dau hong",
+        "cum",
+        "viem hong"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/influenza-(seasonal)",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:diarrhoea-rehydration",
+      "title": "Tiêu chảy và bù nước",
+      "text": "Nguy cơ lớn nhất khi bị tiêu chảy là mất nước. Cho uống dung dịch bù nước (ORS) pha đúng theo hướng dẫn trên bao bì, uống từng ngụm nhỏ và uống thêm sau mỗi lần đi ngoài. Trẻ bú mẹ cần được tiếp tục cho bú. Tiếp tục cho ăn bình thường, chia nhỏ bữa. Không tự dùng thuốc cầm tiêu chảy cho trẻ. Kẽm có thể được bác sĩ chỉ định cho trẻ. Đi khám ngay nếu có dấu hiệu mất nước (khát nhiều, mắt trũng, môi khô, tiểu ít, li bì), phân có máu, sốt cao, nôn liên tục không uống được, hoặc tiêu chảy kéo dài quá vài ngày.",
+      "keywords": [
+        "tieu chay",
+        "di ngoai",
+        "di long",
+        "mat nuoc",
+        "oresol",
+        "ors",
+        "bu nuoc",
+        "phan long"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:vomiting",
+      "title": "Nôn",
+      "text": "Sau khi nôn, cho nghỉ một lúc rồi uống lại từng ngụm nhỏ nước hoặc dung dịch bù nước, tăng dần khi không nôn thêm. Ăn nhẹ, chia nhỏ bữa, tránh đồ nhiều dầu mỡ. Không tự dùng thuốc chống nôn cho trẻ khi chưa hỏi bác sĩ. Cần đi khám ngay khi nôn liên tục không giữ được nước, nôn ra máu hoặc dịch xanh, đau bụng dữ dội, đau đầu dữ dội, cứng cổ, li bì, có dấu hiệu mất nước, hoặc nôn sau chấn thương đầu.",
+      "keywords": [
+        "non",
+        "buon non",
+        "oi",
+        "non mua",
+        "non oi"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:headache",
+      "title": "Đau đầu",
+      "text": "Phần lớn đau đầu là lành tính, liên quan căng thẳng, thiếu ngủ, thiếu nước hoặc bỏ bữa. Nghỉ ngơi ở nơi yên tĩnh, uống đủ nước, ngủ đủ giấc và hạn chế màn hình có thể giúp giảm đau. Dùng thuốc giảm đau quá thường xuyên có thể gây đau đầu kéo dài; hãy hỏi dược sĩ hoặc bác sĩ. Cần cấp cứu khi đau đầu đột ngột dữ dội nhất từ trước tới nay, kèm sốt và cứng cổ, yếu liệt, méo miệng, nói khó, nhìn mờ, co giật, lú lẫn, hoặc sau chấn thương đầu.",
+      "keywords": [
+        "dau dau",
+        "nhuc dau",
+        "dau nua dau",
+        "chong mat",
+        "dau dau du doi"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/headache-disorders",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:abdominal-pain",
+      "title": "Đau bụng",
+      "text": "Đau bụng nhẹ thường liên quan ăn uống, đầy hơi hoặc táo bón. Ăn nhẹ, uống đủ nước, nghỉ ngơi và theo dõi vị trí, mức độ đau. Không tự dùng thuốc giảm đau mạnh vì có thể che lấp dấu hiệu bệnh. Cần đi khám ngay khi đau bụng dữ dội hoặc tăng dần, đau khu trú vùng bụng dưới bên phải, bụng cứng, kèm sốt, nôn liên tục, nôn ra máu, đi ngoài ra máu hoặc phân đen, hoặc ở phụ nữ có thai.",
+      "keywords": [
+        "dau bung",
+        "dau da day",
+        "dau quan bung",
+        "day hoi",
+        "tao bon",
+        "kho tieu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:rash",
+      "title": "Phát ban",
+      "text": "Phát ban có nhiều nguyên nhân: virus, dị ứng, côn trùng đốt hoặc kích ứng da. Giữ da sạch và khô, mặc đồ cotton thoáng, tránh gãi và tránh thứ nghi gây dị ứng. Không tự bôi thuốc có corticoid cho trẻ. Cần đi khám khi ban kèm sốt cao, ban xuất huyết không mất khi ấn, ban lan nhanh, phồng rộp, loét miệng, hoặc trẻ mệt li bì. Ban kèm sưng môi, sưng mặt hoặc khó thở là dấu hiệu cấp cứu.",
+      "keywords": [
+        "phat ban",
+        "noi ban",
+        "man do",
+        "ngua",
+        "noi me day",
+        "me day",
+        "ban do"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/measles",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:mild-allergy",
+      "title": "Dị ứng nhẹ",
+      "text": "Dị ứng nhẹ có thể gây ngứa, nổi mẩn, hắt hơi, chảy nước mắt. Hãy tránh tác nhân nghi ngờ (thức ăn, thuốc, phấn hoa, lông thú) và ghi lại để báo bác sĩ. Nếu nghi dị ứng thuốc, ngừng dùng thuốc đó và hỏi ngay bác sĩ hoặc dược sĩ. Gọi 115 ngay khi có sưng môi, lưỡi, mặt, khó thở, thở rít, chóng mặt, ngất hoặc nổi mẩn toàn thân nhanh sau khi ăn hoặc dùng thuốc: đó có thể là phản vệ.",
+      "keywords": [
+        "di ung",
+        "man ngua",
+        "hat hoi",
+        "phan ve",
+        "di ung thuoc",
+        "di ung thuc an"
+      ],
+      "sourceName": "Bộ Y tế",
+      "sourceUrl": "https://moh.gov.vn",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:hypertension-monitoring",
+      "title": "Theo dõi tăng huyết áp",
+      "text": "Tăng huyết áp thường không có triệu chứng nên cần đo huyết áp định kỳ. Khi đo: ngồi nghỉ vài phút, không hút thuốc hay uống cà phê trước đó, đo ở cùng một tay và ghi lại kết quả. Ăn nhạt, nhiều rau quả, hạn chế rượu bia, không hút thuốc, vận động đều đặn và giữ cân nặng hợp lý giúp kiểm soát huyết áp. Uống thuốc huyết áp đều đặn theo đơn; không tự ngưng hay đổi thuốc. Cấp cứu khi huyết áp rất cao kèm đau đầu dữ dội, đau ngực, khó thở, yếu liệt, nói khó hoặc nhìn mờ.",
+      "keywords": [
+        "huyet ap",
+        "tang huyet ap",
+        "cao huyet ap",
+        "do huyet ap",
+        "tang ha"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/hypertension",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:diabetes-monitoring",
+      "title": "Theo dõi đái tháo đường",
+      "text": "Người đái tháo đường cần theo dõi đường huyết theo hướng dẫn của bác sĩ, ăn uống điều độ, hạn chế đồ ngọt và tinh bột tinh chế, vận động đều đặn và khám định kỳ mắt, thận, bàn chân. Dùng thuốc hoặc insulin đúng đơn; không tự thay đổi. Mang theo đồ ngọt phòng hạ đường huyết. Cần cấp cứu khi có dấu hiệu hạ đường huyết nặng (vã mồ hôi, run, lú lẫn, ngất) hoặc đường huyết rất cao kèm khát nhiều, nôn, thở nhanh, lơ mơ.",
+      "keywords": [
+        "dai thao duong",
+        "tieu duong",
+        "duong huyet",
+        "insulin",
+        "ha duong huyet"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/diabetes",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:child-vaccination",
+      "title": "Tiêm chủng cho trẻ",
+      "text": "Tiêm chủng đúng lịch giúp trẻ phòng nhiều bệnh nguy hiểm như sởi, ho gà, bạch hầu, uốn ván, viêm gan B. Hãy giữ sổ tiêm chủng và theo lịch của chương trình Tiêm chủng mở rộng hoặc tư vấn của cơ sở tiêm. Sau tiêm, ở lại theo dõi theo hướng dẫn của cơ sở tiêm; tại nhà tiếp tục theo dõi trẻ. Sốt nhẹ, quấy khóc, sưng đau chỗ tiêm có thể gặp và thường tự hết. Đưa trẻ đi khám ngay nếu sốt cao, co giật, khóc thét kéo dài, li bì, phát ban toàn thân hoặc khó thở. Lỡ lịch tiêm thì liên hệ cơ sở tiêm để được tiêm bù.",
+      "keywords": [
+        "tiem chung",
+        "tiem phong",
+        "vac xin",
+        "vacxin",
+        "mui tiem",
+        "lich tiem",
+        "tiem"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/immunization-coverage",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:medication-adherence",
+      "title": "Uống thuốc đúng giờ",
+      "text": "Uống thuốc đúng giờ, đủ ngày theo đơn giúp thuốc có hiệu quả. Đặt nhắc nhở, gắn việc uống thuốc với hoạt động hằng ngày và dùng hộp chia thuốc nếu cần. Đọc kỹ nhãn: uống trước hay sau ăn, có được nghiền hay không. Không tự ngưng thuốc khi thấy đỡ, đặc biệt với kháng sinh và thuốc bệnh mạn tính. Nếu gặp tác dụng phụ hoặc khó tuân thủ, hãy trao đổi với bác sĩ hoặc dược sĩ để được điều chỉnh.",
+      "keywords": [
+        "uong thuoc",
+        "lich thuoc",
+        "dung gio",
+        "nhac thuoc",
+        "tuan thu",
+        "quen uong"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/initiatives/medication-without-harm",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:missed-dose",
+      "title": "Khi quên một liều thuốc",
+      "text": "Khi quên một liều, đừng tự uống gấp đôi ở lần sau. Cách xử lý tùy từng loại thuốc và thời điểm nhớ ra, vì vậy hãy đọc tờ hướng dẫn trong hộp thuốc hoặc hỏi dược sĩ, bác sĩ. Với thuốc quan trọng như thuốc tim mạch, thuốc tiểu đường, thuốc tránh thai hay thuốc chống động kinh, nên hỏi ngay nhân viên y tế. Ghi lại lần quên để báo khi tái khám.",
+      "keywords": [
+        "quen lieu",
+        "quen uong",
+        "bo lieu",
+        "lo lieu",
+        "uong bu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/initiatives/medication-without-harm",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:medicine-storage",
+      "title": "Bảo quản thuốc",
+      "text": "Bảo quản thuốc ở nơi khô, mát, tránh ánh nắng trực tiếp và xa tầm tay trẻ em. Giữ thuốc trong vỏ hộp gốc để biết tên, hạn dùng và hướng dẫn. Một số thuốc như insulin, vắc xin hoặc siro đã mở cần bảo quản theo nhãn, có khi phải để tủ lạnh. Không dùng thuốc đã hết hạn, đổi màu, có mùi lạ. Không dùng chung thuốc kê đơn của người khác. Hỏi nhà thuốc về cách hủy thuốc thừa.",
+      "keywords": [
+        "bao quan thuoc",
+        "het han",
+        "tu thuoc",
+        "cat thuoc",
+        "thuoc cu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/initiatives/medication-without-harm",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:antibiotics",
+      "title": "Kháng sinh: không tự dùng",
+      "text": "Kháng sinh chỉ có tác dụng với nhiễm khuẩn, không có tác dụng với cảm lạnh, cúm hay phần lớn các trường hợp đau họng do virus. Chỉ dùng kháng sinh khi bác sĩ kê đơn, dùng đủ thời gian theo đơn, không để dành dùng lần sau và không đưa cho người khác. Dùng kháng sinh bừa bãi làm vi khuẩn kháng thuốc, khiến bệnh khó chữa hơn cho cả gia đình và cộng đồng.",
+      "keywords": [
+        "khang sinh",
+        "amoxicillin",
+        "khang thuoc",
+        "nhiem khuan"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/antimicrobial-resistance",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:child-nutrition",
+      "title": "Dinh dưỡng cho trẻ nhỏ",
+      "text": "Bú mẹ hoàn toàn trong sáu tháng đầu và tiếp tục bú mẹ đến hai tuổi hoặc lâu hơn là khuyến nghị của WHO. Từ sáu tháng, bắt đầu cho ăn dặm với thức ăn mềm, đa dạng (tinh bột, đạm, rau, trái cây, dầu mỡ), tăng dần độ đặc và số bữa. Không thêm muối, đường vào đồ ăn của trẻ dưới một tuổi, hạn chế đồ uống có đường. Rửa tay và giữ vệ sinh khi chuẩn bị thức ăn. Khi trẻ chậm tăng cân, biếng ăn kéo dài, hãy đưa trẻ đi khám dinh dưỡng.",
+      "keywords": [
+        "dinh duong",
+        "an dam",
+        "bu me",
+        "sua me",
+        "bieng an",
+        "an uong",
+        "che do an"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:sleep",
+      "title": "Giấc ngủ",
+      "text": "Ngủ đủ giấc giúp trẻ phát triển và người lớn giữ sức khỏe. Giữ giờ đi ngủ và thức dậy đều đặn, phòng ngủ yên tĩnh, tối và thoáng, tránh màn hình trước khi ngủ, hạn chế cà phê vào buổi chiều. Trẻ sơ sinh nên được đặt ngủ ngửa trên mặt phẳng chắc, không có gối mềm hay chăn dày quanh mặt. Nên đi khám khi mất ngủ kéo dài, ngáy to kèm ngừng thở khi ngủ, buồn ngủ quá mức ban ngày, hoặc trẻ ngủ li bì bất thường.",
+      "keywords": [
+        "giac ngu",
+        "mat ngu",
+        "kho ngu",
+        "ngu",
+        "ngay",
+        "thuc dem"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/publications/i/item/9789241550536",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:when-to-see-doctor",
+      "title": "Khi nào cần đi khám",
+      "text": "Nên đi khám khi triệu chứng kéo dài hoặc nặng dần, khi điều trị tại nhà không đỡ, khi có bệnh mạn tính kèm triệu chứng mới, hoặc khi bạn lo lắng. Trẻ dưới 3 tháng tuổi bị sốt, phụ nữ có thai, người cao tuổi và người có bệnh nền nên được khám sớm hơn. Khi đi khám, mang theo danh sách thuốc đang dùng, sổ tiêm chủng và ghi chú diễn biến triệu chứng. Có thể đặt lịch khám qua ứng dụng.",
+      "keywords": [
+        "di kham",
+        "kham benh",
+        "bac si",
+        "dat lich",
+        "kham",
+        "benh vien",
+        "phong kham"
+      ],
+      "sourceName": "Bộ Y tế",
+      "sourceUrl": "https://moh.gov.vn",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:emergency-signs",
+      "title": "Dấu hiệu cần cấp cứu",
+      "text": "Gọi 115 hoặc đến cơ sở y tế gần nhất ngay khi có: khó thở, tím tái, đau ngực dữ dội, co giật, bất tỉnh hoặc lơ mơ khó đánh thức, yếu liệt hoặc méo miệng, nói khó đột ngột, chảy máu nhiều không cầm được, bỏng rộng, sưng môi lưỡi kèm khó thở sau khi ăn hoặc dùng thuốc, trẻ nhỏ sốt cao li bì, hoặc có ý định tự hại. Trong lúc chờ, giữ bình tĩnh, không cho người bất tỉnh ăn uống và làm theo hướng dẫn của tổng đài.",
+      "keywords": [
+        "cap cuu",
+        "115",
+        "kho tho",
+        "co giat",
+        "bat tinh",
+        "dau nguc",
+        "dot quy",
+        "nguy hiem"
+      ],
+      "sourceName": "Bộ Y tế",
+      "sourceUrl": "https://moh.gov.vn",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:minor-burn",
+      "title": "Sơ cứu bỏng nhẹ",
+      "text": "Với bỏng nhẹ: ngay lập tức để vùng bỏng dưới vòi nước mát (không dùng đá lạnh) trong khoảng hai mươi phút, tháo nhẫn, đồng hồ trước khi sưng. Không bôi kem đánh răng, nước mắm, mỡ hay bất kỳ chất gì lên vết bỏng; không chọc vỡ bóng nước. Che vết bỏng bằng gạc sạch. Đi khám ngay khi bỏng rộng, bỏng sâu, bỏng ở mặt, bàn tay, bộ phận sinh dục, bỏng do điện hay hóa chất, hoặc bỏng ở trẻ nhỏ và người già.",
+      "keywords": [
+        "bong",
+        "bong nuoc soi",
+        "bong lua",
+        "phong rop",
+        "so cuu bong"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/burns",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:minor-wound",
+      "title": "Sơ cứu vết thương nhỏ",
+      "text": "Rửa tay sạch, rửa vết thương dưới vòi nước sạch hoặc nước muối sinh lý, lấy bỏ dị vật nhỏ trên bề mặt. Ép nhẹ bằng gạc sạch để cầm máu, sau đó che lại. Theo dõi dấu hiệu nhiễm trùng: sưng, nóng, đỏ, đau tăng, chảy mủ, sốt. Cần đi khám khi vết thương sâu, rộng, chảy máu không cầm, do vật bẩn hoặc gỉ sét đâm, do động vật cắn, hoặc khi chưa rõ đã tiêm phòng uốn ván.",
+      "keywords": [
+        "vet thuong",
+        "dut tay",
+        "tray xuoc",
+        "chay mau",
+        "bi cat",
+        "cho can",
+        "so cuu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/injuries-and-violence",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:nosebleed",
+      "title": "Chảy máu cam",
+      "text": "Khi chảy máu cam: ngồi thẳng, hơi cúi người về trước, bóp chặt phần mềm của mũi và thở bằng miệng trong khoảng mười phút. Không ngửa đầu ra sau, không nhét giấy sâu vào mũi. Có thể chườm mát sống mũi. Cần đi khám khi máu chảy không cầm sau hai mươi phút, chảy nhiều, sau chấn thương đầu, kèm chảy máu ở nơi khác, hoặc tái diễn nhiều lần; đặc biệt ở người đang dùng thuốc chống đông.",
+      "keywords": [
+        "chay mau cam",
+        "chay mau mui",
+        "mau cam"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/injuries-and-violence",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:heat-stroke",
+      "title": "Say nắng, say nóng",
+      "text": "Khi trời nóng: uống nước đều đặn kể cả khi chưa khát, mặc đồ sáng màu thoáng mát, tránh nắng gắt buổi trưa và không để trẻ trong xe đóng kín. Khi có dấu hiệu say nóng (mệt, chóng mặt, buồn nôn, ra nhiều mồ hôi), đưa người vào chỗ mát, nới quần áo, làm mát bằng khăn ướt và cho uống nước từng ngụm. Gọi 115 khi người bệnh lú lẫn, ngất, co giật, da nóng khô hoặc thân nhiệt rất cao.",
+      "keywords": [
+        "say nang",
+        "say nong",
+        "nang nong",
+        "soc nhiet",
+        "nong buc"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:elderly-dehydration",
+      "title": "Mất nước ở người cao tuổi",
+      "text": "Người cao tuổi thường ít cảm thấy khát nên dễ bị mất nước, nhất là khi trời nóng, sốt, tiêu chảy hoặc đang dùng thuốc lợi tiểu. Nhắc uống nước đều trong ngày, ăn thêm canh, súp, trái cây. Dấu hiệu mất nước: miệng khô, tiểu ít và sẫm màu, mệt, chóng mặt khi đứng dậy, lú lẫn. Không tự thay đổi thuốc lợi tiểu hay thuốc huyết áp. Đưa đi khám khi lú lẫn, ngất, không uống được hoặc tiểu rất ít.",
+      "keywords": [
+        "nguoi gia",
+        "nguoi cao tuoi",
+        "ong ba",
+        "mat nuoc",
+        "uong nuoc",
+        "loi tieu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/ageing-and-health",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:mental-health",
+      "title": "Sức khỏe tinh thần",
+      "text": "Căng thẳng, buồn bã hay lo âu là cảm xúc thường gặp. Ngủ đủ, vận động, giữ liên lạc với người thân, chia sẻ với người tin cậy và hạn chế rượu bia giúp tinh thần ổn định hơn. Khi buồn chán, mất hứng thú, mất ngủ hoặc lo âu kéo dài trên hai tuần và ảnh hưởng tới sinh hoạt, hãy tìm gặp bác sĩ hoặc chuyên gia tâm lý. Nếu bạn hoặc người thân có ý nghĩ tự hại, hãy gọi 115 hoặc đến cơ sở y tế ngay và không để người đó ở một mình.",
+      "keywords": [
+        "cang thang",
+        "stress",
+        "lo au",
+        "tram cam",
+        "buon",
+        "tam ly",
+        "suc khoe tinh than",
+        "tu hai"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/depression",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:pregnancy-checkups",
+      "title": "Khám thai: khi nào cần đi khám",
+      "text": "Phụ nữ mang thai nên khám thai định kỳ theo lịch của cơ sở y tế, bổ sung vi chất theo chỉ định, ăn uống đủ chất, nghỉ ngơi hợp lý và không tự dùng thuốc, kể cả thuốc không kê đơn hay thảo dược, khi chưa hỏi bác sĩ. Đi khám ngay khi ra máu âm đạo, đau bụng nhiều, đau đầu dữ dội, nhìn mờ, phù mặt và tay, sốt, ra nước âm đạo, hoặc thai máy giảm rõ.",
+      "keywords": [
+        "mang thai",
+        "co thai",
+        "bau",
+        "kham thai",
+        "thai nghen",
+        "thai phu"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/maternal-mortality",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:child-oral-health",
+      "title": "Răng miệng của trẻ",
+      "text": "Làm sạch nướu cho trẻ từ khi chưa mọc răng và chải răng ngày hai lần khi răng đã mọc, dùng kem đánh răng có fluor với lượng phù hợp lứa tuổi và giám sát trẻ khi chải. Hạn chế đồ ngọt, nước ngọt và không cho trẻ ngủ khi đang ngậm bình sữa. Đưa trẻ khám răng định kỳ. Đi khám khi trẻ đau răng, sưng nướu, sưng má, sốt kèm đau răng hoặc răng đổi màu.",
+      "keywords": [
+        "rang",
+        "sau rang",
+        "danh rang",
+        "rang mieng",
+        "moc rang",
+        "dau rang"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/oral-health",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:child-growth",
+      "title": "Cân nặng và chiều cao của trẻ",
+      "text": "Theo dõi cân nặng, chiều cao định kỳ và so với biểu đồ tăng trưởng chuẩn của WHO giúp phát hiện sớm suy dinh dưỡng hoặc thừa cân. Điều quan trọng là xu hướng tăng đều theo thời gian, không phải một lần đo. Đo vào cùng thời điểm trong ngày, cùng loại cân và ghi lại vào hồ sơ. Đưa trẻ đi khám khi trẻ đứng cân hoặc sụt cân, chậm lớn rõ so với các lần trước, hoặc tăng cân quá nhanh.",
+      "keywords": [
+        "can nang",
+        "chieu cao",
+        "tang truong",
+        "suy dinh duong",
+        "thua can",
+        "beo phi",
+        "cham lon"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/tools/child-growth-standards",
+      "reviewedAt": "2026-12-19"
+    },
+    {
+      "ref": "kb:handwashing-hygiene",
+      "title": "Rửa tay và vệ sinh phòng bệnh",
+      "text": "Rửa tay bằng xà phòng và nước sạch là cách đơn giản để phòng tiêu chảy, cúm và nhiều bệnh nhiễm trùng. Rửa tay trước khi ăn, trước khi chuẩn bị thức ăn, sau khi đi vệ sinh, sau khi thay tã cho trẻ và sau khi ho, hắt hơi. Che miệng khi ho, đeo khẩu trang khi bị bệnh đường hô hấp, ăn chín uống sôi và giữ nhà cửa thông thoáng.",
+      "keywords": [
+        "rua tay",
+        "ve sinh",
+        "phong benh",
+        "lay nhiem",
+        "khau trang"
+      ],
+      "sourceName": "WHO",
+      "sourceUrl": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease",
+      "reviewedAt": "2026-12-19"
+    }
+  ]
+}
