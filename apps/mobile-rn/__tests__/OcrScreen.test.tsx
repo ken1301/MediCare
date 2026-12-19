@@ -1,10 +1,14 @@
 import { prescriptionStore } from '../src/auth/session';
 import { getHealthProfileById } from '../src/api/healthProfile';
 import React from 'react';
+import { Image } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { createMedication } from '../src/api/medication';
 import { parseOcrText } from '../src/api/ocr';
-import { scanPrescriptionText } from '../src/native/ocrScanner';
+import {
+  scanPrescriptionText,
+  type ScanResult,
+} from '../src/native/ocrScanner';
 import { OcrScreen } from '../src/screens/OcrScreen';
 import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
@@ -28,6 +32,20 @@ Ngày uống 2 lần, mỗi lần 1 viên, sau ăn
 2. Vitamin D3 400IU
 Nhỏ giọt
 Dùng thuốc trong 5 ngày.`;
+
+function scanResult(
+  text = SCAN,
+  overrides: Partial<ScanResult> = {},
+): ScanResult {
+  return {
+    text,
+    imageUri: null,
+    lineCount: text.split('\n').length,
+    meanConfidence: 0.9,
+    blurScore: 200,
+    ...overrides,
+  };
+}
 
 type Renderer = ReactTestRenderer.ReactTestRenderer;
 
@@ -55,11 +73,15 @@ async function press(renderer: Renderer, accessibilityLabel: string) {
   });
 }
 
+const UNSURE = ', cần kiểm tra lại';
+
+/** A field keeps its label; an unsure one only adds UNSURE to it. */
 function input(renderer: Renderer, accessibilityLabel: string) {
   return renderer.root
     .findAll(
       node =>
-        node.props.accessibilityLabel === accessibilityLabel &&
+        (node.props.accessibilityLabel === accessibilityLabel ||
+          node.props.accessibilityLabel === accessibilityLabel + UNSURE) &&
         typeof node.props.onChangeText === 'function',
     )
     .at(-1)!;
@@ -89,7 +111,7 @@ beforeEach(() => {
 });
 
 it('splits a scan into cards and blocks saving until each one is reviewed', async () => {
-  jest.mocked(scanPrescriptionText).mockResolvedValue(SCAN);
+  jest.mocked(scanPrescriptionText).mockResolvedValue(scanResult());
   jest.mocked(createMedication).mockResolvedValue({} as never);
   const onDone = jest.fn();
   const renderer = await render({ onDone });
@@ -306,4 +328,227 @@ it('rechecks access after restart and reuses only the interrupted line key', asy
   expect(calls[2][4]).toBeTruthy();
   expect(vault).toBeNull();
   await ReactTestRenderer.act(async () => next.unmount());
+});
+
+describe('scan quality warning', () => {
+  it('warns about a blurry scan and lets the user continue', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { blurScore: 20 }));
+    const renderer = await render({});
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(true);
+    expect(
+      hasText(renderer, 'Đặt toa trên mặt phẳng, đủ sáng, chụp thẳng.'),
+    ).toBe(true);
+    expect(
+      renderer.root.findAll(
+        node => node.props.accessibilityLabel === 'Tên thuốc (thuốc 1)',
+      ),
+    ).toHaveLength(0);
+
+    await press(renderer, 'Vẫn tiếp tục với ảnh này');
+    expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(false);
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Amoxicillin 250mg',
+    );
+  });
+
+  it('retake scans again with the same source', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValueOnce(scanResult(SCAN, { lineCount: 2 }))
+      .mockResolvedValueOnce(scanResult());
+    const renderer = await render({});
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(hasText(renderer, 'Đọc được quá ít chữ.')).toBe(true);
+
+    await press(renderer, 'Chụp lại ảnh toa thuốc');
+    expect(scanPrescriptionText).toHaveBeenCalledTimes(2);
+    expect(scanPrescriptionText).toHaveBeenNthCalledWith(2, 'camera');
+    expect(hasText(renderer, 'Đọc được quá ít chữ.')).toBe(false);
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Amoxicillin 250mg',
+    );
+  });
+
+  it('hides the cards of the previous photo while a warning waits', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValueOnce(scanResult())
+      .mockResolvedValueOnce(
+        scanResult('1. Cefuroxim 250mg\n1 viên x 2 lần/ngày', {
+          blurScore: 10,
+        }),
+      );
+    const renderer = await render({});
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Amoxicillin 250mg',
+    );
+
+    await press(renderer, 'Chọn ảnh toa thuốc từ thư viện');
+    expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(true);
+    expect(
+      renderer.root.findAll(
+        node => node.props.accessibilityLabel === 'Lưu các thuốc đã xác nhận',
+      ),
+    ).toHaveLength(0);
+    expect(hasText(renderer, 'Amoxicillin 250mg')).toBe(false);
+
+    await press(renderer, 'Vẫn tiếp tục với ảnh này');
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Cefuroxim 250mg',
+    );
+  });
+
+  it('names low confidence separately', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { meanConfidence: 0.4 }));
+    const renderer = await render({});
+
+    await press(renderer, 'Chọn ảnh toa thuốc từ thư viện');
+    expect(hasText(renderer, 'Chữ trên ảnh khó đọc.')).toBe(true);
+  });
+
+  it('good scan shows cards directly', async () => {
+    jest.mocked(scanPrescriptionText).mockResolvedValue(scanResult());
+    const renderer = await render({});
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(hasText(renderer, 'Đặt toa trên mặt phẳng')).toBe(false);
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Amoxicillin 250mg',
+    );
+  });
+});
+
+describe('fields to check again', () => {
+  it('marks only the unsure field and clears the mark once edited', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(
+        scanResult(
+          '1. Amoxicillin 250mg\nNgày uống 2 lần, dùng 5 ngày\nBác sĩ: A',
+        ),
+      );
+    const renderer = await render({});
+    await press(renderer, 'Chụp ảnh toa thuốc');
+
+    const dose = () => input(renderer, 'Liều mỗi lần (thuốc 1)');
+    expect(dose().props.accessibilityLabel).toBe(
+      'Liều mỗi lần (thuốc 1)' + UNSURE,
+    );
+    expect(hasText(renderer, 'Kiểm tra lại')).toBe(true);
+    expect(
+      input(renderer, 'Tên thuốc (thuốc 1)').props.accessibilityLabel,
+    ).toBe('Tên thuốc (thuốc 1)');
+    expect(
+      input(renderer, 'Số ngày dùng (thuốc 1)').props.accessibilityLabel,
+    ).toBe('Số ngày dùng (thuốc 1)');
+
+    await change(renderer, 'Liều mỗi lần (thuốc 1)', '1 viên');
+    expect(dose().props.accessibilityLabel).toBe('Liều mỗi lần (thuốc 1)');
+    expect(hasText(renderer, 'Kiểm tra lại')).toBe(false);
+  });
+});
+
+describe('source photo on the review screen', () => {
+  const PHOTO = 'file:///cache/ocr/prescription_1.jpg';
+  const photoButtons = (renderer: Renderer) =>
+    renderer.root.findAll(
+      node =>
+        node.props.accessibilityLabel === 'Ảnh toa gốc, chạm để phóng to' &&
+        typeof node.props.onPress === 'function',
+    );
+  const savedDraft = (extra: object) =>
+    JSON.stringify({
+      batchId: 'rn-ocr-1-abc',
+      items: [
+        {
+          key: 1,
+          status: 'pending',
+          draft: {
+            medicineName: 'Amoxicillin 250mg',
+            dosage: '1 viên',
+            doseQuantity: 1,
+            doseUnit: 'TABLET',
+            timesPerDay: 2,
+            asNeeded: false,
+            timeSlots: ['08:00', '20:00'],
+            durationDays: 5,
+            notes: '',
+            needsReview: false,
+          },
+        },
+      ],
+      date: todayLocalIsoDate(),
+      nextKey: 2,
+      ...extra,
+    });
+  function vaultWith(initial: string | null) {
+    const box = { value: initial };
+    jest.mocked(prescriptionStore).mockReturnValue({
+      load: async () => box.value ?? undefined,
+      save: async value => {
+        box.value = value;
+      },
+    });
+    jest.mocked(getHealthProfileById).mockResolvedValue({ id: 7 } as never);
+    return box;
+  }
+
+  it('shows the scanned photo above the cards and keeps it in the draft', async () => {
+    const box = vaultWith(null);
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { imageUri: PHOTO }));
+    const renderer = await render({ userId: 12 });
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(photoButtons(renderer)).toHaveLength(1);
+    await ReactTestRenderer.act(
+      () => new Promise(resolve => setTimeout(resolve, 300)),
+    );
+    expect(JSON.parse(box.value!).imageUri).toBe(PHOTO);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('shows the photo again when a draft is restored', async () => {
+    vaultWith(savedDraft({ imageUri: PHOTO }));
+    const renderer = await render({ userId: 12 });
+
+    expect(hasText(renderer, 'Đã khôi phục đơn đang nhập')).toBe(true);
+    expect(photoButtons(renderer)).toHaveLength(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('an older draft without a photo still saves', async () => {
+    vaultWith(savedDraft({}));
+    jest.mocked(createMedication).mockResolvedValue({} as never);
+    const renderer = await render({ userId: 12 });
+
+    expect(photoButtons(renderer)).toHaveLength(0);
+    await press(renderer, 'Lưu các thuốc đã xác nhận');
+    expect(createMedication).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('cards still save when the stored photo can no longer be read', async () => {
+    vaultWith(savedDraft({ imageUri: PHOTO }));
+    jest.mocked(createMedication).mockResolvedValue({} as never);
+    const renderer = await render({ userId: 12 });
+
+    const thumbnail = photoButtons(renderer)[0].findByType(Image);
+    await ReactTestRenderer.act(async () => {
+      thumbnail.props.onError({ nativeEvent: { error: 'gone' } });
+    });
+    expect(photoButtons(renderer)).toHaveLength(0);
+    await press(renderer, 'Lưu các thuốc đã xác nhận');
+    expect(createMedication).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 });
