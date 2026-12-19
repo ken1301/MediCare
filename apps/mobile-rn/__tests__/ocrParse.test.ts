@@ -445,6 +445,30 @@ describe('fields the parser is unsure about', () => {
     expect(draft.uncertainFields).toEqual([]);
   });
 
+  it('marks a dose the AI wrote as a whole instruction', () => {
+    const draft = draftFromAi({
+      medicineName: 'Amoxicillin 250mg',
+      dosage: '2 lần/ngày, mỗi lần 1 viên',
+      frequency: 'TWICE_DAILY',
+      timesPerDay: 2,
+      durationDays: 5,
+    } as never);
+    expect(draft.uncertainFields).toEqual(['dose']);
+  });
+
+  it('trusts a half tablet or a volume the AI read', () => {
+    for (const dosage of ['1/2 viên', '5 ml', '1 viên nang']) {
+      const draft = draftFromAi({
+        medicineName: 'Amoxicillin 250mg',
+        dosage,
+        frequency: 'TWICE_DAILY',
+        timesPerDay: 2,
+        durationDays: 5,
+      } as never);
+      expect(draft.uncertainFields).toEqual([]);
+    }
+  });
+
   it('reads a long listed name as certain', () => {
     expect(
       uncertainFieldsFor(

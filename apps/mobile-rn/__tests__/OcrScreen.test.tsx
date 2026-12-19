@@ -404,6 +404,23 @@ describe('scan quality warning', () => {
     );
   });
 
+  it('splitting the fixed text closes the warning and shows the cards', async () => {
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { blurScore: 20 }));
+    const renderer = await render({});
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(true);
+    await change(renderer, 'Nội dung toa thuốc', '1. Cefuroxim 250mg\n1 viên x 2 lần/ngày');
+    await press(renderer, 'Tách danh sách thuốc');
+
+    expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(false);
+    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
+      'Cefuroxim 250mg',
+    );
+  });
+
   it('names low confidence separately', async () => {
     jest
       .mocked(scanPrescriptionText)
@@ -514,6 +531,38 @@ describe('source photo on the review screen', () => {
       () => new Promise(resolve => setTimeout(resolve, 300)),
     );
     expect(JSON.parse(box.value!).imageUri).toBe(PHOTO);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('a small fix to the scanned text keeps the photo', async () => {
+    vaultWith(null);
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { imageUri: PHOTO }));
+    const renderer = await render({ userId: 12 });
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    await change(renderer, 'Nội dung toa thuốc', SCAN.replace('250mg', '500mg'));
+    await press(renderer, 'Tách danh sách thuốc');
+    expect(photoButtons(renderer)).toHaveLength(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('pasting a different prescription drops the old photo', async () => {
+    const box = vaultWith(null);
+    jest
+      .mocked(scanPrescriptionText)
+      .mockResolvedValue(scanResult(SCAN, { imageUri: PHOTO }));
+    const renderer = await render({ userId: 12 });
+
+    await press(renderer, 'Chụp ảnh toa thuốc');
+    await change(renderer, 'Nội dung toa thuốc', '1. Cefuroxim 500mg\nNgày 2 lần, mỗi lần 1 viên, 7 ngày');
+    await press(renderer, 'Tách danh sách thuốc');
+    expect(photoButtons(renderer)).toHaveLength(0);
+    await ReactTestRenderer.act(
+      () => new Promise(resolve => setTimeout(resolve, 300)),
+    );
+    expect(JSON.parse(box.value!).imageUri ?? null).toBeNull();
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

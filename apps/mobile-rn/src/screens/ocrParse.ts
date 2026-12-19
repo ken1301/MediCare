@@ -41,6 +41,9 @@ export type OcrDraft = {
 
 export type UncertainField = 'name' | 'dose' | 'timesPerDay' | 'duration';
 
+/** "1 viên", "1/2 viên", "5 ml", "1 viên nang": a number and a unit word, nothing else. */
+const BARE_DOSE = /^\s*(?:\d+(?:[.,]\d+)?|\d+\/\d+|½)\s*[\p{L}]+(?:\s[\p{L}]+)?\s*$/u;
+
 /** Which parsed fields deserve a second look on the review card. */
 export function uncertainFieldsFor(
   draft: OcrDraft,
@@ -50,8 +53,9 @@ export function uncertainFieldsFor(
   if (!matchedCatalog || draft.medicineName.trim().length < 4) {
     fields.push('name');
   }
-  // The device parser fills both or neither; the AI only gives text.
-  if (draft.doseQuantity === undefined && !draft.dosage.trim()) {
+  // The device parser fills both or neither. The AI only gives text, often the whole
+  // instruction ("2 lần/ngày, mỗi lần 1 viên"): only a bare amount is trusted.
+  if (draft.doseQuantity === undefined && !BARE_DOSE.test(draft.dosage)) {
     fields.push('dose');
   }
   if (draft.needsReview) {

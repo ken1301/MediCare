@@ -34,3 +34,26 @@ export function assessScanQuality(
   }
   return 'ok';
 }
+
+/**
+ * True when one edit replaced most of the text, as a paste over it or clearing it does.
+ * A typo fix changes a few characters and keeps the rest, so the photo still matches.
+ */
+export function replacesMostOf(previous: string, next: string): boolean {
+  if (!next.trim()) {
+    return true;
+  }
+  let start = 0;
+  const shorter = Math.min(previous.length, next.length);
+  while (start < shorter && previous[start] === next[start]) {
+    start++;
+  }
+  let end = 0;
+  while (
+    end < shorter - start &&
+    previous[previous.length - 1 - end] === next[next.length - 1 - end]
+  ) {
+    end++;
+  }
+  return start + end < previous.length / 2;
+}

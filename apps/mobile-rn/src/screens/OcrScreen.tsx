@@ -50,7 +50,11 @@ import {
   type OcrDraft,
   type UncertainField,
 } from './ocrParse';
-import { assessScanQuality, type ScanQuality } from './ocrQuality';
+import {
+  assessScanQuality,
+  replacesMostOf,
+  type ScanQuality,
+} from './ocrQuality';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
 
@@ -213,6 +217,8 @@ export function OcrScreen({
     );
     setHasSplit(true);
     setShowProblems(false);
+    // New cards replace whatever photo was waiting behind a quality warning.
+    setPendingScan(null);
   }
 
   async function scan(source: 'camera' | 'gallery') {
@@ -544,9 +550,14 @@ export function OcrScreen({
                 autoCorrect={false}
                 multiline
                 spellCheck={false}
-                onChangeText={value =>
-                  setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH))
-                }
+                onChangeText={value => {
+                  // A paste over the scanned text is another prescription: its cards
+                  // must not show the old photo as "the paper".
+                  if (imageUri && replacesMostOf(rawText, value)) {
+                    setImageUri(null);
+                  }
+                  setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH));
+                }}
                 placeholder={
                   '1. Paracetamol 500mg  10 viên\nNgày uống 2 lần, mỗi lần 1 viên'
                 }
