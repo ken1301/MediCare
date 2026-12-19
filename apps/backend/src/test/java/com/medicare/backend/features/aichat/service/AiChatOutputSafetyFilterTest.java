@@ -91,6 +91,52 @@ class AiChatOutputSafetyFilterTest {
     }
 
     @Test
+    void summaryWithADoseIsReplacedToo() {
+        // The app shows the summary above every answer, and the AI service falls back to the raw reply.
+        ValidatedChatV2Output in = new ValidatedChatV2Output("Nghỉ ngơi đủ.", structured(
+                "Cho bé uống 250mg paracetamol mỗi 6 giờ.", List.of(), List.of()), List.of());
+        ValidatedChatV2Output out = filter.filter(in, null);
+        assertEquals(DOSE_REPLACEMENT, out.structured().summary());
+        assertEquals("Nghỉ ngơi đủ.", out.reply());
+        assertEquals(Boolean.TRUE, out.structured().safety().outputFiltered());
+    }
+
+    @Test
+    void unsafeFollowUpQuestionsAreDropped() {
+        // Follow-up questions become tappable chips, so a dose in one would be sent back as a prompt.
+        ValidatedChatV2Output in = new ValidatedChatV2Output("Nghỉ ngơi đủ.", structured(
+                "Tóm tắt.", List.of(), List.of("Có nên cho bé uống 5ml siro không?", "Bé sốt bao lâu rồi?")), List.of());
+        ValidatedChatV2Output out = filter.filter(in, null);
+        assertEquals(List.of("Bé sốt bao lâu rồi?"), out.structured().followUpQuestions());
+    }
+
+    @Test
+    void keepsReadBackOfQuantityAndUnitFromTheRealFactFormat() {
+        AiChatProfileContext context = new AiChatProfileContext("subject", Instant.EPOCH, List.of(
+                new AiChatContextFact("profile:medication:1", AiChatDataCategory.MEDICATION_SCHEDULE,
+                        "Saved medication schedule",
+                        "name=Amoxicillin; dosage=250mg; quantity=1.00; unit=TABLET; frequency=TWICE_DAILY; times=08:00, 20:00",
+                        Instant.EPOCH)));
+        ValidatedChatV2Output in = reply("Theo hồ sơ, bé uống 1 viên Amoxicillin 250mg lúc 08:00.");
+        assertSame(in, filter.filter(in, context));
+    }
+
+    @Test
+    void savedQuantityDoesNotCoverADifferentAmount() {
+        AiChatProfileContext context = new AiChatProfileContext("subject", Instant.EPOCH, List.of(
+                new AiChatContextFact("profile:medication:1", AiChatDataCategory.MEDICATION_SCHEDULE,
+                        "Saved medication schedule", "name=Amoxicillin; dosage=250mg; quantity=1; unit=TABLET",
+                        Instant.EPOCH)));
+        assertEquals(DOSE_REPLACEMENT, filter.filter(reply("Bé có thể uống 2 viên."), context).reply());
+    }
+
+    @Test
+    void conditionalWordFarBeforeTheClaimDoesNotExemptIt() {
+        ValidatedChatV2Output out = filter.filter(reply("Sau khi nghe bạn mô tả, bạn bị viêm phổi."), null);
+        assertEquals(DIAGNOSIS_REPLACEMENT, out.reply());
+    }
+
+    @Test
     void classifiesSentences() {
         assertEquals(AiChatOutputSafetyFilter.Kind.DOSE,
                 AiChatOutputSafetyFilter.classify("Cho bé uống 5ml siro.", Set.of()).orElseThrow());
@@ -106,8 +152,12 @@ class AiChatOutputSafetyFilterTest {
     }
 
     private static ChatV2StructuredResponse structured(List<String> advice) {
-        return new ChatV2StructuredResponse("chat.v2", "general_health", "Tóm tắt.", advice, "low",
-                List.of(), List.of("track_symptom"),
+        return structured("Tóm tắt.", advice, List.of());
+    }
+
+    private static ChatV2StructuredResponse structured(String summary, List<String> advice, List<String> followUps) {
+        return new ChatV2StructuredResponse("chat.v2", "general_health", summary, advice, "low",
+                followUps, List.of("track_symptom"),
                 new ChatV2SafetyResponse(false, false, "AI không thay thế bác sĩ."), List.of());
     }
 }

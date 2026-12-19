@@ -6,6 +6,7 @@ import com.medicare.backend.features.aichat.dto.response.ChatV2StructuredRespons
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -45,8 +46,16 @@ public class AiChatOutputSafetyFilter {
     private static final Pattern ASK_PROFESSIONAL = Pattern.compile("\\bhoi (?:bac si|duoc si)\\b");
     private static final Pattern DIAGNOSIS = Pattern.compile(
             "\\b(?:ban bi|ban mac|chac chan la|chan doan la|day la benh)\\b");
-    // "Nếu bạn bị sốt…" is advice for a case, not a claim about the user.
-    private static final Pattern CONDITIONAL = Pattern.compile("\\b(?:neu|khi|truong hop|phong khi)\\b");
+    // "Nếu bạn bị sốt…" is advice for a case, not a claim about the user. The condition word must
+    // come right before the claim (at most two words between), so "Sau khi nghe…, bạn bị X" is a claim.
+    private static final Pattern CONDITIONAL = Pattern.compile(
+            "\\b(?:neu|khi|truong hop|phong khi)\\s+(?:\\S+\\s+){0,2}$");
+    // ProfileContextBuilder writes "quantity=1.00; unit=TABLET" for the amount of one dose.
+    private static final Pattern STORED_QUANTITY = Pattern.compile(
+            "quantity=(\\d+(?:[.,]\\d+)?);\\s*unit=([A-Z]+)");
+    private static final Map<String, String> UNIT_WORDS = Map.of(
+            "TABLET", "vien", "CAPSULE", "vien", "SACHET", "goi", "DROP", "giot", "ML", "ml",
+            "MG", "mg", "G", "g", "AMPOULE", "ong", "PUFF", "nhat", "SPRAY", "nhat");
 
     public ValidatedChatV2Output filter(ValidatedChatV2Output output, AiChatProfileContext profileContext) {
         Set<String> allowedDoses = storedDosePhrases(profileContext);
@@ -58,6 +67,24 @@ public class AiChatOutputSafetyFilter {
 
         ChatV2StructuredResponse structured = output.structured();
         List<String> advice = rewrite(structured.advice(), allowedDoses, counts);
+        // The app shows the summary above every answer, so it is checked like the reply.
+        String summary = structured.summary();
+        int beforeSummary = total(counts);
+        List<String> summarySentences = summary == null
+                ? List.of() : rewrite(splitSentences(summary), allowedDoses, counts);
+        if (total(counts) > beforeSummary) {
+            summary = String.join(" ", summarySentences);
+        }
+        // Follow-up questions become tappable chips: an unsafe one is dropped, not rewritten.
+        List<String> followUps = new ArrayList<>();
+        for (String question : structured.followUpQuestions() == null ? List.<String>of() : structured.followUpQuestions()) {
+            Optional<Kind> kind = question == null ? Optional.empty() : classify(question, allowedDoses);
+            if (kind.isPresent()) {
+                counts.merge(kind.get(), 1, Integer::sum);
+            } else {
+                followUps.add(question);
+            }
+        }
         if (counts.isEmpty()) {
             return output;
         }
@@ -78,10 +105,10 @@ public class AiChatOutputSafetyFilter {
         ChatV2StructuredResponse filtered = new ChatV2StructuredResponse(
                 structured.schemaVersion(),
                 structured.intent(),
-                structured.summary(),
+                summary,
                 List.copyOf(advice),
                 structured.riskLevel(),
-                structured.followUpQuestions(),
+                List.copyOf(followUps),
                 List.copyOf(actions),
                 structured.safety().withDecision(true, structured.safety().needsEmergency()).withOutputFiltered(),
                 structured.sourceRefs());
@@ -153,11 +180,27 @@ public class AiChatOutputSafetyFilter {
             while (amount.find()) {
                 phrases.add(phrase(amount));
             }
+            Matcher stored = STORED_QUANTITY.matcher(fact.value());
+            while (stored.find()) {
+                String word = UNIT_WORDS.get(stored.group(2));
+                if (word != null) {
+                    phrases.add(number(stored.group(1)) + word);
+                }
+            }
         }
         return phrases;
     }
 
+    private static int total(Map<Kind, Integer> counts) {
+        return counts.values().stream().mapToInt(Integer::intValue).sum();
+    }
+
     private static String phrase(Matcher amount) {
-        return amount.group(1).replace(',', '.') + amount.group(2);
+        return number(amount.group(1)) + amount.group(2);
+    }
+
+    /** "1.00", "1,0" and "1" are the same amount. */
+    private static String number(String raw) {
+        return new BigDecimal(raw.replace(',', '.')).stripTrailingZeros().toPlainString();
     }
 }
