@@ -37,6 +37,25 @@ class KnowledgeRetrieverTest {
     }
 
     @Test
+    void followUpKeepsTheTopicOfTheEarlierQuestion() {
+        // "người lớn" alone matches adult fever; the earlier turn says it is about diarrhoea.
+        assertTrue(retriever.retrieve("Còn người lớn thì sao?", "Trẻ bị tiêu chảy thì bù nước thế nào?").stream()
+                .anyMatch(entry -> entry.ref().equals("kb:diarrhoea-rehydration")));
+    }
+
+    @Test
+    void aNewTopicStillRanksAboveTheEarlierOne() {
+        List<KnowledgeEntry> found = retriever.retrieve("Bé bị chảy máu cam phải làm sao?", "Trẻ bị tiêu chảy thì bù nước thế nào?");
+        assertEquals("kb:nosebleed", found.get(0).ref());
+    }
+
+    @Test
+    void noEarlierQuestionBehavesAsBefore() {
+        assertEquals(retriever.retrieve("Bé nhà tôi bị sốt từ tối qua"),
+                retriever.retrieve("Bé nhà tôi bị sốt từ tối qua", null));
+    }
+
+    @Test
     void blankQuestionFindsNothing() {
         assertTrue(retriever.retrieve(" ").isEmpty());
     }

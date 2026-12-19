@@ -22,10 +22,22 @@ public class KnowledgeRetriever {
     }
 
     public List<KnowledgeEntry> retrieve(String message) {
+        return retrieve(message, null);
+    }
+
+    /**
+     * A follow-up such as "Còn người lớn thì sao?" names no topic of its own, so the user's
+     * previous question also counts, at half the weight of the current one: a new topic still
+     * ranks first.
+     */
+    public List<KnowledgeEntry> retrieve(String message, String previousUserMessage) {
         if (message == null || message.isBlank()) {
             return List.of();
         }
-        String text = " " + AiChatEmergencyGuard.fold(message).replaceAll("[^a-z0-9]+", " ").trim() + " ";
+        String text = keywordText(message);
+        String previous = previousUserMessage == null || previousUserMessage.isBlank()
+                ? null
+                : keywordText(previousUserMessage);
         List<Scored> scored = new ArrayList<>();
         List<KnowledgeEntry> entries = knowledgeBase.all();
         for (int index = 0; index < entries.size(); index++) {
@@ -33,7 +45,10 @@ public class KnowledgeRetriever {
             int score = 0;
             for (String keyword : entry.keywords()) {
                 if (text.contains(" " + keyword + " ")) {
-                    score++;
+                    score += 2;
+                }
+                if (previous != null && previous.contains(" " + keyword + " ")) {
+                    score += 1;
                 }
             }
             if (score >= 1) {
@@ -45,6 +60,10 @@ public class KnowledgeRetriever {
                 .limit(MAX_RESULTS)
                 .map(Scored::entry)
                 .toList();
+    }
+
+    private static String keywordText(String value) {
+        return " " + AiChatEmergencyGuard.fold(value).replaceAll("[^a-z0-9]+", " ").trim() + " ";
     }
 
     private record Scored(KnowledgeEntry entry, int score, int order) {

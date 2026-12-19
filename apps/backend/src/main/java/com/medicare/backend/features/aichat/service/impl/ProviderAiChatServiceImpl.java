@@ -146,7 +146,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
 
             // The current turn is not stored yet, so it never appears in its own history.
             List<ChatV2HistoryTurn> history = historyFor(claim.conversationId());
-            List<KnowledgeEntry> knowledge = knowledgeRetriever.retrieve(message);
+            List<KnowledgeEntry> knowledge = knowledgeRetriever.retrieve(message, lastUserTurn(history));
             List<ChatV2KnowledgeSnippet> snippets = knowledge.stream()
                     .map(entry -> new ChatV2KnowledgeSnippet(entry.ref(), entry.title(), entry.text()))
                     .toList();
@@ -259,6 +259,15 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                 .build();
         validateResponseScope(response, request, claim.conversationId());
         return response;
+    }
+
+    private static String lastUserTurn(List<ChatV2HistoryTurn> history) {
+        for (int index = history.size() - 1; index >= 0; index--) {
+            if ("user".equals(history.get(index).role())) {
+                return history.get(index).content();
+            }
+        }
+        return null;
     }
 
     private List<ChatV2HistoryTurn> historyFor(Long sessionId) {

@@ -41,6 +41,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -336,6 +337,28 @@ class ProviderAiChatServiceImplTest {
                 org.mockito.ArgumentCaptor.forClass(List.class);
         verify(outputValidator).validate(any(), eq(ChatMode.GENERAL), any(), used.capture());
         assertEquals(sent.getValue().knowledgeSnippets().size(), used.getValue().size());
+    }
+
+    @Test
+    void followUpGetsKnowledgeFromTheLastUserTurn() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Còn người lớn thì sao?");
+        stubGeneralSendUpToGateway(request);
+        List<com.medicare.backend.features.aichat.entity.AiChatMessage> newestFirst = new java.util.ArrayList<>();
+        newestFirst.add(message("ASSISTANT", "Cho trẻ uống oresol từng ngụm nhỏ."));
+        newestFirst.add(message("USER", "Trẻ bị tiêu chảy thì bù nước thế nào?"));
+        when(messageRepository.findTop12BySessionIdOrderByCreatedAtDescIdDesc(81L)).thenReturn(newestFirst);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        service.sendMessage(request, "follow-up-key");
+
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        assertTrue(sent.getValue().knowledgeSnippets().stream()
+                .anyMatch(snippet -> snippet.ref().equals("kb:diarrhoea-rehydration")));
     }
 
     @Test
