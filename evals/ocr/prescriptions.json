@@ -1,0 +1,596 @@
+[
+  {
+    "id": "rx-01",
+    "note": "Đơn nhi đánh số, có dòng hành chính và lời dặn",
+    "text": "PHÒNG KHÁM NHI AN BÌNH\nĐƠN THUỐC\nHọ tên: Nguyễn Bé Na      Tuổi: 4\nChẩn đoán: Viêm họng cấp\n1. Amoxicillin 250mg          20 viên\n   Ngày uống 2 lần, mỗi lần 1 viên, sau ăn\n2. Paracetamol 250mg   10 gói\n   Uống 1 gói khi sốt trên 38,5 độ, cách nhau 4-6 giờ\n3. Siro ho Prospan 100ml     1 chai\n   Sáng 5ml, chiều 5ml, tối 5ml\nDùng thuốc trong 5 ngày.\nLời dặn: tái khám nếu sốt cao\nuống nhiều nước\nBác sĩ: Trần Minh",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      },
+      {
+        "medicineName": "Paracetamol 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": 5
+      },
+      {
+        "medicineName": "Siro ho Prospan 100ml",
+        "doseQuantity": 5,
+        "doseUnit": "ML",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-02",
+    "note": "Mất dấu hoàn toàn",
+    "text": "Cefuroxim 125mg\nNgay uong 3 lan moi lan 1 vien x 7 ngay",
+    "expected": [
+      {
+        "medicineName": "Cefuroxim 125mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 7
+      }
+    ]
+  },
+  {
+    "id": "rx-03",
+    "note": "Không đọc được số lần",
+    "text": "1. Vitamin D3 400IU\nNhỏ giọt",
+    "expected": [
+      {
+        "medicineName": "Vitamin D3 400IU",
+        "doseQuantity": null,
+        "doseUnit": null,
+        "timesPerDay": null,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-04",
+    "note": "Một dòng có gạch nối",
+    "text": "Paracetamol 500mg - uống 1 viên mỗi lần, 3 lần/ngày",
+    "expected": [
+      {
+        "medicineName": "Paracetamol 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-05",
+    "note": "Số ngày chung sau thuốc cuối",
+    "text": "1. Smecta 3g\nNgày 3 lần, mỗi lần 1 gói\n2. Enterogermina 5ml\nNgày 2 lần, mỗi lần 1 ống\nDùng 3 ngày",
+    "expected": [
+      {
+        "medicineName": "Smecta 3g",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 3
+      },
+      {
+        "medicineName": "Enterogermina 5ml",
+        "doseQuantity": 1,
+        "doseUnit": "AMPOULE",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 3
+      }
+    ]
+  },
+  {
+    "id": "rx-06",
+    "note": "Số ngày riêng của một thuốc",
+    "text": "1. Amoxicillin 500mg\nNgày uống 2 lần, mỗi lần 1 viên\nDùng 7 ngày\n2. Vitamin C 100mg\nNgày uống 1 lần, mỗi lần 1 viên",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 7
+      },
+      {
+        "medicineName": "Vitamin C 100mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-07",
+    "note": "Gói pha nước, khi cần",
+    "text": "1. Oresol 245 10 gói\nPha 1 gói với 200ml nước, uống khi tiêu chảy",
+    "expected": [
+      {
+        "medicineName": "Oresol 245",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-08",
+    "note": "Kiểu viết tắt 1 viên x 2 lần/ngày x 5 ngày",
+    "text": "1. Cefuroxim 250mg\n1 viên x 2 lần/ngày x 5 ngày, sau ăn",
+    "expected": [
+      {
+        "medicineName": "Cefuroxim 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-09",
+    "note": "x 3 lần không ghi ngày",
+    "text": "1. Alpha Choay 4,2mg\nUống 2 viên x 3 lần, ngậm dưới lưỡi",
+    "expected": [
+      {
+        "medicineName": "Alpha Choay 4,2mg",
+        "doseQuantity": 2,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-10",
+    "note": "Cách 8 giờ",
+    "text": "1. Ibuprofen 200mg\nUống 1 viên, cách 8 giờ một lần",
+    "expected": [
+      {
+        "medicineName": "Ibuprofen 200mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-11",
+    "note": "Nhỏ mắt và xịt mũi",
+    "text": "1. Natri clorid 0,9% 10ml\nNhỏ mắt 1 giọt, ngày 4 lần\n2. Avamys 27,5mcg\nXịt mũi 2 nhát mỗi bên, ngày 1 lần",
+    "expected": [
+      {
+        "medicineName": "Natri clorid 0,9% 10ml",
+        "doseQuantity": 1,
+        "doseUnit": "DROP",
+        "timesPerDay": 4,
+        "asNeeded": false,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Avamys 27,5mcg",
+        "doseQuantity": 2,
+        "doseUnit": "SPRAY",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-12",
+    "note": "Hai thuốc OCR dồn một dòng",
+    "text": "1. Paracetamol 500mg - Uống 1 viên khi sốt 2. Loratadin 10mg - Uống 1 viên buổi tối",
+    "expected": [
+      {
+        "medicineName": "Paracetamol 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Loratadin 10mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-13",
+    "note": "Sai dấu do OCR",
+    "text": "1. Amoxicillin 500mg   14 viên\nNgày uông 2 lân, môi lân 1 viên\nDùng 7 ngàỵ",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 7
+      }
+    ]
+  },
+  {
+    "id": "rx-14",
+    "note": "Mất dấu, có buổi",
+    "text": "1. Cetirizin 10mg\nUong 1 vien buoi toi\nDung 10 ngay",
+    "expected": [
+      {
+        "medicineName": "Cetirizin 10mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 10
+      }
+    ]
+  },
+  {
+    "id": "rx-15",
+    "note": "Mất dấu, siro ml",
+    "text": "1. Siro Ho Astex 90ml  1 chai\nNgay uong 3 lan, moi lan 5ml\nDung 5 ngay",
+    "expected": [
+      {
+        "medicineName": "Siro Ho Astex 90ml",
+        "doseQuantity": 5,
+        "doseUnit": "ML",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-16",
+    "note": "Lẫn dấu và không dấu, viên nang",
+    "text": "1. Omeprazol 20mg\nUống 1 vien nang truoc an sang\nDùng 14 ngay",
+    "expected": [
+      {
+        "medicineName": "Omeprazol 20mg",
+        "doseQuantity": 1,
+        "doseUnit": "CAPSULE",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 14
+      }
+    ]
+  },
+  {
+    "id": "rx-17",
+    "note": "Chữ hoa mất dấu",
+    "text": "1. METFORMIN 500MG\nNGAY UONG 2 LAN, MOI LAN 1 VIEN SAU AN\nDUNG 30 NGAY",
+    "expected": [
+      {
+        "medicineName": "METFORMIN 500MG",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 30
+      }
+    ]
+  },
+  {
+    "id": "rx-18",
+    "note": "Tên và cách dùng chung dòng, có số lượng",
+    "text": "1. Azithromycin 250mg  6 viên  Ngày uống 1 lần, mỗi lần 2 viên x 3 ngày",
+    "expected": [
+      {
+        "medicineName": "Azithromycin 250mg",
+        "doseQuantity": 2,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 3
+      }
+    ]
+  },
+  {
+    "id": "rx-19",
+    "note": "Ba thuốc dồn hai dòng",
+    "text": "1. Amoxicillin 250mg - Uống 1 viên x 2 lần/ngày 2. Paracetamol 250mg - Uống 1 gói khi sốt\n3. Vitamin C 100mg - Uống 1 viên mỗi sáng",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Paracetamol 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Vitamin C 100mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-20",
+    "note": "Hai thuốc một dòng, có số ngày",
+    "text": "1. Cefixim 100mg - 1 gói x 2 lần/ngày x 5 ngày 2. Siro Ích Nhi 100ml - 5ml x 3 lần/ngày x 5 ngày",
+    "expected": [
+      {
+        "medicineName": "Cefixim 100mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      },
+      {
+        "medicineName": "Siro Ích Nhi 100ml",
+        "doseQuantity": 5,
+        "doseUnit": "ML",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-21",
+    "note": "Cách dùng dính sau tên",
+    "text": "1. Domperidon 10mg uống 1 viên x 3 lần/ngày trước ăn 15 phút",
+    "expected": [
+      {
+        "medicineName": "Domperidon 10mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-22",
+    "note": "Không đánh số, hai thuốc",
+    "text": "Amoxicillin 500mg\nNgày uống 3 lần, mỗi lần 1 viên\nParacetamol 500mg\nUống 1 viên khi đau, cách 6 giờ",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Paracetamol 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-23",
+    "note": "Không đánh số, có số ngày từng thuốc",
+    "text": "Loratadin 10mg\nNgày 1 lần, mỗi lần 1 viên, uống 7 ngày\nMontelukast 4mg\nNgày 1 lần, mỗi lần 1 gói buổi tối, uống 14 ngày",
+    "expected": [
+      {
+        "medicineName": "Loratadin 10mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 7
+      },
+      {
+        "medicineName": "Montelukast 4mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 14
+      }
+    ]
+  },
+  {
+    "id": "rx-24",
+    "note": "Không đánh số, có dòng hành chính",
+    "text": "Họ tên: Trần Văn B\nCefuroxim 500mg\nSáng 1 viên, tối 1 viên\nEsomeprazol 40mg\nSáng 1 viên trước ăn",
+    "expected": [
+      {
+        "medicineName": "Cefuroxim 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Esomeprazol 40mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-25",
+    "note": "Số thuốc trong N ngày ở cuối, ba thuốc",
+    "text": "1. Amoxicillin 250mg\nNgày 2 lần, mỗi lần 1 gói\n2. Desloratadin siro 60ml\nNgày 1 lần, mỗi lần 2,5ml\n3. Vitamin C 100mg\nNgày 1 lần, mỗi lần 1 viên\nDùng thuốc trong 7 ngày",
+    "expected": [
+      {
+        "medicineName": "Amoxicillin 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 7
+      },
+      {
+        "medicineName": "Desloratadin siro 60ml",
+        "doseQuantity": 2.5,
+        "doseUnit": "ML",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 7
+      },
+      {
+        "medicineName": "Vitamin C 100mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 1,
+        "asNeeded": false,
+        "durationDays": 7
+      }
+    ]
+  },
+  {
+    "id": "rx-26",
+    "note": "Số ngày ở cuối kèm lời dặn",
+    "text": "1. Clarithromycin 250mg\nUống 1 viên x 2 lần/ngày\n2. Ambroxol 30mg\nUống 1 viên x 3 lần/ngày\nSố ngày dùng: 10 ngày\nLời dặn: uống sau ăn",
+    "expected": [
+      {
+        "medicineName": "Clarithromycin 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 10
+      },
+      {
+        "medicineName": "Ambroxol 30mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": 3,
+        "asNeeded": false,
+        "durationDays": 10
+      }
+    ]
+  },
+  {
+    "id": "rx-27",
+    "note": "Số ngày ở cuối, mất dấu",
+    "text": "1. Cefaclor 125mg\nNgay 2 lan, moi lan 1 goi\n2. Men vi sinh Bio-acimin\nNgay 2 lan, moi lan 1 goi\nDung thuoc 5 ngay",
+    "expected": [
+      {
+        "medicineName": "Cefaclor 125mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      },
+      {
+        "medicineName": "Men vi sinh Bio-acimin",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-28",
+    "note": "Hạ sốt khi cần và thuốc đều",
+    "text": "1. Hapacol 250mg   10 gói\nUống 1 gói khi sốt trên 38,5 độ\n2. Amoxicillin 250mg\nNgày 2 lần, mỗi lần 1 gói, dùng 5 ngày",
+    "expected": [
+      {
+        "medicineName": "Hapacol 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Amoxicillin 250mg",
+        "doseQuantity": 1,
+        "doseUnit": "SACHET",
+        "timesPerDay": 2,
+        "asNeeded": false,
+        "durationDays": 5
+      }
+    ]
+  },
+  {
+    "id": "rx-29",
+    "note": "Xịt khi khó thở",
+    "text": "1. Ventolin 100mcg\nXịt 2 nhát khi khó thở",
+    "expected": [
+      {
+        "medicineName": "Ventolin 100mcg",
+        "doseQuantity": 2,
+        "doseUnit": "SPRAY",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      }
+    ]
+  },
+  {
+    "id": "rx-30",
+    "note": "Khi cần viết gọn",
+    "text": "1. Paracetamol 500mg\n1 viên/lần khi cần, cách nhau ít nhất 4 giờ\n2. Loperamid 2mg\nUống 1 viên khi đi ngoài phân lỏng",
+    "expected": [
+      {
+        "medicineName": "Paracetamol 500mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      },
+      {
+        "medicineName": "Loperamid 2mg",
+        "doseQuantity": 1,
+        "doseUnit": "TABLET",
+        "timesPerDay": null,
+        "asNeeded": true,
+        "durationDays": null
+      }
+    ]
+  }
+]
