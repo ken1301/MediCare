@@ -2,6 +2,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { ChatFeedbackBar } from '../src/components/ChatFeedbackBar';
+import { Glyph } from '../src/ui/Glyph';
 import { getColors } from '../src/theme/tokens';
 
 const colors = getColors('light');
@@ -104,5 +105,17 @@ describe('ChatFeedbackBar', () => {
       pressable(renderer, 'Câu trả lời hữu ích').props.accessibilityState,
     ).toEqual(expect.objectContaining({ selected: false }));
     expect(text(renderer)).toContain('Chưa gửi được đánh giá');
+  });
+});
+
+describe('ChatFeedbackBar icons', () => {
+  it('draws the thumbs with the shared Glyph icons, not emoji', async () => {
+    const renderer = await render(jest.fn().mockResolvedValue(undefined));
+    const names = renderer.root
+      .findAllByType(Glyph)
+      .map(node => node.props.name);
+
+    expect(names).toEqual(['thumbUp', 'thumbDown']);
+    expect(text(renderer)).not.toMatch(/👍|👎/u);
   });
 });

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ChatFeedbackRating, ChatFeedbackReason } from '../api/aiChat';
+import { Glyph } from '../ui/Glyph';
 import {
   radius,
   spacing,
@@ -49,7 +50,11 @@ export function ChatFeedbackBar({
     }
   }
 
-  function thumb(rating: ChatFeedbackRating, symbol: string, label: string) {
+  function thumb(
+    rating: ChatFeedbackRating,
+    icon: 'thumbUp' | 'thumbDown',
+    label: string,
+  ) {
     const isSelected = selected === rating;
     return (
       <Pressable
@@ -70,7 +75,11 @@ export function ChatFeedbackBar({
           pressed && styles.pressed,
         ]}
       >
-        <Text style={styles.thumbSymbol}>{symbol}</Text>
+        <Glyph
+          name={icon}
+          color={isSelected ? colors.primary : colors.textSecondary}
+          size={22}
+        />
       </Pressable>
     );
   }
@@ -78,8 +87,8 @@ export function ChatFeedbackBar({
   return (
     <View style={styles.container} testID={`chat-feedback-${messageId}`}>
       <View style={styles.row}>
-        {thumb('UP', '👍', 'Câu trả lời hữu ích')}
-        {thumb('DOWN', '👎', 'Câu trả lời chưa tốt')}
+        {thumb('UP', 'thumbUp', 'Câu trả lời hữu ích')}
+        {thumb('DOWN', 'thumbDown', 'Câu trả lời chưa tốt')}
         {failed ? (
           <Text
             accessibilityLiveRegion="polite"
@@ -140,7 +149,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  thumbSymbol: { ...typography.label },
   note: { ...typography.bodySmall, flexShrink: 1 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   reason: {

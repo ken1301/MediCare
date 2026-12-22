@@ -18,6 +18,7 @@ import {
   safetyNote,
   sourceDate,
 } from '../src/screens/AiChatScreen';
+import { forgetGeneralChat } from '../src/screens/aiChatTranscriptCache';
 import { getColors } from '../src/theme/tokens';
 
 jest.mock('../src/api/aiChat', () => ({
@@ -548,5 +549,92 @@ describe('profile source labels', () => {
     expect(sourceDate('2026-12-07')).toBe('07/12/2026');
     expect(sourceDate('2026-12-07T05:00:00Z')).toMatch(/^\d{2}\/12\/2026$/);
     expect(sourceDate(undefined)).toBe('');
+  });
+});
+
+describe('transcript kept while the app is open', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    forgetGeneralChat();
+  });
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      mountedRenderers.forEach(renderer => renderer.unmount());
+      mountedRenderers = [];
+    });
+  });
+
+  async function askAndLeave(historyKey: string) {
+    readyGeneralChat();
+    mockSendMessage.mockResolvedValue(generalReply(2));
+    const first = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
+      historyKey,
+    });
+    await ReactTestRenderer.act(async () => {
+      byLabel(first, 'Hỏi: Khi nào cần đi khám?')[0].props.onPress();
+    });
+    expect(visibleText(first)).toContain('Trả lời 2');
+    await ReactTestRenderer.act(async () => first.unmount());
+    mountedRenderers = mountedRenderers.filter(item => item !== first);
+  }
+
+  it('shows the general conversation again after leaving and reopening the screen', async () => {
+    await askAndLeave('u1-f1-p11');
+
+    const reopened = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
+      historyKey: 'u1-f1-p11',
+    });
+
+    expect(visibleText(reopened)).toContain('Trả lời 2');
+    mockSendMessage.mockResolvedValue(generalReply(4));
+    await ReactTestRenderer.act(async () => {
+      reopened.root.findByType(TextInput).props.onChangeText('Câu tiếp');
+    });
+    await ReactTestRenderer.act(async () => {
+      byLabel(reopened, 'Gửi câu hỏi')[0].props.onPress();
+    });
+    expect(mockSendMessage).toHaveBeenLastCalledWith(
+      'user-token',
+      expect.objectContaining({ message: 'Câu tiếp', conversationId: 1 }),
+      expect.any(String),
+      null,
+      expect.anything(),
+    );
+  });
+
+  it('does not show the conversation for another user, family or profile', async () => {
+    await askAndLeave('u1-f1-p11');
+
+    const other = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
+      historyKey: 'u2-f1-p11',
+    });
+
+    expect(visibleText(other)).not.toContain('Trả lời 2');
+  });
+
+  it('drops the conversation when the message consent is no longer live', async () => {
+    await askAndLeave('u1-f1-p11');
+    mockGetConsents.mockResolvedValue([]);
+
+    const reopened = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
+      historyKey: 'u1-f1-p11',
+    });
+    expect(visibleText(reopened)).not.toContain('Trả lời 2');
+
+    readyGeneralChat();
+    const again = await renderScreen({
+      ...baseProps,
+      clientFeatureEnabled: true,
+      historyKey: 'u1-f1-p11',
+    });
+    expect(visibleText(again)).not.toContain('Trả lời 2');
   });
 });

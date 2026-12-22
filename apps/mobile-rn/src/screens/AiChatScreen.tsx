@@ -39,6 +39,11 @@ import { Glyph } from '../ui/Glyph';
 import { ChatFeedbackBar } from '../components/ChatFeedbackBar';
 import { displayIsoDate, formatDisplayDate } from './localCalendarDate';
 import {
+  forgetGeneralChat,
+  recallGeneralChat,
+  rememberGeneralChat,
+} from './aiChatTranscriptCache';
+import {
   AiChatConsentScreen,
   type AiChatConsentKind,
 } from './AiChatConsentScreen';
@@ -106,6 +111,8 @@ type Props = {
   onBack: () => void;
   /** Opens the booking flow; the "Đặt khám" suggestion is hidden without it. */
   onOpenBooking?: () => void;
+  /** User, family and care profile; the general chat is kept per key while the app runs. */
+  historyKey?: string;
 };
 
 const localFaqs = [
@@ -346,6 +353,7 @@ export function AiChatScreen({
   clientFeatureEnabled,
   onBack,
   onOpenBooking,
+  historyKey,
 }: Props) {
   const [status, setStatus] = useState<ScreenStatus>(
     clientFeatureEnabled ? 'checking' : 'disabled',
@@ -395,6 +403,9 @@ export function AiChatScreen({
   const requestGeneration = useRef(0);
   const activeController = useRef<AbortController | null>(null);
   const pendingSend = useRef<{ text: string; key: string } | null>(null);
+  // Mirrors the on-screen general chat into memory only after the server has
+  // said whether the message consent is still live.
+  const transcriptChecked = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -414,6 +425,7 @@ export function AiChatScreen({
     setPendingRevocation(null);
     setBusy(false);
     pendingSend.current = null;
+    transcriptChecked.current = false;
 
     if (role !== 'USER') {
       setStatus('disabled');
@@ -495,8 +507,18 @@ export function AiChatScreen({
           return;
         }
         if (activeMessageConsent) {
+          const kept = historyKey
+            ? recallGeneralChat<TranscriptMessage>(historyKey)
+            : null;
+          if (kept) {
+            setConversationId(kept.conversationId);
+            setMessages(kept.messages);
+          }
+          transcriptChecked.current = true;
           setStatus('ready');
         } else {
+          transcriptChecked.current = true;
+          if (historyKey) forgetGeneralChat();
           setStatus('consent-required');
         }
       } catch {
@@ -519,7 +541,16 @@ export function AiChatScreen({
       activeController.current = null;
       requestGeneration.current += 1;
     };
-  }, [accessToken, clientFeatureEnabled, familyId, retryCount, role]);
+  }, [accessToken, clientFeatureEnabled, familyId, historyKey, retryCount, role]);
+
+  useEffect(() => {
+    if (!historyKey || !transcriptChecked.current) return;
+    if (mode === 'GENERAL' && conversationId !== null && messages.length > 0) {
+      rememberGeneralChat(historyKey, { conversationId, messages });
+    } else {
+      forgetGeneralChat();
+    }
+  }, [conversationId, historyKey, messages, mode]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(

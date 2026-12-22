@@ -70,6 +70,7 @@ import { FamilyChatScreen } from './src/screens/FamilyChatScreen';
 import { DoctorVerificationScreen } from './src/screens/DoctorVerificationScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AiChatScreen } from './src/screens/AiChatScreen';
+import { forgetGeneralChat } from './src/screens/aiChatTranscriptCache';
 import {
   getNotificationCareTarget,
   type NotificationItem,
@@ -386,6 +387,11 @@ function App() {
   useMedicationReminders(session, isSessionLoading, reminder => {
     openMedicationReminder(reminder);
   });
+
+  useEffect(() => {
+    // The kept AI chat belongs to the signed-in user only.
+    if (!session) forgetGeneralChat();
+  }, [session]);
 
   function finishAdminLogout() {
     setSession(null);
@@ -710,6 +716,7 @@ function App() {
               session.user.role === 'USER' ? (
                 <AiChatScreen
                   key={`ai-chat-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                  historyKey={`${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
                   accessToken={session.accessToken}
                   colors={colors}
                   familyId={activeFamilyId}
