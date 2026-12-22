@@ -1187,7 +1187,7 @@ function PrimaryButton({
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled), busy }}
+      accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
