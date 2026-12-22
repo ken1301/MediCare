@@ -183,6 +183,11 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
     expect.stringMatching(/^rn-ocr-/),
   );
   expect(hasText(renderer, 'Đã thêm 2 thuốc vào lịch thuốc.')).toBe(true);
+  // Explicitly false: Android keeps announcing "busy" when it turns undefined.
+  expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Xem lịch thuốc' }).props
+      .accessibilityState.busy,
+  ).toBe(false);
   await press(renderer, 'Xem lịch thuốc');
   expect(onDone).toHaveBeenCalledTimes(1);
 });
