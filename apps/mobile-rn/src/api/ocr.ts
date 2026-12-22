@@ -18,6 +18,12 @@ export type ParsedMedication = {
   notes?: string;
 };
 
+/**
+ * The backend waits up to 16 s for the AI service (AI_SERVICE_TIMEOUT_MS); the default
+ * 8 s client timeout gave up first and showed a generic error. Same budget as chat send.
+ */
+export const OCR_PARSE_TIMEOUT_MS = 25000;
+
 export function parseOcrText(
   accessToken: string,
   request: ParseOcrRequest,
@@ -28,5 +34,6 @@ export function parseOcrText(
     accessToken,
     body: request,
     idempotencyKey,
+    timeoutMs: OCR_PARSE_TIMEOUT_MS,
   });
 }
