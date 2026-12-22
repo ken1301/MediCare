@@ -40,11 +40,21 @@ describe('native OCR scanner boundary', () => {
     jest
       .spyOn(PermissionsAndroid, 'request')
       .mockResolvedValue(PermissionsAndroid.RESULTS.GRANTED);
-    nativeScanner.scan.mockResolvedValue('  Paracetamol 500mg  ');
+    nativeScanner.scan.mockResolvedValue({
+      text: '  Paracetamol 500mg\nNgày uống 2 lần  ',
+      imageUri: 'file:///cache/ocr/prescription_1.jpg',
+      lineCount: 2,
+      meanConfidence: 0.82,
+      blurScore: 143.5,
+    });
 
-    await expect(scanPrescriptionText('camera')).resolves.toBe(
-      'Paracetamol 500mg',
-    );
+    await expect(scanPrescriptionText('camera')).resolves.toEqual({
+      text: 'Paracetamol 500mg\nNgày uống 2 lần',
+      imageUri: 'file:///cache/ocr/prescription_1.jpg',
+      lineCount: 2,
+      meanConfidence: 0.82,
+      blurScore: 143.5,
+    });
     expect(nativeScanner.scan).toHaveBeenCalledWith('camera');
   });
 
@@ -58,11 +68,35 @@ describe('native OCR scanner boundary', () => {
   });
 
   it('opens the gallery without requesting camera permission', async () => {
-    nativeScanner.scan.mockResolvedValue('Vitamin D');
+    nativeScanner.scan.mockResolvedValue({
+      text: 'Vitamin D',
+      imageUri: 'content://media/1',
+      lineCount: 1,
+      meanConfidence: null,
+      blurScore: null,
+    });
     const permissionSpy = jest.spyOn(PermissionsAndroid, 'request');
 
-    await expect(scanPrescriptionText('gallery')).resolves.toBe('Vitamin D');
+    await expect(scanPrescriptionText('gallery')).resolves.toMatchObject({
+      text: 'Vitamin D',
+      imageUri: 'content://media/1',
+      meanConfidence: null,
+    });
     expect(permissionSpy).not.toHaveBeenCalled();
     expect(nativeScanner.scan).toHaveBeenCalledWith('gallery');
+  });
+
+  it('wraps the plain text an older native build returns', async () => {
+    nativeScanner.scan.mockResolvedValue(
+      '  Amoxicillin 500mg\n\n Ngày 2 lần \n',
+    );
+
+    await expect(scanPrescriptionText('gallery')).resolves.toEqual({
+      text: 'Amoxicillin 500mg\n\n Ngày 2 lần',
+      imageUri: null,
+      lineCount: 2,
+      meanConfidence: null,
+      blurScore: null,
+    });
   });
 });

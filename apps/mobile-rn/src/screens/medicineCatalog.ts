@@ -1,4 +1,4 @@
-import { fold } from './ocrParse';
+import { fold } from './textFold';
 
 /**
  * A small on-device list of medicines common in Vietnamese outpatient
