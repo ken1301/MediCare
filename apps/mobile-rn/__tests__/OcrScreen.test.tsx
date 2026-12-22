@@ -125,6 +125,21 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
     'Vitamin D3 400IU',
   );
   expect(hasText(renderer, 'Chưa đọc được số lần dùng')).toBe(true);
+  // The mark sits on the frequency choices, where the user has to act.
+  expect(
+    renderer.root.findAll(
+      node =>
+        node.props.accessibilityLabel ===
+        'Tần suất dùng (thuốc 2), cần kiểm tra lại',
+    ).length,
+  ).toBeGreaterThan(0);
+  expect(
+    renderer.root.findAll(
+      node =>
+        node.props.accessibilityLabel ===
+        'Tần suất dùng (thuốc 1), cần kiểm tra lại',
+    ),
+  ).toHaveLength(0);
 
   // The vitamin has no readable frequency, so nothing is saved yet.
   await press(renderer, 'Lưu các thuốc đã xác nhận');

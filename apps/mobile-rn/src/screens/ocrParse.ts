@@ -379,7 +379,8 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
   const folded = fold(instructionText);
 
   const asNeeded =
-    /\bkhi (can|sot|dau|ho|kho tho|non|buon non|tieu chay|di ngoai)\b/.test(
+    // OCR sometimes doubles a letter ("khi sốột").
+    /\bkhi (can|so+t|dau|ho|kho tho|non|buon non|tieu chay|di ngoai)\b/.test(
       folded,
     );
   const periods = PERIOD_SLOTS.filter(([pattern]) => pattern.test(folded));

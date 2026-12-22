@@ -488,3 +488,11 @@ describe('fields the parser is unsure about', () => {
     ).toEqual([]);
   });
 });
+
+it('reads an as-needed dose when OCR doubles a letter of "sốt"', () => {
+  const [draft] = parsePrescriptionText(
+    '1. Paracetamol 250mg 10 gói\n   Uông 1 gói khi sốột trên 38,5 độ',
+  );
+  expect(draft.asNeeded).toBe(true);
+  expect(draft.needsReview).toBe(false);
+});

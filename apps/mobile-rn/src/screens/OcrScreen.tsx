@@ -762,6 +762,7 @@ function DraftCard({
   const suggestion = suggestMedicineName(draft.medicineName);
   const unsure = (field: UncertainField) =>
     Boolean(draft.uncertainFields?.includes(field));
+  const frequencyUnsure = draft.needsReview || unsure('timesPerDay');
   // Editing a field is the user checking it, so its mark goes away.
   const edit = (field: UncertainField, patch: Partial<OcrDraft>) =>
     onChange({
@@ -817,11 +818,6 @@ function DraftCard({
           <Text style={[styles.removeText, { color: colors.error }]}>Bỏ</Text>
         </Pressable>
       </View>
-      {draft.needsReview ? (
-        <Text style={[styles.helper, { color: colors.warning }]}>
-          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
-        </Text>
-      ) : null}
       <Field
         colors={colors}
         label="Tên thuốc *"
@@ -872,9 +868,23 @@ function DraftCard({
           edit('dose', { dosage, doseQuantity: undefined, doseUnit: undefined })
         }
       />
-      <Text style={[styles.label, { color: colors.textSecondary }]}>
-        Tần suất dùng
-      </Text>
+      <View
+        accessible
+        accessibilityLabel={`Tần suất dùng${suffix}${
+          frequencyUnsure ? ', cần kiểm tra lại' : ''
+        }`}
+        style={styles.fieldLabelRow}
+      >
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          Tần suất dùng
+        </Text>
+        {frequencyUnsure ? <UnsureTag colors={colors} /> : null}
+      </View>
+      {draft.needsReview ? (
+        <Text style={[styles.helper, { color: colors.warning }]}>
+          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
+        </Text>
+      ) : null}
       <View style={styles.chips}>
         {TIMES_PER_DAY_CHOICES.map(times => (
           <Chip
@@ -1015,6 +1025,18 @@ function DraftCard({
   );
 }
 
+/** The "Kiểm tra lại" mark beside a value the parser only guessed. */
+function UnsureTag({ colors }: { colors: MediCareColors }) {
+  return (
+    <View style={[styles.unsureTag, { backgroundColor: colors.warningSoft }]}>
+      <Glyph name="warning" color={colors.warning} size={14} />
+      <Text style={[styles.unsureText, { color: colors.warning }]}>
+        Kiểm tra lại
+      </Text>
+    </View>
+  );
+}
+
 function Field({
   colors,
   label,
@@ -1042,16 +1064,7 @@ function Field({
         <Text style={[styles.label, { color: colors.textSecondary }]}>
           {label}
         </Text>
-        {uncertain ? (
-          <View
-            style={[styles.unsureTag, { backgroundColor: colors.warningSoft }]}
-          >
-            <Glyph name="warning" color={colors.warning} size={14} />
-            <Text style={[styles.unsureText, { color: colors.warning }]}>
-              Kiểm tra lại
-            </Text>
-          </View>
-        ) : null}
+        {uncertain ? <UnsureTag colors={colors} /> : null}
       </View>
       <TextInput
         {...input}
