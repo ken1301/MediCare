@@ -130,10 +130,13 @@ public class AiChatPolicyService {
         if (ownAccount && !Boolean.TRUE.equals(profile.getIsChild())) {
             return profile;
         }
-        if (profile.getUser() == null && profile.getFamily() != null) {
+        boolean dependent = profile.getUser() == null || (ownAccount && Boolean.TRUE.equals(profile.getIsChild()));
+        if (dependent && profile.getFamily() != null) {
             // Demo policy for synthetic data (Đồ án 1): whoever may edit a
             // dependent's record (family OWNER/ADMIN) may also let the AI read
-            // it. Read-only members are refused. A real representation policy
+            // it. Read-only members are refused. A child profile kept under the
+            // grantor's own account (as the demo seed does) counts as a dependent;
+            // one under another account never does. A real representation policy
             // must be approved before real data.
             familySecurityUtil.checkCanWriteHealthProfile(profileId);
             return profile;
