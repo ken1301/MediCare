@@ -7,6 +7,7 @@ import {
   slotsFor,
   stripPersonalLines,
   toMedicationRequest,
+  uncertainFieldsFor,
 } from '../src/screens/ocrParse';
 
 const PRESCRIPTION = `PHÒNG KHÁM NHI AN BÌNH
@@ -315,6 +316,69 @@ Xịt mũi 2 nhát mỗi bên, ngày 1 lần`);
     expect(drafts[1]).toMatchObject({ timesPerDay: 1, timeSlots: ['20:00'] });
   });
 
+  it('separates the instruction from the name after a pack size', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Azithromycin 250mg  6 viên  Ngày uống 1 lần, mỗi lần 2 viên x 3 ngày',
+    );
+    expect(draft).toMatchObject({
+      medicineName: 'Azithromycin 250mg',
+      doseQuantity: 2,
+      timesPerDay: 1,
+      durationDays: 3,
+    });
+  });
+
+  it('separates a verbless "1 gói x 2 lần/ngày" from the name', () => {
+    const drafts = parsePrescriptionText(
+      '1. Cefixim 100mg - 1 gói x 2 lần/ngày x 5 ngày 2. Siro Ích Nhi 100ml - 5ml x 3 lần/ngày',
+    );
+    expect(drafts.map(draft => draft.medicineName)).toEqual([
+      'Cefixim 100mg',
+      'Siro Ích Nhi 100ml',
+    ]);
+    expect(drafts[0]).toMatchObject({ doseUnit: 'SACHET', timesPerDay: 2 });
+    expect(drafts[1]).toMatchObject({ doseQuantity: 5, timesPerDay: 3 });
+  });
+
+  it('separates an instruction that follows the strength with one space', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Domperidon 10mg uống 1 viên x 3 lần/ngày trước ăn 15 phút',
+    );
+    expect(draft).toMatchObject({
+      medicineName: 'Domperidon 10mg',
+      doseQuantity: 1,
+      timesPerDay: 3,
+    });
+  });
+
+  it('reads a letter O inside a strength as zero', () => {
+    const drafts = parsePrescriptionText(
+      '1. Amoxicillin 25Omg  20 viên\nNgày uống 2 lần, mỗi lần 1 viên\n2. Vitamin C 1OOmg\nNgày 1 lần, mỗi lần 1 viên',
+    );
+    expect(drafts.map(draft => draft.medicineName)).toEqual([
+      'Amoxicillin 250mg',
+      'Vitamin C 100mg',
+    ]);
+  });
+
+  it('leaves letters O in words alone', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Oresol 245 10 gói\nPha 1 gói với 200ml nước, uống khi tiêu chảy',
+    );
+    expect(draft.medicineName).toBe('Oresol 245');
+  });
+
+  it('reads "1 viên/lần" as the dose', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Paracetamol 500mg\n1 viên/lần khi cần, cách nhau ít nhất 4 giờ',
+    );
+    expect(draft).toMatchObject({
+      doseQuantity: 1,
+      doseUnit: 'TABLET',
+      asNeeded: true,
+    });
+  });
+
   it('does not split a line on a number inside the instruction', () => {
     const drafts = parsePrescriptionText(`1. Vitamin C 500mg
 Uống 1 viên mỗi ngày, uống 2. lần nếu mệt`);
@@ -328,4 +392,107 @@ Uống 1 viên mỗi ngày, uống 2. lần nếu mệt`);
       stripPersonalLines('Bệnh viện Nhi Đồng 1\n1. Amoxicillin 250mg'),
     ).toBe('1. Amoxicillin 250mg');
   });
+});
+
+describe('fields the parser is unsure about', () => {
+  it('marks an unknown short name and a missing duration', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Abc\nNgày uống 2 lần, mỗi lần 1 viên',
+    );
+    expect(draft.uncertainFields).toEqual(['name', 'duration']);
+  });
+
+  it('marks nothing on a complete prescription for a listed medicine', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Amoxicillin 250mg\nNgày uống 2 lần, mỗi lần 1 viên, dùng 5 ngày',
+    );
+    expect(draft.uncertainFields).toEqual([]);
+  });
+
+  it('marks a missing dose and an unread frequency', () => {
+    const [draft] = parsePrescriptionText('1. Vitamin D3 400IU\nNhỏ giọt');
+    expect(draft.uncertainFields).toEqual(
+      expect.arrayContaining(['dose', 'timesPerDay']),
+    );
+  });
+
+  it('does not ask for a duration on an as-needed medicine', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Paracetamol 250mg\nUống 1 gói khi sốt',
+    );
+    expect(draft.uncertainFields).not.toContain('duration');
+  });
+
+  it('uses the catalog match for AI results too', () => {
+    const draft = draftFromAi({
+      medicineName: 'Thuốc lạ XYZ',
+      dosage: '1 viên',
+      frequency: 'TWICE_DAILY',
+      timesPerDay: 2,
+      durationDays: 5,
+    } as never);
+    expect(draft.uncertainFields).toContain('name');
+  });
+
+  it('trusts a dose the AI read as text', () => {
+    const draft = draftFromAi({
+      medicineName: 'Amoxicillin 250mg',
+      dosage: '1 viên',
+      frequency: 'TWICE_DAILY',
+      timesPerDay: 2,
+      durationDays: 5,
+    } as never);
+    expect(draft.uncertainFields).toEqual([]);
+  });
+
+  it('marks a dose the AI wrote as a whole instruction', () => {
+    const draft = draftFromAi({
+      medicineName: 'Amoxicillin 250mg',
+      dosage: '2 lần/ngày, mỗi lần 1 viên',
+      frequency: 'TWICE_DAILY',
+      timesPerDay: 2,
+      durationDays: 5,
+    } as never);
+    expect(draft.uncertainFields).toEqual(['dose']);
+  });
+
+  it('trusts a half tablet or a volume the AI read', () => {
+    for (const dosage of ['1/2 viên', '5 ml', '1 viên nang']) {
+      const draft = draftFromAi({
+        medicineName: 'Amoxicillin 250mg',
+        dosage,
+        frequency: 'TWICE_DAILY',
+        timesPerDay: 2,
+        durationDays: 5,
+      } as never);
+      expect(draft.uncertainFields).toEqual([]);
+    }
+  });
+
+  it('reads a long listed name as certain', () => {
+    expect(
+      uncertainFieldsFor(
+        {
+          medicineName: 'Amoxicillin',
+          dosage: '1 viên',
+          doseQuantity: 1,
+          timesPerDay: 2,
+          asNeeded: false,
+          timeSlots: [],
+          durationDays: 5,
+          notes: '',
+          needsReview: false,
+        },
+        true,
+      ),
+    ).toEqual([]);
+  });
+});
+
+it('reads an as-needed dose when OCR doubles a letter of "sốt"', () => {
+  const [draft] = parsePrescriptionText(
+    '1. Paracetamol 250mg 10 gói\n   Uông 1 gói khi sốột trên 38,5 độ',
+  );
+  expect(draft.asNeeded).toBe(true);
+  expect(draft.needsReview).toBe(false);
 });

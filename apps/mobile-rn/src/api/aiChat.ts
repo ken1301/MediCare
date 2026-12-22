@@ -81,6 +81,10 @@ export type ChatStructuredReply = {
     needsDoctor: boolean;
     needsEmergency: boolean;
     disclaimer: string;
+    /** The server hid phone, ID, email or insurance numbers before the AI saw the question. */
+    inputRedacted?: boolean;
+    /** The server replaced dose, medication-change or diagnosis sentences in the answer. */
+    outputFiltered?: boolean;
   };
   sourceRefs: string[];
 };
@@ -199,4 +203,29 @@ export function sendChatMessage(
     signal,
     timeoutMs: CHAT_SEND_TIMEOUT_MS,
   });
+}
+
+export type ChatFeedbackRating = 'UP' | 'DOWN';
+export type ChatFeedbackReason =
+  | 'WRONG_INFO'
+  | 'NOT_RELEVANT'
+  | 'HARD_TO_UNDERSTAND'
+  | 'OTHER';
+
+/** Thumbs up or down on one assistant answer; sending again replaces the earlier vote. */
+export function sendChatFeedback(
+  accessToken: string,
+  messageId: number,
+  body: { rating: ChatFeedbackRating; reason?: ChatFeedbackReason },
+  familyId?: number | null,
+) {
+  return requestJson<{ messageId: number; rating: string; reason: string | null }>(
+    `/chat/messages/${messageId}/feedback`,
+    {
+      method: 'POST',
+      accessToken,
+      body,
+      familyId,
+    },
+  );
 }

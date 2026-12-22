@@ -4,6 +4,10 @@ import type {
   MedicineUnit,
 } from '../api/medication';
 import type { ParsedMedication } from '../api/ocr';
+import { findMedicine } from './medicineCatalog';
+import { fold } from './textFold';
+
+export { fold };
 
 /**
  * One medicine on the review screen. Everything here is editable by the user
@@ -28,7 +32,50 @@ export type OcrDraft = {
   notes: string;
   /** The parser was unsure about how often to take it. */
   needsReview: boolean;
+  /**
+   * Fields the parser guessed and the user should check against the paper.
+   * Optional so drafts saved before this existed still load.
+   */
+  uncertainFields?: UncertainField[];
 };
+
+export type UncertainField = 'name' | 'dose' | 'timesPerDay' | 'duration';
+
+/** "1 viên", "1/2 viên", "5 ml", "1 viên nang": a number and a unit word, nothing else. */
+const BARE_DOSE = /^\s*(?:\d+(?:[.,]\d+)?|\d+\/\d+|½)\s*[\p{L}]+(?:\s[\p{L}]+)?\s*$/u;
+
+/** Which parsed fields deserve a second look on the review card. */
+export function uncertainFieldsFor(
+  draft: OcrDraft,
+  matchedCatalog: boolean,
+): UncertainField[] {
+  const fields: UncertainField[] = [];
+  if (!matchedCatalog || draft.medicineName.trim().length < 4) {
+    fields.push('name');
+  }
+  // The device parser fills both or neither. The AI only gives text, often the whole
+  // instruction ("2 lần/ngày, mỗi lần 1 viên"): only a bare amount is trusted.
+  if (draft.doseQuantity === undefined && !BARE_DOSE.test(draft.dosage)) {
+    fields.push('dose');
+  }
+  if (draft.needsReview) {
+    fields.push('timesPerDay');
+  }
+  if (draft.durationDays === undefined && !draft.asNeeded) {
+    fields.push('duration');
+  }
+  return fields;
+}
+
+function withUncertainFields(draft: OcrDraft): OcrDraft {
+  return {
+    ...draft,
+    uncertainFields: uncertainFieldsFor(
+      draft,
+      findMedicine(draft.medicineName) !== undefined,
+    ),
+  };
+}
 
 /** The choices offered on the review card. */
 export const TIMES_PER_DAY_CHOICES = [1, 2, 3, 4] as const;
@@ -77,7 +124,7 @@ const STRENGTH = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|ui|%)\b/;
  * device. Nothing is sent anywhere; the user reviews every card before saving.
  */
 export function parsePrescriptionText(rawText: string): OcrDraft[] {
-  const lines = splitMergedItems(toLines(rawText));
+  const lines = splitMergedItems(toLines(zeroForLetterO(rawText)));
   const blocks: { name: string; instructions: string[] }[] = [];
   let sharedDuration: number | undefined;
   // "Dùng 5 ngày." right after the last medicine usually covers the whole
@@ -129,7 +176,16 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
       draft.durationDays || sharedDuration === undefined
         ? draft
         : { ...draft, durationDays: sharedDuration },
-    );
+    )
+    .map(withUncertainFields);
+}
+
+/** OCR often reads the zeros of "250mg" as the letter O ("25Omg"). */
+function zeroForLetterO(text: string) {
+  return text.replace(
+    /\b(\d+)([Oo0]+)(?=\s*(?:mg|mcg|µg|g|ml|iu|ui|%)(?![a-z]))/gi,
+    (_, digits: string, zeros: string) => digits + '0'.repeat(zeros.length),
+  );
 }
 
 /**
@@ -176,7 +232,7 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
   ]
     .filter(Boolean)
     .join('\n');
-  return {
+  return withUncertainFields({
     medicineName: item.medicineName.trim(),
     dosage: item.dosage?.trim() || '',
     timesPerDay: asNeeded ? undefined : weekly ? 1 : timesPerDay,
@@ -188,7 +244,7 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
     needsReview:
       item.frequencyRequiresReview ||
       (!asNeeded && !weekly && timesPerDay === undefined),
-  };
+  });
 }
 
 /** Default reminder times for a number of doses a day. */
@@ -323,7 +379,8 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
   const folded = fold(instructionText);
 
   const asNeeded =
-    /\bkhi (can|sot|dau|ho|kho tho|non|buon non|tieu chay|di ngoai)\b/.test(
+    // OCR sometimes doubles a letter ("khi sốột").
+    /\bkhi (can|so+t|dau|ho|kho tho|non|buon non|tieu chay|di ngoai)\b/.test(
       folded,
     );
   const periods = PERIOD_SLOTS.filter(([pattern]) => pattern.test(folded));
@@ -365,25 +422,45 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
   };
 }
 
-/** "1. Amoxicillin 250mg   SL: 20 viên" → name + whatever follows. */
-function splitNameLine(line: string) {
-  let text = line.replace(/^\s*\d{1,2}\s*[.)/:-]\s*/, '');
-  // A quantity at the end of the line is the pack size, not part of the name.
+/** "1 gói x 2 lần/ngày" starts an instruction without any verb. */
+const VERBLESS_DOSE =
+  /^(?:\d+(?:[.,]\d+)?|1\/2|½)\s*[a-z]+(?: nang)?\s*[x×]\s*\d/;
+
+/** Words that start an instruction written right after the strength. */
+const AFTER_STRENGTH = new RegExp(
+  `^(.*?${STRENGTH.source})\\s+(?=(?:uong|dung|ngam|nho|xit|boi|tiem|ngay|moi|sang|toi)\\b)`,
+);
+
+/** A pack size at the end ("20 viên", "SL: 1 chai") is not part of the name. */
+function withoutPackSize(text: string) {
   const quantity = new RegExp(
     `\\s*[-–:x×]?\\s*(?:sl|so luong)?\\s*[:.]?\\s*\\d+\\s*(?:${PACK_UNITS})\\.?\\s*$`,
   );
-  const folded = fold(text);
-  const match = quantity.exec(folded);
-  if (match) {
-    text = text.slice(0, match.index);
+  const match = quantity.exec(fold(text));
+  return match ? text.slice(0, match.index) : text;
+}
+
+/** "1. Amoxicillin 250mg   SL: 20 viên" → name + whatever follows. */
+function splitNameLine(line: string) {
+  const text = withoutPackSize(line.replace(/^\s*\d{1,2}\s*[.)/:-]\s*/, ''));
+  // "Paracetamol 500mg - uống 1 viên ...", "Azithromycin 250mg  6 viên  Ngày
+  // uống ..." and "Cefixim 100mg - 1 gói x 2 lần" keep the instruction apart.
+  for (const split of text.matchAll(/\s+[-–:]\s+|\s{2,}/g)) {
+    const at = split.index + split[0].length;
+    const after = fold(text.slice(at));
+    if (INSTRUCTION_START.test(after) || VERBLESS_DOSE.test(after)) {
+      return {
+        name: tidyName(withoutPackSize(text.slice(0, split.index))),
+        rest: text.slice(at).trim(),
+      };
+    }
   }
-  // "Paracetamol 500mg - uống 1 viên ..." keeps the instruction separately.
-  const split = /\s+[-–:]\s+|\s{2,}/.exec(text);
-  const after = split ? fold(text.slice(split.index + split[0].length)) : '';
-  if (split && INSTRUCTION_START.test(after)) {
+  // "Domperidon 10mg uống 1 viên ..." has only a space before the instruction.
+  const strength = AFTER_STRENGTH.exec(fold(text));
+  if (strength) {
     return {
-      name: tidyName(text.slice(0, split.index)),
-      rest: text.slice(split.index + split[0].length).trim(),
+      name: tidyName(text.slice(0, strength[1].length)),
+      rest: text.slice(strength[0].length).trim(),
     };
   }
   return { name: tidyName(text), rest: '' };
@@ -437,6 +514,8 @@ function doseFromText(original: string, folded: string) {
     // "Nhỏ mắt 1 giọt", "Xịt mũi 2 nhát" name the body part first.
     /(?:uong|dung|ngam|nho|xit|pha|boi)\s*(?:(?:mat|mui|tai|hong|mieng)\s*)?(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
     /(?:sang|trua|chieu|toi)\s*(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)/,
+    // "1 viên/lần" and "1 viên mỗi lần" put the dose before the word.
+    /(?:^|[\s,;:])(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)\s*(?:\/\s*|moi\s+|mot\s+)lan\b/,
     // "1 viên x 2 lần/ngày" has no verb at all.
     /(?:^|[\s,;:])(\d+(?:[.,]\d+)?|1\/2|½)\s*([a-z]+(?: nang)?)(?=\s*[x×]\s*\d)/,
   ];
@@ -584,24 +663,6 @@ function nfc(value: string) {
   } catch {
     return value;
   }
-}
-
-const FROM =
-  'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
-const TO =
-  'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
-
-/**
- * Lowercase without Vietnamese marks, one character per character so that
- * positions still match the original text. OCR often drops or swaps marks.
- */
-export function fold(value: string) {
-  let out = '';
-  for (const char of value.toLowerCase()) {
-    const index = FROM.indexOf(char);
-    out += index >= 0 ? TO[index] : char;
-  }
-  return out;
 }
 
 function pad(value: number) {

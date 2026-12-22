@@ -179,6 +179,59 @@ class AiChatPolicyServiceTest {
     }
 
     @Test
+    void familyManagerCanGrantAChildProfileKeptUnderTheirOwnAccount() {
+        // The seeded demo child (Be Na) is stored with the parent's user id.
+        User parent = user(11L, Role.USER);
+        Family family = new Family();
+        family.setId(1L);
+        HealthProfile child = new HealthProfile();
+        child.setId(7L);
+        child.setUser(parent);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(7L)).thenReturn(child);
+
+        assertEquals(1L, policyService.authorizeProfileGrant(parent, 7L));
+        verify(familySecurityUtil).checkCanWriteHealthProfile(7L);
+    }
+
+    @Test
+    void childProfileUnderOwnAccountStillNeedsWriteAccess() {
+        User parent = user(12L, Role.USER);
+        Family family = new Family();
+        family.setId(1L);
+        HealthProfile child = new HealthProfile();
+        child.setId(8L);
+        child.setUser(parent);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(8L)).thenReturn(child);
+        doThrow(new AccessDeniedException("read only"))
+                .when(familySecurityUtil).checkCanWriteHealthProfile(8L);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(parent, 8L));
+    }
+
+    @Test
+    void childProfileUnderAnotherAccountIsNeverGrantable() {
+        User user = user(13L, Role.USER);
+        User other = user(14L, Role.USER);
+        Family family = new Family();
+        family.setId(1L);
+        HealthProfile child = new HealthProfile();
+        child.setId(9L);
+        child.setUser(other);
+        child.setIsChild(true);
+        child.setFamily(family);
+        when(familySecurityUtil.checkCanReadHealthProfile(9L)).thenReturn(child);
+
+        assertThrows(AccessDeniedException.class,
+                () -> policyService.authorizeProfileGrant(user, 9L));
+        verify(familySecurityUtil, never()).checkCanWriteHealthProfile(any(Long.class));
+    }
+
+    @Test
     void anotherAdultsOwnProfileIsNeverGrantable() {
         User user = user(9L, Role.USER);
         User other = user(10L, Role.USER);

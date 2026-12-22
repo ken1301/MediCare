@@ -15,9 +15,12 @@ import {
 import {
   getChatCapabilities,
   getChatConsents,
+  getChatKnowledge,
   revokeChatConsent,
+  sendChatFeedback,
   sendChatMessage,
   type ChatCapabilities,
+  type ChatKnowledgeItem,
   type ChatConsent,
   type ChatMode,
   type ChatSendResponse,
@@ -33,7 +36,13 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
+import { ChatFeedbackBar } from '../components/ChatFeedbackBar';
 import { displayIsoDate, formatDisplayDate } from './localCalendarDate';
+import {
+  forgetGeneralChat,
+  recallGeneralChat,
+  rememberGeneralChat,
+} from './aiChatTranscriptCache';
 import {
   AiChatConsentScreen,
   type AiChatConsentKind,
@@ -47,8 +56,42 @@ type ScreenStatus =
   | 'server-disabled'
   | 'offline';
 
+export const STARTER_QUESTIONS: Record<ChatMode, readonly string[]> = {
+  GENERAL: [
+    'Trẻ sốt 38,5 độ nên làm gì?',
+    'Khi nào cần đi khám?',
+    'Bé bị tiêu chảy cần chú ý gì?',
+    'Bảo quản thuốc thế nào cho đúng?',
+  ],
+  PROFILE: [
+    'Hôm nay cần uống thuốc gì?',
+    'Mũi tiêm tiếp theo là khi nào?',
+    'Hồ sơ có ghi dị ứng gì không?',
+    'Chiều cao cân nặng gần nhất thế nào?',
+  ],
+};
+
+const MAX_FOLLOW_UP_CHIPS = 3;
+
+/** One line telling the user which server checks changed this answer, or null. */
+export function safetyNote(
+  safety: ChatSendResponse['structured']['safety'],
+): string | null {
+  const notes: string[] = [];
+  if (safety.inputRedacted) {
+    notes.push('Đã ẩn số điện thoại/giấy tờ trước khi gửi cho AI.');
+  }
+  if (safety.outputFiltered) {
+    notes.push(
+      'Một số câu về liều hoặc chẩn đoán đã được thay bằng lời khuyên hỏi bác sĩ.',
+    );
+  }
+  return notes.length ? notes.join(' ') : null;
+}
+
 type TranscriptMessage = {
   id: string;
+  messageId?: number;
   role: 'user' | 'assistant';
   text: string;
   structured?: ChatSendResponse['structured'];
@@ -68,6 +111,8 @@ type Props = {
   onBack: () => void;
   /** Opens the booking flow; the "Đặt khám" suggestion is hidden without it. */
   onOpenBooking?: () => void;
+  /** User, family and care profile; the general chat is kept per key while the app runs. */
+  historyKey?: string;
 };
 
 const localFaqs = [
@@ -308,6 +353,7 @@ export function AiChatScreen({
   clientFeatureEnabled,
   onBack,
   onOpenBooking,
+  historyKey,
 }: Props) {
   const [status, setStatus] = useState<ScreenStatus>(
     clientFeatureEnabled ? 'checking' : 'disabled',
@@ -325,6 +371,26 @@ export function AiChatScreen({
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [knowledge, setKnowledge] = useState<ChatKnowledgeItem[]>([]);
+
+  // Sourced titles for the FAQ. Static server content, no AI call; the FAQ works without it.
+  useEffect(() => {
+    const controller = new AbortController();
+    getChatKnowledge(accessToken, controller.signal)
+      .then(response => {
+        if (controller.signal.aborted || !Array.isArray(response?.items)) return;
+        setKnowledge(
+          response.items.filter(
+            item =>
+              typeof item?.ref === 'string' &&
+              typeof item.title === 'string' &&
+              isSecurePolicyUrl(item.url),
+          ),
+        );
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [accessToken]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -337,6 +403,9 @@ export function AiChatScreen({
   const requestGeneration = useRef(0);
   const activeController = useRef<AbortController | null>(null);
   const pendingSend = useRef<{ text: string; key: string } | null>(null);
+  // Mirrors the on-screen general chat into memory only after the server has
+  // said whether the message consent is still live.
+  const transcriptChecked = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -356,6 +425,7 @@ export function AiChatScreen({
     setPendingRevocation(null);
     setBusy(false);
     pendingSend.current = null;
+    transcriptChecked.current = false;
 
     if (role !== 'USER') {
       setStatus('disabled');
@@ -437,8 +507,18 @@ export function AiChatScreen({
           return;
         }
         if (activeMessageConsent) {
+          const kept = historyKey
+            ? recallGeneralChat<TranscriptMessage>(historyKey)
+            : null;
+          if (kept) {
+            setConversationId(kept.conversationId);
+            setMessages(kept.messages);
+          }
+          transcriptChecked.current = true;
           setStatus('ready');
         } else {
+          transcriptChecked.current = true;
+          if (historyKey) forgetGeneralChat();
           setStatus('consent-required');
         }
       } catch {
@@ -461,7 +541,16 @@ export function AiChatScreen({
       activeController.current = null;
       requestGeneration.current += 1;
     };
-  }, [accessToken, clientFeatureEnabled, familyId, retryCount, role]);
+  }, [accessToken, clientFeatureEnabled, familyId, historyKey, retryCount, role]);
+
+  useEffect(() => {
+    if (!historyKey || !transcriptChecked.current) return;
+    if (mode === 'GENERAL' && conversationId !== null && messages.length > 0) {
+      rememberGeneralChat(historyKey, { conversationId, messages });
+    } else {
+      forgetGeneralChat();
+    }
+  }, [conversationId, historyKey, messages, mode]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -561,8 +650,13 @@ export function AiChatScreen({
     }
   }
 
-  async function submitMessage(retry = false) {
-    const text = draft.trim();
+  function askQuestion(question: string) {
+    setDraft(question);
+    submitMessage(false, question);
+  }
+
+  async function submitMessage(retry = false, question?: string) {
+    const text = (question ?? draft).trim();
     if (!canSend || !text || busy) return;
     if (!messageConsent || !capabilities?.noticeVersion) return;
     if (
@@ -640,6 +734,7 @@ export function AiChatScreen({
         { id: `user-${response.messageId}`, role: 'user', text },
         {
           id: `assistant-${response.messageId}`,
+          messageId: response.messageId,
           role: 'assistant',
           text: response.reply,
           structured: response.structured,
@@ -1107,11 +1202,32 @@ export function AiChatScreen({
       <FlatList
         data={messages}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
           <TranscriptBubble
             item={item}
             colors={colors}
             onOpenBooking={onOpenBooking}
+            followUps={
+              index === messages.length - 1 && item.role === 'assistant'
+                ? item.structured?.followUpQuestions?.slice(
+                    0,
+                    MAX_FOLLOW_UP_CHIPS,
+                  )
+                : undefined
+            }
+            onAsk={canSend ? askQuestion : undefined}
+            busy={busy}
+            onFeedback={
+              canSend && accessToken
+                ? (messageId, rating, reason) =>
+                    sendChatFeedback(
+                      accessToken,
+                      messageId,
+                      reason ? { rating, reason } : { rating },
+                      familyId,
+                    ).then(() => undefined)
+                : undefined
+            }
           />
         )}
         contentContainerStyle={[
@@ -1125,6 +1241,7 @@ export function AiChatScreen({
             <FaqContent
               status={status}
               colors={colors}
+              knowledge={knowledge}
               onStart={() => openConsent('MESSAGE')}
               onOpenBooking={onOpenBooking}
             />
@@ -1140,6 +1257,14 @@ export function AiChatScreen({
                   ? 'Chỉ các loại dữ liệu bạn đã chọn mới được phép dùng trong phiên mới này.'
                   : 'Tư vấn chung không truy cập thông tin hồ sơ sức khỏe.'}
               </Text>
+              {canSend ? (
+                <QuestionChips
+                  questions={STARTER_QUESTIONS[mode]}
+                  colors={colors}
+                  disabled={busy}
+                  onAsk={askQuestion}
+                />
+              ) : null}
             </View>
           )
         }
@@ -1265,11 +1390,13 @@ export function AiChatScreen({
 function FaqContent({
   status,
   colors,
+  knowledge = [],
   onStart,
   onOpenBooking,
 }: {
   status: ScreenStatus;
   colors: MediCareColors;
+  knowledge?: ChatKnowledgeItem[];
   onStart: () => void;
   onOpenBooking?: () => void;
 }) {
@@ -1333,6 +1460,26 @@ function FaqContent({
           </Text>
         </View>
       ))}
+      {knowledge.length ? (
+        <View style={[styles.faqItem, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.faqQuestion, { color: colors.text }]}>
+            Tài liệu tham khảo có nguồn
+          </Text>
+          {knowledge.map(item => (
+            <SourceItem
+              key={item.ref}
+              source={{
+                ref: item.ref,
+                kind: 'KNOWLEDGE',
+                title: item.title,
+                url: item.url,
+                reviewedAt: item.reviewedAt,
+              }}
+              colors={colors}
+            />
+          ))}
+        </View>
+      ) : null}
       {status === 'disabled' || status === 'server-disabled' ? (
         <Pressable
           accessibilityRole="button"
@@ -1352,15 +1499,68 @@ function FaqContent({
   );
 }
 
+function QuestionChips({
+  questions,
+  colors,
+  disabled,
+  onAsk,
+}: {
+  questions: readonly string[];
+  colors: MediCareColors;
+  disabled: boolean;
+  onAsk: (question: string) => void;
+}) {
+  return (
+    <View style={styles.questionChips}>
+      {questions.map(question => (
+        <Pressable
+          key={question}
+          accessibilityRole="button"
+          accessibilityLabel={`Hỏi: ${question}`}
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={() => onAsk(question)}
+          style={({ pressed }) => [
+            styles.questionChip,
+            {
+              backgroundColor: colors.surfaceLow,
+              borderColor: colors.outline,
+            },
+            disabled && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.questionChipText, { color: colors.primary }]}>
+            {question}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function TranscriptBubble({
   item,
   colors,
   onOpenBooking,
+  followUps,
+  onAsk,
+  busy = false,
+  onFeedback,
 }: {
   item: TranscriptMessage;
   colors: MediCareColors;
   onOpenBooking?: () => void;
+  followUps?: string[];
+  onAsk?: (question: string) => void;
+  busy?: boolean;
+  onFeedback?: (
+    messageId: number,
+    rating: 'UP' | 'DOWN',
+    reason?: 'WRONG_INFO' | 'NOT_RELEVANT' | 'HARD_TO_UNDERSTAND' | 'OTHER',
+  ) => Promise<void>;
 }) {
+  const note = item.structured?.safety ? safetyNote(item.structured.safety) : null;
   const isUser = item.role === 'user';
   const structured = item.structured;
   return (
@@ -1453,7 +1653,29 @@ function TranscriptBubble({
             ))}
           </View>
         ) : null}
+        {note ? (
+          <Text style={[styles.safetyNote, { color: colors.textMuted }]}>
+            {note}
+          </Text>
+        ) : null}
+        {!isUser && item.messageId && onFeedback ? (
+          <ChatFeedbackBar
+            messageId={item.messageId}
+            colors={colors}
+            onSubmit={(rating, reason) =>
+              onFeedback(item.messageId as number, rating, reason)
+            }
+          />
+        ) : null}
       </View>
+      {followUps?.length && onAsk ? (
+        <QuestionChips
+          questions={followUps}
+          colors={colors}
+          disabled={busy}
+          onAsk={onAsk}
+        />
+      ) : null}
     </View>
   );
 }
@@ -1567,6 +1789,23 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xxs,
   },
   modeChipText: { ...typography.label, fontSize: 13, flexShrink: 1 },
+  questionChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  questionChip: {
+    minHeight: 48,
+    maxWidth: '100%',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  questionChipText: { ...typography.label, flexShrink: 1 },
+  safetyNote: { ...typography.bodySmall },
   contextAction: {
     minHeight: 44,
     justifyContent: 'center',
@@ -1620,7 +1859,7 @@ const styles = StyleSheet.create({
   faqQuestion: { ...typography.label },
   messageRow: { width: '100%', flexDirection: 'row' },
   userMessageRow: { justifyContent: 'flex-end' },
-  assistantMessageRow: { justifyContent: 'flex-start' },
+  assistantMessageRow: { flexDirection: 'column', alignItems: 'flex-start' },
   messageBubble: {
     maxWidth: '92%',
     gap: spacing.xs,

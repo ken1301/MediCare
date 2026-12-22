@@ -259,6 +259,7 @@ async function renderBookingScreen(
         focusBookingId={focusBookingId}
       />,
     );
+    mountedApps.push(renderer);
     await flush();
   });
   return renderer;
@@ -308,6 +309,8 @@ describe('booking care-profile context', () => {
     await ReactTestRenderer.act(async () => {
       for (const app of mountedApps.splice(0)) app.unmount();
     });
+    // Let the last animation-frame timers run before Jest tears down.
+    await flush();
     mockStoredSession = null;
   });
 
@@ -630,6 +633,7 @@ describe('booking care-profile context', () => {
           initialNote='Tôi đọc bài "Sốt ở trẻ nhỏ" trên MediCare và muốn được bác sĩ tư vấn thêm.'
         />,
       );
+      mountedApps.push(renderer);
       await flush();
     });
 
@@ -667,6 +671,7 @@ describe('booking care-profile context', () => {
           onOpenArticle={onOpenArticle}
         />,
       );
+      mountedApps.push(renderer);
       await flush();
     });
 

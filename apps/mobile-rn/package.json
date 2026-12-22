@@ -7,7 +7,8 @@
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
-    "test": "jest"
+    "test": "jest",
+    "eval:ocr": "node -e \"process.env.OCR_EVAL_REPORT='1';require('jest').run(['--runInBand','__tests__/ocrEval.test.ts'])\""
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",

@@ -41,6 +41,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -72,6 +73,16 @@ class ProviderAiChatServiceImplTest {
     private ObjectMapper objectMapper = new ObjectMapper();
     @Spy
     private AiChatEmergencyGuard emergencyGuard = new AiChatEmergencyGuard();
+    @Spy
+    private com.medicare.backend.features.aichat.service.AiChatInputSanitizer inputSanitizer =
+            new com.medicare.backend.features.aichat.service.AiChatInputSanitizer();
+    @Spy
+    private com.medicare.backend.features.aichat.service.KnowledgeRetriever knowledgeRetriever =
+            new com.medicare.backend.features.aichat.service.KnowledgeRetriever(
+                    new com.medicare.backend.features.aichat.service.AiChatKnowledgeBase(new ObjectMapper()));
+    @Spy
+    private com.medicare.backend.features.aichat.service.AiChatOutputSafetyFilter outputSafetyFilter =
+            new com.medicare.backend.features.aichat.service.AiChatOutputSafetyFilter();
     @InjectMocks
     private ProviderAiChatServiceImpl service;
 
@@ -219,7 +230,7 @@ class ProviderAiChatServiceImplTest {
         request.setMessage("Tôi bị đau ngực dữ dội, khó thở từ sáng");
         stubGeneralSendUpToGateway(request);
         when(aiGatewayClient.chatV2(any())).thenReturn(null);
-        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any())).thenReturn(calmOutput());
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
 
         ChatV2Response response = service.sendMessage(request, "calm-key");
 
@@ -243,6 +254,172 @@ class ProviderAiChatServiceImplTest {
                 any(), any(), any(), any(), any(), any(), any());
     }
 
+    @Test
+    void sendsAndStoresTheRedactedMessage() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Gọi 0912345678, bé bị ho");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        ChatV2Response response = service.sendMessage(request, "redact-key");
+
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        assertEquals("Gọi [số điện thoại], bé bị ho", sent.getValue().message());
+        verify(sendPersistenceService).persistCompletedSend(
+                eq(user), eq(81L), eq(0L), any(), any(), eq("Gọi [số điện thoại], bé bị ho"), any());
+        assertEquals(Boolean.TRUE, response.getStructured().safety().inputRedacted());
+    }
+
+    @Test
+    void cleanMessageHasNoRedactedFlag() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé sốt 38,5 độ");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        ChatV2Response response = service.sendMessage(request, "clean-key");
+
+        assertEquals(null, response.getStructured().safety().inputRedacted());
+    }
+
+    @Test
+    void dangerousReplyIsFilteredBeforeEmergencyGuard() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé bị ho, uống thuốc gì?");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(outputWithReply("Uống 500mg ngay."));
+
+        ChatV2Response response = service.sendMessage(request, "filter-key");
+
+        assertEquals(com.medicare.backend.features.aichat.service.AiChatOutputSafetyFilter.DOSE_REPLACEMENT,
+                response.getReply());
+        assertEquals(Boolean.TRUE, response.getStructured().safety().outputFiltered());
+        assertEquals(true, response.getStructured().safety().needsDoctor());
+    }
+
+    @Test
+    void filteredEmergencyAnswerStillOffersEmergencyActions() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé đang co giật, cho uống gì?");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(outputWithReply("Uống 2 viên hạ sốt."));
+
+        ChatV2Response response = service.sendMessage(request, "filter-emergency-key");
+
+        assertEquals(true, response.getStructured().safety().needsEmergency());
+        assertEquals(Boolean.TRUE, response.getStructured().safety().outputFiltered());
+        assertEquals("go_emergency", response.getStructured().recommendedActions().get(0));
+    }
+
+    @Test
+    void sendsMatchingKnowledgeAndValidatesAgainstIt() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé nhà tôi bị sốt");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        service.sendMessage(request, "knowledge-key");
+
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        assertEquals("kb:fever-child", sent.getValue().knowledgeSnippets().get(0).ref());
+        org.mockito.ArgumentCaptor<List<com.medicare.backend.features.aichat.service.KnowledgeEntry>> used =
+                org.mockito.ArgumentCaptor.forClass(List.class);
+        verify(outputValidator).validate(any(), eq(ChatMode.GENERAL), any(), used.capture());
+        assertEquals(sent.getValue().knowledgeSnippets().size(), used.getValue().size());
+    }
+
+    @Test
+    void followUpGetsKnowledgeFromTheLastUserTurn() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Còn người lớn thì sao?");
+        stubGeneralSendUpToGateway(request);
+        List<com.medicare.backend.features.aichat.entity.AiChatMessage> newestFirst = new java.util.ArrayList<>();
+        newestFirst.add(message("ASSISTANT", "Cho trẻ uống oresol từng ngụm nhỏ."));
+        newestFirst.add(message("USER", "Trẻ bị tiêu chảy thì bù nước thế nào?"));
+        when(messageRepository.findTop12BySessionIdOrderByCreatedAtDescIdDesc(81L)).thenReturn(newestFirst);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        service.sendMessage(request, "follow-up-key");
+
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        assertTrue(sent.getValue().knowledgeSnippets().stream()
+                .anyMatch(snippet -> snippet.ref().equals("kb:diarrhoea-rehydration")));
+    }
+
+    @Test
+    void sendsLastSixTurnsOldestFirstAndTrimmed() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Còn bé dưới 3 tháng thì sao?");
+        stubGeneralSendUpToGateway(request);
+        List<com.medicare.backend.features.aichat.entity.AiChatMessage> newestFirst = new java.util.ArrayList<>();
+        for (int turn = 6; turn >= 1; turn--) {
+            newestFirst.add(message("ASSISTANT", "Trả lời " + turn));
+            newestFirst.add(message("USER", turn == 1 ? "x".repeat(1500) : "Hỏi " + turn));
+        }
+        when(messageRepository.findTop12BySessionIdOrderByCreatedAtDescIdDesc(81L)).thenReturn(newestFirst);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        service.sendMessage(request, "history-key");
+
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        var history = sent.getValue().history();
+        assertEquals(12, history.size());
+        assertEquals("user", history.get(0).role());
+        assertEquals(1000, history.get(0).content().length());
+        assertEquals("assistant", history.get(1).role());
+        assertEquals("Trả lời 1", history.get(1).content());
+        assertEquals("Trả lời 6", history.get(11).content());
+    }
+
+    @Test
+    void historyComesOnlyFromTheSessionOfThisSend() {
+        ChatRequest request = request(ChatMode.GENERAL, null);
+        request.setMessage("Bé sốt nhẹ");
+        stubGeneralSendUpToGateway(request);
+        when(aiGatewayClient.chatV2(any())).thenReturn(null);
+        when(outputValidator.validate(any(), eq(ChatMode.GENERAL), any(), any())).thenReturn(calmOutput());
+
+        service.sendMessage(request, "fresh-key");
+
+        // The claim opened session 81; no other session (for example an earlier PROFILE one) is read.
+        verify(messageRepository).findTop12BySessionIdOrderByCreatedAtDescIdDesc(81L);
+        verify(messageRepository, org.mockito.Mockito.times(1))
+                .findTop12BySessionIdOrderByCreatedAtDescIdDesc(any());
+        org.mockito.ArgumentCaptor<com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest> sent =
+                org.mockito.ArgumentCaptor.forClass(
+                        com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest.class);
+        verify(aiGatewayClient).chatV2(sent.capture());
+        assertEquals(List.of(), sent.getValue().history());
+    }
+
+    private static com.medicare.backend.features.aichat.entity.AiChatMessage message(String role, String content) {
+        return com.medicare.backend.features.aichat.entity.AiChatMessage.builder().role(role).content(content).build();
+    }
+
+    private ValidatedChatV2Output outputWithReply(String reply) {
+        ValidatedChatV2Output calm = calmOutput();
+        return new ValidatedChatV2Output(reply, calm.structured(), calm.sources());
+    }
+
     private void stubGeneralSendUpToGateway(ChatRequest request) {
         AiChatAuthorization authorization = new AiChatAuthorization(
                 ChatMode.GENERAL, null, null, activeMessageConsent(), null);
@@ -255,7 +432,7 @@ class ProviderAiChatServiceImplTest {
                 .thenReturn(new AiChatSendClaim(81L, 0L, false, null));
         when(sessionRepository.findByIdAndUserId(81L, 10L)).thenReturn(Optional.of(session));
         org.mockito.Mockito.lenient().when(sendPersistenceService.persistCompletedSend(
-                        eq(user), eq(81L), eq(0L), any(), any(), eq(request.getMessage()), any()))
+                        eq(user), eq(81L), eq(0L), any(), any(), any(), any()))
                 .thenAnswer(invocation -> {
                     ChatV2Response response = invocation.getArgument(6);
                     response.setMessageId(9L);

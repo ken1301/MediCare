@@ -14,7 +14,9 @@ import { ApiError } from '../api/http';
 import { createMedication } from '../api/medication';
 import { parseOcrText } from '../api/ocr';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { scanPrescriptionText } from '../native/ocrScanner';
+import { OcrQualityWarning } from '../components/OcrQualityWarning';
+import { OcrSourceImage } from '../components/OcrSourceImage';
+import { scanPrescriptionText, type ScanResult } from '../native/ocrScanner';
 import { Glyph } from '../ui/Glyph';
 import {
   cardSurface,
@@ -46,12 +48,23 @@ import {
   stripPersonalLines,
   toMedicationRequest,
   type OcrDraft,
+  type UncertainField,
 } from './ocrParse';
+import {
+  assessScanQuality,
+  replacesMostOf,
+  type ScanQuality,
+} from './ocrQuality';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
 
 type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
 type Item = { key: number; draft: OcrDraft; status: SaveStatus };
+type PendingScan = {
+  result: ScanResult;
+  source: 'camera' | 'gallery';
+  quality: Exclude<ScanQuality, 'ok'>;
+};
 
 /**
  * Prescription scan: read the text on the device, split it into medicines,
@@ -92,6 +105,9 @@ export function OcrScreen({
   const [showProblems, setShowProblems] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingScan, setPendingScan] = useState<PendingScan | null>(null);
+  /** The photo the cards were read from; null for typed or pasted text. */
+  const [imageUri, setImageUri] = useState<string | null>(null);
   const nextKey = useRef(1);
   const [batchId, setBatchId] = useState(createBatchId);
   const store = useMemo(
@@ -127,11 +143,13 @@ export function OcrScreen({
             items: Item[];
             date: string;
             nextKey: number;
+            imageUri?: string | null;
           } = JSON.parse(value);
           nextKey.current = saved.nextKey;
           setBatchId(saved.batchId);
           setInitialDate(saved.date);
           setItems(saved.items);
+          setImageUri(saved.imageUri ?? null);
           setHasSplit(true);
           setRestored(true);
         }
@@ -153,6 +171,7 @@ export function OcrScreen({
           items,
           date: initialDate,
           nextKey: nextKey.current,
+          imageUri,
         })
       : null;
     const timer = setTimeout(
@@ -165,11 +184,12 @@ export function OcrScreen({
       value ? 250 : 0,
     );
     return () => clearTimeout(timer);
-  }, [store, ready, items, batchId, hasSplit, initialDate, isSaving]);
+  }, [store, ready, items, batchId, hasSplit, initialDate, isSaving, imageUri]);
   function discardDraft() {
     setBatchId(createBatchId());
     setInitialDate(todayLocalIsoDate());
     setItems([]);
+    setImageUri(null);
     setRestored(false);
     setHasSplit(false);
     setNotice(null);
@@ -197,32 +217,32 @@ export function OcrScreen({
     );
     setHasSplit(true);
     setShowProblems(false);
+    // New cards replace whatever photo was waiting behind a quality warning.
+    setPendingScan(null);
   }
 
   async function scan(source: 'camera' | 'gallery') {
     setScanning(true);
     setError(null);
     setNotice(null);
+    setPendingScan(null);
     try {
-      const text = await scanPrescriptionText(source);
-      if (text === null) {
+      const result = await scanPrescriptionText(source);
+      if (result === null) {
         return;
       }
-      if (!text) {
+      if (!result.text) {
         setError(
           'Không nhận diện được chữ trong ảnh. Bạn có thể nhập hoặc dán văn bản thủ công.',
         );
         return;
       }
-      const clipped = text.slice(0, MAX_OCR_TEXT_LENGTH);
-      setRawText(clipped);
-      const drafts = parsePrescriptionText(clipped);
-      showDrafts(drafts);
-      setNotice(
-        drafts.length > 0
-          ? `Đã đọc đơn trên máy và tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
-          : 'Đã đọc chữ trên máy nhưng chưa nhận ra thuốc nào. Hãy sửa nội dung hoặc thêm tay.',
-      );
+      const quality = assessScanQuality(result);
+      if (quality !== 'ok') {
+        setPendingScan({ result, source, quality });
+        return;
+      }
+      applyScan(result);
     } catch (scanError) {
       setError(
         scanError instanceof Error
@@ -232,6 +252,20 @@ export function OcrScreen({
     } finally {
       setScanning(false);
     }
+  }
+
+  function applyScan(result: ScanResult) {
+    setPendingScan(null);
+    setImageUri(result.imageUri);
+    const clipped = result.text.slice(0, MAX_OCR_TEXT_LENGTH);
+    setRawText(clipped);
+    const drafts = parsePrescriptionText(clipped);
+    showDrafts(drafts);
+    setNotice(
+      drafts.length > 0
+        ? `Đã đọc đơn trên máy và tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
+        : 'Đã đọc chữ trên máy nhưng chưa nhận ra thuốc nào. Hãy sửa nội dung hoặc thêm tay.',
+    );
   }
 
   function split() {
@@ -340,6 +374,7 @@ export function OcrScreen({
           items,
           date: startDate,
           nextKey: nextKey.current,
+          imageUri,
         }),
       );
     } catch {
@@ -379,6 +414,7 @@ export function OcrScreen({
                 items: snapshot,
                 date: startDate,
                 nextKey: nextKey.current,
+                imageUri,
               }),
             )
             .catch(() => setPersistError(true));
@@ -498,6 +534,14 @@ export function OcrScreen({
                   color={colors.primary}
                 />
               ) : null}
+              {pendingScan && !isScanning ? (
+                <OcrQualityWarning
+                  colors={colors}
+                  quality={pendingScan.quality}
+                  onRetake={() => scan(pendingScan.source)}
+                  onContinue={() => applyScan(pendingScan.result)}
+                />
+              ) : null}
               <Text style={[styles.label, { color: colors.textSecondary }]}>
                 Chữ đọc được (sửa nếu sai)
               </Text>
@@ -506,9 +550,14 @@ export function OcrScreen({
                 autoCorrect={false}
                 multiline
                 spellCheck={false}
-                onChangeText={value =>
-                  setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH))
-                }
+                onChangeText={value => {
+                  // A paste over the scanned text is another prescription: its cards
+                  // must not show the old photo as "the paper".
+                  if (imageUri && replacesMostOf(rawText, value)) {
+                    setImageUri(null);
+                  }
+                  setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH));
+                }}
                 placeholder={
                   '1. Paracetamol 500mg  10 viên\nNgày uống 2 lần, mỗi lần 1 viên'
                 }
@@ -605,7 +654,9 @@ export function OcrScreen({
             </Text>
           ) : null}
 
-          {hasSplit ? (
+          {/* While a poor photo waits for a decision, the cards of the
+              previous photo would look like this one's. */}
+          {hasSplit && !pendingScan ? (
             <View style={[styles.card, cardSurface(colors)]}>
               <Text
                 accessibilityRole="header"
@@ -625,6 +676,9 @@ export function OcrScreen({
                   đơn, không tự kê liều.
                 </Text>
               </View>
+              {imageUri ? (
+                <OcrSourceImage key={imageUri} colors={colors} uri={imageUri} />
+              ) : null}
               {items.length === 0 ? (
                 <Text style={[styles.helper, { color: colors.textSecondary }]}>
                   Chưa nhận ra thuốc nào. Sửa nội dung ở trên rồi tách lại, hoặc
@@ -706,6 +760,17 @@ function DraftCard({
   const suffix = ` (thuốc ${number})`;
   const problem = showProblem ? draftProblem(draft) : null;
   const suggestion = suggestMedicineName(draft.medicineName);
+  const unsure = (field: UncertainField) =>
+    Boolean(draft.uncertainFields?.includes(field));
+  const frequencyUnsure = draft.needsReview || unsure('timesPerDay');
+  // Editing a field is the user checking it, so its mark goes away.
+  const edit = (field: UncertainField, patch: Partial<OcrDraft>) =>
+    onChange({
+      ...patch,
+      ...(draft.uncertainFields
+        ? { uncertainFields: draft.uncertainFields.filter(f => f !== field) }
+        : null),
+    });
 
   if (status === 'saved') {
     return (
@@ -753,18 +818,14 @@ function DraftCard({
           <Text style={[styles.removeText, { color: colors.error }]}>Bỏ</Text>
         </Pressable>
       </View>
-      {draft.needsReview ? (
-        <Text style={[styles.helper, { color: colors.warning }]}>
-          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
-        </Text>
-      ) : null}
       <Field
         colors={colors}
         label="Tên thuốc *"
         accessibilityLabel={`Tên thuốc${suffix}`}
+        uncertain={unsure('name')}
         maxLength={200}
         value={draft.medicineName}
-        onChangeText={medicineName => onChange({ medicineName })}
+        onChangeText={medicineName => edit('name', { medicineName })}
       />
       {suggestion ? (
         <View style={styles.suggestion}>
@@ -774,7 +835,7 @@ function DraftCard({
           <Pressable
             accessibilityLabel={`Đổi tên thuốc ${number} thành ${suggestion}`}
             accessibilityRole="button"
-            onPress={() => onChange({ medicineName: suggestion })}
+            onPress={() => edit('name', { medicineName: suggestion })}
             style={({ pressed }) => [
               styles.suggestionButton,
               pressed && styles.pressed,
@@ -798,17 +859,32 @@ function DraftCard({
         colors={colors}
         label="Liều mỗi lần"
         accessibilityLabel={`Liều mỗi lần${suffix}`}
+        uncertain={unsure('dose')}
         maxLength={100}
         placeholder="Ví dụ: 1 viên, 5ml"
         value={draft.dosage}
         // A typed dose replaces the parsed number and unit.
         onChangeText={dosage =>
-          onChange({ dosage, doseQuantity: undefined, doseUnit: undefined })
+          edit('dose', { dosage, doseQuantity: undefined, doseUnit: undefined })
         }
       />
-      <Text style={[styles.label, { color: colors.textSecondary }]}>
-        Tần suất dùng
-      </Text>
+      <View
+        accessible
+        accessibilityLabel={`Tần suất dùng${suffix}${
+          frequencyUnsure ? ', cần kiểm tra lại' : ''
+        }`}
+        style={styles.fieldLabelRow}
+      >
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          Tần suất dùng
+        </Text>
+        {frequencyUnsure ? <UnsureTag colors={colors} /> : null}
+      </View>
+      {draft.needsReview ? (
+        <Text style={[styles.helper, { color: colors.warning }]}>
+          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
+        </Text>
+      ) : null}
       <View style={styles.chips}>
         {TIMES_PER_DAY_CHOICES.map(times => (
           <Chip
@@ -820,7 +896,7 @@ function DraftCard({
               !draft.asNeeded && !draft.weekly && draft.timesPerDay === times
             }
             onPress={() =>
-              onChange({
+              edit('timesPerDay', {
                 timesPerDay: times,
                 asNeeded: false,
                 weekly: false,
@@ -836,7 +912,7 @@ function DraftCard({
           accessibilityLabel={`Thuốc ${number}: mỗi tuần một lần`}
           selected={!draft.asNeeded && Boolean(draft.weekly)}
           onPress={() =>
-            onChange({
+            edit('timesPerDay', {
               weekly: true,
               firstDate: undefined,
               asNeeded: false,
@@ -852,7 +928,7 @@ function DraftCard({
           accessibilityLabel={`Thuốc ${number}: dùng khi cần`}
           selected={draft.asNeeded}
           onPress={() =>
-            onChange({
+            edit('timesPerDay', {
               asNeeded: true,
               weekly: false,
               timesPerDay: undefined,
@@ -918,13 +994,14 @@ function DraftCard({
         colors={colors}
         label="Số ngày dùng"
         accessibilityLabel={`Số ngày dùng${suffix}`}
+        uncertain={unsure('duration')}
         keyboardType="number-pad"
         maxLength={3}
         placeholder="Để trống nếu chưa rõ"
         value={draft.durationDays ? String(draft.durationDays) : ''}
         onChangeText={value => {
           const days = Number(value.replace(/\D/g, ''));
-          onChange({ durationDays: days > 0 ? days : undefined });
+          edit('duration', { durationDays: days > 0 ? days : undefined });
         }}
       />
       <Field
@@ -948,17 +1025,32 @@ function DraftCard({
   );
 }
 
+/** The "Kiểm tra lại" mark beside a value the parser only guessed. */
+function UnsureTag({ colors }: { colors: MediCareColors }) {
+  return (
+    <View style={[styles.unsureTag, { backgroundColor: colors.warningSoft }]}>
+      <Glyph name="warning" color={colors.warning} size={14} />
+      <Text style={[styles.unsureText, { color: colors.warning }]}>
+        Kiểm tra lại
+      </Text>
+    </View>
+  );
+}
+
 function Field({
   colors,
   label,
   accessibilityLabel,
   multiline,
+  uncertain,
   ...input
 }: {
   colors: MediCareColors;
   label: string;
   accessibilityLabel: string;
   multiline?: boolean;
+  /** The parser guessed this value; ask the user to check it. */
+  uncertain?: boolean;
   value?: string;
   defaultValue?: string;
   placeholder?: string;
@@ -968,21 +1060,29 @@ function Field({
 }) {
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>
-        {label}
-      </Text>
+      <View style={styles.fieldLabelRow}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        {uncertain ? <UnsureTag colors={colors} /> : null}
+      </View>
       <TextInput
         {...input}
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={
+          uncertain
+            ? `${accessibilityLabel}, cần kiểm tra lại`
+            : accessibilityLabel
+        }
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
         style={[
           styles.input,
           {
             backgroundColor: colors.background,
-            borderColor: colors.outline,
+            borderColor: uncertain ? colors.warning : colors.outline,
             color: colors.text,
           },
+          uncertain && styles.unsureInput,
           multiline && styles.multiline,
         ]}
         textAlignVertical={multiline ? 'top' : 'center'}
@@ -1087,7 +1187,7 @@ function PrimaryButton({
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled), busy }}
+      accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -1190,6 +1290,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   field: { gap: spacing.xs },
+  fieldLabelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  unsureTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xxs,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.xs,
+  },
+  unsureText: typography.bodySmall,
+  unsureInput: { borderWidth: 2 },
   input: {
     ...typography.body,
     minHeight: 48,

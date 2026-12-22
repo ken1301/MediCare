@@ -1,14 +1,64 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
-type OcrScannerModule = {
-  scan: (source: 'camera' | 'gallery') => Promise<string | null>;
+export type ScanResult = {
+  text: string;
+  imageUri: string | null;
+  lineCount: number;
+  meanConfidence: number | null;
+  blurScore: number | null;
 };
+
+type NativeScanResult = {
+  text?: string | null;
+  imageUri?: string | null;
+  lineCount?: number | null;
+  meanConfidence?: number | null;
+  blurScore?: number | null;
+};
+
+type OcrScannerModule = {
+  scan: (
+    source: 'camera' | 'gallery',
+  ) => Promise<NativeScanResult | string | null>;
+};
+
+function countLines(text: string) {
+  return text.split('\n').filter(line => line.trim().length > 0).length;
+}
+
+function numberOrNull(value: unknown) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Older native builds resolve plain text; newer ones a map with measurements. */
+function toScanResult(result: NativeScanResult | string): ScanResult {
+  if (typeof result === 'string') {
+    const text = result.trim();
+    return {
+      text,
+      imageUri: null,
+      lineCount: countLines(text),
+      meanConfidence: null,
+      blurScore: null,
+    };
+  }
+  const text = (result.text ?? '').trim();
+  return {
+    text,
+    imageUri: result.imageUri ?? null,
+    lineCount: numberOrNull(result.lineCount) ?? countLines(text),
+    meanConfidence: numberOrNull(result.meanConfidence),
+    blurScore: numberOrNull(result.blurScore),
+  };
+}
 
 function getNativeScanner() {
   return NativeModules.MedicareOcrScanner as OcrScannerModule | undefined;
 }
 
-export async function scanPrescriptionText(source: 'camera' | 'gallery') {
+export async function scanPrescriptionText(
+  source: 'camera' | 'gallery',
+): Promise<ScanResult | null> {
   if (Platform.OS === 'android' && source === 'camera') {
     const permission = await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.CAMERA,
@@ -28,5 +78,5 @@ export async function scanPrescriptionText(source: 'camera' | 'gallery') {
     throw new Error('Tính năng OCR native chưa sẵn sàng trên bản build này.');
   }
   const result = await nativeScanner.scan(source);
-  return result === null ? null : result.trim();
+  return result === null || result === undefined ? null : toScanResult(result);
 }

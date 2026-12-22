@@ -21,6 +21,12 @@ import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
 import com.medicare.backend.features.aichat.service.AiChatEmergencyGuard;
+import com.medicare.backend.features.aichat.service.AiChatInputSanitizer;
+import com.medicare.backend.features.aichat.service.AiChatOutputSafetyFilter;
+import com.medicare.backend.features.aichat.service.KnowledgeEntry;
+import com.medicare.backend.features.aichat.service.KnowledgeRetriever;
+import com.medicare.backend.features.aichat.dto.request.ChatV2KnowledgeSnippet;
+import com.medicare.backend.features.aichat.dto.request.ChatV2HistoryTurn;
 import com.medicare.backend.features.aichat.service.AiChatPolicyService;
 import com.medicare.backend.features.aichat.service.AiChatSendClaim;
 import com.medicare.backend.features.aichat.service.AiChatSendPersistenceService;
@@ -61,6 +67,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
     private final AiGatewayClient aiGatewayClient;
     private final ObjectMapper objectMapper;
     private final AiChatEmergencyGuard emergencyGuard;
+    private final AiChatInputSanitizer inputSanitizer;
+    private final AiChatOutputSafetyFilter outputSafetyFilter;
+    private final KnowledgeRetriever knowledgeRetriever;
 
     public ProviderAiChatServiceImpl(
             FamilySecurityUtil familySecurityUtil,
@@ -72,7 +81,10 @@ public class ProviderAiChatServiceImpl implements AiChatService {
             AiChatV2OutputValidator outputValidator,
             AiGatewayClient aiGatewayClient,
             ObjectMapper objectMapper,
-            AiChatEmergencyGuard emergencyGuard) {
+            AiChatEmergencyGuard emergencyGuard,
+            AiChatInputSanitizer inputSanitizer,
+            AiChatOutputSafetyFilter outputSafetyFilter,
+            KnowledgeRetriever knowledgeRetriever) {
         this.familySecurityUtil = familySecurityUtil;
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
@@ -83,6 +95,9 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         this.aiGatewayClient = aiGatewayClient;
         this.objectMapper = objectMapper;
         this.emergencyGuard = emergencyGuard;
+        this.inputSanitizer = inputSanitizer;
+        this.outputSafetyFilter = outputSafetyFilter;
+        this.knowledgeRetriever = knowledgeRetriever;
     }
 
     @Override
@@ -106,7 +121,10 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         }
 
         String keyHash = sha256(normalizedKey);
+        // Idempotency follows what the user typed; everything stored or sent uses the redacted text.
         String requestHash = requestHash(request, currentUser, authorization);
+        AiChatInputSanitizer.Result sanitized = inputSanitizer.sanitize(request.getMessage());
+        String message = sanitized.text();
         AiChatSendClaim claim = sendPersistenceService.claimAndOpen(
                 currentUser, request, authorization, keyHash, requestHash);
 
@@ -126,28 +144,39 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                     currentUser, request, outboundSession, claim.contextEpoch());
             requireSameAuthorization(beforeContextAuthorization, beforeOutboundAuthorization);
 
+            // The current turn is not stored yet, so it never appears in its own history.
+            List<ChatV2HistoryTurn> history = historyFor(claim.conversationId());
+            List<KnowledgeEntry> knowledge = knowledgeRetriever.retrieve(message, lastUserTurn(history));
+            List<ChatV2KnowledgeSnippet> snippets = knowledge.stream()
+                    .map(entry -> new ChatV2KnowledgeSnippet(entry.ref(), entry.title(), entry.text()))
+                    .toList();
             ChatV2GatewayRequest gatewayRequest = new ChatV2GatewayRequest(
                     ChatV2GatewayRequest.SCHEMA_VERSION,
                     request.getMode().name(),
-                    request.getMessage(),
+                    message,
                     ChatV2GatewayRequest.LOCALE,
-                    List.of(),
-                    profileContext);
+                    snippets,
+                    profileContext,
+                    history);
 
             // This is the last policy check before network I/O. No database transaction is open here.
             outboundCallStarted = true;
             ValidatedChatV2Output validated;
             try {
                 ChatV2GatewayResponse gatewayResponse = aiGatewayClient.chatV2(gatewayRequest);
-                validated = emergencyGuard.enforce(request.getMessage(), outputValidator.validate(
-                        gatewayResponse, request.getMode(), profileContext));
+                validated = emergencyGuard.enforce(message, outputSafetyFilter.filter(
+                        outputValidator.validate(gatewayResponse, request.getMode(), profileContext, knowledge),
+                        profileContext));
             } catch (RuntimeException aiFailure) {
                 // A question with emergency signs still gets the emergency answer
                 // when the AI service is down or answers out of contract.
-                if (!emergencyGuard.isEmergency(request.getMessage())) {
+                if (!emergencyGuard.isEmergency(message)) {
                     throw aiFailure;
                 }
                 validated = emergencyGuard.fallback();
+            }
+            if (sanitized.redacted()) {
+                validated = withSafety(validated, validated.structured().safety().withInputRedacted());
             }
 
             ChatV2Response response = ChatV2Response.builder()
@@ -164,7 +193,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                     claim.contextEpoch(),
                     keyHash,
                     requestHash,
-                    request.getMessage(),
+                    message,
                     response);
 
             AiChatSession returnSession = findOwnedSession(claim.conversationId(), currentUser.getId());
@@ -216,7 +245,7 @@ public class ProviderAiChatServiceImpl implements AiChatService {
         AiChatAuthorization returnAuthorization = authorizeCurrentSession(
                 user, request, returnSession, session.getContextEpoch());
         requireSameAuthorization(authorization, returnAuthorization);
-        ValidatedChatV2Output validated = emergencyGuard.enforce(request.getMessage(),
+        ValidatedChatV2Output validated = emergencyGuard.enforce(inputSanitizer.sanitize(request.getMessage()).text(),
                 outputValidator.validateCached(claim.cachedResponse(), request.getMode(), currentContext));
 
         ChatV2Response response = ChatV2Response.builder()
@@ -230,6 +259,43 @@ public class ProviderAiChatServiceImpl implements AiChatService {
                 .build();
         validateResponseScope(response, request, claim.conversationId());
         return response;
+    }
+
+    private static String lastUserTurn(List<ChatV2HistoryTurn> history) {
+        for (int index = history.size() - 1; index >= 0; index--) {
+            if ("user".equals(history.get(index).role())) {
+                return history.get(index).content();
+            }
+        }
+        return null;
+    }
+
+    private List<ChatV2HistoryTurn> historyFor(Long sessionId) {
+        List<AiChatMessage> newestFirst = messageRepository.findTop12BySessionIdOrderByCreatedAtDescIdDesc(sessionId);
+        List<ChatV2HistoryTurn> history = new java.util.ArrayList<>(newestFirst.size());
+        for (int index = newestFirst.size() - 1; index >= 0; index--) {
+            AiChatMessage message = newestFirst.get(index);
+            String content = message.getContent();
+            if (content == null || content.isBlank()) {
+                continue;
+            }
+            if (content.length() > ChatV2GatewayRequest.MAX_HISTORY_CONTENT) {
+                content = content.substring(0, ChatV2GatewayRequest.MAX_HISTORY_CONTENT);
+            }
+            history.add(new ChatV2HistoryTurn("USER".equals(message.getRole()) ? "user" : "assistant", content));
+        }
+        return List.copyOf(history);
+    }
+
+    private static ValidatedChatV2Output withSafety(
+            ValidatedChatV2Output output, com.medicare.backend.features.aichat.dto.response.ChatV2SafetyResponse safety) {
+        com.medicare.backend.features.aichat.dto.response.ChatV2StructuredResponse structured = output.structured();
+        return new ValidatedChatV2Output(output.reply(),
+                new com.medicare.backend.features.aichat.dto.response.ChatV2StructuredResponse(
+                        structured.schemaVersion(), structured.intent(), structured.summary(), structured.advice(),
+                        structured.riskLevel(), structured.followUpQuestions(), structured.recommendedActions(),
+                        safety, structured.sourceRefs()),
+                output.sources());
     }
 
     private AiChatAuthorization authorizeCurrentSession(

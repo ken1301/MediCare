@@ -7,6 +7,7 @@ import com.medicare.backend.features.aichat.dto.request.AiChatConsentGrantReques
 import com.medicare.backend.features.aichat.dto.request.ChatRequest;
 import com.medicare.backend.features.aichat.dto.response.AiChatConsentResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatCapabilitiesResponse;
+import com.medicare.backend.features.aichat.dto.response.AiChatKnowledgeItemResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatKnowledgeResponse;
 import com.medicare.backend.features.aichat.dto.response.AiChatMessageResponse;
 import com.medicare.backend.features.aichat.dto.response.ChatV2Response;
@@ -47,6 +48,8 @@ public class AiChatController {
 
     private final AiChatService aiChatService;
     private final AiChatConsentService consentService;
+    private final com.medicare.backend.features.aichat.service.AiChatKnowledgeBase knowledgeBase;
+    private final com.medicare.backend.features.aichat.service.AiChatFeedbackService feedbackService;
 
     @Value("${app.features.ai-chat-enabled:false}")
     private boolean aiChatEnabled;
@@ -82,10 +85,14 @@ public class AiChatController {
         return ApiResponse.success(capabilities);
     }
 
-    /** Returns no medical content until a curated knowledge set is available. */
+    /** Titles and sources of the curated knowledge set; static content, no AI call. */
     @GetMapping("/knowledge")
     public ApiResponse<AiChatKnowledgeResponse> getKnowledge() {
-        return ApiResponse.success(new AiChatKnowledgeResponse(null, List.of()));
+        List<AiChatKnowledgeItemResponse> items = knowledgeBase.all().stream()
+                .map(entry -> new AiChatKnowledgeItemResponse(
+                        entry.ref(), entry.title(), "KNOWLEDGE", entry.sourceUrl(), entry.reviewedAt()))
+                .toList();
+        return ApiResponse.success(new AiChatKnowledgeResponse(knowledgeBase.version(), items));
     }
 
     @PostMapping("/send")
@@ -130,6 +137,14 @@ public class AiChatController {
             @PageableDefault(size = 30, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         ensureAiChatReady();
         return ApiResponse.success(aiChatService.getSessionMessages(sessionId, pageable));
+    }
+
+    @PostMapping("/messages/{messageId}/feedback")
+    public ApiResponse<com.medicare.backend.features.aichat.dto.response.AiChatFeedbackResponse> submitFeedback(
+            @PathVariable("messageId") @Positive Long messageId,
+            @RequestBody @Valid com.medicare.backend.features.aichat.dto.request.AiChatFeedbackRequest request) {
+        ensureAiChatReady();
+        return ApiResponse.success(feedbackService.submit(messageId, request));
     }
 
     private void ensureAiChatReady() {

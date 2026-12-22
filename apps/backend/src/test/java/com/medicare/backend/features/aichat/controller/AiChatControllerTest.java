@@ -46,6 +46,14 @@ class AiChatControllerTest {
     @Mock
     private AiChatConsentService consentService;
 
+    @Mock
+    private com.medicare.backend.features.aichat.service.AiChatFeedbackService feedbackService;
+
+    @org.mockito.Spy
+    private com.medicare.backend.features.aichat.service.AiChatKnowledgeBase knowledgeBase =
+            new com.medicare.backend.features.aichat.service.AiChatKnowledgeBase(
+                    new com.fasterxml.jackson.databind.ObjectMapper());
+
     @InjectMocks
     private AiChatController aiChatController;
 
@@ -104,11 +112,16 @@ class AiChatControllerTest {
     }
 
     @Test
-    void knowledgeReturnsEmptyStaticEnvelopeWithoutInventedClinicalAdvice() {
+    void knowledgeListsTheCuratedEntriesWithSourcesWithoutCallingAi() {
         AiChatKnowledgeResponse knowledge = aiChatController.getKnowledge().getData();
 
-        assertTrue(knowledge.items().isEmpty());
-        assertEquals(null, knowledge.version());
+        assertFalse(knowledge.items().isEmpty());
+        assertEquals(knowledgeBase.version(), knowledge.version());
+        knowledge.items().forEach(item -> {
+            assertTrue(item.ref().startsWith("kb:"));
+            assertEquals("KNOWLEDGE", item.kind());
+            assertTrue(item.url().startsWith("https://"));
+        });
         verifyNoInteractions(aiChatService, consentService);
     }
 
@@ -162,6 +175,21 @@ class AiChatControllerTest {
                 }
             }
         }
+    }
+
+    @Test
+    void feedbackRequiresARating() {
+        var violations = validator.validate(
+                new com.medicare.backend.features.aichat.dto.request.AiChatFeedbackRequest(null, null));
+        assertFalse(violations.isEmpty());
+    }
+
+    @Test
+    void feedbackIsRefusedWhileChatIsDisabled() {
+        assertThrows(BadRequestException.class, () -> aiChatController.submitFeedback(5L,
+                new com.medicare.backend.features.aichat.dto.request.AiChatFeedbackRequest(
+                        com.medicare.backend.features.aichat.dto.request.AiChatFeedbackRequest.Rating.UP, null)));
+        verifyNoInteractions(feedbackService);
     }
 
     @Test

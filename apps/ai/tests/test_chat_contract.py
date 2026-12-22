@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from provider_client import AiProviderError
 from routers import chat
-from schemas.chat_schemas import ChatV2Request
+from schemas.chat_schemas import ChatV2Request, KnowledgeSnippet
 
 ENABLED = SimpleNamespace(ai_enabled=True, has_api_key=True, ai_model_chat="test-model")
 
@@ -206,3 +206,58 @@ class ChatV2ReplyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChatV2HistoryAndKnowledgeTest(unittest.TestCase):
+    def test_history_is_accepted_and_bounded(self):
+        turns = [{"role": "user", "content": "a"}] * 12
+        ChatV2Request(schemaVersion="chat.v2", mode="GENERAL", message="b", history=turns)
+        with self.assertRaises(ValidationError):
+            ChatV2Request(schemaVersion="chat.v2", mode="GENERAL", message="b", history=turns + turns[:1])
+        with self.assertRaises(ValidationError):
+            ChatV2Request(
+                schemaVersion="chat.v2", mode="GENERAL", message="b", history=[{"role": "system", "content": "x"}]
+            )
+        with self.assertRaises(ValidationError):
+            ChatV2Request(
+                schemaVersion="chat.v2", mode="GENERAL", message="b", history=[{"role": "user", "content": "x" * 1001}]
+            )
+
+    def test_history_goes_under_previous_turns_as_data(self):
+        request = ChatV2Request(
+            schemaVersion="chat.v2",
+            mode="GENERAL",
+            message="Còn bé thì sao?",
+            history=[
+                {"role": "user", "content": "Sốt nên làm gì?"},
+                {"role": "assistant", "content": "Uống đủ nước."},
+            ],
+        )
+        document = json.loads(chat.build_user_input(request))
+        self.assertEqual(document["previousTurns"][0], {"role": "user", "content": "Sốt nên làm gì?"})
+        self.assertEqual(document["question"], "Còn bé thì sao?")
+        self.assertIn("previousTurns", chat.CHAT_INSTRUCTIONS)
+
+    def test_no_history_means_no_previous_turns(self):
+        self.assertNotIn("previousTurns", json.loads(chat.build_user_input(general())))
+
+    def test_knowledge_refs_that_were_sent_are_kept(self):
+        request = ChatV2Request(
+            schemaVersion="chat.v2",
+            mode="GENERAL",
+            message="Bé sốt",
+            knowledgeSnippets=[{"ref": "kb:fever-child", "title": "Sốt ở trẻ", "text": "Theo dõi nhiệt độ."}],
+        )
+        reply, _ = run(request, provider_answer(sourceRefs=["kb:fever-child", "kb:made-up"], contextUsed="KNOWLEDGE"))
+        self.assertEqual(reply.structured.sourceRefs, ["kb:fever-child"])
+        self.assertEqual(reply.structured.contextUsed, "KNOWLEDGE")
+        self.assertIn("kb:", chat.CHAT_INSTRUCTIONS)
+
+    def test_profile_ref_wins_context_used_when_mixed(self):
+        request = profile()
+        request.knowledgeSnippets.append(
+            KnowledgeSnippet(ref="kb:medication-safety", title="Dùng thuốc an toàn", text="Đọc nhãn thuốc.")
+        )
+        reply, _ = run(request, provider_answer(sourceRefs=["kb:medication-safety", "profile:medication:1"]))
+        self.assertEqual(reply.structured.sourceRefs, ["kb:medication-safety", "profile:medication:1"])
+        self.assertEqual(reply.structured.contextUsed, "PROFILE_FACTS")

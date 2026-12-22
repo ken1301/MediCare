@@ -31,7 +31,9 @@ class AiChatEmergencyGuardTest {
             "Méo miệng, yếu nửa người đột ngột",
             "Môi sưng, phù họng sau khi ăn tôm",
             "Bé bỏ bú và lừ đừ, lả đi",
-            "Bé lừ đừ, li bì"
+            "Bé lừ đừ, li bì",
+            "Mẹ tôi đau thắt ngực, vã mồ hôi lạnh",
+            "Cháu thở rất nhanh, rút lõm lồng ngực"
     })
     void flagsEmergencySignsWithOrWithoutMarks(String message) {
         assertTrue(guard.isEmergency(message), message);

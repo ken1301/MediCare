@@ -1,5 +1,5 @@
 import React from 'react';
-import { Circle, Line, Path, Rect, Svg } from 'react-native-svg';
+import { Circle, G, Line, Path, Rect, Svg } from 'react-native-svg';
 
 type GlyphName =
   | 'home'
@@ -33,7 +33,9 @@ type GlyphName =
   | 'more'
   | 'list'
   | 'book'
-  | 'warning';
+  | 'warning'
+  | 'thumbUp'
+  | 'thumbDown';
 
 type IconProps = {
   color: string;
@@ -66,8 +68,25 @@ export function Glyph({
   );
 }
 
+function thumb(props: IconProps) {
+  return (
+    <Path
+      d="M7.5 10.5 11 3.6a1.9 1.9 0 0 1 3.5 1.3L13.6 9h5.1a2 2 0 0 1 2 2.4l-1.3 6.8a2 2 0 0 1-2 1.6H7.5V10.5ZM3.5 10.5h4v9.3h-4z"
+      fill="none"
+      stroke={props.color}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={props.strokeWidth}
+    />
+  );
+}
+
 function renderGlyph(name: GlyphName, props: IconProps) {
   switch (name) {
+    case 'thumbUp':
+      return thumb(props);
+    case 'thumbDown':
+      return <G transform="rotate(180 12 12)">{thumb(props)}</G>;
     case 'chart':
       return (
         <>
