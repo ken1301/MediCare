@@ -406,6 +406,9 @@ export function AiChatScreen({
   // Mirrors the on-screen general chat into memory only after the server has
   // said whether the message consent is still live.
   const transcriptChecked = useRef(false);
+  const transcriptList = useRef<FlatList<TranscriptMessage>>(null);
+  /** Set when an answer arrives; cleared once the list has scrolled to it. */
+  const scrollToNewest = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -729,6 +732,7 @@ export function AiChatScreen({
         return;
       }
       setConversationId(response.conversationId);
+      scrollToNewest.current = true;
       setMessages(current => [
         ...current,
         { id: `user-${response.messageId}`, role: 'user', text },
@@ -1200,7 +1204,33 @@ export function AiChatScreen({
       ) : null}
 
       <FlatList
+        ref={transcriptList}
         data={messages}
+        onContentSizeChange={() => {
+          if (!scrollToNewest.current || messages.length < 2) return;
+          scrollToNewest.current = false;
+          const answer = messages[messages.length - 1];
+          if (answer.structured?.safety.needsEmergency) {
+            // The emergency card and "Gọi 115" close the answer: show them at once.
+            transcriptList.current?.scrollToEnd({ animated: true });
+            return;
+          }
+          // Otherwise start at the question, so the answer reads from its top.
+          transcriptList.current?.scrollToIndex({
+            index: messages.length - 2,
+            viewPosition: 0,
+            animated: true,
+          });
+        }}
+        onScrollToIndexFailed={({ index }) => {
+          // The new rows are not measured yet: render them, then try again.
+          transcriptList.current?.scrollToEnd({ animated: false });
+          setTimeout(
+            () =>
+              transcriptList.current?.scrollToIndex({ index, viewPosition: 0 }),
+            100,
+          );
+        }}
         keyExtractor={item => item.id}
         renderItem={({ item, index }) => (
           <TranscriptBubble

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BackHandler, Text, TextInput } from 'react-native';
+import { BackHandler, FlatList, Text, TextInput } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import {
   getChatCapabilities,
@@ -452,6 +452,59 @@ describe('question chips', () => {
     // Only the newest answer keeps its chips.
     expect(byLabel(renderer, 'Hỏi: Câu hai?')).toHaveLength(0);
     expect(byLabel(renderer, 'Hỏi: Câu năm?')).toHaveLength(1);
+  });
+
+  it('scrolls to the newest question once its answer is laid out', async () => {
+    readyGeneralChat();
+    mockSendMessage
+      .mockResolvedValueOnce(generalReply(2, { followUpQuestions: ['Câu một?'] }))
+      .mockResolvedValueOnce(generalReply(4));
+    const scrollToIndex = jest
+      .spyOn(FlatList.prototype, 'scrollToIndex')
+      .mockImplementation(() => undefined);
+    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
+    const layOut = () =>
+      ReactTestRenderer.act(async () => {
+        renderer.root.findByType(FlatList).props.onContentSizeChange(400, 900);
+      });
+    for (const question of [STARTER_QUESTIONS.GENERAL[0], 'Câu một?']) {
+      await ReactTestRenderer.act(async () => {
+        byLabel(renderer, `Hỏi: ${question}`)[0].props.onPress();
+      });
+      await layOut();
+    }
+
+    expect(scrollToIndex).toHaveBeenLastCalledWith(
+      expect.objectContaining({ index: 2, viewPosition: 0 }),
+    );
+
+    // Later size changes, such as opening the feedback reasons, must not move the list.
+    const calls = scrollToIndex.mock.calls.length;
+    await layOut();
+    expect(scrollToIndex).toHaveBeenCalledTimes(calls);
+    scrollToIndex.mockRestore();
+  });
+
+  it('scrolls to the emergency card and call button of an emergency answer', async () => {
+    readyGeneralChat();
+    mockSendMessage.mockResolvedValue(
+      generalReply(2, {
+        safety: { needsDoctor: true, needsEmergency: true, disclaimer: 'Test' },
+      }),
+    );
+    const scrollToEnd = jest
+      .spyOn(FlatList.prototype, 'scrollToEnd')
+      .mockImplementation(() => undefined);
+    const renderer = await renderScreen({ ...baseProps, clientFeatureEnabled: true });
+    await ReactTestRenderer.act(async () => {
+      byLabel(renderer, `Hỏi: ${STARTER_QUESTIONS.GENERAL[0]}`)[0].props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      renderer.root.findByType(FlatList).props.onContentSizeChange(400, 900);
+    });
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+    scrollToEnd.mockRestore();
   });
 });
 
