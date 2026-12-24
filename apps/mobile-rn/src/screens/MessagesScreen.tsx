@@ -594,12 +594,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: radius.sm,
   },
-  requestLabel: { ...typography.label, flexShrink: 1, marginLeft: spacing.xs },
+  // Fills the button: a label sized to its own text can lose its last word on Android.
+  requestLabel: { ...typography.label, flex: 1, marginLeft: spacing.xs },
   content: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.lg },
   section: { gap: spacing.xs },
   sectionHeading: {
