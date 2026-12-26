@@ -483,16 +483,11 @@ describe('P1 screen source states', () => {
       );
     });
 
-    expect(
-      renderer!.root.findAllByProps({
-        accessibilityLabel: 'Xu hướng tăng trưởng',
-      }),
-    ).not.toHaveLength(0);
     const texts = renderer!.root
       .findAllByType(Text)
       .map(node => [node.props.children].flat().join(''));
-    expect(texts).toContain('Lần ghi nhận gần nhất');
-    expect(texts).not.toContain('6 lần ghi nhận gần nhất');
+    expect(texts).toContain('Xu hướng');
+    expect(texts).toContain('Cần ít nhất 2 lần đo để vẽ xu hướng');
   });
 
   it('filters appointment records to the selected health profile', async () => {
