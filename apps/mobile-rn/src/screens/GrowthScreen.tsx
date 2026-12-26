@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -6,7 +12,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type ScrollViewInstance,
@@ -38,6 +43,7 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { GrowthTrendChart } from '../components/GrowthTrendChart';
 
 export function GrowthScreen({
   colors,
@@ -61,6 +67,13 @@ export function GrowthScreen({
   notificationRecordId?: number;
 }) {
   const [records, setRecords] = useState<GrowthRecord[]>([]);
+  const anomalousDates = useMemo(
+    () =>
+      new Set(
+        records.filter(record => record.isAnomalous).map(r => r.recordDate),
+      ),
+    [records],
+  );
   const [chartPoints, setChartPoints] = useState<GrowthChartPoint[]>([]);
   const [isLoading, setLoading] = useState(true);
   const [isSaving, setSaving] = useState(false);
@@ -293,7 +306,11 @@ export function GrowthScreen({
               />
             ) : null}
             {chartPoints.length > 0 ? (
-              <GrowthChart colors={colors} points={chartPoints} />
+              <GrowthTrendChart
+                colors={colors}
+                points={chartPoints}
+                anomalousDates={anomalousDates}
+              />
             ) : null}
             {records.length === 0 ? (
               <Empty colors={colors} canEdit={canEdit} />
@@ -325,99 +342,6 @@ export function GrowthScreen({
           </>
         )}
       </ScrollView>
-    </View>
-  );
-}
-
-function GrowthChart({
-  colors,
-  points,
-}: {
-  colors: MediCareColors;
-  points: GrowthChartPoint[];
-}) {
-  const visiblePoints = [...points]
-    .sort((first, second) => first.recordDate.localeCompare(second.recordDate))
-    .slice(-6);
-  const weights = visiblePoints.map(point => point.weightKg);
-  const heights = visiblePoints.map(point => point.heightCm);
-  const weightRange = range(weights);
-  const heightRange = range(heights);
-  const { fontScale } = useWindowDimensions();
-  const labelWidth = { width: 78 * Math.max(1, fontScale) };
-
-  return (
-    <View
-      accessibilityLabel="Xu hướng tăng trưởng"
-      style={[styles.chart, cardSurface(colors)]}
-    >
-      <Text style={[styles.chartTitle, { color: colors.text }]}>Xu hướng</Text>
-      <Text style={[styles.chartSubtitle, { color: colors.textSecondary }]}>
-        {visiblePoints.length === 1
-          ? 'Lần ghi nhận gần nhất'
-          : `${visiblePoints.length} lần ghi nhận gần nhất`}
-      </Text>
-      {visiblePoints.map(point => (
-        <View
-          key={point.recordDate}
-          style={[styles.chartRow, { borderTopColor: colors.outline }]}
-        >
-          <Text style={[styles.chartDate, { color: colors.text }]}>
-            {displayIsoDate(point.recordDate)}
-          </Text>
-          <Text style={[styles.chartValue, { color: colors.textSecondary }]}>
-            {point.weightKg} kg · {point.heightCm} cm
-          </Text>
-          <View style={styles.chartMeasure}>
-            <Text
-              style={[
-                styles.trackLabel,
-                labelWidth,
-                { color: colors.textSecondary },
-              ]}
-            >
-              Cân nặng
-            </Text>
-            <View
-              style={[styles.track, { backgroundColor: colors.surfaceLow }]}
-            >
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    backgroundColor: colors.primary,
-                    width: `${barPercent(point.weightKg, weightRange)}%`,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-          <View style={styles.chartMeasure}>
-            <Text
-              style={[
-                styles.trackLabel,
-                labelWidth,
-                { color: colors.textSecondary },
-              ]}
-            >
-              Chiều cao
-            </Text>
-            <View
-              style={[styles.track, { backgroundColor: colors.surfaceLow }]}
-            >
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    backgroundColor: colors.success,
-                    width: `${barPercent(point.heightCm, heightRange)}%`,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-        </View>
-      ))}
     </View>
   );
 }
@@ -696,16 +620,6 @@ function parseOptionalNumber(value: string) {
   const number = Number(trimmed);
   return Number.isFinite(number) ? number : undefined;
 }
-function range(values: number[]) {
-  return { min: Math.min(...values), max: Math.max(...values) };
-}
-function barPercent(value: number, bounds: { min: number; max: number }) {
-  if (bounds.max <= bounds.min) return 72;
-  return Math.max(
-    8,
-    Math.min(100, ((value - bounds.min) / (bounds.max - bounds.min)) * 92 + 8),
-  );
-}
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
@@ -799,18 +713,4 @@ const styles = StyleSheet.create({
   empty: { borderRadius: radius.md, padding: spacing.lg },
   emptyTitle: typography.title,
   emptyText: { ...typography.body, marginTop: spacing.xs },
-  chart: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
-  chartTitle: typography.section,
-  chartSubtitle: typography.bodySmall,
-  chartRow: {
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  chartDate: typography.label,
-  chartValue: typography.body,
-  chartMeasure: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  trackLabel: { ...typography.bodySmall, width: 78 },
-  track: { flex: 1, height: 7, borderRadius: radius.pill, overflow: 'hidden' },
-  bar: { height: '100%', borderRadius: radius.pill },
 });
