@@ -1,6 +1,7 @@
 package com.medicare.backend.features.healthprofile.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
+import com.medicare.backend.features.careagent.CareAgentFeature;
 import com.medicare.backend.features.healthprofile.dto.request.UpdateDrugAllergiesRequest;
 import com.medicare.backend.features.healthprofile.dto.response.DrugAllergiesResponse;
 import com.medicare.backend.features.healthprofile.service.DrugAllergyService;
@@ -19,16 +20,19 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasAnyRole('USER', 'DOCTOR', 'ADMIN')")
 public class DrugAllergyController {
 
+    private final CareAgentFeature feature;
     private final DrugAllergyService drugAllergyService;
 
     @GetMapping
     public ApiResponse<DrugAllergiesResponse> get(@PathVariable("profileId") Long profileId) {
+        feature.requireEnabled();
         return ApiResponse.success(drugAllergyService.get(profileId));
     }
 
     @PutMapping
     public ApiResponse<DrugAllergiesResponse> update(
             @PathVariable("profileId") Long profileId, @RequestBody UpdateDrugAllergiesRequest request) {
+        feature.requireEnabled();
         return ApiResponse.success("Đã lưu dị ứng thuốc.", drugAllergyService.update(profileId, request));
     }
 }
