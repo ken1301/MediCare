@@ -20,7 +20,8 @@ import { getHealthProfileById } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { createMedication } from '../api/medication';
 import { parseOcrText } from '../api/ocr';
-import { CareButton } from '../components/CareCardParts';
+import { CareButton, CareNotice } from '../components/CareCardParts';
+import { FollowUpCard } from '../components/FollowUpCard';
 import { DrugAllergyEditor } from '../components/DrugAllergyEditor';
 import { PrescriptionCheckCard } from '../components/PrescriptionCheckCard';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -160,6 +161,7 @@ export function OcrScreen({
   const [draftId, setDraftId] = useState<number>();
   const [followUp, setFollowUp] = useState<FollowUp>();
   const [prescriptionDate, setPrescriptionDate] = useState<string>();
+  const [isFollowUpClosed, setFollowUpClosed] = useState(false);
   const [isDeclaringAllergies, setDeclaringAllergies] = useState(false);
   const check = usePrescriptionDraft({ accessToken, profileId, familyId });
   useEffect(() => {
@@ -267,6 +269,8 @@ export function OcrScreen({
 
   const allSaved =
     items.length > 0 && items.every(item => item.status === 'saved');
+  const offersFollowUp =
+    careAgentEnabled && allSaved && followUp !== undefined && !isFollowUpClosed;
   const unsaved = items.filter(item => item.status !== 'saved').length;
   const sharedWarnings = sharedIngredientWarnings(
     items.map(item => item.draft.medicineName),
@@ -277,6 +281,7 @@ export function OcrScreen({
     setBatchId(createBatchId());
     setInitialDate(today);
     setDraftId(undefined);
+    setFollowUpClosed(false);
     setFollowUp(
       careAgentEnabled ? parseFollowUp(sourceText, today) : undefined,
     );
@@ -589,7 +594,13 @@ export function OcrScreen({
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ScreenHeader
         colors={colors}
-        title={check.draft ? 'Đối chiếu đơn' : 'Quét đơn thuốc'}
+        title={
+          check.draft
+            ? 'Đối chiếu đơn'
+            : offersFollowUp
+            ? 'Tái khám'
+            : 'Quét đơn thuốc'
+        }
         subtitle={profileName ? `Lịch thuốc của ${profileName}` : undefined}
         onBack={
           check.isBusy && check.draft
@@ -666,6 +677,29 @@ export function OcrScreen({
               }
             />
           )}
+        </ScrollView>
+      ) : offersFollowUp && profileId ? (
+        <ScrollView
+          key="follow-up"
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {notice ? (
+            <CareNotice colors={colors} tone="success">
+              {notice}
+            </CareNotice>
+          ) : null}
+          <FollowUpCard
+            colors={colors}
+            accessToken={accessToken}
+            profileId={profileId}
+            familyId={familyId}
+            profileName={profileName ?? 'hồ sơ này'}
+            followUp={followUp}
+            prescriptionDate={prescriptionDate}
+            onDone={onDone ?? onBack}
+            onSkip={() => setFollowUpClosed(true)}
+          />
         </ScrollView>
       ) : (
         <ScrollView

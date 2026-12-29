@@ -6,6 +6,7 @@ import {
   getActionDraft,
   type ActionDraft,
 } from '../src/api/actionDrafts';
+import { getDoctors, getPatientBookings } from '../src/api/booking';
 import { getDrugAllergies } from '../src/api/drugAllergies';
 import { getHealthProfileById } from '../src/api/healthProfile';
 import { ApiError } from '../src/api/http';
@@ -28,6 +29,11 @@ jest.mock('../src/api/actionDrafts', () => ({
   createActionDraft: jest.fn(),
   getActionDraft: jest.fn(),
   confirmActionDraft: jest.fn(),
+}));
+jest.mock('../src/api/booking', () => ({
+  getBookingCapacity: jest.fn(),
+  getDoctors: jest.fn(),
+  getPatientBookings: jest.fn(),
 }));
 jest.mock('../src/native/ocrScanner', () => ({
   scanPrescriptionText: jest.fn(),
@@ -153,6 +159,9 @@ beforeEach(() => {
   jest
     .mocked(getDrugAllergies)
     .mockResolvedValue({ status: 'NOT_DECLARED', items: [] });
+  const nobody = { content: [], last: true } as never;
+  jest.mocked(getDoctors).mockResolvedValue(nobody);
+  jest.mocked(getPatientBookings).mockResolvedValue(nobody);
   create.mockResolvedValue(draft());
   confirm.mockResolvedValue(
     draft({ status: 'CONFIRMED', check: null, resultIds: [1, 2] }),
@@ -378,4 +387,26 @@ it('leaves out medicines saved the old way', async () => {
   expect(create.mock.calls[0][2]).toMatchObject({
     medications: [{ medicineName: 'Prospan 100ml' }],
   });
+});
+
+it('offers the follow-up after saving, and lets the user leave it', async () => {
+  const onDone = jest.fn();
+  const renderer = await render({ onDone });
+  await openCard(renderer);
+  await press(renderer, SAVE);
+  expect(textOf(renderer)).toContain(SAVED);
+  expect(textOf(renderer)).toContain('“Tái khám sau 60 ngày”');
+  await press(renderer, 'Để sau');
+  expect(find(renderer, 'Để sau')).toBeUndefined();
+  await press(renderer, 'Xem lịch thuốc');
+  expect(onDone).toHaveBeenCalled();
+});
+
+it('offers no follow-up when the prescription mentions none', async () => {
+  const renderer = await render();
+  await type(renderer, TEXT.replace(/\nTái khám.*/, ''));
+  await press(renderer, CHECK);
+  await press(renderer, SAVE);
+  expect(textOf(renderer)).toContain(SAVED);
+  expect(find(renderer, 'Để sau')).toBeUndefined();
 });
