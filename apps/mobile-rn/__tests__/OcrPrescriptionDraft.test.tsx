@@ -410,3 +410,21 @@ it('offers no follow-up when the prescription mentions none', async () => {
   expect(textOf(renderer)).toContain(SAVED);
   expect(find(renderer, 'Để sau')).toBeUndefined();
 });
+
+it('says after a restart that a later edit was not saved', async () => {
+  const first = await render();
+  await openCard(first);
+  confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await press(first, SAVE);
+  await press(first, 'Sửa đơn');
+  await ReactTestRenderer.act(async () => {
+    find(first, 'Liều mỗi lần (thuốc 1)').props.onChangeText('2 gói');
+  });
+  await ReactTestRenderer.act(async () => jest.runOnlyPendingTimers());
+  await ReactTestRenderer.act(async () => first.unmount());
+  read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
+
+  const renderer = await render();
+  expect(textOf(renderer)).not.toContain(SAVED);
+  expect(textOf(renderer)).toContain('Thay đổi sau đó chưa được lưu');
+});

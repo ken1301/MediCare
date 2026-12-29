@@ -77,10 +77,12 @@ import {
 } from './usePrescriptionDraft';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
+const SAVED_BEFORE_EDIT =
+  'Đơn này đã được lưu trước khi bạn sửa. Thay đổi sau đó chưa được lưu, hãy sửa trong lịch thuốc.';
 
 type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
 type Item = { key: number; draft: OcrDraft; status: SaveStatus };
-/** What the encrypted on-device copy holds; older copies lack the last three. */
+/** What the encrypted on-device copy holds; older copies lack the last four. */
 type StoredPrescription = {
   batchId: string;
   items: Item[];
@@ -88,6 +90,8 @@ type StoredPrescription = {
   nextKey: number;
   imageUri?: string | null;
   draftId?: number;
+  /** The medicines as sent in that draft, to notice later edits. */
+  draftContent?: string;
   followUp?: FollowUp;
   prescriptionDate?: string;
 };
@@ -159,6 +163,7 @@ export function OcrScreen({
   const [initialDate, setInitialDate] = useState(todayLocalIsoDate);
   const savingRef = useRef(false);
   const [draftId, setDraftId] = useState<number>();
+  const [draftContent, setDraftContent] = useState<string>();
   const [followUp, setFollowUp] = useState<FollowUp>();
   const [prescriptionDate, setPrescriptionDate] = useState<string>();
   const [isFollowUpClosed, setFollowUpClosed] = useState(false);
@@ -202,10 +207,15 @@ export function OcrScreen({
           setFollowUp(saved.followUp);
           setPrescriptionDate(saved.prescriptionDate);
           if (earlier?.status === 'CONFIRMED') {
-            applySaved(saved.items, earlier);
+            applySaved(
+              saved.items,
+              earlier,
+              contentOf(saved.items, saved.date) !== saved.draftContent,
+            );
           } else {
             setItems(saved.items);
             setDraftId(saved.draftId);
+            setDraftContent(saved.draftContent);
           }
           setHasSplit(true);
           setRestored(true);
@@ -221,7 +231,7 @@ export function OcrScreen({
     };
   }, [store, accessToken, profileId, familyId, retry, ready, careAgentEnabled]);
   const serialize = useCallback(
-    (rows: Item[], draft = draftId) => {
+    (rows: Item[], draft = draftId, content = draftContent) => {
       const stored: StoredPrescription = {
         batchId,
         items: rows,
@@ -229,12 +239,21 @@ export function OcrScreen({
         nextKey: nextKey.current,
         imageUri,
         draftId: draft,
+        draftContent: content,
         followUp,
         prescriptionDate,
       };
       return JSON.stringify(stored);
     },
-    [batchId, initialDate, imageUri, draftId, followUp, prescriptionDate],
+    [
+      batchId,
+      initialDate,
+      imageUri,
+      draftId,
+      draftContent,
+      followUp,
+      prescriptionDate,
+    ],
   );
   useEffect(() => {
     if (!store || !ready || !hasSplit || isSaving) return;
@@ -446,7 +465,7 @@ export function OcrScreen({
   }
 
   /** Marks the medicines a confirmed draft really contains. */
-  function applySaved(rows: Item[], saved: ActionDraft) {
+  function applySaved(rows: Item[], saved: ActionDraft, wasEdited = false) {
     const names = (saved.medications ?? []).map(medicine =>
       medicine.medicineName.trim(),
     );
@@ -462,7 +481,9 @@ export function OcrScreen({
     setItems(next);
     setDraftId(undefined);
     setNotice(
-      next.every(item => item.status === 'saved')
+      wasEdited && next.every(item => item.status === 'saved')
+        ? SAVED_BEFORE_EDIT
+        : next.every(item => item.status === 'saved')
         ? `Đã thêm ${
             saved.medications?.length ?? next.length
           } thuốc vào lịch thuốc.`
@@ -483,18 +504,18 @@ export function OcrScreen({
       pending.map(item => toMedicationRequest(item.draft, initialDate)),
       draftId,
       async id => {
+        const content = contentOf(items, initialDate);
         setDraftId(id);
-        await store?.save(serialize(items, id));
+        setDraftContent(content);
+        await store?.save(serialize(items, id, content));
       },
     );
     if (result?.outcome === 'alreadySaved') {
-      const rows = applySaved(items, result.draft);
-      if (rows.every(item => item.status === 'saved')) {
-        // The user may have edited a dose since: do not suggest it was saved.
-        setNotice(
-          'Đơn này đã được lưu từ lần trước. Muốn đổi thuốc đã lưu, hãy sửa trong lịch thuốc.',
-        );
-      }
+      applySaved(
+        items,
+        result.draft,
+        contentOf(items, initialDate) !== draftContent,
+      );
     } else if (result?.outcome === 'failed') {
       setError(result.message);
     }
@@ -685,7 +706,10 @@ export function OcrScreen({
           keyboardShouldPersistTaps="handled"
         >
           {notice ? (
-            <CareNotice colors={colors} tone="success">
+            <CareNotice
+              colors={colors}
+              tone={notice === SAVED_BEFORE_EDIT ? 'warning' : 'success'}
+            >
               {notice}
             </CareNotice>
           ) : null}
@@ -1449,6 +1473,20 @@ function PrimaryButton({
       </Text>
     </Pressable>
   );
+}
+
+/** Compares what a draft was sent with to what the cards say now. */
+function contentOf(rows: Item[], date: string) {
+  try {
+    return JSON.stringify(
+      rows
+        .filter(item => item.status !== 'saved')
+        .map(item => toMedicationRequest(item.draft, date)),
+    );
+  } catch {
+    // An unfinished date cannot be what was sent.
+    return '';
+  }
 }
 
 function createBatchId() {

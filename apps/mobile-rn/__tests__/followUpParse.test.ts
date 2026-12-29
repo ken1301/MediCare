@@ -75,3 +75,23 @@ it.each([
 ])('reads the prescription date of %j', (text, date) => {
   expect(parsePrescriptionDate(text, today)).toBe(date);
 });
+
+it.each([
+  ['Nếu sốt cao không giảm\ntái khám sau 2 ngày', 'Nếu sốt cao không giảm'],
+  ['Tái khám sau 2 ngày\nnếu còn sốt', 'nếu còn sốt'],
+  ['Tái khám khi sốt cao, sau 2 ngày không đỡ', 'khi sốt cao'],
+  ['Tái khám sau 2 ngày khi còn sốt', 'khi còn sốt'],
+])('gives a conditional follow-up no date: %j', (text, condition) => {
+  const followUp = parseFollowUp(text, '2026-12-29');
+  expect(followUp?.date).toBeUndefined();
+  expect(followUp?.source).toContain(condition);
+});
+
+it.each([
+  'Hapacol 250mg, uống khi sốt trên 38.5 độ\nTái khám sau 5 ngày',
+  'Tái khám sau 5 ngày\nNếu sốt cao đi khám ngay',
+  'Tái khám sau 5 ngày hoặc khi sốt cao',
+  'Khi tái khám sau 5 ngày nhớ mang theo đơn',
+])('keeps the date when the condition is about something else: %j', text => {
+  expect(parseFollowUp(text, '2026-12-29')?.date).toBe('2027-01-03');
+});

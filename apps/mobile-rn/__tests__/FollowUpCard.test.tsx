@@ -265,3 +265,27 @@ it('offers a retry when the doctors cannot be loaded', async () => {
   await press(renderer, 'Tải lại danh sách bác sĩ');
   expect(find(renderer, AN)).toBeDefined();
 });
+
+it('keeps the chosen doctor and the same request when the token is renewed', async () => {
+  const renderer = await render();
+  await press(renderer, 'Đổi bác sĩ');
+  await press(renderer, BINH);
+  await press(renderer, '09:00');
+  confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await press(renderer, SEND);
+  await ReactTestRenderer.act(async () => {
+    renderer.update(
+      React.cloneElement(
+        <FollowUpCard
+          {...(renderer.root.findByType(FollowUpCard).props as Props)}
+        />,
+        { accessToken: 'renewed' },
+      ),
+    );
+  });
+  expect(getDoctors).toHaveBeenCalledTimes(1);
+  await press(renderer, SEND);
+  expect(confirm.mock.calls[1][2]).toEqual(confirm.mock.calls[0][2]);
+  expect(confirm.mock.calls[1][2].booking?.doctorId).toBe(1);
+  expect(textOf(renderer)).toContain(BINH);
+});

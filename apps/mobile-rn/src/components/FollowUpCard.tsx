@@ -96,6 +96,9 @@ export function FollowUpCard({
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
   const draftId = useRef<number | undefined>(undefined);
+  /** The request whose answer was lost; a resend must repeat it exactly. */
+  const unanswered = useRef<Booking | undefined>(undefined);
+  const hasLoadedDoctors = useRef(false);
 
   const loadDoctors = useCallback(async () => {
     setDoctorsState('loading');
@@ -123,6 +126,9 @@ export function FollowUpCard({
     }
   }, [accessToken, profileId]);
   useEffect(() => {
+    // A renewed access token must not reset the doctor the user chose.
+    if (hasLoadedDoctors.current) return;
+    hasLoadedDoctors.current = true;
     loadDoctors();
   }, [loadDoctors]);
 
@@ -176,7 +182,7 @@ export function FollowUpCard({
     sending.current = true;
     setSending(true);
     setError(null);
-    const booking: Booking = {
+    const booking: Booking = unanswered.current ?? {
       doctorId,
       requestType,
       preferredAt: isClinic ? preferredAt : undefined,
@@ -218,7 +224,7 @@ export function FollowUpCard({
       setUnanswered(false);
       setSent(true);
     } catch (cause) {
-      await explain(cause, draftId.current);
+      await explain(cause, draftId.current, booking);
     }
     finish();
   }
@@ -228,12 +234,13 @@ export function FollowUpCard({
     setSending(false);
   }
 
-  async function explain(cause: unknown, id: number) {
+  async function explain(cause: unknown, id: number, booking: Booking) {
     if (
       !(cause instanceof ApiError) ||
       cause.status < 400 ||
       cause.status >= 500
     ) {
+      unanswered.current = booking;
       setUnanswered(true);
       setError(NO_ANSWER);
       return;
@@ -251,6 +258,7 @@ export function FollowUpCard({
         draftId.current = undefined;
       }
     }
+    unanswered.current = undefined;
     setUnanswered(false);
     setError(cause.message);
     setTime(undefined);

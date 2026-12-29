@@ -12,8 +12,13 @@ export type FollowUp = {
 
 const MENTION = /\b(?:tai kham|kham lai|hen kham)\b/;
 const NOT_NEEDED = /\bkhong (?:can|phai) (?:tai kham|kham lai)\b/;
+/** "Khi tái khám nhớ mang đơn" is a reminder, not a condition. */
+const CONDITION =
+  /\bneu\b|\bkhi\b(?! (?:(?:di|den|toi) )?(?:tai kham|kham|hen))|\bkhong (?:do|giam|het|thuyen giam)\b|\bcon (?:sot|dau|ho)\b/;
+const STARTS_CONDITION = /^[-–•*+\s]*(?:neu|khi)\b(?! (?:tai kham|kham lai))/;
 /** A mention cut off by the end of the line continues on the next one. */
-const UNFINISHED = /(?:\b(?:sau|ngay|vao|tai kham|kham lai|\d{1,3})|:)$/;
+const UNFINISHED =
+  /(?:\b(?:sau|(?<!\d )ngay|vao|tai kham|kham lai|\d{1,3})|:)$/;
 const FULL_DATE =
   /\b(\d{1,2})(?:\s*[/.-]\s*|\s*thang\s*)(\d{1,2})(?:\s*[/.-]\s*|\s*nam\s*)(\d{4}|\d{2})\b/;
 const DELAY =
@@ -30,7 +35,7 @@ export function parseFollowUp(
 ): FollowUp | undefined {
   const found = mentions(rawText).map(({ source }) => {
     const clause = fold(source).split(/\bhoac\b/)[0];
-    if (/\bneu\b/.test(clause)) {
+    if (CONDITION.test(clause)) {
       return { source };
     }
     const explicit = readDate(clause);
@@ -100,10 +105,39 @@ function mentions(rawText: string) {
       .map(sentence => sentence.trim())
       .find(sentence => MENTION.test(fold(sentence)));
     if (source) {
-      found.push({ source, lines: used });
+      found.push({ source: withCondition(source, lines, used), lines: used });
     }
   });
   return found;
+}
+
+/**
+ * A scan often breaks "Nếu sốt không giảm / tái khám sau 2 ngày" over two
+ * lines. Keep the condition with the sentence, so it is read and quoted.
+ */
+function withCondition(
+  source: string,
+  lines: ReturnType<typeof toLines>,
+  used: number[],
+) {
+  const before = lines[used[0] - 1];
+  const after = lines[used[used.length - 1] + 1];
+  const isOpen = (text: string) => !/[.;]$/.test(text);
+  if (
+    before &&
+    isOpen(before.text) &&
+    STARTS_CONDITION.test(before.folded) &&
+    lines[used[0]].text.startsWith(source)
+  ) {
+    return `${before.text} ${source}`;
+  }
+  // A capital letter starts a new sentence: "Nếu sốt cao đi khám ngay".
+  return after &&
+    isOpen(lines[used[used.length - 1]].text) &&
+    /^[nk]/.test(after.text) &&
+    STARTS_CONDITION.test(after.folded)
+    ? `${source} ${after.text}`
+    : source;
 }
 
 function readDate(folded: string): string | undefined {
