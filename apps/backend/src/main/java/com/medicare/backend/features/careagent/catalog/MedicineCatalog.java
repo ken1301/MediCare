@@ -28,7 +28,7 @@ public class MedicineCatalog {
 
     /**
      * Ingredients recognised in a name. {@code complete} is false when nothing was recognised, or
-     * when one part of a combination such as "Paracetamol + Codein" was not.
+     * when any other word could be a second medicine, as in "Efferalgan Codeine".
      */
     public record Match(Set<String> ingredients, boolean complete) {}
 
@@ -36,12 +36,22 @@ public class MedicineCatalog {
 
     private record Alias(List<String> words, Set<String> ingredients) {}
 
-    private static final Pattern WORD_SEPARATOR = Pattern.compile("[\\s\\-–,;:()/+]+");
+    /** Keeps the point of "12.5mg" but not the one of "1. Hapacol". */
+    private static final Pattern WORD_SEPARATOR =
+            Pattern.compile("(?:[^\\p{L}\\p{N}.]|\\.(?!\\d)|(?<!\\d)\\.)+");
     private static final Pattern LONG_LETTERS = Pattern.compile("[a-z]{4}");
-    private static final Pattern HAS_NAME = Pattern.compile("[a-z]{3}");
-    /** "250mg/gói" is a strength per pack unit, not a second ingredient. */
-    private static final Pattern PART_SEPARATOR = Pattern.compile(
-            "\\+|/(?=\\s*[a-z])(?!\\s*(?:vien|goi|ong|ml|mg|mcg|g|lieu|nhat|giot|chai|lo|tuyp|lan|ngay)\\b)");
+    private static final Pattern STRENGTH =
+            Pattern.compile("\\d[\\d.]*(?:mg|mcg|g|ml|l|iu|ui|vien|goi|ong|vi|v)?");
+    /**
+     * Words that never name a medicine. Anything not listed here makes a match incomplete, so a
+     * missing word costs an extra "cannot be checked" and never a missed medicine.
+     */
+    private static final Set<String> NEUTRAL_WORDS = Set.of(
+            "mg", "mcg", "g", "ml", "iu", "ui", "x", "va", "thuoc",
+            "vien", "nen", "nang", "cung", "mem", "bao", "phim", "sui", "nhai", "ngam", "dan",
+            "goi", "bot", "com", "pha", "hon", "dich", "dung", "siro", "si", "ro", "ho", "uong",
+            "ong", "chai", "lo", "hop", "vi", "tuyp", "giot", "nhat", "xit", "lieu", "lan", "ngay",
+            "besylat", "besylate", "axetil", "trihydrat", "trihydrate", "hcl");
 
     private final List<Alias> aliases = new ArrayList<>();
     private final Set<String> ingredients = new LinkedHashSet<>();
@@ -75,22 +85,20 @@ public class MedicineCatalog {
         if (medicineName == null || medicineName.isBlank()) {
             return new Match(Set.of(), false);
         }
+        List<String> text = words(medicineName);
+        boolean[] covered = new boolean[text.size()];
         Set<String> found = new LinkedHashSet<>();
-        boolean complete = true;
-        for (String part : PART_SEPARATOR.split(fold(medicineName))) {
-            List<String> partWords = words(part);
-            boolean known = false;
-            for (Alias alias : aliases) {
-                if (contains(partWords, alias.words())) {
-                    found.addAll(alias.ingredients());
-                    known = true;
-                }
-            }
-            if (!known && HAS_NAME.matcher(part).find()) {
-                complete = false;
+        for (Alias alias : aliases) {
+            if (cover(text, alias.words(), covered)) {
+                found.addAll(alias.ingredients());
             }
         }
-        return new Match(Set.copyOf(found), complete && !found.isEmpty());
+        boolean complete = !found.isEmpty();
+        for (int index = 0; index < covered.length; index++) {
+            String word = text.get(index);
+            complete &= covered[index] || NEUTRAL_WORDS.contains(word) || STRENGTH.matcher(word).matches();
+        }
+        return new Match(Set.copyOf(found), complete);
     }
 
     public Set<String> groupKeysOf(String ingredient) {
@@ -121,17 +129,20 @@ public class MedicineCatalog {
         return group == null ? key : group.label();
     }
 
-    private static boolean contains(List<String> text, List<String> alias) {
+    /** Marks every place where the alias occurs. */
+    private static boolean cover(List<String> text, List<String> alias, boolean[] covered) {
+        boolean found = false;
         for (int start = 0; start + alias.size() <= text.size(); start++) {
             boolean same = true;
             for (int offset = 0; same && offset < alias.size(); offset++) {
                 same = ocrLetters(text.get(start + offset)).equals(alias.get(offset));
             }
             if (same) {
-                return true;
+                Arrays.fill(covered, start, start + alias.size(), true);
+                found = true;
             }
         }
-        return false;
+        return found;
     }
 
     /** OCR reads l as 1 and o as 0 inside long words; "B1" and "D3" keep their digits. */
