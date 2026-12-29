@@ -2,8 +2,10 @@ package com.medicare.backend.features.careagent.controller;
 
 import com.medicare.backend.core.api.ApiResponse;
 import com.medicare.backend.features.careagent.CareAgentFeature;
+import com.medicare.backend.features.careagent.draft.ActionDraftConfirmService;
 import com.medicare.backend.features.careagent.draft.ActionDraftService;
 import com.medicare.backend.features.careagent.dto.ActionDraftResponse;
+import com.medicare.backend.features.careagent.dto.ConfirmActionDraftRequest;
 import com.medicare.backend.features.careagent.dto.CreateActionDraftRequest;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
 import jakarta.validation.Valid;
@@ -22,6 +24,7 @@ public class ActionDraftController {
 
     private final CareAgentFeature feature;
     private final ActionDraftService drafts;
+    private final ActionDraftConfirmService confirmations;
 
     @PostMapping("/health-profiles/{profileId}/action-drafts")
     public ApiResponse<ActionDraftResponse> create(
@@ -40,5 +43,12 @@ public class ActionDraftController {
     public ApiResponse<ActionDraftResponse> cancel(@PathVariable("draftId") Long draftId) {
         feature.requireEnabled();
         return ApiResponse.success(drafts.cancel(draftId));
+    }
+
+    @PostMapping("/action-drafts/{draftId}/confirm")
+    public ApiResponse<ActionDraftResponse> confirm(
+            @PathVariable("draftId") Long draftId, @Valid @RequestBody ConfirmActionDraftRequest request) {
+        feature.requireEnabled();
+        return ApiResponse.success(confirmations.confirm(draftId, request));
     }
 }
