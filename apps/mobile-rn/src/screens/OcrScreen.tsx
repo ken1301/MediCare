@@ -1,4 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,11 +14,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { getActionDraft, type ActionDraft } from '../api/actionDrafts';
 import { prescriptionStore } from '../auth/session';
 import { getHealthProfileById } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { createMedication } from '../api/medication';
 import { parseOcrText } from '../api/ocr';
+import { CareButton } from '../components/CareCardParts';
+import { DrugAllergyEditor } from '../components/DrugAllergyEditor';
+import { PrescriptionCheckCard } from '../components/PrescriptionCheckCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { OcrQualityWarning } from '../components/OcrQualityWarning';
 import { OcrSourceImage } from '../components/OcrSourceImage';
@@ -26,6 +36,11 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { PickerShortcut } from '../components/PickerShortcut';
+import {
+  parseFollowUp,
+  parsePrescriptionDate,
+  type FollowUp,
+} from './followUpParse';
 import {
   displayIsoDate,
   parseDisplayDate,
@@ -55,11 +70,26 @@ import {
   replacesMostOf,
   type ScanQuality,
 } from './ocrQuality';
+import {
+  usePrescriptionDraft,
+  type ConfirmResult,
+} from './usePrescriptionDraft';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
 
 type SaveStatus = 'pending' | 'saving' | 'saved' | 'failed';
 type Item = { key: number; draft: OcrDraft; status: SaveStatus };
+/** What the encrypted on-device copy holds; older copies lack the last three. */
+type StoredPrescription = {
+  batchId: string;
+  items: Item[];
+  date: string;
+  nextKey: number;
+  imageUri?: string | null;
+  draftId?: number;
+  followUp?: FollowUp;
+  prescriptionDate?: string;
+};
 type PendingScan = {
   result: ScanResult;
   source: 'camera' | 'gallery';
@@ -80,6 +110,7 @@ export function OcrScreen({
   familyId,
   profileName,
   aiAvailable = false,
+  careAgentEnabled = false,
   onBack,
   onDone,
 }: {
@@ -91,6 +122,8 @@ export function OcrScreen({
   profileName?: string;
   /** Show the optional AI parse; only when the AI service is configured. */
   aiAvailable?: boolean;
+  /** Check the prescription on the server and save it as one draft. */
+  careAgentEnabled?: boolean;
   onBack: () => void;
   /** Opens the medication schedule after saving. */
   onDone?: () => void;
@@ -124,6 +157,11 @@ export function OcrScreen({
   const [persistError, setPersistError] = useState(false);
   const [initialDate, setInitialDate] = useState(todayLocalIsoDate);
   const savingRef = useRef(false);
+  const [draftId, setDraftId] = useState<number>();
+  const [followUp, setFollowUp] = useState<FollowUp>();
+  const [prescriptionDate, setPrescriptionDate] = useState<string>();
+  const [isDeclaringAllergies, setDeclaringAllergies] = useState(false);
+  const check = usePrescriptionDraft({ accessToken, profileId, familyId });
   useEffect(() => {
     if (!store || !profileId || ready) return;
     let active = true;
@@ -138,18 +176,35 @@ export function OcrScreen({
           );
           if (profile.id !== profileId) throw new Error('Unavailable');
           if (!active) return;
-          const saved: {
-            batchId: string;
-            items: Item[];
-            date: string;
-            nextKey: number;
-            imageUri?: string | null;
-          } = JSON.parse(value);
+          const saved: StoredPrescription = JSON.parse(value);
+          // The answer to an earlier save may have been lost: ask before
+          // offering these medicines again.
+          const earlier =
+            careAgentEnabled && saved.draftId
+              ? await getActionDraft(
+                  accessToken,
+                  saved.draftId,
+                  familyId,
+                ).catch(cause => {
+                  if (cause instanceof ApiError && cause.status === 404) {
+                    return null;
+                  }
+                  throw cause;
+                })
+              : null;
+          if (!active) return;
           nextKey.current = saved.nextKey;
           setBatchId(saved.batchId);
           setInitialDate(saved.date);
-          setItems(saved.items);
           setImageUri(saved.imageUri ?? null);
+          setFollowUp(saved.followUp);
+          setPrescriptionDate(saved.prescriptionDate);
+          if (earlier?.status === 'CONFIRMED') {
+            applySaved(saved.items, earlier);
+          } else {
+            setItems(saved.items);
+            setDraftId(saved.draftId);
+          }
           setHasSplit(true);
           setRestored(true);
         }
@@ -162,17 +217,27 @@ export function OcrScreen({
     return () => {
       active = false;
     };
-  }, [store, accessToken, profileId, familyId, retry, ready]);
+  }, [store, accessToken, profileId, familyId, retry, ready, careAgentEnabled]);
+  const serialize = useCallback(
+    (rows: Item[], draft = draftId) => {
+      const stored: StoredPrescription = {
+        batchId,
+        items: rows,
+        date: initialDate,
+        nextKey: nextKey.current,
+        imageUri,
+        draftId: draft,
+        followUp,
+        prescriptionDate,
+      };
+      return JSON.stringify(stored);
+    },
+    [batchId, initialDate, imageUri, draftId, followUp, prescriptionDate],
+  );
   useEffect(() => {
     if (!store || !ready || !hasSplit || isSaving) return;
     const value = items.some(item => item.status !== 'saved')
-      ? JSON.stringify({
-          batchId,
-          items,
-          date: initialDate,
-          nextKey: nextKey.current,
-          imageUri,
-        })
+      ? serialize(items)
       : null;
     const timer = setTimeout(
       () => {
@@ -184,12 +249,15 @@ export function OcrScreen({
       value ? 250 : 0,
     );
     return () => clearTimeout(timer);
-  }, [store, ready, items, batchId, hasSplit, initialDate, isSaving, imageUri]);
+  }, [store, ready, items, hasSplit, isSaving, serialize]);
   function discardDraft() {
     setBatchId(createBatchId());
     setInitialDate(todayLocalIsoDate());
     setItems([]);
     setImageUri(null);
+    setDraftId(undefined);
+    setFollowUp(undefined);
+    setPrescriptionDate(undefined);
     setRestored(false);
     setHasSplit(false);
     setNotice(null);
@@ -204,9 +272,17 @@ export function OcrScreen({
     items.map(item => item.draft.medicineName),
   );
 
-  function showDrafts(drafts: OcrDraft[]) {
+  function showDrafts(drafts: OcrDraft[], sourceText: string) {
+    const today = todayLocalIsoDate();
     setBatchId(createBatchId());
-    setInitialDate(todayLocalIsoDate());
+    setInitialDate(today);
+    setDraftId(undefined);
+    setFollowUp(
+      careAgentEnabled ? parseFollowUp(sourceText, today) : undefined,
+    );
+    setPrescriptionDate(
+      careAgentEnabled ? parsePrescriptionDate(sourceText, today) : undefined,
+    );
     setRestored(false);
     setItems(
       drafts.map(draft => ({
@@ -260,7 +336,7 @@ export function OcrScreen({
     const clipped = result.text.slice(0, MAX_OCR_TEXT_LENGTH);
     setRawText(clipped);
     const drafts = parsePrescriptionText(clipped);
-    showDrafts(drafts);
+    showDrafts(drafts, clipped);
     setNotice(
       drafts.length > 0
         ? `Đã đọc đơn trên máy và tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
@@ -275,7 +351,7 @@ export function OcrScreen({
     }
     setError(null);
     const drafts = parsePrescriptionText(rawText);
-    showDrafts(drafts);
+    showDrafts(drafts, rawText);
     setNotice(
       drafts.length > 0
         ? `Tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
@@ -301,7 +377,7 @@ export function OcrScreen({
         { rawText: stripPersonalLines(rawText), consentGiven: true },
         createBatchId(),
       );
-      showDrafts(result.map(draftFromAi));
+      showDrafts(result.map(draftFromAi), rawText);
       if (result.length === 0) {
         setError('AI không nhận ra thuốc nào từ nội dung đã nhập.');
       }
@@ -342,25 +418,111 @@ export function OcrScreen({
     setHasSplit(true);
   }
 
-  async function saveAll() {
-    if (isSaving || savingRef.current || !ready) return;
+  /** The medicines to send, or null after saying what is still missing. */
+  function reviewedItems(action: string) {
     if (!profileId) {
       setError('Chưa chọn hồ sơ để lưu lịch thuốc.');
-      return;
+      return null;
     }
     const pending = items.filter(item => item.status !== 'saved');
     if (pending.length === 0) {
       setError('Chưa có thuốc để lưu vào lịch.');
-      return;
+      return null;
     }
     const problems = pending.filter(item => draftProblem(item.draft));
     if (problems.length > 0) {
       setShowProblems(true);
       setError(
-        `Còn ${problems.length} thuốc cần sửa trước khi lưu. Xem ghi chú đỏ ở từng thuốc.`,
+        `Còn ${problems.length} thuốc cần sửa trước khi ${action}. Xem ghi chú đỏ ở từng thuốc.`,
       );
-      return;
+      return null;
     }
+    return pending;
+  }
+
+  /** Marks the medicines a confirmed draft really contains. */
+  function applySaved(rows: Item[], saved: ActionDraft) {
+    const names = (saved.medications ?? []).map(medicine =>
+      medicine.medicineName.trim(),
+    );
+    const next = rows.map(item => {
+      const found =
+        item.status === 'saved'
+          ? -1
+          : names.indexOf(item.draft.medicineName.trim());
+      if (found < 0) return item;
+      names.splice(found, 1);
+      return { ...item, status: 'saved' as const };
+    });
+    setItems(next);
+    setDraftId(undefined);
+    setNotice(
+      next.every(item => item.status === 'saved')
+        ? `Đã thêm ${
+            saved.medications?.length ?? next.length
+          } thuốc vào lịch thuốc.`
+        : 'Một số thuốc đã được lưu từ lần trước. Muốn đổi thuốc đã lưu, hãy sửa trong lịch thuốc.',
+    );
+    return next;
+  }
+
+  async function checkPrescription() {
+    if (savingRef.current || !ready) return;
+    const pending = reviewedItems('đối chiếu');
+    if (!pending) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const result = await check.prepare(
+      pending.map(item => toMedicationRequest(item.draft, initialDate)),
+      draftId,
+      async id => {
+        setDraftId(id);
+        await store?.save(serialize(items, id));
+      },
+    );
+    if (result?.outcome === 'alreadySaved') {
+      const rows = applySaved(items, result.draft);
+      if (rows.every(item => item.status === 'saved')) {
+        // The user may have edited a dose since: do not suggest it was saved.
+        setNotice(
+          'Đơn này đã được lưu từ lần trước. Muốn đổi thuốc đã lưu, hãy sửa trong lịch thuốc.',
+        );
+      }
+    } else if (result?.outcome === 'failed') {
+      setError(result.message);
+    }
+    savingRef.current = false;
+    setSaving(false);
+  }
+
+  async function finishCheck(result: ConfirmResult | null) {
+    if (result?.outcome === 'saved') {
+      setDeclaringAllergies(false);
+      const rows = applySaved(items, result.draft);
+      if (rows.every(item => item.status === 'saved')) {
+        await store?.save(null).catch(() => setPersistError(true));
+      }
+    } else if (result?.outcome === 'expired') {
+      setDeclaringAllergies(false);
+      setDraftId(undefined);
+      setError(
+        'Bản đối chiếu đã hết hạn. Danh sách thuốc vẫn còn, hãy đối chiếu lại.',
+      );
+    } else if (result) {
+      setDeclaringAllergies(false);
+    }
+  }
+
+  async function returnToCheck() {
+    await finishCheck(await check.reload());
+  }
+
+  async function saveAll() {
+    if (isSaving || savingRef.current || !ready) return;
+    const pending = reviewedItems('lưu');
+    if (!pending || !profileId) return;
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -368,15 +530,7 @@ export function OcrScreen({
     const startDate = initialDate;
     // Persist the exact payload date, line keys and batch before any network write.
     try {
-      await store?.save(
-        JSON.stringify({
-          batchId,
-          items,
-          date: startDate,
-          nextKey: nextKey.current,
-          imageUri,
-        }),
-      );
+      await store?.save(serialize(items));
     } catch {
       setError(
         'Không lưu được bản nháp an toàn. Chưa gửi thuốc, vui lòng thử lại.',
@@ -408,15 +562,7 @@ export function OcrScreen({
         );
         if (saved < pending.length) {
           await store
-            ?.save(
-              JSON.stringify({
-                batchId,
-                items: snapshot,
-                date: startDate,
-                nextKey: nextKey.current,
-                imageUri,
-              }),
-            )
+            ?.save(serialize(snapshot))
             .catch(() => setPersistError(true));
         }
       } catch (requestError) {
@@ -443,9 +589,17 @@ export function OcrScreen({
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ScreenHeader
         colors={colors}
-        title="Quét đơn thuốc"
+        title={check.draft ? 'Đối chiếu đơn' : 'Quét đơn thuốc'}
         subtitle={profileName ? `Lịch thuốc của ${profileName}` : undefined}
-        onBack={onBack}
+        onBack={
+          check.isBusy && check.draft
+            ? undefined
+            : isDeclaringAllergies
+            ? returnToCheck
+            : check.draft
+            ? check.close
+            : onBack
+        }
       />
       {!ready ? (
         <View style={styles.content}>
@@ -464,6 +618,55 @@ export function OcrScreen({
             <ActivityIndicator />
           )}
         </View>
+      ) : check.draft && profileId ? (
+        <ScrollView
+          key={isDeclaringAllergies ? 'allergies' : 'check'}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          {isDeclaringAllergies ? (
+            <>
+              <View style={[styles.card, cardSurface(colors)]}>
+                <DrugAllergyEditor
+                  colors={colors}
+                  accessToken={accessToken}
+                  profileId={profileId}
+                  familyId={familyId}
+                  profileName={profileName ?? 'hồ sơ này'}
+                  readOnly={false}
+                />
+              </View>
+              {check.error ? (
+                <Text
+                  accessibilityRole="alert"
+                  style={[styles.feedback, { color: colors.error }]}
+                >
+                  {check.error}
+                </Text>
+              ) : null}
+              <CareButton
+                colors={colors}
+                label="Quay lại đối chiếu"
+                variant="outline"
+                busy={check.isBusy}
+                onPress={returnToCheck}
+              />
+            </>
+          ) : (
+            <PrescriptionCheckCard
+              colors={colors}
+              draft={check.draft}
+              profileName={profileName ?? 'hồ sơ này'}
+              isSaving={check.isBusy}
+              error={check.error}
+              onEdit={check.close}
+              onDeclareAllergies={() => setDeclaringAllergies(true)}
+              onConfirm={async acknowledged =>
+                finishCheck(await check.confirm(acknowledged))
+              }
+            />
+          )}
+        </ScrollView>
       ) : (
         <ScrollView
           pointerEvents={isSaving ? 'none' : 'auto'}
@@ -717,6 +920,15 @@ export function OcrScreen({
                     onPress={onDone}
                   />
                 ) : null
+              ) : items.length > 0 && careAgentEnabled ? (
+                <PrimaryButton
+                  colors={colors}
+                  label={isSaving ? 'Đang đối chiếu…' : 'Đối chiếu đơn'}
+                  accessibilityLabel="Đối chiếu đơn"
+                  disabled={isSaving || !profileId}
+                  busy={isSaving}
+                  onPress={checkPrescription}
+                />
               ) : items.length > 0 ? (
                 <PrimaryButton
                   colors={colors}
