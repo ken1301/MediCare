@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -127,6 +129,22 @@ export function MedicalProfileScreen({
 
   const [drugAllergies, setDrugAllergies] = useState<DrugAllergyState>();
   const loadedProfileId = profile?.id;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollContent = useRef<React.ComponentRef<typeof View>>(null);
+
+  /** Keeps the search field and its results above the keyboard. */
+  const scrollToField = useCallback(
+    (field: React.ComponentRef<typeof View>) => {
+      // Wait for the keyboard to shrink the list, or the scroll stops short.
+      requestAnimationFrame(() => {
+        if (!scrollContent.current) return;
+        field.measureLayout(scrollContent.current, (_x, y) =>
+          scroll.current?.scrollTo({ y: Math.max(0, y - spacing.sm) }),
+        );
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!CARE_AGENT_FEATURE_ENABLED || !loadedProfileId) return;
@@ -226,7 +244,10 @@ export function MedicalProfileScreen({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
       <View style={styles.header}>
         {onBack ? (
           <Pressable
@@ -331,6 +352,8 @@ export function MedicalProfileScreen({
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : profile ? (
         <ScrollView
+          ref={scroll}
+          innerViewRef={scrollContent}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -373,6 +396,7 @@ export function MedicalProfileScreen({
                     profileName={profile.fullName}
                     readOnly={!canEdit}
                     onSaved={setDrugAllergies}
+                    onSearchCovered={scrollToField}
                   />
                 ) : null
               }
@@ -405,7 +429,7 @@ export function MedicalProfileScreen({
           </Text>
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

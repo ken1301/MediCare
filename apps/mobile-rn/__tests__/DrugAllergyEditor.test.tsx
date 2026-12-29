@@ -1,4 +1,5 @@
 import React from 'react';
+import { Keyboard } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import {
   getDrugAllergies,
@@ -157,6 +158,25 @@ it('ignores a save that finishes after switching to another person', async () =>
   expect(byLabel(renderer, 'Chưa khai').props.accessibilityState.selected).toBe(
     true,
   );
+});
+
+it('asks to be scrolled into view when the keyboard opens over the search', async () => {
+  let keyboardShown!: () => void;
+  const spy = jest
+    .spyOn(Keyboard, 'addListener')
+    .mockImplementation((_event, listener) => {
+      keyboardShown = listener as () => void;
+      return { remove: jest.fn() } as never;
+    });
+  const onSearchCovered = jest.fn();
+  const renderer = await render({ onSearchCovered });
+  await press(renderer, 'Có dị ứng thuốc');
+  keyboardShown();
+  expect(onSearchCovered).not.toHaveBeenCalled();
+  byLabel(renderer, 'Tìm thuốc hoặc nhóm thuốc').props.onFocus();
+  keyboardShown();
+  expect(onSearchCovered).toHaveBeenCalledTimes(1);
+  spy.mockRestore();
 });
 
 it('finds ingredients and their group from a brand name', () => {

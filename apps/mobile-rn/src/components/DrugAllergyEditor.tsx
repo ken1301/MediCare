@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -40,6 +41,8 @@ type Props = {
   profileName: string;
   readOnly: boolean;
   onSaved?: (value: DrugAllergies) => void;
+  /** The keyboard opened over the search; scroll this field to the top. */
+  onSearchCovered?: (field: React.ComponentRef<typeof View>) => void;
 };
 
 const idOf = (option: DrugAllergyOption) => `${option.kind}:${option.key}`;
@@ -65,8 +68,11 @@ function EditorForProfile({
   profileName,
   readOnly,
   onSaved,
+  onSearchCovered,
 }: Props) {
   const mounted = useRef(true);
+  const searchField = useRef<React.ComponentRef<typeof View>>(null);
+  const isSearching = useRef(false);
   const [saved, setSaved] = useState<DrugAllergies | null>(null);
   const [draft, setDraft] = useState<DrugAllergies | null>(null);
   const [query, setQuery] = useState('');
@@ -96,6 +102,15 @@ function EditorForProfile({
       mounted.current = false;
     };
   }, [load]);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (isSearching.current && searchField.current) {
+        onSearchCovered?.(searchField.current);
+      }
+    });
+    return () => subscription.remove();
+  }, [onSearchCovered]);
 
   function change(values: Partial<DrugAllergies>) {
     setMessage(undefined);
@@ -247,23 +262,31 @@ function EditorForProfile({
 
       {isDeclared ? (
         <>
-          <TextInput
-            accessibilityLabel="Tìm thuốc hoặc nhóm thuốc"
-            autoCorrect={false}
-            editable={!isSaving}
-            onChangeText={setQuery}
-            placeholder="Tìm thuốc hoặc nhóm thuốc"
-            placeholderTextColor={colors.textMuted}
-            style={[
-              styles.input,
-              {
-                backgroundColor: colors.background,
-                borderColor: colors.outline,
-                color: colors.text,
-              },
-            ]}
-            value={query}
-          />
+          <View ref={searchField} collapsable={false}>
+            <TextInput
+              accessibilityLabel="Tìm thuốc hoặc nhóm thuốc"
+              autoCorrect={false}
+              editable={!isSaving}
+              onChangeText={setQuery}
+              onFocus={() => {
+                isSearching.current = true;
+              }}
+              onBlur={() => {
+                isSearching.current = false;
+              }}
+              placeholder="Tìm thuốc hoặc nhóm thuốc"
+              placeholderTextColor={colors.textMuted}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.outline,
+                  color: colors.text,
+                },
+              ]}
+              value={query}
+            />
+          </View>
           <View style={styles.chips}>
             {options.map(option => {
               const isPicked = selected.has(idOf(option));
