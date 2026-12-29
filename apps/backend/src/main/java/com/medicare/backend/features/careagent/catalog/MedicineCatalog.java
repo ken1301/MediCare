@@ -20,7 +20,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /**
- * The small medicine list shared with the app ({@code medicineCatalog.json}). It is not a drug
+ * The small medicine list shared with the app ({@code medicineCatalogData.json}). It is not a drug
  * database: a name that is missing here means "cannot be checked", never "no problem".
  */
 @Component

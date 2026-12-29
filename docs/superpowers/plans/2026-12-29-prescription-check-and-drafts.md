@@ -54,7 +54,7 @@
 ### Task 1: Danh mục thuốc dùng chung
 
 **Files:**
-- Create: `apps/mobile-rn/src/screens/medicineCatalog.json`, `apps/backend/src/main/resources/medicine-catalog.json` (hai file giống hệt nhau)
+- Create: `apps/mobile-rn/src/screens/medicineCatalogData.json`, `apps/backend/src/main/resources/medicine-catalog.json` (hai file giống hệt nhau)
 - Create: `evals/medicine-names.json`
 - Create: `BE/careagent/catalog/MedicineCatalog.java`
 - Modify: `apps/mobile-rn/src/screens/medicineCatalog.ts`

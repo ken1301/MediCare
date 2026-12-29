@@ -1,6 +1,6 @@
 import backendCatalog from '../../backend/src/main/resources/medicine-catalog.json';
 import sharedNames from '../../../evals/medicine-names.json';
-import appCatalog from '../src/screens/medicineCatalog.json';
+import appCatalog from '../src/screens/medicineCatalogData.json';
 import {
   drugAllergyOptions,
   findMedicine,

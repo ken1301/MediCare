@@ -1,4 +1,4 @@
-import catalog from './medicineCatalog.json';
+import catalog from './medicineCatalogData.json';
 import { fold } from './textFold';
 
 /**
