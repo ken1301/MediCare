@@ -10,6 +10,7 @@ module.exports = {
           'RN_GOOGLE_WEB_CLIENT_ID',
           'RN_FEATURE_OCR_ENABLED',
           'RN_FEATURE_AI_CHAT_ENABLED',
+          'RN_FEATURE_AI_AGENT_ENABLED',
         ],
       },
     ],

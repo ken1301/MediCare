@@ -38,6 +38,7 @@ public final class ProductionRuntimeSafetyPolicy {
                 "spring.jpa.hibernate.ddl-auto", "validate",
                 "app.features.ai-chat-enabled", false,
                 "app.features.ocr-enabled", false,
+                "app.features.care-agent-enabled", false,
                 "app.ocr.enabled", false)));
     }
 }

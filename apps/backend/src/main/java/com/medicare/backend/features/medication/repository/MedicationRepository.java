@@ -25,4 +25,15 @@ public interface MedicationRepository extends JpaRepository<Medication, Long> {
     List<Medication> findAllByHealthProfileId(Long healthProfileId);
     @EntityGraph(attributePaths = {"healthProfile"})
     Page<Medication> findAllByHealthProfileId(Long healthProfileId, Pageable pageable);
+
+    /** Medicines in use today: active and not past their last day. */
+    @Query("""
+            SELECT m FROM Medication m
+            WHERE m.healthProfile.id = :profileId
+              AND m.status = com.medicare.backend.features.medication.enums.MedicationStatus.ACTIVE
+              AND (m.endDate IS NULL OR m.endDate >= :today)
+            ORDER BY m.id
+            """)
+    List<Medication> findCurrentByHealthProfileId(
+            @Param("profileId") Long profileId, @Param("today") java.time.LocalDate today);
 }

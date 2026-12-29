@@ -8,6 +8,7 @@ declare const process: {
     RN_WS_URL?: string;
     RN_FEATURE_OCR_ENABLED?: string;
     RN_FEATURE_AI_CHAT_ENABLED?: string;
+    RN_FEATURE_AI_AGENT_ENABLED?: string;
   };
 };
 
@@ -32,4 +33,6 @@ export const OCR_FEATURE_ENABLED =
   process.env.RN_FEATURE_OCR_ENABLED?.trim().toLowerCase() === 'true';
 export const AI_CHAT_FEATURE_ENABLED =
   process.env.RN_FEATURE_AI_CHAT_ENABLED?.trim().toLowerCase() === 'true';
+export const CARE_AGENT_FEATURE_ENABLED =
+  process.env.RN_FEATURE_AI_AGENT_ENABLED?.trim().toLowerCase() === 'true';
 export const IS_ANDROID = Platform.OS === 'android';

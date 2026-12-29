@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +19,7 @@ import {
   type HealthProfile,
   type HealthProfileGender,
 } from '../api/healthProfile';
+import { getDrugAllergies, type DrugAllergies } from '../api/drugAllergies';
 import { ApiError } from '../api/http';
 import { getGrowthRecords, type GrowthRecord } from '../api/growth';
 import { getMedications, type Medication } from '../api/medication';
@@ -33,6 +36,8 @@ import {
   vaccinationSummary,
   type VaccinationSummary,
 } from './healthOverview';
+import { CARE_AGENT_FEATURE_ENABLED } from '../config/runtime';
+import { DrugAllergyEditor } from '../components/DrugAllergyEditor';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareSwitcherButton } from '../components/CareSwitcherButton';
 import { CareContextBanner } from '../components/CareContextBanner';
@@ -53,6 +58,9 @@ import {
 } from '../theme/tokens';
 import { Glyph } from '../ui/Glyph';
 import { IconTile } from '../ui/IconTile';
+
+/** Undefined while the feature is off. */
+type DrugAllergyState = DrugAllergies | 'loading' | 'failed' | undefined;
 
 type MedicalTab = 'overview' | 'info' | 'growth' | 'emergency' | 'schedule';
 
@@ -118,6 +126,55 @@ export function MedicalProfileScreen({
   const [isEditing, setEditing] = useState(false);
   const [birthdayInput, setBirthdayInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const [drugAllergies, setDrugAllergies] = useState<DrugAllergyState>();
+  const loadedProfileId = profile?.id;
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollContent = useRef<React.ComponentRef<typeof View>>(null);
+
+  /** Keeps the search field and its results above the keyboard. */
+  const scrollToField = useCallback(
+    (field: React.ComponentRef<typeof View>) => {
+      // Wait for the keyboard to shrink the list, or the scroll stops short.
+      requestAnimationFrame(() => {
+        if (!scrollContent.current) return;
+        field.measureLayout(scrollContent.current, (_x, y) =>
+          scroll.current?.scrollTo({ y: Math.max(0, y - spacing.sm) }),
+        );
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!CARE_AGENT_FEATURE_ENABLED || !loadedProfileId) return;
+    let alive = true;
+    setDrugAllergies('loading');
+    getDrugAllergies(accessToken, loadedProfileId, familyId)
+      .catch(() => 'failed' as const)
+      .then(value => {
+        // The editor may already have reported something newer.
+        if (alive) {
+          setDrugAllergies(current =>
+            current === 'loading' ? value : current,
+          );
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [accessToken, familyId, loadedProfileId]);
+
+  const shownProfileId = useRef(loadedProfileId);
+  shownProfileId.current = loadedProfileId;
+  const syncDrugAllergies = useCallback(
+    (value: DrugAllergies | null, savedProfileId: number) => {
+      if (savedProfileId === shownProfileId.current) {
+        setDrugAllergies(value ?? 'failed');
+      }
+    },
+    [],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -205,7 +262,10 @@ export function MedicalProfileScreen({
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
       <View style={styles.header}>
         {onBack ? (
           <Pressable
@@ -310,6 +370,8 @@ export function MedicalProfileScreen({
         <ActivityIndicator color={colors.primary} style={styles.loader} />
       ) : profile ? (
         <ScrollView
+          ref={scroll}
+          innerViewRef={scrollContent}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -320,6 +382,7 @@ export function MedicalProfileScreen({
               accessToken={accessToken}
               familyId={familyId}
               profile={profile}
+              drugAllergies={drugAllergies}
               canEdit={canEdit}
               onEdit={() => {
                 setSelectedTab('info');
@@ -341,11 +404,29 @@ export function MedicalProfileScreen({
               }}
               onChange={updateProfile}
               profile={profile}
+              drugAllergyEditor={
+                CARE_AGENT_FEATURE_ENABLED && profile.id ? (
+                  <DrugAllergyEditor
+                    colors={colors}
+                    accessToken={accessToken}
+                    profileId={profile.id}
+                    familyId={familyId}
+                    profileName={profile.fullName}
+                    readOnly={!canEdit}
+                    onSynced={syncDrugAllergies}
+                    onSearchCovered={scrollToField}
+                  />
+                ) : null
+              }
             />
           ) : selectedTab === 'growth' ? (
             <GrowthTab colors={colors} onOpenGrowth={onOpenGrowth} />
           ) : selectedTab === 'emergency' ? (
-            <EmergencyTab colors={colors} profile={profile} />
+            <EmergencyTab
+              colors={colors}
+              profile={profile}
+              drugAllergies={drugAllergies}
+            />
           ) : (
             <ScheduleTab
               colors={colors}
@@ -366,7 +447,7 @@ export function MedicalProfileScreen({
           </Text>
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -377,6 +458,7 @@ function InfoTab({
   birthdayInput,
   onBirthdayChange,
   onChange,
+  drugAllergyEditor,
 }: {
   colors: MediCareColors;
   profile: HealthProfile;
@@ -384,6 +466,7 @@ function InfoTab({
   birthdayInput: string;
   onBirthdayChange: (value: string) => void;
   onChange: (values: Partial<HealthProfile>) => void;
+  drugAllergyEditor: React.ReactNode;
 }) {
   return (
     <>
@@ -511,6 +594,7 @@ function InfoTab({
           onChangeText={allergies => onChange({ allergies })}
           value={profile.allergies || ''}
         />
+        {drugAllergyEditor}
         <Field
           colors={colors}
           editable={editable}
@@ -547,6 +631,7 @@ function OverviewTab({
   accessToken,
   familyId,
   profile,
+  drugAllergies,
   canEdit,
   onEdit,
   onOpenEmergency,
@@ -558,6 +643,7 @@ function OverviewTab({
   accessToken: string;
   familyId?: number | null;
   profile: HealthProfile;
+  drugAllergies: DrugAllergyState;
   canEdit: boolean;
   onEdit: () => void;
   onOpenEmergency: () => void;
@@ -591,7 +677,8 @@ function OverviewTab({
     };
   }, [accessToken, familyId, profileKey]);
 
-  const allergies = meaningfulText(profile.allergies);
+  const allergies = knownAllergies(profile, drugAllergies);
+  const allergyGap = drugAllergyGap(profile, drugAllergies);
   const chronic = meaningfulText(profile.chronicDiseases);
   const facts = [ageLabel(profile.dateOfBirth), genderText(profile.gender)]
     .filter(Boolean)
@@ -666,7 +753,9 @@ function OverviewTab({
               { color: allergies ? colors.error : colors.textSecondary },
             ]}
           >
-            {allergies ? `Dị ứng: ${allergies}` : 'Chưa ghi nhận dị ứng'}
+            {allergies
+              ? ['Dị ứng: ' + allergies, allergyGap].filter(Boolean).join('. ')
+              : allergyGap || 'Chưa ghi nhận dị ứng'}
           </Text>
         </View>
         {chronic ? (
@@ -876,9 +965,11 @@ function GrowthTab({
 function EmergencyTab({
   colors,
   profile,
+  drugAllergies,
 }: {
   colors: MediCareColors;
   profile: HealthProfile;
+  drugAllergies: DrugAllergyState;
 }) {
   return (
     <>
@@ -906,7 +997,15 @@ function EmergencyTab({
           Nhóm máu: {bloodTypeLabel(profile.bloodType)}
         </Text>
         <Text style={styles.emergencyLine}>
-          Dị ứng: {profile.allergies?.trim() || 'Không có thông tin'}
+          Dị ứng:{' '}
+          {[
+            knownAllergies(profile, drugAllergies),
+            drugAllergyGap(profile, drugAllergies),
+          ]
+            .filter(Boolean)
+            .join('. ') ||
+            profile.allergies?.trim() ||
+            'Không có thông tin'}
         </Text>
         <Text style={styles.emergencyLine}>
           Bệnh nền: {profile.chronicDiseases?.trim() || 'Không có thông tin'}
@@ -1134,6 +1233,29 @@ function Shortcut({
       <Text style={[styles.chevron, { color: colors.outline }]}>›</Text>
     </Pressable>
   );
+}
+
+/** The free-text note and the medicines picked from the catalog, together. */
+function knownAllergies(profile: HealthProfile, drug: DrugAllergyState) {
+  const labels =
+    typeof drug === 'object' ? drug.items.map(item => item.label) : [];
+  return [meaningfulText(profile.allergies), ...labels]
+    .filter(Boolean)
+    .join('; ');
+}
+
+/** Says what is missing, so an empty list is never read as "no allergy". */
+function drugAllergyGap(profile: HealthProfile, drug: DrugAllergyState) {
+  if (drug === 'failed') return 'Chưa tải được dị ứng thuốc';
+  if (drug === 'loading') return 'Đang tải dị ứng thuốc';
+  if (
+    typeof drug === 'object' &&
+    drug.status === 'NONE' &&
+    !meaningfulText(profile.allergies)
+  ) {
+    return 'Không có dị ứng thuốc';
+  }
+  return undefined;
 }
 
 function genderLabel(gender: HealthProfileGender) {

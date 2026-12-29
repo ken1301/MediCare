@@ -22,6 +22,7 @@ class ProductionRuntimeSafetyPolicyTest {
                 "spring.jpa.hibernate.ddl-auto", "update",
                 "app.features.ai-chat-enabled", true,
                 "app.features.ocr-enabled", true,
+                "app.features.care-agent-enabled", true,
                 "app.ocr.enabled", true)));
 
         ProductionRuntimeSafetyPolicy.apply(environment);
@@ -31,6 +32,7 @@ class ProductionRuntimeSafetyPolicyTest {
         assertEquals("validate", environment.getProperty("spring.jpa.hibernate.ddl-auto"));
         assertFalse(environment.getProperty("app.features.ai-chat-enabled", Boolean.class));
         assertFalse(environment.getProperty("app.features.ocr-enabled", Boolean.class));
+        assertFalse(environment.getProperty("app.features.care-agent-enabled", Boolean.class));
         assertFalse(environment.getProperty("app.ocr.enabled", Boolean.class));
     }
 
@@ -41,12 +43,14 @@ class ProductionRuntimeSafetyPolicyTest {
         environment.getPropertySources().addFirst(new MapPropertySource("local-test", Map.of(
                 "app.features.ai-chat-enabled", true,
                 "app.features.ocr-enabled", true,
+                "app.features.care-agent-enabled", true,
                 "app.ocr.enabled", true)));
 
         ProductionRuntimeSafetyPolicy.apply(environment);
 
         assertTrue(environment.getProperty("app.features.ai-chat-enabled", Boolean.class));
         assertTrue(environment.getProperty("app.features.ocr-enabled", Boolean.class));
+        assertTrue(environment.getProperty("app.features.care-agent-enabled", Boolean.class));
         assertTrue(environment.getProperty("app.ocr.enabled", Boolean.class));
     }
 }

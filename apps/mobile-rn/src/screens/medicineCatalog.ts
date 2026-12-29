@@ -1,3 +1,4 @@
+import catalog from './medicineCatalogData.json';
 import { fold } from './textFold';
 
 /**
@@ -5,100 +6,61 @@ import { fold } from './textFold';
  * prescriptions. It only backs two hints on the review screen: a spelling
  * suggestion when OCR misreads a letter, and a warning when two cards share an
  * active ingredient. It is not a drug database and never changes a card by
- * itself.
+ * itself. The backend keeps an identical copy in medicine-catalog.json for the
+ * allergy and duplicate check; a test fails when the two differ.
  */
 type CatalogEntry = { names: string[]; ingredients: string[] };
 
-const CATALOG: CatalogEntry[] = [
-  {
-    names: [
-      'Paracetamol',
-      'Acetaminophen',
-      'Panadol',
-      'Efferalgan',
-      'Hapacol',
-      'Tylenol',
-      'Partamol',
-      'Tatanol',
-    ],
-    ingredients: ['paracetamol'],
-  },
-  { names: ['Ibuprofen', 'Advil', 'Gofen'], ingredients: ['ibuprofen'] },
-  {
-    names: ['Amoxicillin', 'Amoxicilin', 'Ospamox', 'Clamoxyl'],
-    ingredients: ['amoxicillin'],
-  },
-  {
-    names: ['Augmentin', 'Klamentin', 'Curam'],
-    ingredients: ['amoxicillin', 'acid clavulanic'],
-  },
-  { names: ['Cefuroxime', 'Cefuroxim', 'Zinnat'], ingredients: ['cefuroxim'] },
-  { names: ['Cefixime', 'Cefixim'], ingredients: ['cefixim'] },
-  { names: ['Cephalexin', 'Cefalexin'], ingredients: ['cefalexin'] },
-  {
-    names: ['Azithromycin', 'Azithromycine', 'Zithromax'],
-    ingredients: ['azithromycin'],
-  },
-  { names: ['Clarithromycin', 'Klacid'], ingredients: ['clarithromycin'] },
-  {
-    names: ['Loratadine', 'Loratadin', 'Clarityne'],
-    ingredients: ['loratadin'],
-  },
-  {
-    names: ['Desloratadine', 'Desloratadin', 'Aerius'],
-    ingredients: ['desloratadin'],
-  },
-  { names: ['Cetirizine', 'Cetirizin', 'Zyrtec'], ingredients: ['cetirizin'] },
-  {
-    names: ['Fexofenadine', 'Fexofenadin', 'Telfast'],
-    ingredients: ['fexofenadin'],
-  },
-  {
-    names: ['Domperidone', 'Domperidon', 'Motilium'],
-    ingredients: ['domperidon'],
-  },
-  { names: ['Omeprazole', 'Omeprazol'], ingredients: ['omeprazol'] },
-  {
-    names: ['Esomeprazole', 'Esomeprazol', 'Nexium'],
-    ingredients: ['esomeprazol'],
-  },
-  { names: ['Metformin', 'Glucophage'], ingredients: ['metformin'] },
-  { names: ['Amlodipine', 'Amlodipin', 'Amlor'], ingredients: ['amlodipin'] },
-  { names: ['Losartan', 'Cozaar'], ingredients: ['losartan'] },
-  { names: ['Atorvastatin', 'Lipitor'], ingredients: ['atorvastatin'] },
-  { names: ['Salbutamol', 'Ventolin'], ingredients: ['salbutamol'] },
-  { names: ['Prednisolone', 'Prednisolon'], ingredients: ['prednisolon'] },
-  {
-    names: ['Methylprednisolone', 'Methylprednisolon', 'Medrol'],
-    ingredients: ['methylprednisolon'],
-  },
-  {
-    names: ['Acetylcysteine', 'Acetylcystein', 'Acemuc', 'Mucomyst'],
-    ingredients: ['acetylcystein'],
-  },
-  { names: ['Ambroxol', 'Mucosolvan'], ingredients: ['ambroxol'] },
-  {
-    names: ['Bromhexine', 'Bromhexin', 'Bisolvon'],
-    ingredients: ['bromhexin'],
-  },
-  {
-    names: ['Alphachymotrypsin', 'Alpha Choay', 'Alphachoay'],
-    ingredients: ['alpha chymotrypsin'],
-  },
-  { names: ['Smecta', 'Diosmectite'], ingredients: ['diosmectit'] },
-  { names: ['Enterogermina'], ingredients: ['bacillus clausii'] },
-  { names: ['Prospan'], ingredients: ['cao lá thường xuân'] },
-  { names: ['Berberin', 'Berberine'], ingredients: ['berberin'] },
-  { names: ['Oresol'], ingredients: ['oresol'] },
-  { names: ['Vitamin C', 'Acid ascorbic'], ingredients: ['vitamin C'] },
-  { names: ['Vitamin D3', 'Cholecalciferol'], ingredients: ['vitamin D3'] },
-  { names: ['Natri clorid', 'Natri chloride'], ingredients: ['natri clorid'] },
-  {
-    names: ['Alendronat', 'Alendronate', 'Fosamax'],
-    ingredients: ['acid alendronic'],
-  },
-  { names: ['Methotrexat', 'Methotrexate'], ingredients: ['methotrexat'] },
-];
+const CATALOG: CatalogEntry[] = catalog.entries;
+
+export type DrugAllergyOption = {
+  kind: 'INGREDIENT' | 'GROUP';
+  key: string;
+  label: string;
+};
+
+/** What a caregiver can pick as a drug allergy: groups first, then ingredients. */
+export function drugAllergyOptions(): DrugAllergyOption[] {
+  const ingredients = [...new Set(CATALOG.flatMap(entry => entry.ingredients))];
+  return [
+    ...catalog.groups.map(({ key, label }) => ({
+      kind: 'GROUP' as const,
+      key,
+      label,
+    })),
+    ...ingredients
+      .sort((a, b) => fold(a).localeCompare(fold(b)))
+      .map(key => ({ kind: 'INGREDIENT' as const, key, label: key })),
+  ];
+}
+
+/**
+ * Options whose label matches, plus the ingredients and groups behind a
+ * matching medicine name, so "Augmentin" leads to the penicillin group.
+ */
+export function searchDrugAllergyOptions(query: string): DrugAllergyOption[] {
+  const text = fold(query).trim();
+  if (!text) {
+    return [];
+  }
+  const ingredients = new Set(
+    CATALOG.filter(entry =>
+      [...entry.names, ...entry.ingredients].some(name =>
+        fold(name).includes(text),
+      ),
+    ).flatMap(entry => entry.ingredients),
+  );
+  const groups = new Set(
+    catalog.groups
+      .filter(group => group.ingredients.some(name => ingredients.has(name)))
+      .map(group => group.key),
+  );
+  return drugAllergyOptions().filter(
+    option =>
+      fold(option.label).includes(text) ||
+      (option.kind === 'GROUP' ? groups : ingredients).has(option.key),
+  );
+}
 
 type Word = { text: string; start: number; end: number };
 type Alias = { display: string; words: string[]; entry: CatalogEntry };
