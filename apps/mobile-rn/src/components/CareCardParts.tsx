@@ -179,7 +179,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  link: { alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 0 },
+  // Full width: Android clips a centred label that sizes its own button.
+  link: { minHeight: 48, justifyContent: 'flex-start', paddingHorizontal: 0 },
   buttonText: { ...typography.label, flexShrink: 1, textAlign: 'center' },
   pressed: { opacity: 0.78 },
 });
