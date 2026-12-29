@@ -648,7 +648,7 @@ function timesFromFrequency(frequency?: string) {
   }
 }
 
-function toLines(rawText: string): Line[] {
+export function toLines(rawText: string): Line[] {
   const text = nfc(rawText);
   return text
     .split(/\r?\n/)
