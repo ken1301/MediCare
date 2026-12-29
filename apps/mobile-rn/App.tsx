@@ -79,6 +79,7 @@ import { getColors } from './src/theme/tokens';
 import { resolveNotificationRouting } from './src/navigation/notificationRouting';
 import {
   AI_CHAT_FEATURE_ENABLED,
+  CARE_AGENT_FEATURE_ENABLED,
   OCR_FEATURE_ENABLED,
 } from './src/config/runtime';
 import { resolveRootRoute } from './src/navigation/guards';
@@ -808,6 +809,7 @@ function App() {
                 accessToken={session.accessToken}
                 colors={colors}
                 aiAvailable={AI_CHAT_FEATURE_ENABLED}
+                careAgentEnabled={CARE_AGENT_FEATURE_ENABLED}
                 onBack={() => setActiveOverlay('medications')}
                 onDone={() => setActiveOverlay('medications')}
                 profileId={medicalCare.profileId}
