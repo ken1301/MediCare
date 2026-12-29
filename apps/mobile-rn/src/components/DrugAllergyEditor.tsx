@@ -40,7 +40,11 @@ type Props = {
   familyId?: number | null;
   profileName: string;
   readOnly: boolean;
-  onSaved?: (value: DrugAllergies) => void;
+  /**
+   * What the server holds after each load or save, even once this editor is
+   * gone; null when it could not be read back.
+   */
+  onSynced?: (value: DrugAllergies | null, profileId: number) => void;
   /** The keyboard opened over the search; scroll this field to the top. */
   onSearchCovered?: (field: React.ComponentRef<typeof View>) => void;
 };
@@ -67,7 +71,7 @@ function EditorForProfile({
   familyId,
   profileName,
   readOnly,
-  onSaved,
+  onSynced,
   onSearchCovered,
 }: Props) {
   const mounted = useRef(true);
@@ -80,10 +84,14 @@ function EditorForProfile({
   const [isSaving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean }>();
 
+  const synced = useRef(onSynced);
+  synced.current = onSynced;
+
   const load = useCallback(async () => {
     setLoadFailed(false);
     try {
       const value = await getDrugAllergies(accessToken, profileId, familyId);
+      synced.current?.(value, profileId);
       if (mounted.current) {
         setSaved(value);
         setDraft(value);
@@ -121,39 +129,48 @@ function EditorForProfile({
     if (!draft) {
       return;
     }
-    const items = draft.status === 'DECLARED' ? draft.items : [];
+    const wanted: DrugAllergies = {
+      status: draft.status,
+      items: draft.status === 'DECLARED' ? draft.items : [],
+    };
     setSaving(true);
     setMessage(undefined);
+    let value: DrugAllergies | null;
+    let reason = '';
     try {
-      const value = await updateDrugAllergies(
+      value = await updateDrugAllergies(
         accessToken,
         profileId,
         {
-          status: draft.status,
-          items: items.map(({ kind, key }) => ({ kind, key })),
+          status: wanted.status,
+          items: wanted.items.map(({ kind, key }) => ({ kind, key })),
         },
         familyId,
       );
-      if (!mounted.current) {
-        return;
-      }
+    } catch (error) {
+      reason = error instanceof ApiError ? ` ${error.message}` : '';
+      // A lost response may still have been saved, so ask the server.
+      value = await getDrugAllergies(accessToken, profileId, familyId).catch(
+        () => null,
+      );
+    }
+    synced.current?.(value, profileId);
+    if (!mounted.current) {
+      return;
+    }
+    setSaving(false);
+    if (value) {
       setSaved(value);
+    }
+    if (value && signature(value) === signature(wanted)) {
       setDraft(value);
       setQuery('');
       setMessage({ text: 'Đã lưu dị ứng thuốc.', isError: false });
-      onSaved?.(value);
-    } catch (error) {
-      if (mounted.current) {
-        const reason = error instanceof ApiError ? ` ${error.message}` : '';
-        setMessage({
-          text: `Chưa lưu được dị ứng thuốc.${reason}`,
-          isError: true,
-        });
-      }
-    } finally {
-      if (mounted.current) {
-        setSaving(false);
-      }
+    } else {
+      setMessage({
+        text: `Chưa lưu được dị ứng thuốc.${reason}`,
+        isError: true,
+      });
     }
   }
 

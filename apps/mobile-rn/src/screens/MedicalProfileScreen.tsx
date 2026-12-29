@@ -151,12 +151,30 @@ export function MedicalProfileScreen({
     let alive = true;
     setDrugAllergies('loading');
     getDrugAllergies(accessToken, loadedProfileId, familyId)
-      .then(value => alive && setDrugAllergies(value))
-      .catch(() => alive && setDrugAllergies('failed'));
+      .catch(() => 'failed' as const)
+      .then(value => {
+        // The editor may already have reported something newer.
+        if (alive) {
+          setDrugAllergies(current =>
+            current === 'loading' ? value : current,
+          );
+        }
+      });
     return () => {
       alive = false;
     };
   }, [accessToken, familyId, loadedProfileId]);
+
+  const shownProfileId = useRef(loadedProfileId);
+  shownProfileId.current = loadedProfileId;
+  const syncDrugAllergies = useCallback(
+    (value: DrugAllergies | null, savedProfileId: number) => {
+      if (savedProfileId === shownProfileId.current) {
+        setDrugAllergies(value ?? 'failed');
+      }
+    },
+    [],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -395,7 +413,7 @@ export function MedicalProfileScreen({
                     familyId={familyId}
                     profileName={profile.fullName}
                     readOnly={!canEdit}
-                    onSaved={setDrugAllergies}
+                    onSynced={syncDrugAllergies}
                     onSearchCovered={scrollToField}
                   />
                 ) : null
@@ -660,7 +678,7 @@ function OverviewTab({
   }, [accessToken, familyId, profileKey]);
 
   const allergies = knownAllergies(profile, drugAllergies);
-  const allergyGap = drugAllergyGap(drugAllergies);
+  const allergyGap = drugAllergyGap(profile, drugAllergies);
   const chronic = meaningfulText(profile.chronicDiseases);
   const facts = [ageLabel(profile.dateOfBirth), genderText(profile.gender)]
     .filter(Boolean)
@@ -982,7 +1000,7 @@ function EmergencyTab({
           Dị ứng:{' '}
           {[
             knownAllergies(profile, drugAllergies),
-            drugAllergyGap(drugAllergies),
+            drugAllergyGap(profile, drugAllergies),
           ]
             .filter(Boolean)
             .join('. ') ||
@@ -1227,10 +1245,14 @@ function knownAllergies(profile: HealthProfile, drug: DrugAllergyState) {
 }
 
 /** Says what is missing, so an empty list is never read as "no allergy". */
-function drugAllergyGap(drug: DrugAllergyState) {
+function drugAllergyGap(profile: HealthProfile, drug: DrugAllergyState) {
   if (drug === 'failed') return 'Chưa tải được dị ứng thuốc';
   if (drug === 'loading') return 'Đang tải dị ứng thuốc';
-  if (typeof drug === 'object' && drug.status === 'NONE') {
+  if (
+    typeof drug === 'object' &&
+    drug.status === 'NONE' &&
+    !meaningfulText(profile.allergies)
+  ) {
     return 'Không có dị ứng thuốc';
   }
   return undefined;

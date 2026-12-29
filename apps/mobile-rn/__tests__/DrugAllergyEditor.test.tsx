@@ -75,8 +75,8 @@ beforeEach(() => {
 it('needs at least one medicine before a declared allergy can be saved', async () => {
   const declared: DrugAllergies = { status: 'DECLARED', items: [penicillin] };
   save.mockResolvedValue(declared);
-  const onSaved = jest.fn();
-  const renderer = await render({ onSaved });
+  const onSynced = jest.fn();
+  const renderer = await render({ onSynced });
   expect(byLabel(renderer, 'Chưa khai').props.accessibilityState.selected).toBe(
     true,
   );
@@ -98,7 +98,7 @@ it('needs at least one medicine before a declared allergy can be saved', async (
     { status: 'DECLARED', items: [{ kind: 'GROUP', key: 'penicillin' }] },
     4,
   );
-  expect(onSaved).toHaveBeenCalledWith(declared);
+  expect(onSynced).toHaveBeenLastCalledWith(declared, 9);
   expect(textOf(renderer)).toContain('Đã lưu dị ứng thuốc.');
 });
 
@@ -124,6 +124,28 @@ it('keeps the choice and shows the error when saving fails', async () => {
   expect(byLabel(renderer, 'Lưu dị ứng thuốc').props.disabled).toBe(false);
 });
 
+it('treats a timed-out save as done when the server kept it', async () => {
+  save.mockRejectedValue(new Error('timeout'));
+  const onSynced = jest.fn();
+  const renderer = await render({ onSynced });
+  load.mockResolvedValue({ status: 'NONE', items: [] });
+  await press(renderer, 'Không có dị ứng thuốc');
+  await press(renderer, 'Lưu dị ứng thuốc');
+  expect(textOf(renderer)).toContain('Đã lưu dị ứng thuốc.');
+  expect(onSynced).toHaveBeenLastCalledWith({ status: 'NONE', items: [] }, 9);
+});
+
+it('reports an unknown state when a failed save cannot be verified', async () => {
+  save.mockRejectedValue(new Error('offline'));
+  const onSynced = jest.fn();
+  const renderer = await render({ onSynced });
+  load.mockRejectedValue(new Error('offline'));
+  await press(renderer, 'Không có dị ứng thuốc');
+  await press(renderer, 'Lưu dị ứng thuốc');
+  expect(textOf(renderer)).toContain('Chưa lưu được dị ứng thuốc');
+  expect(onSynced).toHaveBeenLastCalledWith(null, 9);
+});
+
 it('offers a retry and claims nothing when loading fails', async () => {
   load.mockRejectedValueOnce(new Error('offline'));
   const renderer = await render();
@@ -141,20 +163,22 @@ it('only shows the declared medicines on a view-only profile', async () => {
   expect(byLabel(renderer, 'Có dị ứng thuốc')).toBeUndefined();
 });
 
-it('ignores a save that finishes after switching to another person', async () => {
+it('keeps a late save away from the next person and says whose it is', async () => {
   let finish!: (value: DrugAllergies) => void;
   save.mockReturnValue(new Promise(resolve => (finish = resolve)));
-  const onSaved = jest.fn();
-  const renderer = await render({ onSaved });
+  const onSynced = jest.fn();
+  const renderer = await render({ onSynced });
   await press(renderer, 'Không có dị ứng thuốc');
   await press(renderer, 'Lưu dị ứng thuốc');
   await ReactTestRenderer.act(async () => {
-    renderer.update(element({ onSaved, profileId: 10, profileName: 'Ông Ba' }));
+    renderer.update(
+      element({ onSynced, profileId: 10, profileName: 'Ông Ba' }),
+    );
   });
   await ReactTestRenderer.act(async () => {
     finish({ status: 'NONE', items: [] });
   });
-  expect(onSaved).not.toHaveBeenCalled();
+  expect(onSynced).toHaveBeenLastCalledWith({ status: 'NONE', items: [] }, 9);
   expect(byLabel(renderer, 'Chưa khai').props.accessibilityState.selected).toBe(
     true,
   );
