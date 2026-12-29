@@ -7,6 +7,7 @@
 param(
   [string]$Avd = 'medicare_audit_361',
   [switch]$EnableOcr,
+  [switch]$EnableCareAgent,
   [switch]$EnableAiChat,
   [ValidateRange(60, 600)]
   [int]$TimeoutSeconds = 240
@@ -109,12 +110,14 @@ if ($metroUp) {
 } else {
   $ocr = if ($EnableOcr) { 'true' } else { 'false' }
   $ai = if ($EnableAiChat) { 'true' } else { 'false' }
+  $agent = if ($EnableCareAgent) { 'true' } else { 'false' }
   $metroCommand = @"
 Set-Location '$rnDir'
 `$env:RN_API_BASE_URL = 'http://127.0.0.1:8080/api/v1'
 `$env:RN_WS_URL = 'ws://127.0.0.1:8080/api/v1/ws'
 `$env:RN_FEATURE_OCR_ENABLED = '$ocr'
 `$env:RN_FEATURE_AI_CHAT_ENABLED = '$ai'
+`$env:RN_FEATURE_AI_AGENT_ENABLED = '$agent'
 npm start
 "@
   Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit', '-Command', $metroCommand) | Out-Null
@@ -124,7 +127,7 @@ npm start
     $metroUp = @(Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue).Count -gt 0
   } while (-not $metroUp -and (Get-Date) -lt $deadline)
   if (-not $metroUp) { throw 'Metro chưa mở cổng 8081. Xem cửa sổ Metro vừa mở.' }
-  Write-Host "Metro đã chạy (OCR=$ocr, AI=$ai)."
+  Write-Host "Metro đã chạy (OCR=$ocr, AI=$ai, Agent=$agent)."
 }
 
 Step 'Mở app'

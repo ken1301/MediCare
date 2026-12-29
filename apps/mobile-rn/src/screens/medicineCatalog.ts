@@ -34,6 +34,34 @@ export function drugAllergyOptions(): DrugAllergyOption[] {
   ];
 }
 
+/**
+ * Options whose label matches, plus the ingredients and groups behind a
+ * matching medicine name, so "Augmentin" leads to the penicillin group.
+ */
+export function searchDrugAllergyOptions(query: string): DrugAllergyOption[] {
+  const text = fold(query).trim();
+  if (!text) {
+    return [];
+  }
+  const ingredients = new Set(
+    CATALOG.filter(entry =>
+      [...entry.names, ...entry.ingredients].some(name =>
+        fold(name).includes(text),
+      ),
+    ).flatMap(entry => entry.ingredients),
+  );
+  const groups = new Set(
+    catalog.groups
+      .filter(group => group.ingredients.some(name => ingredients.has(name)))
+      .map(group => group.key),
+  );
+  return drugAllergyOptions().filter(
+    option =>
+      fold(option.label).includes(text) ||
+      (option.kind === 'GROUP' ? groups : ingredients).has(option.key),
+  );
+}
+
 type Word = { text: string; start: number; end: number };
 type Alias = { display: string; words: string[]; entry: CatalogEntry };
 
