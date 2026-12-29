@@ -1,4 +1,8 @@
+import backendCatalog from '../../backend/src/main/resources/medicine-catalog.json';
+import sharedNames from '../../../evals/medicine-names.json';
+import appCatalog from '../src/screens/medicineCatalog.json';
 import {
+  drugAllergyOptions,
   findMedicine,
   sharedIngredientWarnings,
   suggestMedicineName,
@@ -59,5 +63,30 @@ describe('medicine catalog on the review screen', () => {
       undefined,
       undefined,
     ]);
+  });
+});
+
+describe('the catalog shared with the backend', () => {
+  it('is identical on both sides', () => {
+    expect(backendCatalog).toEqual(appCatalog);
+  });
+
+  it.each(sharedNames)(
+    'recognises $name like the backend',
+    ({ name, ingredients }) => {
+      expect(findMedicine(name)?.ingredients ?? []).toEqual(ingredients);
+    },
+  );
+
+  it('offers groups before ingredients, each once', () => {
+    const options = drugAllergyOptions();
+    expect(options[0]).toEqual({
+      kind: 'GROUP',
+      key: 'penicillin',
+      label: 'Nhóm penicillin',
+    });
+    const keys = options.map(option => `${option.kind}:${option.key}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toContain('INGREDIENT:amoxicillin');
   });
 });
