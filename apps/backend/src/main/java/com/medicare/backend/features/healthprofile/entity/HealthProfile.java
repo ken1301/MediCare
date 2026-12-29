@@ -5,6 +5,7 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Gender;
 import com.medicare.backend.features.family.entity.Family;
 import com.medicare.backend.features.healthprofile.enums.BloodType;
+import com.medicare.backend.features.healthprofile.enums.DrugAllergyStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -50,6 +51,11 @@ public class HealthProfile extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String allergies;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "drug_allergy_status", nullable = false, length = 20)
+    @Builder.Default
+    private DrugAllergyStatus drugAllergyStatus = DrugAllergyStatus.NOT_DECLARED;
 
     @Column(name = "chronic_diseases", columnDefinition = "TEXT")
     private String chronicDiseases;
