@@ -22,9 +22,13 @@ import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.medication.entity.Medication;
+import com.medicare.backend.features.medication.entity.MedicationLog;
+import com.medicare.backend.features.medication.enums.MedicineUnit;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
 import com.medicare.backend.features.notification.repository.NotificationRepository;
 import com.medicare.backend.features.vaccination.repository.VaccinationDoseRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -36,6 +40,8 @@ import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -242,6 +248,44 @@ class DashboardServiceImplTest {
 
         assertTrue(response.getTodayTasks().isEmpty());
         assertTrue(response.getTomorrowTasks().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {
+            "1 gói sau ăn, 2, SACHET, 1 gói sau ăn",
+            "'  ', 2.50, ML, '2,5 ml'",
+            "-, 1.00, TABLET, 1 viên",
+            "-, 10, DROP, 10 giọt",
+            "-, 2, -, -",
+            "-, 2, OTHER, -",
+            "-, -, ML, -",
+    })
+    void medicationTaskCarriesTheDose(
+            String dosage, BigDecimal quantity, MedicineUnit unit, String expected) {
+        HealthProfile profile = familyOwnedProfile(100L);
+        when(healthProfileRepository.findByIdAndDeletedAtIsNull(10L))
+                .thenReturn(Optional.of(profile));
+        when(vaccinationDoseRepository.findUpcomingDosesForProfileBetween(eq(10L), any(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        when(appointmentRepository.findScheduledAppointmentsForProfileToday(eq(10L), any(), any(), any()))
+                .thenReturn(Collections.emptyList());
+        Medication medication = new Medication();
+        medication.setMedicineName("Thuốc giả lập");
+        medication.setHealthProfile(profile);
+        medication.setDosage(dosage);
+        medication.setDoseQuantity(quantity);
+        medication.setDoseUnit(unit);
+        MedicationLog dose = new MedicationLog();
+        dose.setId(24L);
+        dose.setMedication(medication);
+        dose.setScheduledTime(Instant.now());
+        when(medicationLogRepository.findPendingTasksForProfileToday(eq(10L), any(), any(), any()))
+                .thenReturn(Collections.singletonList(dose));
+
+        DashboardResponse response = dashboardService.getDashboardOverview(100L, 10L);
+
+        assertEquals(1, response.getTodayTasks().size());
+        assertEquals(expected, response.getTodayTasks().get(0).getSubtitle());
     }
 
     private HealthProfile familyOwnedProfile(Long familyId) {

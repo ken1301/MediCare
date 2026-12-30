@@ -29,6 +29,6 @@ public class DashboardTask {
     @Schema(description = "ID hồ sơ sức khỏe của thành viên", example = "3")
     private Long profileId;
 
-    @Schema(description = "Mô tả phụ hoặc thẻ nhắc nhở", example = "⏳ Ngày mai")
+    @Schema(description = "Mô tả phụ, thẻ nhắc nhở hoặc liều của việc MEDICATION", example = "⏳ Ngày mai")
     private String subtitle;
 }
