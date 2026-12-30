@@ -8,8 +8,10 @@ import com.medicare.backend.features.family.repository.FamilyMemberRepository;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
+import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.entity.MedicationLog;
 import com.medicare.backend.features.medication.enums.MedicationLogStatus;
+import com.medicare.backend.features.medication.enums.MedicineUnit;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
 import com.medicare.backend.features.notification.repository.NotificationRepository;
 import com.medicare.backend.features.vaccination.entity.VaccinationDose;
@@ -157,6 +159,7 @@ public class DashboardServiceImpl implements DashboardService {
                     .memberName(logItem.getMedication().getHealthProfile().getFullName())
                     .referenceId(logItem.getId())
                     .profileId(logItem.getMedication().getHealthProfile().getId())
+                    .subtitle(doseText(logItem.getMedication()))
                     .build();
             if (logItem.getScheduledTime().isBefore(endOfDay)) {
                 todayTasksList.add(task);
@@ -220,5 +223,44 @@ public class DashboardServiceImpl implements DashboardService {
                 .todayTasks(todayTasksList)
                 .tomorrowTasks(tomorrowTasksList)
                 .build();
+    }
+
+    /** The written dose, else the counted one ("2,5 ml"); null when neither says how much. */
+    private static String doseText(Medication medication) {
+        String written = medication.getDosage();
+        if (written != null && !written.isBlank()) {
+            return written.trim();
+        }
+        String unit = unitLabel(medication.getDoseUnit());
+        if (medication.getDoseQuantity() == null || unit == null) {
+            return null;
+        }
+        String quantity = medication.getDoseQuantity().stripTrailingZeros().toPlainString();
+        return quantity.replace('.', ',') + " " + unit;
+    }
+
+    private static String unitLabel(MedicineUnit unit) {
+        if (unit == null) {
+            return null;
+        }
+        return switch (unit) {
+            case TABLET -> "viên";
+            case CAPSULE -> "viên nang";
+            case ML -> "ml";
+            case MG -> "mg";
+            case G -> "g";
+            case DROP -> "giọt";
+            case PUFF -> "nhát xịt";
+            case SACHET -> "gói";
+            case PIECE -> "miếng";
+            case VIAL -> "lọ";
+            case AMPOULE -> "ống";
+            case TUBE -> "tuýp";
+            case SPRAY -> "lần xịt";
+            case PATCH -> "miếng dán";
+            case BOTTLE -> "chai";
+            case DOSE -> "liều";
+            case OTHER -> null;
+        };
     }
 }

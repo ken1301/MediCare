@@ -74,3 +74,18 @@ describe('Android back navigation parity', () => {
     ).toEqual({ type: 'exit' });
   });
 });
+
+it('returns from a scan to Home when that is where it was opened', () => {
+  const scan = {
+    rootRoute: 'main',
+    activeTab: 'home',
+    activeOverlay: 'ocr',
+  } as const;
+  expect(resolveBackAction({ ...scan, scanOpenedFromHome: true })).toEqual({
+    type: 'close-overlay',
+  });
+  expect(resolveBackAction(scan)).toEqual({
+    type: 'open-overlay',
+    overlay: 'medications',
+  });
+});

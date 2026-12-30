@@ -30,7 +30,7 @@ beforeEach(() => {
   });
 });
 
-async function renderHome(canBook: boolean | undefined) {
+async function renderHome(canEdit: boolean | undefined) {
   const onOpenFamily = jest.fn();
   const onOpenBooking = jest.fn();
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -43,7 +43,7 @@ async function renderHome(canBook: boolean | undefined) {
         profileId={3}
         profileName="RN Demo Family"
         role="USER"
-        canBook={canBook}
+        canEdit={canEdit}
         onOpenFamily={onOpenFamily}
         onOpenNotifications={jest.fn()}
         onOpenMedicine={jest.fn()}

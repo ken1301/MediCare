@@ -142,7 +142,8 @@ export function updateMedication(
 export function checkInMedication(
   accessToken: string,
   logId: number,
-  status: 'TAKEN' | 'SKIPPED',
+  /** PENDING takes a mark back and returns any cabinet stock it used. */
+  status: 'TAKEN' | 'SKIPPED' | 'PENDING',
   familyId?: number | null,
 ) {
   return requestJson<void>(`/medication-logs/${logId}/check-in`, {

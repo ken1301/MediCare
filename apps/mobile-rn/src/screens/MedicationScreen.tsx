@@ -17,7 +17,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import {
-  checkInMedication,
   completeMedication,
   createMedication,
   deleteMedication,
@@ -34,14 +33,22 @@ import {
 import { ApiError } from '../api/http';
 import { PickerShortcut } from '../components/PickerShortcut';
 import { CareContextBanner } from '../components/CareContextBanner';
+import { DoseNoticeBar, DoseRow } from '../components/DoseRow';
 import {
   displayIsoDate,
   maskDisplayDate,
   parseDisplayDate,
   todayLocalIsoDate,
 } from './localCalendarDate';
+import {
+  dosePeriod,
+  doseText,
+  isDoseDue,
+  isDoseLate,
+  medicineUnitLabel,
+} from './medicationDose';
+import { useDoseCheckIn } from './useDoseCheckIn';
 import { Glyph } from '../ui/Glyph';
-import { IconTile } from '../ui/IconTile';
 import {
   cardSurface,
   domainColors,
@@ -87,7 +94,10 @@ export function MedicationScreen({
   const [draft, setDraft] = useState<MedicationCreateRequest>(() =>
     emptyDraft(),
   );
+  const [showDetails, setShowDetails] = useState(false);
   const [isSaving, setSaving] = useState(false);
+  const doses = useDoseCheckIn({ accessToken, profileId, familyId });
+  const { forgetSaved } = doses;
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [hasMoreMedications, setHasMoreMedications] = useState(false);
   const [loadingMoreMedications, setLoadingMoreMedications] = useState(false);
@@ -159,6 +169,7 @@ export function MedicationScreen({
         ),
       );
       setLogs(today);
+      forgetSaved();
     } catch (requestError) {
       if (loadGeneration.current !== generation) return;
       setHasMoreMedications(false);
@@ -172,7 +183,7 @@ export function MedicationScreen({
     } finally {
       if (loadGeneration.current === generation) setLoading(false);
     }
-  }, [accessToken, profileId, familyId, notificationLogId]);
+  }, [accessToken, profileId, familyId, notificationLogId, forgetSaved]);
 
   async function loadMoreMedications() {
     if (!profileId || !hasMoreMedications || loadingMoreMedications) return;
@@ -234,32 +245,20 @@ export function MedicationScreen({
     );
   }
 
-  async function checkIn(log: MedicationLog) {
-    if (!canEdit || actionKey !== null) return;
-    const requestContext = { accessToken, profileId, familyId, canEdit };
-    if (!isCurrentContext(requestContext)) return;
-    setActionKey(`log:${log.id}`);
-    try {
-      await checkInMedication(accessToken, log.id, 'TAKEN', familyId);
-      if (!isCurrentContext(requestContext)) return;
-      setLogs(current =>
-        current.map(item =>
-          item.id === log.id
-            ? { ...item, status: 'TAKEN', takenTime: new Date().toISOString() }
-            : item,
-        ),
-      );
-    } catch (requestError) {
-      if (!isCurrentContext(requestContext)) return;
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : 'Không thể cập nhật lịch thuốc.',
-      );
-      scrollRef.current?.scrollTo({ y: 0, animated: true });
-    } finally {
-      if (isCurrentContext(requestContext)) setActionKey(null);
-    }
+  function scrollToTarget(event: LayoutChangeEvent) {
+    if (
+      !notificationLogId ||
+      notificationTargetScroll.current === notificationLogId
+    )
+      return;
+    notificationTargetScroll.current = notificationLogId;
+    const targetY = event.nativeEvent.layout.y;
+    requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, targetY - spacing.md),
+        animated: true,
+      }),
+    );
   }
 
   async function runMedicationAction(
@@ -310,6 +309,7 @@ export function MedicationScreen({
     if (!canEdit) return;
     setEditingMedication(null);
     setDraft(emptyDraft());
+    setShowDetails(false);
     setError(null);
     setEditorOpen(true);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -330,6 +330,7 @@ export function MedicationScreen({
       endDate: medication.endDate,
       notes: medication.notes,
     });
+    setShowDetails(true);
     setError(null);
     setEditorOpen(true);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -346,18 +347,21 @@ export function MedicationScreen({
     }
     const startDate = parseDisplayDate(draft.startDate || '');
     if (!startDate) {
+      setShowDetails(true);
       setError('Nhập ngày bắt đầu hợp lệ theo định dạng DD/MM/YYYY.');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
-    if (draft.doseQuantity != null && draft.doseQuantity <= 0) {
-      setError('Số lượng liều phải lớn hơn 0.');
+    // NaN is what an unreadable amount becomes; it must not be saved as "none".
+    if (draft.doseQuantity != null && !(draft.doseQuantity > 0)) {
+      setError('Số lượng phải là một số lớn hơn 0.');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
     const timeSlots = (draft.timeSlots || []).filter(Boolean);
     const timeSlotError = validateTimeSlots(draft.frequency, timeSlots);
     if (timeSlotError) {
+      setShowDetails(true);
       setError(timeSlotError);
       scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
@@ -404,6 +408,12 @@ export function MedicationScreen({
   }
 
   const isScheduleEmpty = logs.length === 0 && medications.length === 0;
+  const doseStatus = (log: MedicationLog): string =>
+    doses.marks[log.id] ?? log.status;
+  const logDose = (log: MedicationLog) =>
+    doseText(log) ??
+    doseText(medications.find(item => item.id === log.medicationId));
+  const periods = groupByPeriod(logs);
 
   return (
     <KeyboardAvoidingView
@@ -413,37 +423,13 @@ export function MedicationScreen({
       <ScreenHeader
         colors={colors}
         title={compactHeader ? 'Lịch thuốc' : 'Lịch uống thuốc'}
-        subtitleLines={notificationLogId ? 2 : undefined}
+        subtitleLines={2}
         subtitle={
-          notificationLogId && profileName
-            ? [profileName, familyName, !canEdit && 'Chỉ xem']
-                .filter(Boolean)
-                .join(' · ')
-            : compactHeader
-            ? 'Theo hồ sơ đang xem'
-            : 'Liều dùng và giờ uống theo hồ sơ đang xem'
+          [profileName, familyName, !canEdit && 'Chỉ xem']
+            .filter(Boolean)
+            .join(' · ') || 'Theo hồ sơ đang xem'
         }
         onBack={onBack}
-        right={
-          profileId &&
-          canEdit &&
-          !isLoading &&
-          !isEditorOpen &&
-          !isScheduleEmpty ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tạo lịch uống thuốc"
-              onPress={openCreate}
-              style={({ pressed }) => [
-                styles.headerAdd,
-                { backgroundColor: colors.primary },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Glyph name="plus" size={24} color={colors.onPrimary} />
-            </Pressable>
-          ) : null
-        }
       />
 
       <ScrollView
@@ -453,12 +439,14 @@ export function MedicationScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <CareContextBanner
-          colors={colors}
-          profileName={profileName}
-          familyName={familyName}
-          canEdit={canEdit}
-        />
+        {canEdit ? null : (
+          <CareContextBanner
+            colors={colors}
+            profileName={profileName}
+            familyName={familyName}
+            canEdit={canEdit}
+          />
+        )}
         {error ? (
           <Text
             accessibilityRole="alert"
@@ -549,6 +537,29 @@ export function MedicationScreen({
             </Pressable>
           </View>
         ) : null}
+        {profileId && canEdit && !isLoading && !isEditorOpen ? (
+          <View
+            style={[styles.addActions, fontScale >= 1.3 && styles.addStacked]}
+          >
+            {onOpenOcr ? (
+              <AddAction
+                colors={colors}
+                icon="scan"
+                label="Quét đơn"
+                accessibilityLabel="Quét đơn thuốc"
+                onPress={onOpenOcr}
+              />
+            ) : null}
+            <AddAction
+              colors={colors}
+              icon="plus"
+              label="Nhập tay"
+              accessibilityLabel="Nhập tay lịch uống thuốc"
+              outlined={Boolean(onOpenOcr)}
+              onPress={openCreate}
+            />
+          </View>
+        ) : null}
         {!profileId ? (
           <Empty
             colors={colors}
@@ -558,43 +569,18 @@ export function MedicationScreen({
         ) : isLoading ? (
           <ActivityIndicator color={colors.primary} style={styles.loader} />
         ) : isEditorOpen && canEdit ? (
-          <>
-            {onOpenOcr && !editingMedication ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Quét đơn thuốc để thêm nhanh"
-                onPress={onOpenOcr}
-                style={[
-                  styles.ocrButton,
-                  { borderColor: domainColors.ai.primary },
-                ]}
-              >
-                <Glyph
-                  name="medicine"
-                  color={domainColors.ai.primary}
-                  size={20}
-                />
-                <Text
-                  style={[
-                    styles.ocrButtonText,
-                    { color: domainColors.ai.primary },
-                  ]}
-                >
-                  Quét đơn thuốc để thêm nhanh
-                </Text>
-              </Pressable>
-            ) : null}
-            <MedicationEditor
-              key={editingMedication?.id ?? 'new'}
-              colors={colors}
-              draft={draft}
-              isSaving={isSaving}
-              isEditing={Boolean(editingMedication)}
-              onCancel={() => setEditorOpen(false)}
-              onChange={setDraft}
-              onSave={saveMedication}
-            />
-          </>
+          <MedicationEditor
+            key={editingMedication?.id ?? 'new'}
+            colors={colors}
+            draft={draft}
+            isSaving={isSaving}
+            isEditing={Boolean(editingMedication)}
+            onCancel={() => setEditorOpen(false)}
+            onChange={setDraft}
+            onSave={saveMedication}
+            showDetails={showDetails}
+            onToggleDetails={() => setShowDetails(current => !current)}
+          />
         ) : isScheduleEmpty ? (
           <View
             style={[
@@ -613,67 +599,106 @@ export function MedicationScreen({
               style={[styles.emptyScheduleText, { color: colors.textMuted }]}
             >
               {canEdit
-                ? 'Tạo lịch để theo dõi giờ uống.'
+                ? 'Quét đơn hoặc nhập tay để theo dõi giờ uống.'
                 : 'Chưa có lịch thuốc cho hồ sơ này.'}
             </Text>
-            {canEdit ? (
-              <Pressable
-                accessibilityLabel="Tạo lịch uống thuốc"
-                accessibilityRole="button"
-                onPress={openCreate}
-                style={[
-                  styles.createFirstButton,
-                  { backgroundColor: domainColors.medication.primary },
-                ]}
-              >
-                <Text
-                  style={[styles.createFirstText, { color: colors.onPrimary }]}
-                >
-                  Tạo lịch uống thuốc
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
         ) : (
           <>
-            {logs.length ? (
-              <>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Hôm nay
-                </Text>
-                {logs.map(log => (
-                  <LogCard
-                    key={log.id}
-                    colors={colors}
-                    log={log}
-                    isNotificationTarget={log.id === notificationLogId}
-                    onTargetLayout={event => {
-                      if (
-                        log.id !== notificationLogId ||
-                        notificationTargetScroll.current === log.id
-                      )
-                        return;
-                      notificationTargetScroll.current = log.id;
-                      const targetY = event.nativeEvent.layout.y;
-                      requestAnimationFrame(() =>
-                        scrollRef.current?.scrollTo({
-                          y: Math.max(0, targetY - spacing.md),
-                          animated: true,
-                        }),
+            {periods.map(({ period, items }) => {
+              const pending = items.filter(
+                log => doseStatus(log) === 'PENDING',
+              );
+              const canTickAll =
+                canEdit &&
+                pending.length > 1 &&
+                pending.every(log => isDoseDue(log.scheduledTime));
+              return (
+                <View
+                  key={period}
+                  onLayout={
+                    items.some(log => log.id === notificationLogId)
+                      ? scrollToTarget
+                      : undefined
+                  }
+                >
+                  <Text
+                    accessibilityRole="header"
+                    style={[styles.sectionTitle, { color: colors.text }]}
+                  >
+                    {period}
+                  </Text>
+                  <View style={[styles.group, cardSurface(colors)]}>
+                    {items.map((log, index) => {
+                      const status = doseStatus(log);
+                      return (
+                        <DoseRow
+                          key={log.id}
+                          colors={colors}
+                          name={log.medicineName}
+                          details={[
+                            formatTime(log.scheduledTime),
+                            logDose(log) ?? 'Theo liều kê đơn',
+                          ]}
+                          state={
+                            status === 'TAKEN'
+                              ? 'taken'
+                              : status === 'SKIPPED'
+                              ? 'skipped'
+                              : isDoseLate(log.scheduledTime)
+                              ? 'late'
+                              : 'pending'
+                          }
+                          highlighted={log.id === notificationLogId}
+                          showDivider={index < items.length - 1}
+                          onToggle={
+                            canEdit && status !== 'SKIPPED'
+                              ? () =>
+                                  doses.mark(
+                                    [{ id: log.id, name: log.medicineName }],
+                                    status === 'TAKEN' ? 'PENDING' : 'TAKEN',
+                                  )
+                              : undefined
+                          }
+                        />
                       );
-                    }}
-                    canEdit={canEdit}
-                    isBusy={actionKey === `log:${log.id}`}
-                    isActionPending={actionKey !== null}
-                    onCheckIn={() => checkIn(log)}
-                  />
-                ))}
-              </>
-            ) : null}
+                    })}
+                    {canTickAll ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Đánh dấu cả buổi ${period.toLocaleLowerCase(
+                          'vi-VN',
+                        )} đã uống`}
+                        onPress={() =>
+                          doses.mark(
+                            pending.map(log => ({
+                              id: log.id,
+                              name: log.medicineName,
+                            })),
+                            'TAKEN',
+                          )
+                        }
+                        style={({ pressed }) => [
+                          styles.tickAll,
+                          { borderColor: colors.outline },
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text
+                          style={[styles.editText, { color: colors.primary }]}
+                        >
+                          Đánh dấu cả buổi đã uống
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
             {medications.length ? (
               <>
                 <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Đơn thuốc đang theo dõi
+                  Đang dùng
                 </Text>
                 {medications.map(medication => (
                   <MedicationCard
@@ -709,94 +734,62 @@ export function MedicationScreen({
           </>
         )}
       </ScrollView>
+      <DoseNoticeBar
+        colors={colors}
+        notice={doses.notice}
+        onUndo={doses.undo}
+        onClose={doses.dismissNotice}
+      />
     </KeyboardAvoidingView>
   );
 }
 
-function LogCard({
+/** Doses by part of the day, in the order they are taken. */
+function groupByPeriod(logs: MedicationLog[]) {
+  const groups: { period: string; items: MedicationLog[] }[] = [];
+  [...logs]
+    .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime))
+    .forEach(log => {
+      const period = dosePeriod(log.scheduledTime);
+      const group = groups.find(item => item.period === period);
+      if (group) group.items.push(log);
+      else groups.push({ period, items: [log] });
+    });
+  return groups;
+}
+
+function AddAction({
   colors,
-  log,
-  isNotificationTarget,
-  onTargetLayout,
-  canEdit,
-  isBusy,
-  isActionPending,
-  onCheckIn,
+  icon,
+  label,
+  accessibilityLabel,
+  outlined = false,
+  onPress,
 }: {
   colors: MediCareColors;
-  log: MedicationLog;
-  isNotificationTarget: boolean;
-  onTargetLayout: (event: LayoutChangeEvent) => void;
-  canEdit: boolean;
-  isBusy: boolean;
-  isActionPending: boolean;
-  onCheckIn: () => void;
+  icon: 'scan' | 'plus';
+  label: string;
+  accessibilityLabel: string;
+  outlined?: boolean;
+  onPress: () => void;
 }) {
-  const completed = log.status === 'TAKEN' || log.status === 'SKIPPED';
+  const color = outlined ? colors.primary : colors.onPrimary;
   return (
-    <View
-      style={[
-        styles.card,
-        isNotificationTarget && styles.notificationTargetCard,
-        {
-          backgroundColor: colors.surface,
-          borderColor: isNotificationTarget ? colors.primary : colors.outline,
-        },
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.addAction,
+        outlined
+          ? { backgroundColor: colors.surface, borderColor: colors.outline }
+          : { backgroundColor: colors.primary, borderColor: colors.primary },
+        pressed && styles.pressed,
       ]}
-      onLayout={isNotificationTarget ? onTargetLayout : undefined}
     >
-      {isNotificationTarget ? (
-        <Text
-          style={[styles.notificationTargetBadge, { color: colors.primary }]}
-        >
-          Từ thông báo
-        </Text>
-      ) : null}
-      <View style={styles.cardHeader}>
-        <IconTile domain="medication" icon="medicine" />
-        <Text style={[styles.cardTitle, { color: colors.text }]}>
-          {log.medicineName}
-        </Text>
-      </View>
-      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-        {log.dosage || 'Theo liều kê đơn'} · {formatTime(log.scheduledTime)}
-      </Text>
-      {completed ? (
-        <Text
-          style={[
-            styles.status,
-            {
-              color:
-                log.status === 'TAKEN' ? colors.success : colors.textSecondary,
-            },
-          ]}
-        >
-          {log.status === 'TAKEN' ? 'Đã uống' : 'Đã bỏ qua'}
-        </Text>
-      ) : canEdit ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Đánh dấu đã uống ${
-            log.medicineName
-          } lúc ${formatTime(log.scheduledTime)}`}
-          disabled={isActionPending}
-          onPress={onCheckIn}
-          style={({ pressed }) => [
-            styles.checkButton,
-            { backgroundColor: colors.success },
-            pressed && styles.pressed,
-          ]}
-        >
-          {isBusy ? (
-            <ActivityIndicator color={colors.onPrimary} />
-          ) : (
-            <Text style={[styles.checkText, { color: colors.onPrimary }]}>
-              Đã uống
-            </Text>
-          )}
-        </Pressable>
-      ) : null}
-    </View>
+      <Glyph name={icon} color={color} size={20} />
+      <Text style={[styles.editText, { color }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -820,54 +813,70 @@ function MedicationCard({
   const active =
     medication.status !== 'COMPLETED' && medication.status !== 'CANCELLED';
   const isBusy = actionKey === `medication:${medication.id}`;
+  const [showMore, setShowMore] = useState(false);
+  const counted = doseText({ ...medication, dosage: undefined });
+  const facts = [
+    doseText(medication) ?? 'Chưa có liều dùng',
+    medicationFrequencyLabel(medication.frequency),
+    (medication.timeSlots || []).join(', '),
+  ].filter(Boolean);
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
-      ]}
-    >
-      <View style={styles.cardHeader}>
-        <IconTile domain="medication" icon="medicine" />
-        <Text style={[styles.cardTitle, { color: colors.text }]}>
-          {medication.medicineName}
-        </Text>
+    <View style={[styles.medicine, cardSurface(colors)]}>
+      <View style={styles.medicineHeader}>
+        <View style={styles.medicineText}>
+          <Text style={[styles.medicineName, { color: colors.text }]}>
+            {medication.medicineName}
+          </Text>
+          <Text style={[styles.medicineMeta, { color: colors.textSecondary }]}>
+            {facts.join(' · ')}
+          </Text>
+        </View>
+        {canEdit && active ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
+            disabled={actionKey !== null}
+            onPress={onEdit}
+            style={({ pressed }) => [
+              styles.editButton,
+              pressed && styles.pressed,
+              actionKey !== null && styles.disabled,
+            ]}
+          >
+            <Text style={[styles.editText, { color: colors.primary }]}>
+              Sửa
+            </Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${
+            canEdit ? 'Thêm lựa chọn cho' : 'Xem chi tiết'
+          } ${medication.medicineName}`}
+          accessibilityState={{ expanded: showMore }}
+          onPress={() => setShowMore(current => !current)}
+          style={({ pressed }) => [
+            styles.moreButton,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Glyph name="more" color={colors.textSecondary} size={22} />
+        </Pressable>
       </View>
-      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-        {medication.dosage || 'Chưa có liều dùng'}
-      </Text>
-      {medication.doseQuantity != null && medication.doseUnit ? (
-        <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-          Mỗi lần: {medication.doseQuantity}{' '}
-          {medicineUnitLabel(medication.doseUnit)}
+      {showMore ? (
+        <Text style={[styles.medicineMeta, { color: colors.textSecondary }]}>
+          {[
+            `Bắt đầu từ ${displayIsoDate(medication.startDate || '')}`,
+            medication.endDate && `đến ${displayIsoDate(medication.endDate)}`,
+            counted && counted !== doseText(medication) && `mỗi lần ${counted}`,
+            medication.notes?.trim(),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
       ) : null}
-      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-        {medicationFrequencyLabel(medication.frequency)} ·{' '}
-        {(medication.timeSlots || []).join(', ') || 'Chưa đặt giờ'}
-      </Text>
-      <Text style={[styles.cardText, { color: colors.textSecondary }]}>
-        Bắt đầu từ {displayIsoDate(medication.startDate || '')}
-      </Text>
-      {canEdit ? (
+      {showMore && canEdit ? (
         <View style={styles.medicationActions}>
-          {active ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Chỉnh sửa ${medication.medicineName}`}
-              disabled={actionKey !== null}
-              onPress={onEdit}
-              style={({ pressed }) => [
-                styles.editButton,
-                pressed && styles.pressed,
-                actionKey !== null && styles.disabled,
-              ]}
-            >
-              <Text style={[styles.editText, { color: colors.primary }]}>
-                Sửa
-              </Text>
-            </Pressable>
-          ) : null}
           {active ? (
             <Pressable
               accessibilityRole="button"
@@ -916,6 +925,8 @@ function MedicationEditor({
   onCancel,
   onChange,
   onSave,
+  showDetails,
+  onToggleDetails,
 }: {
   colors: MediCareColors;
   draft: MedicationCreateRequest;
@@ -924,7 +935,16 @@ function MedicationEditor({
   onCancel: () => void;
   onChange: React.Dispatch<React.SetStateAction<MedicationCreateRequest>>;
   onSave: () => void;
+  showDetails: boolean;
+  onToggleDetails: () => void;
 }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.3;
+  const [quantityText, setQuantityText] = useState(() =>
+    draft.doseQuantity == null
+      ? ''
+      : String(draft.doseQuantity).replace('.', ','),
+  );
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [isUnitPickerOpen, setUnitPickerOpen] = useState(false);
   const [timeSlotText, setTimeSlotText] = useState(() =>
@@ -983,30 +1003,23 @@ function MedicationEditor({
           onChange(current => ({ ...current, medicineName: value }))
         }
       />
-      <EditorField
-        colors={colors}
-        label="Liều dùng"
-        value={draft.dosage || ''}
-        onChangeText={value =>
-          onChange(current => ({ ...current, dosage: value }))
-        }
-      />
-      <View style={styles.editorRow}>
-        <View style={styles.editorHalf}>
+      <View style={[styles.editorRow, stacked && styles.editorRowStacked]}>
+        <View style={[styles.editorHalf, stacked && styles.editorHalfStacked]}>
           <EditorField
             colors={colors}
             label="Số lượng"
             keyboardType="decimal-pad"
-            value={draft.doseQuantity == null ? '' : String(draft.doseQuantity)}
-            onChangeText={value =>
+            value={quantityText}
+            onChangeText={value => {
+              setQuantityText(value);
               onChange(current => ({
                 ...current,
-                doseQuantity: parseNumber(value),
-              }))
-            }
+                doseQuantity: parseQuantity(value),
+              }));
+            }}
           />
         </View>
-        <View style={styles.editorHalf}>
+        <View style={[styles.editorHalf, stacked && styles.editorHalfStacked]}>
           <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
             Đơn vị liều
           </Text>
@@ -1032,26 +1045,6 @@ function MedicationEditor({
           </Pressable>
         </View>
       </View>
-      <PickerShortcut
-        colors={colors}
-        label="Ngày bắt đầu *"
-        mode="date"
-        format="display-date"
-        value={draft.startDate}
-        onChange={startDate => onChange(current => ({ ...current, startDate }))}
-        onChangeText={startDate =>
-          onChange(current => ({
-            ...current,
-            startDate: maskDisplayDate(startDate, current.startDate || ''),
-          }))
-        }
-        placeholder="DD/MM/YYYY"
-        keyboardType="numeric"
-        maxLength={10}
-      />
-      <Text style={[styles.unitHint, { color: colors.textMuted }]}>
-        Có thể để trống số lượng nếu chỉ muốn ghi chú liều bằng chữ.
-      </Text>
       <Text style={[styles.editorLabel, { color: colors.textSecondary }]}>
         Tần suất
       </Text>
@@ -1093,28 +1086,83 @@ function MedicationEditor({
           </Pressable>
         ))}
       </View>
-      <EditorField
-        colors={colors}
-        label="Giờ uống (cách nhau bằng dấu phẩy)"
-        value={timeSlotText}
-        onChangeText={value => {
-          setTimeSlotText(value);
-          onChange(current => ({
-            ...current,
-            timeSlots: parseTimeSlots(value),
-          }));
-        }}
-      />
-      <EditorField
-        colors={colors}
-        label="Ghi chú"
-        keyboardVisible={keyboardVisible}
-        multiline
-        value={draft.notes || ''}
-        onChangeText={value =>
-          onChange(current => ({ ...current, notes: value }))
-        }
-      />
+      {showDetails ? null : (
+        <Text style={[styles.unitHint, { color: colors.textSecondary }]}>
+          {[
+            draft.timeSlots?.length
+              ? `Uống lúc ${draft.timeSlots.join(', ')}`
+              : 'Không đặt giờ',
+            `từ ${draft.startDate}`,
+          ].join(' · ')}
+        </Text>
+      )}
+      <Pressable
+        accessibilityLabel={showDetails ? 'Ẩn chi tiết' : 'Thêm chi tiết'}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showDetails }}
+        onPress={onToggleDetails}
+        style={({ pressed }) => [
+          styles.detailsToggle,
+          pressed && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.editText, { color: colors.primary }]}>
+          {showDetails ? 'Ẩn chi tiết' : 'Thêm chi tiết'}
+        </Text>
+      </Pressable>
+      {showDetails ? (
+        <>
+          <EditorField
+            colors={colors}
+            label="Giờ uống (cách nhau bằng dấu phẩy)"
+            value={timeSlotText}
+            onChangeText={value => {
+              setTimeSlotText(value);
+              onChange(current => ({
+                ...current,
+                timeSlots: parseTimeSlots(value),
+              }));
+            }}
+          />
+          <PickerShortcut
+            colors={colors}
+            label="Ngày bắt đầu *"
+            mode="date"
+            format="display-date"
+            value={draft.startDate}
+            onChange={startDate =>
+              onChange(current => ({ ...current, startDate }))
+            }
+            onChangeText={startDate =>
+              onChange(current => ({
+                ...current,
+                startDate: maskDisplayDate(startDate, current.startDate || ''),
+              }))
+            }
+            placeholder="DD/MM/YYYY"
+            keyboardType="numeric"
+            maxLength={10}
+          />
+          <EditorField
+            colors={colors}
+            label="Liều ghi bằng chữ"
+            value={draft.dosage || ''}
+            onChangeText={value =>
+              onChange(current => ({ ...current, dosage: value }))
+            }
+          />
+          <EditorField
+            colors={colors}
+            label="Ghi chú"
+            keyboardVisible={keyboardVisible}
+            multiline
+            value={draft.notes || ''}
+            onChangeText={value =>
+              onChange(current => ({ ...current, notes: value }))
+            }
+          />
+        </>
+      ) : null}
       <View style={styles.editorActions}>
         <Pressable
           accessibilityLabel="Hủy chỉnh sửa thuốc"
@@ -1324,50 +1372,10 @@ function emptyDraft(): MedicationCreateRequest {
   };
 }
 
-function medicineUnitLabel(unit: MedicineUnit) {
-  switch (unit) {
-    case 'TABLET':
-      return 'Viên';
-    case 'CAPSULE':
-      return 'Viên nang';
-    case 'ML':
-      return 'ml';
-    case 'MG':
-      return 'mg';
-    case 'G':
-      return 'g';
-    case 'DROP':
-      return 'Giọt';
-    case 'PUFF':
-      return 'Nhát xịt';
-    case 'SACHET':
-      return 'Gói';
-    case 'PIECE':
-      return 'Miếng';
-    case 'VIAL':
-      return 'Lọ';
-    case 'AMPOULE':
-      return 'Ống thuốc';
-    case 'TUBE':
-      return 'Tuýp';
-    case 'SPRAY':
-      return 'Lần xịt';
-    case 'PATCH':
-      return 'Miếng dán';
-    case 'BOTTLE':
-      return 'Chai';
-    case 'DOSE':
-      return 'Liều';
-    case 'OTHER':
-      return 'Khác';
-  }
-}
-
-function parseNumber(value: string) {
+/** Reads "2,5" as well as "2.5"; NaN when it is not a number. */
+function parseQuantity(value: string) {
   const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  const number = Number(trimmed);
-  return Number.isFinite(number) ? number : undefined;
+  return trimmed ? Number(trimmed.replace(',', '.')) : undefined;
 }
 
 function parseTimeSlots(value: string) {
@@ -1473,20 +1481,10 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: {
     paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
     gap: spacing.md,
   },
-  ocrButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.md,
-  },
-  ocrButtonText: typography.label,
   error: typography.bodySmall,
   notificationTargetNotice: {
     borderWidth: 1,
@@ -1506,7 +1504,7 @@ const styles = StyleSheet.create({
   notificationTargetRetryText: typography.label,
   notificationTargetBadge: { ...typography.label, alignSelf: 'flex-start' },
   loader: { marginVertical: spacing.xxl },
-  sectionTitle: { ...typography.section, marginTop: spacing.sm },
+  sectionTitle: { ...typography.section, marginBottom: spacing.xs },
   emptySchedule: {
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
@@ -1517,22 +1515,6 @@ const styles = StyleSheet.create({
   },
   emptyScheduleTitle: typography.title,
   emptyScheduleText: { ...typography.bodySmall },
-  createFirstButton: {
-    minHeight: 48,
-    alignSelf: 'flex-start',
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  createFirstText: typography.label,
-  headerAdd: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   card: {
     minHeight: 88,
     borderRadius: radius.md,
@@ -1541,25 +1523,59 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   notificationTargetCard: { borderWidth: 2 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  addActions: { flexDirection: 'row', gap: spacing.xs },
+  addStacked: { flexDirection: 'column' },
+  addAction: {
+    flexGrow: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  group: {
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xxs,
+  },
+  tickAll: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    marginVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  medicine: {
+    borderRadius: radius.card,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xxs,
+    paddingVertical: spacing.xs,
+  },
+  medicineHeader: { flexDirection: 'row', alignItems: 'center' },
+  medicineText: { flex: 1, minWidth: 0 },
+  medicineName: { ...typography.label, fontSize: 16, lineHeight: 23 },
+  medicineMeta: typography.bodySmall,
+  moreButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailsToggle: { minHeight: 48, justifyContent: 'center' },
   cardTitle: { ...typography.section, flex: 1 },
   cardText: typography.body,
-  status: { ...typography.label, alignSelf: 'flex-start' },
-  checkButton: {
-    minHeight: 48,
-    borderRadius: radius.pill,
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  checkText: typography.label,
   empty: { borderRadius: radius.md, padding: spacing.lg },
   emptyTitle: typography.title,
   emptyText: { ...typography.body, marginTop: spacing.xs },
   pressed: { opacity: 0.78 },
   editButton: {
     minHeight: 48,
-    alignSelf: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
@@ -1655,8 +1671,10 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     paddingTop: spacing.sm,
   },
-  editorRow: { gap: spacing.sm },
-  editorHalf: { width: '100%' },
+  editorRow: { flexDirection: 'row', gap: spacing.sm },
+  editorRowStacked: { flexDirection: 'column' },
+  editorHalf: { flexGrow: 1, flexBasis: 0, gap: spacing.xs },
+  editorHalfStacked: { flexBasis: 'auto' },
   frequencyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   frequency: {
     borderRadius: radius.pill,

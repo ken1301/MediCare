@@ -221,7 +221,7 @@ describe('read-only family profile screens', () => {
     ).toHaveLength(0);
     expect(
       renderer!.root.findAllByProps({
-        accessibilityLabel: 'Tạo lịch uống thuốc',
+        accessibilityLabel: 'Nhập tay lịch uống thuốc',
       }),
     ).toHaveLength(0);
     expect(

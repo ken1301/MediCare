@@ -7,6 +7,8 @@ export type DashboardTask = {
   memberName?: string;
   referenceId?: number;
   profileId?: number;
+  /** For MEDICATION: how much to take, such as "1 gói". */
+  subtitle?: string;
 };
 
 export type DashboardOverview = {

@@ -319,6 +319,11 @@ describe('appointment and medication mutation parity', () => {
 
   it('completes an active medication plan and refreshes its state', async () => {
     const renderer = await renderMedication();
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Thêm lựa chọn cho Vitamin D' })
+        .props.onPress();
+    });
     await ReactTestRenderer.act(async () => {
       renderer.root
         .findByProps({ accessibilityLabel: 'Hoàn tất Vitamin D' })
@@ -333,6 +338,11 @@ describe('appointment and medication mutation parity', () => {
 
   it('asks for confirmation before deleting a medication plan', async () => {
     const renderer = await renderMedication();
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Thêm lựa chọn cho Vitamin D' })
+        .props.onPress();
+    });
     const alertSpy = jest
       .spyOn(Alert, 'alert')
       .mockImplementation((_title, _message, buttons) => {
@@ -354,6 +364,11 @@ describe('appointment and medication mutation parity', () => {
 
   it('hides medication plan actions for a read-only profile', async () => {
     const renderer = await renderMedication(false);
+    await ReactTestRenderer.act(() => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Xem chi tiết Vitamin D' })
+        .props.onPress();
+    });
 
     expect(
       renderer.root.findAllByProps({

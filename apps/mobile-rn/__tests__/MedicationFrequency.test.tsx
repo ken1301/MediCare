@@ -49,11 +49,16 @@ async function openEditor() {
   });
   await ReactTestRenderer.act(() => {
     renderer.root
-      .findByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
+      .findByProps({ accessibilityLabel: 'Nhập tay lịch uống thuốc' })
       .props.onPress();
   });
   await ReactTestRenderer.act(() => {
     input(renderer, 'Tên thuốc *').props.onChangeText('Thuốc thử');
+  });
+  await ReactTestRenderer.act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Thêm chi tiết' })
+      .props.onPress();
   });
   return renderer;
 }

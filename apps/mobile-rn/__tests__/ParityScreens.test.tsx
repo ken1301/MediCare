@@ -657,7 +657,7 @@ describe('legacy visual hierarchy contracts', () => {
       ),
     ).not.toHaveLength(0);
     const createButtons = renderer!.root
-      .findAllByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
+      .findAllByProps({ accessibilityLabel: 'Nhập tay lịch uống thuốc' })
       .filter(
         node =>
           typeof node.type === 'function' && node.type.name === 'Pressable',
