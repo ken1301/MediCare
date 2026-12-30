@@ -854,7 +854,12 @@ describe('P0 screen component states', () => {
     });
     await ReactTestRenderer.act(() => {
       renderer!.root
-        .findByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
+        .findByProps({ accessibilityLabel: 'Nhập tay lịch uống thuốc' })
+        .props.onPress();
+    });
+    await ReactTestRenderer.act(() => {
+      renderer!.root
+        .findByProps({ accessibilityLabel: 'Thêm chi tiết' })
         .props.onPress();
     });
 

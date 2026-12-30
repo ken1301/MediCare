@@ -35,12 +35,14 @@ export function resolveBackAction({
   activeOverlay,
   selectedBookingId,
   consultationReturnOverlay,
+  scanOpenedFromHome,
 }: {
   rootRoute: RootRoute;
   activeTab: MainTab;
   activeOverlay: OverlayRoute;
   selectedBookingId?: number | null;
   consultationReturnOverlay?: ConsultationReturnOverlay;
+  scanOpenedFromHome?: boolean;
 }): BackAction {
   if (rootRoute !== 'main') {
     return { type: 'exit' };
@@ -51,7 +53,7 @@ export function resolveBackAction({
       ? { type: 'open-overlay', overlay: consultationReturnOverlay }
       : { type: 'close-overlay' };
   }
-  if (activeOverlay === 'ocr') {
+  if (activeOverlay === 'ocr' && !scanOpenedFromHome) {
     return { type: 'open-overlay', overlay: 'medications' };
   }
   if (activeOverlay) {

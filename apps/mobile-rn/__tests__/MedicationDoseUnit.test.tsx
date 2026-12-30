@@ -43,7 +43,7 @@ async function openMedicationEditor() {
   });
   await ReactTestRenderer.act(() => {
     renderer.root
-      .findByProps({ accessibilityLabel: 'Tạo lịch uống thuốc' })
+      .findByProps({ accessibilityLabel: 'Nhập tay lịch uống thuốc' })
       .props.onPress();
   });
   return renderer;

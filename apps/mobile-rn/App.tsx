@@ -141,7 +141,9 @@ function App() {
     name: string;
   } | null>(null);
   const [linkedBookingId, setLinkedBookingId] = useState<number>();
-  const bookingOrigin = useRef<'appointments' | 'notifications'>('appointments');
+  const bookingOrigin = useRef<'appointments' | 'notifications'>(
+    'appointments',
+  );
   const [notificationGroupId, setNotificationGroupId] = useState<number>();
   // Cẩm nang → booking/doctor profile, and the article to come back to.
   const [articleBooking, setArticleBooking] = useState<{
@@ -152,6 +154,7 @@ function App() {
   } | null>(null);
   const [pendingArticleId, setPendingArticleId] = useState<number | null>(null);
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
+  const [scanOpenedFromHome, setScanOpenedFromHome] = useState(false);
   const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
   const [familyManageAction, setFamilyManageAction] = useState<
     'create' | 'join' | null
@@ -296,9 +299,7 @@ function App() {
       screen: 'medications' | 'growth';
       recordId: number;
     } | null =
-      fromNotification &&
-      expectedReferenceType &&
-      typeof recordId === 'number'
+      fromNotification && expectedReferenceType && typeof recordId === 'number'
         ? {
             screen: screen === 'medications' ? 'medications' : 'growth',
             recordId,
@@ -472,6 +473,7 @@ function App() {
           activeOverlay,
           selectedBookingId,
           consultationReturnOverlay,
+          scanOpenedFromHome,
         });
         if (action.type === 'exit') {
           return false;
@@ -497,6 +499,7 @@ function App() {
     linkedBookingId,
     returnFromLinkedBooking,
     medicalReturn,
+    scanOpenedFromHome,
     notificationGroupId,
     rootRoute,
     selectedBookingId,
@@ -788,7 +791,10 @@ function App() {
                 onBack={closeMedicalSection}
                 onOpenOcr={
                   OCR_FEATURE_ENABLED
-                    ? () => setActiveOverlay('ocr')
+                    ? () => {
+                        setScanOpenedFromHome(false);
+                        setActiveOverlay('ocr');
+                      }
                     : undefined
                 }
                 profileId={medicalCare.profileId}
@@ -810,7 +816,9 @@ function App() {
                 colors={colors}
                 aiAvailable={AI_CHAT_FEATURE_ENABLED}
                 careAgentEnabled={CARE_AGENT_FEATURE_ENABLED}
-                onBack={() => setActiveOverlay('medications')}
+                onBack={() =>
+                  setActiveOverlay(scanOpenedFromHome ? null : 'medications')
+                }
                 onDone={() => setActiveOverlay('medications')}
                 profileId={medicalCare.profileId}
                 familyId={medicalFamilyId}
@@ -1039,7 +1047,7 @@ function App() {
                     profileName={careProfile.fullName}
                     profileId={careProfile.profileId}
                     activeFamilyId={activeFamilyId}
-                    canBook={careProfile.canEdit}
+                    canEdit={careProfile.canEdit}
                     role={session.user.role}
                     onOpenBooking={() =>
                       setActiveOverlay(
@@ -1062,6 +1070,15 @@ function App() {
                       setActiveOverlay('notifications')
                     }
                     onOpenMedicine={() => setActiveOverlay('medications')}
+                    onScanPrescription={
+                      OCR_FEATURE_ENABLED
+                        ? () => {
+                            setMedicalReturn(null);
+                            setScanOpenedFromHome(true);
+                            setActiveOverlay('ocr');
+                          }
+                        : undefined
+                    }
                     onOpenAppointment={() => setActiveOverlay('appointments')}
                     onOpenVaccination={() => setActiveOverlay('vaccinations')}
                     onOpenGrowth={() => {
