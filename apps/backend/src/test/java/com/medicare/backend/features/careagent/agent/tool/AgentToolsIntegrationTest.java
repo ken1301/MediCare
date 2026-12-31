@@ -226,6 +226,20 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
     }
 
     @Test
+    void doctorsAlreadyTalkedAboutComeFirst() {
+        String specialty = "Tim mạch " + unique();
+        List<Long> ids = List.of(doctor("First", specialty, "Cơ sở A").getId(),
+                doctor("Second", specialty, "Cơ sở B").getId(), doctor("Third", specialty, "Cơ sở C").getId());
+        for (Long known : ids) {
+            AgentToolContext context = new AgentToolContext(owner.getId(), profile.getId(), null, ALL, null,
+                    new DoctorRefs(List.of(known)), new ArrayList<>());
+            // "Đặt bác sĩ đầu tiên" must still mean the doctor of the previous answer after a new search.
+            assertThat(json(toolbox.run(context, "find_doctor_slots", slots(specialty))).get("doctors")
+                    .findValuesAsText("doctorRef")).startsWith("doctor_1");
+        }
+    }
+
+    @Test
     void unknownSpecialtyListsRealOnesAndMatchingIgnoresAccents() {
         String code = unique();
         doctor("Matcher", "Nhi " + code, "Cơ sở A");

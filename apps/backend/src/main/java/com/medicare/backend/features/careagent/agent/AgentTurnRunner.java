@@ -59,6 +59,8 @@ public class AgentTurnRunner {
     private final AgentReplyGuard guard;
     private final AgentHistory history;
 
+    private static final String BOOKING = AgentToolName.PREPARE_BOOKING_DRAFT.wireName();
+
     Clock clock = Clock.systemUTC();
 
     /** Never throws: the run always ends as completed, failed or stopped. */
@@ -136,7 +138,18 @@ public class AgentTurnRunner {
                 if (!use(step)) {
                     return "STOPPED";
                 }
+                if (onlyBooked()) {
+                    // Said by the server: the doctor and the time are those of the draft itself.
+                    save(summaries.get(BOOKING), List.of(), false, false, false);
+                    return null;
+                }
             }
+        }
+
+        /** A booking was prepared and nothing but doctors was looked up for it. */
+        private boolean onlyBooked() {
+            return summaries.containsKey(BOOKING) && steps.stream().map(AgentRunStep::tool)
+                    .allMatch(tool -> tool.equals(BOOKING) || tool.equals(AgentToolName.FIND_DOCTOR_SLOTS.wireName()));
         }
 
         /** Consent, membership and access can end at any moment, so they are read again before every step. */
@@ -155,7 +168,9 @@ public class AgentTurnRunner {
             Duration timeout = remaining();
             AgentStepRequest request = new AgentStepRequest(AgentStepRequest.SCHEMA_VERSION, message,
                     today.toString(), AgentDates.weekday(today),
-                    toolbox.availableFor(context).stream().map(AgentToolName::wireName).toList(),
+                    toolbox.availableFor(context).stream().map(AgentToolName::wireName)
+                            // One draft of a kind answers the question; a repeated one only takes time.
+                            .filter(name -> !summaries.containsKey(name)).toList(),
                     context.prescriptionDraftId() != null, mustAnswer,
                     timeout.minus(NETWORK_MARGIN).toMillis(), earlier, List.copyOf(exchanges));
             try {
@@ -192,7 +207,9 @@ public class AgentTurnRunner {
         }
 
         private String answer(AgentStepResponse step) {
-            AgentReplyGuard.Result checked = guard.guard(step.reply(), step.followUpQuestions(), doses,
+            AgentReplyGuard.Result checked = guard.guard(AgentWording.plain(step.reply()),
+                    step.followUpQuestions() == null ? List.of()
+                            : step.followUpQuestions().stream().map(AgentWording::plain).toList(), doses,
                     !createdDraftIds.isEmpty(), store.confirmedDraftTypes(sessionId));
             if (Boolean.TRUE.equals(step.needsEmergency())) {
                 // The server's own words: nothing may stand between the user and the call for help.

@@ -309,6 +309,59 @@ class AgentTurnRunnerTest {
     }
 
     @Test
+    void aBookingDraftEndsTheTurnInTheServersWords() {
+        when(toolbox.run(any(), eq("find_doctor_slots"), any())).thenReturn(
+                new AgentToolResult(true, Map.of(), "Bác sĩ còn chỗ: doctor_1.", List.of()));
+        bookingTool();
+        call("find_doctor_slots");
+        call("prepare_booking_draft");
+
+        run();
+
+        // The model gets no chance to prepare another one or to describe a different doctor.
+        assertThat(asked).hasSize(2);
+        assertThat(reply()).isEqualTo("Mình đã soạn sẵn phiếu khám với Bác sĩ Nguyễn Bí Mật.");
+        assertThat(completed().incomplete()).isFalse();
+        assertThat(completed().draftIds()).containsExactly(78L);
+    }
+
+    @Test
+    void otherResultsAreStillAnsweredAfterABookingDraft() {
+        when(toolbox.availableFor(any())).thenReturn(List.of(
+                AgentToolName.GET_MEDICATION_SCHEDULE, AgentToolName.PREPARE_BOOKING_DRAFT));
+        bookingTool();
+        call("get_medication_schedule");
+        call("prepare_booking_draft");
+        answer("Hapacol: 1 viên lúc 08:00. Phiếu khám đã soạn sẵn.");
+
+        run();
+
+        assertThat(reply()).startsWith("Hapacol: 1 viên lúc 08:00.");
+        // One draft of a kind is enough for one question.
+        assertThat(asked.get(2).tools()).containsExactly("get_medication_schedule");
+    }
+
+    @Test
+    void codesAndIsoDatesAreNeverShown() {
+        model.add(() -> new AgentStepResponse("answer", null, null,
+                "Còn chỗ 2027-01-02 (MORNING, AFTERNOON). Khám tại phòng khám (OFFLINE_CLINIC) buổi MORNING?",
+                List.of("Chọn 2027-01-02 buổi AFTERNOON"), false, false));
+
+        run();
+
+        assertThat(reply()).isEqualTo(
+                "Còn chỗ 02/01/2027 (buổi sáng, buổi chiều). Khám tại phòng khám buổi sáng?");
+        assertThat(completed().followUpQuestions()).containsExactly("Chọn 02/01/2027 buổi chiều");
+    }
+
+    private void bookingTool() {
+        when(toolbox.run(any(), eq("prepare_booking_draft"), any())).thenAnswer(call -> {
+            call.<AgentToolContext>getArgument(0).createdDraftIds().add(78L);
+            return new AgentToolResult(true, Map.of("prepared", true), "Mình đã soạn sẵn phiếu khám với doctor_1.", List.of());
+        });
+    }
+
+    @Test
     void emergencyFromTheModelAlsoNeedsADoctor() {
         model.add(() -> new AgentStepResponse("answer", null, null, "Bạn bị phản ứng dị ứng nặng, hãy gọi 115 ngay.",
                 List.of(), false, true));

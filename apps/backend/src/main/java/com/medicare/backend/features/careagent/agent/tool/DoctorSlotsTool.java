@@ -7,6 +7,7 @@ import com.medicare.backend.features.booking.service.BookingService;
 import com.medicare.backend.features.careagent.agent.AgentToolName;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -56,7 +57,12 @@ class DoctorSlotsTool implements AgentTool {
 
         List<DoctorSummaryResponse> all = bookings.getAvailableDoctors();
         List<DoctorSummaryResponse> matching =
-                all.stream().filter(doctor -> matches(wanted, words(doctor.getSpecialty()))).toList();
+                all.stream().filter(doctor -> matches(wanted, words(doctor.getSpecialty())))
+                        // Doctors already talked about keep their place, so "the first doctor" stays the same one.
+                        .sorted(Comparator.comparingInt(doctor -> {
+                            int known = context.doctors().ids().indexOf(doctor.getId());
+                            return known < 0 ? Integer.MAX_VALUE : known;
+                        })).toList();
 
         List<Map<String, Object>> rows = new ArrayList<>();
         List<String> spoken = new ArrayList<>();
