@@ -60,9 +60,10 @@ const mount = (patch: Partial<Options> = {}) =>
     root = ReactTestRenderer.create(element(patch));
   });
 const send = (text: string) => act(async () => hook.send(text));
-const wait = (ms: number) => act(async () => {
-  await jest.advanceTimersByTimeAsync(ms);
-});
+const wait = (ms: number) =>
+  act(async () => {
+    await jest.advanceTimersByTimeAsync(ms);
+  });
 const lastTurn = () => hook.turns[hook.turns.length - 1];
 
 beforeEach(() => {
@@ -127,9 +128,7 @@ it('resends with the same key after a lost answer', async () => {
   post.mockRejectedValueOnce(new Error('network'));
   await mount();
   await send('Hỏi');
-  expect(lastTurn().error).toBe(
-    'Chưa gửi được. Kiểm tra kết nối rồi thử lại.',
-  );
+  expect(lastTurn().error).toBe('Chưa gửi được. Kiểm tra kết nối rồi thử lại.');
   expect(lastTurn().canRetry).toBe(true);
   post.mockResolvedValueOnce(done());
   await act(async () => hook.retry());
@@ -145,9 +144,7 @@ it('resends with a new key after a failed run', async () => {
   );
   await mount();
   await send('Hỏi');
-  expect(lastTurn().error).toBe(
-    'Trợ lý chưa trả lời được. Bạn thử lại nhé.',
-  );
+  expect(lastTurn().error).toBe('Trợ lý chưa trả lời được. Bạn thử lại nhé.');
   await act(async () => hook.retry());
   expect(post.mock.calls[1][2]).not.toBe(post.mock.calls[0][2]);
 });

@@ -18,8 +18,7 @@ const confirm = jest.mocked(confirmActionDraft);
 const reload = jest.mocked(getActionDraft);
 const act = ReactTestRenderer.act;
 const SAVE = 'Lưu 2 thuốc cho Bé Na';
-const TICK =
-  'Tôi đã hỏi bác sĩ hoặc dược sĩ về thuốc này: Amoxicillin 500 mg';
+const TICK = 'Tôi đã hỏi bác sĩ hoặc dược sĩ về thuốc này: Amoxicillin 500 mg';
 
 const draft = (hash = 'h1'): ActionDraft => ({
   id: 40,
@@ -133,9 +132,7 @@ it('asks again when the check changed', async () => {
   confirm.mockRejectedValue(new ApiError('Đã đổi', 409, '/x'));
   reload.mockResolvedValue(draft('h2'));
   await press(SAVE);
-  expect(text()).toContain(
-    'Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.',
-  );
+  expect(text()).toContain('Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.');
   expect(find(SAVE).props.disabled).toBe(true);
   expect(onSaved).not.toHaveBeenCalled();
 });

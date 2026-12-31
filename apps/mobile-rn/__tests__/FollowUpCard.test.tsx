@@ -333,3 +333,173 @@ it('goes back to one line once a missing doctor is chosen', async () => {
   await press(renderer, SEND);
   expect(confirm.mock.calls[0][2].booking?.doctorId).toBe(1);
 });
+
+describe('with a booking the agent prepared', () => {
+  const onSent = jest.fn();
+  const onClosed = jest.fn();
+  const prepared = (
+    suggestion: Partial<NonNullable<Props['prepared']>['suggestion']> = {},
+  ): Partial<Props> => ({
+    followUp: undefined,
+    prescriptionDate: undefined,
+    onDone: undefined,
+    onSkip: undefined,
+    prepared: {
+      draftId: 30,
+      suggestion: {
+        doctorId: 2,
+        requestType: 'OFFLINE_CLINIC',
+        date: '2026-12-30',
+        shift: 'AFTERNOON',
+        ...suggestion,
+      },
+      onSent,
+      onClosed,
+    },
+  });
+
+  beforeEach(() =>
+    capacity.mockResolvedValue({
+      morningRemaining: 6,
+      afternoonRemaining: 4,
+      capacityPerShift: 8,
+    }),
+  );
+
+  it('sends it with one tap', async () => {
+    const renderer = await render(prepared());
+    const text = textOf(renderer);
+    expect(text).toContain('Phiếu khám cho Bé Na · chưa gửi');
+    expect(text).toContain(AN);
+    expect(text).toContain('Khám tại cơ sở · Thứ Tư 30/12/2026');
+    expect(text).toContain('Buổi chiều còn 4 chỗ');
+    expect(text).not.toContain('trên đơn ghi');
+    expect(find(renderer, 'Để sau')).toBeUndefined();
+    await press(renderer, 'Gửi yêu cầu lúc 14:00');
+    expect(create).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0][1]).toBe(30);
+    expect(confirm.mock.calls[0][2].booking).toEqual({
+      doctorId: 2,
+      requestType: 'OFFLINE_CLINIC',
+      preferredAt: '2026-12-30T07:00:00.000Z',
+      preferredTimeNote: 'Thứ Tư 30/12 · 14:00',
+      message: undefined,
+      shareMedicines: false,
+    });
+    expect(textOf(renderer)).toContain(SENT);
+    expect(textOf(renderer)).toContain('14:00, 30/12/2026');
+    expect(onSent).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers only the prepared half of the day until the user changes it', async () => {
+    const renderer = await render(prepared());
+    expect(find(renderer, '09:00')).toBeUndefined();
+    await press(renderer, CHANGE);
+    await press(renderer, '09:00');
+    await press(renderer, 'Thu gọn các lựa chọn tái khám');
+    expect(find(renderer, '09:00').props.accessibilityState.selected).toBe(
+      true,
+    );
+    expect(find(renderer, 'Gửi yêu cầu lúc 09:00')).toBeDefined();
+  });
+
+  it('picks the next hour when the first has passed', async () => {
+    jest.setSystemTime(new Date('2026-12-30T08:00:00Z'));
+    const renderer = await render(prepared());
+    expect(find(renderer, 'Gửi yêu cầu lúc 16:00')).toBeDefined();
+  });
+
+  it('shows the other hours when the prepared half of the day is full', async () => {
+    capacity.mockResolvedValue({
+      morningRemaining: 6,
+      afternoonRemaining: 0,
+      capacityPerShift: 8,
+    });
+    const renderer = await render(prepared());
+    expect(textOf(renderer)).toContain(
+      'Buổi này không còn giờ trống. Chọn giờ hoặc ngày khác.',
+    );
+    expect(find(renderer, 'Gửi yêu cầu khám').props.disabled).toBe(true);
+    await press(renderer, '09:00');
+    expect(find(renderer, 'Gửi yêu cầu lúc 09:00').props.disabled).toBe(false);
+  });
+
+  it('does not choose an hour again after the doctor refused one', async () => {
+    confirm.mockRejectedValueOnce(
+      new ApiError('Bác sĩ đã có lịch vào giờ này.', 409, '/'),
+    );
+    jest
+      .mocked(getActionDraft)
+      .mockResolvedValue({ id: 30, status: 'PENDING' } as never);
+    const renderer = await render(prepared());
+    await press(renderer, 'Gửi yêu cầu lúc 14:00');
+    expect(textOf(renderer)).toContain('Bác sĩ đã có lịch vào giờ này.');
+    expect(find(renderer, 'Gửi yêu cầu khám').props.disabled).toBe(true);
+    await press(renderer, '16:00');
+    await press(renderer, 'Gửi yêu cầu lúc 16:00');
+    expect(confirm.mock.calls[1][1]).toBe(30);
+  });
+
+  it('finds a doctor beyond the first page', async () => {
+    jest
+      .mocked(getDoctors)
+      .mockResolvedValueOnce({
+        content: [{ id: 1, fullName: 'Lê Bình', specialty: 'Nội khoa' }],
+        last: false,
+      } as never)
+      .mockResolvedValueOnce(
+        page([{ id: 2, fullName: 'BS. Trần Minh An', specialty: 'Nhi khoa' }]),
+      );
+    const renderer = await render(prepared());
+    expect(find(renderer, 'Gửi yêu cầu lúc 14:00').props.disabled).toBe(false);
+    expect(textOf(renderer)).toContain(AN);
+  });
+
+  it('asks for another doctor when the prepared one is gone', async () => {
+    const renderer = await render(prepared({ doctorId: 99 }));
+    expect(textOf(renderer)).toContain(
+      'Bác sĩ này hiện không nhận lịch. Chọn bác sĩ khác.',
+    );
+    await press(renderer, BINH);
+    await press(renderer, 'Gửi yêu cầu lúc 14:00');
+    expect(confirm.mock.calls[0][2].booking?.doctorId).toBe(1);
+  });
+
+  it('asks for an online consultation without a date', async () => {
+    const renderer = await render(
+      prepared({
+        requestType: 'ONLINE_CHAT',
+        date: undefined,
+        shift: undefined,
+      }),
+    );
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+    expect(confirm.mock.calls[0][2].booking?.requestType).toBe('ONLINE_CHAT');
+  });
+
+  it('keeps the hour the user chose when the token is renewed', async () => {
+    const renderer = await render(prepared());
+    await press(renderer, '16:00');
+    await ReactTestRenderer.act(async () => {
+      renderer.update(
+        <FollowUpCard
+          {...(renderer.root.findByType(FollowUpCard).props as Props)}
+          accessToken="renewed"
+        />,
+      );
+    });
+    expect(find(renderer, 'Gửi yêu cầu lúc 16:00')).toBeDefined();
+  });
+
+  it('closes instead of sending when it was replaced', async () => {
+    confirm.mockRejectedValueOnce(new ApiError('Đã hủy.', 409, '/'));
+    jest
+      .mocked(getActionDraft)
+      .mockResolvedValue({ id: 30, status: 'CANCELLED' } as never);
+    const renderer = await render(prepared());
+    await press(renderer, 'Gửi yêu cầu lúc 14:00');
+    expect(onClosed).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+  });
+});

@@ -333,9 +333,7 @@ function stageLabel(stage?: string | null) {
 
 /** The server understood the request and said no. */
 function isRefusal(cause: unknown): cause is ApiError {
-  return (
-    cause instanceof ApiError && cause.status >= 400 && cause.status < 500
-  );
+  return cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
 }
 
 function makeKey() {

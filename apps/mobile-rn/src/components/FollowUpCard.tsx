@@ -11,6 +11,7 @@ import {
   confirmActionDraft,
   createActionDraft,
   getActionDraft,
+  type BookingSuggestion,
   type ConfirmActionDraftRequest,
 } from '../api/actionDrafts';
 import {
@@ -48,9 +49,24 @@ const TYPES: BookingRequestType[] = ['OFFLINE_CLINIC', 'ONLINE_CHAT'];
 const NO_ANSWER =
   'Chưa nhận được trả lời từ máy chủ. Bấm gửi lại để kiểm tra, app sẽ không gửi trùng.';
 
+const GONE_DOCTOR = 'Bác sĩ này hiện không nhận lịch. Chọn bác sĩ khác.';
+const NO_HOUR_LEFT = 'Buổi này không còn giờ trống. Chọn giờ hoặc ngày khác.';
+
 type Booking = NonNullable<ConfirmActionDraftRequest['booking']>;
 
-/** Asks a doctor for the follow-up written on a prescription. */
+/** A booking the care agent wrote; the user still sends it. */
+type PreparedBooking = {
+  draftId: number;
+  suggestion: BookingSuggestion;
+  onSent: () => void;
+  /** The draft expired or was replaced, so it cannot be sent any more. */
+  onClosed: () => void;
+};
+
+/**
+ * Asks a doctor for the follow-up written on a prescription, or sends the
+ * booking that the care agent prepared.
+ */
 export function FollowUpCard({
   colors,
   accessToken,
@@ -59,6 +75,7 @@ export function FollowUpCard({
   profileName,
   followUp,
   prescriptionDate,
+  prepared,
   onDone,
   onSkip,
 }: {
@@ -67,12 +84,15 @@ export function FollowUpCard({
   profileId: number;
   familyId?: number | null;
   profileName: string;
-  followUp: FollowUp;
+  followUp?: FollowUp;
   prescriptionDate?: string;
+  prepared?: PreparedBooking;
   /** Opens the medication schedule after the request was sent. */
-  onDone: () => void;
-  onSkip: () => void;
+  onDone?: () => void;
+  onSkip?: () => void;
 }) {
+  const suggestion = prepared?.suggestion;
+  const suggestedDate = suggestion?.date ?? followUp?.date;
   const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
   const [doctorsPage, setDoctorsPage] = useState(0);
   const [hasMoreDoctors, setHasMoreDoctors] = useState(false);
@@ -83,12 +103,18 @@ export function FollowUpCard({
   const [isChoosingDoctor, setChoosingDoctor] = useState(true);
   /** Opens every choice; otherwise only what is still missing is asked. */
   const [isChanging, setChanging] = useState(false);
-  const [requestType, setRequestType] =
-    useState<BookingRequestType>('OFFLINE_CLINIC');
-  const [date, setDate] = useState(
-    followUp.date ? displayIsoDate(followUp.date) : '',
+  const [requestType, setRequestType] = useState<BookingRequestType>(
+    suggestion?.requestType ?? 'OFFLINE_CLINIC',
   );
-  const [time, setTime] = useState<string>();
+  const [date, setDate] = useState(
+    suggestedDate ? displayIsoDate(suggestedDate) : '',
+  );
+  const [chosenTime, setTime] = useState<string>();
+  /** After a refusal the free seats no longer say which hour is free. */
+  const [picksHour, setPicksHour] = useState(prepared !== undefined);
+  /** Until the user changes something, only the prepared half of the day. */
+  const [showsWholeDay, setShowsWholeDay] = useState(!suggestion?.shift);
+  const [isDoctorGone, setDoctorGone] = useState(false);
   const [capacity, setCapacity] = useState<BookingCapacity | 'failed'>();
   const [capacityTry, setCapacityTry] = useState(0);
   const [wish, setWish] = useState('');
@@ -99,32 +125,49 @@ export function FollowUpCard({
   const [isSent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
-  const draftId = useRef<number | undefined>(undefined);
+  const draftId = useRef(prepared?.draftId);
   /** The request whose answer was lost; a resend must repeat it exactly. */
   const unanswered = useRef<Booking | undefined>(undefined);
   const hasLoadedDoctors = useRef(false);
 
+  const preparedDoctorId = suggestion?.doctorId;
   const loadDoctors = useCallback(async () => {
     setDoctorsState('loading');
     try {
       const [page, bookings] = await Promise.all([
         getDoctors(accessToken),
         // Only used for a suggestion, so the card works without it.
-        getPatientBookings(accessToken).catch(() => null),
+        preparedDoctorId
+          ? null
+          : getPatientBookings(accessToken).catch(() => null),
       ]);
-      const last = lastDoctorId(bookings?.content ?? [], profileId);
-      setDoctors(page.content);
-      setDoctorsPage(0);
-      setHasMoreDoctors(page.last === false);
-      if (page.content.some(doctor => doctor.id === last)) {
-        setDoctorId(last);
+      const wanted =
+        preparedDoctorId ?? lastDoctorId(bookings?.content ?? [], profileId);
+      const isWanted = (doctor: DoctorSummary) => doctor.id === wanted;
+      let found = page.content;
+      let lastPage = 0;
+      let hasMore = page.last === false;
+      // The agent may name a doctor who is not on the first page.
+      while (preparedDoctorId && hasMore && !found.some(isWanted)) {
+        lastPage += 1;
+        const next = await getDoctors(accessToken, lastPage);
+        found = [...found, ...next.content];
+        hasMore = next.last === false;
+      }
+      setDoctors(found);
+      setDoctorsPage(lastPage);
+      setHasMoreDoctors(hasMore);
+      if (found.some(isWanted)) {
+        setDoctorId(wanted);
         setChoosingDoctor(false);
+      } else {
+        setDoctorGone(preparedDoctorId !== undefined);
       }
       setDoctorsState('ready');
     } catch {
       setDoctorsState('failed');
     }
-  }, [accessToken, profileId]);
+  }, [accessToken, profileId, preparedDoctorId]);
   useEffect(() => {
     // A renewed access token must not reset the doctor the user chose.
     if (hasLoadedDoctors.current) return;
@@ -165,6 +208,20 @@ export function FollowUpCard({
       ? (slot < '12:00' ? seats.morningRemaining : seats.afternoonRemaining) <=
         0
       : false;
+  const isFree = (slot: string) =>
+    seats !== null &&
+    !isFull(slot) &&
+    preferredAtFromDayAndTime(day, slot) !== undefined;
+  const preparedSlots = preferredTimes.filter(
+    slot =>
+      !suggestion?.shift || slot < '12:00' === (suggestion.shift === 'MORNING'),
+  );
+  const firstFree = preparedSlots.find(isFree);
+  const time = chosenTime ?? (picksHour ? firstFree : undefined);
+  const isPreparedHalfFull =
+    prepared !== undefined && seats !== null && !firstFree;
+  const slots =
+    showsWholeDay || isPreparedHalfFull ? preferredTimes : preparedSlots;
   const preferredAt = preferredAtFromDayAndTime(day, time);
   const isLocked = isSending || isUnanswered;
   // After a lost answer the server decides, not the seats left by then.
@@ -182,6 +239,7 @@ export function FollowUpCard({
     sending.current = true;
     setSending(true);
     setError(null);
+    setTime(time); // What was sent must stay on the card.
     const booking: Booking = unanswered.current ?? {
       doctorId,
       requestType,
@@ -199,7 +257,7 @@ export function FollowUpCard({
           profileId,
           {
             type: 'FOLLOW_UP_BOOKING',
-            followUp: { prescriptionDate, suggestedDate: followUp.date },
+            followUp: { prescriptionDate, suggestedDate },
           },
           familyId,
         );
@@ -221,12 +279,17 @@ export function FollowUpCard({
         { booking },
         familyId,
       );
-      setUnanswered(false);
-      setSent(true);
+      markSent();
     } catch (cause) {
       await explain(cause, draftId.current, booking);
     }
     finish();
+  }
+
+  function markSent() {
+    setUnanswered(false);
+    setSent(true);
+    prepared?.onSent();
   }
 
   function finish() {
@@ -250,11 +313,14 @@ export function FollowUpCard({
         () => null,
       );
       if (current?.status === 'CONFIRMED') {
-        setUnanswered(false);
-        setSent(true);
+        markSent();
         return;
       }
       if (current && current.status !== 'PENDING') {
+        if (prepared) {
+          prepared.onClosed();
+          return;
+        }
         draftId.current = undefined;
       }
     }
@@ -262,6 +328,7 @@ export function FollowUpCard({
     setUnanswered(false);
     setError(cause.message);
     setTime(undefined);
+    setPicksHour(false);
     setCapacityTry(count => count + 1);
   }
 
@@ -284,35 +351,44 @@ export function FollowUpCard({
             )}`}
           </Text>
         </View>
-        <CareButton colors={colors} label="Xem lịch thuốc" onPress={onDone} />
+        {onDone ? (
+          <CareButton colors={colors} label="Xem lịch thuốc" onPress={onDone} />
+        ) : null}
       </View>
     );
   }
 
   return (
     <View style={styles.root}>
-      <View style={[styles.card, cardSurface(colors)]}>
-        <Text style={[styles.small, secondary]}>
-          {`Tái khám cho ${profileName}, trên đơn ghi`}
-        </Text>
-        <Text style={[styles.heading, text]}>{`“${followUp.source}”`}</Text>
-        {!followUp.date ? (
+      {followUp ? (
+        <View style={[styles.card, cardSurface(colors)]}>
           <Text style={[styles.small, secondary]}>
-            Đơn không ghi rõ ngày. Bạn chọn ngày nếu muốn hẹn khám.
+            {`Tái khám cho ${profileName}, trên đơn ghi`}
           </Text>
-        ) : followUp.basis === 'today' ? (
-          <Text style={[styles.small, secondary]}>
-            Tính từ hôm nay vì chưa đọc được ngày trên đơn.
-          </Text>
-        ) : null}
-        {followUp.date ? (
-          <Text style={[styles.small, secondary]}>
-            Bạn có muốn gửi yêu cầu khám luôn không?
-          </Text>
-        ) : null}
-      </View>
+          <Text style={[styles.heading, text]}>{`“${followUp.source}”`}</Text>
+          {!followUp.date ? (
+            <Text style={[styles.small, secondary]}>
+              Đơn không ghi rõ ngày. Bạn chọn ngày nếu muốn hẹn khám.
+            </Text>
+          ) : followUp.basis === 'today' ? (
+            <Text style={[styles.small, secondary]}>
+              Tính từ hôm nay vì chưa đọc được ngày trên đơn.
+            </Text>
+          ) : null}
+          {followUp.date ? (
+            <Text style={[styles.small, secondary]}>
+              Bạn có muốn gửi yêu cầu khám luôn không?
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={[styles.card, cardSurface(colors)]}>
+        {prepared ? (
+          <Text style={[styles.small, secondary]}>
+            {`Phiếu khám cho ${profileName} · chưa gửi`}
+          </Text>
+        ) : null}
         <View style={styles.summary}>
           <View style={styles.summaryText}>
             <Text style={[styles.heading, text]}>
@@ -346,7 +422,10 @@ export function FollowUpCard({
             }
             variant="link"
             disabled={isLocked}
-            onPress={() => setChanging(current => !current)}
+            onPress={() => {
+              setChanging(current => !current);
+              setShowsWholeDay(true);
+            }}
           />
         </View>
 
@@ -367,7 +446,7 @@ export function FollowUpCard({
             </View>
           </>
         ) : null}
-        {isClinic && (isChanging || !followUp.date) ? (
+        {isClinic && (isChanging || !suggestedDate) ? (
           <PickerShortcut
             colors={colors}
             mode="date"
@@ -410,6 +489,9 @@ export function FollowUpCard({
         ) : isChanging || isChoosingDoctor ? (
           <>
             <Text style={[styles.heading, text]}>Bác sĩ</Text>
+            {isDoctorGone && !doctorId ? (
+              <Text style={[styles.small, secondary]}>{GONE_DOCTOR}</Text>
+            ) : null}
             {doctors.length === 0 ? (
               <Text style={[styles.small, secondary]}>
                 Chưa có bác sĩ nhận lịch.
@@ -462,12 +544,18 @@ export function FollowUpCard({
         ) : seats ? (
           <>
             <Text style={[styles.small, secondary]}>
-              {`Chọn giờ khám. Sáng ${seatsText(
-                seats.morningRemaining,
-              )} · Chiều ${seatsText(seats.afternoonRemaining)}`}
+              {isPreparedHalfFull && !time
+                ? NO_HOUR_LEFT
+                : slots.length < preferredTimes.length
+                ? suggestion?.shift === 'MORNING'
+                  ? `Buổi sáng ${seatsText(seats.morningRemaining)}`
+                  : `Buổi chiều ${seatsText(seats.afternoonRemaining)}`
+                : `Chọn giờ khám. Sáng ${seatsText(
+                    seats.morningRemaining,
+                  )} · Chiều ${seatsText(seats.afternoonRemaining)}`}
             </Text>
             <View style={styles.chips}>
-              {preferredTimes.map(slot => {
+              {slots.map(slot => {
                 const isPast = !preferredAtFromDayAndTime(day, slot);
                 const note = isFull(slot)
                   ? 'hết chỗ'
@@ -509,18 +597,28 @@ export function FollowUpCard({
       ) : null}
       <CareButton
         colors={colors}
-        label="Gửi yêu cầu tái khám"
+        label={
+          !prepared
+            ? 'Gửi yêu cầu tái khám'
+            : !isClinic
+            ? 'Gửi yêu cầu tư vấn'
+            : time
+            ? `Gửi yêu cầu lúc ${time}`
+            : 'Gửi yêu cầu khám'
+        }
         disabled={!canSend}
         busy={isSending}
         onPress={send}
       />
-      <CareButton
-        colors={colors}
-        label="Để sau"
-        variant="outline"
-        disabled={isSending}
-        onPress={onSkip}
-      />
+      {onSkip ? (
+        <CareButton
+          colors={colors}
+          label="Để sau"
+          variant="outline"
+          disabled={isSending}
+          onPress={onSkip}
+        />
+      ) : null}
     </View>
   );
 }
