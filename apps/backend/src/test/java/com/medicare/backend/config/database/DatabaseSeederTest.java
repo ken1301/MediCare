@@ -1,5 +1,8 @@
 package com.medicare.backend.config.database;
 
+import com.medicare.backend.features.doctorverification.entity.DoctorVerification;
+import com.medicare.backend.features.doctorverification.entity.DoctorVerificationAudit;
+import com.medicare.backend.features.doctorverification.enums.VerificationStatus;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
@@ -14,6 +17,7 @@ import org.springframework.data.domain.Page;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -98,6 +102,70 @@ class DatabaseSeederTest {
         assertEquals("Di ung penicillin", edited.getAllergies());
         assertEquals("Hen suyen", edited.getChronicDiseases());
         assertEquals("Ghi chu cua nguoi dung", edited.getNotes());
+    }
+
+    @Test
+    void theOldUnaccentedSpecialtyIsCorrectedWithANewApproval() throws Exception {
+        DoctorVerification verification = generalDoctor("Da khoa", "VNC-789012");
+
+        List<DoctorVerificationAudit> audits = ensureGeneralDoctor(verification);
+
+        assertEquals("Đa khoa", verification.getSpecialty());
+        // Booking needs the latest approval to match the specialty.
+        assertEquals(List.of("Đa khoa"),
+                audits.stream().map(DoctorVerificationAudit::getEvidenceSpecialty).toList());
+    }
+
+    @Test
+    void aSpecialtyOrCertificateSomeoneElseEnteredIsKept() throws Exception {
+        DoctorVerification otherSpecialty = generalDoctor("Tim mạch", "VNC-789012");
+        DoctorVerification otherCertificate = generalDoctor("Da khoa", "VNC-1");
+
+        ensureGeneralDoctor(otherSpecialty);
+        ensureGeneralDoctor(otherCertificate);
+
+        assertEquals("Tim mạch", otherSpecialty.getSpecialty());
+        assertEquals("Da khoa", otherCertificate.getSpecialty());
+    }
+
+    private static DoctorVerification generalDoctor(String specialty, String certificate) {
+        DoctorVerification verification = new DoctorVerification();
+        verification.setId(2L);
+        verification.setSpecialty(specialty);
+        verification.setHospitalName("Benh vien MediCare");
+        verification.setCertificationNumber(certificate);
+        verification.setDocumentUrl("https://example.com/document.jpg");
+        verification.setStatus(VerificationStatus.APPROVED);
+        verification.setCredentialValidUntil(LocalDate.now().plusMonths(6));
+        return verification;
+    }
+
+    /** Runs the doctor step with the values the seeder itself uses; returns the approvals it added. */
+    private static List<DoctorVerificationAudit> ensureGeneralDoctor(DoctorVerification existing) throws Exception {
+        List<DoctorVerificationAudit> audits = new ArrayList<>();
+        Constructor<?> constructor = DatabaseSeeder.class.getDeclaredConstructors()[0];
+        Answer<Object> answer = invocation -> {
+            if (invocation.getMethod().getName().equals("findByUserId")) {
+                return Optional.of(existing);
+            }
+            if (invocation.getMethod().getName().equals("save")) {
+                if (invocation.getArgument(0) instanceof DoctorVerificationAudit audit) {
+                    audits.add(audit);
+                }
+                return invocation.getArgument(0);
+            }
+            return invocation.getMethod().getReturnType() == Optional.class
+                    ? Optional.empty() : Mockito.RETURNS_DEFAULTS.answer(invocation);
+        };
+        Object[] arguments = java.util.Arrays.stream(constructor.getParameterTypes())
+                .map(type -> type == QaDemoSeedProperties.class
+                        ? new QaDemoSeedProperties() : Mockito.mock(type, answer))
+                .toArray();
+        Method ensure = DatabaseSeeder.class.getDeclaredMethod("ensureGeneralDoctor", User.class, User.class);
+        ensure.setAccessible(true);
+        ensure.invoke(constructor.newInstance(arguments), user(1L, "admin@rn-local.example.test"),
+                user(5L, "doctor@rn-local.example.test"));
+        return audits;
     }
 
     private static List<Object> seedFamilies(ProfilePrivacyGrant existingGrant) throws Exception {
