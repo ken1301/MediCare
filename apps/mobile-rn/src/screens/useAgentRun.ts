@@ -46,6 +46,8 @@ export type AgentTurn = {
   run?: AgentRun;
   error?: string;
   canRetry: boolean;
+  /** Asked without the scanned prescription: the server no longer has it. */
+  lostPrescription?: boolean;
 };
 
 /** One question on its way: what was sent, so a resend can repeat it exactly. */
@@ -70,6 +72,8 @@ export function useAgentRun(options: {
   familyId?: number | null;
   /** Attached when a conversation starts; the server remembers it after that. */
   prescriptionDraftId?: number;
+  /** That draft was saved, replaced or expired; do not pass it again. */
+  onPrescriptionLost?: () => void;
   onConsentLost: () => void;
 }) {
   const [turns, setTurns] = useState<AgentTurn[]>([]);
@@ -207,6 +211,9 @@ export function useAgentRun(options: {
     } catch (cause) {
       if (job.wantsStop) {
         finish(job, stopped(job));
+      } else if (isPrescriptionRefused(job, cause)) {
+        // Without this, every question would fail until the screen closes.
+        askWithoutPrescription(job);
       } else if (isRefusal(cause)) {
         refuse(job, cause);
       } else if (cause instanceof ApiError && cause.status === 503) {
@@ -232,6 +239,18 @@ export function useAgentRun(options: {
       setStageText(stageLabel(run.stage));
       schedule(job);
     }
+  }
+
+  function askWithoutPrescription(job: Job) {
+    if (!isMounted.current) return;
+    latest.current.onPrescriptionLost?.();
+    setTurns(current =>
+      current.map(turn =>
+        turn.key === job.turnKey ? { ...turn, lostPrescription: true } : turn,
+      ),
+    );
+    const { message, profileId } = job.body;
+    start({ ...job, idempotencyKey: makeKey(), body: { message, profileId } });
   }
 
   function newJob(turnKey: string, message: string): Job {
@@ -334,6 +353,15 @@ function stageLabel(stage?: string | null) {
 /** The server understood the request and said no. */
 function isRefusal(cause: unknown): cause is ApiError {
   return cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
+}
+
+/** The server no longer has the attached draft; the question itself may be fine. */
+function isPrescriptionRefused(job: Job, cause: unknown) {
+  return (
+    job.body.prescriptionDraftId !== undefined &&
+    cause instanceof ApiError &&
+    cause.status === 400
+  );
 }
 
 function makeKey() {

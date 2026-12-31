@@ -13,6 +13,7 @@ import {
   revokeChatConsent,
   type ChatCapabilities,
 } from '../api/aiChat';
+import { ApiError } from '../api/http';
 import { CareButton } from '../components/CareCardParts';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { spacing, typography, type MediCareColors } from '../theme/tokens';
@@ -23,6 +24,7 @@ import { isChatCapabilitiesReady, isLiveConsent } from './chatConsent';
 type Status =
   | 'checking'
   | 'offline'
+  | 'no-access'
   | 'consent'
   | 'ready'
   | 'stopping'
@@ -39,6 +41,7 @@ export function CareAgentScreen({
   familyId,
   profileName,
   prescriptionDraftId,
+  onPrescriptionDraft,
   onBack,
   onOpenGeneral,
   onOpenBooking,
@@ -53,6 +56,8 @@ export function CareAgentScreen({
   profileName: string;
   /** A checked scan the user asked about. */
   prescriptionDraftId?: number;
+  /** The draft that now stands for that scan, or none any more. */
+  onPrescriptionDraft: (draftId: number | undefined) => void;
   onBack: () => void;
   onOpenGeneral: () => void;
   onOpenBooking: () => void;
@@ -67,6 +72,8 @@ export function CareAgentScreen({
   const [notice, setNotice] = useState<string>();
   /** Every live grant for this profile; another phone may have made one. */
   const grants = useRef<number[]>([]);
+  /** The server refused a question; a live consent then means no access. */
+  const wasRefused = useRef(false);
   // A renewed access token must not start the screen over.
   const latest = useRef({ accessToken, onOpenGeneral });
   latest.current = { accessToken, onOpenGeneral };
@@ -96,9 +103,16 @@ export function CareAgentScreen({
           .map(consent => consent.id);
         setCapabilities(server);
         setMessageConsent(canSend);
-        setStatus(canSend && grants.current.length > 0 ? 'ready' : 'consent');
+        const isGranted = canSend && grants.current.length > 0;
+        setStatus(
+          !isGranted ? 'consent' : wasRefused.current ? 'no-access' : 'ready',
+        );
       })
-      .catch(() => active && setStatus('offline'));
+      .catch(cause => {
+        if (!active) return;
+        const isRefused = cause instanceof ApiError && cause.status === 403;
+        setStatus(isRefused ? 'no-access' : 'offline');
+      });
     return () => {
       active = false;
     };
@@ -125,7 +139,7 @@ export function CareAgentScreen({
     }
   }
 
-  const message = (text: string, retryLabel: string, onRetry: () => void) => (
+  const message = (text: string, retryLabel?: string, onRetry?: () => void) => (
     <View style={styles.message}>
       <Text
         accessibilityRole="alert"
@@ -133,7 +147,9 @@ export function CareAgentScreen({
       >
         {text}
       </Text>
-      <CareButton colors={colors} label={retryLabel} onPress={onRetry} />
+      {retryLabel && onRetry ? (
+        <CareButton colors={colors} label={retryLabel} onPress={onRetry} />
+      ) : null}
       <CareButton
         colors={colors}
         label="Hỏi chung, không dùng hồ sơ"
@@ -196,7 +212,9 @@ export function CareAgentScreen({
             familyId={familyId}
             profileName={profileName}
             prescriptionDraftId={prescriptionDraftId}
+            onPrescriptionDraft={onPrescriptionDraft}
             onConsentLost={() => {
+              wasRefused.current = true;
               setNotice(
                 'Quyền xem hồ sơ đã kết thúc. Bạn đồng ý lại để hỏi tiếp.',
               );
@@ -219,6 +237,7 @@ export function CareAgentScreen({
           hasMessageConsent={hasMessageConsent}
           notice={notice}
           onGranted={() => {
+            wasRefused.current = false;
             setNotice(undefined);
             reload();
           }}
@@ -229,6 +248,10 @@ export function CareAgentScreen({
           'Chưa kết nối được với trợ lý. Kiểm tra mạng rồi thử lại.',
           'Thử lại',
           reload,
+        )
+      ) : status === 'no-access' ? (
+        message(
+          'Bạn không còn quyền sửa hồ sơ này nên trợ lý không xem được. Bạn vẫn hỏi chung được.',
         )
       ) : status === 'stop-failed' ? (
         message(

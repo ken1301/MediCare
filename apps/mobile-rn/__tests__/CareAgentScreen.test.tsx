@@ -44,6 +44,7 @@ const handlers = {
   onOpenBooking: jest.fn(),
   onOpenSchedule: jest.fn(),
   onMedicationSaved: jest.fn(),
+  onPrescriptionDraft: jest.fn(),
 };
 let root: ReactTestRenderer.ReactTestRenderer;
 
@@ -242,6 +243,33 @@ describe('consent', () => {
   });
 });
 
+describe('lost access', () => {
+  const NO_ACCESS = 'Bạn không còn quyền sửa hồ sơ này';
+  const loseAccess = async () => {
+    await render();
+    post.mockRejectedValueOnce(new ApiError('Không có quyền.', 403, '/x'));
+  };
+
+  it('says so when the consent is still live', async () => {
+    await loseAccess();
+    await ask('Hỏi');
+    expect(text()).toContain(NO_ACCESS);
+    expect(find('Câu hỏi của bạn')).toBeUndefined();
+    expect(find('Thử lại')).toBeUndefined();
+    expect(find('Gọi cấp cứu 115')).toBeDefined();
+    await press('Hỏi chung, không dùng hồ sơ');
+    expect(handlers.onOpenGeneral).toHaveBeenCalled();
+  });
+
+  it('says so when even the consents are refused', async () => {
+    await loseAccess();
+    consents.mockRejectedValue(new ApiError('Không có quyền.', 403, '/y'));
+    await ask('Hỏi');
+    expect(text()).toContain(NO_ACCESS);
+    expect(text()).not.toContain('Kiểm tra mạng');
+  });
+});
+
 describe('availability', () => {
   it('opens the general chat when the server has no agent', async () => {
     capabilities.mockResolvedValue({
@@ -374,6 +402,45 @@ describe('conversation', () => {
     await render();
     await ask('Đặt khám chiều mai');
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('hands on a waiting medicine draft, not a booking or a used one', async () => {
+    const statuses: Record<number, [string, string]> = {
+      41: ['MEDICATION_BATCH', 'PENDING'],
+      42: ['FOLLOW_UP_BOOKING', 'PENDING'],
+      43: ['MEDICATION_BATCH', 'CANCELLED'],
+    };
+    jest.mocked(getActionDraft).mockImplementation(
+      async (_, id) =>
+        ({
+          id,
+          type: statuses[id][0],
+          status: statuses[id][1],
+          followUp: {},
+          medications: [],
+          resultIds: [],
+        } as never),
+    );
+    await render({ prescriptionDraftId: 40 });
+    post.mockResolvedValueOnce(run({ draftIds: [41, 42, 43] }));
+    await ask('Bắt đầu từ ngày mai');
+    expect(handlers.onPrescriptionDraft.mock.calls).toEqual([[41]]);
+  });
+
+  it('tells the user when the prescription is no longer attached', async () => {
+    await render({ prescriptionDraftId: 40 });
+    post.mockRejectedValueOnce(new ApiError('Không còn chờ.', 400, '/x'));
+    await ask('Hôm nay uống thuốc gì?');
+    expect(handlers.onPrescriptionDraft).toHaveBeenCalledWith(undefined);
+    expect(text()).toContain('Đơn vừa quét không còn kèm theo câu hỏi');
+    expect(text()).toContain('Hôm nay có 2 lần uống.');
+  });
+
+  it('offers 115 next to a question that could not be sent', async () => {
+    post.mockRejectedValueOnce(new Error('network'));
+    await render();
+    await ask('Bé khó thở');
+    expect(find('Gọi cấp cứu 115')).toBeDefined();
   });
 
   it('offers to send again after an error', async () => {

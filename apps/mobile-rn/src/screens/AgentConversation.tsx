@@ -46,6 +46,7 @@ export function AgentConversation({
   familyId,
   profileName,
   prescriptionDraftId,
+  onPrescriptionDraft,
   onConsentLost,
   onOpenBooking,
   onOpenSchedule,
@@ -58,6 +59,7 @@ export function AgentConversation({
   familyId?: number | null;
   profileName: string;
   prescriptionDraftId?: number;
+  onPrescriptionDraft: (draftId: number | undefined) => void;
   onConsentLost: () => void;
   onOpenBooking: () => void;
   onOpenSchedule: () => void;
@@ -68,20 +70,12 @@ export function AgentConversation({
   const [draftTypes, setDraftTypes] = useState<
     Record<number, ActionDraft['type']>
   >({});
-  const [isPrescriptionSaved, setPrescriptionSaved] = useState(false);
-  const knownDrafts = Object.entries(draftTypes)
-    .filter(([, type]) => type === 'MEDICATION_BATCH')
-    .map(([id]) => Number(id));
   const agent = useAgentRun({
     accessToken,
     profileId,
     familyId,
-    // A new conversation continues with the medicines as last prepared.
-    prescriptionDraftId: isPrescriptionSaved
-      ? undefined
-      : knownDrafts.length > 0
-      ? Math.max(...knownDrafts)
-      : prescriptionDraftId,
+    prescriptionDraftId,
+    onPrescriptionLost: () => onPrescriptionDraft(undefined),
     onConsentLost,
   });
   const { turns, isRunning } = agent;
@@ -94,8 +88,13 @@ export function AgentConversation({
     draftIds
       .slice(draftIds.indexOf(id) + 1)
       .some(later => draftTypes[later] === draftTypes[id]);
-  const remember = (id: number, type: ActionDraft['type']) =>
+  function remember({ id, type, status }: ActionDraft) {
     setDraftTypes(current => ({ ...current, [id]: type }));
+    // It replaced the scan's own draft, also for the next conversation.
+    if (type === 'MEDICATION_BATCH' && status === 'PENDING') {
+      onPrescriptionDraft(id);
+    }
+  }
 
   function ask(question: string) {
     if (!question.trim() || isRunning) return;
@@ -188,10 +187,7 @@ export function AgentConversation({
             onLoaded={remember}
             onEditPrescription={onEditPrescription}
             onOpenSchedule={onOpenSchedule}
-            onMedicationSaved={() => {
-              setPrescriptionSaved(true);
-              onMedicationSaved();
-            }}
+            onMedicationSaved={onMedicationSaved}
           />
         ))}
         {run.needsDoctor && run.draftIds.length === 0 ? (
@@ -260,6 +256,12 @@ export function AgentConversation({
                   {turn.question}
                 </Text>
               </View>
+              {turn.lostPrescription ? (
+                <Text style={small}>
+                  Đơn vừa quét không còn kèm theo câu hỏi vì đã được lưu, thay
+                  hoặc hết hạn.
+                </Text>
+              ) : null}
               {turn.run ? answer(turn.run, isLast) : null}
               {isLast && isRunning ? (
                 <View
@@ -296,6 +298,10 @@ export function AgentConversation({
                       variant="outline"
                       onPress={agent.retry}
                     />
+                  ) : null}
+                  {/* The server never saw a warning sign in this question. */}
+                  {isLast ? (
+                    <SafetyActions actions={['go_emergency']} colors={colors} />
                   ) : null}
                 </>
               ) : null}

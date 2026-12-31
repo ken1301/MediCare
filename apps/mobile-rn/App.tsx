@@ -191,6 +191,10 @@ function App() {
       careContextGeneration.current += 1;
     };
   }, [activeOverlay]);
+  // Back on a tab, nothing may still belong to the section that was left.
+  useEffect(() => {
+    if (activeOverlay === null) setMedicalReturn(null);
+  }, [activeOverlay]);
   const rootRoute = resolveRootRoute(session, hasOnboarded);
   const careProfile = session
     ? resolveCareProfile(session, activeFamilyId, selectedCareProfile)
@@ -241,6 +245,26 @@ function App() {
     setActiveOverlay(bookingOrigin.current);
   }, []);
 
+  /**
+   * The agent prepared the scanned medicines again. The stored scan follows
+   * that draft, so it learns from the server when they were saved, even if the
+   * answer never arrived.
+   */
+  function followAgentDraft(draftId: number | undefined) {
+    const userId = session?.user.id;
+    if (!userId || !agentScan || !agentCare.profileId) return;
+    setAgentScan({ ...agentScan, draftId });
+    if (!draftId) return;
+    const store = prescriptionStore(userId, agentCare.profileId, agentFamilyId);
+    store
+      .load()
+      .then(value => {
+        if (!value) return;
+        return store.save(JSON.stringify({ ...JSON.parse(value), draftId }));
+      })
+      .catch(() => {});
+  }
+
   /** The scan must not offer medicines again that the agent chat saved. */
   function finishAgentScan() {
     const userId = session?.user.id;
@@ -248,12 +272,6 @@ function App() {
     prescriptionStore(userId, agentCare.profileId, agentFamilyId)
       .save(null)
       .catch(() => {});
-    // Not needed for safety: an unused draft expires by itself.
-    cancelActionDraft(
-      session.accessToken,
-      agentScan.draftId,
-      agentFamilyId,
-    ).catch(() => {});
     setAgentScan({ returnTo: 'medications' });
   }
 
@@ -780,15 +798,15 @@ function App() {
             {activeOverlay === 'ai-chat' ? (
               session.user.role === 'USER' ? (
                 <AiChatScreen
-                  key={`ai-chat-${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
-                  historyKey={`${session.user.id}-${activeFamilyId}-${careProfile.profileId}`}
+                  key={`ai-chat-${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
+                  historyKey={`${session.user.id}-${medicalFamilyId}-${medicalCare.profileId}`}
                   accessToken={session.accessToken}
                   colors={colors}
-                  familyId={activeFamilyId}
-                  familyName={activeCareFamilyName}
-                  profileId={careProfile.profileId}
-                  profileName={careProfile.fullName}
-                  canEditProfile={careProfile.canEdit}
+                  familyId={medicalFamilyId}
+                  familyName={medicalFamilyName}
+                  profileId={medicalCare.profileId}
+                  profileName={medicalCare.fullName}
+                  canEditProfile={medicalCare.canEdit}
                   role={session.user.role}
                   clientFeatureEnabled={AI_CHAT_FEATURE_ENABLED}
                   onBack={() => setActiveOverlay(null)}
@@ -812,6 +830,7 @@ function App() {
                 familyId={agentFamilyId}
                 profileName={agentCare.fullName}
                 prescriptionDraftId={agentScan?.draftId}
+                onPrescriptionDraft={followAgentDraft}
                 onBack={() => setActiveOverlay(agentScan?.returnTo ?? null)}
                 onOpenGeneral={() => setActiveOverlay('ai-chat')}
                 onOpenBooking={() => setActiveOverlay('new-booking')}
@@ -962,9 +981,9 @@ function App() {
             ) : activeOverlay === 'booking' ||
               activeOverlay === 'new-booking' ? (
               <BookingScreen
-                key={`${activeOverlay}-${session.user.id}-${activeFamilyId}-${
-                  careProfile.profileId
-                }-${careProfile.canEdit}-${articleBooking?.doctorId ?? 0}-${
+                key={`${activeOverlay}-${session.user.id}-${medicalFamilyId}-${
+                  medicalCare.profileId
+                }-${medicalCare.canEdit}-${articleBooking?.doctorId ?? 0}-${
                   articleBooking?.profileDoctorId ?? 0
                 }`}
                 accessToken={session.accessToken}
@@ -986,11 +1005,11 @@ function App() {
                   setActiveOverlay(null);
                   setActiveTab('community');
                 }}
-                profileId={careProfile.profileId}
-                profileName={careProfile.fullName}
-                familyName={activeCareFamilyName}
-                familyId={activeFamilyId}
-                canEdit={careProfile.canEdit}
+                profileId={medicalCare.profileId}
+                profileName={medicalCare.fullName}
+                familyName={medicalFamilyName}
+                familyId={medicalFamilyId}
+                canEdit={medicalCare.canEdit}
                 role={session.user.role}
                 startWithRequest={activeOverlay === 'new-booking'}
                 contactName={
@@ -1314,6 +1333,8 @@ function App() {
               selectedProfileId={careProfile.profileId}
               onSelect={selection => {
                 applyCareSelection(selection);
+                // A person chosen here replaces the one of a personal section.
+                setMedicalReturn(null);
                 setCareSwitcherOpen(false);
               }}
               onClose={() => setCareSwitcherOpen(false)}

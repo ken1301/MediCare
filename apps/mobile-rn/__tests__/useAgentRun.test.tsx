@@ -124,6 +124,34 @@ it('keeps the conversation and attaches the prescription only to its start', asy
   ]);
 });
 
+it('asks without the prescription once the server no longer has it', async () => {
+  const onPrescriptionLost = jest.fn();
+  post.mockRejectedValueOnce(
+    new ApiError('Đơn thuốc này không còn chờ xác nhận.', 400, '/x'),
+  );
+  post.mockResolvedValueOnce(done());
+  await mount({ prescriptionDraftId: 40, onPrescriptionLost });
+  await send('Hôm nay uống thuốc gì?');
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post.mock.calls[1][1]).toEqual({
+    message: 'Hôm nay uống thuốc gì?',
+    profileId: 7,
+  });
+  expect(post.mock.calls[1][2]).not.toBe(post.mock.calls[0][2]);
+  expect(onPrescriptionLost).toHaveBeenCalledTimes(1);
+  expect(hook.turns).toHaveLength(1);
+  expect(lastTurn()).toMatchObject({ lostPrescription: true });
+  expect(lastTurn().run?.reply).toBe('Hôm nay có 2 lần uống.');
+});
+
+it('shows a refusal that has nothing to do with a prescription', async () => {
+  post.mockRejectedValueOnce(new ApiError('Câu hỏi quá dài.', 400, '/x'));
+  await mount();
+  await send('Hỏi');
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(lastTurn().error).toBe('Câu hỏi quá dài.');
+});
+
 it('resends with the same key after a lost answer', async () => {
   post.mockRejectedValueOnce(new Error('network'));
   await mount();

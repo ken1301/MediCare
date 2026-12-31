@@ -6,6 +6,7 @@ import { cancelActionDraft } from '../src/api/actionDrafts';
 import type { AuthSession } from '../src/api/auth';
 import { ApiError } from '../src/api/http';
 import { prescriptionStore } from '../src/auth/session';
+import { BookingScreen } from '../src/screens/BookingScreen';
 import { AiChatScreen } from '../src/screens/AiChatScreen';
 import { CareAgentScreen } from '../src/screens/CareAgentScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
@@ -71,6 +72,7 @@ jest.mock('../src/components/CareSwitcherSheet', () => ({
 const act = ReactTestRenderer.act;
 const cancel = jest.mocked(cancelActionDraft);
 const save = jest.fn();
+const load = jest.fn();
 let root: ReactTestRenderer.ReactTestRenderer;
 let hardwareBack: () => boolean;
 
@@ -111,7 +113,8 @@ beforeEach(() => {
   mockAgentFlag = true;
   mockCareContext = null;
   save.mockResolvedValue(undefined);
-  jest.mocked(prescriptionStore).mockReturnValue({ load: jest.fn(), save });
+  load.mockResolvedValue(undefined);
+  jest.mocked(prescriptionStore).mockReturnValue({ load, save });
   cancel.mockResolvedValue({} as never);
   jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((
     _: string,
@@ -216,12 +219,10 @@ it('goes back to the scan the question was about', async () => {
 });
 
 it('a prescription saved in the chat is not offered again by the scan', async () => {
-  cancel.mockRejectedValue(new Error('network'));
   await openFromScan();
   await run(() => props(CareAgentScreen).onMedicationSaved());
   expect(prescriptionStore).toHaveBeenCalledWith(1, 10, null);
   expect(save).toHaveBeenCalledWith(null);
-  expect(cancel).toHaveBeenCalledWith('t', 40, null);
   // A new conversation must not attach the used prescription again.
   expect(props(CareAgentScreen).prescriptionDraftId).toBeUndefined();
   await run(() => hardwareBack());
@@ -234,6 +235,74 @@ it('saving medicines leaves the scan alone when the agent opened from home', asy
   await run(() => props(CareAgentScreen).onMedicationSaved());
   expect(save).not.toHaveBeenCalled();
   expect(cancel).not.toHaveBeenCalled();
+});
+
+it('the stored scan follows the draft from the chat', async () => {
+  // So the scan finds out by itself when a save got no answer.
+  load.mockResolvedValue(JSON.stringify({ batchId: 'b', draftId: 40 }));
+  await openFromScan();
+  await run(() => props(CareAgentScreen).onPrescriptionDraft(41));
+  expect(save.mock.calls).toEqual([
+    [JSON.stringify({ batchId: 'b', draftId: 41 })],
+  ]);
+  // After consent is given again, the new conversation attaches this one.
+  expect(props(CareAgentScreen).prescriptionDraftId).toBe(41);
+});
+
+it('forgets a prescription the server no longer has, not the stored scan', async () => {
+  await openFromScan();
+  await run(() => props(CareAgentScreen).onPrescriptionDraft(undefined));
+  expect(props(CareAgentScreen).prescriptionDraftId).toBeUndefined();
+  expect(save).not.toHaveBeenCalled();
+  await run(() => hardwareBack());
+  expect(shows(OcrScreen)).toBe(true);
+});
+
+describe('leaving the agent of the user’s own scan', () => {
+  const beNa = {
+    sessionUserId: 1,
+    familyId: 3,
+    profileId: 11,
+    fullName: 'Bé Na',
+    canEdit: true,
+  };
+  beforeEach(async () => {
+    await render();
+    await run(() => props(CareSwitcherSheet).onSelect(beNa));
+    await openPersonalScan();
+    await run(() => props(OcrScreen).onAskAgent(40));
+  });
+  const homeOpensMedicinesOfBeNa = async () => {
+    await run(() => props(BottomTabBar).onSelect('home'));
+    await run(() => props(HomeScreen).onOpenMedicine());
+    expect(props(MedicationScreen)).toMatchObject({
+      profileId: 11,
+      familyId: 3,
+    });
+  };
+
+  it('books for the same person, then Home is the care recipient again', async () => {
+    await run(() => props(CareAgentScreen).onOpenBooking());
+    expect(props(BookingScreen)).toMatchObject({
+      profileId: 10,
+      familyId: null,
+    });
+    await run(() => props(BookingScreen).onBack());
+    await homeOpensMedicinesOfBeNa();
+  });
+
+  it('chooses another person in the booking', async () => {
+    await run(() => props(CareAgentScreen).onOpenBooking());
+    await run(() => props(CareSwitcherSheet).onSelect(beNa));
+    expect(props(BookingScreen).profileId).toBe(11);
+  });
+
+  it('asks generally for the same person, then Home is the care recipient again', async () => {
+    await run(() => props(CareAgentScreen).onOpenGeneral());
+    expect(props(AiChatScreen).profileId).toBe(10);
+    await run(() => props(AiChatScreen).onBack());
+    await homeOpensMedicinesOfBeNa();
+  });
 });
 
 it('edits in the scan after closing the draft from the chat', async () => {

@@ -98,7 +98,7 @@ it('loads the draft and offers a retry', async () => {
     draftId: 30,
     suggestion: { doctorId: 2, shift: 'AFTERNOON' },
   });
-  expect(onLoaded).toHaveBeenCalledWith(30, 'FOLLOW_UP_BOOKING');
+  expect(onLoaded).toHaveBeenCalledWith(booking());
 });
 
 it('saves medicines once and then says so', async () => {
@@ -117,6 +117,13 @@ it('saves medicines once and then says so', async () => {
       .props.onPress(),
   );
   expect(onOpenSchedule).toHaveBeenCalled();
+});
+
+it('reports medicines that turn out to be saved already', async () => {
+  load.mockResolvedValue(medicines('CONFIRMED'));
+  await render();
+  expect(text()).toContain('Đã lưu 1 thuốc cho Bé Na.');
+  expect(onMedicationSaved).toHaveBeenCalledTimes(1);
 });
 
 it('does not let a replaced draft be confirmed', async () => {
