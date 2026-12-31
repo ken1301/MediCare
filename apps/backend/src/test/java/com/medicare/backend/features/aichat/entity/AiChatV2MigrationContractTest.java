@@ -26,11 +26,22 @@ class AiChatV2MigrationContractTest {
     }
 
     @Test
-    void growthCategoryMigrationKeepsTheOtherCategoriesAndMatchesTheEnum() throws Exception {
+    void growthCategoryMigrationKeepsTheOtherCategories() throws Exception {
         String migration = Files.readString(Path.of(
                 "src/main/resources/db/migration/V47__allow_ai_chat_growth_category.sql"));
 
         assertTrue(migration.contains("DROP CONSTRAINT chk_ai_chat_consents_allowed_categories"));
+        for (String category : java.util.List.of(
+                "BASIC_HEALTH", "MEDICATION_SCHEDULE", "VACCINATION_SCHEDULE", "GROWTH_RECORD")) {
+            assertTrue(migration.contains("\"" + category + "\""), category);
+        }
+    }
+
+    @Test
+    void latestCategoryMigrationMatchesTheEnum() throws Exception {
+        String migration = Files.readString(Path.of(
+                "src/main/resources/db/migration/V56__add_care_agent_runs.sql"));
+
         for (com.medicare.backend.features.aichat.enums.AiChatDataCategory category
                 : com.medicare.backend.features.aichat.enums.AiChatDataCategory.values()) {
             assertTrue(migration.contains("\"" + category.name() + "\""), category.name());

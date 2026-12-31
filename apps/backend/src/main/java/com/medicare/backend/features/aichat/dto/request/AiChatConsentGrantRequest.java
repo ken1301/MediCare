@@ -37,7 +37,7 @@ public class AiChatConsentGrantRequest {
         }
         return switch (purpose) {
             case AI_CHAT_MESSAGE_PROCESSING -> profileId == null && categories.isEmpty();
-            case AI_CHAT_PROFILE_CONTEXT -> profileId != null && profileId > 0 && !categories.isEmpty();
+            case AI_CHAT_PROFILE_CONTEXT, AI_AGENT_ASSIST -> profileId != null && profileId > 0 && !categories.isEmpty();
         };
     }
 }

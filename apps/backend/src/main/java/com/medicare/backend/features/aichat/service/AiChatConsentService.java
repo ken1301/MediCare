@@ -41,6 +41,11 @@ import java.util.Set;
 public class AiChatConsentService {
 
     private static final Duration GRANT_TTL = Duration.ofHours(24);
+    private static final Set<AiChatDataCategory> PROFILE_CONTEXT_CATEGORIES = Set.of(
+            AiChatDataCategory.BASIC_HEALTH,
+            AiChatDataCategory.MEDICATION_SCHEDULE,
+            AiChatDataCategory.VACCINATION_SCHEDULE,
+            AiChatDataCategory.GROWTH_RECORD);
     private static final String LOCAL_PROVIDER_POLICY_VERSION = "local-demo-v2-disabled";
 
     @Value("${app.ai.chat.notice-version:ai-chat-notice.v1}")
@@ -77,7 +82,7 @@ public class AiChatConsentService {
 
         Long familyId;
         HealthProfile profile = null;
-        if (request.getPurpose() == AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT) {
+        if (request.getPurpose() != AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING) {
             familyId = policyService.authorizeProfileGrant(actor, request.getProfileId());
             profile = familySecurityUtil.checkCanReadHealthProfile(request.getProfileId());
         } else {
@@ -206,6 +211,9 @@ public class AiChatConsentService {
             }
         } else if (request.getProfileId() == null || request.getProfileId() <= 0 || categories.isEmpty()) {
             throw new BadRequestException("Profile consent requires a profile and at least one allowed category");
+        } else if (request.getPurpose() == AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT
+                && !PROFILE_CONTEXT_CATEGORIES.containsAll(categories)) {
+            throw new BadRequestException("Profile consent cannot include agent-only categories");
         }
     }
 

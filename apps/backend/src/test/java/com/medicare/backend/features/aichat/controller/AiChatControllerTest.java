@@ -224,4 +224,15 @@ class AiChatControllerTest {
         assertTrue(validator.validate(generalWithProfile).stream()
                 .anyMatch(v -> v.getPropertyPath().toString().equals("modeProfileBindingValid")));
     }
+
+    @Test
+    void chatSendRejectsAgentMode() {
+        ChatRequest agent = new ChatRequest();
+        agent.setMessage("Xin chao");
+        agent.setMode(ChatMode.AGENT);
+        agent.setProfileId(42L);
+
+        assertTrue(validator.validate(agent).stream()
+                .anyMatch(v -> v.getPropertyPath().toString().equals("modeProfileBindingValid")));
+    }
 }

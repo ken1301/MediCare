@@ -228,6 +228,53 @@ class AiChatConsentServiceTest {
         verifyNoInteractions(auditRepository, sessionRepository);
     }
 
+    @Test
+    void agentConsentNeedsProfileAndCategories() {
+        AiChatConsentGrantRequest withoutProfile = agentConsentRequest(Set.of(AiChatDataCategory.MEDICATION_LOG));
+        withoutProfile.setProfileId(null);
+
+        assertThrows(BadRequestException.class, () -> service.grant(withoutProfile, "agent-1"));
+        assertThrows(BadRequestException.class, () -> service.grant(agentConsentRequest(Set.of()), "agent-2"));
+        verifyNoInteractions(consentRepository, policyService);
+    }
+
+    @Test
+    void agentConsentAcceptsDoseLogAndDoctorAvailability() {
+        when(policyService.authorizeProfileGrant(user, 77L)).thenReturn(41L);
+        when(consentRepository.saveAndFlush(any(AiChatConsent.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var granted = service.grant(agentConsentRequest(
+                Set.of(AiChatDataCategory.MEDICATION_LOG, AiChatDataCategory.DOCTOR_AVAILABILITY)), "agent-3");
+
+        assertEquals(AiChatConsentPurpose.AI_AGENT_ASSIST, granted.consent().getPurpose());
+        ArgumentCaptor<AiChatConsent> saved = ArgumentCaptor.forClass(AiChatConsent.class);
+        verify(consentRepository).saveAndFlush(saved.capture());
+        // The family comes from the authorised profile, not from the message-consent path.
+        assertEquals(41L, saved.getValue().getFamily().getId());
+        verify(familySecurityUtil).checkCanReadHealthProfile(77L);
+    }
+
+    @Test
+    void profileContextRejectsAgentOnlyCategories() {
+        AiChatConsentGrantRequest request = agentConsentRequest(
+                Set.of(AiChatDataCategory.BASIC_HEALTH, AiChatDataCategory.MEDICATION_LOG));
+        request.setPurpose(AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT);
+
+        assertThrows(BadRequestException.class, () -> service.grant(request, "profile-agent"));
+        verifyNoInteractions(consentRepository, policyService);
+    }
+
+    private AiChatConsentGrantRequest agentConsentRequest(Set<AiChatDataCategory> categories) {
+        AiChatConsentGrantRequest request = new AiChatConsentGrantRequest();
+        request.setPurpose(AiChatConsentPurpose.AI_AGENT_ASSIST);
+        request.setProfileId(77L);
+        request.setDataCategories(categories);
+        request.setNoticeVersion("ai-chat-notice.v1");
+        request.setAcknowledged(true);
+        return request;
+    }
+
     private AiChatConsentGrantRequest messageConsentRequest(String noticeVersion) {
         AiChatConsentGrantRequest request = new AiChatConsentGrantRequest();
         request.setPurpose(AiChatConsentPurpose.AI_CHAT_MESSAGE_PROCESSING);
