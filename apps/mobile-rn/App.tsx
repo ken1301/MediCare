@@ -1238,6 +1238,7 @@ function App() {
               colors={colors}
               onBack={() => setAuthRoute('login')}
               onAuthenticated={authenticatedSession => {
+                setAuthRoute('login');
                 setSessionNotice(null);
                 setActiveFamilyId(null);
                 setSelectedCareProfile(null);

@@ -199,7 +199,9 @@ it.each([
       confirmedNote: 'Mang sổ khám',
     });
     expect(visibleText(renderer)).not.toContain('Giờ mới người bệnh đề xuất');
-    expect(visibleText(renderer)).toContain('4');
+    // Answered, so the visit folds; its details are one tap away.
+    await press(renderer, 'Xem chi tiết và đổi giờ của Bé An');
+    expect(visibleText(renderer)).toContain('Số thứ tự');
     expect(
       renderer.root.findAllByProps({
         accessibilityLabel: 'Chấp nhận giờ đổi lịch',
@@ -243,6 +245,8 @@ it('requires a reason when the doctor declines a reschedule proposal', async () 
     onOpenConsultation: jest.fn(),
     role: 'DOCTOR',
   });
+  // The old time has passed, but an open proposal comes before closing it.
+  expect(visibleText(renderer)).not.toContain('Cần hoàn tất');
   await press(renderer, 'Từ chối đề xuất đổi lịch');
   const reason = renderer.root.findByType(TextInput);
   await ReactTestRenderer.act(async () => {
@@ -255,5 +259,6 @@ it('requires a reason when the doctor declines a reschedule proposal', async () 
     25,
     'Lịch đã kín',
   );
+  await press(renderer, 'Xem chi tiết và đổi giờ của Bé An');
   expect(visibleText(renderer)).toContain('Lý do từ chối đổi lịch');
 });

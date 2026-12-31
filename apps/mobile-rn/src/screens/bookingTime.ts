@@ -20,6 +20,11 @@ const longNames = [
   'Thứ Bảy',
 ];
 
+/** Days shown as chips; the date picker reaches the rest of the range. */
+export const QUICK_DAY_COUNT = 4;
+/** The doctor's form reads a preferred day back only within 60 days. */
+export const BOOKABLE_DAY_COUNT = 59;
+
 export const preferredTimes = ['08:00', '09:00', '10:30', '14:00', '16:00'];
 
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -40,7 +45,10 @@ export function upcomingDays(now = new Date(), count = 7): DayOption[] {
     const month = date.getUTCMonth() + 1;
     const year = date.getUTCFullYear();
     return {
-      key: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      key: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(
+        2,
+        '0',
+      )}`,
       short: shortNames[weekday],
       day,
       label: `${longNames[weekday]} ${day}/${month}`,
@@ -161,10 +169,19 @@ export function vietnamDateTimeInput(instant: string) {
     date: `${twoDigits(date.getUTCDate())}/${twoDigits(
       date.getUTCMonth() + 1,
     )}/${date.getUTCFullYear()}`,
-    time: `${twoDigits(date.getUTCHours())}:${twoDigits(
-      date.getUTCMinutes(),
-    )}`,
+    time: `${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}`,
   };
+}
+
+/** "30/12", or "30/12, 16:00" with the time, in Vietnam's timezone. */
+export function shortVietnamDate(
+  instant: string | undefined,
+  withTime = false,
+) {
+  const value = instant ? vietnamDateTimeInput(instant) : null;
+  if (!value) return undefined;
+  const day = value.date.slice(0, 5);
+  return withTime ? `${day}, ${value.time}` : day;
 }
 
 /** Parse a date field as a Vietnam calendar date for the capacity endpoint. */
@@ -179,7 +196,10 @@ export function vietnamDateQuery(dateInput: string): string | null {
     year >= 100 &&
     calendarDay.getUTCMonth() === month - 1 &&
     calendarDay.getUTCDate() === day
-    ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(
+        2,
+        '0',
+      )}`
     : null;
 }
 
@@ -193,7 +213,9 @@ export function vietnamDateQueryFromInstant(instant: string): string | null {
   )}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
-export function vietnamShiftForInstant(instant: string): 'morning' | 'afternoon' | null {
+export function vietnamShiftForInstant(
+  instant: string,
+): 'morning' | 'afternoon' | null {
   const parsed = Date.parse(instant);
   if (Number.isNaN(parsed)) return null;
   return new Date(parsed + VIETNAM_OFFSET_MS).getUTCHours() < 12

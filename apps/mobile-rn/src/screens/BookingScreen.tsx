@@ -42,12 +42,15 @@ import type { AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import { RetryBanner } from '../components/RetryBanner';
 import { PickerShortcut } from '../components/PickerShortcut';
+import { CollapsedBookingRow } from '../components/CollapsedBookingRow';
 import {
   maskAppointmentTime,
   type AppointmentDateTimeInput,
 } from './appointmentDateTime';
 import { maskDisplayDate } from './localCalendarDate';
 import { DoctorProfileScreen } from './DoctorProfileScreen';
+import { bookingReasons, hasReason, toggleReason } from './bookingReasons';
+import { lastDoctorId } from './lastDoctor';
 import {
   defaultVietnamAppointmentDateTime,
   parseVietnamAppointmentDateTime,
@@ -55,7 +58,10 @@ import {
   preferredTimeNote,
   preferredTimes,
   requestTypeText,
+  shortVietnamDate,
   upcomingDays,
+  BOOKABLE_DAY_COUNT,
+  QUICK_DAY_COUNT,
   vietnamDateQuery,
   vietnamDateQueryFromInstant,
   vietnamDateTimeInput,
@@ -241,6 +247,21 @@ export function BookingScreen({
   const [draft, setDraft] = useState<CreateBookingRequest>(() =>
     emptyDraft(profileId, initialDoctorId, initialNote),
   );
+  // On the schedule tab, the one request shown with all its details.
+  const [openBookingId, setOpenBookingId] = useState<number | null>(null);
+  const suggestedDoctorId = useMemo(() => {
+    const id = lastDoctorId(bookings, profileId);
+    return doctors.some(doctor => doctor.id === id) ? id : undefined;
+  }, [bookings, doctors, profileId]);
+  useEffect(() => {
+    if (!suggestedDoctorId) return;
+    // Only fills an empty choice, and only for the person it belongs to.
+    setDraft(current =>
+      current.doctorId || current.healthProfileId !== profileId
+        ? current
+        : { ...current, doctorId: suggestedDoctorId },
+    );
+  }, [suggestedDoctorId, profileId, draft.doctorId, draft.healthProfileId]);
   const firstReset = useRef(true);
 
   useEffect(() => {
@@ -281,8 +302,7 @@ export function BookingScreen({
         setRefreshing(false);
       }, 15000);
     }
-    const isCurrentRequest = () =>
-      bookingLoadGeneration.current === generation;
+    const isCurrentRequest = () => bookingLoadGeneration.current === generation;
     setLoading(true);
     setError(null);
     try {
@@ -605,6 +625,7 @@ export function BookingScreen({
       else await unrestrictBooking(accessToken, item.id);
       Keyboard.dismiss();
       setActionDraft(null);
+      setOpenBookingId(null);
       await load();
     } catch (requestError) {
       const message =
@@ -668,9 +689,20 @@ export function BookingScreen({
   const todayBookings = bookings
     .filter(item => isTodayVisit(item))
     .sort(byScheduledAt);
-  const upcomingBookings = bookings
+  // A proposed new time waits for an answer, so it is neither folded away nor
+  // offered as a visit to complete.
+  const settledBookings = bookings.filter(
+    item => item.status !== 'PENDING' && !rescheduleBookings.includes(item),
+  );
+  const overdueBookings = settledBookings
+    .filter(item => isOverdueVisit(item))
+    .sort(byScheduledAt);
+  const upcomingBookings = settledBookings
     .filter(item => isUpcomingVisit(item))
     .sort(byScheduledAt);
+  const handledBookings = settledBookings.filter(
+    item => !isOverdueVisit(item) && !isUpcomingVisit(item),
+  );
   const focused = focusBookingId
     ? bookings.find(item => item.id === focusBookingId)
     : undefined;
@@ -681,12 +713,7 @@ export function BookingScreen({
     : tabView === 'queue'
     ? queueBookings
     : tabView === 'schedule'
-    ? [
-        ...upcomingBookings,
-        ...bookings.filter(
-          item => item.status !== 'PENDING' && !isUpcomingVisit(item),
-        ),
-      ]
+    ? [...rescheduleBookings, ...settledBookings]
     : isDoctor
     ? [
         ...pendingBookings,
@@ -694,11 +721,7 @@ export function BookingScreen({
       ]
     : bookings;
   const sectionOf = (item: Booking) =>
-    tabView === 'schedule'
-      ? isUpcomingVisit(item)
-        ? 'Sắp tới'
-        : 'Đã xử lý'
-      : item.status === 'PENDING'
+    item.status === 'PENDING'
       ? 'Cần phản hồi'
       : item.rescheduleRequestedAt
       ? 'Đề xuất đổi lịch'
@@ -708,6 +731,100 @@ export function BookingScreen({
     isFormOpen && canCreatePatientBooking && !isLoading && !!profileId;
   const closeForm = () =>
     startWithRequest && onBack ? onBack() : setFormOpen(false);
+
+  const renderRequest = (item: Booking, embedded = false) => (
+    <>
+      <BookingCard
+        booking={item}
+        colors={colors}
+        embedded={embedded}
+        isDoctor={isDoctor}
+        canReschedule={
+          !isDoctor && canEdit && item.healthProfileId === profileId
+        }
+        actionId={actionId}
+        actionError={actionError}
+        onAction={runAction}
+        onOpenAction={type => {
+          const scheduled = item.scheduledAt
+            ? vietnamDateTimeInput(item.scheduledAt)
+            : null;
+          const proposed = item.rescheduleRequestedAt
+            ? vietnamDateTimeInput(item.rescheduleRequestedAt)
+            : null;
+          const preferred = vietnamDateTimeInputFromNote(
+            item.preferredTimeNote,
+          );
+          setActionError(null);
+          setActionDraft({
+            bookingId: item.id,
+            type,
+            reason: '',
+            dateTime:
+              type === 'reschedule'
+                ? defaultVietnamAppointmentDateTime()
+                : proposed ||
+                  scheduled ||
+                  preferred ||
+                  defaultVietnamAppointmentDateTime(),
+            location: item.confirmedLocation || '',
+            note: item.confirmedNote || '',
+          });
+        }}
+        onOpenConsultation={onOpenConsultation}
+      />
+      {actionDraft?.bookingId === item.id ? (
+        <View ref={actionForm} collapsable={false}>
+          <BookingActionForm
+            colors={colors}
+            accessToken={accessToken}
+            booking={item}
+            draft={actionDraft}
+            error={actionError}
+            busy={actionId !== null}
+            onChange={setActionDraft}
+            onCancel={() => setActionDraft(null)}
+            onSubmit={() => runAction(item, actionDraft.type)}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+  const toggleRequest = (item: Booking) => {
+    setActionDraft(null);
+    setActionError(null);
+    setOpenBookingId(current => (current === item.id ? null : item.id));
+  };
+  const renderFoldedList = (items: Booking[]) => (
+    <View style={[styles.todayList, cardSurface(colors)]}>
+      {items.map((item, index) => {
+        const isOpen = openBookingId === item.id;
+        return (
+          <React.Fragment key={item.id}>
+            <CollapsedBookingRow
+              colors={colors}
+              title={item.healthProfileName || item.patientFullName}
+              meta={[
+                item.scheduledAt
+                  ? shortVietnamDate(item.scheduledAt, isUpcomingVisit(item))
+                  : shortVietnamDate(item.createdAt),
+                item.note?.trim(),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              status={bookingStatusText(item, true)}
+              statusColor={statusColor(colors, item.status)}
+              isOpen={isOpen}
+              hint={isOpen ? 'Thu gọn chi tiết' : 'Xem chi tiết'}
+              showDivider={isOpen || index < items.length - 1}
+              onPress={() => toggleRequest(item)}
+            />
+            {isOpen ? renderRequest(item, true) : null}
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
 
   return (
     <View
@@ -889,6 +1006,7 @@ export function BookingScreen({
                 familyName={familyName}
                 contactName={contactName}
                 doctors={doctors}
+                suggestedDoctorId={suggestedDoctorId}
                 hasMoreDoctors={moreDoctors}
                 loadingMore={loadingMore}
                 draft={draft}
@@ -930,7 +1048,70 @@ export function BookingScreen({
                 </Text>
               </Pressable>
             ) : null}
+            {tabView === 'schedule' && overdueBookings.length > 0 ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.formTitle, { color: colors.text }]}
+                >
+                  Cần hoàn tất
+                </Text>
+                {overdueBookings.map(item => (
+                  <OverdueVisitCard
+                    key={item.id}
+                    booking={item}
+                    colors={colors}
+                    busy={actionId !== null}
+                    isOpen={openBookingId === item.id}
+                    onComplete={() =>
+                      confirmComplete(item, () => runAction(item, 'complete'))
+                    }
+                    onToggle={() => toggleRequest(item)}
+                  >
+                    {renderRequest(item, true)}
+                  </OverdueVisitCard>
+                ))}
+              </>
+            ) : null}
+            {tabView === 'schedule' && rescheduleBookings.length > 0 ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.formTitle, { color: colors.text }]}
+                >
+                  Đề xuất đổi lịch
+                </Text>
+                {rescheduleBookings.map(item => (
+                  <React.Fragment key={item.id}>
+                    {renderRequest(item)}
+                  </React.Fragment>
+                ))}
+              </>
+            ) : null}
+            {tabView === 'schedule' && upcomingBookings.length > 0 ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.formTitle, { color: colors.text }]}
+                >
+                  Sắp tới
+                </Text>
+                {renderFoldedList(upcomingBookings)}
+              </>
+            ) : null}
+            {tabView === 'schedule' && handledBookings.length > 0 ? (
+              <>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.formTitle, { color: colors.text }]}
+                >
+                  Đã xử lý
+                </Text>
+                {renderFoldedList(handledBookings)}
+              </>
+            ) : null}
             {!isFormOpen &&
+              tabView !== 'schedule' &&
               visibleBookings.map((item, index) => (
                 <React.Fragment key={item.id}>
                   {isDoctor &&
@@ -945,59 +1126,7 @@ export function BookingScreen({
                       {sectionOf(item)}
                     </Text>
                   ) : null}
-                  <BookingCard
-                    booking={item}
-                    colors={colors}
-                    isDoctor={isDoctor}
-                    canReschedule={
-                      !isDoctor && canEdit && item.healthProfileId === profileId
-                    }
-                    actionId={actionId}
-                    actionError={actionError}
-                    onAction={runAction}
-                    onOpenAction={type => {
-                      const scheduled = item.scheduledAt
-                        ? vietnamDateTimeInput(item.scheduledAt)
-                        : null;
-                      const proposed = item.rescheduleRequestedAt
-                        ? vietnamDateTimeInput(item.rescheduleRequestedAt)
-                        : null;
-                      const preferred = vietnamDateTimeInputFromNote(
-                        item.preferredTimeNote,
-                      );
-                      setActionError(null);
-                      setActionDraft({
-                        bookingId: item.id,
-                        type,
-                        reason: '',
-                        dateTime:
-                          type === 'reschedule'
-                            ? defaultVietnamAppointmentDateTime()
-                            : proposed ||
-                              scheduled ||
-                              preferred ||
-                              defaultVietnamAppointmentDateTime(),
-                        location: item.confirmedLocation || '',
-                        note: item.confirmedNote || '',
-                      });
-                    }}
-                    onOpenConsultation={onOpenConsultation}
-                  />
-                  {actionDraft?.bookingId === item.id ? (
-                    <View ref={actionForm} collapsable={false}>
-                      <BookingActionForm
-                        colors={colors}
-                        accessToken={accessToken}
-                        booking={item}
-                        draft={actionDraft}
-                        error={actionError}
-                        busy={actionId !== null}
-                        onChange={setActionDraft}
-                        onCancel={() => setActionDraft(null)}
-                        onSubmit={() => runAction(item, actionDraft.type)}
-                      />
-                    </View>
-                  ) : null}
+                  {renderRequest(item)}
                 </React.Fragment>
               ))}
             {tabView === 'queue' && queueBookings.length === 0 && !error ? (
@@ -1094,6 +1223,7 @@ function BookingForm({
   familyName,
   contactName,
   doctors,
+  suggestedDoctorId,
   hasMoreDoctors,
   loadingMore,
   draft,
@@ -1108,6 +1238,8 @@ function BookingForm({
   familyName?: string;
   contactName?: string;
   doctors: DoctorSummary[];
+  /** This person's most recent doctor, already chosen when the form opens. */
+  suggestedDoctorId?: number;
   hasMoreDoctors: boolean;
   loadingMore: boolean;
   draft: CreateBookingRequest;
@@ -1117,12 +1249,15 @@ function BookingForm({
   onLoadMoreDoctors: () => void;
 }) {
   const [pickingDoctor, setPickingDoctor] = useState(false);
-  const days = useMemo(() => upcomingDays(), []);
+  const days = useMemo(() => upcomingDays(new Date(), BOOKABLE_DAY_COUNT), []);
+  const quickDays = days.slice(0, QUICK_DAY_COUNT);
   const [pickedDayLabel, pickedTime] = splitPreferredTime(
     draft.preferredTimeNote,
     days,
   );
   const pickedDay = days.find(day => day.label === pickedDayLabel);
+  const otherDay =
+    pickedDay && !quickDays.includes(pickedDay) ? pickedDay : undefined;
   const capacity = useBookingCapacity(
     accessToken,
     draft.doctorId,
@@ -1285,6 +1420,16 @@ function BookingForm({
                   </Text>
                 </View>
                 <View style={styles.doctorCopy}>
+                  {doctor.id === suggestedDoctorId ? (
+                    <Text
+                      style={[
+                        styles.doctorMeta,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      Bác sĩ gần đây nhất
+                    </Text>
+                  ) : null}
                   <Text style={[styles.doctorName, { color: colors.text }]}>
                     {doctor.fullName}
                   </Text>
@@ -1372,51 +1517,45 @@ function BookingForm({
             hasSelectedDay={Boolean(pickedDay)}
           />
         ) : null}
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dayRow}
-        >
-          {days.map(day => {
+        <View style={styles.timeChips}>
+          {quickDays.map(day => {
             const selected = pickedDay?.key === day.key;
             return (
-              <Pressable
+              <ChoiceChip
                 key={day.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Chọn ngày ${day.label}`}
+                colors={colors}
+                label={`Chọn ngày ${day.label}`}
+                selected={selected}
+                text={`${day.short} ${day.day}`}
                 onPress={() => pickTime(selected ? undefined : day, pickedTime)}
-                style={[
-                  styles.dayChip,
-                  {
-                    backgroundColor: selected ? colors.primary : colors.surface,
-                    borderColor: selected ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dayShort,
-                    {
-                      color: selected ? colors.onPrimary : colors.textSecondary,
-                    },
-                  ]}
-                >
-                  {day.short}
-                </Text>
-                <Text
-                  style={[
-                    styles.dayNumber,
-                    { color: selected ? colors.onPrimary : colors.text },
-                  ]}
-                >
-                  {day.day}
-                </Text>
-              </Pressable>
+              />
             );
           })}
-        </ScrollView>
+          <PickerShortcut
+            colors={colors}
+            label="Chọn ngày khác"
+            mode="date"
+            format="iso-date"
+            value={pickedDay?.key ?? ''}
+            minimumDate={localDate(days[0].key)}
+            maximumDate={localDate(days[days.length - 1].key)}
+            fallbackDate={localDate(days[QUICK_DAY_COUNT].key)}
+            chip={{
+              text: otherDay
+                ? `${otherDay.short} ${otherDay.key.slice(
+                    8,
+                  )}/${otherDay.key.slice(5, 7)}`
+                : 'Khác',
+              selected: Boolean(otherDay),
+            }}
+            onChange={key =>
+              pickTime(
+                days.find(day => day.key === key),
+                pickedTime,
+              )
+            }
+          />
+        </View>
         <Text
           accessibilityRole="header"
           style={[styles.formSectionTitle, { color: colors.textSecondary }]}
@@ -1433,39 +1572,21 @@ function BookingForm({
             const full =
               draft.requestType === 'OFFLINE_CLINIC' && remaining === 0;
             return (
-              <Pressable
+              <ChoiceChip
                 key={time}
-                accessibilityRole="button"
-                accessibilityState={{ selected, disabled: full && !selected }}
-                accessibilityLabel={
+                colors={colors}
+                label={
                   full
                     ? `Chọn giờ ${time}, buổi ${
                         shift === 'morning' ? 'sáng' : 'chiều'
                       } đã hết chỗ`
                     : `Chọn giờ ${time}`
                 }
+                selected={selected}
                 disabled={full && !selected}
+                text={full ? `${time}, hết chỗ` : time}
                 onPress={() => pickTime(pickedDay, selected ? undefined : time)}
-                style={[
-                  styles.timeChip,
-                  {
-                    backgroundColor: selected
-                      ? colors.primarySoft
-                      : colors.surface,
-                    borderColor: selected ? colors.primary : colors.outline,
-                  },
-                  full && !selected && styles.disabled,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.timeChipText,
-                    { color: selected ? colors.primary : colors.text },
-                  ]}
-                >
-                  {time}
-                </Text>
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -1483,8 +1604,81 @@ function BookingForm({
         onChangeText={value =>
           onChange(current => ({ ...current, note: value }))
         }
-      />
+      >
+        <View style={styles.timeChips}>
+          {bookingReasons.map(reason => {
+            const selected = hasReason(draft.note, reason);
+            return (
+              <ChoiceChip
+                key={reason}
+                colors={colors}
+                label={`${selected ? 'Bỏ' : 'Thêm'} lý do ${reason}`}
+                selected={selected}
+                text={reason}
+                onPress={() =>
+                  onChange(current => ({
+                    ...current,
+                    note: toggleReason(current.note, reason),
+                  }))
+                }
+              />
+            );
+          })}
+        </View>
+      </Field>
     </View>
+  );
+}
+
+function ChoiceChip({
+  colors,
+  label,
+  text,
+  selected,
+  disabled = false,
+  onPress,
+}: {
+  colors: MediCareColors;
+  label: string;
+  text: string;
+  selected: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.timeChip,
+        {
+          backgroundColor: selected
+            ? colors.primarySoft
+            : disabled
+            ? colors.surfaceMuted
+            : colors.surface,
+          borderColor: selected ? colors.primary : colors.outline,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.timeChipText,
+          {
+            color: selected
+              ? colors.primary
+              : disabled
+              ? colors.textSecondary
+              : colors.text,
+          },
+        ]}
+      >
+        {text}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -1743,14 +1937,17 @@ function isTodayVisit(booking: Booking, now = new Date()) {
   const at = new Date(booking.scheduledAt);
   return !Number.isNaN(at.getTime()) && isSameLocalDay(at, now);
 }
-function isUpcomingVisit(booking: Booking, now = new Date()) {
-  if (!booking.scheduledAt) return false;
-  if (!['APPROVED', 'ACTIVE'].includes(booking.status)) return false;
-  const at = new Date(booking.scheduledAt);
+/** The agreed time has passed and nobody has closed the visit yet. */
+function isOverdueVisit(booking: Booking, now = new Date()) {
   return (
-    !Number.isNaN(at.getTime()) &&
-    (at.getTime() >= now.getTime() || isSameLocalDay(at, now))
+    ['APPROVED', 'ACTIVE', 'RESTRICTED'].includes(booking.status) &&
+    Date.parse(booking.scheduledAt ?? '') <= now.getTime()
   );
+}
+function isUpcomingVisit(booking: Booking, now = new Date()) {
+  if (!booking.scheduledAt || isOverdueVisit(booking, now)) return false;
+  if (!['APPROVED', 'ACTIVE'].includes(booking.status)) return false;
+  return Date.parse(booking.scheduledAt) > now.getTime();
 }
 function byScheduledAt(left: Booking, right: Booking) {
   return (
@@ -1856,9 +2053,107 @@ function doctorInitials(name: string) {
   return ((first[0] ?? '') + (last[0] ?? '')).toUpperCase() || 'BS';
 }
 
+function confirmComplete(booking: Booking, onConfirm: () => void) {
+  const online = booking.requestType === 'ONLINE_CHAT';
+  Alert.alert(
+    online ? 'Hoàn tất tư vấn?' : 'Hoàn tất lịch khám?',
+    online
+      ? 'Phiên tư vấn sẽ chuyển sang lịch sử.'
+      : 'Lịch khám sẽ chuyển sang lịch sử.',
+    [
+      { text: 'Quay lại', style: 'cancel' },
+      { text: 'Hoàn tất', onPress: onConfirm },
+    ],
+  );
+}
+
+function OverdueVisitCard({
+  booking,
+  colors,
+  busy,
+  isOpen,
+  onComplete,
+  onToggle,
+  children,
+}: {
+  booking: Booking;
+  colors: MediCareColors;
+  busy: boolean;
+  isOpen: boolean;
+  onComplete: () => void;
+  onToggle: () => void;
+  /** Full details and actions, shown while open. */
+  children: React.ReactNode;
+}) {
+  const name = booking.healthProfileName || booking.patientFullName;
+  const toggleText = isOpen ? 'Thu gọn' : 'Xem chi tiết và đổi giờ';
+  return (
+    <View style={[styles.card, cardSurface(colors)]}>
+      <View style={styles.cardHead}>
+        <View style={styles.cardHeadText}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{name}</Text>
+          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+            {[
+              requestTypeLabel(booking.requestType),
+              shortVietnamDate(booking.scheduledAt, true),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+        <Text
+          style={[
+            styles.status,
+            {
+              color: domainColors.warning.primary,
+              backgroundColor: domainColors.warning.surface,
+            },
+          ]}
+        >
+          Đã qua giờ
+        </Text>
+      </View>
+      {isOpen ? (
+        children
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Hoàn tất ${
+            booking.requestType === 'ONLINE_CHAT' ? 'tư vấn' : 'lịch khám'
+          } của ${name}`}
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={onComplete}
+          style={({ pressed }) => [
+            styles.primaryDecision,
+            { backgroundColor: colors.primary },
+            (pressed || busy) && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.link, { color: colors.onPrimary }]}>
+            Hoàn tất
+          </Text>
+        </Pressable>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${toggleText} của ${name}`}
+        accessibilityState={{ expanded: isOpen }}
+        onPress={onToggle}
+        style={styles.foldButton}
+      >
+        <Text style={[styles.link, { color: colors.primary }]}>
+          {toggleText}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function BookingCard({
   booking,
   colors,
+  embedded = false,
   isDoctor,
   canReschedule,
   actionId,
@@ -1869,6 +2164,8 @@ function BookingCard({
 }: {
   booking: Booking;
   colors: MediCareColors;
+  /** Inside a row that already shows the name and status. */
+  embedded?: boolean;
   isDoctor: boolean;
   canReschedule: boolean;
   actionId: number | null;
@@ -1911,38 +2208,34 @@ function BookingCard({
   const details = bookingDetails(booking, isDoctor);
   const decisionBusy = actionId !== null;
   return (
-    <View style={[styles.card, cardSurface(colors)]}>
-      <View style={styles.cardHead}>
-        <View style={styles.cardHeadText}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            {title}
-          </Text>
-          <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
-            {subtitle}
+    <View
+      style={
+        embedded ? styles.embeddedCard : [styles.card, cardSurface(colors)]
+      }
+    >
+      {embedded ? null : (
+        <View style={styles.cardHead}>
+          <View style={styles.cardHeadText}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              {title}
+            </Text>
+            <Text style={[styles.cardMeta, { color: colors.textSecondary }]}>
+              {subtitle}
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.status,
+              {
+                color: statusColor(colors, booking.status),
+                backgroundColor: statusSurface(colors, booking.status),
+              },
+            ]}
+          >
+            {bookingStatusText(booking, isDoctor)}
           </Text>
         </View>
-        <Text
-          style={[
-            styles.status,
-            {
-              color: statusColor(colors, booking.status),
-              backgroundColor: statusSurface(colors, booking.status),
-            },
-          ]}
-        >
-          {hasRescheduleProposal
-            ? isDoctor
-              ? 'Có đề xuất đổi lịch'
-              : 'Chờ xác nhận đổi lịch'
-            : booking.status === 'APPROVED' &&
-              booking.rescheduleDeclineReason &&
-              !isDoctor
-            ? 'Đề xuất bị từ chối'
-            : approved && booking.scheduledAt
-            ? 'Đã xác nhận lịch'
-            : statusLabel(booking.status, isDoctor)}
-        </Text>
-      </View>
+      )}
       {details.length > 0 ? (
         <View
           style={[styles.detailBox, { backgroundColor: colors.surfaceLow }]}
@@ -2188,19 +2481,7 @@ function BookingCard({
               accessibilityRole="button"
               accessibilityLabel="Hoàn tất tư vấn"
               onPress={() =>
-                Alert.alert(
-                  online ? 'Hoàn tất tư vấn?' : 'Hoàn tất lịch khám?',
-                  online
-                    ? 'Phiên tư vấn sẽ chuyển sang lịch sử.'
-                    : 'Lịch khám sẽ chuyển sang lịch sử.',
-                  [
-                    { text: 'Quay lại', style: 'cancel' },
-                    {
-                      text: 'Hoàn tất',
-                      onPress: () => onAction(booking, 'complete'),
-                    },
-                  ],
-                )
+                confirmComplete(booking, () => onAction(booking, 'complete'))
               }
               style={styles.actionButton}
             >
@@ -2458,10 +2739,13 @@ function Field({
   multiline,
   maxLength,
   placeholder,
+  children,
 }: {
   colors: MediCareColors;
   label: string;
   placeholder?: string;
+  /** Suggestions between the label and the input. */
+  children?: React.ReactNode;
   value: string;
   onChangeText: (value: string) => void;
   multiline?: boolean;
@@ -2472,6 +2756,7 @@ function Field({
       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
         {label}
       </Text>
+      {children}
       <TextInput
         accessibilityLabel={label}
         multiline={multiline}
@@ -2501,6 +2786,11 @@ function Empty({ colors, text }: { colors: MediCareColors; text: string }) {
       </Text>
     </View>
   );
+}
+/** A picker date for a Vietnam calendar day such as "2026-12-31". */
+function localDate(key: string) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
 }
 function emptyDraft(
   profileId?: number | null,
@@ -2532,6 +2822,15 @@ function statusLabel(status: string, isDoctor = false) {
     : status === 'RESTRICTED'
     ? 'Đã hạn chế'
     : 'Trạng thái chưa xác định';
+}
+function bookingStatusText(booking: Booking, isDoctor: boolean) {
+  const approved = booking.status === 'APPROVED';
+  if (booking.rescheduleRequestedAt)
+    return isDoctor ? 'Có đề xuất đổi lịch' : 'Chờ xác nhận đổi lịch';
+  if (approved && booking.rescheduleDeclineReason && !isDoctor)
+    return 'Đề xuất bị từ chối';
+  if (approved && booking.scheduledAt) return 'Đã xác nhận lịch';
+  return statusLabel(booking.status, isDoctor);
 }
 function requestTypeLabel(type: Booking['requestType']) {
   return type === 'ONLINE_CHAT' ? 'Tư vấn trực tuyến' : 'Khám tại cơ sở';
@@ -2650,18 +2949,6 @@ const styles = StyleSheet.create({
   },
   segmentText: { ...typography.label, textAlign: 'center' },
   doctorLinks: { flexDirection: 'row', justifyContent: 'space-between' },
-  dayRow: { gap: spacing.xs, paddingVertical: 2 },
-  dayChip: {
-    width: 56,
-    minHeight: 64,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  dayShort: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
-  dayNumber: { ...typography.section },
   fieldHint: { ...typography.bodySmall, fontSize: 12, lineHeight: 16 },
   capacityMessage: {
     minHeight: 44,
@@ -2797,6 +3084,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.xs,
   },
+  embeddedCard: { gap: spacing.xs, paddingBottom: spacing.sm },
+  foldButton: { minHeight: 48, justifyContent: 'center', alignSelf: 'center' },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   cardHeadText: { flex: 1, minWidth: 0, gap: 2 },
   cardTitle: { ...typography.title, fontSize: 17, lineHeight: 24 },
