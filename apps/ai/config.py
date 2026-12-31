@@ -55,6 +55,7 @@ class Settings:
     ai_allow_unverified_retention: bool = False
     ai_openai_zdr_approved: bool = False
     ai_tts_mock_enabled: bool = False
+    ai_model_agent: str = ""
 
     @property
     def has_api_key(self) -> bool:
@@ -62,6 +63,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
+    model_chat = os.getenv("AI_MODEL_CHAT", "").strip() or "gemini-2.5-flash"
     attempt_timeout = _as_int(
         os.getenv("AI_PROVIDER_ATTEMPT_TIMEOUT_MS"),
         _as_int(os.getenv("AI_TIMEOUT_MS"), 4000),
@@ -81,7 +83,8 @@ def load_settings() -> Settings:
         ai_service_token=os.getenv("AI_SERVICE_TOKEN", "").strip(),
         ai_base_url=os.getenv("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/models").strip()
         or "https://generativelanguage.googleapis.com/v1beta/models",
-        ai_model_chat=os.getenv("AI_MODEL_CHAT", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+        ai_model_chat=model_chat,
+        ai_model_agent=os.getenv("AI_MODEL_AGENT", "").strip() or model_chat,
         ai_model_ocr=os.getenv("AI_MODEL_OCR", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
         ai_timeout_ms=_as_int(os.getenv("AI_TIMEOUT_MS"), 15000),
         ai_max_retries=_as_int(os.getenv("AI_MAX_RETRIES"), 2),
