@@ -12,6 +12,7 @@ import com.medicare.backend.features.careagent.check.PrescriptionCheckService;
 import com.medicare.backend.features.careagent.dto.ActionDraftResponse;
 import com.medicare.backend.features.careagent.dto.ConfirmActionDraftRequest;
 import com.medicare.backend.features.careagent.dto.FollowUpBooking;
+import com.medicare.backend.features.careagent.dto.FollowUpDraft;
 import com.medicare.backend.features.family.util.FamilySecurityUtil;
 import com.medicare.backend.features.healthprofile.repository.HealthProfileRepository;
 import com.medicare.backend.features.medication.entity.Medication;
@@ -115,11 +116,16 @@ public class ActionDraftConfirmService {
     }
 
     private String note(ActionDraft draft, FollowUpBooking booking) {
-        LocalDate prescribed = draft.getPayload().followUp().prescriptionDate();
+        FollowUpDraft followUp = draft.getPayload().followUp();
+        LocalDate prescribed = followUp.prescriptionDate();
         List<String> lines = new ArrayList<>();
-        lines.add(prescribed == null
-                ? "Tái khám theo đơn thuốc đã quét."
-                : "Tái khám theo đơn ngày " + prescribed.format(DAY) + ".");
+        if (prescribed != null) {
+            lines.add("Tái khám theo đơn ngày " + prescribed.format(DAY) + ".");
+        } else if (followUp.suggestion() != null) {
+            lines.add("Yêu cầu khám soạn cùng trợ lý MediCare.");
+        } else {
+            lines.add("Tái khám theo đơn thuốc đã quét.");
+        }
         if (booking.message() != null && !booking.message().isBlank()) {
             lines.add(booking.message().trim());
         }

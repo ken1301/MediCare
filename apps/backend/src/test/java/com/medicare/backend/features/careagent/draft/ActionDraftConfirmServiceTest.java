@@ -19,6 +19,7 @@ import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.service.BookingService;
 import com.medicare.backend.features.careagent.check.PrescriptionCheckService;
 import com.medicare.backend.features.careagent.dto.ActionDraftResponse;
+import com.medicare.backend.features.careagent.dto.BookingSuggestion;
 import com.medicare.backend.features.careagent.dto.ConfirmActionDraftRequest;
 import com.medicare.backend.features.careagent.dto.FollowUpBooking;
 import com.medicare.backend.features.careagent.dto.FollowUpDraft;
@@ -117,6 +118,26 @@ class ActionDraftConfirmServiceTest {
         assertEquals("Tái khám theo đơn thuốc đã quét.", sent().getNote());
         assertFalse(sent().getNote().contains("Hapacol"));
         verify(medications, never()).findCurrentByHealthProfileId(any(), any());
+    }
+
+    @Test
+    void noteForAgentBookingDoesNotMentionAPrescription() {
+        draft.setPayload(new ActionDraftPayload(null, new FollowUpDraft(null, LocalDate.of(2027, 1, 3),
+                new BookingSuggestion(4L, BookingRequestType.OFFLINE_CLINIC, LocalDate.of(2027, 1, 3), "MORNING"))));
+        confirm(BookingRequestType.OFFLINE_CLINIC, null, false);
+
+        assertEquals("Yêu cầu khám soạn cùng trợ lý MediCare.", sent().getNote());
+    }
+
+    @Test
+    void draftsSavedBeforeThisChangeStillOpen() throws Exception {
+        var mapper = com.fasterxml.jackson.databind.json.JsonMapper.builder().findAndAddModules().build();
+        ActionDraftPayload old = mapper.readValue(
+                "{\"followUp\":{\"prescriptionDate\":\"2026-12-24\",\"suggestedDate\":\"2027-01-03\"}}",
+                ActionDraftPayload.class);
+
+        assertEquals(new FollowUpDraft(LocalDate.of(2026, 12, 24), LocalDate.of(2027, 1, 3)), old.followUp());
+        assertFalse(mapper.writeValueAsString(old).contains("suggestion"));
     }
 
     @Test
