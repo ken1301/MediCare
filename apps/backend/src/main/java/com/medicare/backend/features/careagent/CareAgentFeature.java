@@ -14,6 +14,10 @@ public class CareAgentFeature {
         this.enabled = enabled;
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     public void requireEnabled() {
         if (!enabled) {
             throw new ResourceNotFoundException("Tính năng này chưa được bật.");

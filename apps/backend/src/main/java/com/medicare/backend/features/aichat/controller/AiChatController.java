@@ -50,6 +50,7 @@ public class AiChatController {
     private final com.medicare.backend.features.aichat.service.AiChatKnowledgeBase knowledgeBase;
     private final com.medicare.backend.features.aichat.service.AiChatFeedbackService feedbackService;
     private final com.medicare.backend.features.aichat.service.AiChatReadiness readiness;
+    private final com.medicare.backend.features.careagent.CareAgentFeature careAgent;
 
     @Value("${app.ai.chat.notice-version:ai-chat-notice.v1}")
     private String noticeVersion = "ai-chat-notice.v1";
@@ -58,10 +59,16 @@ public class AiChatController {
     public ApiResponse<AiChatCapabilitiesResponse> getCapabilities() {
         boolean enabled = readiness.isReady();
         AiChatCapabilitiesResponse capabilities = enabled
-                ? new AiChatCapabilitiesResponse(true, noticeVersion, List.of(ChatMode.GENERAL, ChatMode.PROFILE),
+                ? new AiChatCapabilitiesResponse(true, noticeVersion, availableModes(),
                         readiness.provider(), readiness.region(), readiness.retention(), readiness.privacyPolicyUrl())
                 : new AiChatCapabilitiesResponse(false, noticeVersion, List.of(), null, null, null, null);
         return ApiResponse.success(capabilities);
+    }
+
+    private List<ChatMode> availableModes() {
+        return careAgent.isEnabled()
+                ? List.of(ChatMode.GENERAL, ChatMode.PROFILE, ChatMode.AGENT)
+                : List.of(ChatMode.GENERAL, ChatMode.PROFILE);
     }
 
     /** Titles and sources of the curated knowledge set; static content, no AI call. */

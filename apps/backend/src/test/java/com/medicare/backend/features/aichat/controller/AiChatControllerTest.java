@@ -58,6 +58,9 @@ class AiChatControllerTest {
     private com.medicare.backend.features.aichat.service.AiChatReadiness readiness =
             new com.medicare.backend.features.aichat.service.AiChatReadiness();
 
+    @Mock
+    private com.medicare.backend.features.careagent.CareAgentFeature careAgent;
+
     @InjectMocks
     private AiChatController aiChatController;
 
@@ -113,6 +116,27 @@ class AiChatControllerTest {
         assertEquals(java.util.List.of(ChatMode.GENERAL, ChatMode.PROFILE), ready.availableModes());
         assertEquals("approved-provider", ready.provider());
         assertEquals("https://example.test/privacy", ready.privacyPolicyUrl());
+    }
+
+    @Test
+    void capabilitiesListAgentOnlyWhenItsFlagIsOn() {
+        org.mockito.Mockito.lenient().when(careAgent.isEnabled()).thenReturn(true);
+        assertTrue(aiChatController.getCapabilities().getData().availableModes().isEmpty());
+
+        ReflectionTestUtils.setField(readiness, "aiChatEnabled", true);
+        ReflectionTestUtils.setField(readiness, "pythonChatV2Compatible", true);
+        ReflectionTestUtils.setField(readiness, "disclosuresApproved", true);
+        ReflectionTestUtils.setField(readiness, "provider", "approved-provider");
+        ReflectionTestUtils.setField(readiness, "region", "approved-region");
+        ReflectionTestUtils.setField(readiness, "retention", "approved-retention");
+        ReflectionTestUtils.setField(readiness, "privacyPolicyUrl", "https://example.test/privacy");
+
+        assertEquals(java.util.List.of(ChatMode.GENERAL, ChatMode.PROFILE, ChatMode.AGENT),
+                aiChatController.getCapabilities().getData().availableModes());
+
+        org.mockito.Mockito.when(careAgent.isEnabled()).thenReturn(false);
+        assertEquals(java.util.List.of(ChatMode.GENERAL, ChatMode.PROFILE),
+                aiChatController.getCapabilities().getData().availableModes());
     }
 
     @Test
