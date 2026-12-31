@@ -11,11 +11,15 @@ import com.medicare.backend.features.aichat.exception.AiChatContextMismatchExcep
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.careagent.agent.AgentIntegrationTestBase;
+import com.medicare.backend.features.careagent.draft.ActionDraft;
 import com.medicare.backend.features.careagent.draft.ActionDraftConfirmService;
+import com.medicare.backend.features.careagent.draft.ActionDraftRepository;
 import com.medicare.backend.features.careagent.draft.ActionDraftStatus;
 import com.medicare.backend.features.careagent.draft.ActionDraftType;
 import com.medicare.backend.features.careagent.dto.AgentMessageRequest;
 import com.medicare.backend.features.careagent.dto.ConfirmActionDraftRequest;
+import com.medicare.backend.features.careagent.dto.CreateActionDraftRequest;
+import com.medicare.backend.features.careagent.dto.FollowUpDraft;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +39,8 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     private AiChatSessionRepository sessions;
     @Autowired
     private ActionDraftConfirmService confirmations;
+    @Autowired
+    private ActionDraftRepository draftRows;
 
     private Long agentConsentId;
 
@@ -191,6 +197,76 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     }
 
     @Test
+    void aNewBookingDraftReplacesTheOneFromAnEarlierTurn() {
+        OpenedRun first = open("k1", null, null);
+        Long morning = booking();
+        complete(first, List.of(morning));
+        assertThat(texts(first).get(1)).isEqualTo("Trả lời");
+
+        OpenedRun second = open("k2", first.session().getId(), null);
+        Long afternoon = booking();
+        complete(second, List.of(afternoon));
+
+        assertThat(drafts.get(morning).status()).isEqualTo(ActionDraftStatus.CANCELLED);
+        assertThat(drafts.get(afternoon).status()).isEqualTo(ActionDraftStatus.PENDING);
+        assertThat(texts(second).get(3)).startsWith("Trả lời").contains("Phiếu soạn trước đó");
+    }
+
+    @Test
+    void anAnswerWithoutABookingKeepsTheWaitingOne() {
+        OpenedRun first = open("k1", null, null);
+        Long waiting = booking();
+        complete(first, List.of(waiting));
+
+        complete(open("k2", first.session().getId(), null), List.of(prescription("Hapacol 500")));
+
+        assertThat(drafts.get(waiting).status()).isEqualTo(ActionDraftStatus.PENDING);
+    }
+
+    @Test
+    void aBookingFromAnotherConversationIsLeftAlone() {
+        OpenedRun other = open("k1", null, null);
+        Long waiting = booking();
+        complete(other, List.of(waiting));
+
+        complete(open("k2", null, null), List.of(booking()));
+
+        assertThat(drafts.get(waiting).status()).isEqualTo(ActionDraftStatus.PENDING);
+    }
+
+    @Test
+    void aBookingSentWhileItsReplacementWasPreparedDiscardsTheReplacement() {
+        OpenedRun first = open("k1", null, null);
+        Long sent = booking();
+        complete(first, List.of(sent));
+        OpenedRun second = open("k2", first.session().getId(), null);
+        Long prepared = booking();
+        markSent(sent, Instant.now());
+
+        complete(second, List.of(prepared));
+
+        assertThat(drafts.get(sent).status()).isEqualTo(ActionDraftStatus.CONFIRMED);
+        assertThat(drafts.get(prepared).status()).isEqualTo(ActionDraftStatus.CANCELLED);
+        assertThat(texts(second).get(3)).contains("vừa được gửi");
+        assertThat(store.get(second.run().getId(), owner.getId()).getResult().draftIds()).isEmpty();
+    }
+
+    @Test
+    void aBookingSentInAnEarlierTurnDoesNotBlockANewOne() {
+        OpenedRun first = open("k1", null, null);
+        Long sent = booking();
+        complete(first, List.of(sent));
+        markSent(sent, Instant.now().minusSeconds(30));
+        Long next = booking();
+
+        OpenedRun second = open("k2", first.session().getId(), null);
+        complete(second, List.of(next));
+
+        assertThat(drafts.get(next).status()).isEqualTo(ActionDraftStatus.PENDING);
+        assertThat(texts(second).get(3)).isEqualTo("Trả lời");
+    }
+
+    @Test
     void onlyOnesOwnWaitingPrescriptionCanBeAttached() {
         Long cancelled = prescription("Hapacol 500");
         drafts.cancel(cancelled);
@@ -251,6 +327,18 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     private void complete(OpenedRun opened, List<Long> draftIds) {
         store.complete(owner, opened.run().getId(), "Câu hỏi", "Trả lời",
                 new AgentRunResult(List.of("Hỏi tiếp?"), false, false, false, draftIds));
+    }
+
+    private Long booking() {
+        return drafts.create(profile.getId(), null, new CreateActionDraftRequest(
+                ActionDraftType.FOLLOW_UP_BOOKING, null, null, new FollowUpDraft(null, null))).id();
+    }
+
+    private void markSent(Long draftId, Instant when) {
+        ActionDraft draft = draftRows.findById(draftId).orElseThrow();
+        draft.setStatus(ActionDraftStatus.CONFIRMED);
+        draft.setConfirmedAt(when);
+        draftRows.saveAndFlush(draft);
     }
 
     private void confirm(Long draftId) {

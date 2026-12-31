@@ -82,6 +82,9 @@ import static com.medicare.backend.features.auth.support.EmailCanonicalizer.cano
 @RequiredArgsConstructor
 public class DatabaseSeeder implements CommandLineRunner {
 
+    private static final String GENERAL_SPECIALTY = "Đa khoa";
+    private static final String GENERAL_CERTIFICATE = "VNC-789012";
+
     private static final String FAMILY_A_CODE = "FAMA1234";
     private static final String FAMILY_B_CODE = "FAMB5678";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -132,7 +135,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         User qaModerator = seedUser(seedProperties.getModeratorEmail(), defaultPassword, seedProperties.getModeratorFullName(), Role.USER);
 
         ensureDoctorVerification(admin, doctor1, "Nhi khoa", "VNC-123456");
-        ensureDoctorVerification(admin, doctor2, "Da khoa", "VNC-789012");
+        ensureGeneralDoctor(admin, doctor2);
 
         seedGroupsAndMemberships(patient1, patient2, doctor1, qaModerator);
         seedFamiliesAndProfiles(patient1, patient2);
@@ -173,6 +176,10 @@ public class DatabaseSeeder implements CommandLineRunner {
         });
     }
 
+    private void ensureGeneralDoctor(User reviewer, User doctor) {
+        ensureDoctorVerification(reviewer, doctor, GENERAL_SPECIALTY, GENERAL_CERTIFICATE);
+    }
+
     private void ensureDoctorVerification(
             User reviewer, User doctor, String specialty, String certificationNumber) {
         DoctorVerification verification = verificationRepository.findByUserId(doctor.getId()).orElse(null);
@@ -185,6 +192,11 @@ public class DatabaseSeeder implements CommandLineRunner {
             verification.setDocumentUrl("https://example.com/document.jpg");
             verification.setStatus(VerificationStatus.APPROVED);
             verification.setCredentialValidUntil(LocalDate.now(BUSINESS_ZONE).plusYears(1));
+            verification = verificationRepository.save(verification);
+        } else if (GENERAL_CERTIFICATE.equals(verification.getCertificationNumber())
+                && "Da khoa".equals(verification.getSpecialty())) {
+            // Seeded without accents before, which reads as a skin doctor. The approval below is added again to match.
+            verification.setSpecialty(GENERAL_SPECIALTY);
             verification = verificationRepository.save(verification);
         }
 

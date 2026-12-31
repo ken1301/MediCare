@@ -48,6 +48,24 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
     }
 
     @Test
+    void asNeededMedicinesAreListedApartFromTheTimedDoses() {
+        asNeeded("Paracetamol 150mg", TODAY.minusDays(3), null, MedicationStatus.ACTIVE);
+        asNeeded("Ended last week", TODAY.minusDays(20), TODAY.minusDays(7), MedicationStatus.ACTIVE);
+        asNeeded("Starts tomorrow", TODAY.plusDays(1), null, MedicationStatus.ACTIVE);
+        asNeeded("Stopped", TODAY.minusDays(3), null, MedicationStatus.CANCELLED);
+
+        AgentToolResult result = run(ALL, "get_medication_schedule", Map.of("date", TODAY.toString()));
+
+        JsonNode data = json(result);
+        assertThat(data.get("doses")).isEmpty();
+        assertThat(data.get("asNeeded").findValuesAsText("medicine")).containsExactly("Paracetamol 150mg");
+        assertThat(data.get("asNeeded").get(0).get("dose").asText()).isEqualTo("2,5 ml");
+        assertThat(result.plainSummary()).contains("chỉ uống khi cần: Paracetamol 150mg 2,5 ml");
+        String reply = "Paracetamol 150mg 2,5 ml chỉ uống khi cần, không có giờ cố định.";
+        assertThat(said(result, reply)).isEqualTo(reply);
+    }
+
+    @Test
     void midnightDoseBelongsToTheVietnamDay() {
         Medication medicine = saved("Midnight", MedicationStatus.ACTIVE);
         dose(medicine, TODAY.plusDays(1), "00:00", MedicationLogStatus.PENDING);
@@ -314,5 +332,13 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
 
         assertThatThrownBy(() -> toolbox.run(context, "get_dose_history", Map.of("days", 7)))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    private void asNeeded(String name, LocalDate from, LocalDate to, MedicationStatus status) {
+        Medication medicine = saved(name, status);
+        medicine.setFrequency(com.medicare.backend.features.medication.enums.MedicationFrequency.AS_NEEDED);
+        medicine.setStartDate(from);
+        medicine.setEndDate(to);
+        medications.saveAndFlush(medicine);
     }
 }

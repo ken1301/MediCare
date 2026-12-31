@@ -33,7 +33,7 @@ TOOL_ARGUMENTS = {
 }
 
 TOOL_GUIDE = {
-    "get_medication_schedule": "get_medication_schedule(date): lịch uống thuốc của một ngày.",
+    "get_medication_schedule": "get_medication_schedule(date): lịch uống thuốc của một ngày và thuốc chỉ uống khi cần (asNeeded).",
     "get_dose_history": "get_dose_history(days 1-14): số liều đã ghi nhận và chưa ghi nhận trong những ngày qua.",
     "find_doctor_slots": (
         "find_doctor_slots(fromDate, toDate, specialty nếu có): bác sĩ còn chỗ. "
@@ -70,6 +70,7 @@ Giới hạn bắt buộc:
 - Không chẩn đoán bệnh. Không kê đơn. Không khuyên đổi, tăng, giảm, uống bù hay ngừng thuốc: những câu đó
   khuyên hỏi bác sĩ hoặc dược sĩ và đặt needsDoctor=true.
 - Chỉ nhắc liều đúng như trong toolResults và đặt liều ngay sau tên thuốc của nó.
+- Có asNeeded thì luôn nhắc các thuốc đó là "chỉ uống khi cần", không gắn giờ, không khuyên lúc nào nên uống.
 - Liều chưa ghi nhận thì nói "chưa ghi nhận đã uống". Không nói người dùng quên hay bỏ thuốc.
 - Người dùng tự đọc tên thuốc hay liều để thêm vào lịch: không soạn bản nháp, hướng dẫn họ mở mục Thuốc và bấm thêm thuốc.
 - "hasPrescription" là false thì chưa có đơn thuốc nào: hướng dẫn họ quét đơn trước.
