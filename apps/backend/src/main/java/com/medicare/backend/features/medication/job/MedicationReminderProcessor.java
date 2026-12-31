@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,32 +24,33 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MedicationReminderProcessor {
 
+    private static final DateTimeFormatter DOSE_TIME =
+            DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
     private final MedicationLogRepository medicationLogRepository;
     private final FamilyMemberRepository familyMemberRepository;
     private final NotificationService notificationService;
 
+    /** Sends one reminder for all medicines due together with this dose. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void process(Long logId) {
-        MedicationLog logItem = medicationLogRepository.findByIdForUpdate(logId).orElse(null);
-        if (logItem == null
-                || Boolean.TRUE.equals(logItem.getIsNotified())
-                || logItem.getStatus() != MedicationLogStatus.PENDING) {
+        List<MedicationLog> group = medicationLogRepository
+                .findReminderGroupForUpdate(logId, MedicationLogStatus.PENDING);
+        if (group.isEmpty()) {
             return;
         }
 
-        HealthProfile profile = logItem.getMedication().getHealthProfile();
-        if (profile.getDeletedAt() != null) {
-            return;
-        }
+        group.forEach(logItem -> logItem.setIsNotified(true));
+        medicationLogRepository.saveAllAndFlush(group);
 
-        logItem.setIsNotified(true);
-        medicationLogRepository.saveAndFlush(logItem);
-
+        MedicationLog first = group.get(0);
+        // No person or medicine name here: the title can be read without opening the schedule.
         notificationService.createMedicationReminderIfAbsent(
-                getNotificationTargets(profile),
-                "Đến giờ uống thuốc!",
+                getNotificationTargets(first.getMedication().getHealthProfile()),
+                "Đến giờ uống thuốc · %d thuốc lúc %s".formatted(
+                        group.size(), DOSE_TIME.format(first.getScheduledTime())),
                 "Mở lịch uống thuốc để xem chi tiết.",
-                logItem.getId());
+                first.getId());
     }
 
     private List<User> getNotificationTargets(HealthProfile profile) {
