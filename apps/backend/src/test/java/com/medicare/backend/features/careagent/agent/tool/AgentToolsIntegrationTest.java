@@ -121,6 +121,59 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
     }
 
     @Test
+    void namesWithAStrengthSurviveTheReplyGuard() {
+        dose(saved("Paracetamol 500mg", MedicationStatus.ACTIVE), TODAY.minusDays(1), "08:00",
+                MedicationLogStatus.TAKEN);
+        String history = "Paracetamol 500mg: đã ghi nhận uống 1 lần, chưa ghi nhận 0 lần.";
+        assertThat(said(run(ALL, "get_dose_history", Map.of("days", 7)), history)).isEqualTo(history);
+
+        saved("Thuốc lạ 20mg", MedicationStatus.ACTIVE);
+        AgentToolResult check = toolbox.run(context(ALL, prescription("Hapacol 250mg")), "check_prescription", Map.of());
+        String duplicate = "Hapacol 250mg trùng hoạt chất với Paracetamol 500mg đang dùng, hãy hỏi bác sĩ.";
+        assertThat(said(check, duplicate)).isEqualTo(duplicate);
+        String unchecked = "Chưa đối chiếu được Thuốc lạ 20mg đang dùng.";
+        assertThat(said(check, unchecked)).isEqualTo(unchecked);
+    }
+
+    @Test
+    void whatCouldNotBeCheckedIsAlwaysSaid() {
+        profile.setAllergies("Dị ứng tôm");
+        profile = profiles.saveAndFlush(profile);
+        saved("Thuốc lạ", MedicationStatus.ACTIVE);
+
+        String summary = toolbox.run(context(ALL, prescription("Hapacol 500")), "check_prescription", Map.of())
+                .plainSummary();
+
+        assertThat(summary).contains("chưa khai dị ứng thuốc", "Ghi chú dị ứng", "1 thuốc đang dùng")
+                .doesNotContain("tôm").doesNotContain("chưa thấy điều cần lưu ý");
+    }
+
+    @Test
+    void generalPracticeAndDermatologyAreNotTheSame() {
+        String code = unique();
+        doctor("Generalist", "Đa khoa " + code, "Cơ sở A");
+        JsonNode none = json(run(ALL, "find_doctor_slots", slots("Da liễu " + code)));
+        assertThat(none.get("doctors")).isEmpty();
+        assertThat(none.get("availableSpecialties").toString()).contains("Đa khoa " + code);
+
+        doctor("Skin", "Da liễu " + code, "Cơ sở B");
+        assertThat(json(run(ALL, "find_doctor_slots", slots("Đa khoa " + code))).get("doctors")
+                .findValuesAsText("specialty")).containsExactly("Đa khoa " + code);
+        assertThat(json(run(ALL, "find_doctor_slots", slots("khoa da liễu " + code))).get("doctors")
+                .findValuesAsText("specialty")).containsExactly("Da liễu " + code);
+    }
+
+    @Test
+    void facilityNamedAfterATitledDoctorHidesTheName() {
+        String specialty = "Nhi " + unique();
+        doctor("Bác sĩ Lê Thị Kín", specialty, "Phòng khám Lê Thị Kín");
+
+        AgentToolResult result = run(ALL, "find_doctor_slots", slots(specialty));
+
+        assertThat(json(result).toString() + result.plainSummary()).doesNotContain("Kín");
+    }
+
+    @Test
     void doctorNameEmailAndIdNeverLeave() {
         String specialty = "Nhi " + unique();
         User doctor = doctor("Trần Văn Bí Mật", specialty, "Phòng khám Trần Văn Bí Mật");

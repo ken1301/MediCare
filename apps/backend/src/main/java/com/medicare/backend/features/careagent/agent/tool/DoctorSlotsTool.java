@@ -29,6 +29,9 @@ class DoctorSlotsTool implements AgentTool {
     private static final int MAX_SPECIALTIES = 30;
     private static final Set<String> FILLER_WORDS = Set.of("khoa", "chuyen", "bac", "si", "bs");
 
+    private static final Pattern LEADING_TITLES = Pattern.compile(
+            "^(?:" + AgentText.TITLE + ")+", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
     private final BookingService bookings;
 
     @Override
@@ -128,7 +131,8 @@ class DoctorSlotsTool implements AgentTool {
         if (facility == null || doctorName == null || doctorName.isBlank()) {
             return facility;
         }
-        return Pattern.compile(Pattern.quote(doctorName.trim()), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+        String bare = LEADING_TITLES.matcher(doctorName.trim()).replaceFirst("");
+        return Pattern.compile(Pattern.quote(bare.isBlank() ? doctorName.trim() : bare), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                 .matcher(facility).replaceAll("riêng").trim();
     }
 
@@ -140,7 +144,9 @@ class DoctorSlotsTool implements AgentTool {
     private static Set<String> words(String text) {
         Set<String> words = new LinkedHashSet<>();
         if (text != null) {
-            for (String word : AgentText.fold(text).split("[^a-z0-9]+")) {
+            for (String word : AgentText.fold(text)
+                    // Without accents "đa khoa" minus "khoa" would be the "da" of "da liễu".
+                    .replaceAll("\\bda khoa\\b", "dakhoa").split("[^a-z0-9]+")) {
                 if (!word.isEmpty() && !FILLER_WORDS.contains(word)) {
                     words.add(word);
                 }

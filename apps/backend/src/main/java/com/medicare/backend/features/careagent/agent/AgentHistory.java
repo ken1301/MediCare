@@ -6,6 +6,7 @@ import com.medicare.backend.features.aichat.entity.AiChatMessage;
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
+import com.medicare.backend.features.careagent.agent.tool.AgentText;
 import com.medicare.backend.features.careagent.agent.tool.DoctorRefs;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
 public class AgentHistory {
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final String TITLE = "(?:bác\\s+sĩ|bs|ths|ts|pgs|gs|cki{1,2})[.\\s]+";
+    private static final String TITLE = AgentText.TITLE;
     private static final Pattern LEADING_TITLES = Pattern.compile("^(?:" + TITLE + ")+", FLAGS);
     private static final Pattern REF = Pattern.compile("((?:" + TITLE + ")*)\\b(doctor_\\d+)\\b", FLAGS);
 

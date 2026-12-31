@@ -7,6 +7,7 @@ import com.medicare.backend.features.aichat.entity.AiChatSession;
 import com.medicare.backend.features.aichat.exception.AiChatContextMismatchException;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
+import com.medicare.backend.features.aichat.service.AiChatEmergencyGuard;
 import com.medicare.backend.features.aichat.service.AiChatPolicyService;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.careagent.agent.gateway.AgentStepRequest;
@@ -193,9 +194,13 @@ public class AgentTurnRunner {
         private String answer(AgentStepResponse step) {
             AgentReplyGuard.Result checked = guard.guard(step.reply(), step.followUpQuestions(), doses,
                     !createdDraftIds.isEmpty(), store.confirmedDraftTypes(sessionId));
-            boolean emergency = Boolean.TRUE.equals(step.needsEmergency());
+            if (Boolean.TRUE.equals(step.needsEmergency())) {
+                // The server's own words: nothing may stand between the user and the call for help.
+                save(AiChatEmergencyGuard.EMERGENCY_REPLY, List.of(), true, true, false);
+                return null;
+            }
             save(checked.reply(), checked.followUpQuestions(),
-                    emergency || checked.needsDoctor() || Boolean.TRUE.equals(step.needsDoctor()), emergency, false);
+                    checked.needsDoctor() || Boolean.TRUE.equals(step.needsDoctor()), false, false);
             return null;
         }
 

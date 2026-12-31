@@ -5,16 +5,21 @@ import com.medicare.backend.features.aichat.service.AiChatInputSanitizer;
 import com.medicare.backend.features.careagent.agent.AgentToolName;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult.MedicineDose;
 import com.medicare.backend.features.careagent.check.CheckFinding;
+import com.medicare.backend.features.careagent.check.CheckFindingCode;
 import com.medicare.backend.features.careagent.check.CheckItem;
 import com.medicare.backend.features.careagent.check.PrescriptionCheckResult;
 import com.medicare.backend.features.careagent.draft.ActionDraftService;
 import com.medicare.backend.features.careagent.dto.ActionDraftResponse;
+import com.medicare.backend.features.healthprofile.enums.DrugAllergyStatus;
 import com.medicare.backend.features.medication.dto.request.CreateMedicationRequest;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -64,6 +69,7 @@ class PrescriptionCheckTool implements AgentTool {
         PrescriptionCheckResult check = draft.check();
         List<Map<String, Object>> rows = new ArrayList<>();
         List<MedicineDose> doses = new ArrayList<>();
+        Set<String> allergic = new LinkedHashSet<>();
         int flagged = 0;
         for (CheckItem item : check.items()) {
             CreateMedicationRequest medicine = draft.medications().get(item.index());
@@ -77,6 +83,9 @@ class PrescriptionCheckTool implements AgentTool {
             }
             row.put("findings", item.findings().stream().map(this::finding).toList());
             rows.add(row);
+            if (item.findings().stream().anyMatch(finding -> finding.code() == CheckFindingCode.ALLERGY_MATCH)) {
+                allergic.add(name);
+            }
             flagged += item.findings().isEmpty() ? 0 : 1;
             doses.addAll(DoseText.known(name, written, medicine.getDoseQuantity(), medicine.getDoseUnit()));
         }
@@ -86,9 +95,37 @@ class PrescriptionCheckTool implements AgentTool {
         // The note is free text the user wrote for themselves, so only its existence is reported.
         data.put("hasUncheckedAllergyNote", check.allergyNote() != null);
         data.put("uncheckedActiveMedicines", check.uncheckedActiveMedicines().stream().map(this::clean).toList());
-        return AgentToolResult.of(data, "Đơn có " + rows.size() + " thuốc, "
-                + (flagged == 0 ? "đối chiếu chưa thấy điều cần lưu ý." : flagged + " thuốc có điều cần lưu ý.")
+        Stream.concat(check.uncheckedActiveMedicines().stream(), check.items().stream()
+                        .flatMap(item -> item.findings().stream())
+                        .flatMap(finding -> Stream.ofNullable(finding.otherMedicines()).flatMap(List::stream)))
+                .distinct().forEach(name -> doses.add(new MedicineDose(clean(name), null)));
+
+        List<String> notes = new ArrayList<>();
+        if (!allergic.isEmpty()) {
+            notes.add("Trùng với dị ứng đã khai: " + String.join(", ", allergic) + ".");
+        }
+        if (check.allergyStatus() == DrugAllergyStatus.NOT_DECLARED) {
+            notes.add("Hồ sơ chưa khai dị ứng thuốc nên phần dị ứng chưa đối chiếu được.");
+        }
+        if (check.allergyNote() != null) {
+            notes.add("Ghi chú dị ứng tự viết trong hồ sơ chưa được đối chiếu.");
+        }
+        if (!check.uncheckedActiveMedicines().isEmpty()) {
+            notes.add("Chưa đối chiếu được với " + check.uncheckedActiveMedicines().size() + " thuốc đang dùng.");
+        }
+        String outcome = flagged > 0 ? flagged + " thuốc có điều cần lưu ý."
+                : notes.isEmpty() ? "đối chiếu chưa thấy điều cần lưu ý." : "nhưng chưa đối chiếu được hết.";
+        return AgentToolResult.of(data, "Đơn có " + rows.size() + " thuốc, " + outcome
+                + notes.stream().map(note -> " " + note).collect(Collectors.joining())
                 + " Hãy hỏi bác sĩ hoặc dược sĩ trước khi dùng.", doses);
+    }
+
+    /** Whether the user has something to read before confirming. */
+    static boolean needsAttention(PrescriptionCheckResult check) {
+        return check.items().stream().anyMatch(item -> !item.findings().isEmpty())
+                || check.allergyStatus() == DrugAllergyStatus.NOT_DECLARED
+                || check.allergyNote() != null
+                || !check.uncheckedActiveMedicines().isEmpty();
     }
 
     private Map<String, Object> finding(CheckFinding finding) {

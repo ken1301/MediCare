@@ -1,5 +1,7 @@
 package com.medicare.backend.features.careagent.agent;
 
+import com.medicare.backend.features.careagent.catalog.MedicineCatalog;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -22,6 +24,7 @@ import com.medicare.backend.features.aichat.exception.AiChatContextMismatchExcep
 import com.medicare.backend.features.aichat.repository.AiChatMessageRepository;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
+import com.medicare.backend.features.aichat.service.AiChatEmergencyGuard;
 import com.medicare.backend.features.aichat.service.AiChatPolicyService;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.repository.UserRepository;
@@ -112,7 +115,7 @@ class AgentTurnRunnerTest {
             return model.remove().get();
         });
         runner = new AgentTurnRunner(policy, sessions, store, toolbox, gateway,
-                new AgentReplyGuard(), new AgentHistory(messages, users));
+                new AgentReplyGuard(new MedicineCatalog(new ObjectMapper())), new AgentHistory(messages, users));
         runner.clock = clock;
     }
 
@@ -307,12 +310,15 @@ class AgentTurnRunnerTest {
 
     @Test
     void emergencyFromTheModelAlsoNeedsADoctor() {
-        model.add(() -> new AgentStepResponse("answer", null, null, "Hãy gọi 115.", List.of(), false, true));
+        model.add(() -> new AgentStepResponse("answer", null, null, "Bạn bị phản ứng dị ứng nặng, hãy gọi 115 ngay.",
+                List.of(), false, true));
 
         run();
 
         assertThat(completed().needsEmergency()).isTrue();
         assertThat(completed().needsDoctor()).isTrue();
+        // Whatever the guard removes, the instruction to call for help is the server's own.
+        assertThat(reply()).startsWith(AiChatEmergencyGuard.EMERGENCY_REPLY);
     }
 
     private void prepareDraftThen(RuntimeException lost) {

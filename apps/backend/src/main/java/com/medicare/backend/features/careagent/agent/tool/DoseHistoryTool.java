@@ -6,6 +6,7 @@ import com.medicare.backend.features.careagent.agent.AgentToolName;
 import com.medicare.backend.features.medication.entity.MedicationLog;
 import com.medicare.backend.features.medication.enums.MedicationStatus;
 import com.medicare.backend.features.medication.repository.MedicationLogRepository;
+import com.medicare.backend.features.careagent.agent.tool.AgentToolResult.MedicineDose;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -76,7 +77,9 @@ class DoseHistoryTool implements AgentTool {
         String period = "Từ " + AgentDates.spoken(from) + " đến nay";
         return AgentToolResult.of(data, rows.isEmpty()
                 ? period + " chưa có liều thuốc nào trong lịch."
-                : period + ", " + String.join("; ", spoken) + ".", List.of());
+                : period + ", " + String.join("; ", spoken) + ".",
+                // Names only: an amount said about them was never returned here.
+                counts.values().stream().map(count -> new MedicineDose(count.medicine, null)).toList());
     }
 
     private static final class Count {

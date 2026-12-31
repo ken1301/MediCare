@@ -101,6 +101,13 @@ public class MedicineCatalog {
         return new Match(Set.copyOf(found), complete);
     }
 
+    /** Every name listed, folded, with its ingredients. */
+    public Map<String, Set<String>> names() {
+        Map<String, Set<String>> names = new LinkedHashMap<>();
+        aliases.forEach(alias -> names.put(String.join(" ", alias.words()), alias.ingredients()));
+        return names;
+    }
+
     public Set<String> groupKeysOf(String ingredient) {
         Set<String> keys = new LinkedHashSet<>();
         for (Group group : groups.values()) {

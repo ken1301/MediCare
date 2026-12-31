@@ -13,6 +13,7 @@ import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.auth.enums.Role;
 import com.medicare.backend.features.booking.repository.BookingRequestRepository;
 import com.medicare.backend.features.careagent.CareAgentIntegrationTestBase;
+import com.medicare.backend.features.careagent.agent.AgentReplyGuard;
 import com.medicare.backend.features.careagent.draft.ActionDraftService;
 import com.medicare.backend.features.careagent.draft.ActionDraftType;
 import com.medicare.backend.features.careagent.dto.CreateActionDraftRequest;
@@ -56,6 +57,14 @@ abstract class AgentToolTestBase extends CareAgentIntegrationTestBase {
     protected BookingRequestRepository bookings;
     @Autowired
     protected ActionDraftService drafts;
+
+    @Autowired
+    protected AgentReplyGuard guard;
+
+    /** What the user would read if the model said this after the tool ran. */
+    protected String said(AgentToolResult result, String reply) {
+        return guard.guard(reply, List.of(), result.doses(), false, Set.of()).reply();
+    }
 
     protected final ObjectMapper mapper = new ObjectMapper();
 

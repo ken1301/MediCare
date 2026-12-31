@@ -66,7 +66,8 @@ class DraftToolsIntegrationTest extends AgentToolTestBase {
         JsonNode sent = json(result);
         assertThat(sent.get("medicineCount").asInt()).isEqualTo(2);
         assertThat(sent.has("draftId")).isFalse();
-        assertThat(result.plainSummary()).contains("xác nhận").doesNotContain("đã lưu");
+        // Nobody declared drug allergies here, so the summary must say that not everything was checked.
+        assertThat(result.plainSummary()).contains("xác nhận", "chưa đối chiếu được").doesNotContain("đã lưu");
         // The scan stays as it was until the whole turn succeeds.
         assertThat(drafts.get(prescription).status()).isEqualTo(ActionDraftStatus.PENDING);
         assertThat(medications.findAllByHealthProfileId(profile.getId())).isEmpty();

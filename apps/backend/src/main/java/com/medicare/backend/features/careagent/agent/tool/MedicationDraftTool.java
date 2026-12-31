@@ -78,7 +78,11 @@ class MedicationDraftTool implements AgentTool {
                 .distinct().sorted().toList());
         return AgentToolResult.of(data, "Mình đã soạn sẵn lịch cho " + draft.medications().size()
                 + " thuốc trong đơn, bắt đầu từ " + AgentDates.spoken(startDate)
-                + ". Bạn xem rồi bấm xác nhận thì app mới lưu.", List.of());
+                + "."
+                // No detail: this tool may run without consent to read allergies.
+                + (PrescriptionCheckTool.needsAttention(draft.check())
+                        ? " Bản nháp có cảnh báo hoặc phần chưa đối chiếu được, hãy đọc kỹ." : "")
+                + " Bạn xem rồi bấm xác nhận thì app mới lưu.", List.of());
     }
 
     /** All medicines move by the same number of days, so one that starts later still starts later. */

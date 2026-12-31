@@ -151,7 +151,7 @@ Chỉ vai trò `USER`. Body gửi: `message` (≤ 4.000 ký tự), `profileId`, 
 - `draftIds` là bản nháp chờ xác nhận. Chỉ `POST /action-drafts/{id}/confirm` do người dùng bấm mới lưu lịch thuốc hoặc gửi yêu cầu khám.
 - Lỗi khi gửi: 400 thiếu khóa hoặc đơn không còn chờ; 403 thiếu đồng ý hoặc quyền; 409 lượt trước chưa xong, khóa đã dùng cho nội dung khác, hoặc phiên hết hiệu lực; 429 hết lượt; 503 quá tải.
 
-**Khẩn cấp** được kiểm ở BE trước hạn mức và trước AI. Lượt trả về ngay ở trạng thái `COMPLETED` với `needsEmergency: true`, đồng thời dừng lượt đang chạy của phiên.
+**Khẩn cấp** được kiểm ở BE trước hạn mức và trước AI. Lượt trả về ngay ở trạng thái `COMPLETED` với `needsEmergency: true`, đồng thời dừng lượt đang chạy của phiên. Nếu chính mô hình nhận ra dấu hiệu nguy hiểm, BE thay cả câu trả lời bằng lời cảnh báo gọi 115 cố định.
 
 **Giới hạn mỗi lượt:** 4 lần gọi công cụ, 25 giây, tham số sai được sửa một lần. Quyền và đồng ý được kiểm lại trước mỗi lần gọi AI, mỗi công cụ và trước khi lưu câu trả lời.
 
