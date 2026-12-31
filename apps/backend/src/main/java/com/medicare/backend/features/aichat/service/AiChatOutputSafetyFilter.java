@@ -37,7 +37,7 @@ public class AiChatOutputSafetyFilter {
     }
 
     private static final int MAX_ACTIONS = 8;
-    private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n+");
+    public static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n+");
     private static final Pattern DOSE_AMOUNT = Pattern.compile(
             "(\\d+(?:[.,]\\d+)?)\\s*(mg|mcg|g|ml|vien|goi|giot|nhat|ong)\\b");
     private static final Pattern DOSE_VERB = Pattern.compile("\\b(?:uong|dung|tiem|nho|xit|boi)\\b");
@@ -127,6 +127,12 @@ public class AiChatOutputSafetyFilter {
                 }
             }
         }
+        return changeOrDiagnosis(sentence);
+    }
+
+    /** The part of {@link #classify} that does not depend on which doses are known. */
+    public static Optional<Kind> changeOrDiagnosis(String sentence) {
+        String text = AiChatEmergencyGuard.fold(sentence);
         if (MEDICATION_CHANGE.matcher(text).find() && !ASK_PROFESSIONAL.matcher(text).find()) {
             return Optional.of(Kind.MEDICATION_CHANGE);
         }

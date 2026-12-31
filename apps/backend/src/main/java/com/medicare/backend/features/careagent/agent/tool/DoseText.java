@@ -26,6 +26,10 @@ final class DoseText {
         if (counted != null) {
             doses.add(new MedicineDose(medicine, counted));
         }
+        if (doses.isEmpty()) {
+            // Named without an amount, so an amount said about it can only be wrong.
+            doses.add(new MedicineDose(medicine, null));
+        }
         return doses;
     }
 
