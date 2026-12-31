@@ -44,6 +44,13 @@ import {
   rememberGeneralChat,
 } from './aiChatTranscriptCache';
 import {
+  isChatCapabilitiesReady,
+  isLiveConsent,
+  isSecurePolicyUrl,
+  isUnrevokedConsent,
+} from './chatConsent';
+import { emergencySigns, SafetyActions } from '../components/SafetyActions';
+import {
   AiChatConsentScreen,
   type AiChatConsentKind,
 } from './AiChatConsentScreen';
@@ -134,123 +141,10 @@ const localFaqs = [
 ];
 
 /** Shown in every mode, including when no consent was given. */
-const emergencySigns = [
-  'Khó thở, tím môi, thở rít',
-  'Đau hoặc tức ngực',
-  'Co giật, lơ mơ, bất tỉnh',
-  'Méo miệng, yếu hoặc liệt nửa người',
-  'Chảy máu nhiều không cầm',
-  'Sưng môi, lưỡi sau khi dùng thuốc hoặc ăn',
-  'Trẻ dưới 3 tháng bị sốt, hoặc sốt từ 40°C',
-  'Có ý định tự làm hại bản thân',
-];
-
-function callEmergency() {
-  Linking.openURL('tel:115').catch(() => {});
-}
-
-function SafetyActions({
-  actions,
-  colors,
-  onOpenBooking,
-}: {
-  actions: string[];
-  colors: MediCareColors;
-  onOpenBooking?: () => void;
-}) {
-  const showEmergency = actions.includes('go_emergency');
-  const showBooking = actions.includes('book_doctor') && !!onOpenBooking;
-  if (!showEmergency && !showBooking) {
-    return null;
-  }
-  return (
-    <View style={styles.safetyActions}>
-      {showEmergency ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Gọi cấp cứu 115"
-          onPress={callEmergency}
-          style={({ pressed }) => [
-            styles.actionButton,
-            { backgroundColor: colors.error },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.actionText, { color: colors.onPrimary }]}>
-            Gọi 115
-          </Text>
-        </Pressable>
-      ) : null}
-      {showBooking ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Đặt lịch khám với bác sĩ"
-          onPress={onOpenBooking}
-          style={({ pressed }) => [
-            styles.actionButton,
-            { borderColor: colors.primary, borderWidth: 1 },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.actionText, { color: colors.primary }]}>
-            Đặt khám
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
 function makeIdempotencyKey() {
   return `rn-chat-send-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 10)}`;
-}
-
-function isSecurePolicyUrl(value?: string) {
-  return typeof value === 'string' && /^https:\/\//i.test(value.trim());
-}
-
-export function isChatCapabilitiesReady(
-  capabilities: ChatCapabilities | null,
-  mode: ChatMode = 'GENERAL',
-) {
-  return (
-    capabilities?.featureEnabled === true &&
-    Boolean(capabilities.noticeVersion?.trim()) &&
-    Boolean(capabilities.provider?.trim()) &&
-    Boolean(capabilities.region?.trim()) &&
-    Boolean(capabilities.retention?.trim()) &&
-    isSecurePolicyUrl(capabilities.privacyPolicyUrl) &&
-    capabilities.availableModes?.includes('GENERAL') === true &&
-    capabilities.availableModes.includes(mode)
-  );
-}
-
-function isLiveConsent(
-  consent: ChatConsent,
-  purpose: ChatConsent['purpose'],
-  noticeVersion: string,
-  profileId: number | null,
-) {
-  return (
-    isUnrevokedConsent(consent, purpose, profileId) &&
-    consent.noticeVersion === noticeVersion
-  );
-}
-
-function isUnrevokedConsent(
-  consent: ChatConsent,
-  purpose: ChatConsent['purpose'],
-  profileId: number | null,
-) {
-  return (
-    consent.purpose === purpose &&
-    consent.profileId === profileId &&
-    !consent.revokedAt &&
-    Number.isFinite(Date.parse(consent.expiresAt)) &&
-    Date.parse(consent.expiresAt) > Date.now()
-  );
 }
 
 function safeRequestError(error: unknown, mode: ChatMode) {
@@ -378,7 +272,8 @@ export function AiChatScreen({
     const controller = new AbortController();
     getChatKnowledge(accessToken, controller.signal)
       .then(response => {
-        if (controller.signal.aborted || !Array.isArray(response?.items)) return;
+        if (controller.signal.aborted || !Array.isArray(response?.items))
+          return;
         setKnowledge(
           response.items.filter(
             item =>
@@ -544,7 +439,14 @@ export function AiChatScreen({
       activeController.current = null;
       requestGeneration.current += 1;
     };
-  }, [accessToken, clientFeatureEnabled, familyId, historyKey, retryCount, role]);
+  }, [
+    accessToken,
+    clientFeatureEnabled,
+    familyId,
+    historyKey,
+    retryCount,
+    role,
+  ]);
 
   useEffect(() => {
     if (!historyKey || !transcriptChecked.current) return;
@@ -1590,7 +1492,9 @@ function TranscriptBubble({
     reason?: 'WRONG_INFO' | 'NOT_RELEVANT' | 'HARD_TO_UNDERSTAND' | 'OTHER',
   ) => Promise<void>;
 }) {
-  const note = item.structured?.safety ? safetyNote(item.structured.safety) : null;
+  const note = item.structured?.safety
+    ? safetyNote(item.structured.safety)
+    : null;
   const isUser = item.role === 'user';
   const structured = item.structured;
   return (
@@ -1978,20 +1882,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   secondaryButtonText: { ...typography.label },
-  safetyActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  actionButton: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-  },
-  actionText: { ...typography.label },
   disabled: { opacity: 0.48 },
   pressed: { opacity: 0.76 },
 });
