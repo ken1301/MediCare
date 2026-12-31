@@ -41,6 +41,31 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT log FROM MedicationLog log WHERE log.id = :id")
     Optional<MedicationLog> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Doses still waiting for a reminder at the same time and for the same profile as the given one.
+     * One ordered query takes every lock, so two workers cannot deadlock on the same group.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT log
+            FROM MedicationLog log
+            WHERE log.status = :status
+              AND log.isNotified = false
+              AND log.scheduledTime = (
+                  SELECT due.scheduledTime FROM MedicationLog due WHERE due.id = :logId)
+              AND log.medication.id IN (
+                  SELECT medication.id
+                  FROM Medication medication
+                  WHERE medication.healthProfile.deletedAt IS NULL
+                    AND medication.healthProfile.id = (
+                        SELECT due.medication.healthProfile.id FROM MedicationLog due WHERE due.id = :logId))
+            ORDER BY log.id
+            """)
+    List<MedicationLog> findReminderGroupForUpdate(
+            @Param("logId") Long logId,
+            @Param("status") com.medicare.backend.features.medication.enums.MedicationLogStatus status);
+
     @Query("""
             SELECT log
             FROM MedicationLog log

@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.lang.reflect.Method;
 import java.time.Instant;
-import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -43,13 +43,13 @@ class MedicationReminderProcessorTest {
     private MedicationReminderProcessor processor;
 
     @Test
-    void alreadyNotifiedLogIsIgnored() {
-        MedicationLog logItem = log(true, MedicationLogStatus.PENDING);
-        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
+    void doseWithNothingLeftToRemindIsIgnored() {
+        when(medicationLogRepository.findReminderGroupForUpdate(1L, MedicationLogStatus.PENDING))
+                .thenReturn(List.of());
 
         processor.process(1L);
 
-        verify(medicationLogRepository, never()).saveAndFlush(any());
+        verify(medicationLogRepository, never()).saveAllAndFlush(any());
         verifyNoInteractions(notificationService, familyMemberRepository);
     }
 
@@ -57,28 +57,30 @@ class MedicationReminderProcessorTest {
     void pendingLogFlushesBeforeIdempotentNotification() {
         User user = User.builder().email("owner@example.com").fullName("Owner").build();
         user.setId(9L);
-        MedicationLog logItem = log(false, MedicationLogStatus.PENDING);
+        MedicationLog logItem = pendingLog();
         logItem.getMedication().getHealthProfile().setUser(user);
-        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
+        when(medicationLogRepository.findReminderGroupForUpdate(1L, MedicationLogStatus.PENDING))
+                .thenReturn(List.of(logItem));
 
         processor.process(1L);
 
         InOrder order = inOrder(medicationLogRepository, notificationService);
-        order.verify(medicationLogRepository).saveAndFlush(logItem);
+        order.verify(medicationLogRepository).saveAllAndFlush(List.of(logItem));
         order.verify(notificationService).createMedicationReminderIfAbsent(
                 anyList(), anyString(), anyString(), eq(1L));
     }
 
     @Test
     void notificationFailurePropagatesForPerLogRollback() {
-        MedicationLog logItem = log(false, MedicationLogStatus.PENDING);
-        when(medicationLogRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(logItem));
+        MedicationLog logItem = pendingLog();
+        when(medicationLogRepository.findReminderGroupForUpdate(1L, MedicationLogStatus.PENDING))
+                .thenReturn(List.of(logItem));
         doThrow(new IllegalStateException("notification failure"))
                 .when(notificationService).createMedicationReminderIfAbsent(
                         anyList(), anyString(), anyString(), eq(1L));
 
         assertThrows(IllegalStateException.class, () -> processor.process(1L));
-        verify(medicationLogRepository).saveAndFlush(logItem);
+        verify(medicationLogRepository).saveAllAndFlush(List.of(logItem));
     }
 
     @Test
@@ -89,7 +91,7 @@ class MedicationReminderProcessorTest {
                 process.getAnnotation(Transactional.class).propagation());
     }
 
-    private MedicationLog log(boolean notified, MedicationLogStatus status) {
+    private MedicationLog pendingLog() {
         HealthProfile profile = HealthProfile.builder().fullName("Patient").build();
         Medication medication = Medication.builder()
                 .healthProfile(profile)
@@ -101,8 +103,8 @@ class MedicationReminderProcessorTest {
         MedicationLog logItem = MedicationLog.builder()
                 .medication(medication)
                 .scheduledTime(Instant.now().plusSeconds(300))
-                .status(status)
-                .isNotified(notified)
+                .status(MedicationLogStatus.PENDING)
+                .isNotified(false)
                 .build();
         logItem.setId(1L);
         return logItem;
