@@ -9,6 +9,7 @@ import { ApiError } from '../api/http';
 import type { MedicationCreateRequest } from '../api/medication';
 
 const CHANGED = 'Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.';
+const NOT_CHECKED = 'Chưa đối chiếu được đơn. Kiểm tra kết nối rồi thử lại.';
 const NO_ANSWER =
   'Chưa nhận được trả lời từ máy chủ. Bấm lưu lại, app sẽ không tạo thuốc trùng.';
 
@@ -39,28 +40,25 @@ export function usePrescriptionDraft({
 }) {
   const [draft, setDraft] = useState<ActionDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isBusy, setBusy] = useState(false);
   const busy = useRef(false);
 
   async function exclusive<T>(work: () => Promise<T>): Promise<T | null> {
     if (busy.current) return null;
     busy.current = true;
-    setBusy(true);
     setError(null);
     try {
       return await work();
     } finally {
       busy.current = false;
-      setBusy(false);
     }
   }
 
   /** Shows what the server has now; anything but a pending draft closes it. */
-  async function refresh(id: number, changedMessage: string | null) {
+  async function refresh(id: number) {
     const current = await getActionDraft(accessToken, id, familyId);
     if (current.status === 'PENDING') {
       setDraft(current);
-      setError(changedMessage);
+      setError(CHANGED);
       return { outcome: 'open' } as const;
     }
     setDraft(null);
@@ -69,7 +67,7 @@ export function usePrescriptionDraft({
       : ({ outcome: 'expired' } as const);
   }
 
-  /** `remember` must store the draft number before the check is shown. */
+  /** `remember` must store the draft number before the check counts. */
   function prepare(
     medications: MedicationCreateRequest[],
     replacesDraftId: number | undefined,
@@ -77,6 +75,7 @@ export function usePrescriptionDraft({
   ) {
     return exclusive<PrepareResult>(async () => {
       let created: ActionDraft;
+      setDraft(null);
       try {
         created = await createActionDraft(
           accessToken,
@@ -97,10 +96,7 @@ export function usePrescriptionDraft({
         }
         return {
           outcome: 'failed',
-          message:
-            cause instanceof ApiError
-              ? cause.message
-              : 'Chưa đối chiếu được đơn. Kiểm tra kết nối rồi thử lại.',
+          message: cause instanceof ApiError ? cause.message : NOT_CHECKED,
         };
       }
       try {
@@ -111,6 +107,9 @@ export function usePrescriptionDraft({
           message:
             'Không lưu được bản nháp an toàn trên máy. Chưa lưu thuốc, vui lòng thử lại.',
         };
+      }
+      if (!created.check) {
+        return { outcome: 'failed', message: NOT_CHECKED };
       }
       setDraft(created);
       return { outcome: 'ready' };
@@ -135,7 +134,7 @@ export function usePrescriptionDraft({
       } catch (cause) {
         if (isConflict(cause)) {
           try {
-            return await refresh(draft.id, CHANGED);
+            return await refresh(draft.id);
           } catch {
             setError(NO_ANSWER);
             return { outcome: 'open' };
@@ -151,25 +150,12 @@ export function usePrescriptionDraft({
     });
   }
 
-  /** Reads the check again, e.g. after the allergies were declared. */
-  function reload() {
-    return exclusive<ConfirmResult | null>(async () => {
-      if (!draft) return null;
-      try {
-        return await refresh(draft.id, null);
-      } catch {
-        setError('Chưa đối chiếu lại được. Kiểm tra kết nối rồi thử lại.');
-        return null;
-      }
-    });
-  }
-
   function close() {
     setDraft(null);
     setError(null);
   }
 
-  return { draft, error, isBusy, prepare, confirm, reload, close };
+  return { draft, error, prepare, confirm, close };
 }
 
 function isConflict(cause: unknown) {

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { ActionDraft, CheckFinding } from '../api/actionDrafts';
-import { displayIsoDate } from '../screens/localCalendarDate';
+import type {
+  CheckFinding,
+  PrescriptionCheckResult,
+} from '../api/actionDrafts';
 import {
   cardSurface,
   spacing,
@@ -12,174 +14,174 @@ import { CareButton, CareNotice, CheckRow } from './CareCardParts';
 
 const ACKNOWLEDGE = 'Tôi đã hỏi bác sĩ hoặc dược sĩ về thuốc này';
 
-/**
- * What the server found when it compared a reviewed prescription with the
- * profile. Rules only: finding nothing is never worded as "safe".
- */
-export function PrescriptionCheckCard({
+/** What the check could not cover for the whole prescription. */
+export function PrescriptionCheckNotes({
   colors,
-  draft,
-  profileName,
-  isSaving,
-  error,
-  onEdit,
+  check,
+  disabled,
   onDeclareAllergies,
-  onConfirm,
 }: {
   colors: MediCareColors;
-  draft: ActionDraft;
-  profileName: string;
-  isSaving: boolean;
-  error?: string | null;
-  onEdit: () => void;
+  check: PrescriptionCheckResult;
+  disabled: boolean;
   onDeclareAllergies: () => void;
-  /** Receives the medicines whose allergy match the user acknowledged. */
-  onConfirm: (acknowledged: number[]) => void;
 }) {
-  const [ticks, setTicks] = useState<{ hash?: string; items: number[] }>({
-    items: [],
-  });
-  const check = draft.check;
-  if (!check) {
+  const notDeclared = check.allergyStatus === 'NOT_DECLARED';
+  const small = [styles.small, { color: colors.textSecondary }];
+  if (
+    !notDeclared &&
+    !check.allergyNote &&
+    check.uncheckedActiveMedicines.length === 0
+  ) {
     return null;
   }
-  // A tick only counts for the result it was given for.
-  const acknowledged = ticks.hash === check.checkHash ? ticks.items : [];
-  const matches = check.items.filter(hasAllergyMatch).map(item => item.index);
-  const canSave = matches.every(index => acknowledged.includes(index));
-  const notDeclared = check.allergyStatus === 'NOT_DECLARED';
-  const startDate = (draft.medications ?? [])
-    .map(medicine => medicine.startDate)
-    .sort()[0];
-  const secondary = { color: colors.textSecondary };
-
-  function toggle(index: number) {
-    setTicks({
-      hash: check?.checkHash,
-      items: acknowledged.includes(index)
-        ? acknowledged.filter(item => item !== index)
-        : [...acknowledged, index].sort((a, b) => a - b),
-    });
-  }
-
   return (
-    <View style={styles.root}>
-      <Text style={[styles.small, secondary]}>
-        {`Đơn của ${profileName}${
-          startDate ? ` · bắt đầu ${displayIsoDate(startDate)}` : ''
-        }`}
-      </Text>
-      {notDeclared || check.allergyNote ? (
-        <View style={[styles.card, cardSurface(colors)]}>
-          {notDeclared ? (
-            <>
-              <CareNotice colors={colors} tone="neutral">
-                Hồ sơ chưa khai dị ứng thuốc nên app chưa kiểm tra dị ứng.
-              </CareNotice>
-              <CareButton
-                colors={colors}
-                label="Khai dị ứng thuốc"
-                variant="link"
-                disabled={isSaving}
-                onPress={onDeclareAllergies}
-              />
-            </>
-          ) : null}
-          {check.allergyNote ? (
-            <>
-              <Text style={[styles.name, { color: colors.text }]}>
-                Ghi chú dị ứng, app chưa đối chiếu được
-              </Text>
-              <Text style={[styles.small, secondary]}>
-                {`“${check.allergyNote}”`}
-              </Text>
-            </>
-          ) : null}
-        </View>
+    <View style={[styles.card, cardSurface(colors)]}>
+      {notDeclared ? (
+        <>
+          <CareNotice colors={colors} tone="neutral">
+            Hồ sơ chưa khai dị ứng thuốc nên app chưa kiểm tra dị ứng.
+          </CareNotice>
+          <CareButton
+            colors={colors}
+            label="Khai dị ứng thuốc"
+            variant="link"
+            disabled={disabled}
+            onPress={onDeclareAllergies}
+          />
+        </>
       ) : null}
-
-      {check.items.map(item => (
-        <View key={item.index} style={[styles.card, cardSurface(colors)]}>
+      {check.allergyNote ? (
+        <>
           <Text style={[styles.name, { color: colors.text }]}>
-            {item.medicineName}
+            Ghi chú dị ứng, app chưa đối chiếu được
           </Text>
-          {item.findings.map((finding, position) => (
-            <CareNotice
-              key={position}
-              colors={colors}
-              tone={
-                finding.code === 'ALLERGY_MATCH'
-                  ? 'error'
-                  : finding.code === 'UNKNOWN_MEDICINE'
-                  ? 'neutral'
-                  : 'warning'
-              }
-            >
-              {findingText(finding)}
-            </CareNotice>
-          ))}
-          {item.findings.length === 0 ? (
-            <Text style={[styles.small, secondary]}>
-              {notDeclared
-                ? 'Không thấy trùng hoạt chất.'
-                : 'Không thấy trùng hoạt chất hoặc dị ứng đã khai.'}
-            </Text>
-          ) : null}
-          {matches.includes(item.index) ? (
-            <CheckRow
-              colors={colors}
-              label={ACKNOWLEDGE}
-              accessibilityLabel={`${ACKNOWLEDGE}: ${item.medicineName}`}
-              checked={acknowledged.includes(item.index)}
-              disabled={isSaving}
-              onPress={() => toggle(item.index)}
-            />
-          ) : null}
-        </View>
-      ))}
-
+          <Text style={small}>{`“${check.allergyNote}”`}</Text>
+        </>
+      ) : null}
       {check.uncheckedActiveMedicines.length > 0 ? (
-        <View style={[styles.card, cardSurface(colors)]}>
-          <Text style={[styles.small, secondary]}>
-            {`Chưa đối chiếu được với thuốc đang uống: ${check.uncheckedActiveMedicines.join(
-              '; ',
-            )}.`}
-          </Text>
-        </View>
-      ) : null}
-      {error ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.small, { color: colors.error }]}
-        >
-          {error}
+        <Text style={small}>
+          {`Chưa đối chiếu được với thuốc đang uống: ${check.uncheckedActiveMedicines.join(
+            '; ',
+          )}.`}
         </Text>
       ) : null}
-      {!canSave ? (
-        <Text style={[styles.small, secondary]}>
-          Tick xác nhận ở từng thuốc khớp dị ứng để lưu.
-        </Text>
-      ) : null}
-      <CareButton
-        colors={colors}
-        label={`Lưu ${check.items.length} thuốc vào lịch`}
-        disabled={!canSave}
-        busy={isSaving}
-        onPress={() => onConfirm(matches)}
-      />
-      <CareButton
-        colors={colors}
-        label="Sửa đơn"
-        variant="outline"
-        disabled={isSaving}
-        onPress={onEdit}
-      />
     </View>
   );
 }
 
-function hasAllergyMatch(item: { findings: CheckFinding[] }) {
-  return item.findings.some(finding => finding.code === 'ALLERGY_MATCH');
+/**
+ * One reviewed medicine in short, with what the server found for it. Rules
+ * only: finding nothing is never worded as "safe".
+ */
+export function PrescriptionMedicineCard({
+  colors,
+  number,
+  name,
+  summary,
+  status,
+  findings,
+  warning,
+  isAcknowledged,
+  disabled,
+  onAcknowledge,
+  onEdit,
+}: {
+  colors: MediCareColors;
+  number: number;
+  name: string;
+  summary: string;
+  status: 'pending' | 'saving' | 'saved' | 'failed';
+  /** Left out until the server has checked exactly these medicines. */
+  findings?: CheckFinding[];
+  /** What the phone noticed by itself, shown while there are no findings. */
+  warning?: string;
+  isAcknowledged: boolean;
+  disabled: boolean;
+  onAcknowledge: () => void;
+  onEdit: () => void;
+}) {
+  if (status === 'saved') {
+    return (
+      <CareNotice
+        colors={colors}
+        tone="success"
+      >{`${name} · Đã lưu`}</CareNotice>
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.card,
+        cardSurface(colors),
+        status === 'failed' && { borderColor: colors.error },
+      ]}
+    >
+      <View style={styles.row}>
+        <View style={styles.copy}>
+          <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
+          <Text style={[styles.small, { color: colors.textSecondary }]}>
+            {summary}
+          </Text>
+        </View>
+        <CareButton
+          colors={colors}
+          label="Sửa"
+          accessibilityLabel={`Sửa thuốc ${number}: ${name}`}
+          variant="link"
+          disabled={disabled}
+          onPress={onEdit}
+        />
+      </View>
+      {status === 'saving' || status === 'failed' ? (
+        <Text
+          style={[
+            styles.small,
+            {
+              color: status === 'failed' ? colors.error : colors.textSecondary,
+            },
+          ]}
+        >
+          {status === 'failed' ? 'Chưa lưu được' : 'Đang lưu'}
+        </Text>
+      ) : null}
+      {findings ? (
+        findings.map((finding, position) => (
+          <CareNotice
+            key={position}
+            colors={colors}
+            tone={
+              finding.code === 'ALLERGY_MATCH'
+                ? 'error'
+                : finding.code === 'UNKNOWN_MEDICINE'
+                ? 'neutral'
+                : 'warning'
+            }
+          >
+            {findingText(finding)}
+          </CareNotice>
+        ))
+      ) : warning ? (
+        <CareNotice colors={colors} tone="warning">
+          {warning}
+        </CareNotice>
+      ) : null}
+      {findings && hasAllergyMatch(findings) ? (
+        <CheckRow
+          colors={colors}
+          label={ACKNOWLEDGE}
+          accessibilityLabel={`${ACKNOWLEDGE}: ${name}`}
+          checked={isAcknowledged}
+          disabled={disabled}
+          onPress={onAcknowledge}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function hasAllergyMatch(findings: CheckFinding[]) {
+  return findings.some(finding => finding.code === 'ALLERGY_MATCH');
 }
 
 function findingText(finding: CheckFinding) {
@@ -197,8 +199,13 @@ function findingText(finding: CheckFinding) {
 }
 
 const styles = StyleSheet.create({
-  root: { gap: spacing.sm },
-  card: { padding: spacing.md, gap: spacing.xs },
+  card: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  copy: { flex: 1 },
   name: typography.section,
   small: typography.bodySmall,
 });

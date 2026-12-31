@@ -98,6 +98,7 @@ export function CheckRow({
 export function CareButton({
   colors,
   label,
+  accessibilityLabel = label,
   variant = 'solid',
   disabled = false,
   busy = false,
@@ -105,6 +106,7 @@ export function CareButton({
 }: {
   colors: MediCareColors;
   label: string;
+  accessibilityLabel?: string;
   variant?: 'solid' | 'outline' | 'link';
   disabled?: boolean;
   busy?: boolean;
@@ -119,7 +121,7 @@ export function CareButton({
     : colors.primary;
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: isOff, busy }}
       disabled={isOff}

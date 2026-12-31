@@ -28,6 +28,7 @@ jest.mock('../src/api/actionDrafts', () => ({
 const SEND = 'Gửi yêu cầu tái khám';
 const SENT = 'Đã gửi yêu cầu, chờ bác sĩ xác nhận.';
 const SHARE = 'Gửi kèm danh sách thuốc cho bác sĩ';
+const CHANGE = 'Thay đổi bác sĩ, hình thức, ngày hoặc lời nhắn';
 const AN = 'BS. Trần Minh An · Nhi khoa';
 const BINH = 'BS. Lê Bình · Nội khoa';
 const create = jest.mocked(createActionDraft);
@@ -120,8 +121,12 @@ it('quotes the prescription and suggests this person’s last doctor', async () 
   expect(text).toContain('“Tái khám sau 5 ngày”');
   expect(text).toContain('Tính từ hôm nay vì chưa đọc được ngày trên đơn.');
   expect(text).toContain('Sáng còn 6 chỗ · Chiều đã hết chỗ');
-  expect(find(renderer, AN).props.accessibilityState.selected).toBe(true);
-  expect(find(renderer, BINH)).toBeUndefined();
+  expect(text).toContain(AN);
+  expect(text).toContain('Khám tại cơ sở · Chủ nhật 03/01/2027');
+  // Only the time is left to choose; the rest waits behind one button.
+  for (const label of [BINH, 'Tư vấn trực tuyến', 'Lời nhắn cho bác sĩ']) {
+    expect(find(renderer, label)).toBeUndefined();
+  }
   expect(capacity).toHaveBeenCalledWith('t', 2, '2027-01-03');
   expect(find(renderer, '09:00').props.disabled).toBe(false);
   expect(find(renderer, '14:00, hết chỗ').props.disabled).toBe(true);
@@ -142,6 +147,10 @@ it('asks for the day when the prescription gives none', async () => {
     followUp: { source: 'Tái khám nếu sốt cao' },
   });
   expect(textOf(renderer)).toContain('Đơn không ghi rõ ngày');
+  expect(textOf(renderer)).toContain('chưa chọn ngày');
+  expect(
+    renderer.root.findAllByProps({ label: 'Ngày khám' }).length,
+  ).toBeGreaterThan(0);
   expect(find(renderer, SEND).props.disabled).toBe(true);
   expect(capacity).not.toHaveBeenCalled();
 });
@@ -189,10 +198,13 @@ it('sends a clinic request once and never calls it a booked visit', async () => 
 it('sends only words for an online consultation', async () => {
   const renderer = await render();
   await press(renderer, '09:00');
+  await press(renderer, CHANGE);
   await press(renderer, 'Tư vấn trực tuyến');
   expect(find(renderer, '09:00')).toBeUndefined();
   await type(renderer, 'Thời gian mong muốn', 'Buổi tối sau 19 giờ');
   await type(renderer, 'Lời nhắn cho bác sĩ', 'Bé còn ho');
+  await press(renderer, 'Thu gọn các lựa chọn tái khám');
+  expect(textOf(renderer)).toContain('Lời nhắn: “Bé còn ho”');
   await press(renderer, SHARE);
   await press(renderer, SEND);
   expect(confirm.mock.calls[0][2].booking).toEqual({
@@ -239,7 +251,7 @@ it('locks the choices after a lost answer until it knows', async () => {
   await press(renderer, SEND);
   expect(textOf(renderer)).toContain('Chưa nhận được trả lời');
   expect(find(renderer, '10:30').props.disabled).toBe(true);
-  expect(find(renderer, 'Tư vấn trực tuyến').props.disabled).toBe(true);
+  expect(find(renderer, CHANGE).props.disabled).toBe(true);
   await press(renderer, SEND);
   expect(confirm.mock.calls[1]).toEqual(confirm.mock.calls[0]);
   expect(textOf(renderer)).toContain(SENT);
@@ -263,12 +275,12 @@ it('offers a retry when the doctors cannot be loaded', async () => {
   const renderer = await render();
   expect(textOf(renderer)).toContain('Chưa tải được danh sách bác sĩ.');
   await press(renderer, 'Tải lại danh sách bác sĩ');
-  expect(find(renderer, AN)).toBeDefined();
+  expect(textOf(renderer)).toContain(AN);
 });
 
 it('keeps the chosen doctor and the same request when the token is renewed', async () => {
   const renderer = await render();
-  await press(renderer, 'Đổi bác sĩ');
+  await press(renderer, CHANGE);
   await press(renderer, BINH);
   await press(renderer, '09:00');
   confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
@@ -288,4 +300,16 @@ it('keeps the chosen doctor and the same request when the token is renewed', asy
   expect(confirm.mock.calls[1][2]).toEqual(confirm.mock.calls[0][2]);
   expect(confirm.mock.calls[1][2].booking?.doctorId).toBe(1);
   expect(textOf(renderer)).toContain(BINH);
+});
+
+it('goes back to one line once a missing doctor is chosen', async () => {
+  jest.mocked(getPatientBookings).mockResolvedValue(page([]));
+  const renderer = await render();
+  expect(textOf(renderer)).toContain('Chưa chọn bác sĩ');
+  await press(renderer, BINH);
+  expect(find(renderer, AN)).toBeUndefined();
+  expect(textOf(renderer)).toContain(BINH);
+  await press(renderer, '09:00');
+  await press(renderer, SEND);
+  expect(confirm.mock.calls[0][2].booking?.doctorId).toBe(1);
 });

@@ -47,9 +47,11 @@ Ngày uống 3 lần, mỗi lần 5 ml
 Dùng thuốc trong 5 ngày.
 Tái khám sau 60 ngày`;
 const CHANGED = 'Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.';
-const CHECK = 'Đối chiếu đơn';
+const RETRY = 'Thử đối chiếu lại';
+const EDIT_1 = 'Sửa thuốc 1: Hapacol 250mg';
+const EDIT_2 = 'Sửa thuốc 2: Prospan 100ml';
 const SAVE = 'Lưu 2 thuốc vào lịch';
-const SAVED = 'Đã thêm 2 thuốc vào lịch thuốc.';
+const SAVED = 'Đã lưu 2 thuốc';
 
 const create = jest.mocked(createActionDraft);
 const read = jest.mocked(getActionDraft);
@@ -129,16 +131,21 @@ function textOf(renderer: Renderer) {
 }
 
 async function type(renderer: Renderer, text = TEXT) {
-  await ReactTestRenderer.act(async () => {
-    find(renderer, 'Nội dung toa thuốc').props.onChangeText(text);
-  });
+  for (const label of ['Nhập chữ trên đơn', 'Đọc chưa đúng?']) {
+    if (find(renderer, label)) await press(renderer, label);
+  }
+  await write(renderer, 'Nội dung toa thuốc', text);
   await press(renderer, 'Tách danh sách thuốc');
 }
 
-async function openCard(renderer: Renderer) {
-  await type(renderer);
-  await press(renderer, CHECK);
+async function write(renderer: Renderer, label: string, text: string) {
+  await ReactTestRenderer.act(async () => {
+    find(renderer, label).props.onChangeText(text);
+  });
 }
+
+const canSave = (renderer: Renderer) =>
+  find(renderer, SAVE)?.props.disabled === false;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -174,34 +181,158 @@ it('keeps the old flow and never touches drafts while the feature is off', async
   jest.mocked(createMedication).mockResolvedValue({} as never);
   const renderer = await render({ careAgentEnabled: false });
   await type(renderer);
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE);
   expect(createMedication).toHaveBeenCalledTimes(2);
   expect(create).not.toHaveBeenCalled();
 });
 
-it('does not prepare a draft while a medicine still needs fixing', async () => {
-  const renderer = await render();
-  await type(renderer, '1. Hapacol 250mg\nUống sau ăn');
-  await press(renderer, CHECK);
-  expect(create).not.toHaveBeenCalled();
-  expect(textOf(renderer)).toContain('cần sửa trước khi đối chiếu');
-});
-
-it('stores the draft number before showing the check', async () => {
-  let release!: () => void;
+it('checks by itself after reading, without another tap', async () => {
   const renderer = await render();
   await type(renderer);
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(canSave(renderer)).toBe(true);
+  expect(textOf(renderer)).toContain('Đơn của Bé Na');
+  expect(textOf(renderer)).toContain('2 thuốc · bắt đầu 29/12/2026');
+  expect(textOf(renderer)).toContain('1 gói · 2 lần/ngày · 5 ngày');
+  expect(find(renderer, 'Tên thuốc (thuốc 1)')).toBeUndefined();
+});
+
+it('waits until every unclear medicine was reviewed', async () => {
+  const renderer = await render();
+  await type(renderer, '1. Hapacol 250mg\nUống sau ăn');
+  expect(create).not.toHaveBeenCalled();
+  expect(find(renderer, 'Lưu 1 thuốc vào lịch')).toBeUndefined();
+  await press(renderer, 'Đã rà xong 1 thuốc đang mở');
+  expect(create).not.toHaveBeenCalled();
+  expect(textOf(renderer)).toContain('Chọn số lần dùng mỗi ngày.');
+  await press(renderer, 'Thuốc 1: 1 lần mỗi ngày');
+  expect(create).not.toHaveBeenCalled();
+  await press(renderer, 'Đã rà xong 1 thuốc đang mở');
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it('says why saving is locked when nobody is selected', async () => {
+  const renderer = await render({ profileId: null });
+  await type(renderer);
+  expect(create).not.toHaveBeenCalled();
+  expect(canSave(renderer)).toBe(false);
+  expect(textOf(renderer)).toContain('Chưa chọn hồ sơ để lưu lịch thuốc.');
+});
+
+it('says why a card opened and that the number of days is missing', async () => {
+  const renderer = await render();
+  await type(renderer, '1. Hapacol 250mg\nNgày uống 2 lần, mỗi lần 1 gói');
+  expect(textOf(renderer)).toContain('Cần xem lại: số ngày dùng');
+  await press(renderer, 'Đã rà xong 1 thuốc đang mở');
+  expect(textOf(renderer)).toContain('1 gói · 2 lần/ngày · chưa rõ số ngày');
+});
+
+it('keeps saving locked when the check fails, and retries only on request', async () => {
+  create.mockRejectedValueOnce(new TypeError('Network request failed'));
+  const renderer = await render();
+  await type(renderer);
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(canSave(renderer)).toBe(false);
+  expect(textOf(renderer)).toContain('Chưa đối chiếu được đơn');
+  await press(renderer, RETRY);
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(canSave(renderer)).toBe(true);
+});
+
+it('never lets a late result unlock medicines edited meanwhile', async () => {
+  let answer!: (value: ActionDraft) => void;
+  create.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+  const renderer = await render();
+  await type(renderer);
+  expect(canSave(renderer)).toBe(false);
+  await press(renderer, EDIT_2);
+  await write(renderer, 'Liều mỗi lần (thuốc 2)', '10 ml');
+  await press(renderer, 'Xong thuốc 2');
+  let second!: (value: ActionDraft) => void;
+  create.mockReturnValueOnce(new Promise(resolve => (second = resolve)));
+  await ReactTestRenderer.act(async () => answer(draft()));
+  expect(canSave(renderer)).toBe(false);
+  expect(create.mock.calls[1][2]).toMatchObject({
+    replacesDraftId: 5,
+    medications: [{}, { dosage: '10 ml' }],
+  });
+  await ReactTestRenderer.act(async () => second(draft({ id: 6 })));
+  expect(canSave(renderer)).toBe(true);
+  expect(JSON.parse(stored!).items[1].draft.dosage).toBe('10 ml');
+  await press(renderer, SAVE);
+  expect(confirm.mock.calls[0][1]).toBe(6);
+});
+
+it('ignores a late result about another prescription', async () => {
+  let answer!: (cause: unknown) => void;
+  const renderer = await render();
+  await type(renderer);
+  confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
+  await press(renderer, SAVE);
+  await press(renderer, EDIT_1);
+  await write(renderer, 'Liều mỗi lần (thuốc 1)', '2 gói');
+  create.mockReturnValueOnce(new Promise((_, reject) => (answer = reject)));
+  await press(renderer, 'Xong thuốc 1');
+  await type(renderer);
+  read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
+  create.mockResolvedValue(draft({ id: 9 }));
+  await ReactTestRenderer.act(async () => answer(conflict('Đã lưu.')));
+  expect(textOf(renderer)).not.toContain('Đã lưu');
+  expect(create.mock.calls[2][2]).toMatchObject({ replacesDraftId: undefined });
+  expect(canSave(renderer)).toBe(true);
+});
+
+it('asks for the allergy tick on the medicine itself', async () => {
+  const risky = draft();
+  risky.check!.allergyStatus = 'DECLARED';
+  risky.check!.items[1].findings = [
+    {
+      code: 'ALLERGY_MATCH',
+      ingredient: 'x',
+      allergyLabel: 'Nhóm penicillin',
+      otherMedicines: [],
+    },
+  ];
+  create.mockResolvedValue(risky);
+  const renderer = await render();
+  await type(renderer);
+  expect(canSave(renderer)).toBe(false);
+  await press(
+    renderer,
+    'Tôi đã hỏi bác sĩ hoặc dược sĩ về thuốc này: Prospan 100ml',
+  );
+  expect(canSave(renderer)).toBe(true);
+  await press(renderer, SAVE);
+  expect(confirm.mock.calls[0][2]).toEqual({
+    acceptedCheckHash: 'h1',
+    acknowledgedAllergyItems: [1],
+  });
+});
+
+it('checks a restored prescription whose draft is gone from the server', async () => {
+  const first = await render();
+  await type(first);
+  await ReactTestRenderer.act(async () => first.unmount());
+  read.mockRejectedValue(new ApiError('x', 404, '/'));
+  const renderer = await render();
+  expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: undefined });
+  expect(canSave(renderer)).toBe(true);
+});
+
+it('stores the draft number before saving is offered', async () => {
+  let release!: () => void;
+  const renderer = await render();
   jest.mocked(prescriptionStore).mock.results.forEach(result => {
     result.value.save = (value: string) => {
       stored = value;
       return new Promise<void>(resolve => (release = resolve));
     };
   });
-  await press(renderer, CHECK);
+  await type(renderer);
   expect(JSON.parse(stored!).draftId).toBe(5);
-  expect(find(renderer, SAVE)).toBeUndefined();
+  expect(canSave(renderer)).toBe(false);
   await ReactTestRenderer.act(async () => release());
-  expect(find(renderer, SAVE)).toBeDefined();
+  expect(canSave(renderer)).toBe(true);
   expect(create).toHaveBeenCalledWith(
     't',
     7,
@@ -223,7 +354,7 @@ it('stores the draft number before showing the check', async () => {
 
 it('saves once even when the button is pressed twice', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   await ReactTestRenderer.act(async () => {
     const { onPress } = find(renderer, SAVE).props;
     onPress();
@@ -238,30 +369,42 @@ it('saves once even when the button is pressed twice', async () => {
   );
   expect(textOf(renderer)).toContain(SAVED);
   expect(stored).toBeNull();
+  // Saving must not start another check of the same medicines.
+  expect(create).toHaveBeenCalledTimes(1);
   expect(createMedication).not.toHaveBeenCalled();
 });
 
 it('replaces the previous draft after an edit', async () => {
   const renderer = await render();
-  await openCard(renderer);
-  await press(renderer, 'Sửa đơn');
+  await type(renderer);
+  await press(renderer, EDIT_1);
+  await write(renderer, 'Liều mỗi lần (thuốc 1)', '2 gói');
+  expect(create).toHaveBeenCalledTimes(1);
   create.mockResolvedValue(draft({ id: 6 }));
-  await press(renderer, CHECK);
+  await press(renderer, 'Xong thuốc 1');
   expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: 5 });
+});
+
+it('keeps the result when a card was opened but not changed', async () => {
+  const renderer = await render();
+  await type(renderer);
+  await press(renderer, EDIT_1);
+  expect(find(renderer, SAVE)).toBeUndefined();
+  await press(renderer, 'Xong thuốc 1');
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(canSave(renderer)).toBe(true);
 });
 
 it('starts a new draft for another prescription', async () => {
   const renderer = await render();
-  await openCard(renderer);
-  await press(renderer, 'Sửa đơn');
   await type(renderer);
-  await press(renderer, CHECK);
+  await type(renderer);
   expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: undefined });
 });
 
 it('shows the new check when it changed before saving', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   confirm.mockRejectedValueOnce(conflict(CHANGED));
   const changed = draft({}, 'h2');
   changed.check!.items[0].findings = [
@@ -281,28 +424,29 @@ it('shows the new check when it changed before saving', async () => {
 
 it('treats a conflict on a saved draft as saved', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   confirm.mockRejectedValue(conflict('x'));
   read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
   await press(renderer, SAVE);
   expect(textOf(renderer)).toContain(SAVED);
 });
 
-it('returns to the medicines when the draft expired', async () => {
+it('checks again by itself when the draft expired', async () => {
   const renderer = await render();
-  await openCard(renderer);
-  confirm.mockRejectedValue(conflict('x'));
+  await type(renderer);
+  confirm.mockRejectedValueOnce(conflict('x'));
   read.mockResolvedValue(draft({ status: 'EXPIRED', check: null }));
+  create.mockResolvedValue(draft({ id: 6 }));
   await press(renderer, SAVE);
-  expect(textOf(renderer)).toContain('Bản đối chiếu đã hết hạn');
-  expect(find(renderer, 'Tên thuốc (thuốc 2)').props.value).toBe(
-    'Prospan 100ml',
-  );
+  expect(textOf(renderer)).toContain('đã hết hạn nên app đối chiếu lại');
+  expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: undefined });
+  await press(renderer, SAVE);
+  expect(confirm.mock.calls[1][1]).toBe(6);
 });
 
 it('keeps the card after a lost connection and retries the same draft', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
   await press(renderer, SAVE);
   expect(textOf(renderer)).toContain('Chưa nhận được trả lời');
@@ -313,7 +457,7 @@ it('keeps the card after a lost connection and retries the same draft', async ()
 
 it('finds out after a restart that the prescription was saved', async () => {
   const first = await render();
-  await openCard(first);
+  await type(first);
   await ReactTestRenderer.act(async () => first.unmount());
   read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
 
@@ -325,34 +469,30 @@ it('finds out after a restart that the prescription was saved', async () => {
 
 it('does not reopen a prescription when its draft cannot be checked', async () => {
   const first = await render();
-  await openCard(first);
+  await type(first);
   await ReactTestRenderer.act(async () => first.unmount());
   read.mockRejectedValue(new TypeError('Network request failed'));
 
   const renderer = await render();
   expect(find(renderer, 'Thử mở lại bản nháp')).toBeDefined();
-  expect(find(renderer, CHECK)).toBeUndefined();
+  expect(find(renderer, SAVE)).toBeUndefined();
 });
 
 it('marks only what an earlier lost save really stored', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
   await press(renderer, SAVE);
-  await press(renderer, 'Sửa đơn');
-  await ReactTestRenderer.act(async () => {
-    find(renderer, 'Tên thuốc (thuốc 2)').props.onChangeText('Siro khác');
-  });
+  await press(renderer, EDIT_2);
+  await write(renderer, 'Tên thuốc (thuốc 2)', 'Siro khác');
   create.mockRejectedValueOnce(conflict('Đơn này đã được lưu.'));
   read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
-  await press(renderer, CHECK);
+  create.mockResolvedValue(draft({ id: 6 }));
+  await press(renderer, 'Xong thuốc 2');
   const text = textOf(renderer);
   expect(text).toContain('Hapacol 250mg · Đã lưu');
   expect(text).not.toContain('Siro khác · Đã lưu');
   expect(text).toContain('đã được lưu từ lần trước');
-
-  create.mockResolvedValue(draft({ id: 6 }));
-  await press(renderer, CHECK);
   expect(create.mock.calls[2][2]).toMatchObject({
     replacesDraftId: undefined,
     medications: [{ medicineName: 'Siro khác' }],
@@ -361,16 +501,16 @@ it('marks only what an earlier lost save really stored', async () => {
 
 it('checks again after allergies are declared', async () => {
   const renderer = await render();
-  await openCard(renderer);
+  await type(renderer);
   await press(renderer, 'Khai dị ứng thuốc');
   expect(textOf(renderer)).toContain('Dị ứng thuốc của Bé Na');
-  const changed = draft({}, 'h2');
+  const changed = draft({ id: 6 }, 'h2');
   changed.check!.allergyStatus = 'NONE';
-  read.mockResolvedValue(changed);
-  await press(renderer, 'Quay lại đối chiếu');
-  expect(read).toHaveBeenCalledWith('t', 5, 3);
+  create.mockResolvedValue(changed);
+  await press(renderer, 'Quay lại đơn thuốc');
+  expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: 5 });
   expect(textOf(renderer)).not.toContain('Hồ sơ chưa khai dị ứng thuốc');
-  expect(find(renderer, SAVE)).toBeDefined();
+  expect(canSave(renderer)).toBe(true);
 });
 
 it('leaves out medicines saved the old way', async () => {
@@ -382,8 +522,7 @@ it('leaves out medicines saved the old way', async () => {
   saved.items[0].status = 'saved';
   stored = JSON.stringify(saved);
 
-  const renderer = await render();
-  await press(renderer, CHECK);
+  await render();
   expect(create.mock.calls[0][2]).toMatchObject({
     medications: [{ medicineName: 'Prospan 100ml' }],
   });
@@ -392,9 +531,9 @@ it('leaves out medicines saved the old way', async () => {
 it('offers the follow-up after saving, and lets the user leave it', async () => {
   const onDone = jest.fn();
   const renderer = await render({ onDone });
-  await openCard(renderer);
+  await type(renderer);
   await press(renderer, SAVE);
-  expect(textOf(renderer)).toContain(SAVED);
+  expect(textOf(renderer)).toContain('Đã lưu 2 thuốc');
   expect(textOf(renderer)).toContain('“Tái khám sau 60 ngày”');
   await press(renderer, 'Để sau');
   expect(find(renderer, 'Để sau')).toBeUndefined();
@@ -405,26 +544,22 @@ it('offers the follow-up after saving, and lets the user leave it', async () => 
 it('offers no follow-up when the prescription mentions none', async () => {
   const renderer = await render();
   await type(renderer, TEXT.replace(/\nTái khám.*/, ''));
-  await press(renderer, CHECK);
   await press(renderer, SAVE);
-  expect(textOf(renderer)).toContain(SAVED);
+  expect(textOf(renderer)).toContain('Đã thêm 2 thuốc vào lịch thuốc.');
   expect(find(renderer, 'Để sau')).toBeUndefined();
 });
 
 it('says after a restart that a later edit was not saved', async () => {
   const first = await render();
-  await openCard(first);
+  await type(first);
   confirm.mockRejectedValueOnce(new TypeError('Network request failed'));
   await press(first, SAVE);
-  await press(first, 'Sửa đơn');
-  await ReactTestRenderer.act(async () => {
-    find(first, 'Liều mỗi lần (thuốc 1)').props.onChangeText('2 gói');
-  });
+  await press(first, EDIT_1);
+  await write(first, 'Liều mỗi lần (thuốc 1)', '2 gói');
   await ReactTestRenderer.act(async () => jest.runOnlyPendingTimers());
   await ReactTestRenderer.act(async () => first.unmount());
   read.mockResolvedValue(draft({ status: 'CONFIRMED', check: null }));
 
   const renderer = await render();
-  expect(textOf(renderer)).not.toContain(SAVED);
   expect(textOf(renderer)).toContain('Thay đổi sau đó chưa được lưu');
 });
