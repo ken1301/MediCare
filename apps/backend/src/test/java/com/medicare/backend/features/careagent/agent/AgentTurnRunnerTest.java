@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -87,6 +88,7 @@ class AgentTurnRunnerTest {
     private final AiChatSession session = new AiChatSession();
     private final User user = new User();
     private AgentTurnRunner runner;
+    private List<AgentRunStep> storedSteps = List.of();
 
     @BeforeEach
     void setUp() {
@@ -102,7 +104,11 @@ class AgentTurnRunnerTest {
         AgentRun run = new AgentRun();
         run.setDoctorIds(List.of(40L));
         lenient().when(store.get(RUN, 1L)).thenReturn(run);
-        lenient().when(store.advance(anyLong(), any(), any(), any())).thenReturn(true);
+        lenient().when(store.advance(anyLong(), any(), any(), any())).thenAnswer(call -> {
+            // Copied, as the real store writes them: steps added later are not in the database.
+            storedSteps = List.copyOf(call.<List<AgentRunStep>>getArgument(2));
+            return true;
+        });
         lenient().when(store.confirmedDraftTypes(SESSION)).thenReturn(Set.of());
         lenient().when(toolbox.availableFor(any())).thenReturn(List.of(AgentToolName.GET_MEDICATION_SCHEDULE));
         lenient().when(toolbox.run(any(), any(), any())).thenReturn(schedule("Hapacol", "1 viên"));
@@ -244,7 +250,7 @@ class AgentTurnRunnerTest {
 
     @Test
     void stoppedRunAsksNothingMoreAndCancelsItsDrafts() {
-        when(store.advance(eq(RUN), eq(AgentRunStore.THINKING), any(), any())).thenReturn(true, false);
+        doReturn(true, false).when(store).advance(eq(RUN), eq(AgentRunStore.THINKING), any(), any());
         draftingTool();
         call("prepare_medication_draft");
 
@@ -323,6 +329,8 @@ class AgentTurnRunnerTest {
         assertThat(reply()).isEqualTo("Mình đã soạn sẵn phiếu khám với Bác sĩ Nguyễn Bí Mật.");
         assertThat(completed().incomplete()).isFalse();
         assertThat(completed().draftIds()).containsExactly(78L);
+        assertThat(lastSteps()).extracting(AgentRunStep::tool)
+                .containsExactly("find_doctor_slots", "prepare_booking_draft");
     }
 
     @Test
@@ -435,9 +443,7 @@ class AgentTurnRunnerTest {
 
     @SuppressWarnings("unchecked")
     private List<AgentRunStep> lastSteps() {
-        ArgumentCaptor<List<AgentRunStep>> steps = ArgumentCaptor.forClass(List.class);
-        verify(store, org.mockito.Mockito.atLeastOnce()).advance(eq(RUN), any(), steps.capture(), any());
-        return steps.getValue();
+        return storedSteps;
     }
 
     private static final class TestClock extends Clock {

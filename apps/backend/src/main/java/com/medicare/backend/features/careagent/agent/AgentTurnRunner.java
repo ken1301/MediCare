@@ -124,6 +124,11 @@ public class AgentTurnRunner {
                 if (!store.advance(runId, AgentRunStore.THINKING, steps, doctors.ids())) {
                     return "STOPPED";
                 }
+                if (onlyBooked()) {
+                    // Said by the server: the doctor and the time are those of the draft itself.
+                    save(summaries.get(BOOKING), List.of(), false, false, false);
+                    return null;
+                }
                 if (remaining().compareTo(SHORTEST_MODEL_CALL) < 0) {
                     return finishEarly("TIMEOUT");
                 }
@@ -137,11 +142,6 @@ public class AgentTurnRunner {
                 }
                 if (!use(step)) {
                     return "STOPPED";
-                }
-                if (onlyBooked()) {
-                    // Said by the server: the doctor and the time are those of the draft itself.
-                    save(summaries.get(BOOKING), List.of(), false, false, false);
-                    return null;
                 }
             }
         }
