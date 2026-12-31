@@ -4,6 +4,8 @@ import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
 import com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest;
 import com.medicare.backend.features.aichat.dto.response.ChatV2GatewayResponse;
+import com.medicare.backend.features.careagent.agent.gateway.AgentStepRequest;
+import com.medicare.backend.features.careagent.agent.gateway.AgentStepResponse;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -33,6 +35,7 @@ public class AiGatewayClient {
     private static final String TAG_OUTCOME = "outcome";
     private static final String OPERATION_CHAT = "chat";
     private static final String OPERATION_CHAT_V2 = "chat_v2";
+    private static final String OPERATION_AGENT_STEP = "agent_step";
     private static final String OPERATION_OCR = "ocr";
     private static final String OUTCOME_SUCCESS = "success";
     private static final String OUTCOME_CONFIGURATION_ERROR = "configuration_error";
@@ -72,6 +75,11 @@ public class AiGatewayClient {
         return post(OPERATION_CHAT_V2, "/ai/chat", request, ChatV2GatewayResponse.class, true);
     }
 
+    /** One agent step. The caller owns the turn's time budget, so it passes how long this step may take. */
+    public AgentStepResponse agentStep(AgentStepRequest request, Duration timeout) {
+        return post(OPERATION_AGENT_STEP, "/ai/agent/step", request, AgentStepResponse.class, true, timeout);
+    }
+
     public StructuredOcrMedicationPayloadDto parseMedicine(String rawText) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("raw_text", rawText);
@@ -83,11 +91,18 @@ public class AiGatewayClient {
     }
 
     private <T> T post(
+            String operation, String path, Object payload, Class<T> responseType, boolean strictResponse) {
+        return post(operation, path, payload, responseType, strictResponse,
+                Duration.ofMillis(Math.max(timeoutMs, 1000)));
+    }
+
+    private <T> T post(
             String operation,
             String path,
             Object payload,
             Class<T> responseType,
-            boolean strictResponse) {
+            boolean strictResponse,
+            Duration timeout) {
         Timer.Sample sample = null;
         String outcome = OUTCOME_ERROR;
         try {
@@ -101,7 +116,6 @@ public class AiGatewayClient {
                 throw new UpstreamServiceException("Dịch vụ AI chưa được cấu hình.");
             }
 
-            Duration timeout = Duration.ofMillis(Math.max(timeoutMs, 1000));
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(normalizedBaseUrl() + path))
                     .timeout(timeout)
