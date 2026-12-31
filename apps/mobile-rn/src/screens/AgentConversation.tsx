@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -99,6 +100,7 @@ export function AgentConversation({
   function ask(question: string) {
     if (!question.trim() || isRunning) return;
     scrollsToTurn.current = true;
+    Keyboard.dismiss(); // A draft and its button need the whole screen.
     agent.send(question);
     setText('');
   }
@@ -216,7 +218,10 @@ export function AgentConversation({
         onContentSizeChange={() => {
           // The question stays on top, so the answer reads from its start.
           if (!scrollsToTurn.current) return;
-          list.current?.scrollTo({ y: lastTurnTop.current, animated: true });
+          list.current?.scrollTo({
+            y: Math.max(0, lastTurnTop.current - spacing.sm),
+            animated: true,
+          });
         }}
         onScrollBeginDrag={() => {
           scrollsToTurn.current = false;

@@ -880,6 +880,7 @@ export function OcrScreen({
             colors={colors}
             label="Hỏi trợ lý về đơn này"
             variant="link"
+            fillsRow
             onPress={() => onAskAgent(check.draft!.id)}
           />
         ) : null}

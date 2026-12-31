@@ -168,20 +168,26 @@ export function CareAgentScreen({
               },
             ]}
           >
-            <CareButton
-              colors={colors}
-              label="Hỏi chung"
-              accessibilityLabel="Hỏi chung, không dùng hồ sơ"
-              variant="link"
-              onPress={onOpenGeneral}
-            />
-            <CareButton
-              colors={colors}
-              label="Dừng dùng hồ sơ"
-              accessibilityLabel="Dừng dùng hồ sơ và thu hồi quyền"
-              variant="link"
-              onPress={stopUsingProfile}
-            />
+            <View style={styles.link}>
+              <CareButton
+                colors={colors}
+                label="Hỏi chung"
+                accessibilityLabel="Hỏi chung, không dùng hồ sơ"
+                variant="link"
+                fillsRow
+                onPress={onOpenGeneral}
+              />
+            </View>
+            <View style={styles.link}>
+              <CareButton
+                colors={colors}
+                label="Dừng dùng hồ sơ"
+                accessibilityLabel="Dừng dùng hồ sơ và thu hồi quyền"
+                variant="link"
+                fillsRow
+                onPress={stopUsingProfile}
+              />
+            </View>
           </View>
           <AgentConversation
             colors={colors}
@@ -245,11 +251,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   links: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     columnGap: spacing.md,
     paddingHorizontal: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // Android clips a label that sizes its own button.
+  link: { flex: 1 },
   message: { padding: spacing.md, gap: spacing.sm },
   body: typography.body,
 });

@@ -107,14 +107,14 @@ export function AgentDraftCard({
   }
   if (isSuperseded && !isSent) {
     return (
-      <CareNotice colors={colors} tone="neutral">
+      <CareNotice colors={colors} tone="plain">
         Phiếu này đã được thay bằng phiếu mới bên dưới.
       </CareNotice>
     );
   }
   if (draft.status !== 'PENDING') {
     return (
-      <CareNotice colors={colors} tone="neutral">
+      <CareNotice colors={colors} tone="plain">
         Phiếu này không còn dùng được. Bạn nhờ trợ lý soạn lại nhé.
       </CareNotice>
     );

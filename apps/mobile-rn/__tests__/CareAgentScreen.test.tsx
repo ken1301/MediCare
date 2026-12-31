@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState, Keyboard, Linking } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { getActionDraft } from '../src/api/actionDrafts';
 import {
@@ -367,6 +367,13 @@ describe('conversation', () => {
     expect(
       text().split('Phiếu này đã được thay bằng phiếu mới bên dưới.'),
     ).toHaveLength(2);
+  });
+
+  it('puts the keyboard away so that the answer has room', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    await render();
+    await ask('Đặt khám chiều mai');
+    expect(dismiss).toHaveBeenCalled();
   });
 
   it('offers to send again after an error', async () => {

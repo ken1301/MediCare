@@ -126,7 +126,7 @@ export function AgentConsent({
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.content}>
         {notice ? (
-          <CareNotice colors={colors} tone="neutral">
+          <CareNotice colors={colors} tone="plain">
             {notice}
           </CareNotice>
         ) : null}
@@ -158,6 +158,7 @@ export function AgentConsent({
             colors={colors}
             label="Chính sách riêng tư"
             variant="link"
+            fillsRow
             onPress={() =>
               Linking.openURL(capabilities.privacyPolicyUrl!).catch(() => {})
             }
