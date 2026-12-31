@@ -47,6 +47,7 @@ public class AgentTurnRunner {
     /** The AI service gives up slightly earlier, so its own error arrives before ours. */
     private static final Duration NETWORK_MARGIN = Duration.ofMillis(500);
     private static final int MAX_FOLLOW_UPS = 3;
+    private static final int MAX_MESSAGE = 4000;
     private static final String UNFINISHED = "Mình chưa làm xong phần còn lại.";
 
     private final AiChatPolicyService policy;
@@ -113,6 +114,8 @@ public class AgentTurnRunner {
             doctors = new DoctorRefs(store.get(runId, user.getId()).getDoctorIds());
             List<ChatV2HistoryTurn> earlier = history.turns(sessionId, doctors);
             String message = history.hideDoctors(question, doctors);
+            // Hiding a phone number or a name can make the text longer than the AI service accepts.
+            message = message.substring(0, Math.min(message.length(), MAX_MESSAGE));
             while (true) {
                 AgentToolContext context = stillAllowed();
                 if (!store.advance(runId, AgentRunStore.THINKING, steps, doctors.ids())) {
