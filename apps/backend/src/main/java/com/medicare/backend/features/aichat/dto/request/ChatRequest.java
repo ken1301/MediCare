@@ -26,6 +26,7 @@ public class ChatRequest {
         return switch (mode) {
             case GENERAL -> profileId == null;
             case PROFILE -> profileId != null && profileId > 0;
+            case AGENT -> false;
         };
     }
 }

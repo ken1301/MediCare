@@ -36,7 +36,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -50,37 +49,17 @@ public class AiChatController {
     private final AiChatConsentService consentService;
     private final com.medicare.backend.features.aichat.service.AiChatKnowledgeBase knowledgeBase;
     private final com.medicare.backend.features.aichat.service.AiChatFeedbackService feedbackService;
-
-    @Value("${app.features.ai-chat-enabled:false}")
-    private boolean aiChatEnabled;
-
-    @Value("${app.ai.chat.v2-compatible:false}")
-    private boolean pythonChatV2Compatible;
-
-    @Value("${app.ai.chat.disclosures-approved:false}")
-    private boolean disclosuresApproved;
-
-    @Value("${app.ai.chat.provider:}")
-    private String provider;
-
-    @Value("${app.ai.chat.region:}")
-    private String region;
-
-    @Value("${app.ai.chat.retention:}")
-    private String retention;
-
-    @Value("${app.ai.chat.privacy-policy-url:}")
-    private String privacyPolicyUrl;
+    private final com.medicare.backend.features.aichat.service.AiChatReadiness readiness;
 
     @Value("${app.ai.chat.notice-version:ai-chat-notice.v1}")
     private String noticeVersion = "ai-chat-notice.v1";
 
     @GetMapping("/capabilities")
     public ApiResponse<AiChatCapabilitiesResponse> getCapabilities() {
-        boolean enabled = isAiChatReady();
+        boolean enabled = readiness.isReady();
         AiChatCapabilitiesResponse capabilities = enabled
                 ? new AiChatCapabilitiesResponse(true, noticeVersion, List.of(ChatMode.GENERAL, ChatMode.PROFILE),
-                        provider.trim(), region.trim(), retention.trim(), privacyPolicyUrl.trim())
+                        readiness.provider(), readiness.region(), readiness.retention(), readiness.privacyPolicyUrl())
                 : new AiChatCapabilitiesResponse(false, noticeVersion, List.of(), null, null, null, null);
         return ApiResponse.success(capabilities);
     }
@@ -148,32 +127,8 @@ public class AiChatController {
     }
 
     private void ensureAiChatReady() {
-        if (!isAiChatReady()) {
+        if (!readiness.isReady()) {
             throw new BadRequestException("Dịch vụ AI chat tạm thời chưa sẵn sàng. Vui lòng thử lại sau.");
         }
-    }
-
-    private boolean isAiChatReady() {
-        // Every switch defaults to off; the prod profile pins them off as well.
-        return aiChatEnabled
-                && pythonChatV2Compatible
-                && disclosuresApproved
-                && hasApprovedDisclosureConfiguration();
-    }
-
-    private boolean hasApprovedDisclosureConfiguration() {
-        if (isBlank(provider) || isBlank(region) || isBlank(retention) || isBlank(privacyPolicyUrl)) {
-            return false;
-        }
-        try {
-            URI uri = URI.create(privacyPolicyUrl.trim());
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null;
-        } catch (IllegalArgumentException invalidUrl) {
-            return false;
-        }
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }

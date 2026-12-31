@@ -20,4 +20,16 @@ public class AsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    /** Each care agent turn holds a thread for up to 25 seconds; beyond the queue the app is told to wait. */
+    @Bean(name = "agentRunExecutor")
+    public Executor agentRunExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(20);
+        executor.setThreadNamePrefix("care-agent-");
+        executor.initialize();
+        return executor;
+    }
 }

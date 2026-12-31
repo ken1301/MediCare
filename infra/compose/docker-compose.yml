@@ -163,6 +163,7 @@ services:
       AI_BASE_URL: ${AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/models}
       AI_MODEL_CHAT: ${AI_MODEL_CHAT:-gemini-2.5-flash}
       AI_MODEL_OCR: ${AI_MODEL_OCR:-gemini-2.5-flash}
+      AI_MODEL_AGENT: ${AI_MODEL_AGENT:-}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
       AI_MAX_RETRIES: ${AI_MAX_RETRIES:-2}
       AI_PROVIDER_ATTEMPT_TIMEOUT_MS: ${AI_PROVIDER_ATTEMPT_TIMEOUT_MS:-${AI_TIMEOUT_MS:-4000}}

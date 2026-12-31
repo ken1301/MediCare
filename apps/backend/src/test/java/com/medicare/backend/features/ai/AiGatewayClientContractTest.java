@@ -4,6 +4,9 @@ import com.medicare.backend.core.exception.UpstreamServiceException;
 import com.medicare.backend.features.aichat.dto.request.ChatV2GatewayRequest;
 import com.medicare.backend.features.aichat.dto.response.ChatV2GatewayResponse;
 import com.medicare.backend.features.aichat.dto.response.ChatResponse;
+import com.medicare.backend.features.careagent.agent.gateway.AgentStepRequest;
+import com.medicare.backend.features.careagent.agent.gateway.AgentStepResponse;
+import com.medicare.backend.features.careagent.agent.gateway.AgentToolExchange;
 import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPayloadDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -298,6 +302,60 @@ class AiGatewayClientContractTest {
 
         assertThat(brokenMetricClient.chat("private prompt", null).getReply()).isEqualTo("ok");
         assertThat(requestCount).hasValue(1);
+    }
+
+    @Test
+    void agentStepSendsToolNamesAndRemainingTime() throws Exception {
+        respond("/ai/agent/step", 200, """
+                {"type":"tool","tool":"get_dose_history","arguments":{"days":7}}
+                """);
+
+        AgentStepResponse step = client("service-secret").agentStep(agentRequest(), Duration.ofSeconds(3));
+
+        JsonNode body = objectMapper.readTree(capturedRequest.get().body());
+        assertThat(capturedRequest.get().authorization()).isEqualTo("Bearer service-secret");
+        assertThat(body.get("schemaVersion").asText()).isEqualTo("agent.v1");
+        assertThat(body.get("tools").get(0).asText()).isEqualTo("get_dose_history");
+        assertThat(body.get("timeoutMs").asLong()).isEqualTo(2500);
+        assertThat(body.get("toolResults").get(0).get("data").get("code").asText()).isEqualTo("INVALID_ARGUMENTS");
+        assertThat(step.wantsTool()).isTrue();
+        assertThat(step.arguments()).containsEntry("days", 7);
+        assertMetric("agent_step", "success");
+    }
+
+    @Test
+    void agentStepRejectsUnknownFields() {
+        respond("/ai/agent/step", 200, "{\"type\":\"answer\",\"reply\":\"x\",\"debug\":\"private\"}");
+
+        assertThatThrownBy(() -> client("service-secret").agentStep(agentRequest(), Duration.ofSeconds(3)))
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasMessageNotContaining("private");
+    }
+
+    @Test
+    void agentStepStopsAtItsOwnTimeout() {
+        server.createContext("/ai/agent/step", exchange -> {
+            try {
+                Thread.sleep(1500);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+
+        // The client-wide timeout is 3 s; the step must give up after its own 300 ms.
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> client("service-secret").agentStep(agentRequest(), Duration.ofMillis(300)))
+                .isInstanceOf(UpstreamServiceException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(1400));
+        assertMetric("agent_step", "timeout");
+    }
+
+    private AgentStepRequest agentRequest() {
+        return new AgentStepRequest(AgentStepRequest.SCHEMA_VERSION, "Câu hỏi synthetic", "2026-12-31", "Thứ Năm",
+                List.of("get_dose_history"), false, false, 2500, List.of(),
+                List.of(new AgentToolExchange("get_dose_history", java.util.Map.of("days", 99), false,
+                        java.util.Map.of("code", "INVALID_ARGUMENTS"))));
     }
 
     private AiGatewayClient client(String serviceToken) {

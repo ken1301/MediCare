@@ -43,7 +43,7 @@ public class AiChatPolicyService {
 
         HealthProfile profile = null;
         AiChatConsent profileConsent = null;
-        if (mode == ChatMode.PROFILE) {
+        if (mode.needsProfile()) {
             profile = requireGrantableProfile(user, profileId);
             Long profileFamilyId = profile.getFamily() == null ? null : profile.getFamily().getId();
             if (familyId != null && profileFamilyId != null && !familyId.equals(profileFamilyId)) {
@@ -53,7 +53,7 @@ public class AiChatPolicyService {
                 familyId = profileFamilyId;
             }
             profileConsent = findActiveConsent(
-                    user.getId(), AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT, profileId, familyId);
+                    user.getId(), profilePurpose(mode), profileId, familyId);
             if (profileConsent.getDataCategories() == null || profileConsent.getDataCategories().isEmpty()) {
                 throw new AccessDeniedException("Profile AI consent is required");
             }
@@ -117,9 +117,15 @@ public class AiChatPolicyService {
             throw new BadRequestException("Chat mode is required");
         }
         if ((mode == ChatMode.GENERAL && profileId != null)
-                || (mode == ChatMode.PROFILE && (profileId == null || profileId <= 0))) {
+                || (mode.needsProfile() && (profileId == null || profileId <= 0))) {
             throw new BadRequestException("Chat mode and profile scope do not match");
         }
+    }
+
+    private AiChatConsentPurpose profilePurpose(ChatMode mode) {
+        return mode == ChatMode.AGENT
+                ? AiChatConsentPurpose.AI_AGENT_ASSIST
+                : AiChatConsentPurpose.AI_CHAT_PROFILE_CONTEXT;
     }
 
     private HealthProfile requireGrantableProfile(User user, Long profileId) {

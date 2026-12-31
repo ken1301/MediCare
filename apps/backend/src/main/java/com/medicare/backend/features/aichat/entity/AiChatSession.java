@@ -56,4 +56,8 @@ public class AiChatSession extends BaseEntity {
 
     @Column(name = "notice_version", length = 80)
     private String noticeVersion;
+
+    /** The reviewed prescription an AGENT session may turn into a new draft. */
+    @Column(name = "agent_prescription_draft_id")
+    private Long agentPrescriptionDraftId;
 }

@@ -93,6 +93,7 @@ def call_structured_response(
     user_input: str,
     schema_name: str,
     schema: dict[str, Any],
+    total_timeout_ms: int | None = None,
 ) -> dict[str, Any]:
     if not isinstance(user_input, str):
         raise AiProviderError("user_input must be a string.")
@@ -150,6 +151,8 @@ def call_structured_response(
         getattr(settings, "ai_timeout_ms", 4000),
     )
     total_ms = getattr(settings, "ai_provider_total_timeout_ms", 13000)
+    if total_timeout_ms is not None:
+        total_ms = min(total_ms, total_timeout_ms)
     per_attempt_seconds = max(0.001, per_attempt_ms / 1000.0)
     deadline = time.monotonic() + max(0.001, total_ms / 1000.0)
 

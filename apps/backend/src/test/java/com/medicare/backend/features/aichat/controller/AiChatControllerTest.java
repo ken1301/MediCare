@@ -54,6 +54,10 @@ class AiChatControllerTest {
             new com.medicare.backend.features.aichat.service.AiChatKnowledgeBase(
                     new com.fasterxml.jackson.databind.ObjectMapper());
 
+    @org.mockito.Spy
+    private com.medicare.backend.features.aichat.service.AiChatReadiness readiness =
+            new com.medicare.backend.features.aichat.service.AiChatReadiness();
+
     @InjectMocks
     private AiChatController aiChatController;
 
@@ -90,19 +94,19 @@ class AiChatControllerTest {
         assertEquals(null, capabilities.retention());
         assertEquals(null, capabilities.privacyPolicyUrl());
 
-        ReflectionTestUtils.setField(aiChatController, "aiChatEnabled", true);
-        ReflectionTestUtils.setField(aiChatController, "pythonChatV2Compatible", true);
-        ReflectionTestUtils.setField(aiChatController, "disclosuresApproved", true);
-        ReflectionTestUtils.setField(aiChatController, "provider", "approved-provider");
-        ReflectionTestUtils.setField(aiChatController, "region", "approved-region");
-        ReflectionTestUtils.setField(aiChatController, "retention", "approved-retention");
-        ReflectionTestUtils.setField(aiChatController, "privacyPolicyUrl", "http://example.test/privacy");
+        ReflectionTestUtils.setField(readiness, "aiChatEnabled", true);
+        ReflectionTestUtils.setField(readiness, "pythonChatV2Compatible", true);
+        ReflectionTestUtils.setField(readiness, "disclosuresApproved", true);
+        ReflectionTestUtils.setField(readiness, "provider", "approved-provider");
+        ReflectionTestUtils.setField(readiness, "region", "approved-region");
+        ReflectionTestUtils.setField(readiness, "retention", "approved-retention");
+        ReflectionTestUtils.setField(readiness, "privacyPolicyUrl", "http://example.test/privacy");
 
         AiChatCapabilitiesResponse insecurePolicyUrl = aiChatController.getCapabilities().getData();
         assertFalse(insecurePolicyUrl.featureEnabled());
         assertTrue(insecurePolicyUrl.availableModes().isEmpty());
 
-        ReflectionTestUtils.setField(aiChatController, "privacyPolicyUrl", "https://example.test/privacy");
+        ReflectionTestUtils.setField(readiness, "privacyPolicyUrl", "https://example.test/privacy");
 
         AiChatCapabilitiesResponse ready = aiChatController.getCapabilities().getData();
         assertTrue(ready.featureEnabled());
@@ -127,7 +131,7 @@ class AiChatControllerTest {
 
     @Test
     void sendMessage_remainsUnavailableWhenOnlyTheFeatureFlagIsSet() {
-        ReflectionTestUtils.setField(aiChatController, "aiChatEnabled", true);
+        ReflectionTestUtils.setField(readiness, "aiChatEnabled", true);
 
         ChatRequest request = new ChatRequest();
         request.setMessage("Xin chao");
@@ -148,7 +152,7 @@ class AiChatControllerTest {
 
     @Test
     void consentGrantCannotBeCollectedBeforeChatV2IsReady() {
-        ReflectionTestUtils.setField(aiChatController, "aiChatEnabled", true);
+        ReflectionTestUtils.setField(readiness, "aiChatEnabled", true);
 
         assertThrows(BadRequestException.class,
                 () -> aiChatController.grantConsent("consent-key", new AiChatConsentGrantRequest()));
@@ -222,6 +226,17 @@ class AiChatControllerTest {
         generalWithProfile.setMode(ChatMode.GENERAL);
         generalWithProfile.setProfileId(42L);
         assertTrue(validator.validate(generalWithProfile).stream()
+                .anyMatch(v -> v.getPropertyPath().toString().equals("modeProfileBindingValid")));
+    }
+
+    @Test
+    void chatSendRejectsAgentMode() {
+        ChatRequest agent = new ChatRequest();
+        agent.setMessage("Xin chao");
+        agent.setMode(ChatMode.AGENT);
+        agent.setProfileId(42L);
+
+        assertTrue(validator.validate(agent).stream()
                 .anyMatch(v -> v.getPropertyPath().toString().equals("modeProfileBindingValid")));
     }
 }

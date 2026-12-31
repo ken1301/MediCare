@@ -117,3 +117,44 @@ Trong `GENERAL`, `profileContext` phải là `null` hoặc không có; AI servic
 - `chat.v1` và `consentGiven` đang tồn tại trong BE/Python. Phát triển V2 sau flag; không chấp nhận `consentGiven=true` như grant V2. Sau khi RN V2 hoạt động, loại field cũ qua migration có kiểm thử; không mở endpoint v1 cho dữ liệu thật.
 - Các session cũ không có `mode`/`profileId`: gắn `LEGACY` và chỉ hiển thị/cho xóa theo policy riêng, **không** dùng làm prompt V2 và không coi là GENERAL tự động. Local synthetic có thể dọn dữ liệu test bằng migration/routine có phạm vi rõ.
 - Không thay OCR consent hoặc `/ai/ocr/...`; mọi thay đổi ở AI Chat chỉ thuộc namespace chat.
+
+## Trợ lý chăm sóc (`agent.v1`)
+
+Mode thứ ba của phiên chat là `AGENT`. Nó chỉ đi qua `/agent/*`; `POST /chat/send` từ chối mode này. Khác `PROFILE`, trợ lý không nhận sẵn hồ sơ mà xin từng công cụ, và BE quyết định có chạy hay không.
+
+**Đồng ý.** Cần cả `AI_CHAT_MESSAGE_PROCESSING` và `AI_AGENT_ASSIST` cho đúng hồ sơ. `AI_AGENT_ASSIST` cần ít nhất một nhóm dữ liệu và nhận thêm hai nhóm riêng: `MEDICATION_LOG` (nhật ký uống thuốc) và `DOCTOR_AVAILABILITY` (tìm bác sĩ, soạn phiếu khám). Thu hồi grant làm phiên mất hiệu lực và lượt đang chạy dừng ở bước kế tiếp.
+
+**Cờ.** Cần `APP_FEATURE_CARE_AGENT_ENABLED` và đủ điều kiện sẵn sàng của AI chat; thiếu một trong hai thì cả ba endpoint trả 404.
+
+| Endpoint | Tác dụng | Thành công |
+|---|---|---|
+| `POST /agent/messages` | Nhận câu hỏi và chạy nền. Bắt buộc `X-Idempotency-Key`; gửi lại cùng khóa trả đúng lượt cũ. | 202 |
+| `GET /agent/runs/{id}` | Tiến độ hoặc kết quả của một lượt. | 200 |
+| `POST /agent/runs/{id}/cancel` | Dừng lượt; câu trả lời đến muộn bị bỏ. | 200 |
+
+Chỉ vai trò `USER`. Body gửi: `message` (≤ 4.000 ký tự), `profileId`, `conversationId?`, `prescriptionDraftId?` (bản nháp đơn đã rà, đang chờ xác nhận).
+
+```json
+{
+  "runId": 12, "conversationId": 9001,
+  "status": "COMPLETED", "stage": null,
+  "reply": "Hôm nay còn Paracetamol 1 viên lúc 20:00.",
+  "followUpQuestions": ["Lịch ngày mai có gì?"],
+  "needsDoctor": false, "needsEmergency": false, "incomplete": false,
+  "draftIds": [], "errorCode": null
+}
+```
+
+- `status`: `RUNNING`, `COMPLETED`, `FAILED`, `CANCELLED`. Khi đang chạy, `stage` là `THINKING` hoặc tên công cụ.
+- `errorCode`: `AI_UNAVAILABLE`, `TIMEOUT`, `CONSENT_REVOKED`, `ACCESS_LOST`, `BUSY`, `INTERRUPTED`, `INTERNAL`.
+- `incomplete: true`: hết thời gian hoặc AI lỗi giữa chừng; `reply` chỉ gồm những gì công cụ đã tìm được.
+- `draftIds` là bản nháp chờ xác nhận. Chỉ `POST /action-drafts/{id}/confirm` do người dùng bấm mới lưu lịch thuốc hoặc gửi yêu cầu khám.
+- Lỗi khi gửi: 400 thiếu khóa hoặc đơn không còn chờ; 403 thiếu đồng ý hoặc quyền; 409 lượt trước chưa xong, khóa đã dùng cho nội dung khác, hoặc phiên hết hiệu lực; 429 hết lượt; 503 quá tải.
+
+**Khẩn cấp** được kiểm ở BE trước hạn mức và trước AI. Lượt trả về ngay ở trạng thái `COMPLETED` với `needsEmergency: true`, đồng thời dừng lượt đang chạy của phiên. Nếu chính mô hình nhận ra dấu hiệu nguy hiểm, BE thay cả câu trả lời bằng lời cảnh báo gọi 115 cố định.
+
+**Giới hạn mỗi lượt:** 4 lần gọi công cụ, 25 giây, tham số sai được sửa một lần. Quyền và đồng ý được kiểm lại trước mỗi lần gọi AI, mỗi công cụ và trước khi lưu câu trả lời.
+
+**BE → AI service:** `POST /ai/agent/step`, mỗi lần đúng một bước: gọi một công cụ hoặc trả lời. AI service không giữ trạng thái. Payload không có mã hồ sơ, tên người bệnh, tên bác sĩ hay mã bản nháp; bác sĩ được gọi là `doctor_1`, `doctor_2` và BE thay lại tên trước khi trả cho app. Sáu công cụ: `get_medication_schedule`, `get_dose_history`, `find_doctor_slots`, `check_prescription`, `prepare_medication_draft`, `prepare_booking_draft`.
+
+**Lớp kiểm câu trả lời ở BE:** liều chỉ được giữ khi công cụ vừa trả đúng liều đó cho đúng thuốc đang nhắc; câu đổi/ngưng thuốc và chẩn đoán bị thay bằng lời khuyên hỏi bác sĩ; câu "đã lưu", "đã đặt lịch" bị thay khi người dùng chưa xác nhận. `agent_runs` chỉ lưu tên công cụ, kết quả thành/lỗi, thời gian và mã lỗi.
