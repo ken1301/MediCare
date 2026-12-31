@@ -29,6 +29,8 @@ import {
   type MediCareColors,
 } from '../theme/tokens';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
+import { CollapsedBookingRow } from '../components/CollapsedBookingRow';
+import { shortVietnamDate } from './bookingTime';
 import { formatDisplayDate } from './localCalendarDate';
 
 export function MessagesScreen({
@@ -310,6 +312,7 @@ export function MessagesScreen({
             <BookingSection
               bookings={ended}
               colors={colors}
+              folded={role === 'USER'}
               heading="Đã kết thúc"
               role={role}
               onOpen={onOpenConsultation}
@@ -351,18 +354,22 @@ export function MessagesScreen({
 function BookingSection({
   bookings,
   colors,
+  folded = false,
   heading,
   role,
   onOpen,
 }: {
   bookings: Booking[];
   colors: MediCareColors;
+  /** One row per request; tapping opens its history or its details. */
+  folded?: boolean;
   heading: string;
   role: AuthSession['user']['role'];
   onOpen: (booking: Booking) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const compactBookingCard = width <= 380 || (fontScale >= 1.3 && width <= 480);
+  const [openId, setOpenId] = useState<number | null>(null);
   if (!bookings.length) return null;
   return (
     <View style={styles.section}>
@@ -411,6 +418,55 @@ function BookingSection({
         ]
           .filter(Boolean)
           .join('. ');
+        const isOpen = openId === booking.id;
+        const row = folded ? (
+          <View style={[styles.foldedRow, cardSurface(colors)]}>
+            <CollapsedBookingRow
+              colors={colors}
+              title={`BS. ${name}`}
+              meta={[
+                booking.healthProfileName,
+                shortVietnamDate(booking.scheduledAt || booking.createdAt),
+                topic,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              status={status}
+              statusColor={bookingStatusColor(booking, colors)}
+              isOpen={canOpen ? undefined : isOpen}
+              hint={
+                canOpen
+                  ? 'Mở lịch sử tư vấn'
+                  : isOpen
+                  ? 'Thu gọn chi tiết'
+                  : 'Xem chi tiết'
+              }
+              onPress={() =>
+                canOpen
+                  ? onOpen(booking)
+                  : setOpenId(isOpen ? null : booking.id)
+              }
+            />
+            {isOpen && !canOpen ? (
+              <View style={styles.foldedDetails}>
+                {[context, time, topic ? `Chủ đề · ${topic}` : null]
+                  .filter(Boolean)
+                  .map(line => (
+                    <Text
+                      key={line}
+                      style={[
+                        styles.bookingDetail,
+                        { color: colors.textSecondary },
+                      ]}
+                    >
+                      {line}
+                    </Text>
+                  ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null;
+        if (row) return <React.Fragment key={booking.id}>{row}</React.Fragment>;
         return (
           <Pressable
             key={booking.id}
@@ -621,6 +677,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  foldedRow: { paddingHorizontal: spacing.md },
+  foldedDetails: { gap: spacing.xxs, paddingBottom: spacing.sm },
   threadRow: {
     minHeight: 64,
     borderRadius: radius.sm,

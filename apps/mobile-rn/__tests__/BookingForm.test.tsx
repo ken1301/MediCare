@@ -5,6 +5,7 @@ import {
   getBookingCapacity,
   getDoctors,
   getPatientBookings,
+  type Booking,
 } from '../src/api/booking';
 import { BookingScreen } from '../src/screens/BookingScreen';
 import {
@@ -296,4 +297,170 @@ it('reuses a key after a lost response, separates edits and ignores concurrent t
   expect(ids[0]).toBe(ids[1]);
   expect(ids[2]).not.toBe(ids[1]);
   await ReactTestRenderer.act(async () => view.unmount());
+});
+
+describe('booking with fewer taps', () => {
+  const doctors = [
+    { id: 4, email: 'a@x.test', fullName: 'BS. Trần Minh', specialty: 'Nhi' },
+    { id: 5, email: 'b@x.test', fullName: 'BS. Lê Hoa', specialty: 'Nội' },
+  ];
+  const visit = (overrides: Partial<Booking>): Booking => ({
+    id: 1,
+    patientId: 1,
+    patientFullName: 'Chị Lan',
+    doctorId: 4,
+    healthProfileId: 7,
+    requestType: 'ONLINE_CHAT',
+    status: 'COMPLETED',
+    note: 'x',
+    createdAt: '2026-12-01T00:00:00Z',
+    ...overrides,
+  });
+  const screen = (profileId: number, initialDoctorId?: number) => (
+    <BookingScreen
+      accessToken="t"
+      colors={getColors('light')}
+      canEdit
+      role="USER"
+      profileId={profileId}
+      startWithRequest
+      initialDoctorId={initialDoctorId}
+      onBack={jest.fn()}
+      onOpenConsultation={jest.fn()}
+    />
+  );
+  async function open(
+    bookings: Booking[],
+    profileId = 7,
+    initialDoctorId?: number,
+  ) {
+    jest.mocked(getDoctors).mockResolvedValue(page(doctors));
+    jest.mocked(getPatientBookings).mockResolvedValue(page(bookings));
+    jest.mocked(createBooking).mockResolvedValue({} as never);
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(screen(profileId, initialDoctorId));
+    });
+    return renderer;
+  }
+  const isPicked = (
+    renderer: ReactTestRenderer.ReactTestRenderer,
+    name: string,
+  ) =>
+    renderer.root
+      .findAllByProps({ accessibilityLabel: `Chọn bác sĩ ${name}` })
+      .some(node => node.props.accessibilityState?.selected);
+  const reason = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+    renderer.root.findByProps({ accessibilityLabel: 'Lý do khám *' }).props;
+
+  it('sends a repeat visit without typing or picking the doctor', async () => {
+    const renderer = await open([
+      visit({ id: 1, doctorId: 4, createdAt: '2026-12-01T00:00:00Z' }),
+      visit({ id: 2, doctorId: 5, createdAt: '2026-12-10T00:00:00Z' }),
+    ]);
+    const day = upcomingDays()[0];
+    await press(renderer, `Chọn ngày ${day.label}`);
+    await press(renderer, 'Chọn giờ 09:00');
+    await press(renderer, 'Thêm lý do Tái khám');
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+    expect(createBooking).toHaveBeenCalledWith(
+      't',
+      expect.objectContaining({
+        doctorId: 5,
+        healthProfileId: 7,
+        note: 'Tái khám',
+        preferredTimeNote: `${day.label} · 09:00`,
+      }),
+    );
+  });
+
+  it('never fills in a date or time by itself', async () => {
+    const renderer = await open([visit({})]);
+    await press(renderer, 'Thêm lý do Tái khám');
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+    expect(
+      jest.mocked(createBooking).mock.calls[0][1].preferredTimeNote,
+    ).toBeUndefined();
+  });
+
+  it('only uses the visits of the selected person', async () => {
+    const renderer = await open([
+      visit({ id: 1, doctorId: 4, healthProfileId: 7 }),
+      visit({
+        id: 2,
+        doctorId: 5,
+        healthProfileId: 8,
+        createdAt: '2026-12-10T00:00:00Z',
+      }),
+    ]);
+    expect(isPicked(renderer, 'BS. Trần Minh')).toBe(true);
+    await ReactTestRenderer.act(async () => renderer.update(screen(8)));
+    expect(isPicked(renderer, 'BS. Lê Hoa')).toBe(true);
+    await ReactTestRenderer.act(async () => renderer.update(screen(9)));
+    expect(isPicked(renderer, 'BS. Trần Minh')).toBe(false);
+    expect(isPicked(renderer, 'BS. Lê Hoa')).toBe(false);
+  });
+
+  it('skips doctors who declined or never answered', async () => {
+    const renderer = await open([
+      visit({ id: 1, doctorId: 4 }),
+      visit({
+        id: 2,
+        doctorId: 5,
+        status: 'REJECTED',
+        createdAt: '2026-12-10T00:00:00Z',
+      }),
+      visit({
+        id: 3,
+        doctorId: 5,
+        status: 'PENDING',
+        createdAt: '2026-12-11T00:00:00Z',
+      }),
+    ]);
+    expect(isPicked(renderer, 'BS. Trần Minh')).toBe(true);
+  });
+
+  it('keeps a doctor chosen elsewhere', async () => {
+    const renderer = await open([visit({ doctorId: 4 })], 7, 5);
+    expect(isPicked(renderer, 'BS. Lê Hoa')).toBe(true);
+  });
+
+  it('adds suggestions around typed text and removes only its own words', async () => {
+    const renderer = await open([]);
+    await ReactTestRenderer.act(async () =>
+      reason(renderer).onChangeText('Bé ho nhiều về đêm'),
+    );
+    await press(renderer, 'Thêm lý do Ho, sốt');
+    expect(reason(renderer).value).toBe('Bé ho nhiều về đêm. Ho, sốt');
+    await press(renderer, 'Bỏ lý do Ho, sốt');
+    expect(reason(renderer).value).toBe('Bé ho nhiều về đêm');
+  });
+
+  it('shows four days and takes any other from the date picker', async () => {
+    const renderer = await open([visit({})]);
+    const days = upcomingDays(new Date(), 12);
+    expect(
+      renderer.root.findAllByProps({
+        accessibilityLabel: `Chọn ngày ${days[4].label}`,
+      }),
+    ).toHaveLength(0);
+    const picker = renderer.root.find(
+      node =>
+        node.props.label === 'Chọn ngày khác' &&
+        typeof node.props.onChange === 'function',
+    );
+    await press(renderer, 'Khám tại cơ sở');
+    await press(renderer, 'Chọn giờ 14:00');
+    await ReactTestRenderer.act(async () => picker.props.onChange(days[9].key));
+    expect(getBookingCapacity).toHaveBeenCalledWith('t', 4, days[9].key);
+    await press(renderer, 'Thêm lý do Khám định kỳ');
+    await press(renderer, 'Gửi yêu cầu tư vấn');
+    expect(createBooking).toHaveBeenCalledWith(
+      't',
+      expect.objectContaining({
+        preferredTimeNote: `${days[9].label} · 14:00`,
+        preferredAt: preferredAtFromDayAndTime(days[9], '14:00'),
+      }),
+    );
+  });
 });

@@ -39,8 +39,8 @@ const patientTabs: TabSpec[] = [
   },
   {
     key: 'messages',
-    label: 'Khám bệnh',
-    compactLabel: 'Khám\nbệnh',
+    label: 'Tư vấn',
+    compactLabel: 'Tư\nvấn',
     glyph: 'calendar',
   },
   {

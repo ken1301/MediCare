@@ -51,6 +51,8 @@ type Props = {
   placeholder?: string;
   keyboardType?: 'numeric';
   maxLength?: number;
+  /** Shows the trigger as a small chip with this text among other chips. */
+  chip?: { text: string; selected: boolean };
 };
 
 export type PickerShortcutHandle = {
@@ -80,6 +82,7 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
       placeholder,
       keyboardType,
       maxLength,
+      chip,
     },
     ref,
   ) {
@@ -142,19 +145,30 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
         }
         accessibilityHint={
           value
-            ? `Đã chọn ${value}. Nhấn để thay đổi.`
+            ? `Đã chọn ${chip?.text ?? value}. Nhấn để thay đổi.`
             : mode === 'date'
             ? 'Mở bộ chọn ngày.'
             : 'Mở bộ chọn giờ.'
         }
         accessibilityRole="button"
-        accessibilityState={{ disabled }}
-        accessibilityValue={{ text: value || 'Chưa chọn' }}
+        accessibilityState={{ disabled, selected: chip?.selected }}
+        accessibilityValue={{ text: chip?.text ?? (value || 'Chưa chọn') }}
         disabled={disabled}
         onPress={open}
         style={({ pressed }) => [
-          onChangeText ? styles.pickerIconButton : styles.trigger,
-          onChangeText
+          chip
+            ? styles.chip
+            : onChangeText
+            ? styles.pickerIconButton
+            : styles.trigger,
+          chip
+            ? {
+                borderColor: chip.selected ? colors.primary : colors.outline,
+                backgroundColor: chip.selected
+                  ? colors.primarySoft
+                  : colors.surface,
+              }
+            : onChangeText
             ? { backgroundColor: colors.primarySoft }
             : {
                 borderColor: colors.primary,
@@ -164,7 +178,16 @@ export const PickerShortcut = forwardRef<PickerShortcutHandle, Props>(
           disabled && styles.disabled,
         ]}
       >
-        {onChangeText ? (
+        {chip ? (
+          <Text
+            style={[
+              styles.chipText,
+              { color: chip.selected ? colors.primary : colors.text },
+            ]}
+          >
+            {chip.text}
+          </Text>
+        ) : onChangeText ? (
           <Glyph
             name={mode === 'date' ? 'calendar' : 'clock'}
             color={colors.primary}
@@ -443,6 +466,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.sm,
   },
+  chip: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  chipText: typography.bodySmall,
   triggerContent: {
     flexDirection: 'row',
     alignItems: 'center',

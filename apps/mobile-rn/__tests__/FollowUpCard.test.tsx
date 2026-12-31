@@ -99,9 +99,27 @@ beforeEach(() => {
   );
   jest.mocked(getPatientBookings).mockResolvedValue(
     page([
-      { id: 9, doctorId: 1, healthProfileId: 8, createdAt: '2026-12-20' },
-      { id: 5, doctorId: 1, healthProfileId: 7, createdAt: '2026-10-01' },
-      { id: 6, doctorId: 2, healthProfileId: 7, createdAt: '2026-11-01' },
+      {
+        id: 9,
+        doctorId: 1,
+        healthProfileId: 8,
+        status: 'COMPLETED',
+        createdAt: '2026-12-20',
+      },
+      {
+        id: 5,
+        doctorId: 1,
+        healthProfileId: 7,
+        status: 'COMPLETED',
+        createdAt: '2026-10-01',
+      },
+      {
+        id: 6,
+        doctorId: 2,
+        healthProfileId: 7,
+        status: 'COMPLETED',
+        createdAt: '2026-11-01',
+      },
     ]),
   );
   capacity.mockResolvedValue({
@@ -135,7 +153,9 @@ it('quotes the prescription and suggests this person’s last doctor', async () 
 it('leaves the doctor open when this person has no usable booking', async () => {
   jest
     .mocked(getPatientBookings)
-    .mockResolvedValue(page([{ id: 5, doctorId: 99, healthProfileId: 7 }]));
+    .mockResolvedValue(
+      page([{ id: 5, doctorId: 99, healthProfileId: 7, status: 'COMPLETED' }]),
+    );
   const renderer = await render();
   expect(find(renderer, AN).props.accessibilityState.selected).toBe(false);
   expect(find(renderer, SEND).props.disabled).toBe(true);

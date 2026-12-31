@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { register } from '../api/auth';
+import { register, type AuthSession } from '../api/auth';
 import { ApiError } from '../api/http';
 import { GoogleSignInError, signInWithGoogle } from '../auth/google';
 import { saveSession, SecureStorageError } from '../auth/session';
@@ -28,9 +27,7 @@ import {
 type RegisterScreenProps = {
   colors: MediCareColors;
   onBack: () => void;
-  onAuthenticated?: (
-    session: Awaited<ReturnType<typeof signInWithGoogle>>,
-  ) => void;
+  onAuthenticated: (session: AuthSession) => void;
 };
 
 export function RegisterScreen({
@@ -52,9 +49,12 @@ export function RegisterScreen({
   const [agreed, setAgreed] = useState(false);
   const [showPolicy, setShowPolicy] = useState(false);
   const [isLoading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleRegister() {
+    // The keyboard's Done key can submit again while the button is disabled.
+    if (submitting.current) return;
     if (!fullName.trim() || !email.trim()) {
       setErrorMessage('Vui lòng nhập họ tên và email.');
       return;
@@ -68,27 +68,28 @@ export function RegisterScreen({
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
     setErrorMessage(null);
     try {
-      await register(
+      const session = await register(
         email.trim(),
         password,
         fullName.trim(),
         phoneNumber.trim(),
       );
-      Alert.alert(
-        'Đăng ký thành công',
-        'Bạn có thể đăng nhập bằng tài khoản mới.',
-      );
-      onBack();
+      await saveSession(session);
+      onAuthenticated(session);
     } catch (error) {
       setErrorMessage(
-        error instanceof ApiError
+        error instanceof SecureStorageError
+          ? 'Đã tạo tài khoản nhưng chưa lưu được phiên trên thiết bị này. Quay lại và đăng nhập bằng tài khoản mới.'
+          : error instanceof ApiError
           ? error.message
           : 'Không thể đăng ký. Vui lòng thử lại.',
       );
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -99,7 +100,7 @@ export function RegisterScreen({
     try {
       const session = await signInWithGoogle();
       await saveSession(session);
-      onAuthenticated?.(session);
+      onAuthenticated(session);
     } catch (error) {
       if (error instanceof GoogleSignInError && error.code === 'CANCELLED') {
         setErrorMessage('Bạn đã hủy đăng nhập bằng Google.');

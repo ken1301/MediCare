@@ -141,7 +141,7 @@ describe('legacy visual hierarchy contracts', () => {
     for (const label of [
       'Trang chủ',
       'Sức khỏe',
-      'Khám bệnh',
+      'Tư vấn',
       'Cộng đồng',
       'Tài khoản',
     ]) {
@@ -530,6 +530,83 @@ describe('legacy visual hierarchy contracts', () => {
     expect(
       renderer.root.findAllByProps({ children: 'Hồ sơ · Bé Na' }).length,
     ).toBeGreaterThan(0);
+  });
+
+  it('folds ended consultations to one row and opens the rest on demand', async () => {
+    const ended = {
+      patientId: 2,
+      patientFullName: 'RN Demo Patient',
+      doctorId: 3,
+      requestType: 'ONLINE_CHAT',
+      healthProfileName: 'Bé Na',
+      familyName: 'Gia đình A',
+      createdAt: '2026-12-14T03:00:00Z',
+    };
+    (getPatientBookings as jest.Mock).mockResolvedValue({
+      ...emptyPage,
+      content: [
+        {
+          ...ended,
+          id: 31,
+          doctorFullName: 'Bác sĩ A',
+          status: 'COMPLETED',
+          note: 'Đau tai',
+        },
+        {
+          ...ended,
+          id: 32,
+          doctorFullName: 'Bác sĩ B',
+          status: 'REJECTED',
+          note: 'Đau dạ dày',
+          preferredTimeNote: 'Thứ Hai 14/12',
+        },
+      ],
+    });
+    (getConsultationInbox as jest.Mock).mockResolvedValue(emptyPage);
+    const openConsultation = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <MessagesScreen
+          accessToken="access-token"
+          colors={colors}
+          role="USER"
+          onOpenConsultation={openConsultation}
+        />,
+      );
+    });
+    const row = (start: string) =>
+      renderer.root.find(
+        node =>
+          String(node.props.accessibilityLabel ?? '').startsWith(start) &&
+          typeof node.props.onPress === 'function',
+      );
+    const familyLines = () =>
+      renderer.root.findAllByProps({
+        children: 'Hồ sơ · Bé Na · Gia đình · Gia đình A',
+      });
+
+    expect(familyLines()).toHaveLength(0);
+    expect(row('BS. Bác sĩ A').props.accessibilityLabel).toBe(
+      'BS. Bác sĩ A. Bé Na · 14/12 · Đau tai. Đã kết thúc',
+    );
+    // A finished consultation still opens its history in one tap.
+    await ReactTestRenderer.act(async () =>
+      row('BS. Bác sĩ A').props.onPress(),
+    );
+    expect(openConsultation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 31 }),
+    );
+
+    // A declined request has no room, so the row shows its details instead.
+    await ReactTestRenderer.act(async () =>
+      row('BS. Bác sĩ B').props.onPress(),
+    );
+    expect(openConsultation).toHaveBeenCalledTimes(1);
+    expect(row('BS. Bác sĩ B').props.accessibilityState).toEqual({
+      expanded: true,
+    });
+    expect(familyLines()).not.toHaveLength(0);
   });
 
   it('tells doctors when a booking is waiting for their confirmation', async () => {

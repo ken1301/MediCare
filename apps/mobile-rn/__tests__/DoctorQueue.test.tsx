@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
-import { getDoctorBookings, type Booking } from '../src/api/booking';
+import { Alert, Text } from 'react-native';
+import {
+  completeBooking,
+  getDoctorBookings,
+  type Booking,
+} from '../src/api/booking';
 import { BottomTabBar } from '../src/components/BottomTabBar';
 import { BookingScreen } from '../src/screens/BookingScreen';
 import { getColors } from '../src/theme/tokens';
@@ -166,4 +170,143 @@ it('puts labels above values in the request details when text is large', async (
     [row.props.style].flat(2).some(style => style?.flexDirection === 'column'),
   ).toBe(true);
   dimensions.mockRestore();
+});
+
+describe('working schedule', () => {
+  const hours = (count: number) =>
+    new Date(Date.now() + count * 60 * 60 * 1000).toISOString();
+
+  async function openSchedule() {
+    jest.mocked(getDoctorBookings).mockResolvedValue({
+      content: [
+        booking({
+          id: 1,
+          healthProfileName: 'Bé Bin',
+          status: 'REJECTED',
+          note: 'Đau tai',
+          rejectReason: 'Kín lịch',
+          createdAt: '2026-12-14T03:00:00Z',
+        }),
+        booking({
+          id: 2,
+          healthProfileName: 'Ông Tư',
+          requestType: 'OFFLINE_CLINIC',
+          status: 'APPROVED',
+          scheduledAt: hours(48),
+          confirmedLocation: 'Phòng số 2',
+          note: 'Ho kéo dài',
+        }),
+        booking({
+          id: 3,
+          healthProfileName: 'Bé Na',
+          requestType: 'OFFLINE_CLINIC',
+          status: 'APPROVED',
+          scheduledAt: hours(-72),
+          note: 'Tái khám',
+        }),
+        booking({ id: 4, healthProfileName: 'Chị Lan', status: 'PENDING' }),
+      ],
+      page: 0,
+      size: 30,
+      totalElements: 4,
+      totalPages: 1,
+      last: true,
+    });
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <BookingScreen
+          accessToken="synthetic"
+          colors={colors}
+          canEdit={false}
+          role="DOCTOR"
+          doctorView="schedule"
+          onOpenConsultation={jest.fn()}
+        />,
+      );
+    });
+    return renderer;
+  }
+  const row = (renderer: ReactTestRenderer.ReactTestRenderer, start: string) =>
+    renderer.root.find(
+      node =>
+        String(node.props.accessibilityLabel ?? '').startsWith(start) &&
+        typeof node.props.onPress === 'function',
+    );
+
+  it('puts visits past their time first, then upcoming, then handled', async () => {
+    const renderer = await openSchedule();
+    const text = visibleText(renderer);
+    const order = [
+      'Cần hoàn tất',
+      'Bé Na',
+      'Đã qua giờ',
+      'Sắp tới',
+      'Ông Tư',
+      'Đã xử lý',
+      'Bé Bin',
+    ].map(part => text.indexOf(part));
+    expect(order.every(position => position >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).not.toContain('Chị Lan');
+  });
+
+  it('completes an overdue visit from its card after a confirmation', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const renderer = await openSchedule();
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Hoàn tất lịch khám của Bé Na' })
+        .props.onPress();
+    });
+    expect(completeBooking).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => {
+      alert.mock.calls[0][2]![1].onPress!();
+    });
+    expect(completeBooking).toHaveBeenCalledWith('synthetic', 3);
+    alert.mockRestore();
+  });
+
+  it('keeps handled and upcoming visits folded until tapped', async () => {
+    const renderer = await openSchedule();
+    expect(visibleText(renderer)).not.toContain('Kín lịch');
+    expect(visibleText(renderer)).not.toContain('Phòng số 2');
+    expect(row(renderer, 'Bé Bin').props.accessibilityLabel).toBe(
+      'Bé Bin. 14/12 · Đau tai. Đã từ chối',
+    );
+
+    await ReactTestRenderer.act(async () =>
+      row(renderer, 'Bé Bin').props.onPress(),
+    );
+    expect(visibleText(renderer)).toContain('Kín lịch');
+
+    await ReactTestRenderer.act(async () =>
+      row(renderer, 'Ông Tư').props.onPress(),
+    );
+    expect(visibleText(renderer)).toContain('Phòng số 2');
+    expect(visibleText(renderer)).not.toContain('Kín lịch');
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Đổi giờ khám' }),
+    ).not.toHaveLength(0);
+
+    await ReactTestRenderer.act(async () =>
+      row(renderer, 'Ông Tư').props.onPress(),
+    );
+    expect(visibleText(renderer)).not.toContain('Phòng số 2');
+  });
+
+  it('lets the doctor change the time of an overdue visit', async () => {
+    const renderer = await openSchedule();
+    await ReactTestRenderer.act(async () =>
+      row(renderer, 'Xem chi tiết và đổi giờ của Bé Na').props.onPress(),
+    );
+    await ReactTestRenderer.act(async () =>
+      renderer.root
+        .findByProps({ accessibilityLabel: 'Đổi giờ khám' })
+        .props.onPress(),
+    );
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Lưu giờ hẹn' }),
+    ).not.toHaveLength(0);
+  });
 });

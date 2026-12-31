@@ -22,6 +22,7 @@ import {
   type DoctorSummary,
 } from '../api/booking';
 import { ApiError } from '../api/http';
+import { lastDoctorId } from '../screens/lastDoctor';
 import {
   preferredAtFromDayAndTime,
   preferredTimeNote,
@@ -111,16 +112,12 @@ export function FollowUpCard({
         // Only used for a suggestion, so the card works without it.
         getPatientBookings(accessToken).catch(() => null),
       ]);
-      const last = (bookings?.content ?? [])
-        .filter(booking => booking.healthProfileId === profileId)
-        .sort((a, b) =>
-          (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
-        )[0];
+      const last = lastDoctorId(bookings?.content ?? [], profileId);
       setDoctors(page.content);
       setDoctorsPage(0);
       setHasMoreDoctors(page.last === false);
-      if (page.content.some(doctor => doctor.id === last?.doctorId)) {
-        setDoctorId(last?.doctorId);
+      if (page.content.some(doctor => doctor.id === last)) {
+        setDoctorId(last);
         setChoosingDoctor(false);
       }
       setDoctorsState('ready');
