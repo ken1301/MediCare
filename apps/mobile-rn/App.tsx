@@ -10,12 +10,14 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthSession } from './src/api/auth';
 import type { Booking } from './src/api/booking';
+import { cancelActionDraft } from './src/api/actionDrafts';
 import { getFamilyDetail, getMyFamilies } from './src/api/family';
 import { getHealthProfileById } from './src/api/healthProfile';
 import { ApiError, configureAuthRecovery } from './src/api/http';
 import {
   hasCompletedOnboarding,
   loadCareContext,
+  prescriptionStore,
   saveCareContext,
 } from './src/auth/session';
 import {
@@ -70,6 +72,7 @@ import { FamilyChatScreen } from './src/screens/FamilyChatScreen';
 import { DoctorVerificationScreen } from './src/screens/DoctorVerificationScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AiChatScreen } from './src/screens/AiChatScreen';
+import { CareAgentScreen } from './src/screens/CareAgentScreen';
 import { forgetGeneralChat } from './src/screens/aiChatTranscriptCache';
 import {
   getNotificationCareTarget,
@@ -102,6 +105,11 @@ const adminOverlayTitles = {
   users: 'Người dùng',
   articles: 'Cộng đồng',
 } as const;
+
+/** The agent belongs to one care recipient, like the general chat. */
+function withoutAssistant(overlay: OverlayRoute): OverlayRoute {
+  return overlay === 'ai-chat' || overlay === 'care-agent' ? null : overlay;
+}
 
 function App() {
   // The redesign currently uses one tested light palette; dark mode needs its own UAT.
@@ -155,6 +163,12 @@ function App() {
   const [pendingArticleId, setPendingArticleId] = useState<number | null>(null);
   const [activeOverlay, setActiveOverlay] = useState<OverlayRoute>(null);
   const [scanOpenedFromHome, setScanOpenedFromHome] = useState(false);
+  /** Set when the agent was opened from a prescription scan. */
+  const [agentScan, setAgentScan] = useState<{
+    /** The draft of that scan; gone once its medicines were saved. */
+    draftId?: number;
+    returnTo: 'ocr' | 'medications';
+  } | null>(null);
   const [isCareSwitcherOpen, setCareSwitcherOpen] = useState(false);
   const [familyManageAction, setFamilyManageAction] = useState<
     'create' | 'join' | null
@@ -200,6 +214,15 @@ function App() {
     ? undefined
     : activeCareFamilyName;
 
+  const agentCare = agentScan ? medicalCare : careProfile;
+  const agentFamilyId = agentScan ? medicalFamilyId : activeFamilyId;
+  const canUseAgent = (care: typeof careProfile) =>
+    AI_CHAT_FEATURE_ENABLED &&
+    CARE_AGENT_FEATURE_ENABLED &&
+    session?.user.role === 'USER' &&
+    care.canEdit &&
+    Boolean(care.profileId);
+
   const clearPendingArticle = useCallback(() => setPendingArticleId(null), []);
 
   /** Leaves a booking or doctor profile opened from Cẩm nang, back to the article. */
@@ -218,6 +241,37 @@ function App() {
     setActiveOverlay(bookingOrigin.current);
   }, []);
 
+  /** The scan must not offer medicines again that the agent chat saved. */
+  function finishAgentScan() {
+    const userId = session?.user.id;
+    if (!userId || !agentScan?.draftId || !agentCare.profileId) return;
+    prescriptionStore(userId, agentCare.profileId, agentFamilyId)
+      .save(null)
+      .catch(() => {});
+    // Not needed for safety: an unused draft expires by itself.
+    cancelActionDraft(
+      session.accessToken,
+      agentScan.draftId,
+      agentFamilyId,
+    ).catch(() => {});
+    setAgentScan({ returnTo: 'medications' });
+  }
+
+  async function editAgentPrescription(chatDraftId: number) {
+    if (!session) return;
+    try {
+      await cancelActionDraft(session.accessToken, chatDraftId, agentFamilyId);
+    } catch (cause) {
+      // Saved after all, only the answer was lost: nothing is left to edit.
+      if (cause instanceof ApiError && cause.status === 409) {
+        finishAgentScan();
+        setActiveOverlay('medications');
+        return;
+      }
+    }
+    setActiveOverlay('ocr');
+  }
+
   function closeMedicalSection() {
     setNotificationCareTarget(null);
     setActiveOverlay(medicalReturn);
@@ -226,7 +280,7 @@ function App() {
 
   function applyCareSelection(selection: SelectedCareProfile) {
     careContextGeneration.current += 1;
-    setActiveOverlay(current => (current === 'ai-chat' ? null : current));
+    setActiveOverlay(withoutAssistant);
     setActiveFamilyId(selection.familyId);
     setSelectedCareProfile(selection);
     persistCareContext(selection.familyId, selection.profileId);
@@ -253,7 +307,7 @@ function App() {
       previous.profileId !== nextContext.profileId;
     previousAiChatContext.current = nextContext;
     if (changed) {
-      setActiveOverlay(current => (current === 'ai-chat' ? null : current));
+      setActiveOverlay(withoutAssistant);
     }
   }, [
     activeFamilyId,
@@ -462,7 +516,12 @@ function App() {
           returnFromLinkedBooking();
           return true;
         }
-        if (rootRoute === 'main' && medicalReturn && activeOverlay !== 'ocr') {
+        if (
+          rootRoute === 'main' &&
+          medicalReturn &&
+          activeOverlay !== 'ocr' &&
+          activeOverlay !== 'care-agent'
+        ) {
           setActiveOverlay(medicalReturn);
           setMedicalReturn(null);
           return true;
@@ -474,6 +533,7 @@ function App() {
           selectedBookingId,
           consultationReturnOverlay,
           scanOpenedFromHome,
+          agentReturnOverlay: agentScan?.returnTo,
         });
         if (action.type === 'exit') {
           return false;
@@ -493,6 +553,7 @@ function App() {
     activeOverlay,
     activeTab,
     adminOverlay,
+    agentScan,
     articleBooking,
     consultationReturnOverlay,
     returnFromArticleBooking,
@@ -740,6 +801,26 @@ function App() {
                   }
                 />
               ) : null
+            ) : activeOverlay === 'care-agent' &&
+              canUseAgent(agentCare) &&
+              agentCare.profileId ? (
+              <CareAgentScreen
+                key={`care-agent-${session.user.id}-${agentFamilyId}-${agentCare.profileId}`}
+                accessToken={session.accessToken}
+                colors={colors}
+                profileId={agentCare.profileId}
+                familyId={agentFamilyId}
+                profileName={agentCare.fullName}
+                prescriptionDraftId={agentScan?.draftId}
+                onBack={() => setActiveOverlay(agentScan?.returnTo ?? null)}
+                onOpenGeneral={() => setActiveOverlay('ai-chat')}
+                onOpenBooking={() => setActiveOverlay('new-booking')}
+                onOpenSchedule={() => setActiveOverlay('medications')}
+                onEditPrescription={
+                  agentScan?.draftId ? editAgentPrescription : undefined
+                }
+                onMedicationSaved={finishAgentScan}
+              />
             ) : activeOverlay === 'notifications' ? (
               <NotificationScreen
                 accessToken={session.accessToken}
@@ -816,6 +897,14 @@ function App() {
                 colors={colors}
                 aiAvailable={AI_CHAT_FEATURE_ENABLED}
                 careAgentEnabled={CARE_AGENT_FEATURE_ENABLED}
+                onAskAgent={
+                  canUseAgent(medicalCare)
+                    ? draftId => {
+                        setAgentScan({ draftId, returnTo: 'ocr' });
+                        setActiveOverlay('care-agent');
+                      }
+                    : undefined
+                }
                 onBack={() =>
                   setActiveOverlay(scanOpenedFromHome ? null : 'medications')
                 }
@@ -1062,7 +1151,10 @@ function App() {
                     }
                     onOpenAiChat={() => {
                       if (session.user.role === 'USER') {
-                        setActiveOverlay('ai-chat');
+                        setAgentScan(null);
+                        setActiveOverlay(
+                          canUseAgent(careProfile) ? 'care-agent' : 'ai-chat',
+                        );
                       }
                     }}
                     onOpenFamily={() => setCareSwitcherOpen(true)}

@@ -109,6 +109,7 @@ export function OcrScreen({
   profileName,
   aiAvailable = false,
   careAgentEnabled = false,
+  onAskAgent,
   onBack,
   onDone,
 }: {
@@ -122,6 +123,8 @@ export function OcrScreen({
   aiAvailable?: boolean;
   /** Check the prescription on the server and save it as one draft. */
   careAgentEnabled?: boolean;
+  /** Opens the care agent with the checked prescription. */
+  onAskAgent?: (draftId: number) => void;
   onBack: () => void;
   /** Opens the medication schedule after saving. */
   onDone?: () => void;
@@ -872,6 +875,14 @@ export function OcrScreen({
           }
           onPress={careAgentEnabled ? saveChecked : saveAll}
         />
+        {onAskAgent && found && check.draft && !isSaving ? (
+          <CareButton
+            colors={colors}
+            label="Hỏi trợ lý về đơn này"
+            variant="link"
+            onPress={() => onAskAgent(check.draft!.id)}
+          />
+        ) : null}
       </>
     );
 

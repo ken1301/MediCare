@@ -563,3 +563,34 @@ it('says after a restart that a later edit was not saved', async () => {
   const renderer = await render();
   expect(textOf(renderer)).toContain('Thay đổi sau đó chưa được lưu');
 });
+
+it('offers the agent only for a checked prescription', async () => {
+  const ASK = 'Hỏi trợ lý về đơn này';
+  const onAskAgent = jest.fn();
+  let answer!: (value: ActionDraft) => void;
+  create.mockReturnValueOnce(
+    new Promise(resolve => {
+      answer = resolve;
+    }),
+  );
+  const renderer = await render({ onAskAgent });
+  await type(renderer);
+  expect(find(renderer, ASK)).toBeUndefined();
+  await ReactTestRenderer.act(async () => answer(draft()));
+  expect(find(renderer, ASK)).toBeDefined();
+  await press(renderer, EDIT_1);
+  expect(find(renderer, ASK)).toBeUndefined();
+  await press(renderer, 'Đã rà xong 1 thuốc đang mở');
+  await press(renderer, ASK);
+  expect(onAskAgent).toHaveBeenCalledWith(5);
+  await press(renderer, SAVE);
+  expect(textOf(renderer)).toContain(SAVED);
+  expect(find(renderer, ASK)).toBeUndefined();
+});
+
+it('does not offer the agent where it cannot be opened', async () => {
+  const renderer = await render();
+  await type(renderer);
+  expect(canSave(renderer)).toBe(true);
+  expect(find(renderer, 'Hỏi trợ lý về đơn này')).toBeUndefined();
+});
