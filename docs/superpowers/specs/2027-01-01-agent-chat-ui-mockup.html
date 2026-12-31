@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup giao diện trợ lý (A4)</title>
+<style>
+  body { margin: 0; padding: 24px; background: #dfe6ec; color: #0f1b26; font: 15px/1.45 "Be Vietnam Pro", "Segoe UI", sans-serif; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 28px; max-width: 1180px; margin: auto; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .phone { background: #f4f7fa; border-radius: 24px; height: 690px; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #c9d3dc; }
+  .head { background: #fff; padding: 14px 16px 10px; border-bottom: 1px solid #e3e9ef; }
+  .head b { font-size: 18px; }
+  .sub { color: #4a5866; font-size: 13px; }
+  .links { display: flex; gap: 18px; padding-top: 8px; font-size: 14px; font-weight: 600; color: #00629d; }
+  .body { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .card { background: #fff; border: 1px solid #e3e9ef; border-radius: 16px; padding: 12px 14px; }
+  .me { align-self: flex-end; background: #00629d; color: #fff; border-radius: 16px; padding: 9px 13px; max-width: 80%; }
+  .btn { display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; font-weight: 600; background: #00629d; color: #fff; text-align: center; padding: 0 12px; }
+  .btn.line { background: #fff; color: #00629d; border: 1px solid #c9d3dc; }
+  .btn.red { background: #b3261e; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid #c9d3dc; background: #fff; border-radius: 22px; padding: 10px 14px; font-size: 14px; color: #00629d; font-weight: 600; }
+  .chip.on { background: #e3f0fa; border-color: #00629d; }
+  .chip.off { color: #4a5866; background: #eef2f5; }
+  .input { background: #fff; border-top: 1px solid #e3e9ef; padding: 10px 12px; display: flex; gap: 8px; }
+  .field { flex: 1; border: 1px solid #c9d3dc; border-radius: 12px; padding: 11px 12px; color: #4a5866; }
+  .send { min-width: 74px; }
+  .tick { display: flex; gap: 10px; padding: 7px 0; }
+  .box { flex: none; width: 22px; height: 22px; border-radius: 6px; background: #00629d; color: #fff; text-align: center; font-weight: 700; }
+  .warn { background: #fff2d6; color: #7a5200; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .danger { background: #fdecec; border: 1px solid #b3261e; }
+  .danger b { color: #b3261e; font-size: 18px; }
+  .work { display: flex; align-items: center; gap: 10px; color: #4a5866; }
+  .spin { width: 18px; height: 18px; border: 3px solid #e3f0fa; border-top-color: #00629d; border-radius: 50%; }
+  .gap { display: grid; gap: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>1. Lần đầu mở: đồng ý một chạm</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na</div></div>
+    <div class="body">
+      <div class="card"><b>Trợ lý được xem gì của Bé Na?</b>
+        <div class="tick"><span class="box">✓</span><span>Lịch thuốc đang dùng</span></div>
+        <div class="tick"><span class="box">✓</span><span>Lịch sử uống thuốc</span></div>
+        <div class="tick"><span class="box">✓</span><span>Dị ứng thuốc, để đối chiếu đơn</span></div>
+        <div class="tick"><span class="box">✓</span><span>Bác sĩ còn chỗ khám</span></div>
+        <div class="sub">Bỏ tick mục bạn không muốn cho xem.</div></div>
+      <div class="card sub">Câu hỏi và các mục trên được gửi tới nhà cung cấp AI (tên, khu vực, thời gian lưu lấy từ máy chủ). Không gửi họ tên trong hồ sơ. Quyền hết hạn sau 24 giờ và dừng được bất cứ lúc nào. <span style="color:#00629d;font-weight:600">Chính sách</span></div>
+      <div class="card danger"><b style="font-size:15px">Khó thở, đau ngực, co giật: gọi 115 ngay.</b><div class="gap"><span class="btn red">Gọi 115</span></div></div>
+    </div>
+    <div style="padding:12px;background:#fff" class="gap"><span class="btn">Đồng ý và bắt đầu</span><span class="btn line">Hỏi chung, không dùng hồ sơ</span></div>
+  </div></section>
+
+  <section><h2>2. Sẵn sàng: chạm câu gợi ý hoặc gõ</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na</div><div class="links"><span>Hỏi chung</span><span>Dừng dùng hồ sơ</span></div></div>
+    <div class="body">
+      <div><b>Bạn cần giúp gì cho Bé Na?</b><div class="sub">Trợ lý xem lịch, tìm bác sĩ và soạn sẵn phiếu. Bạn xác nhận thì app mới lưu hoặc gửi.</div></div>
+      <div class="chips"><span class="chip">Hôm nay uống thuốc gì?</span><span class="chip">Tuần này có liều nào chưa ghi nhận?</span><span class="chip">Tìm bác sĩ còn chỗ ngày mai</span></div>
+    </div>
+    <div class="input"><span class="field">Nhập câu hỏi…</span><span class="btn send">Gửi</span></div>
+  </div></section>
+
+  <section><h2>3. Đang làm: thấy việc đang chạy, dừng được</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na</div><div class="links"><span>Hỏi chung</span><span>Dừng dùng hồ sơ</span></div></div>
+    <div class="body">
+      <div class="me">Đặt khám chiều mai với bác sĩ nhi</div>
+      <div class="card work"><span class="spin"></span><span>Đang tìm bác sĩ còn chỗ…</span></div>
+    </div>
+    <div class="input"><span class="field">Nhập câu hỏi…</span><span class="btn line send">Dừng</span></div>
+  </div></section>
+
+  <section><h2>4. Phiếu khám: giờ trống đầu tiên đã chọn sẵn</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na</div><div class="links"><span>Hỏi chung</span><span>Dừng dùng hồ sơ</span></div></div>
+    <div class="body">
+      <div class="me">Đặt khám chiều mai với bác sĩ nhi</div>
+      <div class="card">Mình đã soạn phiếu khám chiều mai. Bạn xem rồi bấm gửi.</div>
+      <div class="card"><div class="sub">Phiếu khám cho Bé Na · chưa gửi</div>
+        <b>BS. Trần Minh An · Nhi khoa</b>
+        <div>Khám tại cơ sở · Thứ Bảy 02/01/2027</div>
+        <div class="sub" style="margin:8px 0">Buổi chiều còn 4 chỗ</div>
+        <div class="chips"><span class="chip on">14:00</span><span class="chip">16:00</span></div>
+        <div class="tick"><span class="box" style="background:#fff;border:1px solid #4a5866;width:20px;height:20px"></span><span>Gửi kèm danh sách thuốc cho bác sĩ</span></div>
+        <div class="gap"><span class="btn">Gửi yêu cầu lúc 14:00</span><span class="btn line">Thay đổi</span></div></div>
+    </div>
+    <div class="input"><span class="field">Nhập câu hỏi…</span><span class="btn send">Gửi</span></div>
+  </div></section>
+
+  <section><h2>5. Lịch thuốc từ đơn vừa quét</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na · kèm đơn vừa quét</div><div class="links"><span>Hỏi chung</span><span>Dừng dùng hồ sơ</span></div></div>
+    <div class="body">
+      <div class="me">Bắt đầu đơn này từ ngày mai</div>
+      <div class="card"><div class="sub">Lịch thuốc cho Bé Na · chưa lưu</div>
+        <b>2 thuốc, bắt đầu 02/01/2027</b>
+        <div style="margin-top:8px"><b>1. Amoxicillin 500 mg</b><div class="sub">08:00, 20:00 · 5 ngày</div>
+          <div class="warn" style="background:#fdecec;color:#b3261e">Khớp dị ứng đã khai: Penicillin</div>
+          <div class="tick"><span class="box">✓</span><span>Tôi đã hỏi bác sĩ hoặc dược sĩ về thuốc này</span></div></div>
+        <div><b>2. Paracetamol 500 mg</b><div class="sub">Khi cần · 3 ngày</div></div>
+        <div class="gap"><span class="btn">Lưu 2 thuốc cho Bé Na</span><span class="btn line">Sửa trong đơn</span></div></div>
+    </div>
+    <div class="input"><span class="field">Nhập câu hỏi…</span><span class="btn send">Gửi</span></div>
+  </div></section>
+
+  <section><h2>6. Khẩn cấp: cảnh báo đứng trước mọi thứ</h2><div class="phone">
+    <div class="head"><b>Trợ lý sức khỏe</b><div class="sub">Đang hỗ trợ: Bé Na</div><div class="links"><span>Hỏi chung</span><span>Dừng dùng hồ sơ</span></div></div>
+    <div class="body">
+      <div class="me">Bé khó thở, môi tím</div>
+      <div class="card danger"><b>Cần cấp cứu ngay</b>
+        <div style="margin-top:6px">Đây có thể là tình huống khẩn cấp. Hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.</div>
+        <div class="gap"><span class="btn red" style="min-height:56px;font-size:18px">Gọi 115</span></div></div>
+    </div>
+    <div class="input"><span class="field">Nhập câu hỏi…</span><span class="btn send">Gửi</span></div>
+  </div></section>
+</main>
+</body>
+</html>
