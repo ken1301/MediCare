@@ -46,6 +46,10 @@ public class AgentRunStore {
     static final String INTERRUPTED = "INTERRUPTED";
     static final String SAVED_ELSEWHERE_REPLY = "Đơn này vừa được lưu ở nơi khác nên mình không soạn lại nữa.";
 
+    static final String BOOKING_REPLACED = " Phiếu soạn trước đó không còn dùng nữa.";
+    static final String BOOKING_SENT_REPLY = "Phiếu soạn trước đó vừa được gửi nên mình không soạn phiếu mới nữa. "
+            + "Bạn xem lại phiếu đã gửi trong mục đặt khám nhé.";
+
     private final AgentRunRepository runs;
     private final AiChatSessionRepository sessions;
     private final AiChatMessageRepository messages;
@@ -147,6 +151,19 @@ public class AgentRunStore {
                 draft.setStatus(ActionDraftStatus.CANCELLED);
                 answer = SAVED_ELSEWHERE_REPLY;
                 continue;
+            }
+            if (draft.getType() == ActionDraftType.FOLLOW_UP_BOOKING) {
+                List<ActionDraft> earlier = earlierBookings(session, result.draftIds());
+                if (earlier.stream().anyMatch(old -> old.getStatus() == ActionDraftStatus.CONFIRMED
+                        && old.getConfirmedAt() != null && old.getConfirmedAt().isAfter(run.getStartedAt()))) {
+                    draft.setStatus(ActionDraftStatus.CANCELLED);
+                    answer = BOOKING_SENT_REPLY;
+                    continue;
+                }
+                List<ActionDraft> waiting = earlier.stream()
+                        .filter(old -> old.statusAt(Instant.now()) == ActionDraftStatus.PENDING).toList();
+                waiting.forEach(old -> old.setStatus(ActionDraftStatus.CANCELLED));
+                answer += waiting.isEmpty() ? "" : BOOKING_REPLACED;
             }
             pending.add(draftId);
         }
@@ -296,6 +313,21 @@ public class AgentRunStore {
         }
         session.setAgentPrescriptionDraftId(replacement.getId());
         return true;
+    }
+
+    /** Bookings prepared by earlier turns of this conversation, locked so that none is confirmed meanwhile. */
+    private List<ActionDraft> earlierBookings(AiChatSession session, List<Long> current) {
+        List<ActionDraft> earlier = new ArrayList<>();
+        runs.findBySessionId(session.getId()).stream().map(AgentRun::getResult).filter(Objects::nonNull)
+                .flatMap(result -> result.draftIds().stream()).distinct().sorted()
+                .filter(id -> !current.contains(id))
+                .forEach(id -> drafts.findByIdForUpdate(id)
+                        .filter(draft -> draft.getType() == ActionDraftType.FOLLOW_UP_BOOKING)
+                        .ifPresent(draft -> {
+                            entityManager.refresh(draft, LockModeType.PESSIMISTIC_WRITE);
+                            earlier.add(draft);
+                        }));
+        return earlier;
     }
 
     private void cancelDrafts(Long userId, List<Long> draftIds) {
