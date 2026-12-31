@@ -36,6 +36,26 @@ public interface MedicationLogRepository extends JpaRepository<MedicationLog, Lo
             @Param("medicationStatus") MedicationStatus medicationStatus,
             @Param("start") Instant start,
             @Param("end") Instant end);
+
+    /** Like the query above, for callers that also need courses that have ended. */
+    @Query("""
+            SELECT log
+            FROM MedicationLog log
+            JOIN FETCH log.medication medication
+            JOIN medication.healthProfile profile
+            WHERE profile.id = :profileId
+              AND profile.deletedAt IS NULL
+              AND medication.status IN :medicationStatuses
+              AND log.scheduledTime >= :start
+              AND log.scheduledTime < :end
+            ORDER BY log.scheduledTime ASC, medication.id ASC
+            """)
+    List<MedicationLog> findAllByProfileIdAndMedicationStatusInAndScheduledTimeBetween(
+            @Param("profileId") Long profileId,
+            @Param("medicationStatuses") java.util.Collection<MedicationStatus> medicationStatuses,
+            @Param("start") Instant start,
+            @Param("end") Instant end);
+
     boolean existsByMedicationIdAndScheduledTime(Long medicationId, Instant scheduledTime);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
