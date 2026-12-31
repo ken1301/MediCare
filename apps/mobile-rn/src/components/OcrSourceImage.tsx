@@ -59,23 +59,22 @@ export function OcrSourceImage({
   const fullHeight = window.height * 0.8 * zoom;
 
   return (
-    <View style={styles.wrap}>
+    <View>
       <Pressable
         accessibilityRole="imagebutton"
         accessibilityLabel="Ảnh toa gốc, chạm để phóng to"
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          styles.thumbButton,
-          { borderColor: colors.outline, backgroundColor: colors.surfaceLow },
-          pressed && styles.pressed,
-        ]}
+        style={({ pressed }) => [styles.thumbButton, pressed && styles.pressed]}
       >
         <Image
           source={{ uri }}
-          resizeMode="contain"
-          style={styles.thumb}
+          resizeMode="cover"
+          style={[styles.thumb, { borderColor: colors.outline }]}
           onError={() => setBroken(true)}
         />
+        <Text style={[styles.closeText, { color: colors.primary }]}>
+          Xem ảnh
+        </Text>
       </Pressable>
       <Modal visible={open} animationType="fade" onRequestClose={close}>
         <SafeAreaView
@@ -127,14 +126,13 @@ export function OcrSourceImage({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xs },
   thumbButton: {
-    height: 120,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    overflow: 'hidden',
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
-  thumb: { width: '100%', height: '100%' },
+  thumb: { width: 40, height: 40, borderWidth: 1, borderRadius: radius.sm },
   viewer: { flex: 1 },
   viewerBar: {
     flexDirection: 'row',

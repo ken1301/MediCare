@@ -5,6 +5,7 @@ import type {
 } from '../api/medication';
 import type { ParsedMedication } from '../api/ocr';
 import { findMedicine } from './medicineCatalog';
+import { doseText } from './medicationDose';
 import { fold } from './textFold';
 
 export { fold };
@@ -42,7 +43,8 @@ export type OcrDraft = {
 export type UncertainField = 'name' | 'dose' | 'timesPerDay' | 'duration';
 
 /** "1 viên", "1/2 viên", "5 ml", "1 viên nang": a number and a unit word, nothing else. */
-const BARE_DOSE = /^\s*(?:\d+(?:[.,]\d+)?|\d+\/\d+|½)\s*[\p{L}]+(?:\s[\p{L}]+)?\s*$/u;
+const BARE_DOSE =
+  /^\s*(?:\d+(?:[.,]\d+)?|\d+\/\d+|½)\s*[\p{L}]+(?:\s[\p{L}]+)?\s*$/u;
 
 /** Which parsed fields deserve a second look on the review card. */
 export function uncertainFieldsFor(
@@ -333,6 +335,55 @@ export function draftProblem(draft: OcrDraft): string | null {
 }
 
 /** The schedule request the backend expects for a reviewed card. */
+/** One line for the compact card, such as "1 gói · 2 lần/ngày · 7 ngày". */
+export function draftSummary(draft: OcrDraft) {
+  return [
+    doseText(draft) ?? 'Chưa ghi liều',
+    draft.asNeeded
+      ? 'Khi cần'
+      : draft.weekly
+      ? `Mỗi tuần${
+          draft.firstDate
+            ? ` từ ${draft.firstDate.split('-').reverse().join('/')}`
+            : ''
+        }`
+      : draft.timesPerDay
+      ? `${draft.timesPerDay} lần/ngày`
+      : 'Chưa rõ số lần',
+    draft.durationDays
+      ? `${draft.durationDays} ngày`
+      : draft.asNeeded
+      ? null
+      : 'chưa rõ số ngày',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** The parser guessed something here that nobody has confirmed yet. */
+const UNCERTAIN_LABELS: Record<UncertainField, string> = {
+  name: 'tên thuốc',
+  dose: 'liều mỗi lần',
+  timesPerDay: 'số lần dùng',
+  duration: 'số ngày dùng',
+};
+
+/** Says why a card opened by itself, before the user scrolls to the field. */
+export function uncertainText(draft: OcrDraft) {
+  const fields = draft.uncertainFields ?? [];
+  return fields.length > 0
+    ? `Cần xem lại: ${fields.map(field => UNCERTAIN_LABELS[field]).join(', ')}`
+    : null;
+}
+
+export function needsCheck(draft: OcrDraft) {
+  return (
+    draft.needsReview ||
+    Boolean(draft.uncertainFields?.length) ||
+    draftProblem(draft) !== null
+  );
+}
+
 export function toMedicationRequest(
   draft: OcrDraft,
   startDate: string,

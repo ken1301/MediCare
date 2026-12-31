@@ -7,6 +7,8 @@ import React, {
 } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,10 +22,15 @@ import { getHealthProfileById } from '../api/healthProfile';
 import { ApiError } from '../api/http';
 import { createMedication } from '../api/medication';
 import { parseOcrText } from '../api/ocr';
-import { CareButton, CareNotice } from '../components/CareCardParts';
+import { CareButton, CareNotice, CheckRow } from '../components/CareCardParts';
 import { FollowUpCard } from '../components/FollowUpCard';
 import { DrugAllergyEditor } from '../components/DrugAllergyEditor';
-import { PrescriptionCheckCard } from '../components/PrescriptionCheckCard';
+import {
+  hasAllergyMatch,
+  PrescriptionCheckNotes,
+  PrescriptionMedicineCard,
+} from '../components/PrescriptionCheckCard';
+import { PrescriptionDraftEditor } from '../components/PrescriptionDraftEditor';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { OcrQualityWarning } from '../components/OcrQualityWarning';
 import { OcrSourceImage } from '../components/OcrSourceImage';
@@ -36,45 +43,30 @@ import {
   typography,
   type MediCareColors,
 } from '../theme/tokens';
-import { PickerShortcut } from '../components/PickerShortcut';
 import {
   parseFollowUp,
   parsePrescriptionDate,
   type FollowUp,
 } from './followUpParse';
+import { displayIsoDate, todayLocalIsoDate } from './localCalendarDate';
+import { sharedIngredientWarnings } from './medicineCatalog';
 import {
-  displayIsoDate,
-  parseDisplayDate,
-  todayLocalIsoDate,
-} from './localCalendarDate';
-import {
-  sharedIngredientWarnings,
-  suggestMedicineName,
-} from './medicineCatalog';
-import {
-  TIMES_PER_DAY_CHOICES,
-  weekdays,
-  addDays,
   draftFromAi,
   draftProblem,
+  draftSummary,
   emptyDraft,
+  needsCheck,
   parsePrescriptionText,
-  parseTimeSlots,
-  slotsFor,
   stripPersonalLines,
   toMedicationRequest,
   type OcrDraft,
-  type UncertainField,
 } from './ocrParse';
 import {
   assessScanQuality,
   replacesMostOf,
   type ScanQuality,
 } from './ocrQuality';
-import {
-  usePrescriptionDraft,
-  type ConfirmResult,
-} from './usePrescriptionDraft';
+import { usePrescriptionDraft } from './usePrescriptionDraft';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
 const SAVED_BEFORE_EDIT =
@@ -104,6 +96,7 @@ type PendingScan = {
 /**
  * Prescription scan: read the text on the device, split it into medicines,
  * let the user check every one against the paper, then create the schedule.
+ * The server compares the list with the profile as soon as no card is open.
  * The photo never leaves the phone; the AI option only sends text, and only
  * after consent.
  */
@@ -140,6 +133,9 @@ export function OcrScreen({
   const [isScanning, setScanning] = useState(false);
   const [isParsing, setParsing] = useState(false);
   const [isSaving, setSaving] = useState(false);
+  // Both end together with their outcome: ending sooner would start a check
+  // of medicines that were just saved or just failed.
+  const [isChecking, setChecking] = useState(false);
   const [showProblems, setShowProblems] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -148,6 +144,10 @@ export function OcrScreen({
   const [imageUri, setImageUri] = useState<string | null>(null);
   const nextKey = useRef(1);
   const [batchId, setBatchId] = useState(createBatchId);
+  /** The medicines whose fields are open; the others show one line. */
+  const [openKeys, setOpenKeys] = useState<number[]>([]);
+  /** The recognised text, splitting it again and the AI option. */
+  const [isSourceOpen, setSourceOpen] = useState(false);
   const store = useMemo(
     () =>
       userId && profileId
@@ -168,7 +168,18 @@ export function OcrScreen({
   const [prescriptionDate, setPrescriptionDate] = useState<string>();
   const [isFollowUpClosed, setFollowUpClosed] = useState(false);
   const [isDeclaringAllergies, setDeclaringAllergies] = useState(false);
+  const [ticks, setTicks] = useState<{ hash?: string; items: number[] }>({
+    items: [],
+  });
+  /** The medicines that could not be checked, so it is not tried in a loop. */
+  const [checkFailure, setCheckFailure] = useState<{
+    content: string;
+    message: string;
+  }>();
   const check = usePrescriptionDraft({ accessToken, profileId, familyId });
+  // A check runs while the cards can still change; it needs the latest ones.
+  const latest = useRef({ batchId, items });
+  latest.current = { batchId, items };
   useEffect(() => {
     if (!store || !profileId || ready) return;
     let active = true;
@@ -214,7 +225,9 @@ export function OcrScreen({
             );
           } else {
             setItems(saved.items);
-            setDraftId(saved.draftId);
+            setOpenKeys(keysToCheck(saved.items));
+            // A draft the server no longer has cannot be replaced.
+            setDraftId(earlier ? saved.draftId : undefined);
             setDraftContent(saved.draftContent);
           }
           setHasSplit(true);
@@ -272,11 +285,15 @@ export function OcrScreen({
     return () => clearTimeout(timer);
   }, [store, ready, items, hasSplit, isSaving, serialize]);
   function discardDraft() {
+    check.close();
+    setOpenKeys([]);
+    setCheckFailure(undefined);
     setBatchId(createBatchId());
     setInitialDate(todayLocalIsoDate());
     setItems([]);
     setImageUri(null);
     setDraftId(undefined);
+    setDraftContent(undefined);
     setFollowUp(undefined);
     setPrescriptionDate(undefined);
     setRestored(false);
@@ -290,16 +307,58 @@ export function OcrScreen({
     items.length > 0 && items.every(item => item.status === 'saved');
   const offersFollowUp =
     careAgentEnabled && allSaved && followUp !== undefined && !isFollowUpClosed;
-  const unsaved = items.filter(item => item.status !== 'saved').length;
+  const pending = items.filter(item => item.status !== 'saved');
+  const isOpen = (item: Item) =>
+    item.status !== 'saved' && openKeys.includes(item.key);
+  const openCount = items.filter(isOpen).length;
+  const isReviewing = hasSplit && !pendingScan;
+  const content = careAgentEnabled ? contentOf(items, initialDate) : '';
+  /** Only a result for exactly the medicines on the screen counts. */
+  const found =
+    check.draft?.check && draftContent === content && openCount === 0
+      ? check.draft.check
+      : null;
+  const matches = (found?.items ?? [])
+    .filter(item => hasAllergyMatch(item.findings))
+    .map(item => item.index);
+  const acknowledged = ticks.hash === found?.checkHash ? ticks.items : [];
+  const hasAllTicks = matches.every(index => acknowledged.includes(index));
+  const failure =
+    checkFailure?.content === content && openCount === 0 ? checkFailure : null;
+  const shouldCheck =
+    careAgentEnabled &&
+    Boolean(profileId) &&
+    ready &&
+    isReviewing &&
+    !isScanning &&
+    !isParsing &&
+    !isDeclaringAllergies &&
+    pending.length > 0 &&
+    openCount === 0 &&
+    pending.every(item => !draftProblem(item.draft)) &&
+    !found &&
+    !failure &&
+    !isChecking &&
+    !isSaving;
   const sharedWarnings = sharedIngredientWarnings(
     items.map(item => item.draft.medicineName),
   );
 
   function showDrafts(drafts: OcrDraft[], sourceText: string) {
     const today = todayLocalIsoDate();
+    const rows: Item[] = drafts.map(draft => ({
+      key: nextKey.current++,
+      draft,
+      status: 'pending',
+    }));
+    check.close();
+    setCheckFailure(undefined);
+    setOpenKeys(keysToCheck(rows));
+    setSourceOpen(rows.length === 0);
     setBatchId(createBatchId());
     setInitialDate(today);
     setDraftId(undefined);
+    setDraftContent(undefined);
     setFollowUpClosed(false);
     setFollowUp(
       careAgentEnabled ? parseFollowUp(sourceText, today) : undefined,
@@ -308,13 +367,7 @@ export function OcrScreen({
       careAgentEnabled ? parsePrescriptionDate(sourceText, today) : undefined,
     );
     setRestored(false);
-    setItems(
-      drafts.map(draft => ({
-        key: nextKey.current++,
-        draft,
-        status: 'pending',
-      })),
-    );
+    setItems(rows);
     setHasSplit(true);
     setShowProblems(false);
     // New cards replace whatever photo was waiting behind a quality warning.
@@ -332,6 +385,7 @@ export function OcrScreen({
         return;
       }
       if (!result.text) {
+        setSourceOpen(true);
         setError(
           'Không nhận diện được chữ trong ảnh. Bạn có thể nhập hoặc dán văn bản thủ công.',
         );
@@ -359,13 +413,7 @@ export function OcrScreen({
     setImageUri(result.imageUri);
     const clipped = result.text.slice(0, MAX_OCR_TEXT_LENGTH);
     setRawText(clipped);
-    const drafts = parsePrescriptionText(clipped);
-    showDrafts(drafts, clipped);
-    setNotice(
-      drafts.length > 0
-        ? `Đã đọc đơn trên máy và tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
-        : 'Đã đọc chữ trên máy nhưng chưa nhận ra thuốc nào. Hãy sửa nội dung hoặc thêm tay.',
-    );
+    showDrafts(parsePrescriptionText(clipped), clipped);
   }
 
   function split() {
@@ -374,13 +422,8 @@ export function OcrScreen({
       return;
     }
     setError(null);
-    const drafts = parsePrescriptionText(rawText);
-    showDrafts(drafts, rawText);
-    setNotice(
-      drafts.length > 0
-        ? `Tìm thấy ${drafts.length} thuốc. Hãy rà lại từng thuốc.`
-        : null,
-    );
+    setNotice(null);
+    showDrafts(parsePrescriptionText(rawText), rawText);
   }
 
   async function analyzeWithAi() {
@@ -435,20 +478,45 @@ export function OcrScreen({
   }
 
   function add() {
+    const key = nextKey.current++;
     setItems(current => [
       ...current,
-      { key: nextKey.current++, draft: emptyDraft(), status: 'pending' },
+      { key, draft: emptyDraft(), status: 'pending' },
     ]);
-    setHasSplit(true);
+    setOpenKeys(current => [...current, key]);
+  }
+
+  /** Closes checked medicines; one that still lacks something stays open. */
+  function closeCards(keys: number[]) {
+    const rows = items.filter(item => keys.includes(item.key));
+    const closing = rows
+      .filter(item => !draftProblem(item.draft))
+      .map(item => item.key);
+    setError(null);
+    setShowProblems(closing.length < rows.length);
+    setOpenKeys(current => current.filter(key => !closing.includes(key)));
+    setItems(current =>
+      current.map(item =>
+        closing.includes(item.key)
+          ? {
+              ...item,
+              draft: {
+                ...item.draft,
+                needsReview: false,
+                uncertainFields: undefined,
+              },
+            }
+          : item,
+      ),
+    );
   }
 
   /** The medicines to send, or null after saying what is still missing. */
-  function reviewedItems(action: string) {
+  function reviewedItems() {
     if (!profileId) {
       setError('Chưa chọn hồ sơ để lưu lịch thuốc.');
       return null;
     }
-    const pending = items.filter(item => item.status !== 'saved');
     if (pending.length === 0) {
       setError('Chưa có thuốc để lưu vào lịch.');
       return null;
@@ -456,8 +524,9 @@ export function OcrScreen({
     const problems = pending.filter(item => draftProblem(item.draft));
     if (problems.length > 0) {
       setShowProblems(true);
+      setOpenKeys(current => [...current, ...problems.map(item => item.key)]);
       setError(
-        `Còn ${problems.length} thuốc cần sửa trước khi ${action}. Xem ghi chú đỏ ở từng thuốc.`,
+        `Còn ${problems.length} thuốc cần sửa trước khi lưu. Xem ghi chú đỏ ở từng thuốc.`,
       );
       return null;
     }
@@ -470,12 +539,12 @@ export function OcrScreen({
       medicine.medicineName.trim(),
     );
     const next = rows.map(item => {
-      const found =
+      const position =
         item.status === 'saved'
           ? -1
           : names.indexOf(item.draft.medicineName.trim());
-      if (found < 0) return item;
-      names.splice(found, 1);
+      if (position < 0) return item;
+      names.splice(position, 1);
       return { ...item, status: 'saved' as const };
     });
     setItems(next);
@@ -493,62 +562,81 @@ export function OcrScreen({
   }
 
   async function checkPrescription() {
-    if (savingRef.current || !ready) return;
-    const pending = reviewedItems('đối chiếu');
-    if (!pending) return;
-    savingRef.current = true;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    const result = await check.prepare(
+    setChecking(true);
+    setCheckFailure(undefined);
+    // Medicines scanned meanwhile are another prescription: a late answer
+    // about these ones must not touch them.
+    const isSamePrescription = () => latest.current.batchId === batchId;
+    const answer = await check.prepare(
       pending.map(item => toMedicationRequest(item.draft, initialDate)),
       draftId,
       async id => {
-        const content = contentOf(items, initialDate);
+        if (!isSamePrescription()) return;
         setDraftId(id);
         setDraftContent(content);
-        await store?.save(serialize(items, id, content));
+        await store?.save(serialize(latest.current.items, id, content));
       },
     );
-    if (result?.outcome === 'alreadySaved') {
+    setChecking(false);
+    if (!answer || !isSamePrescription()) return;
+    if (answer.outcome === 'alreadySaved') {
+      const rows = latest.current.items;
       applySaved(
-        items,
-        result.draft,
-        contentOf(items, initialDate) !== draftContent,
+        rows,
+        answer.draft,
+        contentOf(rows, initialDate) !== draftContent,
       );
-    } else if (result?.outcome === 'failed') {
-      setError(result.message);
+    } else if (answer.outcome === 'failed') {
+      setCheckFailure({ content, message: answer.message });
     }
-    savingRef.current = false;
-    setSaving(false);
+  }
+  const startCheck = useRef(checkPrescription);
+  startCheck.current = checkPrescription;
+  useEffect(() => {
+    if (shouldCheck) startCheck.current();
+  }, [shouldCheck]);
+
+  function toggleTick(index: number) {
+    setTicks({
+      hash: found?.checkHash,
+      items: acknowledged.includes(index)
+        ? acknowledged.filter(item => item !== index)
+        : [...acknowledged, index].sort((a, b) => a - b),
+    });
   }
 
-  async function finishCheck(result: ConfirmResult | null) {
-    if (result?.outcome === 'saved') {
-      setDeclaringAllergies(false);
-      const rows = applySaved(items, result.draft);
+  async function saveChecked() {
+    if (!found || !hasAllTicks || isSaving) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const answer = await check.confirm(matches);
+    if (!answer) return; // Another press is already saving.
+    setSaving(false);
+    if (answer.outcome === 'saved') {
+      const rows = applySaved(items, answer.draft);
       if (rows.every(item => item.status === 'saved')) {
         await store?.save(null).catch(() => setPersistError(true));
       }
-    } else if (result?.outcome === 'expired') {
-      setDeclaringAllergies(false);
+    } else if (answer.outcome === 'expired') {
+      // Without a draft the medicines are checked again by themselves.
       setDraftId(undefined);
       setError(
-        'Bản đối chiếu đã hết hạn. Danh sách thuốc vẫn còn, hãy đối chiếu lại.',
+        'Bản đối chiếu cũ đã hết hạn nên app đối chiếu lại. Xem kết quả rồi bấm lưu.',
       );
-    } else if (result) {
-      setDeclaringAllergies(false);
     }
   }
 
-  async function returnToCheck() {
-    await finishCheck(await check.reload());
+  function leaveAllergies() {
+    // The check was made for the old allergies: drop it to get a new one.
+    check.close();
+    setDeclaringAllergies(false);
   }
 
   async function saveAll() {
     if (isSaving || savingRef.current || !ready) return;
-    const pending = reviewedItems('lưu');
-    if (!pending || !profileId) return;
+    const toSave = reviewedItems();
+    if (!toSave || !profileId) return;
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -571,7 +659,7 @@ export function OcrScreen({
       );
     let snapshot = items;
     let saved = 0;
-    for (const item of pending) {
+    for (const item of toSave) {
       setStatus(item.key, 'saving');
       try {
         await createMedication(
@@ -586,7 +674,7 @@ export function OcrScreen({
         snapshot = snapshot.map(row =>
           row.key === item.key ? { ...row, status: 'saved' as const } : row,
         );
-        if (saved < pending.length) {
+        if (saved < toSave.length) {
           await store
             ?.save(serialize(snapshot))
             .catch(() => setPersistError(true));
@@ -605,33 +693,228 @@ export function OcrScreen({
     }
     savingRef.current = false;
     setSaving(false);
-    if (saved === pending.length) {
+    if (saved === toSave.length) {
       await store?.save(null).catch(() => setPersistError(true));
       setNotice(`Đã thêm ${saved} thuốc vào lịch thuốc.`);
     }
   }
 
+  const profile = profileName ?? 'hồ sơ này';
+  const startDate = pending
+    .map(item => item.draft.firstDate ?? initialDate)
+    .sort()[0];
+  const goBack = isSaving
+    ? undefined
+    : isDeclaringAllergies
+    ? leaveAllergies
+    : onBack;
+
+  const sourceCard = (
+    <View style={[styles.card, cardSurface(colors)]}>
+      <View style={styles.privacyRow}>
+        <Glyph name="lock" color={colors.textSecondary} size={16} />
+        <Text style={[styles.helper, { color: colors.textSecondary }]}>
+          Ảnh chỉ được đọc trên điện thoại, không tải lên máy chủ.
+        </Text>
+      </View>
+      <View style={styles.scanActions}>
+        <ActionButton
+          colors={colors}
+          label="Chụp ảnh"
+          accessibilityLabel="Chụp ảnh toa thuốc"
+          disabled={isScanning}
+          onPress={() => scan('camera')}
+        />
+        <ActionButton
+          colors={colors}
+          label="Chọn ảnh"
+          accessibilityLabel="Chọn ảnh toa thuốc từ thư viện"
+          disabled={isScanning}
+          onPress={() => scan('gallery')}
+        />
+      </View>
+      {isScanning ? (
+        <ActivityIndicator
+          accessibilityLabel="Đang đọc chữ trên ảnh"
+          color={colors.primary}
+        />
+      ) : null}
+      {pendingScan && !isScanning ? (
+        <OcrQualityWarning
+          colors={colors}
+          quality={pendingScan.quality}
+          onRetake={() => scan(pendingScan.source)}
+          onContinue={() => applyScan(pendingScan.result)}
+        />
+      ) : null}
+      {!isSourceOpen ? (
+        <CareButton
+          colors={colors}
+          label="Nhập chữ trên đơn"
+          variant="link"
+          onPress={() => setSourceOpen(true)}
+        />
+      ) : (
+        <>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            Chữ đọc được (sửa nếu sai)
+          </Text>
+          <TextInput
+            accessibilityLabel="Nội dung toa thuốc"
+            autoCorrect={false}
+            multiline
+            spellCheck={false}
+            onChangeText={value => {
+              // A paste over the scanned text is another prescription: its cards
+              // must not show the old photo as "the paper".
+              if (imageUri && replacesMostOf(rawText, value)) {
+                setImageUri(null);
+              }
+              setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH));
+            }}
+            placeholder={
+              '1. Paracetamol 500mg  10 viên\nNgày uống 2 lần, mỗi lần 1 viên'
+            }
+            placeholderTextColor={colors.textMuted}
+            style={[
+              styles.textArea,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.outline,
+                color: colors.text,
+              },
+            ]}
+            textAlignVertical="top"
+            value={rawText}
+          />
+          <Text style={[styles.counter, { color: colors.textMuted }]}>
+            {rawText.length}/{MAX_OCR_TEXT_LENGTH}
+          </Text>
+          <ActionButton
+            colors={colors}
+            label="Tách thành danh sách thuốc"
+            accessibilityLabel="Tách danh sách thuốc"
+            onPress={split}
+          />
+          {aiAvailable ? (
+            <View style={[styles.aiBox, { borderColor: colors.border }]}>
+              <Text style={[styles.helper, { color: colors.textSecondary }]}>
+                Đơn viết tay hoặc khó đọc? Có thể nhờ AI tách. Chỉ phần chữ được
+                gửi đi, đã bỏ các dòng họ tên, tuổi, địa chỉ.
+              </Text>
+              <CheckRow
+                colors={colors}
+                label="Tôi đồng ý gửi nội dung đơn cho AI để tách thuốc."
+                accessibilityLabel="Đồng ý cho phép AI xử lý dữ liệu y tế"
+                checked={consentGiven}
+                onPress={() => setConsentGiven(current => !current)}
+              />
+              <ActionButton
+                colors={colors}
+                label={isParsing ? 'Đang phân tích…' : 'Phân tích bằng AI'}
+                accessibilityLabel="Phân tích toa thuốc"
+                disabled={isParsing}
+                onPress={analyzeWithAi}
+              />
+            </View>
+          ) : null}
+        </>
+      )}
+    </View>
+  );
+
+  const footer =
+    !isReviewing || items.length === 0 ? null : allSaved ? (
+      onDone ? (
+        <CareButton colors={colors} label="Xem lịch thuốc" onPress={onDone} />
+      ) : null
+    ) : careAgentEnabled && openCount > 0 ? (
+      <CareButton
+        colors={colors}
+        label={`Đã rà xong ${openCount} thuốc đang mở`}
+        onPress={() => closeCards(openKeys)}
+      />
+    ) : (
+      <>
+        {failure ? (
+          <>
+            <Text
+              accessibilityRole="alert"
+              style={[styles.helper, { color: colors.error }]}
+            >
+              {failure.message}
+            </Text>
+            <CareButton
+              colors={colors}
+              label="Thử lại"
+              accessibilityLabel="Thử đối chiếu lại"
+              variant="outline"
+              onPress={() => setCheckFailure(undefined)}
+            />
+          </>
+        ) : !profileId ? (
+          <Text style={[styles.helper, { color: colors.error }]}>
+            Chưa chọn hồ sơ để lưu lịch thuốc.
+          </Text>
+        ) : found && !hasAllTicks ? (
+          <Text style={[styles.helper, { color: colors.textSecondary }]}>
+            Tick xác nhận ở từng thuốc khớp dị ứng để lưu.
+          </Text>
+        ) : null}
+        {check.error ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.helper, { color: colors.error }]}
+          >
+            {check.error}
+          </Text>
+        ) : null}
+        <CareButton
+          colors={colors}
+          label={
+            isSaving
+              ? 'Đang lưu…'
+              : careAgentEnabled && profileId && !found && !failure
+              ? 'Đang đối chiếu…'
+              : `Lưu ${pending.length} thuốc vào lịch`
+          }
+          accessibilityLabel={`Lưu ${pending.length} thuốc vào lịch`}
+          disabled={
+            !profileId || (careAgentEnabled && (!found || !hasAllTicks))
+          }
+          busy={
+            isSaving ||
+            (careAgentEnabled && Boolean(profileId) && !found && !failure)
+          }
+          onPress={careAgentEnabled ? saveChecked : saveAll}
+        />
+      </>
+    );
+
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.root, { backgroundColor: colors.background }]}
+    >
       <ScreenHeader
         colors={colors}
         title={
-          check.draft
-            ? 'Đối chiếu đơn'
+          isDeclaringAllergies
+            ? 'Dị ứng thuốc'
             : offersFollowUp
-            ? 'Tái khám'
+            ? `Đã lưu ${items.length} thuốc`
+            : isReviewing && items.length > 0
+            ? `Đơn của ${profile}`
             : 'Quét đơn thuốc'
         }
-        subtitle={profileName ? `Lịch thuốc của ${profileName}` : undefined}
-        onBack={
-          check.isBusy && check.draft
-            ? undefined
-            : isDeclaringAllergies
-            ? returnToCheck
-            : check.draft
-            ? check.close
-            : onBack
+        subtitle={
+          isReviewing && startDate && !isDeclaringAllergies
+            ? `${pending.length} thuốc · bắt đầu ${displayIsoDate(startDate)}`
+            : profileName
+            ? `Lịch thuốc của ${profileName}`
+            : undefined
         }
+        onBack={goBack}
       />
       {!ready ? (
         <View style={styles.content}>
@@ -640,7 +923,6 @@ export function OcrScreen({
               colors={colors}
               label="Thử mở lại bản nháp"
               accessibilityLabel="Thử mở lại bản nháp"
-              icon="plus"
               onPress={() => {
                 setRestoreFailed(false);
                 setRetry(n => n + 1);
@@ -650,54 +932,28 @@ export function OcrScreen({
             <ActivityIndicator />
           )}
         </View>
-      ) : check.draft && profileId ? (
+      ) : isDeclaringAllergies && profileId ? (
         <ScrollView
-          key={isDeclaringAllergies ? 'allergies' : 'check'}
+          key="allergies"
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          {isDeclaringAllergies ? (
-            <>
-              <View style={[styles.card, cardSurface(colors)]}>
-                <DrugAllergyEditor
-                  colors={colors}
-                  accessToken={accessToken}
-                  profileId={profileId}
-                  familyId={familyId}
-                  profileName={profileName ?? 'hồ sơ này'}
-                  readOnly={false}
-                />
-              </View>
-              {check.error ? (
-                <Text
-                  accessibilityRole="alert"
-                  style={[styles.feedback, { color: colors.error }]}
-                >
-                  {check.error}
-                </Text>
-              ) : null}
-              <CareButton
-                colors={colors}
-                label="Quay lại đối chiếu"
-                variant="outline"
-                busy={check.isBusy}
-                onPress={returnToCheck}
-              />
-            </>
-          ) : (
-            <PrescriptionCheckCard
+          <View style={[styles.card, cardSurface(colors)]}>
+            <DrugAllergyEditor
               colors={colors}
-              draft={check.draft}
-              profileName={profileName ?? 'hồ sơ này'}
-              isSaving={check.isBusy}
-              error={check.error}
-              onEdit={check.close}
-              onDeclareAllergies={() => setDeclaringAllergies(true)}
-              onConfirm={async acknowledged =>
-                finishCheck(await check.confirm(acknowledged))
-              }
+              accessToken={accessToken}
+              profileId={profileId}
+              familyId={familyId}
+              profileName={profile}
+              readOnly={false}
             />
-          )}
+          </View>
+          <CareButton
+            colors={colors}
+            label="Quay lại đơn thuốc"
+            variant="outline"
+            onPress={leaveAllergies}
+          />
         </ScrollView>
       ) : offersFollowUp && profileId ? (
         <ScrollView
@@ -705,11 +961,8 @@ export function OcrScreen({
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          {notice ? (
-            <CareNotice
-              colors={colors}
-              tone={notice === SAVED_BEFORE_EDIT ? 'warning' : 'success'}
-            >
+          {notice === SAVED_BEFORE_EDIT ? (
+            <CareNotice colors={colors} tone="warning">
               {notice}
             </CareNotice>
           ) : null}
@@ -718,7 +971,7 @@ export function OcrScreen({
             accessToken={accessToken}
             profileId={profileId}
             familyId={familyId}
-            profileName={profileName ?? 'hồ sơ này'}
+            profileName={profile}
             followUp={followUp}
             prescriptionDate={prescriptionDate}
             onDone={onDone ?? onBack}
@@ -726,678 +979,197 @@ export function OcrScreen({
           />
         </ScrollView>
       ) : (
-        <ScrollView
-          pointerEvents={isSaving ? 'none' : 'auto'}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          {persistError ? (
-            <Text
-              accessibilityRole="alert"
-              style={[styles.helper, { color: colors.error }]}
-            >
-              Chưa đồng bộ được bản nháp trên máy.
-            </Text>
-          ) : null}
-          {restored && !allSaved ? (
-            <View style={[styles.card, cardSurface(colors)]}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                Đã khôi phục đơn đang nhập
-              </Text>
-              <Text style={[styles.helper, { color: colors.textSecondary }]}>
-                Rà lại lịch trước khi lưu. Bản nháp được mã hóa trên máy trong
-                24 giờ.
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={discardDraft}
-                style={styles.actionButton}
-              >
-                <Text style={[styles.label, { color: colors.error }]}>
-                  Bỏ bản nháp
-                </Text>
-              </Pressable>
-            </View>
-          ) : null}
-          {!restored ? (
-            <View style={[styles.card, cardSurface(colors)]}>
+        <>
+          <ScrollView
+            // Another prescription starts at its first medicine.
+            key={batchId}
+            pointerEvents={isSaving ? 'none' : 'auto'}
+            style={styles.root}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            {persistError ? (
               <Text
-                accessibilityRole="header"
-                style={[styles.sectionTitle, { color: colors.text }]}
+                accessibilityRole="alert"
+                style={[styles.helper, { color: colors.error }]}
               >
-                1. Đọc chữ trên đơn
+                Chưa đồng bộ được bản nháp trên máy.
               </Text>
-              <View style={styles.privacyRow}>
-                <Glyph name="lock" color={colors.textSecondary} size={16} />
-                <Text style={[styles.helper, { color: colors.textSecondary }]}>
-                  Ảnh chỉ được đọc trên điện thoại, không tải lên máy chủ.
+            ) : null}
+            {restored && !allSaved ? (
+              <View style={[styles.card, cardSurface(colors)]}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                  Đã khôi phục đơn đang nhập
                 </Text>
+                <Text style={[styles.helper, { color: colors.textSecondary }]}>
+                  Rà lại lịch trước khi lưu. Bản nháp được mã hóa trên máy trong
+                  24 giờ.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={discardDraft}
+                  style={styles.actionButton}
+                >
+                  <Text style={[styles.label, { color: colors.error }]}>
+                    Bỏ bản nháp
+                  </Text>
+                </Pressable>
               </View>
-              <View style={styles.scanActions}>
-                <ActionButton
-                  colors={colors}
-                  label="Chụp ảnh"
-                  accessibilityLabel="Chụp ảnh toa thuốc"
-                  disabled={isScanning}
-                  onPress={() => scan('camera')}
-                />
-                <ActionButton
-                  colors={colors}
-                  label="Chọn ảnh"
-                  accessibilityLabel="Chọn ảnh toa thuốc từ thư viện"
-                  disabled={isScanning}
-                  onPress={() => scan('gallery')}
-                />
-              </View>
-              {isScanning ? (
-                <ActivityIndicator
-                  accessibilityLabel="Đang đọc chữ trên ảnh"
-                  color={colors.primary}
-                />
-              ) : null}
-              {pendingScan && !isScanning ? (
-                <OcrQualityWarning
-                  colors={colors}
-                  quality={pendingScan.quality}
-                  onRetake={() => scan(pendingScan.source)}
-                  onContinue={() => applyScan(pendingScan.result)}
-                />
-              ) : null}
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Chữ đọc được (sửa nếu sai)
+            ) : null}
+            {!restored && (!isReviewing || items.length === 0)
+              ? sourceCard
+              : null}
+            {error ? (
+              <Text
+                accessibilityRole="alert"
+                style={[styles.feedback, { color: colors.error }]}
+              >
+                {error}
               </Text>
-              <TextInput
-                accessibilityLabel="Nội dung toa thuốc"
-                autoCorrect={false}
-                multiline
-                spellCheck={false}
-                onChangeText={value => {
-                  // A paste over the scanned text is another prescription: its cards
-                  // must not show the old photo as "the paper".
-                  if (imageUri && replacesMostOf(rawText, value)) {
-                    setImageUri(null);
-                  }
-                  setRawText(value.slice(0, MAX_OCR_TEXT_LENGTH));
-                }}
-                placeholder={
-                  '1. Paracetamol 500mg  10 viên\nNgày uống 2 lần, mỗi lần 1 viên'
-                }
-                placeholderTextColor={colors.textMuted}
-                style={[
-                  styles.textArea,
-                  {
-                    backgroundColor: colors.background,
-                    borderColor: colors.outline,
-                    color: colors.text,
-                  },
-                ]}
-                textAlignVertical="top"
-                value={rawText}
-              />
-              <Text style={[styles.counter, { color: colors.textMuted }]}>
-                {rawText.length}/{MAX_OCR_TEXT_LENGTH}
-              </Text>
-              <PrimaryButton
+            ) : null}
+            {notice ? (
+              <CareNotice
                 colors={colors}
-                label="Tách thành danh sách thuốc"
-                accessibilityLabel="Tách danh sách thuốc"
-                onPress={split}
-              />
-              {aiAvailable ? (
-                <View style={[styles.aiBox, { borderColor: colors.border }]}>
+                tone={
+                  allSaved && notice !== SAVED_BEFORE_EDIT
+                    ? 'success'
+                    : 'warning'
+                }
+              >
+                {notice}
+              </CareNotice>
+            ) : null}
+
+            {/* While a poor photo waits for a decision, the cards of the
+                previous photo would look like this one's. */}
+            {isReviewing ? (
+              <>
+                {items.length === 0 ? (
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    style={[styles.helper, { color: colors.textSecondary }]}
+                  >
+                    Chưa nhận ra thuốc nào. Sửa chữ ở trên rồi tách lại, hoặc
+                    thêm từng thuốc.
+                  </Text>
+                ) : !allSaved ? (
+                  <View style={styles.reviewRow}>
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      style={[styles.helper, { color: colors.textSecondary }]}
+                    >
+                      So với đơn giấy trước khi lưu.
+                    </Text>
+                    {imageUri ? (
+                      <OcrSourceImage
+                        key={imageUri}
+                        colors={colors}
+                        uri={imageUri}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+                {found ? (
+                  <PrescriptionCheckNotes
+                    colors={colors}
+                    check={found}
+                    disabled={isSaving}
+                    onDeclareAllergies={() => setDeclaringAllergies(true)}
+                  />
+                ) : null}
+                {items.map((item, index) => {
+                  if (isOpen(item)) {
+                    return (
+                      <PrescriptionDraftEditor
+                        key={item.key}
+                        colors={colors}
+                        number={index + 1}
+                        draft={item.draft}
+                        hasFailed={item.status === 'failed'}
+                        defaultDate={initialDate}
+                        sharedWarning={sharedWarnings[index]}
+                        showProblem={showProblems}
+                        onChange={patch => update(item.key, patch)}
+                        onRemove={() => remove(item.key)}
+                        onClose={() => closeCards([item.key])}
+                      />
+                    );
+                  }
+                  const position = pending.indexOf(item);
+                  return (
+                    <PrescriptionMedicineCard
+                      key={item.key}
+                      colors={colors}
+                      number={index + 1}
+                      name={item.draft.medicineName.trim()}
+                      summary={draftSummary(item.draft)}
+                      status={item.status}
+                      findings={
+                        found?.items.find(row => row.index === position)
+                          ?.findings
+                      }
+                      warning={sharedWarnings[index]}
+                      isAcknowledged={acknowledged.includes(position)}
+                      disabled={isSaving}
+                      onAcknowledge={() => toggleTick(position)}
+                      onEdit={() =>
+                        setOpenKeys(current => [...current, item.key])
+                      }
+                    />
+                  );
+                })}
+                {found?.items.some(item => item.findings.length === 0) ? (
                   <Text
                     style={[styles.helper, { color: colors.textSecondary }]}
                   >
-                    Đơn viết tay hoặc khó đọc? Có thể nhờ AI tách. Chỉ phần chữ
-                    được gửi đi, đã bỏ các dòng họ tên, tuổi, địa chỉ.
+                    {found.allergyStatus === 'NOT_DECLARED'
+                      ? 'Thuốc không có ghi chú: không thấy trùng hoạt chất.'
+                      : 'Thuốc không có ghi chú: không thấy trùng hoạt chất hoặc dị ứng đã khai.'}
                   </Text>
-                  <Pressable
-                    accessibilityLabel="Đồng ý cho phép AI xử lý dữ liệu y tế"
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: consentGiven }}
-                    onPress={() => setConsentGiven(current => !current)}
-                    style={({ pressed }) => [
-                      styles.consentRow,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.checkbox,
-                        {
-                          borderColor: consentGiven
-                            ? colors.primary
-                            : colors.outline,
-                          backgroundColor: consentGiven
-                            ? colors.primary
-                            : colors.surface,
-                        },
-                      ]}
-                    >
-                      {consentGiven ? (
-                        <Glyph
-                          name="check"
-                          color={colors.onPrimary}
-                          size={16}
-                        />
-                      ) : null}
-                    </View>
-                    <Text style={[styles.consentText, { color: colors.text }]}>
-                      Tôi đồng ý gửi nội dung đơn cho AI để tách thuốc.
-                    </Text>
-                  </Pressable>
-                  <ActionButton
-                    colors={colors}
-                    label={isParsing ? 'Đang phân tích…' : 'Phân tích bằng AI'}
-                    accessibilityLabel="Phân tích toa thuốc"
-                    disabled={isParsing}
-                    onPress={analyzeWithAi}
-                  />
-                </View>
-              ) : null}
+                ) : null}
+                {!allSaved ? (
+                  <View style={styles.reviewRow}>
+                    <CareButton
+                      colors={colors}
+                      label="Thêm thuốc"
+                      accessibilityLabel="Thêm thuốc khác"
+                      variant="link"
+                      onPress={add}
+                    />
+                    {!restored && items.length > 0 ? (
+                      <CareButton
+                        colors={colors}
+                        label={
+                          isSourceOpen ? 'Ẩn chữ đọc được' : 'Đọc chưa đúng?'
+                        }
+                        variant="link"
+                        onPress={() => setSourceOpen(current => !current)}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+                {!restored && !allSaved && items.length > 0 && isSourceOpen
+                  ? sourceCard
+                  : null}
+              </>
+            ) : null}
+          </ScrollView>
+          {footer ? (
+            <View
+              style={[
+                styles.footer,
+                {
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.border,
+                },
+              ]}
+            >
+              {footer}
             </View>
-          ) : null}
-
-          {error ? (
-            <Text
-              accessibilityRole="alert"
-              style={[styles.feedback, { color: colors.error }]}
-            >
-              {error}
-            </Text>
-          ) : null}
-          {notice ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[styles.feedback, { color: colors.success }]}
-            >
-              {notice}
-            </Text>
-          ) : null}
-
-          {/* While a poor photo waits for a decision, the cards of the
-              previous photo would look like this one's. */}
-          {hasSplit && !pendingScan ? (
-            <View style={[styles.card, cardSurface(colors)]}>
-              <Text
-                accessibilityRole="header"
-                style={[styles.sectionTitle, { color: colors.text }]}
-              >
-                2. Rà lại từng thuốc
-              </Text>
-              <View
-                style={[
-                  styles.caution,
-                  { backgroundColor: colors.warningSoft },
-                ]}
-              >
-                <Glyph name="warning" color={colors.warning} size={18} />
-                <Text style={[styles.cautionText, { color: colors.warning }]}>
-                  Đối chiếu với đơn giấy trước khi lưu. MediCare chỉ chép lại
-                  đơn, không tự kê liều.
-                </Text>
-              </View>
-              {imageUri ? (
-                <OcrSourceImage key={imageUri} colors={colors} uri={imageUri} />
-              ) : null}
-              {items.length === 0 ? (
-                <Text style={[styles.helper, { color: colors.textSecondary }]}>
-                  Chưa nhận ra thuốc nào. Sửa nội dung ở trên rồi tách lại, hoặc
-                  thêm từng thuốc.
-                </Text>
-              ) : null}
-              {items.map((item, index) => (
-                <DraftCard
-                  key={item.key}
-                  colors={colors}
-                  number={index + 1}
-                  defaultDate={initialDate}
-                  item={item}
-                  sharedWarning={sharedWarnings[index]}
-                  showProblem={showProblems}
-                  onChange={patch => update(item.key, patch)}
-                  onRemove={() => remove(item.key)}
-                />
-              ))}
-              {!allSaved ? (
-                <ActionButton
-                  colors={colors}
-                  label="Thêm thuốc"
-                  accessibilityLabel="Thêm thuốc khác"
-                  icon="plus"
-                  disabled={isSaving}
-                  onPress={add}
-                />
-              ) : null}
-              {allSaved ? (
-                onDone ? (
-                  <PrimaryButton
-                    colors={colors}
-                    label="Xem lịch thuốc"
-                    accessibilityLabel="Xem lịch thuốc"
-                    onPress={onDone}
-                  />
-                ) : null
-              ) : items.length > 0 && careAgentEnabled ? (
-                <PrimaryButton
-                  colors={colors}
-                  label={isSaving ? 'Đang đối chiếu…' : 'Đối chiếu đơn'}
-                  accessibilityLabel="Đối chiếu đơn"
-                  disabled={isSaving || !profileId}
-                  busy={isSaving}
-                  onPress={checkPrescription}
-                />
-              ) : items.length > 0 ? (
-                <PrimaryButton
-                  colors={colors}
-                  label={
-                    isSaving ? 'Đang lưu…' : `Lưu ${unsaved} thuốc vào lịch`
-                  }
-                  accessibilityLabel="Lưu các thuốc đã xác nhận"
-                  disabled={isSaving || !profileId}
-                  busy={isSaving}
-                  onPress={saveAll}
-                />
-              ) : null}
-            </View>
-          ) : null}
-        </ScrollView>
-      )}
-    </View>
-  );
-}
-
-function DraftCard({
-  colors,
-  number,
-  item,
-  defaultDate,
-  sharedWarning,
-  showProblem,
-  onChange,
-  onRemove,
-}: {
-  colors: MediCareColors;
-  number: number;
-  item: Item;
-  defaultDate: string;
-  sharedWarning?: string;
-  showProblem: boolean;
-  onChange: (patch: Partial<OcrDraft>) => void;
-  onRemove: () => void;
-}) {
-  const { draft, status } = item;
-  const suffix = ` (thuốc ${number})`;
-  const problem = showProblem ? draftProblem(draft) : null;
-  const suggestion = suggestMedicineName(draft.medicineName);
-  const unsure = (field: UncertainField) =>
-    Boolean(draft.uncertainFields?.includes(field));
-  const frequencyUnsure = draft.needsReview || unsure('timesPerDay');
-  // Editing a field is the user checking it, so its mark goes away.
-  const edit = (field: UncertainField, patch: Partial<OcrDraft>) =>
-    onChange({
-      ...patch,
-      ...(draft.uncertainFields
-        ? { uncertainFields: draft.uncertainFields.filter(f => f !== field) }
-        : null),
-    });
-
-  if (status === 'saved') {
-    return (
-      <View
-        style={[
-          styles.draft,
-          styles.savedDraft,
-          { borderColor: colors.border, backgroundColor: colors.successSoft },
-        ]}
-      >
-        <Glyph name="check" color={colors.success} size={18} />
-        <Text style={[styles.savedText, { color: colors.success }]}>
-          {draft.medicineName.trim()} · Đã lưu
-        </Text>
-      </View>
-    );
-  }
-
-  return (
-    <View
-      style={[
-        styles.draft,
-        {
-          borderColor:
-            status === 'failed' || problem ? colors.error : colors.outline,
-        },
-      ]}
-    >
-      <View style={styles.draftHeader}>
-        <Text style={[styles.draftTitle, { color: colors.text }]}>
-          Thuốc {number}
-          {status === 'saving' ? ' · Đang lưu' : ''}
-          {status === 'failed' ? ' · Chưa lưu được' : ''}
-        </Text>
-        <Pressable
-          accessibilityLabel={`Bỏ thuốc ${number}`}
-          accessibilityRole="button"
-          hitSlop={8}
-          onPress={onRemove}
-          style={({ pressed }) => [
-            styles.removeButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.removeText, { color: colors.error }]}>Bỏ</Text>
-        </Pressable>
-      </View>
-      <Field
-        colors={colors}
-        label="Tên thuốc *"
-        accessibilityLabel={`Tên thuốc${suffix}`}
-        uncertain={unsure('name')}
-        maxLength={200}
-        value={draft.medicineName}
-        onChangeText={medicineName => edit('name', { medicineName })}
-      />
-      {suggestion ? (
-        <View style={styles.suggestion}>
-          <Text style={[styles.helper, { color: colors.textSecondary }]}>
-            {`Có phải ${suggestion}?`}
-          </Text>
-          <Pressable
-            accessibilityLabel={`Đổi tên thuốc ${number} thành ${suggestion}`}
-            accessibilityRole="button"
-            onPress={() => edit('name', { medicineName: suggestion })}
-            style={({ pressed }) => [
-              styles.suggestionButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.removeText, { color: colors.primary }]}>
-              Dùng tên này
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {sharedWarning ? (
-        <View style={[styles.caution, { backgroundColor: colors.warningSoft }]}>
-          <Glyph name="warning" color={colors.warning} size={18} />
-          <Text style={[styles.cautionText, { color: colors.warning }]}>
-            {`${sharedWarning} Hỏi bác sĩ hoặc dược sĩ trước khi dùng cùng lúc.`}
-          </Text>
-        </View>
-      ) : null}
-      <Field
-        colors={colors}
-        label="Liều mỗi lần"
-        accessibilityLabel={`Liều mỗi lần${suffix}`}
-        uncertain={unsure('dose')}
-        maxLength={100}
-        placeholder="Ví dụ: 1 viên, 5ml"
-        value={draft.dosage}
-        // A typed dose replaces the parsed number and unit.
-        onChangeText={dosage =>
-          edit('dose', { dosage, doseQuantity: undefined, doseUnit: undefined })
-        }
-      />
-      <View
-        accessible
-        accessibilityLabel={`Tần suất dùng${suffix}${
-          frequencyUnsure ? ', cần kiểm tra lại' : ''
-        }`}
-        style={styles.fieldLabelRow}
-      >
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          Tần suất dùng
-        </Text>
-        {frequencyUnsure ? <UnsureTag colors={colors} /> : null}
-      </View>
-      {draft.needsReview ? (
-        <Text style={[styles.helper, { color: colors.warning }]}>
-          Chưa đọc được số lần dùng. Hãy chọn theo đơn.
-        </Text>
-      ) : null}
-      <View style={styles.chips}>
-        {TIMES_PER_DAY_CHOICES.map(times => (
-          <Chip
-            key={times}
-            colors={colors}
-            label={`${times} lần`}
-            accessibilityLabel={`Thuốc ${number}: ${times} lần mỗi ngày`}
-            selected={
-              !draft.asNeeded && !draft.weekly && draft.timesPerDay === times
-            }
-            onPress={() =>
-              edit('timesPerDay', {
-                timesPerDay: times,
-                asNeeded: false,
-                weekly: false,
-                timeSlots: slotsFor(times),
-                needsReview: false,
-              })
-            }
-          />
-        ))}
-        <Chip
-          colors={colors}
-          label="Mỗi tuần"
-          accessibilityLabel={`Thuốc ${number}: mỗi tuần một lần`}
-          selected={!draft.asNeeded && Boolean(draft.weekly)}
-          onPress={() =>
-            edit('timesPerDay', {
-              weekly: true,
-              firstDate: undefined,
-              asNeeded: false,
-              timesPerDay: 1,
-              timeSlots: slotsFor(1),
-              needsReview: false,
-            })
-          }
-        />
-        <Chip
-          colors={colors}
-          label="Khi cần"
-          accessibilityLabel={`Thuốc ${number}: dùng khi cần`}
-          selected={draft.asNeeded}
-          onPress={() =>
-            edit('timesPerDay', {
-              asNeeded: true,
-              weekly: false,
-              timesPerDay: undefined,
-              timeSlots: [],
-              needsReview: false,
-            })
-          }
-        />
-      </View>
-      {!draft.asNeeded ? (
-        <>
-          <PickerShortcut
-            colors={colors}
-            mode="date"
-            format="display-date"
-            label={draft.weekly ? 'Ngày uống đầu tiên *' : 'Ngày bắt đầu'}
-            value={displayIsoDate(
-              draft.firstDate ?? (draft.weekly ? '' : defaultDate),
-            )}
-            onChange={value =>
-              onChange({ firstDate: parseDisplayDate(value) ?? undefined })
-            }
-          />
-          {draft.weekly ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[styles.helper, { color: colors.textSecondary }]}
-            >
-              {draft.firstDate
-                ? [
-                    weekdays[new Date(draft.firstDate).getUTCDay()],
-                    ...[0, 7, 14]
-                      .filter(
-                        offset =>
-                          !draft.durationDays || offset < draft.durationDays,
-                      )
-                      .map(offset =>
-                        displayIsoDate(addDays(draft.firstDate!, offset)),
-                      ),
-                  ].join(' · ')
-                : draft.weekday != null
-                ? 'Theo đơn: ' +
-                  weekdays[draft.weekday] +
-                  '. Chọn ngày để xác nhận.'
-                : 'Chọn ngày đầu để xác nhận thứ trong tuần.'}
-            </Text>
           ) : null}
         </>
-      ) : null}
-      {!draft.asNeeded && draft.timesPerDay ? (
-        <Field
-          // Remount when the count changes so the default times show again.
-          key={`slots-${draft.weekly ? 'weekly' : draft.timesPerDay}`}
-          colors={colors}
-          label="Giờ nhắc uống"
-          accessibilityLabel={`Giờ nhắc uống${suffix}`}
-          defaultValue={draft.timeSlots.join(', ')}
-          placeholder="08:00, 20:00"
-          onChangeText={value => onChange({ timeSlots: parseTimeSlots(value) })}
-        />
-      ) : null}
-      <Field
-        colors={colors}
-        label="Số ngày dùng"
-        accessibilityLabel={`Số ngày dùng${suffix}`}
-        uncertain={unsure('duration')}
-        keyboardType="number-pad"
-        maxLength={3}
-        placeholder="Để trống nếu chưa rõ"
-        value={draft.durationDays ? String(draft.durationDays) : ''}
-        onChangeText={value => {
-          const days = Number(value.replace(/\D/g, ''));
-          edit('duration', { durationDays: days > 0 ? days : undefined });
-        }}
-      />
-      <Field
-        colors={colors}
-        label="Ghi chú theo đơn"
-        accessibilityLabel={`Ghi chú${suffix}`}
-        maxLength={2000}
-        multiline
-        value={draft.notes}
-        onChangeText={notes => onChange({ notes })}
-      />
-      {problem ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.helper, { color: colors.error }]}
-        >
-          {problem}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-/** The "Kiểm tra lại" mark beside a value the parser only guessed. */
-function UnsureTag({ colors }: { colors: MediCareColors }) {
-  return (
-    <View style={[styles.unsureTag, { backgroundColor: colors.warningSoft }]}>
-      <Glyph name="warning" color={colors.warning} size={14} />
-      <Text style={[styles.unsureText, { color: colors.warning }]}>
-        Kiểm tra lại
-      </Text>
-    </View>
-  );
-}
-
-function Field({
-  colors,
-  label,
-  accessibilityLabel,
-  multiline,
-  uncertain,
-  ...input
-}: {
-  colors: MediCareColors;
-  label: string;
-  accessibilityLabel: string;
-  multiline?: boolean;
-  /** The parser guessed this value; ask the user to check it. */
-  uncertain?: boolean;
-  value?: string;
-  defaultValue?: string;
-  placeholder?: string;
-  maxLength?: number;
-  keyboardType?: 'number-pad';
-  onChangeText: (value: string) => void;
-}) {
-  return (
-    <View style={styles.field}>
-      <View style={styles.fieldLabelRow}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>
-          {label}
-        </Text>
-        {uncertain ? <UnsureTag colors={colors} /> : null}
-      </View>
-      <TextInput
-        {...input}
-        accessibilityLabel={
-          uncertain
-            ? `${accessibilityLabel}, cần kiểm tra lại`
-            : accessibilityLabel
-        }
-        multiline={multiline}
-        placeholderTextColor={colors.textMuted}
-        style={[
-          styles.input,
-          {
-            backgroundColor: colors.background,
-            borderColor: uncertain ? colors.warning : colors.outline,
-            color: colors.text,
-          },
-          uncertain && styles.unsureInput,
-          multiline && styles.multiline,
-        ]}
-        textAlignVertical={multiline ? 'top' : 'center'}
-      />
-    </View>
-  );
-}
-
-function Chip({
-  colors,
-  label,
-  accessibilityLabel,
-  selected,
-  onPress,
-}: {
-  colors: MediCareColors;
-  label: string;
-  accessibilityLabel: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        {
-          borderColor: selected ? colors.primary : colors.outline,
-          backgroundColor: selected ? colors.primarySoft : colors.surface,
-        },
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          { color: selected ? colors.primary : colors.text },
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
+      )}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -1405,14 +1177,12 @@ function ActionButton({
   colors,
   label,
   accessibilityLabel,
-  icon,
   disabled,
   onPress,
 }: {
   colors: MediCareColors;
   label: string;
   accessibilityLabel: string;
-  icon?: 'plus';
   disabled?: boolean;
   onPress: () => void;
 }) {
@@ -1430,7 +1200,6 @@ function ActionButton({
         pressed && styles.pressed,
       ]}
     >
-      {icon ? <Glyph name={icon} color={colors.primary} size={18} /> : null}
       <Text style={[styles.actionText, { color: colors.primary }]}>
         {label}
       </Text>
@@ -1438,41 +1207,10 @@ function ActionButton({
   );
 }
 
-function PrimaryButton({
-  colors,
-  label,
-  accessibilityLabel,
-  disabled,
-  busy,
-  onPress,
-}: {
-  colors: MediCareColors;
-  label: string;
-  accessibilityLabel: string;
-  disabled?: boolean;
-  busy?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.primaryButton,
-        { backgroundColor: colors.primary },
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
-    >
-      {busy ? <ActivityIndicator color={colors.onPrimary} /> : null}
-      <Text style={[styles.primaryText, { color: colors.onPrimary }]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
+function keysToCheck(rows: Item[]) {
+  return rows
+    .filter(item => item.status !== 'saved' && needsCheck(item.draft))
+    .map(item => item.key);
 }
 
 /** Compares what a draft was sent with to what the cards say now. */
@@ -1516,98 +1254,20 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.sm,
   },
-  consentRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  consentText: { ...typography.bodySmall, flex: 1 },
   feedback: typography.bodySmall,
-  caution: {
+  reviewRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-  },
-  cautionText: { ...typography.bodySmall, flex: 1 },
-  draft: {
-    borderWidth: 1,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    gap: spacing.sm,
-  },
-  savedDraft: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  savedText: { ...typography.label, flex: 1 },
-  draftHeader: {
-    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    columnGap: spacing.md,
   },
-  draftTitle: { ...typography.label, flex: 1 },
-  removeButton: {
-    minHeight: 48,
-    minWidth: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  removeText: typography.label,
-  suggestion: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+  footer: {
+    borderTopWidth: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     gap: spacing.xs,
   },
-  suggestionButton: {
-    minHeight: 48,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  field: { gap: spacing.xs },
-  fieldLabelRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  unsureTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.xs,
-  },
-  unsureText: typography.bodySmall,
-  unsureInput: { borderWidth: 2 },
-  input: {
-    ...typography.body,
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.sm,
-  },
-  multiline: { minHeight: 76, paddingTop: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: {
-    minHeight: 48,
-    minWidth: 64,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: typography.label,
   actionButton: {
     paddingVertical: spacing.xs,
     minHeight: 48,
@@ -1621,17 +1281,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   actionText: typography.label,
-  primaryButton: {
-    paddingVertical: spacing.xs,
-    minHeight: 52,
-    flexDirection: 'row',
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-  },
-  primaryText: typography.label,
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.55 },
 });

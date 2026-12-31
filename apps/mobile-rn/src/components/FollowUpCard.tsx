@@ -32,6 +32,7 @@ import {
 } from '../screens/bookingTime';
 import type { FollowUp } from '../screens/followUpParse';
 import { displayIsoDate } from '../screens/localCalendarDate';
+import { weekdays } from '../screens/ocrParse';
 import {
   cardSurface,
   radius,
@@ -79,6 +80,8 @@ export function FollowUpCard({
   >('loading');
   const [doctorId, setDoctorId] = useState<number>();
   const [isChoosingDoctor, setChoosingDoctor] = useState(true);
+  /** Opens every choice; otherwise only what is still missing is asked. */
+  const [isChanging, setChanging] = useState(false);
   const [requestType, setRequestType] =
     useState<BookingRequestType>('OFFLINE_CLINIC');
   const [date, setDate] = useState(
@@ -305,10 +308,94 @@ export function FollowUpCard({
             Tính từ hôm nay vì chưa đọc được ngày trên đơn.
           </Text>
         ) : null}
+        {followUp.date ? (
+          <Text style={[styles.small, secondary]}>
+            Bạn có muốn gửi yêu cầu khám luôn không?
+          </Text>
+        ) : null}
       </View>
 
       <View style={[styles.card, cardSurface(colors)]}>
-        <Text style={[styles.heading, text]}>Bác sĩ</Text>
+        <View style={styles.summary}>
+          <View style={styles.summaryText}>
+            <Text style={[styles.heading, text]}>
+              {doctor ? doctorLabel(doctor) : 'Chưa chọn bác sĩ'}
+            </Text>
+            <Text style={[styles.small, secondary]}>
+              {[
+                requestTypeText(requestType),
+                isClinic
+                  ? isoDate
+                    ? dayText(isoDate)
+                    : 'chưa chọn ngày'
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {message.trim() && !isChanging ? (
+              <Text style={[styles.small, secondary]}>
+                {`Lời nhắn: “${message.trim()}”`}
+              </Text>
+            ) : null}
+          </View>
+          <CareButton
+            colors={colors}
+            label={isChanging ? 'Thu gọn' : 'Thay đổi'}
+            accessibilityLabel={
+              isChanging
+                ? 'Thu gọn các lựa chọn tái khám'
+                : 'Thay đổi bác sĩ, hình thức, ngày hoặc lời nhắn'
+            }
+            variant="link"
+            disabled={isLocked}
+            onPress={() => setChanging(current => !current)}
+          />
+        </View>
+
+        {isChanging ? (
+          <>
+            <Text style={[styles.heading, text]}>Hình thức</Text>
+            <View style={styles.chips}>
+              {TYPES.map(type => (
+                <Chip
+                  key={type}
+                  colors={colors}
+                  label={requestTypeText(type)}
+                  selected={type === requestType}
+                  disabled={isLocked}
+                  onPress={() => setRequestType(type)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+        {isClinic && (isChanging || !followUp.date) ? (
+          <PickerShortcut
+            colors={colors}
+            mode="date"
+            format="display-date"
+            label="Ngày khám"
+            value={date}
+            minimumDate={new Date()}
+            disabled={isLocked}
+            onChange={value => {
+              setDate(value);
+              setTime(undefined);
+            }}
+          />
+        ) : null}
+        {isChanging ? (
+          <Field
+            colors={colors}
+            label="Lời nhắn cho bác sĩ"
+            placeholder="Không bắt buộc"
+            maxLength={500}
+            value={message}
+            disabled={isLocked}
+            onChangeText={setMessage}
+          />
+        ) : null}
         {doctorsState === 'loading' ? (
           <ActivityIndicator color={colors.primary} />
         ) : doctorsState === 'failed' ? (
@@ -323,39 +410,30 @@ export function FollowUpCard({
               onPress={loadDoctors}
             />
           </>
-        ) : (
+        ) : isChanging || isChoosingDoctor ? (
           <>
+            <Text style={[styles.heading, text]}>Bác sĩ</Text>
             {doctors.length === 0 ? (
               <Text style={[styles.small, secondary]}>
                 Chưa có bác sĩ nhận lịch.
               </Text>
             ) : null}
             <View style={styles.chips}>
-              {doctors
-                .filter(item => isChoosingDoctor || item.id === doctorId)
-                .map(item => (
-                  <Chip
-                    key={item.id}
-                    colors={colors}
-                    label={doctorLabel(item)}
-                    selected={item.id === doctorId}
-                    disabled={isLocked}
-                    onPress={() => {
-                      setDoctorId(item.id);
-                      setChoosingDoctor(false);
-                    }}
-                  />
-                ))}
+              {doctors.map(item => (
+                <Chip
+                  key={item.id}
+                  colors={colors}
+                  label={doctorLabel(item)}
+                  selected={item.id === doctorId}
+                  disabled={isLocked}
+                  onPress={() => {
+                    setDoctorId(item.id);
+                    setChoosingDoctor(false);
+                  }}
+                />
+              ))}
             </View>
-            {!isChoosingDoctor ? (
-              <CareButton
-                colors={colors}
-                label="Đổi bác sĩ"
-                variant="link"
-                disabled={isLocked}
-                onPress={() => setChoosingDoctor(true)}
-              />
-            ) : hasMoreDoctors ? (
+            {hasMoreDoctors ? (
               <CareButton
                 colors={colors}
                 label="Xem thêm bác sĩ"
@@ -365,81 +443,9 @@ export function FollowUpCard({
               />
             ) : null}
           </>
-        )}
+        ) : null}
 
-        <Text style={[styles.heading, text]}>Hình thức</Text>
-        <View style={styles.chips}>
-          {TYPES.map(type => (
-            <Chip
-              key={type}
-              colors={colors}
-              label={requestTypeText(type)}
-              selected={type === requestType}
-              disabled={isLocked}
-              onPress={() => setRequestType(type)}
-            />
-          ))}
-        </View>
-
-        {isClinic ? (
-          <>
-            <PickerShortcut
-              colors={colors}
-              mode="date"
-              format="display-date"
-              label="Ngày khám"
-              value={date}
-              minimumDate={new Date()}
-              disabled={isLocked}
-              onChange={value => {
-                setDate(value);
-                setTime(undefined);
-              }}
-            />
-            {!isoDate ? null : !doctorId ? (
-              <Text style={[styles.small, secondary]}>
-                Chọn bác sĩ để xem buổi còn chỗ.
-              </Text>
-            ) : capacity === 'failed' ? (
-              <CareButton
-                colors={colors}
-                label="Chưa xem được chỗ trống. Thử lại"
-                variant="link"
-                onPress={() => setCapacityTry(count => count + 1)}
-              />
-            ) : seats ? (
-              <>
-                <Text style={[styles.small, secondary]}>
-                  {`Sáng ${seatsText(
-                    seats.morningRemaining,
-                  )} · Chiều ${seatsText(seats.afternoonRemaining)}`}
-                </Text>
-                <View style={styles.chips}>
-                  {preferredTimes.map(slot => {
-                    const isPast = !preferredAtFromDayAndTime(day, slot);
-                    const note = isFull(slot)
-                      ? 'hết chỗ'
-                      : isPast
-                      ? 'đã qua'
-                      : null;
-                    return (
-                      <Chip
-                        key={slot}
-                        colors={colors}
-                        label={note ? `${slot}, ${note}` : slot}
-                        selected={slot === time}
-                        disabled={isLocked || note !== null}
-                        onPress={() => setTime(slot)}
-                      />
-                    );
-                  })}
-                </View>
-              </>
-            ) : (
-              <ActivityIndicator color={colors.primary} />
-            )}
-          </>
-        ) : (
+        {!isClinic ? (
           <Field
             colors={colors}
             label="Thời gian mong muốn"
@@ -449,16 +455,44 @@ export function FollowUpCard({
             disabled={isLocked}
             onChangeText={setWish}
           />
+        ) : !isoDate || !doctorId ? null : capacity === 'failed' ? (
+          <CareButton
+            colors={colors}
+            label="Chưa xem được chỗ trống. Thử lại"
+            variant="link"
+            onPress={() => setCapacityTry(count => count + 1)}
+          />
+        ) : seats ? (
+          <>
+            <Text style={[styles.small, secondary]}>
+              {`Chọn giờ khám. Sáng ${seatsText(
+                seats.morningRemaining,
+              )} · Chiều ${seatsText(seats.afternoonRemaining)}`}
+            </Text>
+            <View style={styles.chips}>
+              {preferredTimes.map(slot => {
+                const isPast = !preferredAtFromDayAndTime(day, slot);
+                const note = isFull(slot)
+                  ? 'hết chỗ'
+                  : isPast
+                  ? 'đã qua'
+                  : null;
+                return (
+                  <Chip
+                    key={slot}
+                    colors={colors}
+                    label={note ? `${slot}, ${note}` : slot}
+                    selected={slot === time}
+                    disabled={isLocked || note !== null}
+                    onPress={() => setTime(slot)}
+                  />
+                );
+              })}
+            </View>
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
         )}
-        <Field
-          colors={colors}
-          label="Lời nhắn cho bác sĩ"
-          placeholder="Không bắt buộc"
-          maxLength={500}
-          value={message}
-          disabled={isLocked}
-          onChangeText={setMessage}
-        />
         <CheckRow
           colors={colors}
           label="Gửi kèm danh sách thuốc cho bác sĩ"
@@ -580,6 +614,12 @@ function Field({
   );
 }
 
+function dayText(isoDate: string) {
+  return `${weekdays[new Date(isoDate).getUTCDay()]} ${displayIsoDate(
+    isoDate,
+  )}`;
+}
+
 function seatsText(remaining: number) {
   return remaining > 0 ? `còn ${remaining} chỗ` : 'đã hết chỗ';
 }
@@ -602,6 +642,8 @@ const styles = StyleSheet.create({
   root: { gap: spacing.sm },
   card: { padding: spacing.md, gap: spacing.xs },
   heading: typography.section,
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  summaryText: { flex: 1 },
   small: typography.bodySmall,
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: {

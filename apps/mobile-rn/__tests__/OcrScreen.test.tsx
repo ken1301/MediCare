@@ -9,6 +9,7 @@ import {
   scanPrescriptionText,
   type ScanResult,
 } from '../src/native/ocrScanner';
+import { PrescriptionMedicineCard } from '../src/components/PrescriptionCheckCard';
 import { OcrScreen } from '../src/screens/OcrScreen';
 import { todayLocalIsoDate } from '../src/screens/localCalendarDate';
 import { getColors } from '../src/theme/tokens';
@@ -69,7 +70,7 @@ async function render(props: Partial<React.ComponentProps<typeof OcrScreen>>) {
 
 async function press(renderer: Renderer, accessibilityLabel: string) {
   await ReactTestRenderer.act(async () => {
-    renderer.root.findByProps({ accessibilityLabel }).props.onPress();
+    renderer.root.findAllByProps({ accessibilityLabel })[0].props.onPress();
   });
 }
 
@@ -92,9 +93,33 @@ async function change(
   accessibilityLabel: string,
   text: string,
 ) {
+  if (accessibilityLabel === 'Nội dung toa thuốc') {
+    await openSource(renderer);
+  }
   await ReactTestRenderer.act(async () => {
     input(renderer, accessibilityLabel).props.onChangeText(text);
   });
+}
+
+/** The recognised text sits behind a link before and after a scan. */
+async function openSource(renderer: Renderer) {
+  for (const label of ['Nhập chữ trên đơn', 'Đọc chưa đúng?']) {
+    if (
+      renderer.root.findAllByProps({ accessibilityLabel: label }).length > 0
+    ) {
+      await press(renderer, label);
+    }
+  }
+}
+
+/** The name of a medicine, whether its card is short or open. */
+function nameOf(renderer: Renderer, number: number) {
+  const card = renderer.root
+    .findAllByType(PrescriptionMedicineCard)
+    .find(node => node.props.number === number);
+  return card
+    ? card.props.name
+    : input(renderer, `Tên thuốc (thuốc ${number})`).props.value;
 }
 
 function hasText(renderer: Renderer, text: string) {
@@ -103,6 +128,11 @@ function hasText(renderer: Renderer, text: string) {
     return children.join('').includes(text);
   });
 }
+
+const SAVE = (renderer: Renderer) =>
+  renderer.root.findAll(node =>
+    /^Lưu \d+ thuốc vào lịch$/.test(node.props.accessibilityLabel ?? ''),
+  )[0]?.props.accessibilityLabel ?? 'no save button';
 
 beforeEach(() => {
   jest.mocked(createMedication).mockReset();
@@ -118,12 +148,8 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
 
   await press(renderer, 'Chụp ảnh toa thuốc');
   expect(scanPrescriptionText).toHaveBeenCalledWith('camera');
-  expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-    'Amoxicillin 250mg',
-  );
-  expect(input(renderer, 'Tên thuốc (thuốc 2)').props.value).toBe(
-    'Vitamin D3 400IU',
-  );
+  expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
+  expect(nameOf(renderer, 2)).toBe('Vitamin D3 400IU');
   expect(hasText(renderer, 'Chưa đọc được số lần dùng')).toBe(true);
   // The mark sits on the frequency choices, where the user has to act.
   expect(
@@ -142,7 +168,7 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
   ).toHaveLength(0);
 
   // The vitamin has no readable frequency, so nothing is saved yet.
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE(renderer));
   expect(createMedication).not.toHaveBeenCalled();
   expect(hasText(renderer, 'Còn 1 thuốc cần sửa trước khi lưu')).toBe(true);
   expect(hasText(renderer, 'Chọn số lần dùng mỗi ngày.')).toBe(true);
@@ -150,7 +176,7 @@ it('splits a scan into cards and blocks saving until each one is reviewed', asyn
   await press(renderer, 'Thuốc 2: 1 lần mỗi ngày');
   await change(renderer, 'Liều mỗi lần (thuốc 2)', '2 giọt');
   await change(renderer, 'Giờ nhắc uống (thuốc 2)', '9:00');
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE(renderer));
 
   const today = todayLocalIsoDate();
   expect(createMedication).toHaveBeenCalledTimes(2);
@@ -205,7 +231,7 @@ it('lets the user drop a wrong card and add one the scan missed', async () => {
   await press(renderer, 'Thêm thuốc khác');
   await change(renderer, 'Tên thuốc (thuốc 2)', 'Siro ho');
   await press(renderer, 'Thuốc 2: dùng khi cần');
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE(renderer));
 
   expect(jest.mocked(createMedication).mock.calls.map(call => call[2])).toEqual(
     [
@@ -230,11 +256,11 @@ it('keeps saved cards and retries only the one that failed', async () => {
   await change(renderer, 'Nội dung toa thuốc', SCAN);
   await press(renderer, 'Tách danh sách thuốc');
   await press(renderer, 'Thuốc 2: 2 lần mỗi ngày');
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE(renderer));
   expect(hasText(renderer, 'Không lưu được "Vitamin D3 400IU"')).toBe(true);
   expect(hasText(renderer, 'Amoxicillin 250mg · Đã lưu')).toBe(true);
 
-  await press(renderer, 'Lưu các thuốc đã xác nhận');
+  await press(renderer, SAVE(renderer));
   expect(createMedication).toHaveBeenCalledTimes(3);
   const keys = jest.mocked(createMedication).mock.calls.map(call => call[4]);
   expect(keys[1]).toBeTruthy();
@@ -270,9 +296,7 @@ it('hides AI unless it is available, and sends no name when it is used', async (
   expect(sent.consentGiven).toBe(true);
   expect(sent.rawText).not.toContain('Nguyễn Bé Na');
   expect(sent.rawText).toContain('Amoxicillin 250mg');
-  expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-    'Amoxicillin',
-  );
+  expect(nameOf(renderer, 1)).toBe('Amoxicillin');
 });
 
 it('offers the right spelling and warns about a shared ingredient', async () => {
@@ -291,9 +315,7 @@ Uống 1 gói khi sốt`,
 
   expect(hasText(renderer, 'Có phải Amoxicillin 250mg?')).toBe(true);
   await press(renderer, 'Đổi tên thuốc 1 thành Amoxicillin 250mg');
-  expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-    'Amoxicillin 250mg',
-  );
+  expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
   expect(hasText(renderer, 'Có phải Amoxicillin 250mg?')).toBe(false);
 
   expect(hasText(renderer, 'Cùng hoạt chất paracetamol với thuốc 3.')).toBe(
@@ -308,6 +330,7 @@ it('lets the user mark a medicine as taken once a week', async () => {
   const renderer = await render({});
   await change(renderer, 'Nội dung toa thuốc', SCAN);
   await press(renderer, 'Tách danh sách thuốc');
+  await press(renderer, 'Sửa thuốc 1: Amoxicillin 250mg');
   await press(renderer, 'Thuốc 1: mỗi tuần một lần');
   const selected = (accessibilityLabel: string) =>
     renderer.root.find(
@@ -337,14 +360,14 @@ it('rechecks access after restart and reuses only the interrupted line key', asy
   await change(first, 'Nội dung toa thuốc', SCAN);
   await press(first, 'Tách danh sách thuốc');
   await press(first, 'Thuốc 2: 2 lần mỗi ngày');
-  await press(first, 'Lưu các thuốc đã xác nhận');
+  await press(first, SAVE(first));
   await ReactTestRenderer.act(async () => first.unmount());
   expect(vault).toBeTruthy();
   expect(vault).not.toContain('Nguyễn Bé Na');
   const next = await render({ userId: 12 });
   expect(getHealthProfileById).toHaveBeenCalledWith('t', 7, 3);
   expect(hasText(next, 'Amoxicillin 250mg · Đã lưu')).toBe(true);
-  await press(next, 'Lưu các thuốc đã xác nhận');
+  await press(next, SAVE(next));
   const calls = jest.mocked(createMedication).mock.calls;
   expect(calls).toHaveLength(3);
   expect(calls[2]).toEqual(calls[1]);
@@ -373,9 +396,7 @@ describe('scan quality warning', () => {
 
     await press(renderer, 'Vẫn tiếp tục với ảnh này');
     expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(false);
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Amoxicillin 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
   });
 
   it('retake scans again with the same source', async () => {
@@ -392,9 +413,7 @@ describe('scan quality warning', () => {
     expect(scanPrescriptionText).toHaveBeenCalledTimes(2);
     expect(scanPrescriptionText).toHaveBeenNthCalledWith(2, 'camera');
     expect(hasText(renderer, 'Đọc được quá ít chữ.')).toBe(false);
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Amoxicillin 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
   });
 
   it('hides the cards of the previous photo while a warning waits', async () => {
@@ -408,23 +427,20 @@ describe('scan quality warning', () => {
       );
     const renderer = await render({});
     await press(renderer, 'Chụp ảnh toa thuốc');
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Amoxicillin 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
 
+    await openSource(renderer);
     await press(renderer, 'Chọn ảnh toa thuốc từ thư viện');
     expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(true);
     expect(
       renderer.root.findAll(
-        node => node.props.accessibilityLabel === 'Lưu các thuốc đã xác nhận',
+        node => node.props.accessibilityLabel === SAVE(renderer),
       ),
     ).toHaveLength(0);
     expect(hasText(renderer, 'Amoxicillin 250mg')).toBe(false);
 
     await press(renderer, 'Vẫn tiếp tục với ảnh này');
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Cefuroxim 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Cefuroxim 250mg');
   });
 
   it('splitting the fixed text closes the warning and shows the cards', async () => {
@@ -435,13 +451,15 @@ describe('scan quality warning', () => {
 
     await press(renderer, 'Chụp ảnh toa thuốc');
     expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(true);
-    await change(renderer, 'Nội dung toa thuốc', '1. Cefuroxim 250mg\n1 viên x 2 lần/ngày');
+    await change(
+      renderer,
+      'Nội dung toa thuốc',
+      '1. Cefuroxim 250mg\n1 viên x 2 lần/ngày',
+    );
     await press(renderer, 'Tách danh sách thuốc');
 
     expect(hasText(renderer, 'Ảnh có vẻ bị mờ.')).toBe(false);
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Cefuroxim 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Cefuroxim 250mg');
   });
 
   it('names low confidence separately', async () => {
@@ -460,9 +478,7 @@ describe('scan quality warning', () => {
 
     await press(renderer, 'Chụp ảnh toa thuốc');
     expect(hasText(renderer, 'Đặt toa trên mặt phẳng')).toBe(false);
-    expect(input(renderer, 'Tên thuốc (thuốc 1)').props.value).toBe(
-      'Amoxicillin 250mg',
-    );
+    expect(nameOf(renderer, 1)).toBe('Amoxicillin 250mg');
   });
 });
 
@@ -565,7 +581,11 @@ describe('source photo on the review screen', () => {
     const renderer = await render({ userId: 12 });
 
     await press(renderer, 'Chụp ảnh toa thuốc');
-    await change(renderer, 'Nội dung toa thuốc', SCAN.replace('250mg', '500mg'));
+    await change(
+      renderer,
+      'Nội dung toa thuốc',
+      SCAN.replace('250mg', '500mg'),
+    );
     await press(renderer, 'Tách danh sách thuốc');
     expect(photoButtons(renderer)).toHaveLength(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
@@ -579,7 +599,11 @@ describe('source photo on the review screen', () => {
     const renderer = await render({ userId: 12 });
 
     await press(renderer, 'Chụp ảnh toa thuốc');
-    await change(renderer, 'Nội dung toa thuốc', '1. Cefuroxim 500mg\nNgày 2 lần, mỗi lần 1 viên, 7 ngày');
+    await change(
+      renderer,
+      'Nội dung toa thuốc',
+      '1. Cefuroxim 500mg\nNgày 2 lần, mỗi lần 1 viên, 7 ngày',
+    );
     await press(renderer, 'Tách danh sách thuốc');
     expect(photoButtons(renderer)).toHaveLength(0);
     await ReactTestRenderer.act(
@@ -604,7 +628,7 @@ describe('source photo on the review screen', () => {
     const renderer = await render({ userId: 12 });
 
     expect(photoButtons(renderer)).toHaveLength(0);
-    await press(renderer, 'Lưu các thuốc đã xác nhận');
+    await press(renderer, SAVE(renderer));
     expect(createMedication).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
@@ -619,7 +643,7 @@ describe('source photo on the review screen', () => {
       thumbnail.props.onError({ nativeEvent: { error: 'gone' } });
     });
     expect(photoButtons(renderer)).toHaveLength(0);
-    await press(renderer, 'Lưu các thuốc đã xác nhận');
+    await press(renderer, SAVE(renderer));
     expect(createMedication).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
