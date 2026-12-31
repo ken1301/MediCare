@@ -24,7 +24,8 @@ export function PrescriptionCheckNotes({
   colors: MediCareColors;
   check: PrescriptionCheckResult;
   disabled: boolean;
-  onDeclareAllergies: () => void;
+  /** Left out where the profile's allergies cannot be declared. */
+  onDeclareAllergies?: () => void;
 }) {
   const notDeclared = check.allergyStatus === 'NOT_DECLARED';
   const small = [styles.small, { color: colors.textSecondary }];
@@ -42,13 +43,15 @@ export function PrescriptionCheckNotes({
           <CareNotice colors={colors} tone="neutral">
             Hồ sơ chưa khai dị ứng thuốc nên app chưa kiểm tra dị ứng.
           </CareNotice>
-          <CareButton
-            colors={colors}
-            label="Khai dị ứng thuốc"
-            variant="link"
-            disabled={disabled}
-            onPress={onDeclareAllergies}
-          />
+          {onDeclareAllergies ? (
+            <CareButton
+              colors={colors}
+              label="Khai dị ứng thuốc"
+              variant="link"
+              disabled={disabled}
+              onPress={onDeclareAllergies}
+            />
+          ) : null}
         </>
       ) : null}
       {check.allergyNote ? (
@@ -99,7 +102,8 @@ export function PrescriptionMedicineCard({
   isAcknowledged: boolean;
   disabled: boolean;
   onAcknowledge: () => void;
-  onEdit: () => void;
+  /** Left out where the medicines cannot be changed. */
+  onEdit?: () => void;
 }) {
   if (status === 'saved') {
     return (
@@ -124,14 +128,16 @@ export function PrescriptionMedicineCard({
             {summary}
           </Text>
         </View>
-        <CareButton
-          colors={colors}
-          label="Sửa"
-          accessibilityLabel={`Sửa thuốc ${number}: ${name}`}
-          variant="link"
-          disabled={disabled}
-          onPress={onEdit}
-        />
+        {onEdit ? (
+          <CareButton
+            colors={colors}
+            label="Sửa"
+            accessibilityLabel={`Sửa thuốc ${number}: ${name}`}
+            variant="link"
+            disabled={disabled}
+            onPress={onEdit}
+          />
+        ) : null}
       </View>
       {status === 'saving' || status === 'failed' ? (
         <Text
