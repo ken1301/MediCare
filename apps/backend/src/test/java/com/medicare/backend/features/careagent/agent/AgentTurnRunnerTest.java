@@ -356,6 +356,55 @@ class AgentTurnRunnerTest {
     }
 
     @Test
+    void anAnswerThatDeniesTheMedicationDraftIsReplaced() {
+        draftingTool();
+        call("prepare_medication_draft");
+        answer("Mình chưa thể lưu đơn thuốc hoặc đặt ngày bắt đầu từ đây. Bạn có thể dùng mục Thuốc để thêm đơn.");
+
+        run();
+
+        // The draft is on the screen, so the answer has to say so.
+        assertThat(reply()).isEqualTo("Đã soạn.");
+        assertThat(completed().draftIds()).containsExactly(77L);
+    }
+
+    @Test
+    void anAnswerThatInvitesToConfirmIsKept() {
+        draftingTool();
+        call("prepare_medication_draft");
+        answer("Mình đã soạn bản nháp cho 2 thuốc. Bạn xem lại rồi bấm xác nhận nhé.");
+
+        run();
+
+        assertThat(reply()).isEqualTo("Mình đã soạn bản nháp cho 2 thuốc. Bạn xem lại rồi bấm xác nhận nhé.");
+    }
+
+    @Test
+    void otherResultsAreStillAnsweredAfterAMedicationDraft() {
+        when(toolbox.run(any(), eq("prepare_medication_draft"), any())).thenReturn(
+                new AgentToolResult(true, Map.of("prepared", true), "Đã soạn lịch thuốc.", List.of()));
+        call("prepare_medication_draft");
+        call("get_medication_schedule");
+        answer("Hapacol: 1 viên lúc 08:00.");
+
+        run();
+
+        assertThat(reply()).isEqualTo("Đã soạn lịch thuốc. Hapacol: 1 viên lúc 08:00.");
+    }
+
+    @Test
+    void anEmergencyAfterAMedicationDraftStillWins() {
+        draftingTool();
+        call("prepare_medication_draft");
+        model.add(() -> new AgentStepResponse("answer", null, null, "Hãy gọi 115 ngay.", List.of(), false, true));
+
+        run();
+
+        assertThat(completed().needsEmergency()).isTrue();
+        assertThat(reply()).isEqualTo(AiChatEmergencyGuard.EMERGENCY_REPLY);
+    }
+
+    @Test
     void codesAndIsoDatesAreNeverShown() {
         model.add(() -> new AgentStepResponse("answer", null, null,
                 "Còn chỗ 2027-01-02 (MORNING, AFTERNOON). Khám tại phòng khám (OFFLINE_CLINIC) buổi MORNING?",

@@ -18,6 +18,7 @@ import com.medicare.backend.features.careagent.agent.run.AgentRunResult;
 import com.medicare.backend.features.careagent.agent.run.AgentRunStep;
 import com.medicare.backend.features.careagent.agent.run.AgentRunStore;
 import com.medicare.backend.features.careagent.agent.tool.AgentDates;
+import com.medicare.backend.features.careagent.agent.tool.AgentText;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolContext;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult.MedicineDose;
@@ -67,6 +68,8 @@ public class AgentTurnRunner {
     private final AgentHistory history;
 
     private static final String BOOKING = AgentToolName.PREPARE_BOOKING_DRAFT.wireName();
+    private static final String MEDICATION = AgentToolName.PREPARE_MEDICATION_DRAFT.wireName();
+    private static final String CONFIRM = "bam xac nhan";
 
     Clock clock = Clock.systemUTC();
 
@@ -279,9 +282,21 @@ public class AgentTurnRunner {
                 save(AiChatEmergencyGuard.EMERGENCY_REPLY, List.of(), true, true, false);
                 return null;
             }
-            save(checked.reply(), checked.followUpQuestions(),
+            save(withMedicationDraft(checked.reply()), checked.followUpQuestions(),
                     checked.needsDoctor() || Boolean.TRUE.equals(step.needsDoctor()), false, false);
             return null;
+        }
+
+        /**
+         * The model once answered that it could not save anything while the draft was on the screen. An answer
+         * that does not ask the user to confirm gets the server's words, next to what other tools found.
+         */
+        private String withMedicationDraft(String reply) {
+            String prepared = summaries.get(MEDICATION);
+            if (prepared == null || AgentText.fold(reply).contains(CONFIRM)) {
+                return reply;
+            }
+            return summaries.size() == 1 ? prepared : prepared + " " + reply;
         }
 
         /** Out of time or out of model: what the tools found is still worth showing. */
