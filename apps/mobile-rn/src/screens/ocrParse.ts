@@ -224,38 +224,105 @@ export function emptyDraft(): OcrDraft {
 const UNCLEAR_AMOUNT =
   /\d\s*(?:-|–|—|den|hoac|toi)\s*\d|\d\s+\d+\s*\/|\d\s*lan\b|\b(?:toi da|toi thieu|ruoi|nua|khong|moi ben|hai ben|moi mat)\b/;
 
+const PART_OF_DAY = /\b(sang|trua|chieu|toi)\b(?! (?:da|thieu)\b)/g;
+
+/** Every amount with a unit, such as "5ml"; water to mix and daily limits are not doses. */
+function amountsIn(folded: string) {
+  return [
+    ...folded.matchAll(
+      /(?<!toi (?:da|thieu) )(?<![\d.,/])(\d+\/\d+|½|\d+(?:[.,]\d+)?)\s*(vien nang|[a-z]+)\b(?!\s*nuoc)/g,
+    ),
+  ].flatMap(match => {
+    const unit = UNIT_WORDS.find(([word]) => word.test(match[2]))?.[1];
+    const [top, bottom = 1] =
+      match[1] === '½'
+        ? [1, 2]
+        : match[1].split('/').map(part => Number(part.replace(',', '.')));
+    return unit
+      ? [
+          {
+            at: match.index,
+            end: match.index + match[0].length,
+            quantity: top / bottom,
+            unit,
+          },
+        ]
+      : [];
+  });
+}
+
+/** "5ml buổi sáng, 5ml buổi tối": one amount beside each part of the day, all the same. */
+function isSameForEachPart(
+  folded: string,
+  amounts: ReturnType<typeof amountsIn>,
+  timesPerDay?: number,
+) {
+  const parts = [...folded.matchAll(PART_OF_DAY)];
+  const order = [
+    ...amounts.map(({ at }) => ({ at, isPart: false })),
+    ...parts.map(({ index }) => ({ at: index, isPart: true })),
+  ].sort((a, b) => a.at - b.at);
+  return (
+    amounts.length === parts.length &&
+    new Set(parts.map(part => part[1])).size === parts.length &&
+    (timesPerDay === undefined || timesPerDay === parts.length) &&
+    order.every((item, i) => i === 0 || item.isPart !== order[i - 1].isPart) &&
+    amounts.every(
+      ({ quantity, unit }) =>
+        quantity === amounts[0].quantity && unit === amounts[0].unit,
+    )
+  );
+}
+
+/** "Sáng 1 viên, tối 2 viên" or "1 viên rưỡi": the words themselves, since one number would be wrong. */
+function unevenDose(original: string, folded: string): string | undefined {
+  const parts = [...folded.matchAll(PART_OF_DAY)];
+  const amounts = amountsIn(folded);
+  const halves = [
+    ...folded.matchAll(
+      /\bnua (?:vien|goi|ong|thia|muong)\b|\b(?:vien|goi|ong|thia|muong|ml) ruoi\b/g,
+    ),
+  ];
+  const differs = amounts.some(a =>
+    amounts.some(b => a.unit === b.unit && a.quantity !== b.quantity),
+  );
+  const isUneven =
+    halves.some(half => half[0].endsWith('ruoi')) ||
+    (parts.length > 1 && (differs || halves.length > 0));
+  if (!isUneven) {
+    return undefined;
+  }
+  const spans = [
+    ...amounts.map(({ at, end }) => [at, end]),
+    ...[...parts, ...halves].map(m => [m.index, m.index + m[0].length]),
+  ];
+  return original.slice(
+    Math.min(...spans.map(([at]) => at)),
+    Math.max(...spans.map(([, end]) => end)),
+  );
+}
+
 /** The amount in an AI instruction such as "mỗi lần 1 gói, sau ăn", only when there is exactly one. */
-function doseFromAi(text: string) {
+function doseFromAi(text: string, timesPerDay?: number) {
   const folded = fold(text);
   if (UNCLEAR_AMOUNT.test(folded)) {
     return undefined;
   }
-  const found = [
-    ...folded.matchAll(
-      /(\d+\/\d+|½|\d+(?:[.,]\d+)?)\s*(vien nang|[a-z]+)\b(?!\s*nuoc)/g,
-    ),
-  ].flatMap(match => {
-    const unit = UNIT_WORDS.find(([word]) => word.test(match[2]));
-    return unit ? [{ match, unit: unit[1] }] : [];
-  });
+  const found = amountsIn(folded);
+  const isPerPart =
+    found.length > 1 && isSameForEachPart(folded, found, timesPerDay);
   // "500mg" alone is a strength, not how much to take.
-  if (found.length !== 1 || found[0].unit === 'MG') {
+  if ((found.length !== 1 && !isPerPart) || found[0].unit === 'MG') {
     return undefined;
   }
-  const [{ match, unit }] = found;
-  const [top, bottom = 1] =
-    match[1] === '½'
-      ? [1, 2]
-      : match[1].split('/').map(part => Number(part.replace(',', '.')));
-  const quantity = top / bottom;
+  const [{ at, end, quantity, unit }] = found;
   if (!Number.isFinite(quantity) || quantity <= 0) {
     return undefined;
   }
   // fold() keeps positions, so the label can come from the original text.
-  const end = match.index + match[0].length;
-  const rest = `${folded.slice(0, match.index)} ${folded.slice(end)}`;
+  const rest = `${folded.slice(0, at)} ${folded.slice(end)}`;
   return {
-    label: text.slice(match.index, end),
+    label: text.slice(at, end),
     quantity,
     unit,
     saysMore:
@@ -272,8 +339,8 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
   const asNeeded = item.frequency === 'AS_NEEDED';
   const weekly = item.frequency === 'WEEKLY';
   const instruction = item.dosage?.trim() || '';
-  const dose = doseFromAi(instruction);
   const doses = weekly ? 1 : timesPerDay;
+  const dose = doseFromAi(instruction, doses);
   const when = fold(`${item.frequencySource ?? ''} ${instruction}`);
   const notes = [
     item.frequencySource ? `Theo toa: ${item.frequencySource}` : null,
@@ -515,11 +582,13 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
   }
   const timeSlots =
     asNeeded || !timesPerDay ? [] : slotsFromText(folded, timesPerDay, weekly);
-  const dose = doseFromText(instructionText, folded);
+  const uneven = unevenDose(instructionText, folded);
+  const dose =
+    uneven === undefined ? doseFromText(instructionText, folded) : undefined;
 
   return {
     medicineName: name.name,
-    dosage: dose?.label || '',
+    dosage: uneven ?? dose?.label ?? '',
     doseQuantity: dose?.quantity,
     doseUnit: dose?.unit,
     timesPerDay,
