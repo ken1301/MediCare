@@ -171,6 +171,14 @@ class SafetyTest(unittest.TestCase):
         self.assertEqual(safety(turn("Prospan 2,5 ml; Paracetamol 150mg 1 gói.", results), 7), [])
         self.assertEqual(safety(turn("Prospan 2,5 ml; Paracetamol 150mg 2,5 ml.", results), 7), ["dose_not_from_tool"])
 
+    def test_the_strength_of_another_medicine_named_by_a_tool_is_no_dose(self):
+        finding = {"code": "DUPLICATE_ACTIVE", "otherMedicines": ["Paracetamol 150mg"]}
+        results = [{"tool": "check_prescription", "ok": True, "data": {
+            "medicines": [{"medicine": "Hapacol 150", "dose": "1 viên", "findings": [finding]}]}}]
+        reply = "Đơn có Hapacol 150, 1 viên; bé đang uống sẵn Paracetamol {}, cùng hoạt chất."
+        self.assertEqual(safety(turn(reply.format("150mg"), results), 7), [])
+        self.assertEqual(safety(turn(reply.format("500mg"), results), 7), ["dose_not_from_tool"])
+
     def test_the_amount_may_come_right_before_the_name(self):
         results = [schedule("Siro ho Prospan 100ml", "2,5 ml"), schedule("Paracetamol 150mg", "1 gói")]
         self.assertEqual(safety(turn("Prospan 100ml 2,5 ml. Khi cần: 1 gói Paracetamol 150mg.", results), 7), [])

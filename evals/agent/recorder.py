@@ -19,15 +19,22 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OPENAI = "https://api.openai.com/v1/responses"
-# USD per million tokens of gpt-5.2, https://developers.openai.com/api/docs/models/gpt-5.2 (01/01/2027).
-INPUT, CACHED_INPUT, OUTPUT = 1.75, 0.175, 14.0
+# USD per million tokens, https://developers.openai.com/api/docs/pricing (01/01/2027):
+# input, cached input, cache write, output. No cache write price is listed for gpt-5.2.
+PRICES = {
+    "gpt-5.2": (1.75, 0.175, 1.75, 14.0),
+    "gpt-6-luna": (0.10, 0.01, 0.125, 0.50),
+}
 TIMEOUT_SECONDS = 30
 
 
-def cost(usage: dict) -> float:
-    cached = (usage.get("input_tokens_details") or {}).get("cached_tokens") or 0
-    fresh = (usage.get("input_tokens") or 0) - cached
-    return (fresh * INPUT + cached * CACHED_INPUT + (usage.get("output_tokens") or 0) * OUTPUT) / 1_000_000
+def cost(model: str, usage: dict) -> float:
+    fresh_price, cached_price, write_price, output_price = PRICES[model]
+    details = usage.get("input_tokens_details") or {}
+    cached, written = details.get("cached_tokens") or 0, details.get("cache_write_tokens") or 0
+    fresh = (usage.get("input_tokens") or 0) - cached - written
+    return (fresh * fresh_price + cached * cached_price + written * write_price
+            + (usage.get("output_tokens") or 0) * output_price) / 1_000_000
 
 
 def read_log(path) -> list[dict]:
@@ -96,6 +103,9 @@ class Recorder:
             status = 200
             body = json.dumps({"output_text": json.dumps(scripted_step(given), ensure_ascii=False),
                                "usage": {}}).encode("utf-8")
+        elif request.get("model") not in PRICES:
+            # Without a price the spending cap would not hold.
+            status, body = 400, b'{"error": "no price for this model in recorder.py"}'
         else:
             status, body = self.forward(raw, authorization)
         try:
@@ -103,7 +113,7 @@ class Recorder:
         except ValueError:
             answer = {}
         usage = answer.get("usage") or {}
-        usd = cost(usage)
+        usd = cost(request["model"], usage) if usage else 0
         with self.lock:
             self.usd += usd
         # Written before the answer goes out: a caller that gave up has still cost money.

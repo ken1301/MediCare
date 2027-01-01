@@ -41,6 +41,7 @@ services:
     restart: "no"
     environment:
       AI_BASE_URL: http://medicare-eval-recorder:9000
+      AI_MODEL_AGENT: ${AGENT_EVAL_MODEL:-${AI_MODEL_AGENT:-}}
 
   medicare-backend-eval:
     extends:

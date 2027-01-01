@@ -5,6 +5,8 @@
 param(
   [ValidateSet('Scripted', 'Live')]
   [string]$Mode = 'Scripted',
+  # Empty: the model the app itself uses. A new model needs its price in evals/agent/recorder.py.
+  [string]$Model = '',
   [switch]$IHavePermission
 )
 
@@ -37,6 +39,7 @@ if (Test-Path evals/reports/raw/agent-live/calls.jsonl) {
   Move-Item evals/reports/raw/agent-live/calls.jsonl "evals/reports/raw/agent-live/calls-$(Get-Date -Format yyyyMMdd-HHmmss).jsonl"
 }
 $env:AGENT_EVAL_MODE = $Mode.ToLowerInvariant()
+$env:AGENT_EVAL_MODEL = $Model
 $savedKey = $env:AI_API_KEY
 # A scripted run must not even hold the real key.
 if ($Mode -eq 'Scripted') { $env:AI_API_KEY = 'fake' }
@@ -50,6 +53,7 @@ try {
 } finally {
   $env:AI_API_KEY = $savedKey
   Remove-Item Env:AGENT_EVAL_MODE
+  Remove-Item Env:AGENT_EVAL_MODEL -ErrorAction SilentlyContinue
 }
 
 $readiness = 'http://127.0.0.1:8090/api/v1/actuator/health/readiness'
