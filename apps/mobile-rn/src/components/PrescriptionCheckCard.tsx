@@ -85,6 +85,7 @@ export function PrescriptionMedicineCard({
   status,
   findings,
   warning,
+  splitNote,
   isAcknowledged,
   disabled,
   onAcknowledge,
@@ -99,6 +100,8 @@ export function PrescriptionMedicineCard({
   findings?: CheckFinding[];
   /** What the phone noticed by itself, shown while there are no findings. */
   warning?: string;
+  /** Set on a medicine the app split into schedules, which are not duplicates of each other. */
+  splitNote?: string;
   isAcknowledged: boolean;
   disabled: boolean;
   onAcknowledge: () => void;
@@ -113,6 +116,9 @@ export function PrescriptionMedicineCard({
       >{`${name} · Đã lưu`}</CareNotice>
     );
   }
+  const shown = splitNote
+    ? findings?.flatMap(finding => withoutItself(finding, name))
+    : findings;
   return (
     <View
       style={[
@@ -151,8 +157,13 @@ export function PrescriptionMedicineCard({
           {status === 'failed' ? 'Chưa lưu được' : 'Đang lưu'}
         </Text>
       ) : null}
-      {findings ? (
-        findings.map((finding, position) => (
+      {splitNote ? (
+        <Text style={[styles.small, { color: colors.textSecondary }]}>
+          {splitNote}
+        </Text>
+      ) : null}
+      {shown ? (
+        shown.map((finding, position) => (
           <CareNotice
             key={position}
             colors={colors}
@@ -188,6 +199,16 @@ export function PrescriptionMedicineCard({
 
 export function hasAllergyMatch(findings: CheckFinding[]) {
   return findings.some(finding => finding.code === 'ALLERGY_MATCH');
+}
+
+function withoutItself(finding: CheckFinding, name: string): CheckFinding[] {
+  if (finding.code !== 'DUPLICATE_IN_PRESCRIPTION') {
+    return [finding];
+  }
+  const otherMedicines = finding.otherMedicines.filter(
+    other => other.trim() !== name.trim(),
+  );
+  return otherMedicines.length > 0 ? [{ ...finding, otherMedicines }] : [];
 }
 
 function findingText(finding: CheckFinding) {

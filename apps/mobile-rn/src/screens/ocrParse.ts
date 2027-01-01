@@ -38,6 +38,8 @@ export type OcrDraft = {
    * Optional so drafts saved before this existed still load.
    */
   uncertainFields?: UncertainField[];
+  /** How many schedules this medicine became, because its dose differs by part of the day. */
+  splitInto?: number;
 };
 
 export type UncertainField = 'name' | 'dose' | 'timesPerDay' | 'duration';
@@ -172,7 +174,10 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
   }
 
   return blocks
-    .map(block => toDraft(block.name, block.instructions))
+    .flatMap(block => {
+      const draft = toDraft(block.name, block.instructions);
+      return splitByDose(draft, draft.notes);
+    })
     .filter(draft => draft.medicineName.length > 1)
     .map(draft =>
       draft.durationDays || sharedDuration === undefined
@@ -371,6 +376,96 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
   });
 }
 
+/** The same, as two or more cards when the doses differ by part of the day. */
+export function draftsFromAi(item: ParsedMedication): OcrDraft[] {
+  const draft = draftFromAi(item);
+  for (const text of [item.dosage, item.frequencySource]) {
+    const drafts = splitByDose(draft, text?.trim() ?? '');
+    if (drafts.length > 1) {
+      return drafts.map(withUncertainFields);
+    }
+  }
+  return [draft];
+}
+
+/** Wording that makes a dose per part of the day less than certain. */
+const UNCERTAIN_SPLIT =
+  /\d\s*(?:-|–|—|den|hoac|toi)\s*\d|\b(?:toi da|toi thieu|ruoi|nua|khong|moi ben|hai ben|moi mat|sau do|ngay dau|cach ngay)\b/;
+
+/**
+ * "Sáng 1 viên, tối 2 viên" as one schedule per dose, since a schedule holds one dose.
+ * Anything less certain stays one card for the user to check.
+ */
+function splitByDose(draft: OcrDraft, text: string): OcrDraft[] {
+  const folded = fold(text);
+  const parts = [...folded.matchAll(PART_OF_DAY)];
+  const amounts = amountsIn(folded);
+  const order = [
+    ...amounts.map(({ at }) => ({ at, isPart: false })),
+    ...parts.map(({ index }) => ({ at: index, isPart: true })),
+  ].sort((a, b) => a.at - b.at);
+  if (
+    draft.asNeeded ||
+    draft.weekly ||
+    UNCERTAIN_SPLIT.test(folded) ||
+    amounts.length < 2 ||
+    amounts.length !== parts.length ||
+    new Set(parts.map(part => part[1])).size !== parts.length ||
+    (draft.timesPerDay !== undefined && draft.timesPerDay !== parts.length) ||
+    order.some((item, i) => i > 0 && item.isPart === order[i - 1].isPart) ||
+    amounts.some(
+      ({ quantity, unit }) =>
+        unit === 'MG' ||
+        unit !== amounts[0].unit ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0,
+    )
+  ) {
+    return [draft];
+  }
+  const doses = parts
+    .map((part, i) => ({
+      ...amounts[i],
+      slot: PERIOD_SLOTS.find(([pattern]) => pattern.test(part[1]))![1],
+    }))
+    .sort((a, b) => a.slot.localeCompare(b.slot));
+  const quantities = [...new Set(doses.map(dose => dose.quantity))];
+  if (quantities.length < 2) {
+    return [draft];
+  }
+  const notes = draft.notes.includes(text)
+    ? draft.notes
+    : [draft.notes, `Cách dùng: ${text}`].filter(Boolean).join('\n');
+  return quantities.map(quantity => {
+    const same = doses.filter(dose => dose.quantity === quantity);
+    return {
+      ...draft,
+      dosage: text.slice(same[0].at, same[0].end),
+      doseQuantity: quantity,
+      doseUnit: same[0].unit,
+      timesPerDay: same.length,
+      timeSlots: same.map(dose => dose.slot),
+      notes,
+      needsReview: false,
+      splitInto: quantities.length,
+    };
+  });
+}
+
+/** True for cards the app split itself, not for a medicine the prescription lists twice. */
+export function isSplitSchedule(drafts: OcrDraft[], index: number) {
+  const { medicineName, splitInto } = drafts[index];
+  const same = drafts.filter(
+    draft => draft.medicineName.trim() === medicineName.trim(),
+  );
+  return (
+    splitInto !== undefined &&
+    same.length > 1 &&
+    same.length <= splitInto &&
+    same.every(draft => draft.splitInto === splitInto)
+  );
+}
+
 /** The times of day the prescription names, when they match the number of doses. */
 function slotsFromText(folded: string, timesPerDay: number, weekly: boolean) {
   const slots = PERIOD_SLOTS.filter(([pattern]) => pattern.test(folded)).map(
@@ -481,7 +576,9 @@ export function draftSummary(draft: OcrDraft) {
             : ''
         }`
       : draft.timesPerDay
-      ? `${draft.timesPerDay} lần/ngày`
+      ? `${draft.timesPerDay} lần/ngày${
+          draft.splitInto ? ` (${draft.timeSlots.join(', ')})` : ''
+        }`
       : 'Chưa rõ số lần',
     draft.durationDays
       ? `${draft.durationDays} ngày`

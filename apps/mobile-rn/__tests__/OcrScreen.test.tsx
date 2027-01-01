@@ -648,3 +648,25 @@ describe('source photo on the review screen', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });
+
+it('splits different AI doses into two schedules', async () => {
+  jest.mocked(parseOcrText).mockResolvedValue([
+    {
+      medicineName: 'Hapacol 250mg',
+      dosage: 'Sáng 1 gói, tối 2 gói',
+      frequency: 'TWICE_DAILY',
+      timesPerDay: 2,
+      frequencyRequiresReview: false,
+      durationDays: 5,
+    },
+  ]);
+  const renderer = await render({ aiAvailable: true });
+  await openSource(renderer);
+  await change(renderer, 'Nội dung toa thuốc', 'Hapacol');
+  await press(renderer, 'Đồng ý cho phép AI xử lý dữ liệu y tế');
+  await press(renderer, 'Phân tích toa thuốc');
+  expect(nameOf(renderer, 1)).toBe('Hapacol 250mg');
+  expect(nameOf(renderer, 2)).toBe('Hapacol 250mg');
+  expect(hasText(renderer, 'app tách thành 2 lịch')).toBe(true);
+  expect(hasText(renderer, 'Cùng hoạt chất')).toBe(false);
+});

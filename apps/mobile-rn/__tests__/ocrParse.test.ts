@@ -1,5 +1,8 @@
 import {
   draftFromAi,
+  draftsFromAi,
+  draftSummary,
+  isSplitSchedule,
   draftProblem,
   fold,
   parsePrescriptionText,
@@ -600,11 +603,13 @@ describe('fields the parser is unsure about', () => {
   });
 
   it.each([
-    ['Sáng 1 viên, tối 2 viên', 'Sáng 1 viên, tối 2 viên'],
-    ['Sáng uống 1 viên, tối uống 2 viên', 'Sáng uống 1 viên, tối uống 2 viên'],
-    ['Ngày uống 2 lần, sáng 2 viên, tối 1 viên', 'sáng 2 viên, tối 1 viên'],
-    ['Uống 1 viên sáng, 2 viên tối', '1 viên sáng, 2 viên tối'],
     ['Sáng 1 viên, tối nửa viên', 'Sáng 1 viên, tối nửa viên'],
+    ['Sáng 1 viên, 2 viên tối', 'Sáng 1 viên, 2 viên tối'],
+    [
+      'Ngày uống 2 lần, sáng 1 viên, trưa 1 viên, tối 2 viên',
+      'sáng 1 viên, trưa 1 viên, tối 2 viên',
+    ],
+    ['Sáng 1 viên, tối 2 viên, tối đa 4 viên', 'Sáng 1 viên, tối 2 viên'],
   ])(
     'never takes the first dose for the whole day on the device: "%s"',
     (text, dosage) => {
@@ -637,6 +642,142 @@ describe('fields the parser is unsure about', () => {
     );
     expect(draft.dosage).toBe('1 viên rưỡi');
     expect(draft.doseQuantity).toBeUndefined();
+  });
+
+  const schedules = (drafts: ReturnType<typeof draftsFromAi>) =>
+    drafts.map(draft => [
+      draft.dosage,
+      draft.doseQuantity,
+      draft.timesPerDay,
+      draft.timeSlots.join(' '),
+    ]);
+
+  it.each([
+    [
+      'Sáng 1 viên, tối 2 viên',
+      [
+        ['1 viên', 1, 1, '08:00'],
+        ['2 viên', 2, 1, '20:00'],
+      ],
+    ],
+    [
+      'Ngày uống 2 lần, sáng uống 2 viên, chiều uống 1/2 viên',
+      [
+        ['2 viên', 2, 1, '08:00'],
+        ['1/2 viên', 0.5, 1, '17:00'],
+      ],
+    ],
+    [
+      'Uống 1 viên sáng, 2 viên tối',
+      [
+        ['1 viên', 1, 1, '08:00'],
+        ['2 viên', 2, 1, '20:00'],
+      ],
+    ],
+    [
+      'Tối 10ml, sáng 5ml, trưa 5ml',
+      [
+        ['5ml', 5, 2, '08:00 12:00'],
+        ['10ml', 10, 1, '20:00'],
+      ],
+    ],
+  ])('splits different doses into schedules: "%s"', (text, expected) => {
+    const drafts = parsePrescriptionText(
+      `1. Amoxicillin 250mg\n${text}, dùng 5 ngày\n2. Loratadin 10mg\nNgày uống 1 lần, mỗi lần 1 viên, dùng 5 ngày`,
+    );
+    const split = drafts.slice(0, -1);
+    expect(schedules(split)).toEqual(expected);
+    for (const draft of split) {
+      expect(draft).toMatchObject({
+        medicineName: 'Amoxicillin 250mg',
+        durationDays: 5,
+        splitInto: 2,
+        needsReview: false,
+        uncertainFields: [],
+      });
+      expect(draft.notes).toContain(text);
+      expect(draftProblem(draft)).toBeNull();
+    }
+    expect(drafts[drafts.length - 1].splitInto).toBeUndefined();
+  });
+
+  const aiItem = (values: object) =>
+    ({
+      medicineName: 'Amoxicillin 250mg',
+      frequency: 'CUSTOM',
+      frequencyRequiresReview: true,
+      durationDays: 5,
+      ...values,
+    } as never);
+
+  it('splits different doses the AI read, wherever it wrote them', () => {
+    const expected = [
+      ['1 viên', 1, 1, '08:00'],
+      ['2 viên', 2, 1, '20:00'],
+    ];
+    const inDose = draftsFromAi(
+      aiItem({
+        dosage: 'Sáng 1 viên, tối 2 viên',
+        frequency: 'TWICE_DAILY',
+        frequencySource: '2 lần/ngày',
+        timesPerDay: 2,
+        frequencyRequiresReview: false,
+      }),
+    );
+    expect(schedules(inDose)).toEqual(expected);
+    expect(inDose[0].notes).toContain('Cách dùng: Sáng 1 viên, tối 2 viên');
+    const inFrequency = draftsFromAi(
+      aiItem({ dosage: '1 viên', frequencySource: 'Sáng 1 viên, tối 2 viên' }),
+    );
+    expect(schedules(inFrequency)).toEqual(expected);
+    expect(inFrequency.every(draft => !draft.needsReview)).toBe(true);
+  });
+
+  it.each([
+    { dosage: 'Sáng 1 viên, tối 2 viên', timesPerDay: 3 },
+    { dosage: 'Sáng 1 viên, tối 2 viên khi đau', frequency: 'AS_NEEDED' },
+    { dosage: 'Sáng 1 viên, tối 2 viên', frequency: 'WEEKLY' },
+    { dosage: 'Sáng 1-2 viên, tối 3 viên', timesPerDay: 2 },
+    { dosage: 'Sáng 250mg, tối 500mg', timesPerDay: 2 },
+    { dosage: 'Sáng 1 viên, tối 2 viên, sau đó tối 1 viên', timesPerDay: 2 },
+    { dosage: '3 ngày đầu sáng 1 viên, tối 2 viên', timesPerDay: 2 },
+    { dosage: 'Cách ngày, sáng 1 viên, tối 2 viên', timesPerDay: 2 },
+  ])('does not split what is not certain: %j', values => {
+    const drafts = draftsFromAi(aiItem(values));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0].splitInto).toBeUndefined();
+  });
+
+  it('keeps one schedule when every dose is the same', () => {
+    expect(
+      parsePrescriptionText(
+        '1. Amoxicillin 250mg\nSáng 5ml, tối 5ml, dùng 5 ngày',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('shows the time on a split card, since the name is the same', () => {
+    const [morning, evening] = parsePrescriptionText(
+      '1. Amoxicillin 250mg\nSáng 1 viên, tối 2 viên, dùng 5 ngày',
+    );
+    expect(draftSummary(morning)).toBe('1 viên · 1 lần/ngày (08:00) · 5 ngày');
+    expect(draftSummary(evening)).toBe('2 viên · 1 lần/ngày (20:00) · 5 ngày');
+  });
+
+  it('knows split schedules from a medicine really written twice', () => {
+    const text = '1. Amoxicillin 250mg\nSáng 1 viên, tối 2 viên, dùng 5 ngày';
+    const split = parsePrescriptionText(text);
+    expect(split.map((_, i) => isSplitSchedule(split, i))).toEqual([
+      true,
+      true,
+    ]);
+    const twice = [...split, { ...split[0], splitInto: undefined }];
+    expect(isSplitSchedule(twice, 0)).toBe(false);
+    expect(isSplitSchedule([...split, ...split], 0)).toBe(false);
+    expect(isSplitSchedule([split[0]], 0)).toBe(false);
+    expect(
+      isSplitSchedule([split[0], { ...split[1], medicineName: 'Khác' }], 0),
+    ).toBe(false);
   });
 
   it('trusts a half tablet or a volume the AI read', () => {
