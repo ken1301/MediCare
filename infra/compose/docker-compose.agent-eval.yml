@@ -1,0 +1,75 @@
+# Throw-away stack for evals/run_agent_eval.py, next to the RN-local demo stack.
+# Start and stop it with scripts/Start-AgentEval.ps1 and scripts/Stop-AgentEval.ps1.
+# It has its own database, Redis and AI service, so demo data stays as it is.
+services:
+  medicare-eval-redis:
+    image: redis:7-alpine
+    container_name: medicare-eval-redis
+    restart: "no"
+    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set} --save "" --maxmemory 64mb
+    networks:
+      - medicare-network
+
+  medicare-eval-recorder:
+    image: medicare-medicare-ai:latest
+    container_name: medicare-eval-recorder
+    restart: "no"
+    entrypoint: ["python", "-I", "-u", "/eval/recorder.py"]
+    # The image's own check is for the AI service, which does not run here.
+    healthcheck:
+      disable: true
+    environment:
+      # Only "live" reaches OpenAI, and only Start-AgentEval.ps1 -Mode Live sets it.
+      RECORDER_MODE: ${AGENT_EVAL_MODE:-scripted}
+      RECORDER_MAX_CALLS: "350"
+      RECORDER_MAX_USD: "5"
+      RECORDER_LOG: /log/calls.jsonl
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - ../../evals/agent/recorder.py:/eval/recorder.py:ro
+      - ../../evals/reports/raw/agent-live:/log
+    networks:
+      - medicare-network
+
+  medicare-ai-eval:
+    extends:
+      file: docker-compose.yml
+      service: medicare-ai
+    image: medicare-medicare-ai:latest
+    build: !reset null
+    container_name: medicare-ai-eval
+    restart: "no"
+    environment:
+      AI_BASE_URL: http://medicare-eval-recorder:9000
+
+  medicare-backend-eval:
+    extends:
+      file: docker-compose.yml
+      service: medicare-backend
+    image: medicare-medicare-backend:latest
+    build: !reset null
+    container_name: medicare-backend-eval
+    restart: "no"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://medicare-db:5432/medicare_eval
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-medicare_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATA_REDIS_HOST: medicare-eval-redis
+      SPRING_PROFILES_ACTIVE: qa
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      APP_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      APP_SEED_QA_DEMO_ENABLED: "false"
+      SPRING_MAIL_HOST: medicare-mailpit
+      SPRING_MAIL_PORT: "1025"
+      SPRING_MAIL_USERNAME: ""
+      SPRING_MAIL_PASSWORD: ""
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      AI_SERVICE_BASE_URL: http://medicare-ai-eval:8000
+      AI_QUOTA_CHAT_PER_MINUTE: "600"
+      AI_QUOTA_CHAT_PER_DAY: "1000"
+    ports: !override
+      - "127.0.0.1:8090:8080"
+    # The media clean-up job must not see the demo uploads.
+    volumes: !reset []
