@@ -18,6 +18,8 @@ import com.medicare.backend.features.ocr.dto.response.StructuredOcrMedicationPay
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
@@ -163,6 +165,55 @@ class ProviderOcrServiceImplTest {
         assertEquals(List.of(false, false, false, true),
                 result.stream().map(ParsedMedicationDto::isFrequencyRequiresReview).toList());
         assertEquals("2 lần/ngày", result.get(0).getFrequencySource());
+    }
+
+    private ParsedMedicationDto parseOne(StructuredOcrMedicationItemDto item) {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Một thuốc");
+        request.setConsentGiven(true);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder().medications(List.of(item)).build());
+        return service.parseRawTextToMedications(request).get(0);
+    }
+
+    @Test
+    void parseRawTextToMedications_writesNotesPeopleCanRead() {
+        ParsedMedicationDto result = parseOne(StructuredOcrMedicationItemDto.builder()
+                .name("A").route("oral").confidence(0.97)
+                .warnings(List.of("Không ghi số ngày.", "Chưa rõ hàm lượng"))
+                .build());
+
+        assertEquals("Đường dùng: uống. Cần kiểm tra: Không ghi số ngày; Chưa rõ hàm lượng.", result.getNotes());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "null", value = {
+            "topical | Đường dùng: dùng ngoài.",
+            "inhaled | Đường dùng: hít.",
+            "unknown | null",
+            "other | null",
+    })
+    void parseRawTextToMedications_translatesRoute(String route, String notes) {
+        assertEquals(notes, parseOne(StructuredOcrMedicationItemDto.builder()
+                .name("A").route(route).confidence(0.9).build()).getNotes());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "null", value = {
+            "Oresol 245 | 245 | Oresol 245",
+            "Amoxicillin 250mg | 250 mg | Amoxicillin 250mg",
+            "Siro ho Prospan 100ml | null | Siro ho Prospan 100ml",
+            "Vitamin C 1000mg | 100 | Vitamin C 1000mg 100",
+            "Augmentin 1.250mg | 250mg | Augmentin 1.250mg 250mg",
+            "Paracetamol | 500mg | Paracetamol 500mg",
+            "Natri clorid 0,9% 10ml | 0,9% | Natri clorid 0,9% 10ml",
+            "Siro A 5 ml 100 ml | 5ml | Siro A 5 ml 100 ml",
+            "Thuốc B 2 500mg | 2500mg | Thuốc B 2 500mg 2500mg",
+    })
+    void parseRawTextToMedications_addsStrengthOnlyOnce(String name, String strength, String expected) {
+        assertEquals(expected, parseOne(StructuredOcrMedicationItemDto.builder()
+                .name(name).strength(strength).build()).getMedicineName());
     }
 
     @Test
