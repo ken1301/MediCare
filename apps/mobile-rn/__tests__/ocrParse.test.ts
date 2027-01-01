@@ -524,6 +524,37 @@ describe('fields the parser is unsure about', () => {
     expect(draft.doseQuantity).toBeUndefined();
   });
 
+  it.each([
+    ['buổi tối', '1 viên', 1, ['20:00']],
+    ['Sáng 5ml, chiều 5ml, tối 5ml', '5ml', 3, ['08:00', '17:00', '20:00']],
+    ['sáng, chiều', '1 viên', 2, ['08:00', '17:00']],
+    ['1 lần/ngày', 'Uống 1 viên buổi tối', 1, ['20:00']],
+    ['3 lần/ngày', '1 viên', 3, ['08:00', '13:00', '20:00']],
+    ['2 lần/ngày, trước ăn sáng', '1 viên', 2, ['08:00', '20:00']],
+    ['1 lần/ngày, tối đa 4 viên', '1 viên', 1, ['08:00']],
+    ['1 lần/ngày, không uống buổi tối', '1 viên', 1, ['08:00']],
+  ])(
+    'reminds at the time of day in "%s"',
+    (frequencySource, dosage, timesPerDay, slots) => {
+      const draft = draftFromAi({
+        medicineName: 'Loratadin 10mg',
+        dosage,
+        frequency: 'CUSTOM',
+        frequencySource,
+        timesPerDay,
+        frequencyRequiresReview: false,
+      } as never);
+      expect(draft.timeSlots).toEqual(slots);
+    },
+  );
+
+  it('does not take "tối đa" for the evening on the device either', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Loratadin 10mg\nNgày uống 1 lần, mỗi lần 1 viên, tối đa 4 viên',
+    );
+    expect(draft.timeSlots).toEqual(['08:00']);
+  });
+
   it('trusts a half tablet or a volume the AI read', () => {
     for (const dosage of ['1/2 viên', '5 ml', '1 viên nang']) {
       const draft = draftFromAi({
