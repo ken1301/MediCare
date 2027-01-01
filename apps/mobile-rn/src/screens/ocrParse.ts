@@ -93,7 +93,7 @@ const PERIOD_SLOTS: [RegExp, string][] = [
   [/\bsang\b/, '08:00'],
   [/\btrua\b/, '12:00'],
   [/\bchieu\b/, '17:00'],
-  [/\btoi\b/, '20:00'],
+  [/\btoi\b(?! (?:da|thieu)\b)/, '20:00'],
 ];
 
 const UNIT_WORDS: [RegExp, MedicineUnit, string][] = [
@@ -273,6 +273,8 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
   const weekly = item.frequency === 'WEEKLY';
   const instruction = item.dosage?.trim() || '';
   const dose = doseFromAi(instruction);
+  const doses = weekly ? 1 : timesPerDay;
+  const when = fold(`${item.frequencySource ?? ''} ${instruction}`);
   const notes = [
     item.frequencySource ? `Theo toa: ${item.frequencySource}` : null,
     dose?.saysMore ? `Cách dùng: ${instruction}` : null,
@@ -288,13 +290,29 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
     timesPerDay: asNeeded ? undefined : weekly ? 1 : timesPerDay,
     asNeeded,
     weekly,
-    timeSlots: asNeeded ? [] : slotsFor(weekly ? 1 : timesPerDay),
+    timeSlots:
+      asNeeded || !doses
+        ? []
+        : /\b(?:khong|tranh|ngung)\b/.test(when)
+        ? slotsFor(doses)
+        : slotsFromText(when, doses, weekly),
     durationDays: item.durationDays || undefined,
     notes,
     needsReview:
       item.frequencyRequiresReview ||
       (!asNeeded && !weekly && timesPerDay === undefined),
   });
+}
+
+/** The times of day the prescription names, when they match the number of doses. */
+function slotsFromText(folded: string, timesPerDay: number, weekly: boolean) {
+  const slots = PERIOD_SLOTS.filter(([pattern]) => pattern.test(folded)).map(
+    ([, slot]) => slot,
+  );
+  if (weekly && slots.length > 0) {
+    return [slots[0]];
+  }
+  return slots.length === timesPerDay ? slots : slotsFor(timesPerDay);
 }
 
 /** Default reminder times for a number of doses a day. */
@@ -496,13 +514,7 @@ function toDraft(nameLine: string, instructions: string[]): OcrDraft {
     timesPerDay = undefined;
   }
   const timeSlots =
-    asNeeded || !timesPerDay
-      ? []
-      : weekly && periods.length > 0
-      ? [periods[0][1]]
-      : periods.length === timesPerDay
-      ? periods.map(([, slot]) => slot)
-      : slotsFor(timesPerDay);
+    asNeeded || !timesPerDay ? [] : slotsFromText(folded, timesPerDay, weekly);
   const dose = doseFromText(instructionText, folded);
 
   return {

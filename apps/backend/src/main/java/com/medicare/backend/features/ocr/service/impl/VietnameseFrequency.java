@@ -35,7 +35,12 @@ record VietnameseFrequency(Integer timesPerDay, boolean asNeeded) {
     private static final Pattern PART_OF_DAY = Pattern.compile("\\b(sang|trua|chieu|toi)\\b(?! da\\b| thieu\\b)");
     /** Nothing but parts of the day: "mỗi sáng", "sáng, tối sau khi ăn". */
     private static final Pattern ONLY_PARTS_OF_DAY = Pattern.compile(
-            "(?:(?:moi|hang|ngay|buoi|vao|luc|va|uong|dung|sang|trua|chieu|toi|truoc|sau|khi|an|di|ngu)\\b[\\s,;:()]*)+");
+            "(?:(?:moi|hang|ngay|buoi|vao|luc|va|uong|dung|sang|trua|chieu|toi|truoc|sau|khi|an|di|ngu)\\b[\\s,;:()-]*)+");
+
+    /** "sáng 5ml", "tối: uống 1/2 viên". */
+    private static final Pattern PART_WITH_DOSE = Pattern.compile(
+            "\\b(sang|trua|chieu|toi) ?:? ?" + VERB
+                    + "(\\d+(?:[.,/]\\d+)?|½) ?(vien nang|vien|goi|ml|mg|giot|ong|nhat|mieng|thia|muong)\\b");
 
     static Optional<VietnameseFrequency> read(String text) {
         String folded = AgentText.fold(text).trim();
@@ -48,6 +53,21 @@ record VietnameseFrequency(Integer timesPerDay, boolean asNeeded) {
         if (RANGE.matcher(folded).find() || NOT_EVERY_DAY.matcher(folded).find()) {
             return Optional.empty();
         }
+
+        Set<String> doses = new HashSet<>();
+        Set<String> dosedParts = new HashSet<>();
+        Matcher dosed = PART_WITH_DOSE.matcher(folded);
+        while (dosed.find()) {
+            doses.add(dosed.group(2) + dosed.group(3));
+            if (!dosedParts.add(dosed.group(1))) {
+                return Optional.empty();
+            }
+        }
+        // The reminder holds one dose, so "sáng 1 viên, tối 2 viên" needs a person.
+        if (doses.size() > 1) {
+            return Optional.empty();
+        }
+        folded = PART_WITH_DOSE.matcher(folded).replaceAll("$1");
 
         Set<Integer> counts = new HashSet<>();
         for (Pattern pattern : Set.of(DAY_THEN_TIMES, TIMES_THEN_DAY)) {
@@ -66,6 +86,9 @@ record VietnameseFrequency(Integer timesPerDay, boolean asNeeded) {
         Matcher part = PART_OF_DAY.matcher(folded);
         while (part.find()) {
             parts.add(part.group(1));
+        }
+        if (!dosedParts.isEmpty() && !dosedParts.equals(parts)) {
+            return Optional.empty();
         }
         if (!parts.isEmpty() && (!counts.isEmpty() || ONLY_PARTS_OF_DAY.matcher(folded).matches())) {
             counts.add(parts.size());
