@@ -55,8 +55,8 @@ export function uncertainFieldsFor(
   if (!matchedCatalog || draft.medicineName.trim().length < 4) {
     fields.push('name');
   }
-  // The device parser fills both or neither. The AI only gives text, often the whole
-  // instruction ("2 lần/ngày, mỗi lần 1 viên"): only a bare amount is trusted.
+  // The device parser fills both or neither. An AI instruction without one clear amount
+  // stays as text: only a bare amount is trusted there.
   if (draft.doseQuantity === undefined && !BARE_DOSE.test(draft.dosage)) {
     fields.push('dose');
   }
@@ -220,6 +220,49 @@ export function emptyDraft(): OcrDraft {
   };
 }
 
+/** Ranges, limits, halves and "each side": the amount is not simply the number before the unit. */
+const UNCLEAR_AMOUNT =
+  /\d\s*(?:-|–|—|den|hoac|toi)\s*\d|\d\s+\d+\s*\/|\d\s*lan\b|\b(?:toi da|toi thieu|ruoi|nua|khong|moi ben|hai ben|moi mat)\b/;
+
+/** The amount in an AI instruction such as "mỗi lần 1 gói, sau ăn", only when there is exactly one. */
+function doseFromAi(text: string) {
+  const folded = fold(text);
+  if (UNCLEAR_AMOUNT.test(folded)) {
+    return undefined;
+  }
+  const found = [
+    ...folded.matchAll(
+      /(\d+\/\d+|½|\d+(?:[.,]\d+)?)\s*(vien nang|[a-z]+)\b(?!\s*nuoc)/g,
+    ),
+  ].flatMap(match => {
+    const unit = UNIT_WORDS.find(([word]) => word.test(match[2]));
+    return unit ? [{ match, unit: unit[1] }] : [];
+  });
+  // "500mg" alone is a strength, not how much to take.
+  if (found.length !== 1 || found[0].unit === 'MG') {
+    return undefined;
+  }
+  const [{ match, unit }] = found;
+  const [top, bottom = 1] =
+    match[1] === '½'
+      ? [1, 2]
+      : match[1].split('/').map(part => Number(part.replace(',', '.')));
+  const quantity = top / bottom;
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return undefined;
+  }
+  // fold() keeps positions, so the label can come from the original text.
+  const end = match.index + match[0].length;
+  const rest = `${folded.slice(0, match.index)} ${folded.slice(end)}`;
+  return {
+    label: text.slice(match.index, end),
+    quantity,
+    unit,
+    saysMore:
+      rest.replace(/\b(?:moi|lan|uong|dung)\b/g, '').search(/[a-z]/) >= 0,
+  };
+}
+
 /** Turns an AI result into the same editable card. */
 export function draftFromAi(item: ParsedMedication): OcrDraft {
   const timesPerDay =
@@ -228,15 +271,20 @@ export function draftFromAi(item: ParsedMedication): OcrDraft {
       : timesFromFrequency(item.frequency);
   const asNeeded = item.frequency === 'AS_NEEDED';
   const weekly = item.frequency === 'WEEKLY';
+  const instruction = item.dosage?.trim() || '';
+  const dose = doseFromAi(instruction);
   const notes = [
     item.frequencySource ? `Theo toa: ${item.frequencySource}` : null,
+    dose?.saysMore ? `Cách dùng: ${instruction}` : null,
     item.notes?.trim() || null,
   ]
     .filter(Boolean)
     .join('\n');
   return withUncertainFields({
     medicineName: item.medicineName.trim(),
-    dosage: item.dosage?.trim() || '',
+    dosage: dose?.label ?? instruction,
+    doseQuantity: dose?.quantity,
+    doseUnit: dose?.unit,
     timesPerDay: asNeeded ? undefined : weekly ? 1 : timesPerDay,
     asNeeded,
     weekly,

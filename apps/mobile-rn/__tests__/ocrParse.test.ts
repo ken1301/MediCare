@@ -456,6 +456,74 @@ describe('fields the parser is unsure about', () => {
     expect(draft.uncertainFields).toEqual(['dose']);
   });
 
+  const aiDraft = (dosage: string) =>
+    draftFromAi({
+      medicineName: 'Amoxicillin 250mg',
+      dosage,
+      frequency: 'TWICE_DAILY',
+      frequencySource: '2 lần/ngày',
+      timesPerDay: 2,
+      durationDays: 5,
+    } as never);
+
+  it.each([
+    ['mỗi lần 1 viên', '1 viên', 1, 'TABLET'],
+    ['Uống 1 gói', '1 gói', 1, 'SACHET'],
+    ['1 viên/lần', '1 viên', 1, 'TABLET'],
+    ['5ml mỗi lần', '5ml', 5, 'ML'],
+    ['mỗi lần 2,5 ml', '2,5 ml', 2.5, 'ML'],
+    ['mỗi lần 1/2 viên', '1/2 viên', 0.5, 'TABLET'],
+  ])('reads the one amount in "%s"', (text, dosage, quantity, unit) => {
+    const draft = aiDraft(text);
+    expect(draft).toMatchObject({
+      dosage,
+      doseQuantity: quantity,
+      doseUnit: unit,
+      uncertainFields: [],
+      notes: 'Theo toa: 2 lần/ngày',
+    });
+  });
+
+  it.each([
+    ['mỗi lần 1 gói, sau ăn', '1 gói', 1],
+    ['Uống 1 viên nang trước ăn sáng', '1 viên nang', 1],
+    ['Pha 1 gói với 200ml nước, uống khi tiêu chảy', '1 gói', 1],
+    ['1 viên trước ăn 15 phút', '1 viên', 1],
+  ])('keeps the rest of "%s" in the notes', (text, dosage, quantity) => {
+    const draft = aiDraft(text);
+    expect(draft).toMatchObject({
+      dosage,
+      doseQuantity: quantity,
+      uncertainFields: [],
+      notes: `Theo toa: 2 lần/ngày\nCách dùng: ${text}`,
+    });
+  });
+
+  // A wrong dose is worse than one more look at the paper.
+  it.each([
+    '1-2 viên',
+    'mỗi lần 1 đến 2 viên',
+    'sáng 1 viên, tối 2 viên',
+    '1 1/2 viên',
+    'mỗi lần 1 viên, tối đa 4 viên',
+    'tối đa 4 viên',
+    'Xịt mũi 2 nhát mỗi bên',
+    '1 viên 500mg',
+    'Uống 2 viên x 3 lần, ngậm dưới lưỡi',
+    'theo chỉ dẫn',
+  ])('still asks to check "%s"', text => {
+    const draft = aiDraft(text);
+    expect(draft.dosage).toBe(text);
+    expect(draft.doseQuantity).toBeUndefined();
+    expect(draft.uncertainFields).toEqual(['dose']);
+  });
+
+  it('keeps "1 viên rưỡi" as written, never as one tablet', () => {
+    const draft = aiDraft('1 viên rưỡi');
+    expect(draft.dosage).toBe('1 viên rưỡi');
+    expect(draft.doseQuantity).toBeUndefined();
+  });
+
   it('trusts a half tablet or a volume the AI read', () => {
     for (const dosage of ['1/2 viên', '5 ml', '1 viên nang']) {
       const draft = draftFromAi({
