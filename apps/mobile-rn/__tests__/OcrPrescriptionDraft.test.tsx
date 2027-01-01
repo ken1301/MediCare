@@ -594,3 +594,55 @@ it('does not offer the agent where it cannot be opened', async () => {
   expect(canSave(renderer)).toBe(true);
   expect(find(renderer, 'Hỏi trợ lý về đơn này')).toBeUndefined();
 });
+
+it('splits different doses into two schedules without calling them duplicates', async () => {
+  const NAME = 'Hapacol 250mg';
+  const names = [NAME, NAME, 'Panadol 500mg'];
+  const duplicate = (otherMedicines: string[]) => ({
+    code: 'DUPLICATE_IN_PRESCRIPTION' as const,
+    ingredient: 'paracetamol',
+    otherMedicines,
+  });
+  const answer = (rows: string[][]) =>
+    draft({
+      check: {
+        ...draft().check!,
+        items: rows.map((others, index) => ({
+          index,
+          medicineName: names[index],
+          findings: [duplicate(others)],
+        })),
+      },
+    });
+  create.mockResolvedValue(answer([[NAME], [NAME]]));
+  const text = `1. ${NAME}\nSáng 1 gói, tối 2 gói, dùng 5 ngày`;
+  const renderer = await render();
+  await type(renderer, text);
+
+  const sent = create.mock.calls[create.mock.calls.length - 1];
+  expect(JSON.stringify(sent)).toContain('"timeSlots":["08:00"]');
+  expect(JSON.stringify(sent)).toContain('"timeSlots":["20:00"]');
+  expect(textOf(renderer)).toContain('1 gói · 1 lần/ngày (08:00) · 5 ngày');
+  expect(textOf(renderer)).toContain('2 gói · 1 lần/ngày (20:00) · 5 ngày');
+  expect(textOf(renderer)).toContain(
+    'Đơn ghi liều khác nhau theo buổi nên app tách thành 2 lịch.',
+  );
+  expect(textOf(renderer)).not.toContain('Cùng hoạt chất');
+
+  // Another medicine with the same ingredient is still a real duplicate.
+  create.mockResolvedValue(
+    answer([
+      [NAME, 'Panadol 500mg'],
+      [NAME, 'Panadol 500mg'],
+      [NAME, NAME],
+    ]),
+  );
+  await type(
+    renderer,
+    `${text}\n2. Panadol 500mg\nNgày uống 1 lần, mỗi lần 1 viên, dùng 5 ngày`,
+  );
+  expect(textOf(renderer)).toContain(
+    'Cùng hoạt chất paracetamol với Panadol 500mg trong đơn này.',
+  );
+  expect(textOf(renderer)).not.toContain(`với ${NAME}, Panadol`);
+});

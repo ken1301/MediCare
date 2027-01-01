@@ -50,10 +50,11 @@ import {
 import { displayIsoDate, todayLocalIsoDate } from './localCalendarDate';
 import { sharedIngredientWarnings } from './medicineCatalog';
 import {
-  draftFromAi,
+  draftsFromAi,
   draftProblem,
   draftSummary,
   emptyDraft,
+  isSplitSchedule,
   needsCheck,
   parsePrescriptionText,
   stripPersonalLines,
@@ -336,8 +337,24 @@ export function OcrScreen({
     !failure &&
     !isChecking &&
     !isSaving;
-  const sharedWarnings = sharedIngredientWarnings(
-    items.map(item => item.draft.medicineName),
+  const cardDrafts = items.map(item => item.draft);
+  const splitNotes = cardDrafts.map((draft, index) =>
+    isSplitSchedule(cardDrafts, index)
+      ? `Đơn ghi liều khác nhau theo buổi nên app tách thành ${draft.splitInto} lịch.`
+      : undefined,
+  );
+  // The other schedules of a split medicine are not a second medicine.
+  const sharedWarnings = cardDrafts.map(
+    (draft, index) =>
+      sharedIngredientWarnings(
+        cardDrafts.map((other, otherIndex) =>
+          splitNotes[index] &&
+          otherIndex !== index &&
+          other.medicineName.trim() === draft.medicineName.trim()
+            ? ''
+            : other.medicineName,
+        ),
+      )[index],
   );
 
   function showDrafts(drafts: OcrDraft[], sourceText: string) {
@@ -440,7 +457,7 @@ export function OcrScreen({
         { rawText: stripPersonalLines(rawText), consentGiven: true },
         createBatchId(),
       );
-      showDrafts(result.map(draftFromAi), rawText);
+      showDrafts(result.flatMap(draftsFromAi), rawText);
       if (result.length === 0) {
         setError('AI không nhận ra thuốc nào từ nội dung đã nhập.');
       }
@@ -1084,6 +1101,7 @@ export function OcrScreen({
                         hasFailed={item.status === 'failed'}
                         defaultDate={initialDate}
                         sharedWarning={sharedWarnings[index]}
+                        splitNote={splitNotes[index]}
                         showProblem={showProblems}
                         onChange={patch => update(item.key, patch)}
                         onRemove={() => remove(item.key)}
@@ -1105,6 +1123,7 @@ export function OcrScreen({
                           ?.findings
                       }
                       warning={sharedWarnings[index]}
+                      splitNote={splitNotes[index]}
                       isAcknowledged={acknowledged.includes(position)}
                       disabled={isSaving}
                       onAcknowledge={() => toggle(position)}

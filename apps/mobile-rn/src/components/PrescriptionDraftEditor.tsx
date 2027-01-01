@@ -32,6 +32,7 @@ export function PrescriptionDraftEditor({
   hasFailed,
   defaultDate,
   sharedWarning,
+  splitNote,
   showProblem,
   onChange,
   onRemove,
@@ -44,6 +45,8 @@ export function PrescriptionDraftEditor({
   hasFailed: boolean;
   defaultDate: string;
   sharedWarning?: string;
+  /** Why the same medicine has more than one card. */
+  splitNote?: string;
   showProblem: boolean;
   onChange: (patch: Partial<OcrDraft>) => void;
   onRemove: () => void;
@@ -125,6 +128,11 @@ export function PrescriptionDraftEditor({
             </Text>
           </Pressable>
         </View>
+      ) : null}
+      {splitNote ? (
+        <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
+          {splitNote}
+        </Text>
       ) : null}
       {sharedWarning ? (
         <View style={[styles.caution, { backgroundColor: colors.warningSoft }]}>
