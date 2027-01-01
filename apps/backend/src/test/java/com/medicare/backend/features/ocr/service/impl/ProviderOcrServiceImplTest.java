@@ -139,6 +139,33 @@ class ProviderOcrServiceImplTest {
     }
 
     @Test
+    void parseRawTextToMedications_readsVietnameseFrequency() {
+        ParseOcrRequest request = new ParseOcrRequest();
+        request.setRawText("Ba thuốc");
+        request.setConsentGiven(true);
+        when(familySecurityUtil.getCurrentUser()).thenReturn(user);
+        when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
+                StructuredOcrMedicationPayloadDto.builder()
+                        .medications(List.of(
+                                StructuredOcrMedicationItemDto.builder().name("A").frequency("2 lần/ngày").build(),
+                                StructuredOcrMedicationItemDto.builder().name("B").frequency("ngày 4 lần").build(),
+                                StructuredOcrMedicationItemDto.builder().name("C").frequency("Khi sốt").build(),
+                                StructuredOcrMedicationItemDto.builder().name("D").frequency("2-3 lần/ngày").build()))
+                        .build());
+
+        List<ParsedMedicationDto> result = service.parseRawTextToMedications(request);
+
+        assertEquals(List.of(MedicationFrequency.TWICE_DAILY, MedicationFrequency.CUSTOM,
+                        MedicationFrequency.AS_NEEDED, MedicationFrequency.CUSTOM),
+                result.stream().map(ParsedMedicationDto::getFrequency).toList());
+        assertEquals(java.util.Arrays.asList(2, 4, null, null),
+                result.stream().map(ParsedMedicationDto::getTimesPerDay).toList());
+        assertEquals(List.of(false, false, false, true),
+                result.stream().map(ParsedMedicationDto::isFrequencyRequiresReview).toList());
+        assertEquals("2 lần/ngày", result.get(0).getFrequencySource());
+    }
+
+    @Test
     void parseRawTextToMedications_enforcesQuotaBeforeCallingAiGateway() {
         ParseOcrRequest request = new ParseOcrRequest();
         request.setRawText("Medication X 10mg");
