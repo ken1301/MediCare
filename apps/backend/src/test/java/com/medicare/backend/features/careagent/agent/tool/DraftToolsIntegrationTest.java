@@ -123,6 +123,8 @@ class DraftToolsIntegrationTest extends AgentToolTestBase {
         assertThat(draft.followUp().suggestion()).isEqualTo(new BookingSuggestion(
                 doctor.getId(), BookingRequestType.OFFLINE_CLINIC, date, "MORNING"));
         assertThat(draft.followUp().suggestedDate()).isEqualTo(date);
+        // The weekday makes a wrong day easy to notice.
+        assertThat(result.plainSummary()).contains(AgentDates.weekday(date));
         assertThat(json(result).toString()).doesNotContain("Bí Mật").doesNotContain("doctorId");
         assertThat(bookings.findAll()).noneMatch(row -> row.getPatient().getId().equals(owner.getId()));
 

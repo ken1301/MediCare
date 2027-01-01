@@ -81,7 +81,8 @@ class PrescriptionCheckTool implements AgentTool {
             if (dose != null) {
                 row.put("dose", dose);
             }
-            row.put("findings", item.findings().stream().map(this::finding).toList());
+            row.put("findings", item.findings().stream()
+                    .map(finding -> finding(finding, name)).toList());
             rows.add(row);
             if (item.findings().stream().anyMatch(finding -> finding.code() == CheckFindingCode.ALLERGY_MATCH)) {
                 allergic.add(name);
@@ -128,7 +129,7 @@ class PrescriptionCheckTool implements AgentTool {
                 || !check.uncheckedActiveMedicines().isEmpty();
     }
 
-    private Map<String, Object> finding(CheckFinding finding) {
+    private Map<String, Object> finding(CheckFinding finding, String medicine) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("code", finding.code().name());
         if (finding.ingredient() != null) {
@@ -138,9 +139,28 @@ class PrescriptionCheckTool implements AgentTool {
             row.put("allergy", finding.allergyLabel());
         }
         if (finding.otherMedicines() != null && !finding.otherMedicines().isEmpty()) {
-            row.put("otherMedicines", finding.otherMedicines().stream().map(this::clean).toList());
+            List<String> others = finding.otherMedicines().stream().map(this::clean).toList();
+            row.put("otherMedicines", others);
+            if (finding.code() == CheckFindingCode.DUPLICATE_ACTIVE) {
+                row.put("note", alreadyTaken(medicine, others, finding.ingredient()));
+            }
         }
         return row;
+    }
+
+    /** "Trùng với chính Hapacol" helps nobody: the same medicine is simply already being taken. */
+    private static String alreadyTaken(String medicine, List<String> others, String ingredient) {
+        List<String> different = others.stream()
+                .filter(other -> !AgentText.fold(other).trim().equals(AgentText.fold(medicine).trim())).toList();
+        List<String> notes = new ArrayList<>();
+        if (different.size() < others.size()) {
+            notes.add("Đang uống sẵn thuốc này.");
+        }
+        if (!different.isEmpty()) {
+            notes.add("Đang uống " + String.join(", ", different)
+                    + (ingredient == null ? "." : ", cùng hoạt chất " + ingredient + "."));
+        }
+        return String.join(" ", notes);
     }
 
     private String clean(String text) {

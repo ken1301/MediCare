@@ -1,0 +1,32 @@
+package com.medicare.backend.features.careagent.agent;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.DayOfWeek;
+import java.util.Arrays;
+import java.util.stream.Collectors;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class AskedWeekdayTest {
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Đặt khám bác sĩ nhi sáng thứ hai|MONDAY",
+            "dat kham bac si nhi sang thu hai tuan toi|MONDAY",
+            "Đổi phiếu này sang buổi chiều Thứ Ba|TUESDAY",
+            "đổi từ thứ hai sang thứ 4|MONDAY,WEDNESDAY",
+            "khám T5 được không|THURSDAY",
+            "khám thứ sáu hoặc thứ bảy|FRIDAY,SATURDAY",
+            "khám chủ nhật|SUNDAY",
+            "khám CN này|SUNDAY",
+            "Chọn bác sĩ thứ hai|",
+            "bác sĩ thứ hai khám sáng thứ tư|WEDNESDAY",
+            "đặt khám ngày mai|",
+            "uống T3 500mcg|",
+            "đặt khám mùa thu năm nay|"})
+    void namedDaysAreFound(String question, String days) {
+        assertThat(AskedWeekday.in(question)).isEqualTo(days == null ? java.util.Set.of()
+                : Arrays.stream(days.split(",")).map(DayOfWeek::valueOf).collect(Collectors.toSet()));
+    }
+}

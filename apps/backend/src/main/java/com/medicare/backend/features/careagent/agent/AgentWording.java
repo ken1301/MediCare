@@ -1,7 +1,10 @@
 package com.medicare.backend.features.careagent.agent;
 
+import com.medicare.backend.features.careagent.agent.tool.AgentDates;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Turns the codes and dates of the tools into words, for when the model repeats them as they are. */
@@ -14,6 +17,12 @@ final class AgentWording {
     private static final Pattern CODE_IN_BRACKETS = Pattern.compile("\\s*\\((?:OFFLINE_CLINIC|ONLINE_CHAT"
             + "|NOT_DECLARED|DECLARED|DUPLICATE_ACTIVE|DUPLICATE_IN_PRESCRIPTION|ALLERGY_MATCH|UNKNOWN_MEDICINE)\\)");
     private static final Pattern SHIFT = Pattern.compile("(?iu)(buổi|ca)\\s+(?-i:(MORNING|AFTERNOON))\\b");
+    private static final String WEEKDAY = "(?:thứ (?:hai|ba|tư|năm|sáu|bảy)|chủ nhật)";
+    /** "hôm nay (Thứ Sáu, 02/01/2027)"; without a year two digits are needed, so "1/2 viên" is no date. */
+    private static final Pattern TODAY = Pattern.compile("(?iu)(?<!\\p{L})hôm nay(?:[ ,(]|là|ngày|" + WEEKDAY + "){1,12}"
+            + "(?<!\\d)(?:\\d{1,2}/\\d{1,2}/\\d{4}|\\d{2}/\\d{2})(?![\\d/])(?: \\(" + WEEKDAY + "\\))?");
+    private static final Pattern DAY = Pattern.compile("(\\d{1,2})/(\\d{1,2})(/\\d{4})?");
+    private static final Pattern WEEKDAY_NAME = Pattern.compile("(?iu)" + WEEKDAY);
     private static final Map<Pattern, String> CODES = new LinkedHashMap<>();
 
     static {
@@ -28,6 +37,22 @@ final class AgentWording {
     }
 
     private AgentWording() {
+    }
+
+    /** The server knows which day it is; a date or weekday the model got wrong for "hôm nay" is put right. */
+    static String withToday(String text, LocalDate today) {
+        return TODAY.matcher(text).replaceAll(said -> {
+            String dated = DAY.matcher(said.group()).replaceAll(day -> {
+                boolean right = Integer.parseInt(day.group(1)) == today.getDayOfMonth()
+                        && Integer.parseInt(day.group(2)) == today.getMonthValue()
+                        && (day.group(3) == null || day.group(3).equals("/" + today.getYear()));
+                return right ? day.group() : "%02d/%02d%s".formatted(today.getDayOfMonth(), today.getMonthValue(),
+                        day.group(3) == null ? "" : "/" + today.getYear());
+            });
+            String weekday = AgentDates.weekday(today);
+            return Matcher.quoteReplacement(WEEKDAY_NAME.matcher(dated).replaceAll(
+                    name -> name.group().equalsIgnoreCase(weekday) ? name.group() : weekday));
+        });
     }
 
     static String plain(String text) {

@@ -88,7 +88,7 @@ class BookingDraftTool implements AgentTool {
         return AgentToolResult.of(data, "Mình đã soạn sẵn phiếu "
                 + (shift == null ? "tư vấn qua chat với " + ref
                         : "khám với " + ref + ", " + (shift == Shift.MORNING ? "sáng " : "chiều ")
-                                + AgentDates.spoken(date))
+                                + AgentDates.weekday(date) + " " + AgentDates.spoken(date))
                 + ". Bạn xem rồi bấm xác nhận thì app mới gửi.", List.of());
     }
 

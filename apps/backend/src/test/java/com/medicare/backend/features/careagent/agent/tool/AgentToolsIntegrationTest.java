@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medicare.backend.features.auth.entity.User;
 import com.medicare.backend.features.booking.entity.BookingRequest;
 import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.booking.enums.BookingStatus;
+import com.medicare.backend.features.careagent.agent.AgentReplyGuard;
 import com.medicare.backend.features.careagent.agent.AgentToolName;
+import com.medicare.backend.features.careagent.catalog.MedicineCatalog;
 import com.medicare.backend.features.medication.entity.Medication;
 import com.medicare.backend.features.medication.enums.MedicationFrequency;
 import com.medicare.backend.features.medication.enums.MedicationLogStatus;
@@ -19,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -298,6 +302,27 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
         assertThat(json(result).toString()).doesNotContain("tôm");
         assertThat(json(result).findValuesAsText("code")).contains("DUPLICATE_ACTIVE", "UNKNOWN_MEDICINE");
         assertThat(result.plainSummary()).contains("bác sĩ hoặc dược sĩ");
+    }
+
+    @Test
+    void aMedicineAlreadyBeingTakenIsSaidInPlainWords() {
+        saved("Hapacol 500", MedicationStatus.ACTIVE);
+        String same = notes(prescription("hapacol 500"));
+        assertThat(same).isEqualTo("Đang uống sẵn thuốc này.");
+
+        saved("Panadol", MedicationStatus.ACTIVE);
+        assertThat(notes(prescription("Hapacol 500"))).isEqualTo(
+                "Đang uống sẵn thuốc này. Đang uống Panadol, cùng hoạt chất paracetamol.");
+        assertThat(notes(prescription("Efferalgan"))).contains("Đang uống ").doesNotContain("thuốc này");
+    }
+
+    private String notes(Long draftId) {
+        AgentToolResult result = toolbox.run(context(ALL, draftId), "check_prescription", Map.of());
+        String note = String.join("|", json(result).findValuesAsText("note"));
+        // What the server says must also pass its own check of the answer.
+        assertThat(new AgentReplyGuard(new MedicineCatalog(new ObjectMapper()))
+                .guard(note, List.of(), result.doses(), false, Set.of()).reply()).isEqualTo(note);
+        return note;
     }
 
     @Test

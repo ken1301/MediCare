@@ -35,16 +35,22 @@ import com.medicare.backend.features.careagent.agent.run.AgentRun;
 import com.medicare.backend.features.careagent.agent.run.AgentRunResult;
 import com.medicare.backend.features.careagent.agent.run.AgentRunStep;
 import com.medicare.backend.features.careagent.agent.run.AgentRunStore;
+import com.medicare.backend.features.careagent.agent.tool.AgentDates;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolContext;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult.MedicineDose;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolbox;
+import com.medicare.backend.features.careagent.dto.BookingSuggestion;
+import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.healthprofile.entity.HealthProfile;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -360,6 +366,101 @@ class AgentTurnRunnerTest {
         assertThat(reply()).isEqualTo(
                 "Còn chỗ 02/01/2027 (buổi sáng, buổi chiều). Khám tại phòng khám buổi sáng?");
         assertThat(completed().followUpQuestions()).containsExactly("Chọn 02/01/2027 buổi chiều");
+    }
+
+    @Test
+    void aWrongDateForTodayIsCorrected() {
+        answer("Hôm nay 02/01/2020 chưa có thuốc.");
+
+        run();
+
+        LocalDate today = AgentDates.today();
+        assertThat(reply()).isEqualTo("Hôm nay %02d/%02d/%d chưa có thuốc."
+                .formatted(today.getDayOfMonth(), today.getMonthValue(), today.getYear()));
+    }
+
+    @Test
+    void aWaitingBookingIsDescribedWithoutIdsOrNames() {
+        allow(AiChatDataCategory.DOCTOR_AVAILABILITY);
+        // Doctor 41 was not talked about in this run yet, so the model needs a stand-in name that works.
+        when(store.waitingBooking(SESSION)).thenReturn(Optional.of(new BookingSuggestion(
+                41L, BookingRequestType.OFFLINE_CLINIC, LocalDate.of(2027, 1, 4), "MORNING")));
+        answer("Bạn muốn đổi gì?");
+
+        run();
+
+        AgentStepRequest.PendingBooking booking = asked.get(0).pendingBooking();
+        assertThat(booking).isEqualTo(new AgentStepRequest.PendingBooking(
+                "doctor_2", "OFFLINE_CLINIC", "2027-01-04", "Thứ Hai", "MORNING"));
+        verify(store).advance(eq(RUN), any(), any(), eq(List.of(40L, 41L)));
+    }
+
+    @Test
+    void aWaitingChatBookingHasNoDay() {
+        allow(AiChatDataCategory.DOCTOR_AVAILABILITY);
+        when(store.waitingBooking(SESSION)).thenReturn(Optional.of(
+                new BookingSuggestion(40L, BookingRequestType.ONLINE_CHAT, null, null)));
+        answer("Bạn muốn đổi gì?");
+
+        run();
+
+        assertThat(asked.get(0).pendingBooking()).isEqualTo(
+                new AgentStepRequest.PendingBooking("doctor_1", "ONLINE_CHAT", null, null, null));
+    }
+
+    @Test
+    void aWaitingBookingIsNotSentWithoutConsentToDoctors() {
+        lenient().when(store.waitingBooking(SESSION)).thenReturn(Optional.of(
+                new BookingSuggestion(40L, BookingRequestType.ONLINE_CHAT, null, null)));
+        answer("Chào bạn.");
+
+        run();
+
+        assertThat(asked.get(0).pendingBooking()).isNull();
+    }
+
+    private void allow(AiChatDataCategory category) {
+        HealthProfile profile = new HealthProfile();
+        profile.setId(2L);
+        AiChatConsent consent = new AiChatConsent();
+        consent.setDataCategories(Set.of(category));
+        when(policy.authorizeSession(user, session)).thenReturn(
+                new AiChatAuthorization(ChatMode.AGENT, 3L, profile, new AiChatConsent(), consent));
+    }
+
+    @Test
+    void aBookingOnAnotherWeekdayThanAskedIsSentBack() {
+        when(toolbox.availableFor(any())).thenReturn(List.of(AgentToolName.PREPARE_BOOKING_DRAFT));
+        bookingTool();
+        LocalDate monday = AgentDates.today().with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+        book(monday.plusDays(1));
+        book(monday);
+
+        runner.run(user, RUN, session, "Đặt khám sáng thứ hai");
+
+        verify(toolbox).run(any(), eq("prepare_booking_draft"), any());
+        assertThat(asked.get(1).toolResults().get(0).ok()).isFalse();
+        assertThat(asked.get(1).toolResults().get(0).data().toString()).contains(monday.toString());
+        assertThat(completed().draftIds()).containsExactly(78L);
+    }
+
+    @Test
+    void theModelMayInsistOnItsDay() {
+        // "Sốt từ thứ hai, khám ngày ..." also names a weekday; one reminder is enough.
+        when(toolbox.availableFor(any())).thenReturn(List.of(AgentToolName.PREPARE_BOOKING_DRAFT));
+        bookingTool();
+        LocalDate tuesday = AgentDates.today().with(TemporalAdjusters.next(DayOfWeek.TUESDAY));
+        book(tuesday);
+        book(tuesday);
+
+        runner.run(user, RUN, session, "Bé sốt từ thứ hai, đặt khám giúp mình");
+
+        assertThat(completed().draftIds()).containsExactly(78L);
+    }
+
+    private void book(LocalDate date) {
+        model.add(() -> new AgentStepResponse("tool", "prepare_booking_draft", Map.of("doctorRef", "doctor_1",
+                "visitType", "OFFLINE_CLINIC", "date", date.toString(), "shift", "MORNING"), null, null, null, null));
     }
 
     private void bookingTool() {
