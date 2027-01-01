@@ -225,6 +225,8 @@ def _known_doses(results: list[dict]) -> dict[str, set[str]]:
                 name = _plain(value["medicine"])
                 texts = (name, _plain(value.get("dose") or ""))
                 known.setdefault(name, set()).update(amount for text in texts for _, amount in _amounts(text))
+            for other in value.get("otherMedicines") or []:
+                known.setdefault(_plain(other), set()).update(amount for _, amount in _amounts(_plain(other)))
             for item in value.values():
                 walk(item)
         elif isinstance(value, list):
