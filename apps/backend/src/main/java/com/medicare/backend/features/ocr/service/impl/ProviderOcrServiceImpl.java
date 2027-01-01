@@ -260,8 +260,23 @@ public class ProviderOcrServiceImpl implements OcrService {
                     new FrequencyMapping(MedicationFrequency.EVERY_OTHER_DAY, 1, false);
             case "AS_NEEDED", "PRN" ->
                     new FrequencyMapping(MedicationFrequency.AS_NEEDED, null, false);
-            default -> new FrequencyMapping(MedicationFrequency.CUSTOM, null, true);
+            default -> VietnameseFrequency.read(frequency)
+                    .map(this::mapVietnamese)
+                    .orElseGet(() -> new FrequencyMapping(MedicationFrequency.CUSTOM, null, true));
         };
+    }
+
+    private FrequencyMapping mapVietnamese(VietnameseFrequency read) {
+        if (read.asNeeded()) {
+            return new FrequencyMapping(MedicationFrequency.AS_NEEDED, null, false);
+        }
+        MedicationFrequency frequency = switch (read.timesPerDay()) {
+            case 1 -> MedicationFrequency.ONCE_DAILY;
+            case 2 -> MedicationFrequency.TWICE_DAILY;
+            case 3 -> MedicationFrequency.THREE_TIMES_DAILY;
+            default -> MedicationFrequency.CUSTOM;
+        };
+        return new FrequencyMapping(frequency, read.timesPerDay(), false);
     }
 
     private String normalizeFrequencySource(String frequency) {

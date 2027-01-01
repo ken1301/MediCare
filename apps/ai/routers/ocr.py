@@ -69,6 +69,8 @@ Extract ALL medication entries found in the text. Ensure NO medicines are skippe
 Return only JSON matching the supplied schema.
 Strictly ignore clinic names, doctor names, patient names, addresses, phone numbers, and any other non-medication text. Focus ONLY on the actual prescribed medicines to avoid returning junk data.
 Do not infer missing strength, dose, route, or duration. Use null or unknown when unclear.
+Write dose_instruction, frequency and warnings in Vietnamese, keeping the prescription's own wording. Never translate them to English.
+Put how often to take the medicine in frequency, for example "2 lần/ngày", "mỗi 8 giờ" or "khi sốt".
 Never return vaccination entries. This endpoint is only for medicine labels and prescriptions.
 Set safety.requires_confirmation=true and safety.can_save_directly=false.
 Add warnings for uncertain, incomplete, or unsafe medication details.

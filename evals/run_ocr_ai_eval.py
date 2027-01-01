@@ -182,6 +182,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int)
     parser.add_argument("--dry-run", action="store_true", help="check the set and the login only")
     parser.add_argument("--rescore", action="store_true", help="score today's saved answers again, no calls")
+    parser.add_argument("--gap", type=float, default=MIN_GAP_SECONDS,
+                        help="seconds between calls; lower it only on the eval stack, which has no quota to respect")
     args = parser.parse_args()
 
     cases = json.loads((EVALS / "ocr" / "prescriptions.json").read_text(encoding="utf-8"))
@@ -196,7 +198,7 @@ def main() -> int:
         if args.dry_run:
             return 0
         raw_dir.mkdir(parents=True, exist_ok=True)
-    pacer = Pacer(MIN_GAP_SECONDS)
+    pacer = Pacer(args.gap)
     totals = {field: [0, 0] for field in FIELDS}
     failures = []
     for index, case in enumerate(cases, 1):

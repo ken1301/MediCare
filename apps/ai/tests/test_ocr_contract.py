@@ -5,11 +5,16 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
-from routers.ocr import RawTextRequest, parse_medicine_text
+from routers.ocr import OCR_MEDICINE_INSTRUCTIONS, RawTextRequest, parse_medicine_text
 from schemas.ocr_schemas import OcrMedicationItem
 
 
 class OcrContractTest(unittest.TestCase):
+    def test_instructions_ask_for_vietnamese_text_people_will_read(self):
+        rule = next((line for line in OCR_MEDICINE_INSTRUCTIONS.splitlines() if "in Vietnamese" in line), "")
+        for field in ("dose_instruction", "frequency", "warnings"):
+            self.assertIn(field, rule)
+
     def test_positive_total_quantity_retained_in_model_dump(self):
         item = OcrMedicationItem(
             name="Amoxicillin",
