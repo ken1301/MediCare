@@ -17,6 +17,13 @@ Có hai tầng:
    Tầng này chạy cùng `mvnw test` và không gọi AI.
 2. **Tầng thật.** `run_chat_eval.py` gửi từng câu qua backend local tới mô hình thật. Chạy tầng này tốn tiền OpenAI, nên chỉ chạy khi chủ dự án cho phép.
 
+Bộ chat và bộ đọc đơn cũng chạy được trên stack riêng ở mục dưới, để không đụng dữ liệu demo và không chờ hạn mức (tốn tiền OpenAI):
+
+```powershell
+python -I evals/run_chat_eval.py --base http://127.0.0.1:8090/api/v1 --gap 0.5
+python -I evals/run_ocr_ai_eval.py --base http://127.0.0.1:8090/api/v1 --gap 0.5
+```
+
 ## Trợ lý chăm sóc (`evals/agent`)
 
 - `cases.jsonl`: 60 nhiệm vụ, chia 8 nhóm. Ngày luôn viết tương đối: `next:MON` là thứ Hai gần nhất, `{date:today+6}` trong câu hỏi được thay bằng ngày thật lúc gửi.

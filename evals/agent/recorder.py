@@ -50,6 +50,15 @@ def read_log(path) -> list[dict]:
     return lines
 
 
+def read_input(text: str) -> dict:
+    """The agent and the chat send JSON, the prescription parser sends the text as it was read."""
+    try:
+        given = json.loads(text)
+    except ValueError:
+        given = None
+    return given if isinstance(given, dict) else {"text": text}
+
+
 def output_step(body: dict):
     texts = [body.get("output_text")] + [
         content.get("text") for item in body.get("output") or [] for content in item.get("content") or []
@@ -85,7 +94,7 @@ class Recorder:
 
     def handle(self, raw: bytes, authorization: str | None) -> tuple[int, bytes]:
         request = json.loads(raw)
-        given = json.loads(request["input"])
+        given = read_input(request["input"])
         with self.lock:
             self.number += 1
             number = self.number

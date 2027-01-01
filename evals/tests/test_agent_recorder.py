@@ -85,6 +85,14 @@ class RecorderTest(unittest.TestCase):
     def calls(self):
         return [line for line in read_log(self.log) if line["status"] not in ("start", "sent")]
 
+    def test_plain_text_from_the_prescription_parser_is_passed_on(self):
+        url = self.start()
+        for text in ("Paracetamol 500mg\nNgày uống 2 lần", "123"):
+            status, _ = self.post(url, {"model": "gpt-6-luna", "input": text})
+            self.assertEqual(status, 200)
+            self.assertEqual(read_log(self.log)[-1]["input"], {"text": text})
+        self.assertEqual(len(self.openai.requests), 2)
+
     def test_cost_counts_cached_input_at_its_own_price(self):
         self.assertEqual(cost("gpt-5.2", {"input_tokens": 1_000_000, "output_tokens": 0}), 1.75)
         self.assertEqual(cost("gpt-5.2", {"input_tokens": 0, "output_tokens": 1_000_000}), 14.0)

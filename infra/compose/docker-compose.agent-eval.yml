@@ -70,6 +70,8 @@ services:
       AI_SERVICE_BASE_URL: http://medicare-ai-eval:8000
       AI_QUOTA_CHAT_PER_MINUTE: "600"
       AI_QUOTA_CHAT_PER_DAY: "1000"
+      AI_QUOTA_OCR_PER_MINUTE: "600"
+      AI_QUOTA_OCR_PER_DAY: "1000"
     ports: !override
       - "127.0.0.1:8090:8080"
     # The media clean-up job must not see the demo uploads.

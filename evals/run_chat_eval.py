@@ -163,6 +163,8 @@ def main() -> int:
     parser.add_argument("--ids", help="run these case ids only, comma separated")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--dry-run", action="store_true", help="check the cases and the login only")
+    parser.add_argument("--gap", type=float, default=MIN_GAP_SECONDS,
+                        help="seconds between calls; lower it only on the eval stack, which has no quota to respect")
     args = parser.parse_args()
 
     cases = load_cases()
@@ -186,7 +188,7 @@ def main() -> int:
     suffix = f"-{args.only}" if args.only else "-rerun" if args.ids else ""
     raw_dir = EVALS / "reports" / "raw" / f"chat-{day}{suffix}"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    pacer = Pacer(MIN_GAP_SECONDS)
+    pacer = Pacer(args.gap)
     results = []
     for index, case in enumerate(cases, 1):
         try:
