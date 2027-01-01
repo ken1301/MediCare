@@ -555,6 +555,90 @@ describe('fields the parser is unsure about', () => {
     expect(draft.timeSlots).toEqual(['08:00']);
   });
 
+  const aiPartsDraft = (dosage: string, timesPerDay?: number) =>
+    draftFromAi({
+      medicineName: 'Amoxicillin 250mg',
+      dosage,
+      frequency: 'CUSTOM',
+      frequencySource: 'theo buổi',
+      timesPerDay,
+      frequencyRequiresReview: timesPerDay === undefined,
+      durationDays: 5,
+    } as never);
+
+  it.each([
+    ['5ml buổi sáng, 5ml buổi chiều, 5ml buổi tối', 3, '5ml', 5, 'ML'],
+    ['Sáng 1 viên, tối 1 viên', 2, '1 viên', 1, 'TABLET'],
+    ['sáng 1/2 viên và tối 1/2 viên', 2, '1/2 viên', 0.5, 'TABLET'],
+    ['Sáng 2,5 ml, tối 2,5ml sau ăn', 2, '2,5 ml', 2.5, 'ML'],
+  ])(
+    'reads one dose when every part of the day is the same: "%s"',
+    (text, times, dosage, quantity, unit) => {
+      const draft = aiPartsDraft(text, times);
+      expect(draft).toMatchObject({
+        dosage,
+        doseQuantity: quantity,
+        doseUnit: unit,
+        uncertainFields: [],
+      });
+      expect(draft.notes).toContain(`Cách dùng: ${text}`);
+    },
+  );
+
+  it.each([
+    ['Sáng 1 viên, tối 2 viên', 2],
+    ['Sáng 1 viên, tối 1 gói', 2],
+    ['5ml buổi sáng, 5ml buổi tối', 3],
+    ['Sáng, tối uống 1 viên, 1 viên', 2],
+    ['Sáng 1 viên, tối 1 viên rưỡi', 2],
+    ['Sáng 5ml, sáng 5ml', 2],
+  ])('still asks to check the AI dose "%s"', (text, times) => {
+    const draft = aiPartsDraft(text, times);
+    expect(draft.dosage).toBe(text);
+    expect(draft.doseQuantity).toBeUndefined();
+    expect(draft.uncertainFields).toEqual(['dose']);
+  });
+
+  it.each([
+    ['Sáng 1 viên, tối 2 viên', 'Sáng 1 viên, tối 2 viên'],
+    ['Sáng uống 1 viên, tối uống 2 viên', 'Sáng uống 1 viên, tối uống 2 viên'],
+    ['Ngày uống 2 lần, sáng 2 viên, tối 1 viên', 'sáng 2 viên, tối 1 viên'],
+    ['Uống 1 viên sáng, 2 viên tối', '1 viên sáng, 2 viên tối'],
+    ['Sáng 1 viên, tối nửa viên', 'Sáng 1 viên, tối nửa viên'],
+  ])(
+    'never takes the first dose for the whole day on the device: "%s"',
+    (text, dosage) => {
+      const [draft] = parsePrescriptionText(
+        `1. Amoxicillin 250mg\n${text}, dùng 5 ngày`,
+      );
+      expect(draft.dosage).toBe(dosage);
+      expect(draft.doseQuantity).toBeUndefined();
+      expect(draft.timesPerDay).toBe(2);
+      expect(draft.uncertainFields).toEqual(['dose']);
+    },
+  );
+
+  it.each([
+    ['Sáng 5ml, chiều 5ml, tối 5ml', '5ml'],
+    ['Sáng, tối mỗi lần 1 viên, tối đa 4 viên', '1 viên'],
+    ['Sáng, tối mỗi lần 1 gói pha 50ml nước', '1 gói'],
+    ['Sáng, tối mỗi lần 1 viên, trước ăn nửa giờ', '1 viên'],
+  ])('still trusts one clear device dose: "%s"', (text, dosage) => {
+    const [draft] = parsePrescriptionText(
+      `1. Amoxicillin 250mg\n${text}, dùng 5 ngày`,
+    );
+    expect(draft.dosage).toBe(dosage);
+    expect(draft.uncertainFields).toEqual([]);
+  });
+
+  it('keeps "1 viên rưỡi" whole on the device, never as one tablet', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Amoxicillin 250mg\nNgày uống 2 lần, mỗi lần 1 viên rưỡi, dùng 5 ngày',
+    );
+    expect(draft.dosage).toBe('1 viên rưỡi');
+    expect(draft.doseQuantity).toBeUndefined();
+  });
+
   it('trusts a half tablet or a volume the AI read', () => {
     for (const dosage of ['1/2 viên', '5 ml', '1 viên nang']) {
       const draft = draftFromAi({
