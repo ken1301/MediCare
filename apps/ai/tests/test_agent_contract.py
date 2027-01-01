@@ -161,6 +161,16 @@ class AgentStepTests(unittest.TestCase):
         # An example date in the rules was once answered as today's date.
         self.assertNotRegex(agent.AGENT_INSTRUCTIONS, r"\d{1,2}/\d{1,2}|\d{4}-\d{2}-\d{2}")
 
+    def test_no_scanned_prescription_does_not_mean_no_medicines(self):
+        # Asked what to take tomorrow, the model once asked for a scan and never read the schedule.
+        rule = next(line for line in agent.AGENT_INSTRUCTIONS.split("\n- ") if line.startswith('"hasPrescription"'))
+        for part in ("get_medication_schedule", "get_dose_history", "không liên quan"):
+            self.assertIn(part, rule)
+
+    def test_answers_are_about_the_selected_profile_only(self):
+        # Names are never sent, so the model cannot tell whether a name in the question is this person.
+        self.assertIn("của hồ sơ đang chọn", agent.AGENT_INSTRUCTIONS)
+
     def test_pending_booking_reaches_the_model_as_data(self):
         booking = {
             "doctorRef": "doctor_1",
