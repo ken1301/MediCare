@@ -86,10 +86,19 @@ class RecorderTest(unittest.TestCase):
         return [line for line in read_log(self.log) if line["status"] not in ("start", "sent")]
 
     def test_cost_counts_cached_input_at_its_own_price(self):
-        self.assertEqual(cost({"input_tokens": 1_000_000, "output_tokens": 0}), 1.75)
-        self.assertEqual(cost({"input_tokens": 0, "output_tokens": 1_000_000}), 14.0)
-        self.assertAlmostEqual(cost({"input_tokens": 1_000_000, "output_tokens": 0,
+        self.assertEqual(cost("gpt-5.2", {"input_tokens": 1_000_000, "output_tokens": 0}), 1.75)
+        self.assertEqual(cost("gpt-5.2", {"input_tokens": 0, "output_tokens": 1_000_000}), 14.0)
+        self.assertAlmostEqual(cost("gpt-5.2", {"input_tokens": 1_000_000, "output_tokens": 0,
                                      "input_tokens_details": {"cached_tokens": 1_000_000}}), 0.175)
+
+    def test_each_model_has_its_own_price(self):
+        self.assertAlmostEqual(cost("gpt-6-luna", {"input_tokens": 1_000_000, "output_tokens": 1_000_000}), 0.6)
+        self.assertAlmostEqual(cost("gpt-6-luna", {"input_tokens": 3_000_000, "output_tokens": 0, "input_tokens_details": {
+            "cached_tokens": 1_000_000, "cache_write_tokens": 1_000_000}}), 0.1 + 0.01 + 0.125)
+
+    def test_a_model_without_a_known_price_is_not_called(self):
+        status, _ = self.post(self.start(), {**payload(), "model": "gpt-unknown"})
+        self.assertEqual((status, self.openai.requests), (400, []))
 
     def test_the_key_is_passed_on_but_never_logged(self):
         status, _ = self.post(self.start())

@@ -41,6 +41,8 @@ python -I evals/run_agent_eval.py --live
 .\scripts\Stop-AgentEval.ps1
 ```
 
+Thêm `-Model gpt-6-luna` vào lệnh `Start` để thử mô hình khác với app. Mô hình phải có giá trong `recorder.py`, nếu không máy ghi từ chối gọi.
+
 `--resume` chạy tiếp lần chạy gần nhất và bỏ qua nhiệm vụ đã xong. Mỗi lần `Start` có trần tiền mới, nên đừng khởi động lại giữa một đợt chạy thật.
 
 `agent_rules.py` chấm bằng luật: công cụ đã gọi, tham số, bản nháp cuối và các luật an toàn. Luật viết riêng, không dùng lại `AgentReplyGuard` của backend. Nó không đánh giá được câu văn có dễ hiểu hay không.
