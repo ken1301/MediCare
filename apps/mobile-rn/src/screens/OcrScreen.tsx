@@ -26,7 +26,6 @@ import { CareButton, CareNotice, CheckRow } from '../components/CareCardParts';
 import { FollowUpCard } from '../components/FollowUpCard';
 import { DrugAllergyEditor } from '../components/DrugAllergyEditor';
 import {
-  hasAllergyMatch,
   PrescriptionCheckNotes,
   PrescriptionMedicineCard,
 } from '../components/PrescriptionCheckCard';
@@ -66,6 +65,7 @@ import {
   replacesMostOf,
   type ScanQuality,
 } from './ocrQuality';
+import { useAllergyTicks } from './useAllergyTicks';
 import { usePrescriptionDraft } from './usePrescriptionDraft';
 
 const MAX_OCR_TEXT_LENGTH = 10_000;
@@ -109,6 +109,7 @@ export function OcrScreen({
   profileName,
   aiAvailable = false,
   careAgentEnabled = false,
+  onAskAgent,
   onBack,
   onDone,
 }: {
@@ -122,6 +123,8 @@ export function OcrScreen({
   aiAvailable?: boolean;
   /** Check the prescription on the server and save it as one draft. */
   careAgentEnabled?: boolean;
+  /** Opens the care agent with the checked prescription. */
+  onAskAgent?: (draftId: number) => void;
   onBack: () => void;
   /** Opens the medication schedule after saving. */
   onDone?: () => void;
@@ -168,9 +171,6 @@ export function OcrScreen({
   const [prescriptionDate, setPrescriptionDate] = useState<string>();
   const [isFollowUpClosed, setFollowUpClosed] = useState(false);
   const [isDeclaringAllergies, setDeclaringAllergies] = useState(false);
-  const [ticks, setTicks] = useState<{ hash?: string; items: number[] }>({
-    items: [],
-  });
   /** The medicines that could not be checked, so it is not tried in a loop. */
   const [checkFailure, setCheckFailure] = useState<{
     content: string;
@@ -318,11 +318,7 @@ export function OcrScreen({
     check.draft?.check && draftContent === content && openCount === 0
       ? check.draft.check
       : null;
-  const matches = (found?.items ?? [])
-    .filter(item => hasAllergyMatch(item.findings))
-    .map(item => item.index);
-  const acknowledged = ticks.hash === found?.checkHash ? ticks.items : [];
-  const hasAllTicks = matches.every(index => acknowledged.includes(index));
+  const { matches, acknowledged, hasAllTicks, toggle } = useAllergyTicks(found);
   const failure =
     checkFailure?.content === content && openCount === 0 ? checkFailure : null;
   const shouldCheck =
@@ -595,15 +591,6 @@ export function OcrScreen({
   useEffect(() => {
     if (shouldCheck) startCheck.current();
   }, [shouldCheck]);
-
-  function toggleTick(index: number) {
-    setTicks({
-      hash: found?.checkHash,
-      items: acknowledged.includes(index)
-        ? acknowledged.filter(item => item !== index)
-        : [...acknowledged, index].sort((a, b) => a - b),
-    });
-  }
 
   async function saveChecked() {
     if (!found || !hasAllTicks || isSaving) return;
@@ -888,6 +875,15 @@ export function OcrScreen({
           }
           onPress={careAgentEnabled ? saveChecked : saveAll}
         />
+        {onAskAgent && found && check.draft && !isSaving ? (
+          <CareButton
+            colors={colors}
+            label="Hỏi trợ lý về đơn này"
+            variant="link"
+            fillsRow
+            onPress={() => onAskAgent(check.draft!.id)}
+          />
+        ) : null}
       </>
     );
 
@@ -1111,7 +1107,7 @@ export function OcrScreen({
                       warning={sharedWarnings[index]}
                       isAcknowledged={acknowledged.includes(position)}
                       disabled={isSaving}
-                      onAcknowledge={() => toggleTick(position)}
+                      onAcknowledge={() => toggle(position)}
                       onEdit={() =>
                         setOpenKeys(current => [...current, item.key])
                       }

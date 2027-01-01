@@ -22,7 +22,8 @@ export function CareNotice({
   children,
 }: {
   colors: MediCareColors;
-  tone: 'error' | 'warning' | 'success' | 'neutral';
+  /** `neutral` marks something unknown; `plain` only tells. */
+  tone: 'error' | 'warning' | 'success' | 'neutral' | 'plain';
   children: string;
 }) {
   const [color, backgroundColor] = {
@@ -30,10 +31,11 @@ export function CareNotice({
     warning: [colors.warning, colors.warningSoft],
     success: [colors.success, colors.successSoft],
     neutral: [colors.textSecondary, colors.surfaceLow],
+    plain: [colors.textSecondary, colors.surfaceLow],
   }[tone];
   return (
     <View style={[styles.notice, { backgroundColor }]}>
-      {tone === 'neutral' ? (
+      {tone === 'plain' ? null : tone === 'neutral' ? (
         <Text
           accessible={false}
           importantForAccessibility="no"
@@ -102,6 +104,7 @@ export function CareButton({
   variant = 'solid',
   disabled = false,
   busy = false,
+  fillsRow = false,
   onPress,
 }: {
   colors: MediCareColors;
@@ -110,6 +113,8 @@ export function CareButton({
   variant?: 'solid' | 'outline' | 'link';
   disabled?: boolean;
   busy?: boolean;
+  /** For a link alone on its line; Android may clip a label that sizes itself. */
+  fillsRow?: boolean;
   onPress: () => void;
 }) {
   const isSolid = variant === 'solid';
@@ -141,7 +146,9 @@ export function CareButton({
       ]}
     >
       {busy ? <ActivityIndicator color={color} /> : null}
-      <Text style={[styles.buttonText, { color }]}>{label}</Text>
+      <Text style={[styles.buttonText, fillsRow && styles.filled, { color }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -184,5 +191,6 @@ const styles = StyleSheet.create({
   // Full width: Android clips a centred label that sizes its own button.
   link: { minHeight: 48, justifyContent: 'flex-start', paddingHorizontal: 0 },
   buttonText: { ...typography.label, flexShrink: 1, textAlign: 'center' },
+  filled: { flexGrow: 1, textAlign: 'left' },
   pressed: { opacity: 0.78 },
 });

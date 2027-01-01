@@ -25,9 +25,18 @@ export type PrescriptionCheckResult = {
   checkHash: string;
 };
 
+/** What the care agent chose; an online chat has no date and no shift. */
+export type BookingSuggestion = {
+  doctorId: number;
+  requestType: BookingRequestType;
+  date?: string | null;
+  shift?: 'MORNING' | 'AFTERNOON' | null;
+};
+
 export type FollowUpDates = {
   prescriptionDate?: string | null;
   suggestedDate?: string | null;
+  suggestion?: BookingSuggestion | null;
 };
 
 export type ActionDraft = {

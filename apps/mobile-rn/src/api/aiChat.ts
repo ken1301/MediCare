@@ -3,17 +3,21 @@ import { requestJson } from './http';
 export type ChatMode = 'GENERAL' | 'PROFILE';
 export type ChatPurpose =
   | 'AI_CHAT_MESSAGE_PROCESSING'
-  | 'AI_CHAT_PROFILE_CONTEXT';
+  | 'AI_CHAT_PROFILE_CONTEXT'
+  | 'AI_AGENT_ASSIST';
 export type ChatDataCategory =
   | 'BASIC_HEALTH'
   | 'MEDICATION_SCHEDULE'
   | 'VACCINATION_SCHEDULE'
-  | 'GROWTH_RECORD';
+  | 'GROWTH_RECORD'
+  | 'MEDICATION_LOG'
+  | 'DOCTOR_AVAILABILITY';
 
 export type ChatCapabilities = {
   featureEnabled?: boolean;
   noticeVersion?: string;
-  availableModes?: ChatMode[];
+  /** `AGENT` has its own endpoints; this chat never sends it. */
+  availableModes?: (ChatMode | 'AGENT')[];
   provider?: string;
   region?: string;
   retention?: string;
@@ -53,7 +57,7 @@ export type ChatConsentRequest =
       acknowledged: true;
     }
   | {
-      purpose: 'AI_CHAT_PROFILE_CONTEXT';
+      purpose: 'AI_CHAT_PROFILE_CONTEXT' | 'AI_AGENT_ASSIST';
       profileId: number;
       dataCategories: ChatDataCategory[];
       noticeVersion: string;

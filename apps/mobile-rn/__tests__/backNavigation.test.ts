@@ -47,6 +47,19 @@ describe('Android back navigation parity', () => {
     ).toEqual({ type: 'open-overlay', overlay: 'medications' });
   });
 
+  it('leaves the agent for the screen it was opened from', () => {
+    const agent = {
+      rootRoute: 'main',
+      activeTab: 'home',
+      activeOverlay: 'care-agent',
+    } as const;
+    expect(resolveBackAction({ ...agent, agentReturnOverlay: 'ocr' })).toEqual({
+      type: 'open-overlay',
+      overlay: 'ocr',
+    });
+    expect(resolveBackAction(agent)).toEqual({ type: 'close-overlay' });
+  });
+
   it('closes an overlay before changing the selected tab', () => {
     expect(
       resolveBackAction({

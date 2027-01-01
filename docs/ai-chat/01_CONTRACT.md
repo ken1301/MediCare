@@ -23,7 +23,7 @@ Mọi endpoint AI động yêu cầu Bearer user token và feature flag; `GET /c
 
 | Endpoint | Tác dụng | Thành công |
 |---|---|---|
-| `GET /chat/capabilities` | Phiên bản notice, mode khả dụng, provider/region/retention đã công bố ở mức không nhạy cảm, feature state. | 200 |
+| `GET /chat/capabilities` | Phiên bản notice, mode khả dụng, provider/region/retention đã công bố ở mức không nhạy cảm, feature state. `availableModes` có thêm `AGENT` khi cờ trợ lý bật. | 200 |
 | `GET /chat/knowledge` | FAQ chung có nguồn, phiên bản, không đọc profile. | 200 |
 | `GET /chat/consents?profileId=...` | Trạng thái grant của principal hiện tại; không trả consent của người khác. | 200 |
 | `POST /chat/consents` | Tạo grant sau UI giải thích và opt-in rõ; idempotent theo request key. | 201 hoặc 200 nếu replay hợp lệ |

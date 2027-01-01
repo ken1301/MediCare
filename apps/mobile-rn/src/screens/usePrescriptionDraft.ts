@@ -33,12 +33,15 @@ export function usePrescriptionDraft({
   accessToken,
   profileId,
   familyId,
+  initialDraft,
 }: {
   accessToken: string;
   profileId?: number | null;
   familyId?: number | null;
+  /** A pending draft prepared elsewhere, such as by the care agent. */
+  initialDraft?: ActionDraft;
 }) {
-  const [draft, setDraft] = useState<ActionDraft | null>(null);
+  const [draft, setDraft] = useState<ActionDraft | null>(initialDraft ?? null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
 

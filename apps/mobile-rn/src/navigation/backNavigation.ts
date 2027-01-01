@@ -3,6 +3,7 @@ import type { RootRoute } from './guards';
 
 export type OverlayRoute =
   | 'ai-chat'
+  | 'care-agent'
   | 'notifications'
   | 'medications'
   | 'medicine-cabinet'
@@ -36,6 +37,7 @@ export function resolveBackAction({
   selectedBookingId,
   consultationReturnOverlay,
   scanOpenedFromHome,
+  agentReturnOverlay,
 }: {
   rootRoute: RootRoute;
   activeTab: MainTab;
@@ -43,6 +45,8 @@ export function resolveBackAction({
   selectedBookingId?: number | null;
   consultationReturnOverlay?: ConsultationReturnOverlay;
   scanOpenedFromHome?: boolean;
+  /** Set when the agent was opened from a prescription scan. */
+  agentReturnOverlay?: 'ocr' | 'medications';
 }): BackAction {
   if (rootRoute !== 'main') {
     return { type: 'exit' };
@@ -55,6 +59,9 @@ export function resolveBackAction({
   }
   if (activeOverlay === 'ocr' && !scanOpenedFromHome) {
     return { type: 'open-overlay', overlay: 'medications' };
+  }
+  if (activeOverlay === 'care-agent' && agentReturnOverlay) {
+    return { type: 'open-overlay', overlay: agentReturnOverlay };
   }
   if (activeOverlay) {
     return { type: 'close-overlay' };
