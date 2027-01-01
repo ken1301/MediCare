@@ -4,6 +4,7 @@ import com.medicare.backend.core.exception.ResourceNotFoundException;
 import com.medicare.backend.features.ai.AiGatewayClient;
 import com.medicare.backend.features.aichat.dto.request.ChatV2HistoryTurn;
 import com.medicare.backend.features.aichat.entity.AiChatSession;
+import com.medicare.backend.features.aichat.enums.AiChatDataCategory;
 import com.medicare.backend.features.aichat.exception.AiChatContextMismatchException;
 import com.medicare.backend.features.aichat.repository.AiChatSessionRepository;
 import com.medicare.backend.features.aichat.service.AiChatAuthorization;
@@ -22,14 +23,20 @@ import com.medicare.backend.features.careagent.agent.tool.AgentToolResult;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolResult.MedicineDose;
 import com.medicare.backend.features.careagent.agent.tool.AgentToolbox;
 import com.medicare.backend.features.careagent.agent.tool.DoctorRefs;
+import com.medicare.backend.features.careagent.dto.BookingSuggestion;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -103,7 +110,10 @@ public class AgentTurnRunner {
         private final Map<String, String> summaries = new LinkedHashMap<>();
         private final List<MedicineDose> doses = new ArrayList<>();
         private DoctorRefs doctors;
+        private BookingSuggestion waiting;
+        private LocalDate today = AgentDates.today();
         private int badArguments;
+        private boolean weekdayChecked;
 
         private Turn(User user, Long runId, Long sessionId, String question) {
             this.user = user;
@@ -115,6 +125,11 @@ public class AgentTurnRunner {
         /** Returns the error code to end the run with, or null when the answer was stored. */
         private String play() {
             doctors = new DoctorRefs(store.get(runId, user.getId()).getDoctorIds());
+            waiting = store.waitingBooking(sessionId).orElse(null);
+            if (waiting != null) {
+                // Known before the history is read, so the doctor's name is hidden there as well.
+                doctors.refFor(waiting.doctorId());
+            }
             List<ChatV2HistoryTurn> earlier = history.turns(sessionId, doctors);
             String message = history.hideDoctors(question, doctors);
             // Hiding a phone number or a name can make the text longer than the AI service accepts.
@@ -164,14 +179,14 @@ public class AgentTurnRunner {
 
         private AgentStepResponse ask(
                 AgentToolContext context, String message, List<ChatV2HistoryTurn> earlier, boolean mustAnswer) {
-            LocalDate today = AgentDates.today();
+            today = AgentDates.today();
             Duration timeout = remaining();
             AgentStepRequest request = new AgentStepRequest(AgentStepRequest.SCHEMA_VERSION, message,
                     today.toString(), AgentDates.weekday(today),
                     toolbox.availableFor(context).stream().map(AgentToolName::wireName)
                             // One draft of a kind answers the question; a repeated one only takes time.
                             .filter(name -> !summaries.containsKey(name)).toList(),
-                    context.prescriptionDraftId() != null, mustAnswer,
+                    context.prescriptionDraftId() != null, pendingBooking(context), mustAnswer,
                     timeout.minus(NETWORK_MARGIN).toMillis(), earlier, List.copyOf(exchanges));
             try {
                 return gateway.agentStep(request, timeout);
@@ -179,6 +194,24 @@ public class AgentTurnRunner {
                 log.warn("Care agent model call failed runId={} type={}", runId, unavailable.getClass().getName());
                 return null;
             }
+        }
+
+        /** Without this the model only reads that something was prepared, not what, and cannot change it. */
+        private AgentStepRequest.PendingBooking pendingBooking(AgentToolContext context) {
+            if (waiting == null || summaries.containsKey(BOOKING)
+                    || !context.categories().contains(AiChatDataCategory.DOCTOR_AVAILABILITY)) {
+                return null;
+            }
+            LocalDate date = waiting.date();
+            return new AgentStepRequest.PendingBooking(doctors.refFor(waiting.doctorId()),
+                    waiting.requestType().name(), date == null ? null : date.toString(),
+                    date == null ? null : AgentDates.weekday(date), waiting.shift());
+        }
+
+        /** Codes become words, and "today" is the day the model was given. */
+        private String wording(String text) {
+            String plain = AgentWording.plain(text);
+            return plain == null ? null : AgentWording.withToday(plain, today);
         }
 
         private boolean use(AgentStepResponse step) {
@@ -189,7 +222,10 @@ public class AgentTurnRunner {
                 return false;
             }
             Instant started = clock.instant();
-            AgentToolResult result = toolbox.run(context, step.tool(), step.arguments());
+            String otherDay = BOOKING.equals(stage) ? otherDayThanAsked(step.arguments()) : null;
+            AgentToolResult result = otherDay != null
+                    ? AgentToolResult.error(AgentToolResult.NOT_AVAILABLE, otherDay)
+                    : toolbox.run(context, step.tool(), step.arguments());
             exchanges.add(new AgentToolExchange(stage == null ? "unknown" : stage,
                     step.arguments() == null ? Map.of() : step.arguments(), result.ok(), result.data()));
             steps.add(new AgentRunStep(stage == null ? "unknown" : stage, result.ok() ? "OK" : "ERROR",
@@ -206,10 +242,37 @@ public class AgentTurnRunner {
             return true;
         }
 
+        /**
+         * The model miscounts weekdays, and a visit on the wrong day is easy to overlook. It is told once only,
+         * because the weekday in the question may be about something else ("sốt từ thứ hai").
+         */
+        private String otherDayThanAsked(Map<String, Object> arguments) {
+            Set<DayOfWeek> asked = AskedWeekday.in(question);
+            if (weekdayChecked || asked.isEmpty() || arguments == null
+                    || !(arguments.get("date") instanceof String text)) {
+                return null;
+            }
+            LocalDate date;
+            try {
+                date = LocalDate.parse(text);
+            } catch (DateTimeParseException invalid) {
+                return null;
+            }
+            if (asked.contains(date.getDayOfWeek())) {
+                return null;
+            }
+            weekdayChecked = true;
+            return "Ngày " + date + " là " + AgentDates.weekday(date) + ", không phải thứ người dùng nhắc tới. "
+                    + asked.stream().map(day -> today.with(TemporalAdjusters.next(day)))
+                            .map(day -> AgentDates.weekday(day) + " gần nhất là " + day)
+                            .collect(Collectors.joining("; "))
+                    + ". Hãy gọi lại với ngày đúng.";
+        }
+
         private String answer(AgentStepResponse step) {
-            AgentReplyGuard.Result checked = guard.guard(AgentWording.plain(step.reply()),
+            AgentReplyGuard.Result checked = guard.guard(wording(step.reply()),
                     step.followUpQuestions() == null ? List.of()
-                            : step.followUpQuestions().stream().map(AgentWording::plain).toList(), doses,
+                            : step.followUpQuestions().stream().map(this::wording).toList(), doses,
                     !createdDraftIds.isEmpty(), store.confirmedDraftTypes(sessionId));
             if (Boolean.TRUE.equals(step.needsEmergency())) {
                 // The server's own words: nothing may stand between the user and the call for help.

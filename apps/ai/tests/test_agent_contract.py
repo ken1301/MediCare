@@ -157,6 +157,41 @@ class AgentStepTests(unittest.TestCase):
         self.assertEqual(document["question"], "Hôm nay uống gì?")
         self.assertIn("DỮ LIỆU", call["instructions"])
 
+    def test_instructions_hold_no_date_the_model_could_copy(self):
+        # An example date in the rules was once answered as today's date.
+        self.assertNotRegex(agent.AGENT_INSTRUCTIONS, r"\d{1,2}/\d{1,2}|\d{4}-\d{2}-\d{2}")
+
+    def test_pending_booking_reaches_the_model_as_data(self):
+        booking = {
+            "doctorRef": "doctor_1",
+            "visitType": "OFFLINE_CLINIC",
+            "date": "2027-01-04",
+            "weekday": "Thứ Hai",
+            "shift": "MORNING",
+        }
+        document = json.loads(agent.build_user_input(step_request(pendingBooking=booking)))
+        self.assertEqual(document["pendingBooking"], booking)
+        self.assertIn('"pendingBooking"', agent.AGENT_INSTRUCTIONS)
+
+        chat = {"doctorRef": "doctor_1", "visitType": "ONLINE_CHAT"}
+        document = json.loads(agent.build_user_input(step_request(pendingBooking=chat)))
+        self.assertEqual(document["pendingBooking"], chat)
+        self.assertIsNone(json.loads(agent.build_user_input(step_request()))["pendingBooking"])
+
+        for bad in ({**booking, "doctorName": "x"}, {**booking, "doctorRef": "Bác sĩ An"}):
+            with self.assertRaises(ValidationError):
+                step_request(pendingBooking=bad)
+
+    def test_the_model_looks_weekdays_up_instead_of_counting(self):
+        # "Thứ hai" was once booked on a Tuesday because the model counted days itself.
+        text = agent.build_user_input(step_request(today="2027-01-01", weekday="Thứ Sáu"))
+        calendar = json.loads(text)["calendar"]
+        self.assertEqual(calendar[0], "2027-01-02 Thứ Bảy")
+        self.assertEqual(calendar[2], "2027-01-04 Thứ Hai")
+        self.assertEqual(len(calendar), 14)
+        self.assertEqual(sanitize_user_input(text), text)
+        self.assertIn('"calendar"', agent.AGENT_INSTRUCTIONS)
+
     def test_dates_and_times_survive_input_redaction(self):
         request = step_request(
             toolResults=[

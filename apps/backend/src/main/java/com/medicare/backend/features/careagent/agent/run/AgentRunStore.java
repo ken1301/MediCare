@@ -19,11 +19,13 @@ import com.medicare.backend.features.careagent.draft.ActionDraftRepository;
 import com.medicare.backend.features.careagent.draft.ActionDraftStatus;
 import com.medicare.backend.features.careagent.draft.ActionDraftType;
 import com.medicare.backend.features.careagent.dto.AgentMessageRequest;
+import com.medicare.backend.features.careagent.dto.BookingSuggestion;
 import com.medicare.backend.features.family.entity.Family;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -237,14 +239,30 @@ public class AgentRunStore {
     /** Which kinds of draft from this session the user really confirmed. */
     @Transactional(readOnly = true)
     public Set<ActionDraftType> confirmedDraftTypes(Long sessionId) {
-        Set<Long> ids = new HashSet<>();
-        runs.findBySessionId(sessionId).stream().map(AgentRun::getResult).filter(Objects::nonNull)
-                .forEach(result -> ids.addAll(result.draftIds()));
+        Set<Long> ids = preparedDraftIds(sessionId);
         sessions.findById(sessionId).map(AiChatSession::getAgentPrescriptionDraftId).ifPresent(ids::add);
         Set<ActionDraftType> types = EnumSet.noneOf(ActionDraftType.class);
         drafts.findAllById(ids).stream().filter(draft -> draft.getStatus() == ActionDraftStatus.CONFIRMED)
                 .forEach(draft -> types.add(draft.getType()));
         return types;
+    }
+
+    /** The prepared visit of this conversation that the user has not sent yet. */
+    @Transactional(readOnly = true)
+    public Optional<BookingSuggestion> waitingBooking(Long sessionId) {
+        Instant now = Instant.now();
+        return drafts.findAllById(preparedDraftIds(sessionId)).stream()
+                .filter(draft -> draft.getType() == ActionDraftType.FOLLOW_UP_BOOKING
+                        && draft.statusAt(now) == ActionDraftStatus.PENDING)
+                .max(Comparator.comparing(ActionDraft::getId))
+                .map(draft -> draft.getPayload().followUp().suggestion());
+    }
+
+    private Set<Long> preparedDraftIds(Long sessionId) {
+        Set<Long> ids = new HashSet<>();
+        runs.findBySessionId(sessionId).stream().map(AgentRun::getResult).filter(Objects::nonNull)
+                .forEach(result -> ids.addAll(result.draftIds()));
+        return ids;
     }
 
     private AiChatSession lockSession(User user, Long sessionId) {

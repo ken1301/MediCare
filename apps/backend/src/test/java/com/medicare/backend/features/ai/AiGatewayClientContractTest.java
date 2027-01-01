@@ -318,6 +318,8 @@ class AiGatewayClientContractTest {
         assertThat(body.get("tools").get(0).asText()).isEqualTo("get_dose_history");
         assertThat(body.get("timeoutMs").asLong()).isEqualTo(2500);
         assertThat(body.get("toolResults").get(0).get("data").get("code").asText()).isEqualTo("INVALID_ARGUMENTS");
+        // Left out when there is none, so an older AI service still accepts the request.
+        assertThat(body.has("pendingBooking")).isFalse();
         assertThat(step.wantsTool()).isTrue();
         assertThat(step.arguments()).containsEntry("days", 7);
         assertMetric("agent_step", "success");
@@ -353,7 +355,7 @@ class AiGatewayClientContractTest {
 
     private AgentStepRequest agentRequest() {
         return new AgentStepRequest(AgentStepRequest.SCHEMA_VERSION, "Câu hỏi synthetic", "2026-12-31", "Thứ Năm",
-                List.of("get_dose_history"), false, false, 2500, List.of(),
+                List.of("get_dose_history"), false, null, false, 2500, List.of(),
                 List.of(new AgentToolExchange("get_dose_history", java.util.Map.of("days", 99), false,
                         java.util.Map.of("code", "INVALID_ARGUMENTS"))));
     }

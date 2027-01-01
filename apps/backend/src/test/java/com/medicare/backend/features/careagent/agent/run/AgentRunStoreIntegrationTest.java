@@ -16,11 +16,14 @@ import com.medicare.backend.features.careagent.draft.ActionDraftConfirmService;
 import com.medicare.backend.features.careagent.draft.ActionDraftRepository;
 import com.medicare.backend.features.careagent.draft.ActionDraftStatus;
 import com.medicare.backend.features.careagent.draft.ActionDraftType;
+import com.medicare.backend.features.booking.enums.BookingRequestType;
 import com.medicare.backend.features.careagent.dto.AgentMessageRequest;
+import com.medicare.backend.features.careagent.dto.BookingSuggestion;
 import com.medicare.backend.features.careagent.dto.ConfirmActionDraftRequest;
 import com.medicare.backend.features.careagent.dto.CreateActionDraftRequest;
 import com.medicare.backend.features.careagent.dto.FollowUpDraft;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -267,6 +270,38 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     }
 
     @Test
+    void theNewestWaitingBookingOfTheConversationIsFound() {
+        BookingSuggestion morning = suggestion(4, "MORNING");
+        BookingSuggestion afternoon = suggestion(5, "AFTERNOON");
+        OpenedRun first = open("k1", null, null);
+        Long sessionId = first.session().getId();
+        assertThat(store.waitingBooking(sessionId)).isEmpty();
+
+        complete(first, List.of(booking(morning)));
+        assertThat(store.waitingBooking(sessionId)).contains(morning);
+
+        Long second = booking(afternoon);
+        complete(open("k2", sessionId, null), List.of(second));
+        assertThat(store.waitingBooking(sessionId)).contains(afternoon);
+
+        markSent(second, Instant.now());
+        assertThat(store.waitingBooking(sessionId)).isEmpty();
+    }
+
+    @Test
+    void anExpiredBookingOrOneOfAnotherConversationIsNotWaiting() {
+        OpenedRun first = open("k1", null, null);
+        Long draftId = booking(suggestion(4, "MORNING"));
+        complete(first, List.of(draftId));
+        assertThat(store.waitingBooking(open("k2", null, null).session().getId())).isEmpty();
+
+        ActionDraft draft = draftRows.findById(draftId).orElseThrow();
+        draft.setExpiresAt(Instant.now().minusSeconds(1));
+        draftRows.saveAndFlush(draft);
+        assertThat(store.waitingBooking(first.session().getId())).isEmpty();
+    }
+
+    @Test
     void onlyOnesOwnWaitingPrescriptionCanBeAttached() {
         Long cancelled = prescription("Hapacol 500");
         drafts.cancel(cancelled);
@@ -330,8 +365,16 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     }
 
     private Long booking() {
+        return booking(null);
+    }
+
+    private Long booking(BookingSuggestion suggestion) {
         return drafts.create(profile.getId(), null, new CreateActionDraftRequest(
-                ActionDraftType.FOLLOW_UP_BOOKING, null, null, new FollowUpDraft(null, null))).id();
+                ActionDraftType.FOLLOW_UP_BOOKING, null, null, new FollowUpDraft(null, null, suggestion))).id();
+    }
+
+    private static BookingSuggestion suggestion(int day, String shift) {
+        return new BookingSuggestion(9L, BookingRequestType.OFFLINE_CLINIC, LocalDate.of(2027, 1, day), shift);
     }
 
     private void markSent(Long draftId, Instant when) {

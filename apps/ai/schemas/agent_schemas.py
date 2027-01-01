@@ -26,6 +26,16 @@ class ToolExchange(_Strict):
     data: Any = None
 
 
+class PendingBooking(_Strict):
+    """The visit already prepared and still waiting for the user; an online chat has no day."""
+
+    doctorRef: str = Field(pattern=r"^doctor_\d{1,4}$")
+    visitType: Literal["OFFLINE_CLINIC", "ONLINE_CHAT"]
+    date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    weekday: Optional[str] = Field(default=None, min_length=1, max_length=20)
+    shift: Optional[Literal["MORNING", "AFTERNOON"]] = None
+
+
 class AgentStepRequest(_Strict):
     schemaVersion: Literal["agent.v1"]
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
@@ -33,6 +43,7 @@ class AgentStepRequest(_Strict):
     weekday: str = Field(min_length=1, max_length=20)
     tools: list[ToolName] = Field(default_factory=list, max_length=6)
     hasPrescription: bool = False
+    pendingBooking: Optional[PendingBooking] = None
     mustAnswer: bool = False
     timeoutMs: int = Field(ge=500, le=60000)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=MAX_HISTORY)
