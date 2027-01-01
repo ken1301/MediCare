@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.medicare.backend.features.family.context.FamilyRequestContext;
 import com.medicare.backend.features.family.enums.FamilyRole;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,14 +30,16 @@ class AgentContextRunnerTest {
 
     @Test
     void twoUsersInterleavedNeverSeeEachOther() throws Exception {
-        List<String> seen = new CopyOnWriteArrayList<>();
+        // By turn, not in order: a worker replaced after a failure may run a new turn before queued ones.
+        Map<Integer, String> seen = new ConcurrentHashMap<>();
         for (int turn = 0; turn < 20; turn++) {
             boolean first = turn % 2 == 0;
             boolean fails = turn % 5 == 0;
+            int number = turn;
             request(first ? "an@example.test" : "binh@example.test", first ? 1L : 2L,
                     first ? FamilyRole.OWNER : FamilyRole.MEMBER);
             runner.submit(() -> {
-                seen.add(describe());
+                seen.put(number, describe());
                 if (fails) {
                     throw new IllegalStateException("turn failed");
                 }

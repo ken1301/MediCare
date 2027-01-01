@@ -25,9 +25,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 public class ProviderOcrServiceImpl implements OcrService {
@@ -232,10 +234,31 @@ public class ProviderOcrServiceImpl implements OcrService {
         if (normalizedName == null) {
             return normalizedStrength;
         }
-        if (normalizedStrength == null) {
+        if (normalizedStrength == null || hasStrength(normalizedName, normalizedStrength)) {
             return normalizedName;
         }
         return normalizedName + " " + normalizedStrength;
+    }
+
+    /** "Oresol 245" with strength "245", or "250mg" against "250 mg". */
+    private boolean hasStrength(String name, String strength) {
+        return Pattern.compile("(?<![\\d.,])" + Pattern.quote(joinUnit(strength)) + "(?![.,]?\\d)")
+                .matcher(joinUnit(name))
+                .find();
+    }
+
+    private String joinUnit(String text) {
+        return text.toLowerCase(Locale.ROOT).replaceAll("(?<=\\d)\\s+(?=[^\\d\\s])", "");
+    }
+
+    private String translateRoute(String route) {
+        if (route == null) return null;
+        return switch (route.toLowerCase(Locale.ROOT)) {
+            case "oral" -> "uống";
+            case "topical" -> "dùng ngoài";
+            case "inhaled" -> "hít";
+            default -> null;
+        };
     }
 
     private FrequencyMapping mapFrequency(String frequency) {
@@ -284,23 +307,19 @@ public class ProviderOcrServiceImpl implements OcrService {
     }
 
     private String buildNotes(StructuredOcrMedicationItemDto item) {
-        StringBuilder notes = new StringBuilder();
-        if (item.getRoute() != null && !item.getRoute().isBlank() && !"unknown".equalsIgnoreCase(item.getRoute())) {
-            notes.append("Đường dùng: ").append(item.getRoute()).append(".");
+        List<String> notes = new ArrayList<>();
+        String route = translateRoute(item.getRoute());
+        if (route != null) {
+            notes.add("Đường dùng: " + route + ".");
         }
-        if (item.getConfidence() != null) {
-            if (!notes.isEmpty()) {
-                notes.append(" ");
-            }
-            notes.append("Độ tin cậy OCR: ").append(Math.round(item.getConfidence() * 100)).append("%.");
+        List<String> warnings = item.getWarnings() == null ? List.of() : item.getWarnings().stream()
+                .filter(warning -> warning != null && !warning.isBlank())
+                .map(warning -> warning.trim().replaceAll("[.;]+$", ""))
+                .toList();
+        if (!warnings.isEmpty()) {
+            notes.add("Cần kiểm tra: " + String.join("; ", warnings) + ".");
         }
-        if (item.getWarnings() != null && !item.getWarnings().isEmpty()) {
-            if (!notes.isEmpty()) {
-                notes.append(" ");
-            }
-            notes.append("Cần kiểm tra: ").append(String.join("; ", item.getWarnings()));
-        }
-        return notes.isEmpty() ? null : notes.toString();
+        return notes.isEmpty() ? null : String.join(" ", notes);
     }
 
     private record FrequencyMapping(

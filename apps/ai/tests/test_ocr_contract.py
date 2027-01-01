@@ -15,6 +15,15 @@ class OcrContractTest(unittest.TestCase):
         for field in ("dose_instruction", "frequency", "warnings"):
             self.assertIn(field, rule)
 
+    def test_instructions_keep_the_whole_medicine_name(self):
+        rule = next((line for line in OCR_MEDICINE_INSTRUCTIONS.splitlines() if line.startswith("Write name")), "")
+        self.assertIn("Siro ho", rule)
+        self.assertIn("100ml", rule)
+
+    def test_instructions_keep_schema_talk_out_of_warnings(self):
+        rule = next((line for line in OCR_MEDICINE_INSTRUCTIONS.splitlines() if "warnings" in line and "schema" in line), "")
+        self.assertIn("Never mention", rule)
+
     def test_positive_total_quantity_retained_in_model_dump(self):
         item = OcrMedicationItem(
             name="Amoxicillin",
