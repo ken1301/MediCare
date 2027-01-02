@@ -31,6 +31,8 @@ Chọn cấu hình trên tập kiểm định, chấm tập test sau khi đã kh
 
 Điều kiện 3 quan trọng vì mô hình học từ một nguồn đơn in duy nhất. Không đạt thì báo số thật và giữ ML Kit làm mặc định.
 
+**02/01/2027, Kiệt quyết định:** thay hẳn ML Kit bằng mô hình vòng 5, bỏ cả cờ bật tắt lẫn đường dự phòng. Bước 3 và 4 còn thiếu phần điện thoại thật: thời gian đọc và ảnh chụp đơn thật. Số đo: `evals/reports/ocr-real-photos-2027-01-02.md`.
+
 ## E2 · Trợ lý chăm sóc
 
 - Thẻ "Có 2 liều chưa ghi nhận hôm nay" ở Trang chủ, khi có liều quá giờ từ 2 tiếng. Chạy bằng luật, không gọi AI, không gửi thêm thông báo.

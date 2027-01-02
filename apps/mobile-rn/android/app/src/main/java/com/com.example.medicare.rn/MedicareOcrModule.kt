@@ -18,11 +18,6 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.Text
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizer
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -34,9 +29,7 @@ class MedicareOcrModule(
   private var pendingPromise: Promise? = null
   private var pendingCameraUri: Uri? = null
   private var pendingCameraFile: File? = null
-  private var pendingRecognizer: TextRecognizer? = null
-  private var useGroupModel = false
-  private val measureExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+  private val readExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
   init {
     context.addActivityEventListener(this)
@@ -45,13 +38,7 @@ class MedicareOcrModule(
   override fun getName(): String = MODULE_NAME
 
   @ReactMethod
-  fun scan(source: String, promise: Promise) = startScan(source, false, promise)
-
-  /** Reads with the project's own model first; ML Kit takes over if it cannot. */
-  @ReactMethod
-  fun scanWithGroupModel(source: String, promise: Promise) = startScan(source, true, promise)
-
-  private fun startScan(source: String, groupModel: Boolean, promise: Promise) {
+  fun scan(source: String, promise: Promise) {
     val activity = context.currentActivity
     if (activity == null) {
       promise.reject("OCR_ACTIVITY_UNAVAILABLE", "Không thể mở camera khi ứng dụng chưa sẵn sàng.")
@@ -88,7 +75,6 @@ class MedicareOcrModule(
     }
 
     pendingPromise = promise
-    useGroupModel = groupModel
     try {
       activity.startActivityForResult(intent, REQUEST_CODE)
     } catch (error: Exception) {
@@ -161,10 +147,8 @@ class MedicareOcrModule(
   override fun onNewIntent(intent: Intent) = Unit
 
   override fun invalidate() {
-    pendingRecognizer?.close()
-    pendingRecognizer = null
     clearPending()
-    measureExecutor.shutdown()
+    readExecutor.shutdown()
     context.removeActivityEventListener(this)
     super.invalidate()
   }
@@ -174,30 +158,34 @@ class MedicareOcrModule(
     val cameraFile = pendingCameraFile
     pendingCameraFile = null
     val imageUri = cameraFile?.let { Uri.fromFile(it) } ?: uri
-    if (!useGroupModel) {
-      recognizeWithMlKit(uri, imageUri, cameraFile, promise)
-      return
-    }
-    measureExecutor.execute {
-      val result = try {
-        groupResult(uri, imageUri)
+    readExecutor.execute {
+      var result: WritableMap? = null
+      var failure: Throwable? = null
+      try {
+        result = readPage(uri, imageUri)
       } catch (error: Throwable) {
-        // A missing model, an unsupported CPU or low memory must not stop a scan.
-        Log.w(MODULE_NAME, "Group model unavailable: ${error.javaClass.simpleName}")
-        null
+        // Low memory or a model that cannot load must end as a message, not a crash.
+        Log.w(MODULE_NAME, "Reading failed: ${error.javaClass.simpleName}")
+        failure = error
       }
       context.runOnUiQueueThread {
-        if (result == null) {
-          recognizeWithMlKit(uri, imageUri, cameraFile, promise)
-        } else {
-          clearPending()
+        clearPending()
+        if (result != null) {
           promise.resolve(result)
+          return@runOnUiQueueThread
+        }
+        cameraFile?.delete()
+        if (failure != null) {
+          promise.reject("OCR_RECOGNITION_FAILED", "Không thể nhận dạng chữ trong ảnh.", failure)
+        } else {
+          promise.reject("OCR_IMAGE_INVALID", "Không thể đọc ảnh đã chọn.")
         }
       }
     }
   }
 
-  private fun groupResult(source: Uri, imageUri: Uri): WritableMap? {
+  /** Null when the file is not an image; a page without text gives an empty result. */
+  private fun readPage(source: Uri, imageUri: Uri): WritableMap? {
     val started = SystemClock.elapsedRealtime()
     val page = uprightBitmap(source) ?: return null
     val lines = try {
@@ -205,8 +193,7 @@ class MedicareOcrModule(
     } finally {
       page.recycle()
     }
-    Log.i(MODULE_NAME, "Group model: ${lines.size} lines in ${SystemClock.elapsedRealtime() - started} ms")
-    if (lines.isEmpty()) return null
+    Log.i(MODULE_NAME, "Read ${lines.size} lines in ${SystemClock.elapsedRealtime() - started} ms")
     return scanResult(readingOrder(lines.map { it.placed }), lines.map { it.confidence }, source, imageUri)
   }
 
@@ -243,41 +230,7 @@ class MedicareOcrModule(
     return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
   }
 
-  private fun recognizeWithMlKit(uri: Uri, imageUri: Uri, cameraFile: File?, promise: Promise) {
-    try {
-      val image = InputImage.fromFilePath(context, uri)
-      val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-      pendingRecognizer = recognizer
-      recognizer.process(image)
-        .addOnSuccessListener { text ->
-          measureExecutor.execute {
-            try {
-              val confidences = text.textBlocks.flatMap { it.lines }.map { it.confidence }
-              promise.resolve(scanResult(pageText(text), confidences, uri, imageUri))
-            } catch (error: Exception) {
-              promise.reject("OCR_RECOGNITION_FAILED", "Không thể nhận dạng chữ trong ảnh.", error)
-            }
-          }
-        }
-        .addOnFailureListener { error ->
-          cameraFile?.delete()
-          promise.reject("OCR_RECOGNITION_FAILED", "Không thể nhận dạng chữ trong ảnh.", error)
-        }
-        .addOnCompleteListener {
-          recognizer.close()
-          if (pendingRecognizer === recognizer) pendingRecognizer = null
-          clearPending()
-        }
-    } catch (error: Exception) {
-      cameraFile?.delete()
-      pendingRecognizer?.close()
-      pendingRecognizer = null
-      clearPending()
-      promise.reject("OCR_IMAGE_INVALID", "Không thể đọc ảnh đã chọn.", error)
-    }
-  }
-
-  /** One confidence per line; 0 means the engine gave none. */
+  /** One confidence per line; 0 means the model gave none. */
   private fun scanResult(text: String, lineConfidences: List<Float>, source: Uri, imageUri: Uri) = Arguments.createMap().apply {
     putString("text", text)
     putString("imageUri", imageUri.toString())
@@ -291,7 +244,7 @@ class MedicareOcrModule(
   /**
    * Variance of the 4-neighbour Laplacian over luminance, on a copy whose long
    * side is at most 800 px. Sharp photos have strong edges, so a low variance
-   * means blur. Runs on measureExecutor, never on the UI thread.
+   * means blur. Runs on readExecutor, never on the UI thread.
    */
   private fun blurScore(uri: Uri): Double? = try {
     val bitmap = decodeBitmap(uri, BLUR_MAX_SIDE)
@@ -324,16 +277,6 @@ class MedicareOcrModule(
     }
     val mean = sum / count
     return sumSquares / count - mean * mean
-  }
-
-  /** ML Kit's lines in page order; a line it gives no position goes last. */
-  private fun pageText(text: Text): String {
-    val (placed, unplaced) = text.textBlocks.flatMap { it.lines }.partition { it.cornerPoints?.size == 4 }
-    if (placed.isEmpty()) return text.text
-    val lines = placed.map { line ->
-      PlacedLine(line.text, line.cornerPoints!!.flatMap { listOf(it.x.toFloat(), it.y.toFloat()) }.toFloatArray())
-    }
-    return (listOf(readingOrder(lines)) + unplaced.map { it.text }).joinToString("\n")
   }
 
   private fun createCameraUri(): Uri {

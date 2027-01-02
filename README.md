@@ -21,7 +21,7 @@ MediCare là ứng dụng di động quản lý sức khỏe cho cả gia đình
 - **Tiêm chủng và tăng trưởng:** kế hoạch tiêm, các mũi đã tiêm, biểu đồ cân nặng và chiều cao.
 - **Đặt khám và tư vấn:** chọn bác sĩ theo chuyên khoa, đặt lịch cho chính mình hoặc cho người thân, nhắn tin trong phòng tư vấn khi bác sĩ đã nhận ca.
 - **Cộng đồng:** nhóm theo chủ đề, bài viết, bình luận, báo cáo vi phạm, và Cẩm nang gồm các bài viết sức khỏe do bác sĩ đăng.
-- **OCR đơn thuốc** (bật bằng cờ tính năng): chụp đơn bằng ML Kit trên máy, người dùng rà và sửa kết quả rồi mới tạo lịch thuốc.
+- **OCR đơn thuốc** (bật bằng cờ tính năng): mô hình nhận dạng chữ của nhóm đọc đơn ngay trên điện thoại Android, người dùng rà và sửa kết quả rồi mới tạo lịch thuốc.
 - **AI chat** (bật bằng cờ tính năng) có ba mức đồng ý: không đồng ý (chỉ dùng câu hỏi thường gặp), GENERAL và PROFILE. Ở mức PROFILE, ứng dụng chỉ gửi thuốc, dị ứng, tiêm chủng và tăng trưởng, không gửi họ tên. Máy chủ luôn kiểm tra triệu chứng khẩn cấp và gợi ý đặt khám. AI không chẩn đoán và không kê liều.
 
 ### Bác sĩ (`DOCTOR`)
@@ -102,6 +102,7 @@ npm start
 adb reverse tcp:8080 tcp:8080
 adb reverse tcp:8081 tcp:8081
 Set-Location apps/mobile-rn
+git lfs pull   # mô hình OCR nằm trong Git LFS
 npm run android
 ```
 
