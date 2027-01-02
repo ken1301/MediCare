@@ -63,7 +63,7 @@ public class ActionDraftConfirmService {
             return ActionDraftService.toResponse(draft, status, null);
         }
         if (status != ActionDraftStatus.PENDING) {
-            throw new DuplicateResourceException("Bản nháp đã hết hạn hoặc đã hủy. Vui lòng tạo lại.");
+            throw DuplicateResourceException.forUser("Bản nháp đã hết hạn hoặc đã hủy. Vui lòng tạo lại.");
         }
 
         draft.setResultIds(switch (draft.getType()) {
@@ -79,7 +79,7 @@ public class ActionDraftConfirmService {
         PrescriptionCheckResult check =
                 checks.check(draft.getHealthProfileId(), ActionDraftService.medicineNames(draft));
         if (!check.checkHash().equals(request.acceptedCheckHash())) {
-            throw new DuplicateResourceException("Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.");
+            throw DuplicateResourceException.forUser("Kết quả đối chiếu đã thay đổi. Vui lòng xem lại.");
         }
         List<Integer> acknowledged =
                 request.acknowledgedAllergyItems() == null ? List.of() : request.acknowledgedAllergyItems();

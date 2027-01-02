@@ -10,11 +10,24 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @ResponseStatus(HttpStatus.CONFLICT)
 public class DuplicateResourceException extends RuntimeException {
 
+    private boolean messageExposed;
+
     public DuplicateResourceException(String resourceName, String fieldName, String fieldValue) {
         super(String.format("%s already exists with %s: %s", resourceName, fieldName, fieldValue));
     }
 
     public DuplicateResourceException(String message) {
         super(message);
+    }
+
+    /** A conflict whose message the user should read; other messages stay server-side. */
+    public static DuplicateResourceException forUser(String message) {
+        DuplicateResourceException conflict = new DuplicateResourceException(message);
+        conflict.messageExposed = true;
+        return conflict;
+    }
+
+    public boolean isMessageExposed() {
+        return messageExposed;
     }
 }

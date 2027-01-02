@@ -42,6 +42,10 @@ record VietnameseFrequency(Integer timesPerDay, boolean asNeeded) {
             "\\b(sang|trua|chieu|toi) ?:? ?" + VERB
                     + "(\\d+(?:[.,/]\\d+)?|½) ?(vien nang|vien|goi|ml|mg|giot|ong|nhat|mieng|thia|muong)\\b");
 
+    /** "Uống 1 viên trước ăn sáng": a dose said once, ahead of the part of the day. */
+    private static final Pattern DOSE_FIRST = Pattern.compile(
+            "^" + VERB + "(?:\\d+(?:[.,/]\\d+)?|½) ?(?:vien nang|vien|goi|ml|mg|giot|ong|nhat|mieng|thia|muong)\\b[\\s,]*");
+
     static Optional<VietnameseFrequency> read(String text) {
         String folded = AgentText.fold(text).trim();
         if (NEGATED.matcher(folded).find()) {
@@ -90,7 +94,8 @@ record VietnameseFrequency(Integer timesPerDay, boolean asNeeded) {
         if (!dosedParts.isEmpty() && !dosedParts.equals(parts)) {
             return Optional.empty();
         }
-        if (!parts.isEmpty() && (!counts.isEmpty() || ONLY_PARTS_OF_DAY.matcher(folded).matches())) {
+        String rest = DOSE_FIRST.matcher(folded).replaceFirst("");
+        if (!parts.isEmpty() && (!counts.isEmpty() || ONLY_PARTS_OF_DAY.matcher(rest).matches())) {
             counts.add(parts.size());
         }
 

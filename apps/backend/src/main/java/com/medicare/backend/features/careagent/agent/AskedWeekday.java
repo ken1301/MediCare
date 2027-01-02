@@ -16,9 +16,15 @@ final class AskedWeekday {
             "(?<!\\b(?:bac si|bs|nguoi|lan|mua|vien|lieu|phieu) )\\bthu (hai|ba|tu|nam|sau|bay|[2-7])\\b"
                     + "|\\bt([2-7])\\b(?! ?\\d)|\\b(chu nhat|cn)\\b");
     /** "Sốt từ thứ hai", "từ thứ hai đến thứ tư": a start or a range, not one day. Folded, "thứ tư" also ends in "tu". */
-    private static final Pattern SINCE = Pattern.compile(
-            "(?<!\\bthu )\\btu (?:(?:hom|sang|trua|chieu|toi|dem) )?NAME(?: (?:den|toi) (?:het )?NAME)?"
-                    .replace("NAME", "(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|t[2-7]|chu nhat|cn)\\b"));
+    private static final Pattern SINCE = pattern(
+            "(?<!\\bthu )\\btu (?:(?:hom|sang|trua|chieu|toi|dem) )?NAME(?: (?:den|toi) (?:het )?NAME)?");
+    /**
+     * "Bé ngã hôm thứ hai", "thứ sáu tuần trước": a day gone by. "Đặt khám hôm thứ hai" may mean the next one,
+     * so the day still counts when the same clause speaks of a visit.
+     */
+    private static final Pattern PAST = pattern("NAME (?:tuan truoc|hom truoc|vua roi|vua qua)\\b"
+            + "|(?:^|[,.;:!?]|\\bvi )(?:(?!\\b(?:dat|kham|hen|lich|doi|chuyen|tim)\\b)[^,.;:!?])*?"
+            + "\\bhom NAME(?! ?(?:toi|nay|sau|tuan (?:toi|nay|sau))\\b)");
     private static final Map<String, DayOfWeek> DAYS = Map.ofEntries(
             Map.entry("hai", DayOfWeek.MONDAY), Map.entry("2", DayOfWeek.MONDAY),
             Map.entry("ba", DayOfWeek.TUESDAY), Map.entry("3", DayOfWeek.TUESDAY),
@@ -30,9 +36,15 @@ final class AskedWeekday {
     private AskedWeekday() {
     }
 
+    private static Pattern pattern(String regex) {
+        return Pattern.compile(
+                regex.replace("NAME", "(?:thu (?:hai|ba|tu|nam|sau|bay|[2-7])|t[2-7]|chu nhat|cn)\\b"));
+    }
+
     static Set<DayOfWeek> in(String question) {
         Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-        Matcher matcher = DAY.matcher(SINCE.matcher(AgentText.fold(question)).replaceAll(","));
+        String withoutSpans = SINCE.matcher(AgentText.fold(question)).replaceAll(",");
+        Matcher matcher = DAY.matcher(PAST.matcher(withoutSpans).replaceAll(","));
         while (matcher.find()) {
             String name = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
             days.add(name == null ? DayOfWeek.SUNDAY : DAYS.get(name));

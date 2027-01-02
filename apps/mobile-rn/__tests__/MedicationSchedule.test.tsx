@@ -132,6 +132,39 @@ it('lists doses by part of the day, earliest first, with the amount', async () =
   expect(box('Amoxicillin').props.accessibilityLabel).toContain('Trễ giờ');
 });
 
+it('keeps finished courses apart from the medicines in use', async () => {
+  const course = (id: number, medicineName: string, patch = {}) => ({
+    id,
+    healthProfileId: 12,
+    medicineName,
+    startDate: '2026-12-20',
+    status: 'ACTIVE',
+    ...patch,
+  });
+  (getTodayMedicationLogs as jest.Mock).mockResolvedValue([]);
+  (getMedications as jest.Mock).mockResolvedValue({
+    content: [
+      course(1, 'Hết hôm qua', { endDate: '2026-12-29' }),
+      course(2, 'Hết hôm nay', { endDate: '2026-12-30' }),
+      course(3, 'Đã hoàn tất', { status: 'COMPLETED' }),
+      course(4, 'Dùng lâu dài'),
+    ],
+    last: true,
+  });
+  await renderScreen();
+  const shown = texts();
+  const at = [
+    '"Đang dùng"',
+    '"Hết hôm nay"',
+    '"Dùng lâu dài"',
+    '"Đã dùng xong"',
+    '"Hết hôm qua"',
+    '"Đã hoàn tất"',
+  ].map(text => shown.indexOf(text));
+  expect(at[0]).toBeGreaterThan(-1);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+});
+
 it('ticks a dose and takes it back', async () => {
   await renderScreen();
   await press(box('Amoxicillin'));

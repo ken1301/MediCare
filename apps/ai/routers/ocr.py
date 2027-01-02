@@ -72,10 +72,10 @@ Do not infer missing strength, dose, route, or duration. Use null or unknown whe
 Write dose_instruction, frequency and warnings in Vietnamese, keeping the prescription's own wording. Never translate them to English.
 Write name in full as on the prescription, including words such as "Siro ho" and a bottle size such as "100ml". Leave out the item number and how many packs to buy, such as "10 gói" or "1 chai".
 Write warnings for the family member reading them. Never mention this schema, its fields or its options there.
-Put how often to take the medicine in frequency, for example "2 lần/ngày", "mỗi 8 giờ" or "khi sốt".
+Put how often to take the medicine in frequency together with any condition, for example "2 lần/ngày", "mỗi 8 giờ" or "khi sốt, cách 4-6 giờ".
 Never return vaccination entries. This endpoint is only for medicine labels and prescriptions.
 Set safety.requires_confirmation=true and safety.can_save_directly=false.
-Add warnings for uncertain, incomplete, or unsafe medication details.
+Add a warning only for something unsafe or contradictory in the prescription's own words. At most one per medicine, under 15 words. The app already marks a missing or unclear name, strength, dose, route, frequency, duration or quantity: never warn about those, and never tell the reader to ask a doctor or pharmacist.
 """.strip()
 
 

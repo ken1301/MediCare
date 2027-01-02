@@ -29,7 +29,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
@@ -175,6 +178,27 @@ class ProviderOcrServiceImplTest {
         when(aiGatewayClient.parseMedicine(request.getRawText())).thenReturn(
                 StructuredOcrMedicationPayloadDto.builder().medications(List.of(item)).build());
         return service.parseRawTextToMedications(request).get(0);
+    }
+
+    @Test
+    void parseRawTextToMedications_findsTheFrequencyInTheDoseWhenItsOwnFieldIsEmpty() {
+        ParsedMedicationDto beforeBreakfast = parseOne(StructuredOcrMedicationItemDto.builder()
+                .name("Esomeprazol").doseInstruction("Uống 1 viên nang trước ăn sáng").build());
+        assertEquals(1, beforeBreakfast.getTimesPerDay());
+        assertEquals(MedicationFrequency.ONCE_DAILY, beforeBreakfast.getFrequency());
+        assertFalse(beforeBreakfast.isFrequencyRequiresReview());
+        assertNull(beforeBreakfast.getFrequencySource());
+
+        // "Khi" in a long instruction may be about something else, so as-needed is never taken from it.
+        for (String unclear : List.of("Uống 1 viên", "Uống 1 viên khi sốt")) {
+            ParsedMedicationDto item = parseOne(StructuredOcrMedicationItemDto.builder()
+                    .name("Thuốc").doseInstruction(unclear).build());
+            assertNull(item.getTimesPerDay());
+            assertTrue(item.isFrequencyRequiresReview());
+        }
+        // What the frequency itself says is never overruled.
+        assertTrue(parseOne(StructuredOcrMedicationItemDto.builder().name("Thuốc").frequency("2-3 lần/ngày")
+                .doseInstruction("Uống 1 viên buổi sáng").build()).isFrequencyRequiresReview());
     }
 
     @Test

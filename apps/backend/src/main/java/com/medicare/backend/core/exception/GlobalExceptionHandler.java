@@ -83,7 +83,7 @@ public class GlobalExceptionHandler {
         log.warn("Duplicate resource");
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
-                .body(ApiResponse.error("Tài nguyên đã tồn tại."));
+                .body(ApiResponse.error(ex.isMessageExposed() ? ex.getMessage() : "Tài nguyên đã tồn tại."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

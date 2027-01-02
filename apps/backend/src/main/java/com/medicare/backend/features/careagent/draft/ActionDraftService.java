@@ -129,6 +129,6 @@ public class ActionDraftService {
     }
 
     private static DuplicateResourceException alreadySaved() {
-        return new DuplicateResourceException("Đơn này đã được lưu.");
+        return DuplicateResourceException.forUser("Đơn này đã được lưu.");
     }
 }

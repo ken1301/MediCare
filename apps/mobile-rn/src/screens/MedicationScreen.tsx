@@ -47,6 +47,7 @@ import {
   isDoseLate,
   medicineUnitLabel,
 } from './medicationDose';
+import { isMedicationInUse } from './healthOverview';
 import { useDoseCheckIn } from './useDoseCheckIn';
 import { Glyph } from '../ui/Glyph';
 import {
@@ -697,22 +698,26 @@ export function MedicationScreen({
             })}
             {medications.length ? (
               <>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>
-                  Đang dùng
-                </Text>
-                {medications.map(medication => (
-                  <MedicationCard
-                    key={medication.id}
-                    colors={colors}
-                    medication={medication}
-                    canEdit={canEdit}
-                    onEdit={() => openEdit(medication)}
-                    actionKey={actionKey}
-                    onComplete={() =>
-                      runMedicationAction(medication, 'complete')
-                    }
-                    onDelete={() => confirmDelete(medication)}
-                  />
+                {medicationGroups(medications).map(({ title, items }) => (
+                  <React.Fragment key={title}>
+                    <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                      {title}
+                    </Text>
+                    {items.map(medication => (
+                      <MedicationCard
+                        key={medication.id}
+                        colors={colors}
+                        medication={medication}
+                        canEdit={canEdit}
+                        onEdit={() => openEdit(medication)}
+                        actionKey={actionKey}
+                        onComplete={() =>
+                          runMedicationAction(medication, 'complete')
+                        }
+                        onDelete={() => confirmDelete(medication)}
+                      />
+                    ))}
+                  </React.Fragment>
                 ))}
                 {hasMoreMedications ? (
                   <Pressable
@@ -791,6 +796,19 @@ function AddAction({
       <Text style={[styles.editText, { color }]}>{label}</Text>
     </Pressable>
   );
+}
+
+function medicationGroups(medications: Medication[]) {
+  return [
+    {
+      title: 'Đang dùng',
+      items: medications.filter(item => isMedicationInUse(item)),
+    },
+    {
+      title: 'Đã dùng xong',
+      items: medications.filter(item => !isMedicationInUse(item)),
+    },
+  ].filter(group => group.items.length > 0);
 }
 
 function MedicationCard({

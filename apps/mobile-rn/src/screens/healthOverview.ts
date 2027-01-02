@@ -2,6 +2,7 @@ import type { GrowthRecord } from '../api/growth';
 import type { HealthProfileGender } from '../api/healthProfile';
 import type { Medication } from '../api/medication';
 import type { VaccinationRecord } from '../api/vaccination';
+import { todayLocalIsoDate } from './localCalendarDate';
 
 const noneWords = new Set([
   'khong',
@@ -71,11 +72,20 @@ function frequencyText(frequency?: string) {
   }
 }
 
-export function activeMedications(medications: Medication[]) {
-  return medications.filter(
-    medication =>
-      medication.status !== 'COMPLETED' && medication.status !== 'CANCELLED',
+/** Still in use today: not stopped, and not past its last day. */
+export function isMedicationInUse(
+  medication: Medication,
+  today = todayLocalIsoDate(),
+) {
+  return (
+    medication.status !== 'COMPLETED' &&
+    medication.status !== 'CANCELLED' &&
+    (!medication.endDate || medication.endDate.slice(0, 10) >= today)
   );
+}
+
+export function activeMedications(medications: Medication[], today?: string) {
+  return medications.filter(medication => isMedicationInUse(medication, today));
 }
 
 /** "5ml · 2 lần/ngày · Sau ăn · Đến 12/12" — only the parts that exist. */

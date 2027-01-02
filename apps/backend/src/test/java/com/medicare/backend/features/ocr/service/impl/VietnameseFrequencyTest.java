@@ -37,6 +37,9 @@ class VietnameseFrequencyTest {
             "sáng: 1/2 viên; tối: 1/2 viên | 2",
             "Sáng 2,5ml, trưa 2,5ml, chiều 2,5ml, tối 2,5ml | 4",
             "Tối 1 viên | 1",
+            "Uống 1 viên nang trước ăn sáng | 1",
+            "1 viên sau ăn tối | 1",
+            "Uống 1 viên sáng, tối | 2",
             "2 lần/ngày: sáng 1 viên, tối 1 viên | 2",
     })
     void readsTimesPerDay(String text, int times) {
@@ -66,6 +69,7 @@ class VietnameseFrequencyTest {
             "Sáng 5ml, tối", "Sáng 1-2 viên, tối 1-2 viên", "Sáng 1 viên rưỡi, tối 1 viên rưỡi",
             "Sáng 1 viên, sáng 1 viên", "Sáng 5ml, tối 5ml trong 3 ngày, sau đó tối 5ml",
             "Tối đa 4 viên, sáng 1 viên", "3 lần/ngày: sáng 5ml, tối 5ml",
+            "1 viên sáng, 2 viên tối", "Uống 1-2 viên buổi sáng", "1 viên rưỡi buổi sáng", "Uống 1 viên sau khi ăn",
             "Ngưng thuốc khi đau bụng", "Không uống khi sốt", "after meals", "  "})
     void leavesTheRestForReview(String text) {
         assertTrue(VietnameseFrequency.read(text).isEmpty());

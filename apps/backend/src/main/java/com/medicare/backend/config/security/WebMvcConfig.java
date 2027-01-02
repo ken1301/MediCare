@@ -57,7 +57,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/appointments/**",
                         "/vaccination-records/**",
                         "/growth-records/**",
-                        "/chat/**"
+                        "/chat/**",
+                        "/agent/**",
+                        "/action-drafts/**"
                 )
                 // Exclude the list endpoints that don't require an active family context
                 .excludePathPatterns(

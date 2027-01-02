@@ -16,6 +16,8 @@ const FAILED_POLLS_BEFORE_NOTICE = 3;
 
 const NOT_SENT = 'Chưa gửi được. Kiểm tra kết nối rồi thử lại.';
 const BUSY = 'Trợ lý đang bận. Thử lại sau ít phút.';
+const NO_ANSWER =
+  'Mất kết nối nên chưa nhận được câu trả lời. Kiểm tra mạng rồi thử lại.';
 const TOO_LONG =
   'Việc này lâu hơn dự kiến nên đã dừng. Bạn thử lại hoặc hỏi ngắn hơn.';
 const FAILED = 'Có lỗi khi xử lý. Bạn thử lại nhé.';
@@ -164,8 +166,14 @@ export function useAgentRun(options: {
       return;
     }
     const isLate = Date.now() - job.startedAt > GIVE_UP_MS;
-    if (isLate && (run || job.failedPolls >= FAILED_POLLS_BEFORE_NOTICE)) {
+    if (isLate && run) {
       stopRun(job, { error: TOO_LONG, canRetry: true });
+      return;
+    }
+    if (isLate && job.failedPolls >= FAILED_POLLS_BEFORE_NOTICE) {
+      // The server may well have answered: a retry asks for that answer.
+      unanswered.current = job;
+      finish(job, { error: NO_ANSWER, canRetry: true });
       return;
     }
     setReconnecting(job.failedPolls >= FAILED_POLLS_BEFORE_NOTICE);
@@ -230,6 +238,8 @@ export function useAgentRun(options: {
       return;
     }
     job.runId = run.runId;
+    // A slow send is not a slow answer.
+    job.startedAt = Date.now();
     conversationId.current = run.conversationId;
     if (run.status !== 'RUNNING') {
       settle(job, run);
@@ -297,7 +307,12 @@ export function useAgentRun(options: {
     const lost = unanswered.current;
     start(
       lost?.turnKey === turn.key
-        ? { ...lost, startedAt: Date.now(), wantsStop: false }
+        ? {
+            ...lost,
+            startedAt: Date.now(),
+            failedPolls: 0,
+            wantsStop: false,
+          }
         : newJob(turn.key, turn.question),
     );
   }
