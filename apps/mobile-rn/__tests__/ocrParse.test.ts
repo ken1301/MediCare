@@ -307,6 +307,45 @@ Xịt mũi 2 nhát mỗi bên, ngày 1 lần`);
     });
   });
 
+  it.each(['SL: 34 viên', 'Số lượng: 34 viên', '34 viên', 'SL 34 viên.'])(
+    'does not take a pack count on its own line for a dose: "%s"',
+    pack => {
+      const [draft, next] = parsePrescriptionText(
+        `1. Ultracet 325mg\n${pack}\nSáng 1 viên, chiều 1 viên, sau ăn\n2. Livalo 2mg\nTối 1 viên`,
+      );
+      expect(draft).toMatchObject({
+        medicineName: 'Ultracet 325mg',
+        dosage: '1 viên',
+        doseQuantity: 1,
+        timesPerDay: 2,
+        notes: 'Sáng 1 viên, chiều 1 viên, sau ăn',
+      });
+      expect(next).toMatchObject({ doseQuantity: 1, timesPerDay: 1 });
+    },
+  );
+
+  it('ignores a labelled pack count below the instruction', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Ultracet 325mg\nSáng 2 viên, tối 2 viên\nSL: 40 viên',
+    );
+    expect(draft).toMatchObject({ doseQuantity: 2, timesPerDay: 2 });
+    expect(draft.notes).toBe('Sáng 2 viên, tối 2 viên');
+  });
+
+  it('keeps a dose that wrapped onto its own line', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Ultracet 325mg\nNgày uống 2 lần, mỗi lần\n1 viên',
+    );
+    expect(draft).toMatchObject({ doseQuantity: 1, timesPerDay: 2 });
+  });
+
+  it('keeps a small bare amount below the name in the notes', () => {
+    const [draft] = parsePrescriptionText(
+      '1. Ultracet 325mg\n2 viên\nNgày uống 2 lần',
+    );
+    expect(draft.notes).toContain('2 viên');
+  });
+
   it('splits medicines that OCR merged onto one line', () => {
     const drafts = parsePrescriptionText(
       '1. Paracetamol 500mg - Uống 1 viên khi sốt 2. Loratadin 10mg - Uống 1 viên buổi tối',
