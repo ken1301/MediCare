@@ -4,8 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ActivityEventListener
@@ -13,6 +17,7 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.WritableMap
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -30,6 +35,7 @@ class MedicareOcrModule(
   private var pendingCameraUri: Uri? = null
   private var pendingCameraFile: File? = null
   private var pendingRecognizer: TextRecognizer? = null
+  private var useGroupModel = false
   private val measureExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
   init {
@@ -39,7 +45,13 @@ class MedicareOcrModule(
   override fun getName(): String = MODULE_NAME
 
   @ReactMethod
-  fun scan(source: String, promise: Promise) {
+  fun scan(source: String, promise: Promise) = startScan(source, false, promise)
+
+  /** Reads with the project's own model first; ML Kit takes over if it cannot. */
+  @ReactMethod
+  fun scanWithGroupModel(source: String, promise: Promise) = startScan(source, true, promise)
+
+  private fun startScan(source: String, groupModel: Boolean, promise: Promise) {
     val activity = context.currentActivity
     if (activity == null) {
       promise.reject("OCR_ACTIVITY_UNAVAILABLE", "Không thể mở camera khi ứng dụng chưa sẵn sàng.")
@@ -76,6 +88,7 @@ class MedicareOcrModule(
     }
 
     pendingPromise = promise
+    useGroupModel = groupModel
     try {
       activity.startActivityForResult(intent, REQUEST_CODE)
     } catch (error: Exception) {
@@ -161,6 +174,76 @@ class MedicareOcrModule(
     val cameraFile = pendingCameraFile
     pendingCameraFile = null
     val imageUri = cameraFile?.let { Uri.fromFile(it) } ?: uri
+    if (!useGroupModel) {
+      recognizeWithMlKit(uri, imageUri, cameraFile, promise)
+      return
+    }
+    measureExecutor.execute {
+      val result = try {
+        groupResult(uri, imageUri)
+      } catch (error: Throwable) {
+        // A missing model, an unsupported CPU or low memory must not stop a scan.
+        Log.w(MODULE_NAME, "Group model unavailable: ${error.javaClass.simpleName}")
+        null
+      }
+      context.runOnUiQueueThread {
+        if (result == null) {
+          recognizeWithMlKit(uri, imageUri, cameraFile, promise)
+        } else {
+          clearPending()
+          promise.resolve(result)
+        }
+      }
+    }
+  }
+
+  private fun groupResult(source: Uri, imageUri: Uri): WritableMap? {
+    val started = SystemClock.elapsedRealtime()
+    val page = uprightBitmap(source) ?: return null
+    val lines = try {
+      GroupOcrEngine(context).use { it.read(page) }
+    } finally {
+      page.recycle()
+    }
+    Log.i(MODULE_NAME, "Group model: ${lines.size} lines in ${SystemClock.elapsedRealtime() - started} ms")
+    if (lines.isEmpty()) return null
+    return scanResult(readingOrder(lines.map { it.placed }), lines.map { it.confidence }, source, imageUri)
+  }
+
+  /** The photo turned the way it was taken, with its long side at most PAGE_MAX_SIDE. */
+  private fun uprightBitmap(uri: Uri): Bitmap? {
+    val bitmap = decodeBitmap(uri, PAGE_MAX_SIDE) ?: return null
+    val orientation = try {
+      context.contentResolver.openInputStream(uri)?.use {
+        ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+      }
+    } catch (_: Exception) {
+      null
+    }
+    val degrees = when (orientation) {
+      ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+      ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+      ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+      else -> return bitmap
+    }
+    val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
+    if (turned !== bitmap) bitmap.recycle()
+    return turned
+  }
+
+  private fun decodeBitmap(uri: Uri, maxSide: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+    val options = BitmapFactory.Options().apply {
+      inSampleSize = sample
+      inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+  }
+
+  private fun recognizeWithMlKit(uri: Uri, imageUri: Uri, cameraFile: File?, promise: Promise) {
     try {
       val image = InputImage.fromFilePath(context, uri)
       val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -169,7 +252,8 @@ class MedicareOcrModule(
         .addOnSuccessListener { text ->
           measureExecutor.execute {
             try {
-              promise.resolve(scanResult(text, uri, imageUri))
+              val confidences = text.textBlocks.flatMap { it.lines }.map { it.confidence }
+              promise.resolve(scanResult(pageText(text), confidences, uri, imageUri))
             } catch (error: Exception) {
               promise.reject("OCR_RECOGNITION_FAILED", "Không thể nhận dạng chữ trong ảnh.", error)
             }
@@ -193,12 +277,12 @@ class MedicareOcrModule(
     }
   }
 
-  private fun scanResult(text: Text, source: Uri, imageUri: Uri) = Arguments.createMap().apply {
-    val lines = text.textBlocks.flatMap { it.lines }
-    putString("text", readingOrder(text))
+  /** One confidence per line; 0 means the engine gave none. */
+  private fun scanResult(text: String, lineConfidences: List<Float>, source: Uri, imageUri: Uri) = Arguments.createMap().apply {
+    putString("text", text)
     putString("imageUri", imageUri.toString())
-    putInt("lineCount", lines.size)
-    val confidences = lines.map { it.confidence }.filter { it > 0f }
+    putInt("lineCount", lineConfidences.size)
+    val confidences = lineConfidences.filter { it > 0f }
     if (confidences.isEmpty()) putNull("meanConfidence") else putDouble("meanConfidence", confidences.average())
     val blur = blurScore(source)
     if (blur == null) putNull("blurScore") else putDouble("blurScore", blur)
@@ -210,15 +294,7 @@ class MedicareOcrModule(
    * means blur. Runs on measureExecutor, never on the UI thread.
    */
   private fun blurScore(uri: Uri): Double? = try {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > BLUR_MAX_SIDE) sample *= 2
-    val options = BitmapFactory.Options().apply {
-      inSampleSize = sample
-      inPreferredConfig = Bitmap.Config.ARGB_8888
-    }
-    val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    val bitmap = decodeBitmap(uri, BLUR_MAX_SIDE)
     bitmap?.let { laplacianVariance(it).also { _ -> it.recycle() } }
   } catch (_: Exception) {
     null
@@ -250,31 +326,14 @@ class MedicareOcrModule(
     return sumSquares / count - mean * mean
   }
 
-  /**
-   * ML Kit groups text into blocks, so a quantity column ("20 viên") or an
-   * instruction can come out far from its medicine. Rebuild the page row by
-   * row: lines whose centres sit at the same height join, left to right.
-   */
-  private fun readingOrder(text: Text): String {
-    val lines = text.textBlocks.flatMap { it.lines }
-    val placed = lines.filter { it.boundingBox != null }
+  /** ML Kit's lines in page order; a line it gives no position goes last. */
+  private fun pageText(text: Text): String {
+    val (placed, unplaced) = text.textBlocks.flatMap { it.lines }.partition { it.cornerPoints?.size == 4 }
     if (placed.isEmpty()) return text.text
-    val rows = mutableListOf<MutableList<Text.Line>>()
-    for (line in placed.sortedBy { it.boundingBox!!.centerY() }) {
-      val box = line.boundingBox!!
-      val row = rows.lastOrNull()
-      val rowCentre = row?.map { it.boundingBox!!.centerY() }?.average()
-      if (row != null && rowCentre != null && Math.abs(box.centerY() - rowCentre) < box.height() * 0.5) {
-        row.add(line)
-      } else {
-        rows.add(mutableListOf(line))
-      }
+    val lines = placed.map { line ->
+      PlacedLine(line.text, line.cornerPoints!!.flatMap { listOf(it.x.toFloat(), it.y.toFloat()) }.toFloatArray())
     }
-    val ordered = rows.map { row ->
-      row.sortedBy { it.boundingBox!!.left }.joinToString("  ") { it.text }
-    }
-    val unplaced = lines.filter { it.boundingBox == null }.map { it.text }
-    return (ordered + unplaced).joinToString("\n")
+    return (listOf(readingOrder(lines)) + unplaced.map { it.text }).joinToString("\n")
   }
 
   private fun createCameraUri(): Uri {
@@ -317,6 +376,7 @@ class MedicareOcrModule(
     private const val SOURCE_CAMERA = "camera"
     private const val SOURCE_GALLERY = "gallery"
     private const val BLUR_MAX_SIDE = 800
+    private const val PAGE_MAX_SIDE = 4096
     private const val PHOTO_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
 
     private object MediaStoreExtra {

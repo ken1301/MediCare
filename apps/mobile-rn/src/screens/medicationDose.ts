@@ -8,6 +8,14 @@ export function isDoseLate(scheduledTime?: string, now = Date.now()) {
   return now - time > LATE_AFTER_MS;
 }
 
+/** Late enough to be worth a reminder on Home. */
+const MISSED_AFTER_MS = 2 * 60 * 60 * 1000;
+
+export function isDoseMissed(scheduledTime?: string, now = Date.now()) {
+  const time = scheduledTime ? new Date(scheduledTime).getTime() : NaN;
+  return now - time >= MISSED_AFTER_MS;
+}
+
 export function isDoseDue(scheduledTime: string, now = Date.now()) {
   return new Date(scheduledTime).getTime() <= now;
 }

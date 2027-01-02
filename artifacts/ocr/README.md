@@ -8,6 +8,16 @@ These files are recognition-only ONNX artifacts. The Android integration must pr
 - `vaipe_rec64_wide.onnx`: long-line recognizer, input `[1,3,48,640]` and output `[1,80,178]`.
 - `vaipe_vietnamese_dict.txt`: CTC dictionary used by both models.
 
+## Bundled with the Android app
+
+`app/ocr/` is packed into the APK as assets and read by `GroupOcrEngine.kt`:
+
+- `vaipe_rec48.onnx`: the recognizer after three rounds of fine-tuning, one model for every line length, input `[N,3,48,W]`. Lines are straightened from the detector's four corners without extra padding, resized to height 48 at their own aspect ratio (at most 1280 wide) and padded with zeros to a multiple of 32, at least 320.
+- `ppocrv5_mobile_det.onnx`: PaddleOCR's stock PP-OCRv5_mobile_det detector (Apache-2.0), converted with paddle2onnx 2.1.0.
+- `vaipe_vietnamese_dict.txt`: the same dictionary as below.
+
+It is off by default (`RN_FEATURE_OCR_GROUP_MODEL_ENABLED`). Results: `evals/reports/ocr-vaipe-finetune-2027-01-02.md` and `evals/reports/ocr-group-model-android-2027-01-02.md`. The two models below are the earlier versions, kept for comparison.
+
 ## Routing prototype
 
 Use `vaipe_rec64_wide.onnx` when `crop_width / crop_height >= 10`; otherwise use `vaipe_rec64.onnx`.
@@ -39,4 +49,4 @@ To inspect one batch before training:
 python scripts/ocr/diagnose_wide_ctc.py --paddleocr-src "D:\path\to\PaddleOCR" --config "ocr-spike\recognizer_wide.local.yml" --device gpu
 ```
 
-Validation remains offline only. Android latency, memory, delegate behavior, preprocessing parity, licensing review, and app integration remain to be tested. Keep ML Kit as the app's OCR engine until those checks pass.
+Latency and memory on a real phone, real camera photos and the VAIPE-P licensing review remain open. Keep ML Kit as the app's default OCR engine until those checks pass.
