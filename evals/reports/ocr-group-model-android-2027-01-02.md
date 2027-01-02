@@ -45,3 +45,17 @@ Với điện thoại arm64: thư viện ONNX Runtime 34,6 MB (nén còn 13,1 MB
 - Tốc độ và bộ nhớ trên điện thoại thật.
 - Ảnh camera thật.
 - Giấy phép bộ dữ liệu VAIPE-P chưa rõ; cần rà trước khi phát hành ngoài đồ án.
+
+## Bổ sung: số thứ tự mất dấu chấm
+
+Bộ tách đơn giờ nhận "2 Galvus 50mg" là thuốc thứ hai khi số nối tiếp thuốc trước và sau số là tên kèm hàm lượng. Trước đó thuốc này bị bỏ qua, hoặc bị gộp vào hướng dẫn của thuốc trước mà không có cảnh báo.
+
+Ảnh chụp, đúng cả tên, liều và số lần:
+
+| Bộ đơn | Trước | Sau | Chênh, KTC 95% |
+| --- | --- | --- | --- |
+| 80 đơn trên, ML Kit đã ghép dòng theo độ nghiêng | 66,5% | 77,4% | +4,8..+18,5 |
+| 80 đơn trên, mô hình của nhóm | 84,8% | 92,1% | +2,5..+13,1 |
+| 80 đơn mới (162 thuốc), mô hình của nhóm, chạy trên máy tính | 80,2% | **92,0%** | +4,6..+19,9 |
+
+Cách sửa dựa trên lỗi của bộ 80 đơn cũ; bộ mới dựng sau khi sửa. Ảnh rõ không đổi. Không đơn nào kém đi.
