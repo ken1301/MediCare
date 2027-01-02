@@ -52,6 +52,7 @@ Chạy một lượt mỗi bộ trên bản cuối: chat 80 câu, đọc đơn 3
 | 02/01/2027 | Kiểm bản sửa E2: đọc đơn 2 lượt, chat nhóm hồ sơ 3 lượt, trợ lý nhóm khẩn cấp | 0,023 | 0,023 |
 | 02/01/2027 | Đo cuối trên `main` `819d2709`: đọc đơn 30 đơn, chat 76/80, trợ lý 57/60 ở lượt đầu | 0,061 | 0,084 |
 | 02/01/2027 | Chạy lại ba nhiệm vụ sau khi sửa: 10/10 lượt | 0,003 | 0,087 |
+| 02/01/2027 | Chạy thử kịch bản demo trên emulator, 8 lần gọi | 0,002 | 0,089 |
 
 ## E4 · Điện thoại thật
 
@@ -61,6 +62,8 @@ Camera chụp đơn, thông báo khi khóa máy có PIN, đăng nhập Google, b
 
 - Xóa dữ liệu thử trong DB demo (gồm Cefuroxim mã 70, 71), sau khi Kiệt đồng ý.
 - Cập nhật tài liệu, bảng số liệu cho báo cáo, kịch bản demo.
+
+**02/01/2027:** đã xóa hai lịch thuốc thử (có sao lưu trước), cập nhật README, runbook, tài liệu AI chat và file cấu hình mẫu, gom số liệu vào [`docs/DA2_RESULTS_2027-01-02.md`](../../DA2_RESULTS_2027-01-02.md). Kịch bản demo mới để ngoài repo, đã đi thử trên emulator với bản sao dữ liệu.
 
 ## Thứ tự
 

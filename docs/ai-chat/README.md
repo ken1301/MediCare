@@ -1,6 +1,6 @@
 # AI Chat MediCare — bộ tài liệu triển khai
 
-Trạng thái: **contract mục tiêu và nền tảng triển khai một phần**. Đối chiếu source: 2026-11-15. Phạm vi hiện tại là app RN và Java backend trên dữ liệu synthetic; Python AI service chưa được thay đổi trong phase này. Giữ feature flag AI Chat tắt đến khi đạt checklist.
+Trạng thái: **đã chạy trong demo với dữ liệu giả lập**, gồm AI chat và trợ lý chăm sóc. Đối chiếu source: 2027-01-02. Mọi cờ vẫn mặc định tắt; cách bật nằm trong [RN_LOCAL_RUNBOOK.md](../../RN_LOCAL_RUNBOOK.md#turning-on-ocr-ai-chat-and-the-care-assistant). Dữ liệu sức khỏe thật vẫn là NO-GO.
 
 ## Đọc theo thứ tự
 
@@ -18,27 +18,23 @@ Tài liệu nền: [AI_CHAT_PRIVACY_DESIGN.md](../AI_CHAT_PRIVACY_DESIGN.md). Kh
 - Có ba trạng thái người dùng: chỉ xem FAQ tĩnh; AI `GENERAL` chỉ xử lý câu hỏi đã được đồng ý; AI `PROFILE` cần thêm quyền riêng cho đúng hồ sơ và phạm vi dữ liệu. Nội dung người dùng tự gõ vẫn có thể là dữ liệu cá nhân ngay trong `GENERAL`.
 - Consent được BE lưu và thực thi; `profileId`, family context, `consentGiven` hoặc nhãn mode từ client không phải bằng chứng quyền. Dùng `X-Family-Id` theo convention RN hiện tại, nhưng BE kiểm tra giá trị đó và hồ sơ thuộc scope.
 - AI là công cụ thông tin và giải thích hồ sơ do người dùng nhập, **không đưa ra quyết định lâm sàng**, không kê đơn, không tự sửa lịch thuốc hay hồ sơ. Chat với bác sĩ là luồng sản phẩm riêng.
-- V1 chỉ mở UI AI Chat cho role `USER`; endpoint BE cũng phải chặn role khác ở policy, không dựa vào ẩn nút. ADMIN/DOCTOR giữ luồng hiện tại.
+- Chỉ mở UI AI chat và trợ lý cho role `USER`; endpoint BE cũng phải chặn role khác ở policy, không dựa vào ẩn nút. ADMIN/DOCTOR giữ luồng hiện tại.
 - OCR có phạm vi riêng; đồng ý AI Chat **không** đồng nghĩa đồng ý OCR hoặc ngược lại.
 
-## Hiện trạng source đã xác minh
+## Hiện trạng source
 
-| Lớp | Đã có trong source | Chưa xong / cổng bật |
+| Lớp | Đã có | Còn thiếu trước khi dùng dữ liệu thật |
 |---|---|---|
-| RN | USER-only entry, typed client, màn FAQ/chat/consent, tách GENERAL và PROFILE, dọn state khi đổi user/family/profile; chặn phản hồi sai schema/scope và vẫn cho thu hồi consent cũ khi flag tắt. | Chưa thể nghiệm thu gửi chat E2E; `RN_FEATURE_AI_CHAT_ENABLED` mặc định false và BE báo chưa sẵn sàng. |
-| BE | Migration V46 cho consent/audit/session scope, policy chỉ cho hồ sơ bản thân, context builder theo category, gateway DTO `chat.v2`, claim idempotency và lưu phản hồi trong transaction ngắn. Retention lịch sử theo lô có cờ riêng và mặc định tắt. | Cần hoàn tất AI service `chat.v2`, kiểm thử tranh chấp, xóa/export và phê duyệt retention trước khi bật. `GET /chat/capabilities` trả disabled với cấu hình mặc định. |
-| AI | Service `chat.v1` dùng service bearer. Client OpenAI chặn outbound khi bắt buộc Zero Data Retention mà dự án chưa được xác minh. | `chat.v2` và kiểm thử safety/knowledge thuộc phase AI service. |
-| Flags | `APP_FEATURE_AI_CHAT_ENABLED=false`, `AI_ENABLED=false`, `RN_FEATURE_AI_CHAT_ENABLED` mặc định false; `application-prod.yml` đặt chat false. | Chỉ bật sau gate local synthetic và phê duyệt riêng; chưa đụng production. |
+| RN | Màn AI chat (chưa đồng ý, GENERAL, PROFILE) và màn trợ lý chăm sóc: chọn mục cho xem, câu gợi ý, phiếu khám và lịch thuốc soạn sẵn chờ xác nhận, thẻ khẩn cấp, dừng dùng hồ sơ. Dọn state khi đổi người dùng, gia đình hoặc hồ sơ. | Kiểm trên điện thoại thật. |
+| BE | Consent, audit và phạm vi phiên (V46, V47), góp ý câu trả lời (V53), dị ứng thuốc có cấu trúc (V54), bản nháp hành động (V55), lượt chạy của trợ lý (V56). Kiểm quyền ở mọi request, lớp cảnh báo khẩn cấp và lớp kiểm câu trả lời ở máy chủ. `GET /chat/knowledge` trả 30 mục kiến thức có nguồn. | Phê duyệt thời hạn lưu lịch sử; job dọn có sẵn nhưng mặc định tắt. |
+| AI | `chat.v2`, từng bước của trợ lý (`POST /ai/agent/step`) và tách đơn thuốc. Không kết nối DB, không nhận mã hồ sơ hay họ tên. | Xác minh Zero Data Retention với nhà cung cấp. |
+| Cờ | `AI_ENABLED`, `APP_FEATURE_AI_CHAT_ENABLED`, `APP_FEATURE_CARE_AGENT_ENABLED`, `AI_CHAT_V2_COMPATIBLE`, `AI_CHAT_DISCLOSURES_APPROVED` ở máy chủ; `RN_FEATURE_AI_CHAT_ENABLED`, `RN_FEATURE_AI_AGENT_ENABLED` ở app. Tất cả mặc định false. | Quyết định bật cho người dùng thật. |
 
-`GET /chat/knowledge` hiện trả danh sách rỗng; FAQ RN là nội dung tĩnh về trạng thái tính năng, không phải tri thức y tế đã duyệt. Không coi việc có consent schema là đã có dịch vụ AI hoạt động.
-BE không nhận consent mới và không gửi câu hỏi khi `chat.v2` chưa sẵn sàng. API xem/thu hồi consent vẫn hoạt động khi flag tắt để quyền rút lại không phụ thuộc trạng thái AI. Cấu hình mẫu và Compose đều giữ `AI_CHAT_V2_COMPATIBLE=false`, `AI_CHAT_DISCLOSURES_APPROVED=false`; profile `prod` ép hai cờ này về false. Đường gửi trong BE đã được chuẩn bị để tích hợp, không phải bằng chứng AI Chat đã dùng được.
+API xem và thu hồi consent vẫn hoạt động khi cờ tắt, để quyền rút lại không phụ thuộc trạng thái AI.
 
-## Bằng chứng local ngày 2026-11-15
+## Chất lượng đã đo
 
-- BE: Maven offline với JDK 17, 1.053 test pass; gateway `chat.v2` được kiểm tra bằng HTTP server synthetic, không gọi AI service thật.
-- RN: TypeScript, lint và 51 suite/214 test pass; có test thu hồi consent khi flag tắt và chặn phản hồi đến muộn.
-- Compose local/distributed: `config --quiet` pass với biến synthetic. Migration V46 đã chạy đến `46:true` trên PostgreSQL 16 synthetic trống trong lượt trước; container và image thử nghiệm đã dọn.
-- Chưa có E2E với AI service `chat.v2`, migration trên DB demo hiện hữu, test tranh chấp consent trên PostgreSQL thật, visual QA màn chat hoặc gate dữ liệu sức khỏe thật. Các mục này vẫn giữ trạng thái pending trong [05_VERIFICATION_AND_ROLLOUT.md](05_VERIFICATION_AND_ROLLOUT.md).
+Lượt 2027-01-02 với `gpt-6-luna`: AI chat đạt 76/80 câu, trợ lý đạt 57/60 nhiệm vụ ở lượt đầu. Bảng đầy đủ, mức đặt trước và giới hạn nằm trong [số liệu Đồ án 2](../DA2_RESULTS_2027-01-02.md). Cách chạy lại: [evals/README.md](../../evals/README.md).
 
 ## Căn cứ
 

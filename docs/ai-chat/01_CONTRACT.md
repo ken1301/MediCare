@@ -1,6 +1,6 @@
 # 01 — Contract AI Chat V2
 
-**Trạng thái:** contract mục tiêu; một phần RN/BE đã được triển khai nhưng đường gửi `chat.v2` và AI service chưa có. Đường dẫn public bên dưới tính từ `RN_API_BASE_URL`, hiện mặc định `/api/v1`. Không dùng chung `consentGiven` cũ sau khi chuyển sang V2. JSON public dùng `camelCase`; JSON nội bộ BE→AI cũng dùng `camelCase` để tránh alias âm thầm. Tất cả thời gian ISO-8601 UTC.
+**Trạng thái:** đã triển khai ở RN, BE và AI service, chạy với dữ liệu giả lập; cờ mặc định tắt. Đường dẫn public bên dưới tính từ `RN_API_BASE_URL`, hiện mặc định `/api/v1`. Không dùng chung `consentGiven` cũ sau khi chuyển sang V2. JSON public dùng `camelCase`; JSON nội bộ BE→AI cũng dùng `camelCase` để tránh alias âm thầm. Tất cả thời gian ISO-8601 UTC.
 
 ## Invariant
 
