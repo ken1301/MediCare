@@ -1,6 +1,6 @@
 # MediCare AI Chat — thiết kế quyền riêng tư và hai chế độ trả lời
 
-Trạng thái: đề xuất kiến trúc, chưa triển khai hoặc bật AI Chat. Cập nhật: 2026-11-11.
+Trạng thái: thiết kế gốc ngày 2026-11-11, đã triển khai và chạy với dữ liệu giả lập. Hiện trạng nằm trong [docs/ai-chat/README.md](ai-chat/README.md).
 
 Bộ đặc tả FE/BE/AI service để triển khai: [docs/ai-chat/README.md](ai-chat/README.md). Contract chi tiết nằm ở [01_CONTRACT.md](ai-chat/01_CONTRACT.md); tài liệu này giữ vai trò tóm tắt quyết định kiến trúc.
 

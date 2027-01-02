@@ -1,6 +1,6 @@
 # 02 — Frontend React Native
 
-Contract chung: [01_CONTRACT.md](01_CONTRACT.md). Đây là thiết kế mục tiêu, **chưa có screen AI Chat trong `apps/mobile-rn`**. Dùng kiến trúc navigation/state đang có trong `App.tsx`; dự án là React Native hiện tại, không giả định Expo Router/TanStack Query hay thêm thư viện chỉ để làm màn này.
+Contract chung: [01_CONTRACT.md](01_CONTRACT.md). Màn chat đã có ở `apps/mobile-rn/src/screens/AiChatScreen.tsx`, trợ lý chăm sóc ở `CareAgentScreen.tsx`; phần dưới là thiết kế gốc, khi lệch thì mã nguồn đúng. Dùng kiến trúc navigation/state đang có trong `App.tsx`; dự án là React Native hiện tại, không giả định Expo Router/TanStack Query hay thêm thư viện chỉ để làm màn này.
 
 ## Điểm vào và phạm vi role
 

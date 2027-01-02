@@ -20,7 +20,7 @@ Docker/reverse-port workflow described in the runbook.
 From the repository root:
 
 ```powershell
-Set-Location D:\DoAn1\MediCare
+Set-Location <repo root>
 .\scripts\Test-RnSource.ps1 -SkipAndroid
 ```
 
@@ -58,8 +58,9 @@ from the repository root:
 
 It installs the local debug APK, configures reverse ports `8080` and `8081`,
 and launches `com.example.medicare.rn`. The latest device test record is
-`../../docs/RN_FULL_REGRESSION_2026-12-07.md`. OCR remains source-only
-and disabled during the separate AI/OCR development phase. Use
+`../../docs/RN_FULL_REGRESSION_2026-12-07.md`. OCR, AI chat and the care
+assistant are off by default; `../../RN_LOCAL_RUNBOOK.md` explains how to turn
+them on. OCR uses only the group's model on Android. Use
 `Capture-RnDeviceEvidence.ps1` only after manually preparing a named UI state;
 the captured directory is ignored and contains no logcat or API bodies.
 

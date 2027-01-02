@@ -52,7 +52,7 @@ The generated `.env.rn-local` and `.secrets/rn-local-metrics` are ignored by Git
 All passwords/tokens are random local-only values; never paste them into logs,
 handoff, prompts or commits. The synthetic seed users have addresses under
 `rn-local.example.test`. Local profiles are `qa,prod` (QA seed plus hardened
-runtime), AI/OCR provider calls are disabled, and SMTP credentials are blank.
+runtime), AI/OCR provider calls are disabled until you opt in, and SMTP credentials are blank.
 
 Backend binds to `127.0.0.1:8080`, PostgreSQL to `127.0.0.1:5434`, Redis to
 `127.0.0.1:6380`. The demo PostgreSQL volume is
@@ -61,8 +61,8 @@ prefix. Compose container names still match MediCare's standard stack: do not
 run this concurrently with another MediCare Compose environment. Existing
 non-demo volumes are not used. The earlier canonical RN-local PostgreSQL volume
 is retained but excluded from this demo; initialize and migrate only the
-dedicated demo volume. The local AI container is not required and stays stopped
-for this flow; AI/OCR provider features remain disabled.
+dedicated demo volume. The local AI container is not required for this flow; see
+"Turning on OCR, AI chat and the care assistant" below when you need it.
 
 The seed accounts are synthetic demo personas: `patient@rn-local.example.test`
 and `family@rn-local.example.test` (USER), `doctor@rn-local.example.test` and
@@ -114,7 +114,7 @@ the preparation helper after the device is authorized:
 
 ```powershell
 Set-Location .\apps\mobile-rn
-& 'D:\DoAn1\tooling\node-v22.22.1-win-x64\npm.cmd' start
+& '<Node 22.22.1 folder>\npm.cmd' start
 
 # In another terminal, from the project root:
 .\scripts\Prepare-RnFinalDevice.ps1 -Serial <adb-serial> -WaitSeconds 60
@@ -135,7 +135,7 @@ state and capture the current screen without logcat or API bodies:
 
 The script writes PNG plus non-sensitive device metadata under the ignored
 `RN_RUNTIME_EVIDENCE/` directory. Use one capture per named baseline state
-(auth, P0, P1/P2, Google and realtime); OCR is currently deferred. This is designed for one connected
+(auth, P0, P1/P2, Google, realtime and OCR). This is designed for one connected
 device session rather than repeated reconnects.
 
 Unlock and authorize the physical device. With this reverse tunnel the existing
@@ -162,7 +162,7 @@ toolchain preflight below. Keep the archive immutable.
 
 RN-1 is pinned to React Native `0.87.1`, CLI `20.2.0`, Node `22.22.1` LTS and
 JDK 17. On this host use the portable Node runtime at
-`D:\DoAn1\tooling\node-v22.22.1-win-x64` and set `JAVA_HOME` to
+`<Node 22.22.1 folder>` and set `JAVA_HOME` to
 `C:\Users\Hi\.jdks\jbr-17.0.14`; do not use system Node `25.6.1` or PATH Java
 8 for builds. RN-0 has passed. RN-1 now contains the token layer and typed
 local API client; run `npm exec -- tsc --noEmit`, `npm run lint` and
@@ -180,7 +180,7 @@ an inaccessible default home:
 
 ```powershell
 $env:JAVA_HOME='C:\Users\Hi\.jdks\jbr-17.0.14'
-$env:Path="$env:JAVA_HOME\bin;D:\DoAn1\tooling\node-v22.22.1-win-x64;$env:Path"
+$env:Path="$env:JAVA_HOME\bin;<Node 22.22.1 folder>;$env:Path"
 $env:GRADLE_USER_HOME='D:\DoAn1\tooling\medicare-gradle-home'
 $repoRoot=(git rev-parse --show-toplevel).Trim()
 $env:JAVA_TOOL_OPTIONS="-Duser.home=$repoRoot"
@@ -279,8 +279,45 @@ the patient fixture and 120 synthetic notifications for the Notifications
 `FlatList`; the fixture is disabled by default outside
 `docker-compose.rn-local.yml` and contains no production data.
 
-AI Chat and OCR are intentionally disabled for the current RN/local phase:
-`APP_FEATURE_AI_CHAT_ENABLED=false`, `APP_FEATURE_OCR_ENABLED=false`, and the
-RN OCR entrypoint is behind `RN_FEATURE_OCR_ENABLED=false`. Their source is
-preserved for the separate AI/OCR development track; no provider key or OCR
-fixture is required for the current đồ án gate.
+## Turning on OCR, AI chat and the care assistant
+
+All three are off after `Initialize-RnLocal.ps1`. Use simulated data only, and
+run `Run-RnLocalMigrations.ps1` before turning them on: the runner expects AI
+and OCR to be off.
+
+1. Set these in the ignored `.env.rn-local`. Never commit or print the key.
+
+   | Variable | Value | Needed for |
+   | --- | --- | --- |
+   | `APP_FEATURE_OCR_ENABLED`, `OCR_ENABLED` | `true` | AI splitting of prescription text (optional; the phone reads and splits without it) |
+   | `AI_ENABLED`, `APP_FEATURE_AI_CHAT_ENABLED`, `AI_CHAT_V2_COMPATIBLE`, `AI_CHAT_DISCLOSURES_APPROVED` | `true` | AI chat |
+   | `APP_FEATURE_CARE_AGENT_ENABLED` | `true` | Care assistant, on top of the AI chat row |
+   | `AI_API_KEY` | your own key | Every AI call; calls are paid |
+   | `AI_MODEL_CHAT`, `AI_MODEL_OCR` | `gpt-6-luna` | The model that was measured |
+   | `AI_CHAT_PROVIDER`, `AI_CHAT_REGION`, `AI_CHAT_RETENTION`, `AI_CHAT_PRIVACY_POLICY_URL` | what the consent screen must say | AI chat and care assistant |
+   | `AI_REQUIRE_ZERO_RETENTION` | `false`, simulated data only | An OpenAI project without verified Zero Data Retention |
+
+2. Build and start the two services (`$rnCompose` is the array from the README):
+
+   ```powershell
+   docker compose @rnCompose build medicare-backend medicare-ai
+   docker compose @rnCompose up -d medicare-backend medicare-ai
+   ```
+
+3. Fetch the OCR models with `git lfs pull`, then build the app once with
+   `npm run android`. They are packed into the APK, so reloading Metro is not
+   enough.
+
+4. Start the session with the matching app flags:
+
+   ```powershell
+   .\scripts\Start-RnQaSession.ps1 -EnableOcr -EnableAiChat -EnableCareAgent
+   ```
+
+   The script does not start `medicare-ai`; check it with
+   `docker ps --filter name=medicare-ai`. If Metro was already running with
+   other flags, stop it first and start it once with `npm start -- --reset-cache`,
+   because Babel caches the flag values.
+
+In a debug build, a blue "Fast Refresh disconnected" bar can cover the screen
+header, including Back. Press Dismiss first; it is not part of the app.

@@ -17,12 +17,13 @@ MediCare là ứng dụng di động quản lý sức khỏe cho cả gia đình
 
 - **Gia đình và người phụ thuộc:** tạo gia đình, mời thành viên bằng mã hoặc QR, phân quyền chủ hộ, thành viên và hồ sơ "Chỉ xem". Một tài khoản có thể thuộc nhiều gia đình và chuyển nhanh giữa các hồ sơ đang chăm sóc.
 - **Hồ sơ sức khỏe:** thông tin cơ bản, dị ứng, bệnh nền, kết quả khám.
-- **Thuốc:** lịch uống theo tần suất, danh sách liều cần uống trong ngày, ghi nhận đã uống hoặc bỏ liều. Lịch khám có thông báo nhắc trước.
+- **Thuốc:** lịch uống theo tần suất, danh sách liều cần uống trong ngày, ghi nhận đã uống hoặc bỏ liều. Điện thoại tự nhắc khi đến giờ uống, và Trang chủ báo khi có liều quá giờ từ 2 tiếng mà chưa ghi nhận. Lịch khám có thông báo nhắc trước.
 - **Tiêm chủng và tăng trưởng:** kế hoạch tiêm, các mũi đã tiêm, biểu đồ cân nặng và chiều cao.
 - **Đặt khám và tư vấn:** chọn bác sĩ theo chuyên khoa, đặt lịch cho chính mình hoặc cho người thân, nhắn tin trong phòng tư vấn khi bác sĩ đã nhận ca.
 - **Cộng đồng:** nhóm theo chủ đề, bài viết, bình luận, báo cáo vi phạm, và Cẩm nang gồm các bài viết sức khỏe do bác sĩ đăng.
-- **OCR đơn thuốc** (bật bằng cờ tính năng): mô hình nhận dạng chữ của nhóm đọc đơn ngay trên điện thoại Android, người dùng rà và sửa kết quả rồi mới tạo lịch thuốc.
+- **OCR đơn thuốc** (bật bằng cờ tính năng): mô hình nhận dạng chữ của nhóm đọc đơn ngay trên điện thoại Android, ảnh không rời máy. App chỉ mở những ô chưa chắc để người dùng rà, rồi đối chiếu với dị ứng thuốc đã khai và thuốc đang uống trước khi lưu lịch.
 - **AI chat** (bật bằng cờ tính năng) có ba mức đồng ý: không đồng ý (chỉ dùng câu hỏi thường gặp), GENERAL và PROFILE. Ở mức PROFILE, ứng dụng chỉ gửi thuốc, dị ứng, tiêm chủng và tăng trưởng, không gửi họ tên. Máy chủ luôn kiểm tra triệu chứng khẩn cấp và gợi ý đặt khám. AI không chẩn đoán và không kê liều.
+- **Trợ lý chăm sóc** (bật bằng cờ tính năng): trả lời về lịch thuốc và liều chưa ghi nhận, tìm bác sĩ còn chỗ, soạn sẵn phiếu khám hoặc lịch thuốc. Trợ lý chỉ xem những mục người dùng cho phép với từng hồ sơ, và app chỉ lưu hoặc gửi sau khi người dùng bấm xác nhận.
 
 ### Bác sĩ (`DOCTOR`)
 
@@ -51,11 +52,13 @@ Dịch vụ AI không kết nối cơ sở dữ liệu. Nó chỉ nhận đúng 
 | --- | --- |
 | [`apps/mobile-rn`](apps/mobile-rn) | Ứng dụng chính: React Native 0.87, React 19, TypeScript |
 | [`apps/backend`](apps/backend) | REST API: Spring Boot 3.5, Java 17, Flyway, WebSocket/STOMP |
-| [`apps/ai`](apps/ai) | Dịch vụ AI chat: FastAPI, Python 3.12 |
+| [`apps/ai`](apps/ai) | Dịch vụ AI cho chat, trợ lý chăm sóc và tách đơn thuốc: FastAPI, Python 3.12 |
 | [`apps/android-legacy`](apps/android-legacy) | Ứng dụng Kotlin bản cũ, chỉ giữ lại để đối chiếu, không phát triển thêm |
 | [`infra/compose`](infra/compose) | Docker Compose cho môi trường local |
 | [`scripts`](scripts) | Script PowerShell khởi tạo môi trường, chạy migration và smoke test |
-| [`docs`](docs) | Thiết kế AI chat và báo cáo kiểm thử |
+| [`artifacts/ocr`](artifacts/ocr) | Mô hình OCR của nhóm (Git LFS) |
+| [`evals`](evals) | Bộ đo chất lượng OCR, AI chat và trợ lý, kèm báo cáo từng lượt |
+| [`docs`](docs) | Tài liệu thiết kế, số liệu Đồ án 2 và báo cáo kiểm thử |
 
 ## Chạy trên máy local
 
@@ -106,7 +109,7 @@ git lfs pull   # mô hình OCR nằm trong Git LFS
 npm run android
 ```
 
-Bật AI chat và OCR bằng `RN_FEATURE_AI_CHAT_ENABLED=true` và `RN_FEATURE_OCR_ENABLED=true`. Phía backend cũng cần bật cờ tương ứng; AI chat còn cần key của nhà cung cấp. Xem [`docs/ai-chat`](docs/ai-chat/README.md).
+OCR, AI chat và trợ lý chăm sóc mặc định tắt. Cách bật cả app lẫn máy chủ: [RN_LOCAL_RUNBOOK.md, mục "Turning on OCR, AI chat and the care assistant"](RN_LOCAL_RUNBOOK.md#turning-on-ocr-ai-chat-and-the-care-assistant).
 
 ### Tài khoản demo
 
@@ -134,13 +137,18 @@ npm test -- --runInBand
 # Dịch vụ AI, chạy trong apps/ai
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests
+
+# Bộ đo, chạy từ thư mục gốc repo; không gọi AI thật
+python -I -m unittest discover -s evals/tests
 ```
 
-GitHub Actions đang tắt: các workflow giữ đuôi `.disabled` trong `.github/workflows`. Hiện mọi thay đổi được kiểm bằng test local và kiểm thử thủ công trên emulator. Kết quả lượt kiểm thử gần nhất cho cả ba vai trò, ở cỡ chữ 100% và 200%, nằm trong [`docs/RN_FULL_REGRESSION_2026-12-07.md`](docs/RN_FULL_REGRESSION_2026-12-07.md).
+GitHub Actions đang tắt: các workflow giữ đuôi `.disabled` trong `.github/workflows`. Hiện mọi thay đổi được kiểm bằng test local và kiểm thử thủ công trên emulator. Kết quả lượt kiểm thử đầy đủ gần nhất cho cả ba vai trò, ở cỡ chữ 100% và 200%, nằm trong [`docs/RN_FULL_REGRESSION_2026-12-07.md`](docs/RN_FULL_REGRESSION_2026-12-07.md). Chất lượng OCR, AI chat và trợ lý được đo riêng, xem [số liệu Đồ án 2](docs/DA2_RESULTS_2027-01-02.md).
 
 ## Tài liệu
 
 - [Thiết kế quyền riêng tư của AI chat](docs/AI_CHAT_PRIVACY_DESIGN.md) và [tài liệu triển khai AI chat](docs/ai-chat/README.md)
+- [Số liệu Đồ án 2: OCR, trợ lý, AI chat](docs/DA2_RESULTS_2027-01-02.md) và [cách chạy bộ đo](evals/README.md)
+- [Thiết kế trợ lý chăm sóc](docs/superpowers/specs/2026-12-29-care-agent-design.md)
 - [Backend: chạy trực tiếp từ source](apps/backend/README.md)
 - [Ứng dụng RN](apps/mobile-rn/README.md)
 - [Runbook môi trường local](RN_LOCAL_RUNBOOK.md)
