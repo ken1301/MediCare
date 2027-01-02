@@ -34,7 +34,7 @@ import { CareSwitcherButton } from '../components/CareSwitcherButton';
 import { DoseNoticeBar, DoseRow } from '../components/DoseRow';
 import { AVATAR_TEXT_MAX_SCALE } from '../ui/a11y';
 import { formatDisplayDate } from './localCalendarDate';
-import { isDoseLate } from './medicationDose';
+import { isDoseLate, isDoseMissed } from './medicationDose';
 import { useDoseCheckIn } from './useDoseCheckIn';
 
 type HomeScreenProps = {
@@ -188,17 +188,21 @@ function PatientHomeScreen({
     : 'Chưa có hồ sơ sức khỏe';
 
   // Only today's doses of the chosen person can be ticked here.
-  const isTickable = (task: DashboardTask) =>
+  const canRecord = (task: DashboardTask) =>
     canEdit &&
-    day === 'today' &&
     task.type === 'MEDICATION' &&
     task.referenceId != null &&
     Boolean(profileId) &&
     task.profileId === profileId;
+  const isTickable = (task: DashboardTask) =>
+    day === 'today' && canRecord(task);
   const isTaken = (task: DashboardTask) =>
     task.referenceId != null && doses.marks[task.referenceId] === 'TAKEN';
   const todayDoses = todayTasks.filter(task => task.type === 'MEDICATION');
   const dosesLeft = todayDoses.filter(task => !isTaken(task)).length;
+  const missedDoses = todayDoses.filter(
+    task => canRecord(task) && !isTaken(task) && isDoseMissed(task.time),
+  ).length;
   const canScan = Boolean(onScanPrescription && canEdit && profileId);
 
   function taskAction(task: DashboardTask) {
@@ -345,6 +349,25 @@ function PatientHomeScreen({
             </Pressable>
           )}
         </View>
+
+        {missedDoses && !isLoading && !error ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Có ${missedDoses} liều chưa ghi nhận hôm nay. Xem lịch thuốc`}
+            onPress={onOpenMedicine}
+            style={({ pressed }) => [
+              styles.missedCard,
+              { backgroundColor: colors.warningSoft },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Glyph name="warning" color={colors.warning} size={20} />
+            <Text style={[styles.missedText, { color: colors.warning }]}>
+              {`Có ${missedDoses} liều chưa ghi nhận hôm nay`}
+            </Text>
+            <Glyph name="arrowRight" color={colors.warning} size={18} />
+          </Pressable>
+        ) : null}
 
         <View style={styles.todaySection}>
           <View style={styles.sectionHeader}>
@@ -1165,6 +1188,16 @@ const styles = StyleSheet.create({
     columnGap: spacing.sm,
   },
   dosesLeft: typography.bodySmall,
+  missedCard: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  missedText: { ...typography.label, flex: 1 },
   bookingHero: {
     minHeight: 84,
     flexDirection: 'row',

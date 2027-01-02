@@ -212,3 +212,48 @@ it('opens the scanner from Home, and hides it when scanning is off', async () =>
   await renderHome({ onScanPrescription: undefined });
   expect(button('Quét đơn thuốc')).toBeUndefined();
 });
+
+describe('reminder of doses nobody has recorded', () => {
+  const REMINDER = /^Có \d+ liều chưa ghi nhận hôm nay/;
+  const reminder = () =>
+    view.root.findAll(
+      node =>
+        typeof node.type !== 'string' &&
+        REMINDER.test(node.props.accessibilityLabel ?? '') &&
+        typeof node.props.onPress === 'function',
+    )[0];
+  const at = (hour: number, minute = 0) =>
+    jest.setSystemTime(new Date(2026, 11, 30, hour, minute));
+
+  it('appears once a dose is two hours late and opens the schedule', async () => {
+    at(9, 59);
+    await renderHome();
+    expect(reminder()).toBeUndefined();
+    await ReactTestRenderer.act(async () => view.unmount());
+
+    at(10);
+    await renderHome();
+    expect(texts()).toContain('Có 1 liều chưa ghi nhận hôm nay');
+    await press(reminder());
+    expect(handlers.onOpenMedicine).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts only late doses and goes away once they are ticked', async () => {
+    at(22);
+    await renderHome();
+    expect(texts()).toContain('Có 2 liều chưa ghi nhận hôm nay');
+    await press(box('Siro ho'));
+    expect(texts()).toContain('Có 1 liều chưa ghi nhận hôm nay');
+    await press(box('Amoxicillin'));
+    expect(reminder()).toBeUndefined();
+  });
+
+  it.each([
+    ['a view-only profile', { canEdit: false }],
+    ['the whole family', { profileId: null }],
+  ])('stays away for %s', async (_name, props) => {
+    at(22);
+    await renderHome(props);
+    expect(reminder()).toBeUndefined();
+  });
+});
