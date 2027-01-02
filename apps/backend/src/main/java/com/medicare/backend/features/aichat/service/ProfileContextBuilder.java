@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +37,7 @@ import java.util.Objects;
 @Service
 public class ProfileContextBuilder {
 
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int MAX_MEDICATIONS = 50;
     private static final int MAX_VACCINATION_RECORDS = 50;
     private static final int MAX_VACCINATION_DOSES = 100;
@@ -143,14 +145,13 @@ public class ProfileContextBuilder {
     }
 
     private void addMedicationFacts(Long profileId, List<AiChatContextFact> facts) {
-        Page<Medication> page = medicationRepository.findAllByHealthProfileId(
-                profileId,
-                PageRequest.of(0, MAX_MEDICATIONS + 1, Sort.by(Sort.Direction.DESC, "updatedAt")));
-        if (page.hasNext() || page.getNumberOfElements() > MAX_MEDICATIONS) {
+        List<Medication> current = medicationRepository.findCurrentByHealthProfileId(
+                profileId, LocalDate.now(BUSINESS_ZONE));
+        if (current.size() > MAX_MEDICATIONS) {
             throw new AiChatContextLimitException();
         }
         int sequence = 0;
-        for (Medication medication : page.getContent()) {
+        for (Medication medication : current) {
             String value = "name=" + requireBounded(medication.getMedicineName())
                     + "; dosage=" + optionalBounded(medication.getDosage())
                     + "; quantity=" + (medication.getDoseQuantity() == null ? "" : medication.getDoseQuantity())

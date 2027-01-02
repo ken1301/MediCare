@@ -343,6 +343,24 @@ class AgentRunStoreIntegrationTest extends AgentIntegrationTestBase {
     }
 
     @Test
+    void emergencyKeepsTheAttachedPrescriptionForTheNextQuestion() {
+        AgentRunResult emergency = new AgentRunResult(List.of(), true, true, false, List.of());
+        Long scanned = prescription("Hapacol 500");
+
+        AgentRun answered = store.answerEmergency(owner, request(null, scanned), authorize(),
+                key("k1"), "hash", "Khó thở", "Gọi 115", emergency);
+        assertThat(sessions.findById(answered.getSession().getId()).orElseThrow().getAgentPrescriptionDraftId())
+                .isEqualTo(scanned);
+
+        // A prescription that no longer waits must not hold the warning back.
+        drafts.cancel(scanned);
+        AgentRun later = store.answerEmergency(owner, request(null, scanned), authorize(),
+                key("k2"), "hash", "Khó thở", "Gọi 115", emergency);
+        assertThat(later.getStatus()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(sessions.findById(later.getSession().getId()).orElseThrow().getAgentPrescriptionDraftId()).isNull();
+    }
+
+    @Test
     void deletingTheSessionDeletesItsRuns() {
         OpenedRun opened = open("k", null, null);
 

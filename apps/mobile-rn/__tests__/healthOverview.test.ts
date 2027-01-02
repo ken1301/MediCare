@@ -24,23 +24,41 @@ describe('health overview helpers', () => {
   });
 
   it('lists only running medications with the parts that exist', () => {
-    const meds = activeMedications([
-      {
-        id: 1,
-        healthProfileId: 7,
-        medicineName: 'Siro ho',
-        dosage: '5ml',
-        frequency: 'TWICE_DAILY',
-        notes: 'Sau ăn',
-        endDate: '2026-12-12',
-        status: 'ACTIVE',
-      },
-      { id: 2, healthProfileId: 7, medicineName: 'Cũ', status: 'COMPLETED' },
-    ]);
+    const meds = activeMedications(
+      [
+        {
+          id: 1,
+          healthProfileId: 7,
+          medicineName: 'Siro ho',
+          dosage: '5ml',
+          frequency: 'TWICE_DAILY',
+          notes: 'Sau ăn',
+          endDate: '2026-12-12',
+          status: 'ACTIVE',
+        },
+        { id: 2, healthProfileId: 7, medicineName: 'Cũ', status: 'COMPLETED' },
+      ],
+      '2026-12-12',
+    );
     expect(meds.map(med => med.medicineName)).toEqual(['Siro ho']);
     expect(medicationLine(meds[0])).toBe(
       '5ml · 2 lần/ngày · Sau ăn · Đến 12/12',
     );
+  });
+
+  it('leaves out courses whose last day has passed', () => {
+    const course = (id: number, endDate?: string) => ({
+      id,
+      healthProfileId: 7,
+      medicineName: `Thuốc ${id}`,
+      status: 'ACTIVE',
+      endDate,
+    });
+    const meds = activeMedications(
+      [course(1, '2026-12-11'), course(2, '2026-12-12'), course(3)],
+      '2026-12-12',
+    );
+    expect(meds.map(med => med.id)).toEqual([2, 3]);
   });
 
   it('counts given doses and flags the ones coming up', () => {

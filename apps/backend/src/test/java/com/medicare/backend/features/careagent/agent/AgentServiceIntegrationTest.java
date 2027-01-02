@@ -9,6 +9,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.medicare.backend.core.exception.DependencyUnavailableException;
 import com.medicare.backend.core.exception.RateLimitExceededException;
@@ -49,13 +53,20 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 
 /** The real service, background threads, tools and database; only the model, quota and switches are fake. */
-@TestPropertySource(properties =
-        "spring.datasource.url=${test.datasource.url:jdbc:h2:mem:care-agent-api;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}")
+@TestPropertySource(properties = {
+        "app.features.care-agent-enabled=true",
+        "spring.datasource.url=${test.datasource.url:jdbc:h2:mem:care-agent-api;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}"})
+@AutoConfigureMockMvc
 class AgentServiceIntegrationTest extends AgentIntegrationTestBase {
 
     @MockitoBean
@@ -64,6 +75,8 @@ class AgentServiceIntegrationTest extends AgentIntegrationTestBase {
     private AiQuotaService quota;
     @MockitoBean
     private AiChatReadiness readiness;
+    @Autowired
+    private MockMvc mvc;
     @Autowired
     private AgentService service;
     @Autowired
@@ -132,6 +145,33 @@ class AgentServiceIntegrationTest extends AgentIntegrationTestBase {
         assertThat(second.conversationId()).isEqualTo(first.conversationId());
         FamilyRequestContext.clear();
         assertThat(service.get(second.runId()).reply()).isEqualTo("Chào bạn.");
+    }
+
+    @Test
+    void noFamilyIsLeftOnTheThreadForTheNextRequest() throws Exception {
+        Family family = families.saveAndFlush(Family.builder().name("Family").owner(owner).build());
+        members.saveAndFlush(FamilyMember.builder().family(family).user(owner).role(FamilyRole.OWNER).build());
+        profile = profiles.saveAndFlush(HealthProfile.builder()
+                .family(family).fullName("Child").gender(Gender.OTHER).isChild(true).build());
+        FamilyRequestContext.set(family.getId(), FamilyRole.OWNER);
+        consentToAgent(ALL_CATEGORIES);
+        FamilyRequestContext.clear();
+
+        // MockMvc answers on this thread, as Tomcat does on a pooled one.
+        mvc.perform(post("/agent/messages").with(user(owner.getEmail()).roles("USER"))
+                .header("X-Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Tôi khó thở\",\"profileId\":" + profile.getId() + "}"))
+                .andExpect(status().isAccepted());
+
+        assertThat(FamilyRequestContext.getFamilyId()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/agent/runs/1", "/action-drafts/1"})
+    void aFamilyOneIsNotInIsRefused(String path) throws Exception {
+        mvc.perform(get(path).with(user(owner.getEmail()).roles("USER")).header("X-Family-Id", "999999"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

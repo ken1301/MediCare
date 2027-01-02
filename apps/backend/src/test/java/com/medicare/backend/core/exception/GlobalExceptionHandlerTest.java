@@ -176,6 +176,16 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleDuplicate_showsAMessageWrittenForTheUser() {
+        ResponseEntity<ApiResponse<Void>> response = handler.handleDuplicate(
+                DuplicateResourceException.forUser("Đơn này đã được lưu."));
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertEquals("Đơn này đã được lưu.", response.getBody().getMessage());
+    }
+
+    @Test
     void handleDuplicate_usesFixedSafeMessageAndMasksDetails() {
         String sensitiveMessage = "User already exists with email: test@example.com, userId: 101, familyId: FAM202";
         ResponseEntity<ApiResponse<Void>> response = handler.handleDuplicate(

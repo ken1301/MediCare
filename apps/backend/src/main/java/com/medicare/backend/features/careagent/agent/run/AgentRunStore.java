@@ -66,7 +66,7 @@ public class AgentRunStore {
         Optional<AgentRun> found = runs.findByKeyForUpdate(userId, keyHash);
         found.ifPresent(run -> {
             if (!run.getRequestHash().equals(requestHash)) {
-                throw new DuplicateResourceException("Yêu cầu này đã được dùng cho một nội dung khác.");
+                throw DuplicateResourceException.forUser("Yêu cầu này đã được dùng cho một nội dung khác.");
             }
             interruptIfStale(run);
         });
@@ -92,7 +92,7 @@ public class AgentRunStore {
             for (AgentRun running : runs.findBySessionAndStatusForUpdate(session.getId(), AgentRunStatus.RUNNING)) {
                 interruptIfStale(running);
                 if (running.getStatus() == AgentRunStatus.RUNNING) {
-                    throw new DuplicateResourceException("Trợ lý đang trả lời câu trước. Vui lòng đợi một chút.");
+                    throw DuplicateResourceException.forUser("Trợ lý đang trả lời câu trước. Vui lòng đợi một chút.");
                 }
             }
             runs.flush();
@@ -230,6 +230,8 @@ public class AgentRunStore {
         runs.findBySessionAndStatusForUpdate(session.getId(), AgentRunStatus.RUNNING)
                 .forEach(running -> running.finish(AgentRunStatus.CANCELLED, null));
         runs.flush();
+        // The app attaches a scan to the first question only, so it is kept for the next one.
+        findPrescription(user, request).map(ActionDraft::getId).ifPresent(session::setAgentPrescriptionDraftId);
         AgentRun run = runs.saveAndFlush(newRun(user, session, keyHash, requestHash)
                 .status(AgentRunStatus.RUNNING).build());
         saveAnswer(run, session, question, reply, result);
@@ -306,13 +308,16 @@ public class AgentRunStore {
     }
 
     private ActionDraft requirePrescription(User user, AgentMessageRequest request) {
-        return drafts.findById(request.prescriptionDraftId())
+        return findPrescription(user, request).orElseThrow(() -> new BadRequestException(
+                "Đơn thuốc này không còn chờ xác nhận. Vui lòng quét lại đơn."));
+    }
+
+    private Optional<ActionDraft> findPrescription(User user, AgentMessageRequest request) {
+        return Optional.ofNullable(request.prescriptionDraftId()).flatMap(drafts::findById)
                 .filter(draft -> draft.getCreatorUserId().equals(user.getId())
                         && draft.getHealthProfileId().equals(request.profileId())
                         && draft.getType() == ActionDraftType.MEDICATION_BATCH
-                        && draft.statusAt(Instant.now()) == ActionDraftStatus.PENDING)
-                .orElseThrow(() -> new BadRequestException(
-                        "Đơn thuốc này không còn chờ xác nhận. Vui lòng quét lại đơn."));
+                        && draft.statusAt(Instant.now()) == ActionDraftStatus.PENDING);
     }
 
     /** False when the prescription was confirmed meanwhile, so the new draft would save it twice. */

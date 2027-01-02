@@ -30,6 +30,7 @@ import org.springframework.security.access.AccessDeniedException;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -42,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -135,8 +137,8 @@ class ProfileContextBuilderTest {
                 .notes("private medication note")
                 .build();
         medication.setId(130L);
-        when(medicationRepository.findAllByHealthProfileId(eq(13L), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(medication), PageRequest.of(0, 51), 1));
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        when(medicationRepository.findCurrentByHealthProfileId(13L, today)).thenReturn(List.of(medication));
 
         var context = builder.build(profileAuthorization(profile, Set.of(AiChatDataCategory.MEDICATION_SCHEDULE)));
 
@@ -144,7 +146,8 @@ class ProfileContextBuilderTest {
         assertEquals(AiChatDataCategory.MEDICATION_SCHEDULE, context.facts().get(0).category());
         assertTrue(context.facts().get(0).value().contains("Example medicine"));
         assertTrue(!context.facts().get(0).value().contains("private medication note"));
-        verify(medicationRepository).findAllByHealthProfileId(eq(13L), any(Pageable.class));
+        // Courses that ended are not in use and must not reach the chat.
+        verifyNoMoreInteractions(medicationRepository);
         verifyNoInteractions(vaccinationRecordRepository, vaccinationDoseRepository);
     }
 
@@ -163,8 +166,7 @@ class ProfileContextBuilderTest {
         for (int i = 0; i < 51; i++) {
             overLimit.add(medication);
         }
-        when(medicationRepository.findAllByHealthProfileId(eq(14L), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(overLimit, PageRequest.of(0, 51), 51));
+        when(medicationRepository.findCurrentByHealthProfileId(eq(14L), any())).thenReturn(overLimit);
 
         assertThrows(AiChatContextLimitException.class,
                 () -> builder.build(profileAuthorization(profile, Set.of(AiChatDataCategory.MEDICATION_SCHEDULE))));

@@ -247,7 +247,7 @@ public class AgentTurnRunner {
 
         /**
          * The model miscounts weekdays, and a visit on the wrong day is easy to overlook. It is told once only,
-         * because the weekday in the question may be about something else ("bé ngã hôm thứ hai").
+         * because the weekday in the question may be about something else ("nhắc tôi thứ hai uống thuốc").
          */
         private String otherDayThanAsked(Map<String, Object> arguments) {
             Set<DayOfWeek> asked = AskedWeekday.in(question);

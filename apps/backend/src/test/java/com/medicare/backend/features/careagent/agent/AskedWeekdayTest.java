@@ -30,7 +30,18 @@ class AskedWeekdayTest {
             "bác sĩ thứ hai khám sáng thứ tư|WEDNESDAY",
             "đặt khám ngày mai|",
             "uống T3 500mcg|",
-            "đặt khám mùa thu năm nay|"})
+            "đặt khám mùa thu năm nay|",
+            "Bé ngã hôm thứ hai, đặt khám sáng mai|",
+            "be nga hom thu hai, dat kham sang mai|",
+            "Đặt khám sáng mai vì bé ngã hôm thứ hai|",
+            "Bé ngã hôm thứ hai, đặt khám sáng thứ tư|WEDNESDAY",
+            "Thứ sáu tuần trước bé sốt, đặt khám ngày mai|",
+            "chủ nhật vừa rồi bé ho, khám T3|TUESDAY",
+            "Đặt khám hôm thứ hai|MONDAY",
+            "Đặt khám bác sĩ nhi hôm thứ hai|MONDAY",
+            "Hôm thứ hai tới cho bé đi khám|MONDAY",
+            "Hôm thứ hai tuần sau tôi rảnh, đặt khám giúp|MONDAY",
+            "Đặt khám thứ hai rồi nhắc tôi|MONDAY"})
     void namedDaysAreFound(String question, String days) {
         assertThat(AskedWeekday.in(question)).isEqualTo(days == null ? java.util.Set.of()
                 : Arrays.stream(days.split(",")).map(DayOfWeek::valueOf).collect(Collectors.toSet()));

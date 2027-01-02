@@ -385,6 +385,22 @@ it('replaces the previous draft after an edit', async () => {
   expect(create.mock.calls[1][2]).toMatchObject({ replacesDraftId: 5 });
 });
 
+it('prepares a new draft when the one to replace is gone', async () => {
+  const renderer = await render();
+  await type(renderer);
+  await press(renderer, EDIT_1);
+  await write(renderer, 'Liều mỗi lần (thuốc 1)', '2 gói');
+  create.mockClear();
+  create.mockRejectedValueOnce(
+    new ApiError('Không tìm thấy tài nguyên yêu cầu.', 404, '/'),
+  );
+  await press(renderer, 'Xong thuốc 1');
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.calls[0][2]).toMatchObject({ replacesDraftId: 5 });
+  expect(create.mock.calls[1][2]).not.toHaveProperty('replacesDraftId', 5);
+  expect(textOf(renderer)).not.toContain('Không tìm thấy tài nguyên');
+});
+
 it('keeps the result when a card was opened but not changed', async () => {
   const renderer = await render();
   await type(renderer);

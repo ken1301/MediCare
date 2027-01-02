@@ -79,13 +79,20 @@ export function usePrescriptionDraft({
     return exclusive<PrepareResult>(async () => {
       let created: ActionDraft;
       setDraft(null);
-      try {
-        created = await createActionDraft(
+      const create = (replaces?: number) =>
+        createActionDraft(
           accessToken,
           profileId!,
-          { type: 'MEDICATION_BATCH', replacesDraftId, medications },
+          { type: 'MEDICATION_BATCH', replacesDraftId: replaces, medications },
           familyId,
         );
+      try {
+        created = await create(replacesDraftId).catch(cause => {
+          // A draft the server no longer has cannot be replaced.
+          const isGone = cause instanceof ApiError && cause.status === 404;
+          if (!replacesDraftId || !isGone) throw cause;
+          return create();
+        });
       } catch (cause) {
         if (replacesDraftId && isConflict(cause)) {
           const previous = await getActionDraft(

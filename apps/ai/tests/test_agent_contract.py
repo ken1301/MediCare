@@ -171,6 +171,12 @@ class AgentStepTests(unittest.TestCase):
         # Names are never sent, so the model cannot tell whether a name in the question is this person.
         self.assertIn("của hồ sơ đang chọn", agent.AGENT_INSTRUCTIONS)
 
+    def test_signs_that_are_over_or_denied_are_not_an_emergency(self):
+        # "Bé hết khó thở rồi, hôm nay còn uống thuốc gì?" was once answered with a 115 warning only.
+        rule = next(line for line in agent.AGENT_INSTRUCTIONS.split("\n- ") if line.startswith("Dấu hiệu nguy hiểm"))
+        for part in ("đang có", "đã hết", "không có", "needsEmergency=false", "needsDoctor=true", "không rõ"):
+            self.assertIn(part, rule)
+
     def test_pending_booking_reaches_the_model_as_data(self):
         booking = {
             "doctorRef": "doctor_1",

@@ -263,6 +263,39 @@ it('gives up after 75 seconds and cancels', async () => {
   );
 });
 
+it('blames the connection, not the question, when the server cannot be reached', async () => {
+  await mount();
+  await send('Câu hỏi');
+  poll.mockRejectedValue(new TypeError('Network request failed'));
+  await wait(78_000);
+  expect(hook.isRunning).toBe(false);
+  expect(lastTurn()).toMatchObject({
+    error:
+      'Mất kết nối nên chưa nhận được câu trả lời. Kiểm tra mạng rồi thử lại.',
+    canRetry: true,
+  });
+
+  // The server may have finished meanwhile, so the same request is repeated.
+  post.mockResolvedValue(done());
+  await act(async () => hook.retry());
+  expect(post.mock.calls[1].slice(1, 3)).toEqual(
+    post.mock.calls[0].slice(1, 3),
+  );
+  expect(lastTurn().run?.reply).toBe('Hôm nay có 2 lần uống.');
+});
+
+it('counts the time from when the server took the question', async () => {
+  let answer!: (value: AgentRun) => void;
+  post.mockReturnValue(new Promise(resolve => (answer = resolve)));
+  await mount();
+  await send('Câu hỏi');
+  await wait(74_000);
+  await act(async () => answer(run()));
+  await wait(10_000);
+  expect(hook.isRunning).toBe(true);
+  expect(cancel).not.toHaveBeenCalled();
+});
+
 it('keeps the turn when the token is renewed', async () => {
   await mount();
   await send('Hỏi');

@@ -202,7 +202,7 @@ public class ProviderOcrServiceImpl implements OcrService {
     }
 
     private ParsedMedicationDto toParsedMedication(StructuredOcrMedicationItemDto item) {
-        FrequencyMapping frequency = mapFrequency(item.getFrequency());
+        FrequencyMapping frequency = mapFrequency(item);
         return ParsedMedicationDto.builder()
                 .medicineName(joinName(item.getName(), item.getStrength()))
                 .unit(translateForm(item.getForm()))
@@ -259,6 +259,18 @@ public class ProviderOcrServiceImpl implements OcrService {
             case "inhaled" -> "hít";
             default -> null;
         };
+    }
+
+    /** The dose often says when to take it ("Uống 1 viên trước ăn sáng") while the frequency stays empty. */
+    private FrequencyMapping mapFrequency(StructuredOcrMedicationItemDto item) {
+        if (normalizeFrequencySource(item.getFrequency()) == null && item.getDoseInstruction() != null) {
+            Optional<VietnameseFrequency> inDose = VietnameseFrequency.read(item.getDoseInstruction())
+                    .filter(read -> !read.asNeeded());
+            if (inDose.isPresent()) {
+                return mapVietnamese(inDose.get());
+            }
+        }
+        return mapFrequency(item.getFrequency());
     }
 
     private FrequencyMapping mapFrequency(String frequency) {

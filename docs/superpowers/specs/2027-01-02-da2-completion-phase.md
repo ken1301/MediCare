@@ -41,12 +41,15 @@ Chọn cấu hình trên tập kiểm định, chấm tập test sau khi đã kh
 - Thuốc đã qua ngày kết thúc không còn được tính là đang dùng.
 - Lỗi để lại từ A2, A4: báo hết giờ nhầm khi mạng chậm, câu khẩn cấp đầu làm rơi đơn kèm, câu 409 chung chung, mã nháp 404 không tự bỏ.
 
+**02/01/2027:** đã sửa hết các mục trên. Trong lúc đo còn lộ và đã sửa một lỗi mới: yêu cầu tới `/agent` để sót mã gia đình cho yêu cầu kế tiếp, gây 403 ngẫu nhiên. Số đo: `evals/reports/ocr-ai-2027-01-02.md`, `evals/reports/chat-2027-01-02-profile.md`.
+
 ## E3 · Đo bằng AI thật
 
 Chạy một lượt mỗi bộ trên bản cuối: chat 80 câu, đọc đơn 30 đơn, trợ lý 60 nhiệm vụ. Mỗi lượt khoảng 0,01–0,03 USD. Ghi tổng chi phí ở bảng dưới, dừng khi chạm 1 USD.
 
 | Ngày | Bộ | Chi phí (USD) | Cộng dồn |
 | --- | --- | --- | --- |
+| 02/01/2027 | Kiểm bản sửa E2: đọc đơn 2 lượt, chat nhóm hồ sơ 3 lượt, trợ lý nhóm khẩn cấp | 0,023 | 0,023 |
 
 ## E4 · Điện thoại thật
 
