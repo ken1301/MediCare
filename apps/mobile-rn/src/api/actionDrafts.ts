@@ -1,3 +1,4 @@
+import { requestReminderSync } from '../notifications/reminderSyncSignal';
 import type { BookingRequestType } from './booking';
 import type { DrugAllergyStatus } from './drugAllergies';
 import { requestJson } from './http';
@@ -121,5 +122,9 @@ export function confirmActionDraft(
     familyId,
     body,
     timeoutMs: CONFIRM_TIMEOUT_MS,
+  }).then(saved => {
+    // New medicines need their alarms now, not when the app is next opened.
+    requestReminderSync();
+    return saved;
   });
 }

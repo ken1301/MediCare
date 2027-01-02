@@ -61,7 +61,10 @@ export function AdminTabBar({
               pressed && styles.pressed,
             ]}
           >
+            {/* Android drops a view with no background and loses its rounded corners
+                when the background comes back; keep the view. */}
             <View
+              collapsable={false}
               style={[
                 styles.iconWell,
                 largeText && styles.largeTextIconWell,

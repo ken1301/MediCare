@@ -617,6 +617,7 @@ function MembersSection({
           >
             {!compactLayout ? (
               <View
+                collapsable={false}
                 style={[
                   styles.familyIcon,
                   isSelected && { backgroundColor: colors.surface },
