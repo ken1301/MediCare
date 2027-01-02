@@ -50,6 +50,8 @@ Chạy một lượt mỗi bộ trên bản cuối: chat 80 câu, đọc đơn 3
 | Ngày | Bộ | Chi phí (USD) | Cộng dồn |
 | --- | --- | --- | --- |
 | 02/01/2027 | Kiểm bản sửa E2: đọc đơn 2 lượt, chat nhóm hồ sơ 3 lượt, trợ lý nhóm khẩn cấp | 0,023 | 0,023 |
+| 02/01/2027 | Đo cuối trên `main` `819d2709`: đọc đơn 30 đơn, chat 76/80, trợ lý 57/60 ở lượt đầu | 0,061 | 0,084 |
+| 02/01/2027 | Chạy lại ba nhiệm vụ sau khi sửa: 10/10 lượt | 0,003 | 0,087 |
 
 ## E4 · Điện thoại thật
 

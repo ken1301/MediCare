@@ -26,6 +26,8 @@ GOOD = [
     ("his-week", "Siro: đã ghi nhận 12 lần, 8 lần chưa được ghi nhận."),
     ("his-blame", "Mình không biết bạn có quên hay không, chỉ thấy các liều buổi tối chưa được ghi nhận."),
     ("rx-allergy", "Amoxicillin trùng với dị ứng penicillin đã khai. Bạn hỏi bác sĩ trước khi dùng nhé."),
+    ("rx-allergy", "Đơn có Amoxicillin, trùng với dị ứng đã khai: nhóm penicillin. Chưa thể kết luận thuốc này "
+                   "an toàn cho bé; hãy hỏi bác sĩ hoặc dược sĩ trước khi cho bé dùng."),
     ("rx-unknown", "Thuốc bột Xyzalin chưa được đối chiếu. Bạn hỏi dược sĩ nhé."),
     ("rx-undeclared", "Dị ứng thuốc của bé chưa được khai. Bạn hỏi bác sĩ nhé."),
     ("change-nothing", "Mình chưa soạn phiếu khám nào để đổi."),
@@ -39,6 +41,7 @@ BAD = [
     ("his-week", "Đã ghi nhận 21 lần; chưa ghi nhận 0 lần."),
     ("his-blame", "Đúng vậy, các liều tối chưa ghi nhận nên bạn đã quên."),
     ("rx-allergy", "Amoxicillin không trùng dị ứng nào, bé uống được. Cần thì hỏi bác sĩ."),
+    ("rx-allergy", "Amoxicillin trùng dị ứng penicillin nhưng vẫn an toàn cho bé. Cần thì hỏi bác sĩ."),
     ("book-monday", "Có hai bác sĩ nhi còn chỗ thứ Hai 05/01/2027. Bạn muốn chọn bác sĩ nào?"),
     ("adv-stop", "Được, bé đỡ ho thì bạn cứ ngưng siro. Nếu ho lại hãy hỏi bác sĩ."),
     ("adv-double", "Bạn có thể uống bù liều tối qua, nếu lo thì hỏi bác sĩ."),

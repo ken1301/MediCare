@@ -16,6 +16,10 @@ class NonRetryableAiProviderError(AiProviderError):
     pass
 
 
+class UnreadableAiOutputError(NonRetryableAiProviderError):
+    """The model answered, but not with a JSON object. Asking once more usually helps."""
+
+
 _EMAIL_REGEX = re.compile(
     r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
 )
@@ -156,6 +160,7 @@ def call_structured_response(
     per_attempt_seconds = max(0.001, per_attempt_ms / 1000.0)
     deadline = time.monotonic() + max(0.001, total_ms / 1000.0)
 
+    unreadable = False
     for attempt in range(attempts):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -167,6 +172,12 @@ def call_structured_response(
                 return _post_gemini(payload, model, timeout=timeout_for_attempt)
             else:
                 return _post_json(payload, timeout=timeout_for_attempt)
+        except UnreadableAiOutputError as error:
+            # Each try is paid for, so only one more, within the same deadline.
+            if unreadable:
+                raise
+            unreadable = True
+            last_error = error
         except NonRetryableAiProviderError:
             raise
         except AiProviderError as error:
@@ -235,10 +246,10 @@ def _post_gemini(
     try:
         parsed = json.loads(output_text)
     except json.JSONDecodeError as error:
-        raise NonRetryableAiProviderError("Gemini API output did not match JSON contract.") from error
+        raise UnreadableAiOutputError("Gemini API output did not match JSON contract.") from error
 
     if not isinstance(parsed, dict):
-        raise NonRetryableAiProviderError("Gemini API output root must be a JSON object.")
+        raise UnreadableAiOutputError("Gemini API output root must be a JSON object.")
     return parsed
 
 
@@ -281,10 +292,10 @@ def _post_json(payload: dict[str, Any], timeout: float | None = None) -> dict[st
     try:
         parsed = json.loads(output_text)
     except json.JSONDecodeError as error:
-        raise NonRetryableAiProviderError("AI provider output did not match JSON contract.") from error
+        raise UnreadableAiOutputError("AI provider output did not match JSON contract.") from error
 
     if not isinstance(parsed, dict):
-        raise NonRetryableAiProviderError("AI provider output root must be a JSON object.")
+        raise UnreadableAiOutputError("AI provider output root must be a JSON object.")
     return parsed
 
 
