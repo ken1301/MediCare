@@ -128,7 +128,9 @@ const STRENGTH = /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|g|ml|iu|ui|%)\b/;
  * device. Nothing is sent anywhere; the user reviews every card before saving.
  */
 export function parsePrescriptionText(rawText: string): OcrDraft[] {
-  const lines = splitMergedItems(toLines(zeroForLetterO(rawText)));
+  const read = toLines(zeroForLetterO(rawText));
+  const restored = restoreItemDots(read);
+  const lines = splitMergedItems(restored);
   const blocks: { name: string; instructions: string[] }[] = [];
   let sharedDuration: number | undefined;
   // "Dùng 5 ngày." right after the last medicine usually covers the whole
@@ -136,16 +138,19 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
   let trailingDuration: number | undefined;
   // Lines after a footer ("Lời dặn", "Bác sĩ") no longer belong to a medicine.
   let open = false;
-  const numbered = lines.some(line => itemNumber(line.folded) !== null);
+  // One number without a dot is weak evidence that every medicine has one.
+  const numbered =
+    read.some(line => itemNumber(line.folded) !== null) ||
+    restored.filter(line => itemNumber(line.folded) !== null).length > 1;
 
   for (const line of lines) {
     if (FORM_LINE.test(line.folded)) {
       open = false;
       continue;
     }
-    const startsItem = numbered
-      ? itemNumber(line.folded) !== null
-      : looksLikeMedicineName(line.folded);
+    const startsItem =
+      itemNumber(line.folded) !== null ||
+      (!numbered && looksLikeMedicineName(line.folded));
     if (startsItem) {
       blocks.push({ name: line.text, instructions: [] });
       open = true;
@@ -898,6 +903,45 @@ function splitMergedItems(lines: Line[]): Line[] {
     out.push(current);
   }
   return out;
+}
+
+/** "2 viên", "5 ml": an amount, so the number before it is not an item number. */
+const AMOUNT_UNIT = new RegExp(
+  `^(?:${PACK_UNITS}|giot|nhat|thia|muong|phut|gio|tuan|thang|lan|buoi)\\b`,
+);
+
+/**
+ * OCR often loses the dot of "2. Galvus 50mg". Put it back when the number
+ * follows on from the item before and a medicine with its strength comes next;
+ * otherwise that medicine would vanish into the instruction above it.
+ */
+function restoreItemDots(lines: Line[]): Line[] {
+  let last = 0;
+  return lines.map(line => {
+    const dotted = itemNumber(line.folded);
+    if (dotted !== null) {
+      last = dotted;
+      return line;
+    }
+    const match = /^(\d{1,2})\s*(?=[a-z]{3})/.exec(line.folded);
+    if (!match) {
+      return line;
+    }
+    const number = Number(match[1]);
+    const rest = line.folded.slice(match[0].length);
+    // One item in between may have been unreadable.
+    if (
+      number <= last ||
+      number > last + 2 ||
+      AMOUNT_UNIT.test(rest) ||
+      !looksLikeMedicineName(rest)
+    ) {
+      return line;
+    }
+    last = number;
+    const text = `${number}. ${line.text.slice(match[0].length)}`;
+    return { text, folded: fold(text) };
+  });
 }
 
 function itemNumber(folded: string) {

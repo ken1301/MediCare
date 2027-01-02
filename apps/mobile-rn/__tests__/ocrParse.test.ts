@@ -820,3 +820,67 @@ it('reads an as-needed dose when OCR doubles a letter of "sốt"', () => {
   expect(draft.asNeeded).toBe(true);
   expect(draft.needsReview).toBe(false);
 });
+
+describe('item numbers that lost their dot', () => {
+  const names = (text: string) =>
+    parsePrescriptionText(text).map(draft => draft.medicineName);
+
+  it('reads every medicine when no number has a dot', () => {
+    const drafts = parsePrescriptionText(
+      [
+        '1 Ezetrol 10mg  225 viên',
+        'Uống 3 viên x 3 lần/ngày, khi no',
+        '2 Lipanthyl 200mg  75 viên',
+        'Ngày uống 3 lần, mỗi lần 1 viên, khi no',
+      ].join('\n'),
+    );
+    expect(drafts).toMatchObject([
+      { medicineName: 'Ezetrol 10mg', doseQuantity: 3, timesPerDay: 3 },
+      { medicineName: 'Lipanthyl 200mg', doseQuantity: 1, timesPerDay: 3 },
+    ]);
+  });
+
+  it('does not hide a medicine inside the one before it', () => {
+    const drafts = parsePrescriptionText(
+      [
+        '1. Jardiance 25mg  92 viên',
+        'Ngày uống 2 lần, mỗi lần 2 viên',
+        '2 Galvus 50mg  92 viên',
+        'Ngày uống 4 lần, mỗi lần 1 viên',
+      ].join('\n'),
+    );
+    expect(drafts).toMatchObject([
+      { medicineName: 'Jardiance 25mg', doseQuantity: 2, timesPerDay: 2 },
+      { medicineName: 'Galvus 50mg', doseQuantity: 1, timesPerDay: 4 },
+    ]);
+    expect(drafts[0].notes).not.toContain('Galvus');
+  });
+
+  it('reads a number stuck to the name', () => {
+    expect(names('1Zoloft 50mg  90 viên\nNgày uống 1 lần')).toEqual([
+      'Zoloft 50mg',
+    ]);
+  });
+
+  it('goes on after an item whose line could not be read', () => {
+    expect(
+      names('1. Pariet 20mg\nNgày 1 lần\n3 Flagyl 250mg\nNgày 2 lần'),
+    ).toEqual(['Pariet 20mg', 'Flagyl 250mg']);
+  });
+
+  it('keeps medicines without any number beside a numbered one', () => {
+    expect(
+      names('1 Aldactone 25mg\nNgày 1 lần\nStilnox 10mg\nNgày 1 lần'),
+    ).toEqual(['Aldactone 25mg', 'Stilnox 10mg']);
+  });
+
+  it.each([
+    '2 viên Paracetamol 500mg khi sốt',
+    '2 ống 5ml mỗi ngày',
+    '2 lần mỗi ngày, mỗi lần 5ml',
+    '2g hòa với 100ml nước',
+    '30 phút sau ăn uống 5ml',
+  ])('does not take the amount in "%s" for an item number', line => {
+    expect(names(`1. Augmentin 625mg\n${line}`)).toEqual(['Augmentin 625mg']);
+  });
+});
