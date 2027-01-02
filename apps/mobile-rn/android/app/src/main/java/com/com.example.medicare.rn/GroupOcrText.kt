@@ -12,6 +12,7 @@ class DecodedLine(val text: String, val confidence: Float)
 
 /** Reads one line from per-step class probabilities; class 0 means "no character". */
 fun decodeLine(steps: Array<FloatArray>, characters: List<String>): DecodedLine {
+  require(steps.all { it.size == characters.size }) { "The dictionary does not belong to this model" }
   val text = StringBuilder()
   var previous = 0
   var total = 0f

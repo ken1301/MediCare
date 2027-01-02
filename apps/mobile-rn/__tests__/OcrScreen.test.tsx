@@ -42,7 +42,7 @@ function scanResult(
     text,
     imageUri: null,
     lineCount: text.split('\n').length,
-    meanConfidence: 0.9,
+    meanConfidence: 0.98,
     blurScore: 200,
     ...overrides,
   };

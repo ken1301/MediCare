@@ -113,6 +113,23 @@ const UNIT_WORDS: [RegExp, MedicineUnit, string][] = [
 
 const PACK_UNITS = 'vien nang|vien|goi|chai|lo|ong|tuyp|hop|vi|mieng|binh';
 
+const PACK_COUNT_LINE = new RegExp(
+  `^(sl\\b|so luong\\b)?\\s*[:.]?\\s*(\\d{1,4})\\s*(?:${PACK_UNITS})\\s*\\.?$`,
+);
+
+/**
+ * "SL: 34 viên" on its own line is how many were handed out. Without the label
+ * it only counts right below the name, and never for a number small enough to
+ * be a dose.
+ */
+function isPackCount(folded: string, isBelowName: boolean) {
+  const match = PACK_COUNT_LINE.exec(folded.trim());
+  return (
+    match !== null &&
+    (match[1] !== undefined || (isBelowName && Number(match[2]) >= 5))
+  );
+}
+
 /** Lines that belong to the prescription form, not to a medicine. */
 const FORM_LINE =
   /^(ho (va )?ten|ten benh nhan|tuoi|nam sinh|ngay sinh|gioi tinh|dia chi|dien thoai|sdt|so dien thoai|chan doan|ma (so|bn|the|benh)|bhyt|so the|benh vien|phong kham|khoa|don thuoc|toa thuoc|stt|ten thuoc|bac si|bs\.?|y si|loi dan|tai kham|ky ten|nguoi ke don|cong khoan|tong|ngay \d+ thang|can nang|mach|huyet ap|nhiet do)\b/;
@@ -167,6 +184,9 @@ export function parsePrescriptionText(rawText: string): OcrDraft[] {
     }
     if (open) {
       const current = blocks[blocks.length - 1];
+      if (isPackCount(line.folded, current.instructions.length === 0)) {
+        continue;
+      }
       trailingDuration =
         standalone !== undefined && current.instructions.length > 0
           ? standalone

@@ -11,7 +11,6 @@ describe('babel inline environment variables', () => {
     expect(plugin[1].include).toEqual(
       expect.arrayContaining([
         'RN_FEATURE_OCR_ENABLED',
-        'RN_FEATURE_OCR_GROUP_MODEL_ENABLED',
         'RN_FEATURE_AI_CHAT_ENABLED',
         'RN_FEATURE_AI_AGENT_ENABLED',
       ]),

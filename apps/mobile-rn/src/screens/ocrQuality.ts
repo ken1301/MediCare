@@ -7,13 +7,14 @@ export type ScanQuality =
   | 'low_confidence';
 
 /**
- * Starting thresholds from the design; tuned against real photos in the
- * emulator and phone run (see the note in __tests__/ocrQuality.test.ts).
+ * minConfidence belongs to our own OCR model: on generated hard photos 0.94
+ * caught about 60% of badly read pages and no page that was read fully right.
+ * Measure it again when the model changes.
  */
 export const OCR_QUALITY_THRESHOLDS = {
   blur: 60,
   minLines: 3,
-  minConfidence: 0.6,
+  minConfidence: 0.94,
 } as const;
 
 /** Missing measurements (null) never count against the photo. */

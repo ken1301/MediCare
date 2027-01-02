@@ -95,7 +95,7 @@ android {
 
     namespace "com.example.medicare.rn"
     sourceSets {
-        // The project's own OCR models. Without them a scan uses ML Kit.
+        // The project's own OCR models, the only reader of prescriptions.
         main.assets.srcDirs += "${rootDir}/../../../artifacts/ocr/app"
     }
     defaultConfig {
@@ -141,10 +141,19 @@ android {
     }
 }
 
+// Without `git lfs pull` the models are small text pointers and every scan would fail.
+def ocrModels = fileTree("${rootDir}/../../../artifacts/ocr/app/ocr") { include "*.onnx" }
+tasks.named("preBuild") {
+    doFirst {
+        if (ocrModels.files.size() != 2 || ocrModels.files.any { it.length() < 1_000_000 }) {
+            throw new GradleException("OCR models are missing in artifacts/ocr/app/ocr. Run: git lfs pull")
+        }
+    }
+}
+
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     testImplementation("junit:junit:4.13.2")
 

@@ -1,10 +1,13 @@
 package com.example.medicare.rn
 
+import java.io.File
+import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,5 +74,22 @@ class GroupOcrTextTest {
     assertEquals("", line.text)
     assertEquals(0f, line.confidence)
     assertEquals(0.8f, decodeLine(steps(0, 1, 2), characters).confidence, 0.001f)
+  }
+
+  @Test
+  fun refusesADictionaryOfAnotherModel() {
+    assertThrows(IllegalArgumentException::class.java) {
+      decodeLine(arrayOf(floatArrayOf(0.1f, 0.8f, 0.1f)), listOf("", "a"))
+    }
+  }
+
+  @Test
+  fun bundledDictionaryCanWriteEveryVietnameseLetter() {
+    val characters = File("../../../../artifacts/ocr/app/ocr/vaipe_vietnamese_dict.txt").readLines()
+    assertEquals(characters.size, characters.toSet().size)
+    val marks = listOf("", "\u0300", "\u0301", "\u0303", "\u0309", "\u0323")
+    val letters = "aăâeêioôơuưy".flatMap { v -> marks.map { Normalizer.normalize(v + it, Normalizer.Form.NFC) } } + "đ"
+    val missing = (letters + letters.map { it.uppercase() }).filter { it !in characters }
+    assertEquals(emptyList<String>(), missing)
   }
 }

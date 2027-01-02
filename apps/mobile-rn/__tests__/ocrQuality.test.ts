@@ -6,18 +6,24 @@ import {
 describe('assessScanQuality', () => {
   it('flags a blurry photo first', () =>
     expect(
-      assessScanQuality({ blurScore: 40, lineCount: 1, meanConfidence: 0.3 }),
+      assessScanQuality({ blurScore: 40, lineCount: 1, meanConfidence: 0.8 }),
     ).toBe('blurry'));
 
   it('flags too little text', () =>
     expect(
-      assessScanQuality({ blurScore: 200, lineCount: 2, meanConfidence: 0.9 }),
+      assessScanQuality({ blurScore: 200, lineCount: 2, meanConfidence: 0.98 }),
     ).toBe('too_little_text'));
 
   it('flags low confidence', () =>
     expect(
-      assessScanQuality({ blurScore: 200, lineCount: 8, meanConfidence: 0.5 }),
+      assessScanQuality({ blurScore: 200, lineCount: 8, meanConfidence: 0.92 }),
     ).toBe('low_confidence'));
+
+  // Our model scores a page it read fully right 0.95 or more.
+  it('accepts the confidence of a well read page', () =>
+    expect(
+      assessScanQuality({ blurScore: 200, lineCount: 8, meanConfidence: 0.95 }),
+    ).toBe('ok'));
 
   it('ignores missing measurements', () =>
     expect(

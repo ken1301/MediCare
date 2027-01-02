@@ -1,18 +1,8 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { scanPrescriptionText } from '../src/native/ocrScanner';
 
-const mockRuntime = { OCR_GROUP_MODEL_ENABLED: false };
-jest.mock('../src/config/runtime', () => ({
-  get OCR_GROUP_MODEL_ENABLED() {
-    return mockRuntime.OCR_GROUP_MODEL_ENABLED;
-  },
-}));
-
 describe('native OCR scanner boundary', () => {
-  const nativeScanner: {
-    scan: jest.Mock;
-    scanWithGroupModel?: jest.Mock;
-  } = { scan: jest.fn() };
+  const nativeScanner = { scan: jest.fn() };
   const originalPlatform = Platform.OS;
 
   beforeEach(() => {
@@ -26,8 +16,6 @@ describe('native OCR scanner boundary', () => {
       value: 'android',
     });
     nativeScanner.scan.mockReset();
-    nativeScanner.scanWithGroupModel = jest.fn();
-    mockRuntime.OCR_GROUP_MODEL_ENABLED = false;
   });
 
   afterEach(() => {
@@ -98,35 +86,14 @@ describe('native OCR scanner boundary', () => {
     expect(nativeScanner.scan).toHaveBeenCalledWith('gallery');
   });
 
-  it('reads with ML Kit unless the group model is switched on', async () => {
-    nativeScanner.scan.mockResolvedValue({ text: 'Vitamin D' });
+  it('passes on the message when the photo cannot be read', async () => {
+    nativeScanner.scan.mockRejectedValue(
+      new Error('Không thể nhận dạng chữ trong ảnh.'),
+    );
 
-    await scanPrescriptionText('gallery');
-
-    expect(nativeScanner.scan).toHaveBeenCalledWith('gallery');
-    expect(nativeScanner.scanWithGroupModel).not.toHaveBeenCalled();
-  });
-
-  it('reads with the group model when it is switched on', async () => {
-    mockRuntime.OCR_GROUP_MODEL_ENABLED = true;
-    nativeScanner.scanWithGroupModel!.mockResolvedValue({ text: 'Vitamin D' });
-
-    await expect(scanPrescriptionText('gallery')).resolves.toMatchObject({
-      text: 'Vitamin D',
-    });
-
-    expect(nativeScanner.scanWithGroupModel).toHaveBeenCalledWith('gallery');
-    expect(nativeScanner.scan).not.toHaveBeenCalled();
-  });
-
-  it('falls back to ML Kit on a build without the group model', async () => {
-    mockRuntime.OCR_GROUP_MODEL_ENABLED = true;
-    nativeScanner.scanWithGroupModel = undefined;
-    nativeScanner.scan.mockResolvedValue({ text: 'Vitamin D' });
-
-    await scanPrescriptionText('gallery');
-
-    expect(nativeScanner.scan).toHaveBeenCalledWith('gallery');
+    await expect(scanPrescriptionText('gallery')).rejects.toThrow(
+      'Không thể nhận dạng chữ trong ảnh.',
+    );
   });
 
   it('wraps the plain text an older native build returns', async () => {

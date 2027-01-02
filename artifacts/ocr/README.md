@@ -12,11 +12,13 @@ These files are recognition-only ONNX artifacts. The Android integration must pr
 
 `app/ocr/` is packed into the APK as assets and read by `GroupOcrEngine.kt`:
 
-- `vaipe_rec48.onnx`: the recognizer after four rounds of fine-tuning, one model for every line length, input `[N,3,48,W]`. Lines are straightened from the detector's four corners without extra padding, resized to height 48 at their own aspect ratio (at most 1280 wide) and padded with zeros to a multiple of 32, at least 320.
+- `vaipe_rec48.onnx`: the recognizer after five rounds of fine-tuning, one model for every line length, input `[N,3,48,W]`, 231 output classes. Lines are straightened from the detector's four corners without extra padding, resized to height 48 at their own aspect ratio (at most 1280 wide) and padded with zeros to a multiple of 32, at least 320.
 - `ppocrv5_mobile_det.onnx`: PaddleOCR's stock PP-OCRv5_mobile_det detector (Apache-2.0), converted with paddle2onnx 2.1.0.
-- `vaipe_vietnamese_dict.txt`: the same dictionary as below.
+- `vaipe_vietnamese_dict.txt`: the dictionary for this model: the 176 entries below, in the same order, plus 53 characters the older models could not write. It must stay paired with `vaipe_rec48.onnx`.
 
-It is off by default (`RN_FEATURE_OCR_GROUP_MODEL_ENABLED`). Results: `evals/reports/ocr-hard-photos-2027-01-02.md` (current model), `evals/reports/ocr-vaipe-finetune-2027-01-02.md` and `evals/reports/ocr-group-model-android-2027-01-02.md` (round 3). The two models below are the earlier versions, kept for comparison.
+Round five learned from B-MOD (non-commercial research) and VinText (research and education only, no redistribution). Their images are not in this repository. Use this model for research and coursework only; review both licences before any commercial release.
+
+It is the app's only OCR engine on Android: ML Kit was removed on 2027-01-02. Scanning itself is still switched on with `RN_FEATURE_OCR_ENABLED`. The models are Git LFS files; the build stops when they are only pointers. Results: `evals/reports/ocr-real-photos-2027-01-02.md` (current model), `evals/reports/ocr-hard-photos-2027-01-02.md` (round 4), `evals/reports/ocr-vaipe-finetune-2027-01-02.md` and `evals/reports/ocr-group-model-android-2027-01-02.md` (round 3). The two models below are the earlier versions, kept for comparison.
 
 ## Routing prototype
 
@@ -49,4 +51,4 @@ To inspect one batch before training:
 python scripts/ocr/diagnose_wide_ctc.py --paddleocr-src "D:\path\to\PaddleOCR" --config "ocr-spike\recognizer_wide.local.yml" --device gpu
 ```
 
-Latency and memory on a real phone, real camera photos and the VAIPE-P licensing review remain open. Keep ML Kit as the app's default OCR engine until those checks pass.
+Latency and memory on a real phone, real camera photos of prescriptions and the VAIPE-P licensing review remain open.

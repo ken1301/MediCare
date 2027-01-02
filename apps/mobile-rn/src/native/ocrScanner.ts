@@ -1,5 +1,4 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
-import { OCR_GROUP_MODEL_ENABLED } from '../config/runtime';
 
 export type ScanResult = {
   text: string;
@@ -17,14 +16,10 @@ type NativeScanResult = {
   blurScore?: number | null;
 };
 
-type NativeScan = (
-  source: 'camera' | 'gallery',
-) => Promise<NativeScanResult | string | null>;
-
 type OcrScannerModule = {
-  scan: NativeScan;
-  /** Missing on builds made before the group model was added. */
-  scanWithGroupModel?: NativeScan;
+  scan: (
+    source: 'camera' | 'gallery',
+  ) => Promise<NativeScanResult | string | null>;
 };
 
 function countLines(text: string) {
@@ -82,9 +77,6 @@ export async function scanPrescriptionText(
   if (!nativeScanner) {
     throw new Error('Tính năng OCR native chưa sẵn sàng trên bản build này.');
   }
-  const result =
-    OCR_GROUP_MODEL_ENABLED && nativeScanner.scanWithGroupModel
-      ? await nativeScanner.scanWithGroupModel(source)
-      : await nativeScanner.scan(source);
+  const result = await nativeScanner.scan(source);
   return result === null || result === undefined ? null : toScanResult(result);
 }
