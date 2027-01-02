@@ -104,6 +104,14 @@ class ProviderClientTest(unittest.TestCase):
         self.assertEqual(sleep.call_count, 2)
 
 
+def _openai_answer(text, kind="output_text"):
+    response = _Response()
+    response.read = lambda: json.dumps({
+        "output": [{"content": [{"type": kind, "text" if kind == "output_text" else "refusal": text}]}]
+    }).encode("utf-8")
+    return response
+
+
 class ProviderRetryContractTest(unittest.TestCase):
     @staticmethod
     def _settings(**overrides):
@@ -184,6 +192,35 @@ class ProviderRetryContractTest(unittest.TestCase):
 
         self.assertEqual(urlopen.call_count, 1)
         sleep.assert_not_called()
+
+    def _call_openai(self, *responses, **overrides):
+        settings = self._settings(ai_provider="openai", ai_openai_zdr_approved=True, **overrides)
+        with patch.object(provider_client, "settings", settings), patch(
+            "provider_client.urllib.request.urlopen", side_effect=responses
+        ) as urlopen, patch("provider_client.time.sleep"):
+            try:
+                return self._call(), urlopen.call_count
+            except provider_client.AiProviderError as error:
+                return error, urlopen.call_count
+
+    def test_an_unreadable_answer_is_asked_for_once_more(self):
+        for unreadable in ('{"ok": tr', "[1]"):
+            result, calls = self._call_openai(_openai_answer(unreadable), _openai_answer('{"ok": true}'))
+            self.assertEqual((result, calls), ({"ok": True}, 2), unreadable)
+
+    def test_a_second_unreadable_answer_gives_up(self):
+        result, calls = self._call_openai(*[_openai_answer('{"secret": tr')] * 3)
+        self.assertIsInstance(result, provider_client.AiProviderError)
+        self.assertNotIn("secret", str(result))
+        self.assertEqual(calls, 2)
+
+    def test_an_unreadable_answer_respects_the_retry_setting(self):
+        self.assertEqual(self._call_openai(*[_openai_answer("{")] * 2, ai_provider_max_retries=0)[1], 1)
+
+    def test_a_refusal_is_not_asked_again(self):
+        result, calls = self._call_openai(*[_openai_answer("no", kind="refusal")] * 2)
+        self.assertIsInstance(result, provider_client.NonRetryableAiProviderError)
+        self.assertEqual(calls, 1)
 
     def test_connection_error_retries_then_succeeds(self):
         with patch.object(provider_client, "settings", self._settings()), patch(

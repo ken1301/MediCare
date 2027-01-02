@@ -82,10 +82,7 @@ class DoctorSlotsTool implements AgentTool {
             row.put("facility", facility);
             row.put("openShifts", shifts);
             rows.add(row);
-            Map<String, Object> first = shifts.get(0);
-            spoken.add(ref + " (" + doctor.getSpecialty() + ", " + facility + ") còn chỗ "
-                    + ("MORNING".equals(first.get("shift")) ? "sáng " : "chiều ")
-                    + AgentDates.spoken(LocalDate.parse((String) first.get("date"))));
+            spoken.add(ref + " (" + doctor.getSpecialty() + ", " + facility + ") còn chỗ " + spoken(shifts));
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -122,6 +119,18 @@ class DoctorSlotsTool implements AgentTool {
             }
         }
         return shifts;
+    }
+
+    /** "sáng và chiều 07/01/2027, sáng 08/01/2027" */
+    private static String spoken(List<Map<String, Object>> shifts) {
+        Map<String, String> byDate = new LinkedHashMap<>();
+        for (Map<String, Object> shift : shifts) {
+            byDate.merge((String) shift.get("date"), "MORNING".equals(shift.get("shift")) ? "sáng" : "chiều",
+                    (morning, afternoon) -> morning + " và " + afternoon);
+        }
+        return byDate.entrySet().stream()
+                .map(day -> day.getValue() + " " + AgentDates.spoken(LocalDate.parse(day.getKey())))
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static Map<String, Object> shift(LocalDate date, String shift) {

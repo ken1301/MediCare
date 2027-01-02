@@ -232,6 +232,18 @@ class AgentToolsIntegrationTest extends AgentToolTestBase {
     }
 
     @Test
+    void theSummaryNamesEveryOpenShift() {
+        String specialty = "Nhi " + unique();
+        doctor("Lê Thị Kín", specialty, "Cơ sở A");
+        LocalDate day = AgentDates.today().plusDays(1);
+
+        // Shown to the user as it is when the model's next step fails.
+        assertThat(run(ALL, "find_doctor_slots", slots(specialty)).plainSummary())
+                .contains("còn chỗ sáng và chiều " + AgentDates.spoken(day) + ", sáng và chiều "
+                        + AgentDates.spoken(day.plusDays(1)));
+    }
+
+    @Test
     void doctorRefsStayStableAcrossRuns() {
         String specialty = "Tim mạch " + unique();
         User first = doctor("First", specialty, "Cơ sở A");
