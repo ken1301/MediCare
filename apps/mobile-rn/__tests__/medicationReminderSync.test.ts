@@ -20,6 +20,7 @@ const family = jest.requireMock('../src/api/family');
 const http = jest.requireMock('../src/api/http');
 const native = jest.requireMock('../src/native/medicationReminders');
 
+import { confirmActionDraft } from '../src/api/actionDrafts';
 import { updateMedication } from '../src/api/medication';
 import {
   clearMedicationReminderPlan,
@@ -269,4 +270,26 @@ it('asks for a new sync after a schedule is saved', async () => {
   unsubscribe();
 
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it('asks for a new sync after a checked prescription is saved', async () => {
+  const listener = jest.fn();
+  const unsubscribe = subscribeReminderSync(listener);
+  http.requestJson.mockResolvedValue({ id: 5, type: 'MEDICATION_BATCH' });
+
+  await confirmActionDraft('token', 5, { acceptedCheckHash: 'h' }, 3);
+  unsubscribe();
+
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the reminders when a prescription could not be saved', async () => {
+  const listener = jest.fn();
+  const unsubscribe = subscribeReminderSync(listener);
+  http.requestJson.mockRejectedValue(new Error('offline'));
+
+  await expect(confirmActionDraft('token', 5, {}, 3)).rejects.toThrow();
+  unsubscribe();
+
+  expect(listener).not.toHaveBeenCalled();
 });

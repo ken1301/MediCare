@@ -53,10 +53,29 @@ Chạy một lượt mỗi bộ trên bản cuối: chat 80 câu, đọc đơn 3
 | 02/01/2027 | Đo cuối trên `main` `819d2709`: đọc đơn 30 đơn, chat 76/80, trợ lý 57/60 ở lượt đầu | 0,061 | 0,084 |
 | 02/01/2027 | Chạy lại ba nhiệm vụ sau khi sửa: 10/10 lượt | 0,003 | 0,087 |
 | 02/01/2027 | Chạy thử kịch bản demo trên emulator, 8 lần gọi | 0,002 | 0,089 |
+| 02/01/2027 | Thử trợ lý trên điện thoại thật, 4 lần gọi | 0,001 | 0,090 |
 
 ## E4 · Điện thoại thật
 
 Camera chụp đơn, thông báo khi khóa máy có PIN, đăng nhập Google, ba vai trò. Kiệt cắm máy và tự đăng nhập.
+
+**02/01/2027**, POCO 23013PC75G, Android 13, bản debug, bản sao dữ liệu demo:
+
+| Việc | Kết quả |
+| --- | --- |
+| Đọc đơn bằng mô hình của nhóm, một ảnh giả có sẵn, 19 dòng | 1,95 giây, kết quả tách đơn giống emulator |
+| Cảnh báo dị ứng, trùng thuốc, lưu đơn, thẻ tái khám | Đạt |
+| Nhắc thuốc khi máy khóa và tắt màn hình | Báo đúng 19:21:00; mở khóa và chạm thì vào đúng lịch của người đó |
+| Báo thức sau khi cập nhật app; sau khi đăng xuất | Còn đủ; đã hủy hết |
+| Trợ lý: hỏi lịch thuốc, soạn phiếu khám, câu khẩn cấp, dừng dùng hồ sơ | Đạt |
+| Đặt khám từ trợ lý tới bác sĩ xác nhận có địa điểm | Đạt |
+| Quản trị: bốn màn, chỉ xem | Đạt |
+| Đăng nhập Google: tài khoản mới, hoàn tất hồ sơ, mở lại app, đăng xuất | Đạt |
+| Camera: xin quyền và mở | Đạt, chưa chụp |
+
+Lỗi tìm ra và đã sửa: lưu đơn quét xong không đặt lại báo thức; tiêu đề đậm rơi về font hệ thống; nền tab đang chọn mất bo góc.
+
+Còn lại: ảnh chụp đơn in, bộ nhớ khi quét, khởi động lại máy, chữ 200% trên điện thoại. Màn khóa chưa kiểm phần chữ hiện ra khi điện thoại tắt nội dung nhạy cảm. Google trả tên theo thứ tự tên trước họ sau, nên app chào bằng chữ cuối của họ; người dùng sửa được ở bước hoàn tất hồ sơ.
 
 ## E5 · Dọn và chốt
 
