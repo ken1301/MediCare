@@ -94,6 +94,10 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.example.medicare.rn"
+    sourceSets {
+        // The project's own OCR models. Without them a scan uses ML Kit.
+        main.assets.srcDirs += "${rootDir}/../../../artifacts/ocr/app"
+    }
     defaultConfig {
         applicationId "com.example.medicare.rn"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -141,6 +145,8 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    testImplementation("junit:junit:4.13.2")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
